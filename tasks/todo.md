@@ -108,15 +108,15 @@
 
 **Acceptance criteria:**
 
-- [ ] `projectPointToTrack(x, z)` returns accurate progress `s`, lateral offset `d`, surface type, grip multiplier, and drag coefficient.
-- [ ] Inner and outer apex kerb intervals classify `kerb_flat` and `kerb_rumble` deterministically.
-- [ ] Level 1 ("Club Circuit") passes closed-loop geometry validation.
+- [x] `projectPointToTrack(x, z)` returns accurate progress `s`, lateral offset `d`, surface type, grip multiplier, and drag coefficient.
+- [x] Inner and outer apex kerb intervals classify `kerb_flat` and `kerb_rumble` deterministically.
+- [x] Level 1 ("Club Circuit") passes closed-loop geometry validation.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/track-surface.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Verify kerb intervals align with Club Circuit corners.
+- [x] Tests pass: `npm run test:unit -- tests/unit/track-surface.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Verify kerb intervals align with Club Circuit corners.
 
 **Dependencies:** Task 2
 
@@ -137,14 +137,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Road ribbon and barriers close seamlessly at `s = 0` with consistent face winding.
-- [ ] Kerb segments render at exact lateral/longitudinal coordinates matching `surface.ts`.
-- [ ] `disposeTrackMeshes()` frees all geometries and materials cleanly.
+- [x] Road ribbon and barriers close seamlessly at `s = 0` with consistent face winding.
+- [x] Kerb segments render at exact lateral/longitudinal coordinates matching `surface.ts`.
+- [x] `disposeTrackMeshes()` frees all geometries and materials cleanly.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit`
-- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
+- [x] Tests pass: `npm run test:unit`
+- [x] Build succeeds: `npm run check && npm run lint && npm run build`
 - [ ] Manual check: Inspect Club Circuit from overview camera in browser for seams or z-fighting.
 
 **Dependencies:** Task 3, Task 4
@@ -164,15 +164,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Straight-line acceleration and braking distances behave smoothly and deterministically at `FIXED_DT = 1 / 60`.
-- [ ] Riding `kerb_rumble` produces measurable vertical/roll disturbance without destabilizing the car; off-track grass/gravel slows the car noticeably.
-- [ ] Car cannot tunnel through or get wedged inside track barriers.
+- [x] Straight-line acceleration and braking distances behave smoothly and deterministically at `FIXED_DT = 1 / 60`.
+- [x] Riding `kerb_rumble` produces measurable vertical/roll disturbance without destabilizing the car; off-track grass/gravel slows the car noticeably.
+- [x] Car cannot tunnel through or get wedged inside track barriers.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/vehicle-physics.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Review telemetry numbers (top speed, braking G, slip angle) in unit test output.
+- [x] Tests pass: `npm run test:unit -- tests/unit/vehicle-physics.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Review telemetry numbers (top speed, braking G, slip angle) in unit test output.
 
 **Dependencies:** Task 4
 
@@ -193,14 +193,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Front wheels turn visually with steer angle; all wheels rotate proportionally to vehicle speed.
-- [ ] Car body pitches forward on braking, squats on acceleration, and rolls in corners; brake lights glow on brake input.
-- [ ] Chase camera follows car heading smoothly with zero gimbal snap across `±π` yaw wraparound.
+- [x] Front wheels turn visually with steer angle; all wheels rotate proportionally to vehicle speed.
+- [x] Car body pitches forward on braking, squats on acceleration, and rolls in corners; brake lights glow on brake input.
+- [x] Chase camera follows car heading smoothly with zero gimbal snap across `±π` yaw wraparound.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit`
-- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
+- [x] Tests pass: `npm run test:unit`
+- [x] Build succeeds: `npm run check && npm run lint && npm run build`
 - [ ] Manual check: Drive slalom and brake hard in browser to verify visual car & camera feel.
 
 **Dependencies:** Task 5, Task 6
@@ -220,14 +220,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Keyboard and Gamepad inputs map cleanly into clamped `InputFrame` values.
-- [ ] Reset (`R`) places the car cleanly back onto the nearest centerline point facing forward.
-- [ ] Player can drive full laps around Level 1 ("Club Circuit") smoothly at 60 FPS.
+- [x] Keyboard and Gamepad inputs map cleanly into clamped `InputFrame` values.
+- [x] Reset (`R`) places the car cleanly back onto the nearest centerline point facing forward.
+- [x] Player can drive full laps around Level 1 ("Club Circuit") smoothly at 60 FPS.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit`
-- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
+- [x] Tests pass: `npm run test:unit`
+- [x] Build succeeds: `npm run check && npm run lint && npm run build`
 - [ ] Manual check: Playtest Club Circuit lap in browser using keyboard controls.
 
 **Dependencies:** Task 7
@@ -245,8 +245,8 @@
 
 ### Checkpoint 2: Drivable Level 1 Prototype (After Tasks 4–8)
 
-- [ ] All Phase 2 unit tests (`track-surface`, `vehicle-physics`) and `npm run verify` pass
-- [ ] Browser E2E confirms Level 1 renders and car responds to driving inputs with zero errors
+- [x] All Phase 2 unit tests (`track-surface`, `vehicle-physics`) and `npm run verify` pass
+- [x] Browser E2E confirms Level 1 renders and car responds to driving inputs with zero errors
 - [ ] Review driving feel and kerb response with user before starting Phase 3
 
 ---

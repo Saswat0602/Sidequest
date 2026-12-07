@@ -1,0 +1,316 @@
+import * as THREE from 'three';
+import { createTrackMaterialSet } from '#lib/renderer/materials.js';
+import { createEmptySplineSample, type SplineSample } from '#lib/track/spline.js';
+import type { TrackSpatialIndex } from '#lib/track/surface.js';
+import type { KerbSegment, TrackDefinition } from '#lib/track/types.js';
+
+export interface TrackMeshHandle {
+	readonly group: THREE.Group;
+	dispose: () => void;
+}
+
+interface RibbonConfig {
+	samples: readonly SplineSample[];
+	leftOffset: number;
+	rightOffset: number;
+	leftYOffset: number;
+	rightYOffset: number;
+	vScale: number;
+	closed: boolean;
+}
+
+function buildPlanarRibbon(config: RibbonConfig): THREE.BufferGeometry {
+	const { samples, leftOffset, rightOffset, leftYOffset, rightYOffset, vScale, closed } = config;
+	const rowCount = closed ? samples.length + 1 : samples.length;
+	const positions = new Float32Array(rowCount * 2 * 3);
+	const uvs = new Float32Array(rowCount * 2 * 2);
+	const indices: number[] = [];
+
+	for (let i = 0; i < rowCount; i += 1) {
+		const sample = samples[i % samples.length];
+		const v = (i / samples.length) * vScale;
+		const base = i * 6;
+
+		positions[base] = sample.position.x + sample.right.x * leftOffset;
+		positions[base + 1] = sample.position.y + leftYOffset;
+		positions[base + 2] = sample.position.z + sample.right.z * leftOffset;
+
+		positions[base + 3] = sample.position.x + sample.right.x * rightOffset;
+		positions[base + 4] = sample.position.y + rightYOffset;
+		positions[base + 5] = sample.position.z + sample.right.z * rightOffset;
+
+		const uvBase = i * 4;
+		uvs[uvBase] = 0;
+		uvs[uvBase + 1] = v;
+		uvs[uvBase + 2] = 1;
+		uvs[uvBase + 3] = v;
+
+		if (i < rowCount - 1) {
+			const v0 = i * 2;
+			const v1 = v0 + 1;
+			const v2 = v0 + 2;
+			const v3 = v0 + 3;
+			indices.push(v0, v1, v2, v1, v3, v2);
+		}
+	}
+
+	const geometry = new THREE.BufferGeometry();
+	geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+	geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+	geometry.setIndex(indices);
+	geometry.computeVertexNormals();
+	return geometry;
+}
+
+function buildWallRibbon(
+	samples: readonly SplineSample[],
+	lateralOffset: number,
+	height: number,
+	vScale: number,
+	faceInward: boolean
+): THREE.BufferGeometry {
+	const rowCount = samples.length + 1;
+	const positions = new Float32Array(rowCount * 2 * 3);
+	const uvs = new Float32Array(rowCount * 2 * 2);
+	const indices: number[] = [];
+
+	for (let i = 0; i < rowCount; i += 1) {
+		const sample = samples[i % samples.length];
+		const v = (i / samples.length) * vScale;
+		const px = sample.position.x + sample.right.x * lateralOffset;
+		const pz = sample.position.z + sample.right.z * lateralOffset;
+		const base = i * 6;
+
+		positions[base] = px;
+		positions[base + 1] = sample.position.y;
+		positions[base + 2] = pz;
+
+		positions[base + 3] = px;
+		positions[base + 4] = sample.position.y + height;
+		positions[base + 5] = pz;
+
+		const uvBase = i * 4;
+		uvs[uvBase] = 0;
+		uvs[uvBase + 1] = v;
+		uvs[uvBase + 2] = 1;
+		uvs[uvBase + 3] = v;
+
+		if (i < rowCount - 1) {
+			const v0 = i * 2;
+			const v1 = v0 + 1;
+			const v2 = v0 + 2;
+			const v3 = v0 + 3;
+			if (faceInward) {
+				indices.push(v0, v1, v2, v1, v3, v2);
+			} else {
+				indices.push(v0, v2, v1, v1, v2, v3);
+			}
+		}
+	}
+
+	const geometry = new THREE.BufferGeometry();
+	geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+	geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+	geometry.setIndex(indices);
+	geometry.computeVertexNormals();
+	return geometry;
+}
+
+function sampleKerbPoints(index: TrackSpatialIndex, kerb: KerbSegment): SplineSample[] {
+	const span = kerb.startS <= kerb.endS ? kerb.endS - kerb.startS : 1 - kerb.startS + kerb.endS;
+	const arcLen = Math.max(4, span * index.totalLength);
+	const steps = Math.max(8, Math.ceil(arcLen / 2.2));
+	const result: SplineSample[] = [];
+	for (let i = 0; i <= steps; i += 1) {
+		const s = (kerb.startS + (i / steps) * span) % 1;
+		result.push(index.spline.sampleAt(s));
+	}
+	return result;
+}
+
+function buildStartGantry(
+	startSample: SplineSample,
+	roadHalfWidth: number,
+	gantryMat: THREE.Material,
+	checkerMat: THREE.Material,
+	geometries: THREE.BufferGeometry[]
+): THREE.Group {
+	const gantry = new THREE.Group();
+	gantry.name = 'start-finish-gantry';
+
+	const yaw = Math.atan2(-startSample.tangent.x, -startSample.tangent.z);
+	gantry.position.set(startSample.position.x, startSample.position.y, startSample.position.z);
+	gantry.rotation.y = yaw;
+
+	const postSpan = roadHalfWidth + 1.4;
+	const postGeo = new THREE.BoxGeometry(0.55, 6.2, 0.55);
+	const beamGeo = new THREE.BoxGeometry(postSpan * 2 + 0.6, 0.7, 0.7);
+	const bannerGeo = new THREE.PlaneGeometry(roadHalfWidth * 2, 1.35);
+	const lineGeo = new THREE.PlaneGeometry(roadHalfWidth * 2, 1.8);
+	geometries.push(postGeo, beamGeo, bannerGeo, lineGeo);
+
+	const leftPost = new THREE.Mesh(postGeo, gantryMat);
+	leftPost.position.set(-postSpan, 3.1, 0);
+	leftPost.castShadow = true;
+
+	const rightPost = new THREE.Mesh(postGeo, gantryMat);
+	rightPost.position.set(postSpan, 3.1, 0);
+	rightPost.castShadow = true;
+
+	const beam = new THREE.Mesh(beamGeo, gantryMat);
+	beam.position.set(0, 6.0, 0);
+	beam.castShadow = true;
+
+	const frontBanner = new THREE.Mesh(bannerGeo, checkerMat);
+	frontBanner.position.set(0, 5.5, 0.37);
+
+	const backBanner = new THREE.Mesh(bannerGeo, checkerMat);
+	backBanner.position.set(0, 5.5, -0.37);
+	backBanner.rotation.y = Math.PI;
+
+	const finishLine = new THREE.Mesh(lineGeo, checkerMat);
+	finishLine.rotation.x = -Math.PI / 2;
+	finishLine.position.set(0, 0.03, 0);
+	finishLine.receiveShadow = true;
+
+	gantry.add(leftPost, rightPost, beam, frontBanner, backBanner, finishLine);
+	return gantry;
+}
+
+/**
+ * Generates procedural Three.js road, kerb, runoff, barrier, and gantry meshes
+ * for a TrackDefinition and returns a handle with explicit GPU disposal.
+ */
+export function buildTrackMeshes(
+	index: TrackSpatialIndex,
+	definition: TrackDefinition
+): TrackMeshHandle {
+	const group = new THREE.Group();
+	group.name = `track-${definition.id}`;
+
+	const materials = createTrackMaterialSet(definition.palette);
+	const geometries: THREE.BufferGeometry[] = [];
+
+	const ringSegments = 360;
+	const samples: SplineSample[] = [];
+	const temp = createEmptySplineSample();
+	for (let i = 0; i < ringSegments; i += 1) {
+		index.spline.sampleInto(i / ringSegments, temp);
+		samples.push({
+			s: temp.s,
+			position: { ...temp.position },
+			tangent: { ...temp.tangent },
+			right: { ...temp.right },
+			up: { ...temp.up },
+			curvature: temp.curvature
+		});
+	}
+
+	const halfW = definition.roadHalfWidth;
+	const barrierW = halfW + definition.runoffWidth;
+	const totalLen = index.totalLength;
+
+	// Ground plane underneath circuit
+	const groundGeo = new THREE.PlaneGeometry(1600, 1600);
+	geometries.push(groundGeo);
+	const groundMesh = new THREE.Mesh(groundGeo, materials.ground);
+	groundMesh.rotation.x = -Math.PI / 2;
+	groundMesh.position.y = -0.18;
+	groundMesh.receiveShadow = true;
+	group.add(groundMesh);
+
+	// Left & right runoff aprons
+	const leftRunoffGeo = buildPlanarRibbon({
+		samples,
+		leftOffset: -(barrierW + 4),
+		rightOffset: -halfW,
+		leftYOffset: -0.04,
+		rightYOffset: -0.02,
+		vScale: totalLen / 12,
+		closed: true
+	});
+	const rightRunoffGeo = buildPlanarRibbon({
+		samples,
+		leftOffset: halfW,
+		rightOffset: barrierW + 4,
+		leftYOffset: -0.02,
+		rightYOffset: -0.04,
+		vScale: totalLen / 12,
+		closed: true
+	});
+	geometries.push(leftRunoffGeo, rightRunoffGeo);
+
+	const leftRunoff = new THREE.Mesh(leftRunoffGeo, materials.runoff);
+	const rightRunoff = new THREE.Mesh(rightRunoffGeo, materials.runoff);
+	leftRunoff.receiveShadow = true;
+	rightRunoff.receiveShadow = true;
+	group.add(leftRunoff, rightRunoff);
+
+	// Main asphalt ribbon
+	const roadGeo = buildPlanarRibbon({
+		samples,
+		leftOffset: -halfW,
+		rightOffset: halfW,
+		leftYOffset: 0.01,
+		rightYOffset: 0.01,
+		vScale: totalLen / 14,
+		closed: true
+	});
+	geometries.push(roadGeo);
+	const roadMesh = new THREE.Mesh(roadGeo, materials.asphalt);
+	roadMesh.receiveShadow = true;
+	group.add(roadMesh);
+
+	// Segmented apex/exit kerbs aligned strictly to TrackDefinition.kerbs
+	for (const kerb of definition.kerbs) {
+		const kerbSamples = sampleKerbPoints(index, kerb);
+		const kerbLen = Math.max(4, kerbSamples.length * 2.2);
+		const isRumble = kerb.style === 'rumble';
+		const innerEdge = kerb.side === 'right' ? halfW : -(halfW + kerb.width);
+		const outerEdge = kerb.side === 'right' ? halfW + kerb.width : -halfW;
+		const leftY = kerb.side === 'right' ? 0.02 : isRumble ? 0.075 : 0.025;
+		const rightY = kerb.side === 'right' ? (isRumble ? 0.075 : 0.025) : 0.02;
+
+		const kerbGeo = buildPlanarRibbon({
+			samples: kerbSamples,
+			leftOffset: innerEdge,
+			rightOffset: outerEdge,
+			leftYOffset: leftY,
+			rightYOffset: rightY,
+			vScale: kerbLen / 2.2,
+			closed: false
+		});
+		geometries.push(kerbGeo);
+		const kerbMesh = new THREE.Mesh(kerbGeo, isRumble ? materials.kerbRumble : materials.kerbFlat);
+		kerbMesh.receiveShadow = true;
+		group.add(kerbMesh);
+	}
+
+	// Left & right safety barriers
+	const leftBarrierGeo = buildWallRibbon(samples, -barrierW, 1.15, totalLen / 4, false);
+	const rightBarrierGeo = buildWallRibbon(samples, barrierW, 1.15, totalLen / 4, true);
+	geometries.push(leftBarrierGeo, rightBarrierGeo);
+	const leftBarrier = new THREE.Mesh(leftBarrierGeo, materials.barrier);
+	const rightBarrier = new THREE.Mesh(rightBarrierGeo, materials.barrier);
+	leftBarrier.castShadow = true;
+	rightBarrier.castShadow = true;
+	group.add(leftBarrier, rightBarrier);
+
+	// Start / Finish gantry
+	const gantry = buildStartGantry(
+		samples[0],
+		halfW,
+		materials.gantry,
+		materials.checker,
+		geometries
+	);
+	group.add(gantry);
+
+	return {
+		group,
+		dispose: () => {
+			for (const geo of geometries) geo.dispose();
+			materials.dispose();
+		}
+	};
+}

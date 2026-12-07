@@ -1,0 +1,37 @@
+import type { SurfaceType } from '#lib/track/types.js';
+
+export interface VehicleControlInput {
+	throttle: number;
+	brake: number;
+	steer: number;
+	handbrake: boolean;
+}
+
+export interface VehicleState {
+	x: number;
+	y: number;
+	z: number;
+	yaw: number;
+	vx: number;
+	vz: number;
+	yawRate: number;
+	speed: number;
+	forwardSpeed: number;
+	lateralSpeed: number;
+	slipAngle: number;
+	steerAngle: number;
+	pitch: number;
+	roll: number;
+	suspensionHeave: number;
+	rpm: number;
+	gear: number;
+	wheelRotation: number;
+	throttleApplied: number;
+	brakeApplied: number;
+	surface: SurfaceType;
+	onKerb: boolean;
+	trackS: number;
+	trackD: number;
+	hitBarrier: boolean;
+	distanceTraveled: number;
+}

@@ -1,8 +1,12 @@
 import * as THREE from 'three';
+import { buildTrackMeshes, type TrackMeshHandle } from '#lib/renderer/track-mesh.js';
+import type { TrackSpatialIndex } from '#lib/track/surface.js';
+import type { TrackDefinition } from '#lib/track/types.js';
 
 export interface ViewportHandle {
 	readonly scene: THREE.Scene;
 	readonly camera: THREE.PerspectiveCamera;
+	mountTrack: (index: TrackSpatialIndex, definition: TrackDefinition) => void;
 	resize: (width: number, height: number) => void;
 	render: () => void;
 	dispose: () => void;
@@ -39,33 +43,16 @@ function buildCalibrationStage(
 	}
 	stage.add(grid);
 
-	// Stylized calibration kerb strip previewing motorsport apex kerbs
-	const kerbGeo = new THREE.BoxGeometry(1.6, 0.14, 2.2);
-	const redMat = new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.65 });
-	const whiteMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.65 });
-	geometries.push(kerbGeo);
-	materials.push(redMat, whiteMat);
-
-	for (let i = 0; i < 12; i += 1) {
-		const block = new THREE.Mesh(kerbGeo, i % 2 === 0 ? redMat : whiteMat);
-		const t = i - 5.5;
-		block.position.set(Math.sin(t * 0.12) * 4 - 6, 0.07, -t * 2.3);
-		block.rotation.y = Math.cos(t * 0.12) * 0.12;
-		block.castShadow = true;
-		block.receiveShadow = true;
-		stage.add(block);
-	}
-
 	return stage;
 }
 
 /**
  * Creates and manages the Three.js WebGLRenderer, scene, lighting, camera,
- * ResizeObserver, and explicit GPU resource disposal.
+ * ResizeObserver, track scene mounting, and explicit GPU resource disposal.
  */
 export function createViewport(canvas: HTMLCanvasElement): ViewportHandle {
-	const geometries: THREE.BufferGeometry[] = [];
-	const materials: THREE.Material[] = [];
+	const stageGeometries: THREE.BufferGeometry[] = [];
+	const stageMaterials: THREE.Material[] = [];
 
 	const renderer = new THREE.WebGLRenderer({
 		canvas,
@@ -81,7 +68,7 @@ export function createViewport(canvas: HTMLCanvasElement): ViewportHandle {
 
 	const scene = new THREE.Scene();
 	scene.background = new THREE.Color('#090f1c');
-	scene.fog = new THREE.Fog('#090f1c', 90, 320);
+	scene.fog = new THREE.Fog('#090f1c', 110, 420);
 
 	const initialWidth = canvas.clientWidth || window.innerWidth || 1280;
 	const initialHeight = canvas.clientHeight || window.innerHeight || 720;
@@ -89,17 +76,49 @@ export function createViewport(canvas: HTMLCanvasElement): ViewportHandle {
 	camera.position.set(10, 11, 24);
 	camera.lookAt(-2, 0, -4);
 
-	const hemiLight = new THREE.HemisphereLight('#bae6fd', '#0f172a', 0.95);
+	const hemiLight = new THREE.HemisphereLight('#bae6fd', '#0f172a', 1.0);
 	scene.add(hemiLight);
 
 	const sunLight = new THREE.DirectionalLight('#fff7ed', 2.2);
-	sunLight.position.set(35, 55, 28);
+	sunLight.position.set(55, 90, 40);
 	sunLight.castShadow = true;
-	sunLight.shadow.mapSize.set(1024, 1024);
+	sunLight.shadow.mapSize.set(2048, 2048);
+	sunLight.shadow.camera.near = 10;
+	sunLight.shadow.camera.far = 360;
+	sunLight.shadow.camera.left = -180;
+	sunLight.shadow.camera.right = 180;
+	sunLight.shadow.camera.top = 180;
+	sunLight.shadow.camera.bottom = -180;
 	scene.add(sunLight);
 
-	const calibrationStage = buildCalibrationStage(geometries, materials);
+	let calibrationStage: THREE.Group | null = buildCalibrationStage(stageGeometries, stageMaterials);
 	scene.add(calibrationStage);
+
+	let activeTrack: TrackMeshHandle | null = null;
+
+	const clearCalibrationStage = (): void => {
+		if (!calibrationStage) return;
+		scene.remove(calibrationStage);
+		for (const geo of stageGeometries) geo.dispose();
+		for (const mat of stageMaterials) mat.dispose();
+		stageGeometries.length = 0;
+		stageMaterials.length = 0;
+		calibrationStage = null;
+	};
+
+	const mountTrack = (index: TrackSpatialIndex, definition: TrackDefinition): void => {
+		clearCalibrationStage();
+		if (activeTrack) {
+			scene.remove(activeTrack.group);
+			activeTrack.dispose();
+			activeTrack = null;
+		}
+
+		scene.background = new THREE.Color(definition.palette.sky);
+		scene.fog = new THREE.Fog(definition.palette.fog, 130, 460);
+		activeTrack = buildTrackMeshes(index, definition);
+		scene.add(activeTrack.group);
+	};
 
 	const resize = (width: number, height: number): void => {
 		const safeWidth = Math.max(1, Math.floor(width));
@@ -136,11 +155,11 @@ export function createViewport(canvas: HTMLCanvasElement): ViewportHandle {
 		resizeObserver?.disconnect();
 		resizeObserver = null;
 
-		for (const geometry of geometries) {
-			geometry.dispose();
-		}
-		for (const material of materials) {
-			material.dispose();
+		clearCalibrationStage();
+		if (activeTrack) {
+			scene.remove(activeTrack.group);
+			activeTrack.dispose();
+			activeTrack = null;
 		}
 		scene.clear();
 		renderer.dispose();
@@ -149,6 +168,7 @@ export function createViewport(canvas: HTMLCanvasElement): ViewportHandle {
 	return {
 		scene,
 		camera,
+		mountTrack,
 		resize,
 		render,
 		dispose
