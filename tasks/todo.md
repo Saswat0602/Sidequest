@@ -1,0 +1,629 @@
+# Kerb Racing — Phase-Wise Task Breakdown
+
+> Work strictly **one phase at a time** in dependency order. Update checkboxes as each task and checkpoint is verified.
+
+---
+
+## Phase 1: Foundation, Testing Harness & 3D Viewport
+
+### Task 1: Configure Vitest & Playwright Verification Harness
+
+**Description:** Install `vitest` and `@playwright/test`, configure unit and headless WebGL E2E runners, and wire `test:unit`, `test:e2e`, and `verify` npm scripts.
+
+**Acceptance criteria:**
+
+- [x] `npm run test:unit` runs Vitest against `tests/unit/**/*.test.ts` and passes a smoke test.
+- [x] `npm run test:e2e` runs Playwright headless Chromium (with WebGL SwiftShader flags) against the app.
+- [x] `npm run verify` executes `check`, `lint`, `test:unit`, and `build` sequentially.
+
+**Verification:**
+
+- [x] Tests pass: `npm run test:unit`
+- [x] Build succeeds: `npm run check && npm run lint && npm run build`
+- [x] Manual check: Confirm Playwright launches Chromium without missing browser binaries.
+
+**Dependencies:** None
+
+**Files likely touched:**
+
+- `package.json`
+- `vitest.config.ts`
+- `playwright.config.ts`
+- `tests/unit/smoke.test.ts`
+
+**Estimated scope:** Small (3–4 config/test files)
+
+---
+
+### Task 2: Deterministic Fixed-Timestep Loop & Closed Spline Math
+
+**Description:** Implement a fixed-timestep accumulator (`FIXED_DT = 1 / 60`, max delta clamping) and a closed 3D Catmull-Rom spline evaluator with arc-length lookup table, tangents, normals, and curvature calculation.
+
+**Acceptance criteria:**
+
+- [x] Fixed-timestep loop produces deterministic step counts across variable frame deltas and clamps large tab-switch pauses.
+- [x] Closed spline maps normalized progress `s` in `[0, 1)` smoothly around loop closure with continuous tangents and curvature values.
+- [x] Zero Three.js or DOM imports in `loop.ts` or `spline.ts`.
+
+**Verification:**
+
+- [x] Tests pass: `npm run test:unit -- tests/unit/spline-and-loop.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Review curvature output on a closed oval and chicane test fixture.
+
+**Dependencies:** Task 1
+
+**Files likely touched:**
+
+- `src/lib/game/loop.ts`
+- `src/lib/track/spline.ts`
+- `tests/unit/spline-and-loop.test.ts`
+
+**Estimated scope:** Medium (3 files)
+
+---
+
+### Task 3: Three.js WebGL Viewport Host & Resource Disposal
+
+**Description:** Create the Three.js WebGL viewport host (`WebGLRenderer`, perspective camera, directional + hemisphere lights, resize observer, HiDPI cap <= 2, full `dispose()`) and Svelte 5 canvas host component.
+
+**Acceptance criteria:**
+
+- [x] Viewport fills `100dvh` with zero horizontal/vertical page overflow.
+- [x] Resizing updates camera aspect ratio and renderer size cleanly.
+- [x] Unmounting `GameCanvas.svelte` disposes renderer and scene resources without console or WebGL errors.
+
+**Verification:**
+
+- [x] Tests pass: `npm run test:e2e` (canvas mount + zero console error smoke check)
+- [x] Build succeeds: `npm run check && npm run lint && npm run build`
+- [ ] Manual check: Resize browser window and verify crisp viewport rendering.
+
+**Dependencies:** Task 2
+
+**Files likely touched:**
+
+- `src/lib/renderer/viewport.ts`
+- `src/lib/ui/GameCanvas.svelte`
+- `src/routes/+page.svelte`
+- `tests/e2e/viewport.spec.ts`
+
+**Estimated scope:** Medium (3–4 files)
+
+---
+
+### Checkpoint 1: Foundation Complete (After Tasks 1–3)
+
+- [x] `npm run verify` passes (`check`, `lint`, `test:unit`, `build`)
+- [x] `npm run test:e2e` confirms WebGL canvas mounts cleanly with zero console errors
+- [ ] Review with user before starting Phase 2
+
+---
+
+## Phase 2: Track Geometry, Sim-Cade Physics & Drivable Slice (Level 1)
+
+### Task 4: Track Schema, Kerb Zones & Spatial Surface Lookup
+
+**Description:** Define typed track schemas (`TrackDefinition`, `KerbSegment`, `SurfaceType`: `asphalt`, `kerb_flat`, `kerb_rumble`, `grass`, `gravel`), implement spatial point-to-track projection returning lateral offset, `s`, elevation, grip, and drag, and author Level 1 ("Club Circuit").
+
+**Acceptance criteria:**
+
+- [ ] `projectPointToTrack(x, z)` returns accurate progress `s`, lateral offset `d`, surface type, grip multiplier, and drag coefficient.
+- [ ] Inner and outer apex kerb intervals classify `kerb_flat` and `kerb_rumble` deterministically.
+- [ ] Level 1 ("Club Circuit") passes closed-loop geometry validation.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/track-surface.test.ts`
+- [ ] Build succeeds: `npm run check && npm run lint`
+- [ ] Manual check: Verify kerb intervals align with Club Circuit corners.
+
+**Dependencies:** Task 2
+
+**Files likely touched:**
+
+- `src/lib/track/types.ts`
+- `src/lib/track/surface.ts`
+- `src/lib/track/circuits/club-circuit.ts`
+- `tests/unit/track-surface.test.ts`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Task 5: Procedural Three.js Track & Environment Mesh Builder
+
+**Description:** Build procedural Three.js road ribbon, alternating red/white inner/outer kerb meshes, barrier walls, start/finish gantry, and ground plane from any `TrackDefinition`, with complete resource disposal.
+
+**Acceptance criteria:**
+
+- [ ] Road ribbon and barriers close seamlessly at `s = 0` with consistent face winding.
+- [ ] Kerb segments render at exact lateral/longitudinal coordinates matching `surface.ts`.
+- [ ] `disposeTrackMeshes()` frees all geometries and materials cleanly.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit`
+- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
+- [ ] Manual check: Inspect Club Circuit from overview camera in browser for seams or z-fighting.
+
+**Dependencies:** Task 3, Task 4
+
+**Files likely touched:**
+
+- `src/lib/renderer/track-mesh.ts`
+- `src/lib/renderer/materials.ts`
+
+**Estimated scope:** Small (2 files)
+
+---
+
+### Task 6: Deterministic Sim-Cade Vehicle Physics Model
+
+**Description:** Implement deterministic sim-cade vehicle dynamics (`stepVehicle`): engine torque/gears, braking with front/rear weight transfer, speed-sensitive steering, lateral tyre grip & slip-angle drift/recovery, surface grip/drag modifiers, kerb rumble bump impulse, and tangential barrier collision response.
+
+**Acceptance criteria:**
+
+- [ ] Straight-line acceleration and braking distances behave smoothly and deterministically at `FIXED_DT = 1 / 60`.
+- [ ] Riding `kerb_rumble` produces measurable vertical/roll disturbance without destabilizing the car; off-track grass/gravel slows the car noticeably.
+- [ ] Car cannot tunnel through or get wedged inside track barriers.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/vehicle-physics.test.ts`
+- [ ] Build succeeds: `npm run check && npm run lint`
+- [ ] Manual check: Review telemetry numbers (top speed, braking G, slip angle) in unit test output.
+
+**Dependencies:** Task 4
+
+**Files likely touched:**
+
+- `src/lib/physics/types.ts`
+- `src/lib/physics/constants.ts`
+- `src/lib/physics/vehicle.ts`
+- `tests/unit/vehicle-physics.test.ts`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Task 7: Procedural Car Mesh & Dynamic Chase Camera
+
+**Description:** Build a stylized procedural motorsport car mesh (chassis, aero wings, cockpit/halo, 4 rotating/steering wheels, active brake lights, suspension pitch/roll tilt) and a spring-damped chase camera with speed-linked FOV and subtle kerb vibration.
+
+**Acceptance criteria:**
+
+- [ ] Front wheels turn visually with steer angle; all wheels rotate proportionally to vehicle speed.
+- [ ] Car body pitches forward on braking, squats on acceleration, and rolls in corners; brake lights glow on brake input.
+- [ ] Chase camera follows car heading smoothly with zero gimbal snap across `±π` yaw wraparound.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit`
+- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
+- [ ] Manual check: Drive slalom and brake hard in browser to verify visual car & camera feel.
+
+**Dependencies:** Task 5, Task 6
+
+**Files likely touched:**
+
+- `src/lib/renderer/car-mesh.ts`
+- `src/lib/renderer/camera.ts`
+
+**Estimated scope:** Small (2 files)
+
+---
+
+### Task 8: Unified Input Abstraction & Drivable Level 1 Integration
+
+**Description:** Implement `InputFrame` polling for Keyboard (`WASD`/Arrows, `Space` handbrake, `R` reset, `C` camera, `Esc` pause) and Gamepad API, and wire the simulation loop + Three.js renderer into a playable Level 1 Free Drive slice.
+
+**Acceptance criteria:**
+
+- [ ] Keyboard and Gamepad inputs map cleanly into clamped `InputFrame` values.
+- [ ] Reset (`R`) places the car cleanly back onto the nearest centerline point facing forward.
+- [ ] Player can drive full laps around Level 1 ("Club Circuit") smoothly at 60 FPS.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit`
+- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
+- [ ] Manual check: Playtest Club Circuit lap in browser using keyboard controls.
+
+**Dependencies:** Task 7
+
+**Files likely touched:**
+
+- `src/lib/input/types.ts`
+- `src/lib/input/controller.ts`
+- `src/lib/game/session.ts`
+- `src/routes/+page.svelte`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Checkpoint 2: Drivable Level 1 Prototype (After Tasks 4–8)
+
+- [ ] All Phase 2 unit tests (`track-surface`, `vehicle-physics`) and `npm run verify` pass
+- [ ] Browser E2E confirms Level 1 renders and car responds to driving inputs with zero errors
+- [ ] Review driving feel and kerb response with user before starting Phase 3
+
+---
+
+## Phase 3: Lap Timing, Telemetry HUD & Procedural Web Audio
+
+### Task 9: Checkpoint-Validated Lap & Sector Timing Engine
+
+**Description:** Implement ordered 3-sector gate validation (`s` sectors 1–3) so reverse crossings cannot forge laps, and compute current lap time, sector splits, best lap time, and live delta vs personal best.
+
+**Acceptance criteria:**
+
+- [ ] Crossing the start/finish line in reverse does not increment lap count.
+- [ ] Completing sectors 1 -> 2 -> 3 -> finish records deterministic lap time (`steps * FIXED_DT`).
+- [ ] Computes accurate live delta against stored best-lap sector benchmarks.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/timing.test.ts`
+- [ ] Build succeeds: `npm run check && npm run lint`
+- [ ] Manual check: Drive backwards over start/finish in browser and confirm lap stays at 1.
+
+**Dependencies:** Task 8
+
+**Files likely touched:**
+
+- `src/lib/game/timing.ts`
+- `tests/unit/timing.test.ts`
+
+**Estimated scope:** Small (2 files)
+
+---
+
+### Task 10: Race Telemetry HUD, Minimap & Pause Overlay
+
+**Description:** Create throttled reactive HUD state bridge (`hud-state.svelte.ts`), telemetry HUD (km/h speedometer, gear, RPM bar, lap/sector timer, delta badge, surface/kerb indicator), live SVG track minimap, and Pause/Restart modal.
+
+**Acceptance criteria:**
+
+- [ ] HUD renders cleanly inside viewport on desktop (`1280x720`) and mobile (`390x844`) with zero overflow.
+- [ ] Pressing `Esc` or Pause freezes simulation steps and shows Resume / Restart / Exit controls.
+- [ ] Minimap shows full circuit outline and real-time player dot position.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit`
+- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
+- [ ] Manual check: Verify Pause freezes car & timer, and Resume continues cleanly.
+
+**Dependencies:** Task 9
+
+**Files likely touched:**
+
+- `src/lib/game/hud-state.svelte.ts`
+- `src/lib/ui/RaceHud.svelte`
+- `src/lib/ui/Minimap.svelte`
+- `src/lib/ui/PauseModal.svelte`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Task 11: Procedural Web Audio API Soundscape
+
+**Description:** Build a procedural Web Audio API sound engine synthesizing engine RPM harmonics with gear-shift pitch changes, slip-angle-driven tyre screech, kerb rumble pulses on `kerb_rumble`, barrier impact thud, and lap/countdown chimes with mute & volume controls.
+
+**Acceptance criteria:**
+
+- [ ] AudioContext initializes safely on first user gesture and handles browser autoplay restrictions gracefully.
+- [ ] Engine pitch tracks RPM/gear; kerb rumble plays strictly while tires contact rumble kerbs.
+- [ ] Mute toggle silences master gain cleanly and pauses audio nodes when race is paused.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit`
+- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
+- [ ] Manual check: Listen to engine shifts, tyre squeal in corners, kerb rumble, and mute toggle.
+
+**Dependencies:** Task 8
+
+**Files likely touched:**
+
+- `src/lib/audio/types.ts`
+- `src/lib/audio/sound-engine.ts`
+- `src/lib/game/session.ts`
+
+**Estimated scope:** Medium (3 files)
+
+---
+
+### Checkpoint 3: Time Trial Loop Complete (After Tasks 9–11)
+
+- [ ] `npm run verify` passes with timing unit tests
+- [ ] Full solo Time Trial loop (drive -> sectors -> lap completion -> pause/restart -> audio) works end-to-end
+- [ ] Review with user before starting Phase 4
+
+---
+
+## Phase 4: Multi-Level Circuits, Career Progression & Menus
+
+### Task 12: Elevation-Aware Spline & Levels 2–4 Circuit Definitions
+
+**Description:** Add smooth elevation/grade handling to spline & track mesh generation and author Level 2 ("Azure Bay" coastal chicane), Level 3 ("Stelvio Park" alpine switchback with elevation & gravel traps), and Level 4 ("Kerbstone GP" dusk championship circuit), registered in a unified catalog.
+
+**Acceptance criteria:**
+
+- [ ] All 4 circuits pass automated geometry validation (no self-intersecting road widths, continuous closure, valid kerb intervals, valid grid spacing).
+- [ ] Uphill/downhill elevation affects vehicle longitudinal gravity component cleanly on Level 3.
+- [ ] Track switcher loads and disposes previous track meshes with zero WebGL leaks.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/track-catalog.test.ts`
+- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
+- [ ] Manual check: Test-drive all 4 circuits in browser and inspect elevation & lighting palettes.
+
+**Dependencies:** Task 5, Task 10
+
+**Files likely touched:**
+
+- `src/lib/track/circuits/azure-bay.ts`
+- `src/lib/track/circuits/stelvio-park.ts`
+- `src/lib/track/circuits/kerbstone-gp.ts`
+- `src/lib/track/catalog.ts`
+- `tests/unit/track-catalog.test.ts`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+### Task 13: Career Progression, Medals & Validated Persistence
+
+**Description:** Implement Career unlock rules, Bronze/Silver/Gold medal evaluation per circuit, personal best lap tracking, settings persistence, and schema-validated `localStorage` load/save with safe fallback on corrupted data.
+
+**Acceptance criteria:**
+
+- [ ] Meeting Level `N` unlock target unlocks Level `N + 1` and awards appropriate Bronze/Silver/Gold medal.
+- [ ] Corrupted or incompatible `localStorage` JSON falls back cleanly to default save state without throwing.
+- [ ] Best laps, medals, unlocks, and audio/camera settings persist across reloads.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/progression.test.ts`
+- [ ] Build succeeds: `npm run check && npm run lint`
+- [ ] Manual check: Corrupt `localStorage` key in DevTools and verify clean recovery.
+
+**Dependencies:** Task 12
+
+**Files likely touched:**
+
+- `src/lib/progression/types.ts`
+- `src/lib/progression/career.ts`
+- `src/lib/progression/storage.ts`
+- `tests/unit/progression.test.ts`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Task 14: Main Menu, Level Select & Post-Race Results UI
+
+**Description:** Build Main Menu, 4-Level Circuit Select screen (track silhouette SVG, difficulty, grid size, par times, medals, lock badge, personal best), Settings drawer, and Post-Race Podium/Results screen with Retry / Next Level / Menu actions.
+
+**Acceptance criteria:**
+
+- [ ] Locked levels clearly display unlock requirements; unlocked levels launch directly into the selected circuit.
+- [ ] Post-Race Results screen displays lap breakdown, medal earned, new PB/unlock callouts, and Next Level flow.
+- [ ] Full keyboard navigation and zero viewport overflow across desktop and mobile sizes.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit`
+- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
+- [ ] Manual check: Navigate Menu -> Level Select -> Complete Time Trial -> Results -> Reload page.
+
+**Dependencies:** Task 13
+
+**Files likely touched:**
+
+- `src/lib/ui/MainMenu.svelte`
+- `src/lib/ui/LevelSelect.svelte`
+- `src/lib/ui/RaceResults.svelte`
+- `src/routes/+page.svelte`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Checkpoint 4: Multi-Level Progression Complete (After Tasks 12–14)
+
+- [ ] `npm run verify` passes (`track-catalog` and `progression` tests included)
+- [ ] All 4 levels are playable in Time Trial with persistent medals and progression unlocks
+- [ ] Review with user before starting Phase 5
+
+---
+
+## Phase 5: AI Opponents, Grid Starts & Race Standings
+
+### Task 15: AI Racing Line Curvature Profiler & Driver Controller
+
+**Description:** Generate lookahead curvature speed profiles per circuit and implement an AI driver controller emitting `InputFrame` commands for the shared deterministic `stepVehicle` physics, including skill variance, lateral overtaking offsets, and stuck-recovery logic.
+
+**Acceptance criteria:**
+
+- [ ] AI racers brake smoothly before corners, target apexes, and accelerate cleanly on exits.
+- [ ] Headless Vitest simulation confirms AI completes 3 full laps on all 4 circuits without getting stuck on barriers.
+- [ ] Zero Three.js or DOM imports in `src/lib/ai/`.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/ai-driver.test.ts`
+- [ ] Build succeeds: `npm run check && npm run lint`
+- [ ] Manual check: Watch AI pack lap Club Circuit and Stelvio Park cleanly.
+
+**Dependencies:** Task 6, Task 12
+
+**Files likely touched:**
+
+- `src/lib/ai/racing-line.ts`
+- `src/lib/ai/driver.ts`
+- `tests/unit/ai-driver.test.ts`
+
+**Estimated scope:** Medium (3 files)
+
+---
+
+### Task 16: Car-to-Car Soft Collisions, Slipstream & Race Standings
+
+**Description:** Implement car-to-car bounding-circle impulse/separation physics, straight-line slipstream drag reduction behind leading cars, and live race standings sorting (`finished`, `finishTime`, `lap`, `s`).
+
+**Acceptance criteria:**
+
+- [ ] Colliding cars separate cleanly with realistic velocity exchange and zero infinite overlap or extreme launch spikes.
+- [ ] Trailing closely behind another car grants measurable slipstream acceleration bonus.
+- [ ] Standings sort accurately during overtakes and lock final order once each car crosses the finish line.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/standings-and-collisions.test.ts`
+- [ ] Build succeeds: `npm run check && npm run lint`
+- [ ] Manual check: Verify position HUD flips cleanly during side-by-side overtakes.
+
+**Dependencies:** Task 15
+
+**Files likely touched:**
+
+- `src/lib/physics/collisions.ts`
+- `src/lib/game/standings.ts`
+- `tests/unit/standings-and-collisions.test.ts`
+
+**Estimated scope:** Medium (3 files)
+
+---
+
+### Task 17: Grid Countdown, AI Rendering & Race Mode Integration
+
+**Description:** Integrate staggered starting grids (4/6/8 cars per level), F1-style 5-red-light `LIGHTS OUT` countdown holding cars until green, distinct AI car liveries in Three.js, live Position (`P1 / 6`) + Gap HUD, and Race vs Time Trial mode selection.
+
+**Acceptance criteria:**
+
+- [ ] Throttle input during countdown cannot move cars before lights out.
+- [ ] Player can race 4–8 AI opponents across all 4 levels, finish the race, and unlock next levels by finishing position or medal time.
+- [ ] All AI car meshes are disposed cleanly on exit/restart.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit`
+- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
+- [ ] Manual check: Complete a full 4-car race on Level 1 and 6-car race on Level 2.
+
+**Dependencies:** Task 14, Task 16
+
+**Files likely touched:**
+
+- `src/lib/game/session.ts`
+- `src/lib/ui/CountdownOverlay.svelte`
+- `src/lib/ui/RaceHud.svelte`
+- `src/lib/ui/LevelSelect.svelte`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Checkpoint 5: Full Racing Game Complete (After Tasks 15–17)
+
+- [ ] `npm run verify` passes with AI, collision, and standings tests
+- [ ] Full 4–8 car grid races work across all 4 levels with competitive overtaking and career unlocks
+- [ ] Review race pacing and AI difficulty with user before starting Phase 6
+
+---
+
+## Phase 6: Ghost Car, Camera Modes, Touch Controls & E2E Polish
+
+### Task 18: Time Trial Ghost Car Recorder & Translucent Playback
+
+**Description:** Record compact sampled lap transforms (`s`, `x`, `y`, `z`, `yaw`) during Time Trial, persist the fastest ghost per track within bounded storage size, and render a translucent cyan ghost car mesh in Three.js with linear interpolation.
+
+**Acceptance criteria:**
+
+- [ ] Setting a new personal best updates the saved ghost; subsequent Time Trial runs replay it smoothly.
+- [ ] Ghost recorder and interpolator pass unit tests for wraparound and size bounds.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/ghost.test.ts`
+- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
+- [ ] Manual check: Complete 2 Time Trial laps and race against your own ghost on lap 2+.
+
+**Dependencies:** Task 13, Task 17
+
+**Files likely touched:**
+
+- `src/lib/game/ghost.ts`
+- `src/lib/renderer/car-mesh.ts`
+- `tests/unit/ghost.test.ts`
+
+**Estimated scope:** Small (3 files)
+
+---
+
+### Task 19: Camera Angles, Skid Marks & Visual/Shader Polish
+
+**Description:** Add camera angle cycling (`C` key / HUD toggle: Chase, Hood, Bumper), fixed-pool skid marks / kerb dust particle emitters (zero per-frame heap allocations), and track-specific lighting & skybox styling.
+
+**Acceptance criteria:**
+
+- [ ] Camera modes switch smoothly without car mesh clipping or NaN camera transforms.
+- [ ] Particle pool uses fixed pre-allocated instanced meshes with steady frame times.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit`
+- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
+- [ ] Manual check: Cycle all 3 camera views and slide across kerbs to verify skid/dust visuals.
+
+**Dependencies:** Task 17
+
+**Files likely touched:**
+
+- `src/lib/renderer/camera.ts`
+- `src/lib/renderer/particles.ts`
+- `src/lib/renderer/materials.ts`
+
+**Estimated scope:** Medium (3 files)
+
+---
+
+### Task 20: Mobile Touch Controls, Accessibility & Full E2E Suite
+
+**Description:** Add responsive mobile touch overlay (`TouchControls.svelte` with left/right steer + brake/throttle pedals auto-detected on coarse pointers or toggleable), verify keyboard accessibility/ARIA labels across menus, and implement the comprehensive Playwright E2E suite.
+
+**Acceptance criteria:**
+
+- [ ] Touch controls respond to multi-touch (steering while holding throttle/brake simultaneously) with zero viewport overflow at `390x844`.
+- [ ] Playwright E2E tests verify Menu -> Level Select -> Grid Countdown -> Driving Inputs -> Pause -> Restart -> Persistence across all core flows.
+- [ ] Full `npm run verify` and `npm run test:e2e` pass with zero errors.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit && npm run test:e2e`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Test mobile viewport emulation (`390x844`) and keyboard-only menu navigation.
+
+**Dependencies:** Task 18, Task 19
+
+**Files likely touched:**
+
+- `src/lib/ui/TouchControls.svelte`
+- `src/lib/input/controller.ts`
+- `src/lib/ui/RaceHud.svelte`
+- `tests/e2e/kerb-racing.spec.ts`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Checkpoint 6: Release Ready (After Tasks 18–20)
+
+- [ ] `npm run check`, `npm run lint`, `npm run test:unit`, `npm run test:e2e`, and `npm run build` all pass cleanly
+- [ ] Create final `walkthrough.md` summary and confirm release readiness with user
