@@ -347,15 +347,15 @@
 
 ## Phase 4: Multi-Level Circuits, Career Progression & Menus
 
-### Task 12: Elevation-Aware Spline & Levels 2–4 Circuit Definitions
+### Task 12: Elevation-Aware Embankments, Instanced Scenery & Levels 2–4 Circuits
 
-**Description:** Add smooth elevation/grade handling to spline & track mesh generation and author Level 2 ("Azure Bay" coastal chicane), Level 3 ("Stelvio Park" alpine switchback with elevation & gravel traps), and Level 4 ("Kerbstone GP" dusk championship circuit), registered in a unified catalog.
+**Description:** Add embankment skirts for elevated terrain, instanced biome scenery (grandstands/trees, corner chevrons, coastal/sandstone props, dusk skyline monoliths & portal arches per `dummy.html` reference), and author Level 2 ("Azure Bay" coastal chicane), Level 3 ("Stelvio Park" alpine switchback with elevation & gravel traps), and Level 4 ("Kerbstone GP" dusk/night championship circuit) in a unified catalog.
 
 **Acceptance criteria:**
 
 - [ ] All 4 circuits pass automated geometry validation (no self-intersecting road widths, continuous closure, valid kerb intervals, valid grid spacing).
-- [ ] Uphill/downhill elevation affects vehicle longitudinal gravity component cleanly on Level 3.
-- [ ] Track switcher loads and disposes previous track meshes with zero WebGL leaks.
+- [ ] Uphill/downhill elevation affects vehicle longitudinal gravity cleanly on Level 3, with embankment skirts blending hills into the ground.
+- [ ] Biome scenery uses `InstancedMesh` batching and `disposeTrackMeshes()` frees every resource cleanly on track switch.
 
 **Verification:**
 
@@ -377,15 +377,15 @@
 
 ---
 
-### Task 13: Career Progression, Medals & Validated Persistence
+### Task 13: Car Classes, Handling Presets, Career Medals & Validated Persistence
 
-**Description:** Implement Career unlock rules, Bronze/Silver/Gold medal evaluation per circuit, personal best lap tracking, settings persistence, and schema-validated `localStorage` load/save with safe fallback on corrupted data.
+**Description:** Define selectable car specs (`Apex GT3`, `S15 Drift`, `Formula V10`), 6 liveries, and handling presets (`Assist`, `Sport`, `Pro` with opposite-lock steering & ESC tuning inspired by `dummy.html`), plus Career unlock rules, Bronze/Silver/Gold medals, personal bests, and schema-validated `localStorage` persistence.
 
 **Acceptance criteria:**
 
+- [ ] Car spec and handling preset measurably alter top speed, acceleration, grip, and drift slip behavior in `stepVehicle`.
 - [ ] Meeting Level `N` unlock target unlocks Level `N + 1` and awards appropriate Bronze/Silver/Gold medal.
 - [ ] Corrupted or incompatible `localStorage` JSON falls back cleanly to default save state without throwing.
-- [ ] Best laps, medals, unlocks, and audio/camera settings persist across reloads.
 
 **Verification:**
 
@@ -397,22 +397,23 @@
 
 **Files likely touched:**
 
+- `src/lib/physics/constants.ts`
 - `src/lib/progression/types.ts`
 - `src/lib/progression/career.ts`
 - `src/lib/progression/storage.ts`
 - `tests/unit/progression.test.ts`
 
-**Estimated scope:** Medium (4 files)
+**Estimated scope:** Medium (5 files)
 
 ---
 
-### Task 14: Main Menu, Level Select & Post-Race Results UI
+### Task 14: Main Menu (Live Orbit Showcase), Level/Garage Select & Post-Race Results UI
 
-**Description:** Build Main Menu, 4-Level Circuit Select screen (track silhouette SVG, difficulty, grid size, par times, medals, lock badge, personal best), Settings drawer, and Post-Race Podium/Results screen with Retry / Next Level / Menu actions.
+**Description:** Build Main Menu overlaid on a live 3D orbit showcase camera, 4-Level Circuit & Garage Select screen (track silhouette SVG, difficulty, grid size, par times, medals, lock badge, car/livery/handling picker, personal best), and Post-Race Podium/Results screen with Retry / Next Level / Menu actions.
 
 **Acceptance criteria:**
 
-- [ ] Locked levels clearly display unlock requirements; unlocked levels launch directly into the selected circuit.
+- [ ] Locked levels clearly display unlock requirements; unlocked levels launch directly with the chosen car, livery, and handling preset.
 - [ ] Post-Race Results screen displays lap breakdown, medal earned, new PB/unlock callouts, and Next Level flow.
 - [ ] Full keyboard navigation and zero viewport overflow across desktop and mobile sizes.
 
@@ -501,13 +502,13 @@
 
 ---
 
-### Task 17: Grid Countdown, AI Rendering & Race Mode Integration
+### Task 17: F1 Launch-Control Countdown, AI Rendering & Race Mode Integration
 
-**Description:** Integrate staggered starting grids (4/6/8 cars per level), F1-style 5-red-light `LIGHTS OUT` countdown holding cars until green, distinct AI car liveries in Three.js, live Position (`P1 / 6`) + Gap HUD, and Race vs Time Trial mode selection.
+**Description:** Integrate staggered starting grids (4/6/8 cars per level), F1-style 5-red-light `LIGHTS OUT` countdown with throttle RPM launch window (`PERFECT LAUNCH` / `GOOD LAUNCH` / `WHEELSPIN` from `dummy.html` reference), distinct AI car liveries in Three.js, live Position (`P1 / 6`) + Gap HUD, and Race vs Time Trial mode selection.
 
 **Acceptance criteria:**
 
-- [ ] Throttle input during countdown cannot move cars before lights out.
+- [ ] Cars hold grid position until lights out; revving inside the green launch RPM band grants a clean launch boost without wheelspin.
 - [ ] Player can race 4–8 AI opponents across all 4 levels, finish the race, and unlock next levels by finishing position or medal time.
 - [ ] All AI car meshes are disposed cleanly on exit/restart.
 
@@ -540,20 +541,21 @@
 
 ## Phase 6: Ghost Car, Camera Modes, Touch Controls & E2E Polish
 
-### Task 18: Time Trial Ghost Car Recorder & Translucent Playback
+### Task 18: Time Trial Ghost Car Playback & 3-Second Rewind Ring Buffer
 
-**Description:** Record compact sampled lap transforms (`s`, `x`, `y`, `z`, `yaw`) during Time Trial, persist the fastest ghost per track within bounded storage size, and render a translucent cyan ghost car mesh in Three.js with linear interpolation.
+**Description:** Record compact sampled lap transforms (`s`, `x`, `y`, `z`, `yaw`) during Time Trial for translucent cyan 3D ghost playback, plus a fixed-capacity 3-second Rewind ring buffer (`Backspace`, ~30 Hz snapshots) in Time Trial / Free Practice per `dummy.html` reference.
 
 **Acceptance criteria:**
 
-- [ ] Setting a new personal best updates the saved ghost; subsequent Time Trial runs replay it smoothly.
-- [ ] Ghost recorder and interpolator pass unit tests for wraparound and size bounds.
+- [ ] Setting a new personal best updates the saved ghost; subsequent Time Trial runs replay it smoothly via linear/angle interpolation.
+- [ ] Holding Rewind (`Backspace`) smoothly steps back along the ring buffer without heap allocations or timer corruption.
+- [ ] Ghost recorder, interpolator, and rewind ring buffer pass unit tests.
 
 **Verification:**
 
 - [ ] Tests pass: `npm run test:unit -- tests/unit/ghost.test.ts`
 - [ ] Build succeeds: `npm run check && npm run lint && npm run build`
-- [ ] Manual check: Complete 2 Time Trial laps and race against your own ghost on lap 2+.
+- [ ] Manual check: Complete 2 Time Trial laps against ghost and test Rewind recovery after an off-track excursion.
 
 **Dependencies:** Task 13, Task 17
 
@@ -567,20 +569,20 @@
 
 ---
 
-### Task 19: Camera Angles, Skid Marks & Visual/Shader Polish
+### Task 19: Camera Angles, Render Alpha Interpolation & Instanced Particles/Skids
 
-**Description:** Add camera angle cycling (`C` key / HUD toggle: Chase, Hood, Bumper), fixed-pool skid marks / kerb dust particle emitters (zero per-frame heap allocations), and track-specific lighting & skybox styling.
+**Description:** Add `prevState` -> `currState` render interpolation by `alpha` for jitter-free 60/120/144+ Hz motion, camera angle cycling (`C` key / HUD toggle: Chase, Hood, Elevated), pre-allocated `InstancedMesh` ring buffers for tyre smoke, kerb dust, and road skid marks (`PARTICLE_CAP = 80`, `SKID_CAP = 160`, zero per-frame allocations), and car headlights on dusk/night Level 4.
 
 **Acceptance criteria:**
 
-- [ ] Camera modes switch smoothly without car mesh clipping or NaN camera transforms.
-- [ ] Particle pool uses fixed pre-allocated instanced meshes with steady frame times.
+- [ ] Camera modes (`Chase`, `Hood`, `Elevated`) switch smoothly without car mesh clipping or NaN transforms.
+- [ ] Render interpolation eliminates visible sub-frame step stutter while particle and skid pools stay strictly zero-allocation.
 
 **Verification:**
 
 - [ ] Tests pass: `npm run test:unit`
 - [ ] Build succeeds: `npm run check && npm run lint && npm run build`
-- [ ] Manual check: Cycle all 3 camera views and slide across kerbs to verify skid/dust visuals.
+- [ ] Manual check: Cycle all 3 camera views and drift across kerbs to verify skid marks, dust particles, and night headlights.
 
 **Dependencies:** Task 17
 
@@ -588,7 +590,7 @@
 
 - `src/lib/renderer/camera.ts`
 - `src/lib/renderer/particles.ts`
-- `src/lib/renderer/materials.ts`
+- `src/lib/renderer/car-mesh.ts`
 
 **Estimated scope:** Medium (3 files)
 
