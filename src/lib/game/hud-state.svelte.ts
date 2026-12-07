@@ -4,10 +4,20 @@ import type { SurfaceType } from '#lib/track/types.js';
 
 export type BannerTone = 'sector' | 'best' | 'lap';
 
+export type AppPhase = 'menu' | 'select' | 'racing' | 'paused' | 'results';
+
+export interface SessionResultSummary {
+	trackId: string;
+	lapTimes: readonly number[];
+	bestLapSeconds: number | null;
+	totalTimeSeconds: number;
+}
+
 export interface GameCanvasControls {
 	togglePause: () => void;
 	restart: () => void;
 	toggleMute: () => void;
+	finishEarly: () => void;
 }
 
 export function formatLapTime(seconds: number | null): string {
@@ -42,6 +52,8 @@ export class HudState {
 	surface = $state<SurfaceType>('asphalt');
 	onKerb = $state(false);
 	lap = $state(1);
+	targetLaps = $state(3);
+	completedLapsCount = $state(0);
 	currentLapTime = $state(0);
 	bestLapTime = $state<number | null>(null);
 	lastLapTime = $state<number | null>(null);
@@ -63,6 +75,8 @@ export class HudState {
 		this.surface = snapshot.surface;
 		this.onKerb = snapshot.onKerb;
 		this.lap = snapshot.lap;
+		this.targetLaps = snapshot.targetLaps;
+		this.completedLapsCount = snapshot.completedLapsCount;
 		this.currentLapTime = snapshot.currentLapTime;
 		this.bestLapTime = snapshot.bestLapTime;
 		this.lastLapTime = snapshot.lastLapTime;

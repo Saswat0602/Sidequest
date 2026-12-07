@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createTrackMaterialSet } from '#lib/renderer/materials.js';
+import { buildTrackScenery } from '#lib/renderer/scenery.js';
 import { createEmptySplineSample, type SplineSample } from '#lib/track/spline.js';
 import type { TrackSpatialIndex } from '#lib/track/surface.js';
 import type { KerbSegment, TrackDefinition } from '#lib/track/types.js';
@@ -57,6 +58,50 @@ function buildPlanarRibbon(config: RibbonConfig): THREE.BufferGeometry {
 	const geometry = new THREE.BufferGeometry();
 	geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
 	geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+	geometry.setIndex(indices);
+	geometry.computeVertexNormals();
+	return geometry;
+}
+
+function buildEmbankmentSkirt(
+	samples: readonly SplineSample[],
+	roadOffset: number,
+	groundOffset: number,
+	groundY: number
+): THREE.BufferGeometry {
+	const rowCount = samples.length + 1;
+	const positions = new Float32Array(rowCount * 2 * 3);
+	const indices: number[] = [];
+	const roadIsLeft = roadOffset < groundOffset;
+
+	for (let i = 0; i < rowCount; i += 1) {
+		const sample = samples[i % samples.length];
+		const base = i * 6;
+
+		const leftOff = roadIsLeft ? roadOffset : groundOffset;
+		const rightOff = roadIsLeft ? groundOffset : roadOffset;
+		const leftY = roadIsLeft ? sample.position.y - 0.04 : groundY;
+		const rightY = roadIsLeft ? groundY : sample.position.y - 0.04;
+
+		positions[base] = sample.position.x + sample.right.x * leftOff;
+		positions[base + 1] = leftY;
+		positions[base + 2] = sample.position.z + sample.right.z * leftOff;
+
+		positions[base + 3] = sample.position.x + sample.right.x * rightOff;
+		positions[base + 4] = rightY;
+		positions[base + 5] = sample.position.z + sample.right.z * rightOff;
+
+		if (i < rowCount - 1) {
+			const v0 = i * 2;
+			const v1 = v0 + 1;
+			const v2 = v0 + 2;
+			const v3 = v0 + 3;
+			indices.push(v0, v1, v2, v1, v3, v2);
+		}
+	}
+
+	const geometry = new THREE.BufferGeometry();
+	geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
 	geometry.setIndex(indices);
 	geometry.computeVertexNormals();
 	return geometry;
@@ -246,6 +291,16 @@ export function buildTrackMeshes(
 	rightRunoff.receiveShadow = true;
 	group.add(leftRunoff, rightRunoff);
 
+	// Embankment skirts blending elevated hills into ground plane
+	const leftSkirtGeo = buildEmbankmentSkirt(samples, -barrierW, -(barrierW + 24), -0.22);
+	const rightSkirtGeo = buildEmbankmentSkirt(samples, barrierW, barrierW + 24, -0.22);
+	geometries.push(leftSkirtGeo, rightSkirtGeo);
+	const leftSkirt = new THREE.Mesh(leftSkirtGeo, materials.ground);
+	const rightSkirt = new THREE.Mesh(rightSkirtGeo, materials.ground);
+	leftSkirt.receiveShadow = true;
+	rightSkirt.receiveShadow = true;
+	group.add(leftSkirt, rightSkirt);
+
 	// Main asphalt ribbon
 	const roadGeo = buildPlanarRibbon({
 		samples,
@@ -306,9 +361,14 @@ export function buildTrackMeshes(
 	);
 	group.add(gantry);
 
+	// Biome scenery
+	const scenery = buildTrackScenery(samples, definition);
+	group.add(scenery.group);
+
 	return {
 		group,
 		dispose: () => {
+			scenery.dispose();
 			for (const geo of geometries) geo.dispose();
 			materials.dispose();
 		}

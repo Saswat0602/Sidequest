@@ -94,7 +94,10 @@ function createCheckerTexture(): THREE.CanvasTexture {
 /** Creates procedural motorsport materials and CanvasTextures for a circuit palette. */
 export function createTrackMaterialSet(palette: TrackPalette): TrackMaterialSet {
 	const asphaltTex = createAsphaltTexture(palette.asphalt);
-	const kerbTex = createStripeTexture('#dc2626', '#f8fafc');
+	const kerbTex = createStripeTexture(
+		palette.kerbPrimary ?? '#dc2626',
+		palette.kerbSecondary ?? '#f8fafc'
+	);
 	const barrierTex = createStripeTexture(palette.barrierPrimary, palette.barrierSecondary);
 	const checkerTex = createCheckerTexture();
 

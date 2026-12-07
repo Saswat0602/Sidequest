@@ -18,7 +18,9 @@ test.describe('Phase 3 timing HUD, minimap, and pause modal', () => {
 
 		await page.goto('/');
 
-		await expect(page.getByTestId('lap-counter')).toHaveText('LAP 1');
+		await page.getByTestId('drive-now-btn').click();
+
+		await expect(page.getByTestId('lap-counter')).toHaveText('LAP 1/3');
 		await expect(page.getByTestId('best-lap')).toHaveText('--:--.---');
 		await expect(page.getByLabel('Club Circuit minimap')).toBeVisible();
 		await expect(page.getByTestId('minimap-player-dot')).toBeVisible();

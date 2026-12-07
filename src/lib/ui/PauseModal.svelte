@@ -1,12 +1,23 @@
 <script lang="ts">
 	interface Props {
 		muted: boolean;
+		canFinishEarly?: boolean;
 		onResume: () => void;
 		onRestart: () => void;
 		onToggleMute: () => void;
+		onFinishEarly?: () => void;
+		onQuitToMenu: () => void;
 	}
 
-	let { muted, onResume, onRestart, onToggleMute }: Props = $props();
+	let {
+		muted,
+		canFinishEarly = false,
+		onResume,
+		onRestart,
+		onToggleMute,
+		onFinishEarly,
+		onQuitToMenu
+	}: Props = $props();
 </script>
 
 <div
@@ -49,6 +60,26 @@
 				class="w-full rounded-lg border border-white/15 bg-slate-800/70 px-4 py-2 text-sm font-medium text-slate-200 transition hover:bg-slate-700 focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:outline-none"
 			>
 				{muted ? 'Unmute Audio' : 'Mute Audio'}
+			</button>
+
+			{#if canFinishEarly && onFinishEarly}
+				<button
+					type="button"
+					data-testid="finish-early-btn"
+					onclick={onFinishEarly}
+					class="w-full rounded-lg border border-emerald-500/40 bg-emerald-950/60 px-4 py-2 text-sm font-semibold text-emerald-300 transition hover:bg-emerald-900/70 focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:outline-none"
+				>
+					Finish & View Results
+				</button>
+			{/if}
+
+			<button
+				type="button"
+				data-testid="quit-menu-btn"
+				onclick={onQuitToMenu}
+				class="w-full rounded-lg border border-white/15 bg-slate-800/40 px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:outline-none"
+			>
+				Quit to Menu
 			</button>
 		</div>
 

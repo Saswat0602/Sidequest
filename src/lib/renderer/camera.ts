@@ -16,6 +16,7 @@ function clamp(value: number, min: number, max: number): number {
  */
 export class ChaseCameraRig {
 	private currentYaw = 0;
+	private orbitAngle = 0.4;
 	private initialized = false;
 	private readonly desiredPosition = new THREE.Vector3();
 	private readonly lookTarget = new THREE.Vector3();
@@ -24,6 +25,23 @@ export class ChaseCameraRig {
 		this.currentYaw = state.yaw;
 		this.initialized = true;
 		this.applyTransform(camera, state, 1);
+	}
+
+	updateOrbit(camera: THREE.PerspectiveCamera, state: VehicleState, frameDt: number): void {
+		const dt = clamp(frameDt, 0, 0.1);
+		this.orbitAngle += dt * 0.28;
+		const radius = 10.6;
+		const ox = state.x + Math.cos(this.orbitAngle) * radius;
+		const oz = state.z + Math.sin(this.orbitAngle) * radius;
+
+		camera.position.set(ox, state.y + 3.5, oz);
+		camera.lookAt(state.x, state.y + 0.85, state.z);
+
+		const fovAlpha = 1 - Math.exp(-6 * dt);
+		if (Math.abs(camera.fov - 52) > 0.05) {
+			camera.fov += (52 - camera.fov) * fovAlpha;
+			camera.updateProjectionMatrix();
+		}
 	}
 
 	update(camera: THREE.PerspectiveCamera, state: VehicleState, frameDt: number): void {

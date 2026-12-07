@@ -14,6 +14,24 @@ export interface KerbSegment {
 	readonly width: number;
 }
 
+export type TrackBiome = 'club' | 'coastal' | 'alpine' | 'midnight';
+
+export interface TrackLighting {
+	readonly hemiSky: string;
+	readonly hemiGround: string;
+	readonly hemiIntensity: number;
+	readonly sunColor: string;
+	readonly sunIntensity: number;
+	readonly sunPosition: readonly [number, number, number];
+	readonly night: boolean;
+}
+
+export interface ParTimes {
+	readonly gold: number;
+	readonly silver: number;
+	readonly bronze: number;
+}
+
 export interface TrackPalette {
 	readonly sky: string;
 	readonly fog: string;
@@ -22,6 +40,8 @@ export interface TrackPalette {
 	readonly runoff: string;
 	readonly barrierPrimary: string;
 	readonly barrierSecondary: string;
+	readonly kerbPrimary?: string;
+	readonly kerbSecondary?: string;
 }
 
 export interface TrackDefinition {
@@ -29,12 +49,18 @@ export interface TrackDefinition {
 	readonly name: string;
 	readonly subtitle: string;
 	readonly levelNumber: 1 | 2 | 3 | 4;
+	readonly biome: TrackBiome;
 	readonly controlPoints: readonly Vec3[];
 	readonly roadHalfWidth: number;
 	readonly runoffWidth: number;
 	readonly runoffSurface: 'grass' | 'gravel';
 	readonly kerbs: readonly KerbSegment[];
 	readonly palette: TrackPalette;
+	readonly lighting: TrackLighting;
+	readonly parTimes: ParTimes;
+	readonly targetLaps: number;
+	readonly gridSize: number;
+	readonly unlockHint: string;
 }
 
 export interface SurfaceProperties {

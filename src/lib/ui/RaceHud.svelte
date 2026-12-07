@@ -39,7 +39,7 @@
 					data-testid="lap-counter"
 					class="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-100"
 				>
-					LAP {hud.lap}
+					LAP {hud.lap}/{hud.targetLaps}
 				</span>
 				<span class="font-mono text-[11px] text-slate-400">S{hud.currentSector}/3</span>
 			</div>

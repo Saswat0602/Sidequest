@@ -1,3 +1,4 @@
+import { DEFAULT_VEHICLE_TUNING, type VehicleTuning } from '#lib/physics/catalog.js';
 import { GRAVITY, VEHICLE_CONSTANTS } from '#lib/physics/constants.js';
 import type { VehicleControlInput, VehicleState } from '#lib/physics/types.js';
 import { createEmptyTrackProjection, type TrackSpatialIndex } from '#lib/track/surface.js';
@@ -76,23 +77,29 @@ function computeLongitudinalAccel(
 	brake: number,
 	grip: number,
 	drag: number,
-	slopeY: number
+	slopeY: number,
+	tuning: VehicleTuning
 ): number {
+	const topRef = 64 * tuning.car.topSpeedScale;
 	let driveBrakeAccel: number;
 	if (vLong > 0.35 || (vLong >= -0.35 && throttle >= brake)) {
-		const torqueFade = 1 - 0.16 * clamp(Math.abs(vLong) / 64, 0, 1);
-		const driveAccel = throttle * VEHICLE_CONSTANTS.engineAccel * torqueFade;
+		const torqueFade = 1 - 0.16 * clamp(Math.abs(vLong) / topRef, 0, 1);
+		const driveAccel =
+			throttle * VEHICLE_CONSTANTS.engineAccel * tuning.car.accelScale * torqueFade;
 		const brakeDecel =
-			vLong > 0.1 ? brake * VEHICLE_CONSTANTS.brakeDecel * (0.72 + 0.28 * grip) : 0;
+			vLong > 0.1
+				? brake * VEHICLE_CONSTANTS.brakeDecel * tuning.car.brakeScale * (0.72 + 0.28 * grip)
+				: 0;
 		driveBrakeAccel = driveAccel - brakeDecel;
 	} else {
 		const reverseDrive =
 			vLong > -VEHICLE_CONSTANTS.maxReverseSpeed ? -brake * VEHICLE_CONSTANTS.reverseAccel : 0;
-		const reverseBrake = throttle * VEHICLE_CONSTANTS.brakeDecel;
+		const reverseBrake = throttle * VEHICLE_CONSTANTS.brakeDecel * tuning.car.brakeScale;
 		driveBrakeAccel = reverseDrive + reverseBrake;
 	}
 
-	const aero = -VEHICLE_CONSTANTS.aeroDrag * vLong * Math.abs(vLong);
+	const aeroScale = 1 / (tuning.car.topSpeedScale * tuning.car.topSpeedScale);
+	const aero = -VEHICLE_CONSTANTS.aeroDrag * aeroScale * vLong * Math.abs(vLong);
 	const rolling = -VEHICLE_CONSTANTS.rollingDrag * drag * vLong;
 	const slope = -GRAVITY * slopeY;
 	return driveBrakeAccel + aero + rolling + slope;
@@ -187,7 +194,8 @@ export function stepVehicle(
 	input: VehicleControlInput,
 	track: TrackSpatialIndex,
 	dt: number,
-	projectionScratch: TrackProjection
+	projectionScratch: TrackProjection,
+	tuning: VehicleTuning = DEFAULT_VEHICLE_TUNING
 ): void {
 	const throttle = clamp(input.throttle, 0, 1);
 	const brake = clamp(input.brake, 0, 1);
@@ -208,7 +216,12 @@ export function stepVehicle(
 	const maxSteer =
 		VEHICLE_CONSTANTS.maxSteerLowSpeed +
 		(VEHICLE_CONSTANTS.maxSteerHighSpeed - VEHICLE_CONSTANTS.maxSteerLowSpeed) * speedBlend;
-	const steerAngle = steer * maxSteer;
+	let steerAngle = steer * maxSteer;
+
+	const currentSlip = Math.abs(vLong) > 4 ? Math.atan2(vLat, Math.abs(vLong)) : 0;
+	if (tuning.handling.counterSteerAssist > 0 && Math.abs(currentSlip) > 0.1 && vLong > 4) {
+		steerAngle += clamp(-currentSlip * tuning.handling.counterSteerAssist, -0.25, 0.25);
+	}
 
 	const aLong = computeLongitudinalAccel(
 		vLong,
@@ -216,15 +229,20 @@ export function stepVehicle(
 		brake,
 		surfaceProps.grip,
 		surfaceProps.drag,
-		projectionScratch.tangent.y
+		projectionScratch.tangent.y,
+		tuning
 	);
 	vLong += aLong * dt;
 	if (Math.abs(vLong) < 0.08 && throttle === 0 && brake === 0) {
 		vLong = 0;
 	}
 
+	const aeroBonus = 1 + tuning.car.aeroDownforce * speedBlend * speedBlend;
+	const combinedGrip =
+		surfaceProps.grip * tuning.car.gripScale * tuning.handling.gripMultiplier * aeroBonus;
+
 	const weightShift = clamp((aLong / GRAVITY) * 0.22, -0.25, 0.25);
-	const turnGripFactor = clamp(surfaceProps.grip * (1 - weightShift * 0.35), 0.35, 1.25);
+	const turnGripFactor = clamp(combinedGrip * (1 - weightShift * 0.35), 0.35, 1.35);
 	const desiredYawRate =
 		Math.abs(vLong) > 0.25
 			? clamp(
@@ -234,12 +252,16 @@ export function stepVehicle(
 				)
 			: 0;
 
-	state.yawRate +=
-		(desiredYawRate - state.yawRate) * clamp(VEHICLE_CONSTANTS.yawResponseRate * dt, 0, 1);
+	const yawResponse = VEHICLE_CONSTANTS.yawResponseRate * (1 + tuning.handling.escAssist * 0.25);
+	state.yawRate += (desiredYawRate - state.yawRate) * clamp(yawResponse * dt, 0, 1);
 	state.yaw += state.yawRate * dt;
 
+	const throttleOversteer = 1 - throttle * 0.14 * Math.max(0, tuning.car.driftBias - 0.9);
 	const latGrip =
-		surfaceProps.grip * (input.handbrake ? VEHICLE_CONSTANTS.handbrakeGripScale : 1.0);
+		combinedGrip *
+		throttleOversteer *
+		(1 + tuning.handling.escAssist * 0.28) *
+		(input.handbrake ? VEHICLE_CONSTANTS.handbrakeGripScale : 1.0);
 	const latAccel = clamp(
 		-vLat * VEHICLE_CONSTANTS.cornerStiffness * latGrip,
 		-VEHICLE_CONSTANTS.maxLateralAccel * latGrip,

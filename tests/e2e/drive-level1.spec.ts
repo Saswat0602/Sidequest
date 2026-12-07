@@ -19,6 +19,8 @@ test.describe('Phase 2 drivable Level 1 slice', () => {
 		const canvas = page.getByLabel('Kerb Racing 3D Viewport');
 		await expect(canvas).toBeVisible();
 
+		await page.getByTestId('drive-now-btn').click();
+
 		const speedEl = page.getByTestId('speed-value');
 		await expect(speedEl).toHaveText('0');
 

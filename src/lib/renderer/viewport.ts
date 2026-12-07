@@ -115,7 +115,19 @@ export function createViewport(canvas: HTMLCanvasElement): ViewportHandle {
 		}
 
 		scene.background = new THREE.Color(definition.palette.sky);
-		scene.fog = new THREE.Fog(definition.palette.fog, 130, 460);
+		scene.fog = new THREE.Fog(definition.palette.fog, 140, 480);
+
+		hemiLight.color.set(definition.lighting.hemiSky);
+		hemiLight.groundColor.set(definition.lighting.hemiGround);
+		hemiLight.intensity = definition.lighting.hemiIntensity;
+		sunLight.color.set(definition.lighting.sunColor);
+		sunLight.intensity = definition.lighting.sunIntensity;
+		sunLight.position.set(
+			definition.lighting.sunPosition[0],
+			definition.lighting.sunPosition[1],
+			definition.lighting.sunPosition[2]
+		);
+
 		activeTrack = buildTrackMeshes(index, definition);
 		scene.add(activeTrack.group);
 	};

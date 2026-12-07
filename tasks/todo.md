@@ -353,14 +353,14 @@
 
 **Acceptance criteria:**
 
-- [ ] All 4 circuits pass automated geometry validation (no self-intersecting road widths, continuous closure, valid kerb intervals, valid grid spacing).
-- [ ] Uphill/downhill elevation affects vehicle longitudinal gravity cleanly on Level 3, with embankment skirts blending hills into the ground.
-- [ ] Biome scenery uses `InstancedMesh` batching and `disposeTrackMeshes()` frees every resource cleanly on track switch.
+- [x] All 4 circuits pass automated geometry validation (no self-intersecting road widths, continuous closure, valid kerb intervals, valid grid spacing).
+- [x] Uphill/downhill elevation affects vehicle longitudinal gravity cleanly on Level 3, with embankment skirts blending hills into the ground.
+- [x] Biome scenery uses `InstancedMesh` batching and `disposeTrackMeshes()` frees every resource cleanly on track switch.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/track-catalog.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
+- [x] Tests pass: `npm run test:unit -- tests/unit/track-catalog.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint && npm run build`
 - [ ] Manual check: Test-drive all 4 circuits in browser and inspect elevation & lighting palettes.
 
 **Dependencies:** Task 5, Task 10
@@ -383,14 +383,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Car spec and handling preset measurably alter top speed, acceleration, grip, and drift slip behavior in `stepVehicle`.
-- [ ] Meeting Level `N` unlock target unlocks Level `N + 1` and awards appropriate Bronze/Silver/Gold medal.
-- [ ] Corrupted or incompatible `localStorage` JSON falls back cleanly to default save state without throwing.
+- [x] Car spec and handling preset measurably alter top speed, acceleration, grip, and drift slip behavior in `stepVehicle`.
+- [x] Meeting Level `N` unlock target unlocks Level `N + 1` and awards appropriate Bronze/Silver/Gold medal.
+- [x] Corrupted or incompatible `localStorage` JSON falls back cleanly to default save state without throwing.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/progression.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
+- [x] Tests pass: `npm run test:unit -- tests/unit/progression.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
 - [ ] Manual check: Corrupt `localStorage` key in DevTools and verify clean recovery.
 
 **Dependencies:** Task 12
@@ -413,14 +413,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Locked levels clearly display unlock requirements; unlocked levels launch directly with the chosen car, livery, and handling preset.
-- [ ] Post-Race Results screen displays lap breakdown, medal earned, new PB/unlock callouts, and Next Level flow.
-- [ ] Full keyboard navigation and zero viewport overflow across desktop and mobile sizes.
+- [x] Locked levels clearly display unlock requirements; unlocked levels launch directly with the chosen car, livery, and handling preset.
+- [x] Post-Race Results screen displays lap breakdown, medal earned, new PB/unlock callouts, and Next Level flow.
+- [x] Full keyboard navigation and zero viewport overflow across desktop and mobile sizes.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit`
-- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
+- [x] Tests pass: `npm run test:unit`
+- [x] Build succeeds: `npm run check && npm run lint && npm run build`
 - [ ] Manual check: Navigate Menu -> Level Select -> Complete Time Trial -> Results -> Reload page.
 
 **Dependencies:** Task 13
@@ -438,8 +438,8 @@
 
 ### Checkpoint 4: Multi-Level Progression Complete (After Tasks 12–14)
 
-- [ ] `npm run verify` passes (`track-catalog` and `progression` tests included)
-- [ ] All 4 levels are playable in Time Trial with persistent medals and progression unlocks
+- [x] `npm run verify` passes (`track-catalog` and `progression` tests included)
+- [x] All 4 levels are playable in Time Trial with persistent medals and progression unlocks
 - [ ] Review with user before starting Phase 5
 
 ---
