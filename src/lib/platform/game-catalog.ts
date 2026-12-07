@@ -22,7 +22,7 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		genre: '3D Sim-Cade Circuit Racer',
 		status: 'playable',
 		route: '/games/kerb-racing',
-		accentColor: '#ef4444',
+		accentColor: '#b92b27',
 		highlights: ['4 Biome Circuits', '3 Car Classes & Liveries', '60 Hz Deterministic Physics'],
 		controlsSummary: 'WASD / Arrows · Space Drift · R Reset · Gamepad'
 	}
@@ -31,4 +31,3 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 export function getGameBySlug(slug: string): GameManifest | null {
 	return GAME_CATALOG.find((game) => game.slug === slug) ?? null;
 }
-

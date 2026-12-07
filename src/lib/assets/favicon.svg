@@ -1,17 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-	<title>Kerb Racing</title>
-	<defs>
-		<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-			<stop offset="0%" stop-color="#1e293b" />
-			<stop offset="100%" stop-color="#090f1c" />
-		</linearGradient>
-	</defs>
-	<rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg)" stroke="#334155" stroke-width="2" />
-	<!-- Sweeping apex kerb segments (red / white) -->
-	<path d="M 10 50 Q 26 24 54 14 L 54 22 Q 30 31 18 52 Z" fill="#ef4444" />
-	<path d="M 18 52 Q 25 39 34 32 L 30 25 Q 19 34 10 50 Z" fill="#f8fafc" />
-	<path d="M 38 22 L 46 18 L 49 25 L 41 29 Z" fill="#f8fafc" />
-	<!-- Racing car / apex arrow silhouette -->
-	<path d="M 16 20 L 42 12 L 28 34 L 24 24 Z" fill="#f8fafc" />
-	<path d="M 24 24 L 42 12 L 28 34 Z" fill="#ef4444" />
+	<title>Kerb Arcade</title>
+	<rect x="2" y="2" width="60" height="60" rx="14" fill="#141413" stroke="#2e2e2b" stroke-width="2" />
+	<!-- Sweeping apex kerb segments (crimson / warm stone) -->
+	<path d="M 10 50 Q 26 24 54 14 L 54 22 Q 30 31 18 52 Z" fill="#b92b27" />
+	<path d="M 18 52 Q 25 39 34 32 L 30 25 Q 19 34 10 50 Z" fill="#f5f5f2" />
+	<path d="M 38 22 L 46 18 L 49 25 L 41 29 Z" fill="#f5f5f2" />
+	<!-- Racing apex arrow -->
+	<path d="M 16 20 L 42 12 L 28 34 L 24 24 Z" fill="#f5f5f2" />
+	<path d="M 24 24 L 42 12 L 28 34 Z" fill="#b92b27" />
 </svg>

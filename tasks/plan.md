@@ -11,7 +11,8 @@ _(Design references: `dummy.html` and `dummy2.html` serve as architectural & fea
 - **Pure Simulation Core (`track`, `physics`, `ai`, `game`)**: Zero Three.js rendering, DOM, or Svelte dependencies inside simulation modules so all physics, spline projections, lap timing, and AI racing-line logic can run deterministically in Vitest at `FIXED_DT = 1 / 60` seconds.
 - **Zero-Jitter Render Interpolation & Lean GPU**: Store `prevState` -> `currState` transform pairs and interpolate by `alpha` on every `requestAnimationFrame` for silky 60/120/144+ Hz motion; batch scenery, kerbs, particles, and skid marks via `InstancedMesh` ring buffers with zero per-frame allocations.
 - **Procedural 3D Visuals & Audio**: Zero external `.glb`/audio asset dependencies; procedural Three.js track ribbons, embankment skirts, segmented kerbs, car geometry, instanced particles, and Web Audio API synthesis ensure fast load times and clean resource disposal.
-- **Reactive State Bridge**: Physics and AI run on plain TypeScript structs at 60 Hz; `src/lib/game/hud-state.svelte.ts` receives throttled (~20 Hz) snapshots so Svelte 5 UI updates remain lightweight.
+- **Reactive State Bridge**: Physics and AI run on plain TypeScript structs at 60 Hz; `src/lib/games/kerb-racing/game/hud-state.svelte.ts` receives throttled (~20 Hz) snapshots so Svelte 5 UI updates remain lightweight.
+- **Clean Neutral Visual System**: Platform landing surfaces use Warm Alabaster (`#F5F5F2`) + `#FFFFFF` cards + hairline borders (`#DCDCD6`) + Carbon Ink (`#141413`) with Racing Crimson (`#B92B27`), while 3D cockpit HUD/overlays use Neutral Matte Carbon (`#141413` / `#1C1C1A`) without neon glows or blue-slate gradients.
 - **Multi-Level Career Progression & Garages**:
   - **Level 1 — Club Circuit (Kerb Academy)**: Wide flat asphalt, 2 sweepers + 1 heavy hairpin, flat/rumble kerbs, grandstands & pine trees, 4 cars / 3 laps (unlocked by default).
   - **Level 2 — Azure Bay (Coastal Chicane)**: Fast coastal sweepers into tight left-right S-chicane, raised rumble/sausage kerbs, coastal palm trees & corner chevrons, 6 cars / 3 laps (unlock: P3+ or Bronze on Level 1).
@@ -58,7 +59,8 @@ Detailed acceptance criteria, verification commands, dependencies, and file list
 - Task R1: Extract shared `src/lib/platform/` layer (`loop.ts`, `input/`, `storage/`, `game-catalog.ts`)
 - Task R2: Migrate Kerb Racing to `src/lib/games/kerb-racing/` & `/games/kerb-racing` with Return to Hub links
 - Task R3: Build Game Hub launcher at `/` (`GameHub.svelte`, `GameCard.svelte`) & verify E2E routing
-- **Checkpoint 4.5**: Multi-game routing, clean WebGL disposal on exit to hub, and all tests passing.
+- Task R4: Clean Initial Landing Screen (`/`), Centralized Neutral Color Palette (`layout.css`), and Visual Restraint Audit across Hub & Kerb Racing UI
+- **Checkpoint 4.5**: Multi-game routing, clean landing screen, neutral color system, clean WebGL disposal on exit to hub, and all tests passing.
 
 ### Phase 5: AI Opponents, F1 Launch Grid & Race Standings _(Kerb Racing)_
 

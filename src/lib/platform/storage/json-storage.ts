@@ -35,4 +35,3 @@ export function writeRawStorage(
 		// Ignore quota or private-browsing storage errors gracefully
 	}
 }
-

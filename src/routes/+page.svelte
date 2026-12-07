@@ -9,4 +9,3 @@
 <main class="min-h-dvh w-full">
 	<GameHub />
 </main>
-

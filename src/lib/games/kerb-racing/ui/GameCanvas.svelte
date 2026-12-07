@@ -196,9 +196,9 @@
 					stepInput.brake = frameInput.brake;
 					stepInput.steer = frameInput.steer;
 					stepInput.handbrake = frameInput.handbrake;
-					stepInput.resetPressed = frameInput.resetPressed;
+					if (frameInput.resetPressed) stepInput.resetPressed = true;
 					stepInput.pausePressed = false;
-					stepInput.cameraPressed = frameInput.cameraPressed;
+					if (frameInput.cameraPressed) stepInput.cameraPressed = true;
 					stepInput.mutePressed = false;
 
 					let hitBarrierEdge = false;
@@ -318,18 +318,18 @@
 	});
 </script>
 
-<div class="relative h-dvh w-dvw overflow-hidden bg-slate-950 select-none">
+<div class="relative h-dvh w-dvw overflow-hidden bg-[#141413] select-none">
 	<canvas bind:this={canvasEl} class="block h-full w-full" aria-label="Kerb Racing 3D Viewport"
 	></canvas>
 
 	{#if initError}
 		<div
 			role="alert"
-			class="absolute inset-0 flex items-center justify-center bg-slate-950/90 p-6 text-center text-slate-100"
+			class="absolute inset-0 flex items-center justify-center bg-[#141413]/92 p-6 text-center text-[#f4f4f1]"
 		>
-			<div class="max-w-md rounded-xl border border-red-500/40 bg-slate-900 p-6 shadow-2xl">
-				<h2 class="text-lg font-semibold text-red-400">WebGL Unavailable</h2>
-				<p class="mt-2 text-sm text-slate-300">{initError}</p>
+			<div class="max-w-md rounded-xl border border-[#b92b27]/45 bg-[#1c1c1a] p-6 shadow-2xl">
+				<h2 class="text-lg font-semibold text-[#e05a55]">WebGL Unavailable</h2>
+				<p class="mt-2 text-sm text-[#d6d6d0]">{initError}</p>
 			</div>
 		</div>
 	{/if}

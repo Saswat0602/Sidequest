@@ -1,2 +1,35 @@
 @import 'tailwindcss';
 @plugin '@tailwindcss/typography';
+
+:root {
+	--ka-canvas: #f5f5f2;
+	--ka-surface: #ffffff;
+	--ka-subtle: #ecece8;
+	--ka-border: #dcdcd6;
+	--ka-border-strong: #b8b8b0;
+	--ka-ink: #141413;
+	--ka-ink-secondary: #575753;
+	--ka-ink-muted: #72726c;
+
+	--ka-hud-bg: rgba(20, 20, 19, 0.88);
+	--ka-hud-surface: #1c1c1a;
+	--ka-hud-elevated: #252522;
+	--ka-hud-border: rgba(255, 255, 255, 0.13);
+	--ka-hud-ink: #f4f4f1;
+	--ka-hud-muted: #a1a19a;
+
+	--ka-crimson: #b92b27;
+	--ka-crimson-hover: #9f221f;
+	--ka-crimson-text: #e05a55;
+	--ka-sage: #1f6e4a;
+	--ka-sage-hud: #5eaa82;
+	--ka-gold: #b8862d;
+	--ka-silver: #9a9a95;
+	--ka-bronze: #9c6138;
+}
+
+html {
+	scroll-behavior: smooth;
+	background-color: var(--ka-canvas);
+	color: var(--ka-ink);
+}

@@ -56,7 +56,7 @@
 </script>
 
 <div
-	class="pointer-events-none rounded-xl border border-white/10 bg-slate-950/75 p-2 backdrop-blur-md"
+	class="pointer-events-none rounded-xl border border-white/12 bg-[#141413]/88 p-2 backdrop-blur-md"
 	aria-label="Circuit Minimap"
 >
 	<svg
@@ -68,23 +68,23 @@
 		<path
 			d={mapGeometry.pathData}
 			fill="none"
-			stroke="rgba(148,163,184,0.35)"
+			stroke="rgba(255,255,255,0.22)"
 			stroke-width="8"
 			stroke-linejoin="round"
 		/>
 		<path
 			d={mapGeometry.pathData}
 			fill="none"
-			stroke="#f8fafc"
+			stroke="#f4f4f1"
 			stroke-width="3"
 			stroke-linejoin="round"
 		/>
-		<circle cx={mapGeometry.startX} cy={mapGeometry.startY} r="3.5" fill="#fbbf24" />
+		<circle cx={mapGeometry.startX} cy={mapGeometry.startY} r="3.5" fill="#d4a84f" />
 		<circle
 			cx={playerDot.x}
 			cy={playerDot.y}
 			r="5"
-			fill="#ef4444"
+			fill="#b92b27"
 			stroke="#ffffff"
 			stroke-width="1.8"
 			data-testid="minimap-player-dot"

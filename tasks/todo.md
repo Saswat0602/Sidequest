@@ -444,7 +444,92 @@
 
 ---
 
-## Phase 5: AI Opponents, Grid Starts & Race Standings
+## Phase 4.5: Multi-Game Platform & Arcade Hub Restructure
+
+### Task R1: Shared Platform Layer (`src/lib/platform/`)
+
+**Description:** Extract shared fixed-timestep loop, Keyboard/Gamepad input polling, safe JSON storage utilities, and a central `GAME_CATALOG` manifest into `src/lib/platform/` for all games.
+
+**Acceptance criteria:**
+
+- [x] `GAME_CATALOG` registers playable games with typed `route`, `slug`, `genre`, and highlights.
+- [x] `loop.ts` and `json-storage.ts` have zero Three.js, DOM, or Svelte UI imports.
+
+**Verification:**
+
+- [x] Tests pass: `npm run test:unit -- tests/unit/platform/platform-catalog.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+
+---
+
+### Task R2: Isolate Kerb Racing Under `src/lib/games/kerb-racing/` & `/games/kerb-racing`
+
+**Description:** Move all Kerb Racing simulation, renderer, audio, progression, and UI modules into `src/lib/games/kerb-racing/` and host the game at `/games/kerb-racing`, adding Return to Hub links in `MainMenu.svelte` and `PauseModal.svelte`.
+
+**Acceptance criteria:**
+
+- [x] Zero cross-game couplings; all Kerb Racing imports resolve cleanly via `#lib/games/kerb-racing/...` and `#lib/platform/...`.
+- [x] Returning to `/` from Kerb Racing disposes WebGL & Web Audio resources cleanly.
+
+**Verification:**
+
+- [x] Tests pass: `npm run test:unit`
+- [x] Build succeeds: `npm run check && npm run lint && npm run build`
+
+---
+
+### Task R3: Game Hub Launcher at `/` & Routing E2E Verification
+
+**Description:** Build `GameHub.svelte` and `GameCard.svelte` at `/` so players choose which game to launch on initial load, with live career stats summary and an extensible slot for future games.
+
+**Acceptance criteria:**
+
+- [x] `/` loads the Game Hub with zero horizontal overflow on desktop and mobile (`390x844`).
+- [x] Launching Kerb Racing navigates to `/games/kerb-racing` and returning to `/` works with zero console/page errors.
+
+**Verification:**
+
+- [x] Tests pass: `npm run test:e2e` (`hub.spec.ts` + `kerb-racing/*.spec.ts`)
+- [x] Build succeeds: `npm run verify`
+
+---
+
+### Task R4: Clean Initial Landing Screen & Disciplined Neutral Color Palette
+
+**Description:** Replace generic dark-navy/neon styling across the entire app with a crisp, restrained neutral token palette (`src/routes/layout.css` + `AGENTS.md`), upgrade `/` into a true player-facing initial landing screen (`GameHub.svelte` + `GameCard.svelte`), and apply Neutral Matte Carbon + Racing Crimson styling across all Kerb Racing HUD/menus/modals and favicon.
+
+**Acceptance criteria:**
+
+- [x] `/` opens as a clean initial landing screen with Warm Alabaster (`#F5F5F2`) / pure card surfaces, header nav, above-the-fold Launch CTA, platform qualities strip, Game Library cards, and zero developer boilerplate copy.
+- [x] Zero blue-slate radial glows, neon `box-shadow` glowing dots, or multi-color rainbow bars remain across platform and Kerb Racing UI.
+- [x] `AGENTS.md`, `tasks/plan.md`, and `tasks/todo.md` document the clean color palette and landing screen standards.
+
+**Verification:**
+
+- [x] Tests pass: `npm run test:unit && npm run test:e2e`
+- [x] Build succeeds: `npm run verify`
+
+**Files likely touched:**
+
+- `AGENTS.md`
+- `src/routes/layout.css`
+- `src/routes/+layout.svelte`
+- `src/lib/assets/favicon.svg`
+- `src/lib/platform/game-catalog.ts`
+- `src/lib/platform/ui/GameHub.svelte`
+- `src/lib/platform/ui/GameCard.svelte`
+- `src/lib/games/kerb-racing/ui/*.svelte`
+
+---
+
+### Checkpoint 4.5: Multi-Game Platform Ready (After Tasks R1–R4)
+
+- [x] `npm run verify` passes with platform & Kerb Racing unit tests
+- [x] `npm run test:e2e` passes all hub and Kerb Racing E2E suites
+
+---
+
+## Phase 5: AI Opponents, Grid Starts & Race Standings _(Kerb Racing)_
 
 ### Task 15: AI Racing Line Curvature Profiler & Driver Controller
 
@@ -466,9 +551,9 @@
 
 **Files likely touched:**
 
-- `src/lib/ai/racing-line.ts`
-- `src/lib/ai/driver.ts`
-- `tests/unit/ai-driver.test.ts`
+- `src/lib/games/kerb-racing/ai/racing-line.ts`
+- `src/lib/games/kerb-racing/ai/driver.ts`
+- `tests/unit/kerb-racing/ai-driver.test.ts`
 
 **Estimated scope:** Medium (3 files)
 
@@ -494,9 +579,9 @@
 
 **Files likely touched:**
 
-- `src/lib/physics/collisions.ts`
-- `src/lib/game/standings.ts`
-- `tests/unit/standings-and-collisions.test.ts`
+- `src/lib/games/kerb-racing/physics/collisions.ts`
+- `src/lib/games/kerb-racing/game/standings.ts`
+- `tests/unit/kerb-racing/standings-and-collisions.test.ts`
 
 **Estimated scope:** Medium (3 files)
 
@@ -522,10 +607,10 @@
 
 **Files likely touched:**
 
-- `src/lib/game/session.ts`
-- `src/lib/ui/CountdownOverlay.svelte`
-- `src/lib/ui/RaceHud.svelte`
-- `src/lib/ui/LevelSelect.svelte`
+- `src/lib/games/kerb-racing/game/session.ts`
+- `src/lib/games/kerb-racing/ui/CountdownOverlay.svelte`
+- `src/lib/games/kerb-racing/ui/RaceHud.svelte`
+- `src/lib/games/kerb-racing/ui/LevelSelect.svelte`
 
 **Estimated scope:** Medium (4 files)
 
@@ -561,9 +646,9 @@
 
 **Files likely touched:**
 
-- `src/lib/game/ghost.ts`
-- `src/lib/renderer/car-mesh.ts`
-- `tests/unit/ghost.test.ts`
+- `src/lib/games/kerb-racing/game/ghost.ts`
+- `src/lib/games/kerb-racing/renderer/car-mesh.ts`
+- `tests/unit/kerb-racing/ghost.test.ts`
 
 **Estimated scope:** Small (3 files)
 
@@ -588,9 +673,9 @@
 
 **Files likely touched:**
 
-- `src/lib/renderer/camera.ts`
-- `src/lib/renderer/particles.ts`
-- `src/lib/renderer/car-mesh.ts`
+- `src/lib/games/kerb-racing/renderer/camera.ts`
+- `src/lib/games/kerb-racing/renderer/particles.ts`
+- `src/lib/games/kerb-racing/renderer/car-mesh.ts`
 
 **Estimated scope:** Medium (3 files)
 
@@ -616,10 +701,10 @@
 
 **Files likely touched:**
 
-- `src/lib/ui/TouchControls.svelte`
-- `src/lib/input/controller.ts`
-- `src/lib/ui/RaceHud.svelte`
-- `tests/e2e/kerb-racing.spec.ts`
+- `src/lib/games/kerb-racing/ui/TouchControls.svelte`
+- `src/lib/platform/input/controller.ts`
+- `src/lib/games/kerb-racing/ui/RaceHud.svelte`
+- `tests/e2e/kerb-racing/kerb-racing.spec.ts`
 
 **Estimated scope:** Medium (4 files)
 

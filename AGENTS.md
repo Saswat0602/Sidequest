@@ -25,7 +25,8 @@ Keep shared platform infrastructure, individual games, simulation, rendering, au
 src/
 ├── routes/
 │   ├── +layout.svelte                 # App shell, favicon, default title, global CSS
-│   ├── +page.svelte                   # Game Hub launcher (choose a game)
+│   ├── layout.css                     # Shared design tokens and clean neutral palette
+│   ├── +page.svelte                   # Clean initial landing screen & Game Hub launcher
 │   └── games/
 │       └── kerb-racing/+page.svelte   # Isolated route per game (/games/<slug>)
 └── lib/
@@ -57,6 +58,17 @@ src/
 5. **Svelte 5 Runes Mode**: `vite.config.ts` enforces runes mode across the project. Use `$state`, `$derived`, `$effect`, and `$props`. Keep high-frequency 60 Hz simulation data in plain TypeScript objects and sync throttled/display snapshots into reactive `.svelte.ts` state for the HUD.
 6. **No Dumping-Ground Files**: Never create `utils.ts`, `helpers.ts`, `common/`, or `misc/`. Place every file in its specific domain folder above.
 7. **Path Aliases**: Use `#lib/...` (configured in `package.json`) for cross-module imports inside `src/lib/`.
+
+## Visual Design, Landing Screen & Clean Color System
+
+UI across `/` and every `/games/<slug>` game must feel intentionally crafted, restrained, and cohesive — never like a generic AI template:
+
+- **No Funky or Neon "AI-Slop" Colors**: Do NOT use blue-slate radial backgrounds (`#090f1c` / `slate-950` glows), neon `box-shadow` glowing dots, multi-color rainbow gradients, saturated neon badge clutter, or internal developer copy/file paths on player-facing screens.
+- **Centralized Neutral Palette (`src/routes/layout.css`)**:
+  - **Platform & Landing Surfaces**: Warm Alabaster `#F5F5F2` canvas, `#FFFFFF` card surface, `#ECECE8` subtle surface, `#DCDCD6` 1px hairline borders, `#141413` carbon primary ink, and `#575753` neutral secondary ink.
+  - **In-Game 3D HUD & Modal Surfaces**: Neutral Matte Carbon (`#141413` / `#1C1C1A` / `#242422`), `rgba(255, 255, 255, 0.12)` hairline borders, `#F4F4F1` ink, and `#9E9E98` secondary ink (no blue-slate tint over 3D scenes).
+  - **Single Disciplined Accent**: Racing Crimson (`#B92B27` primary action / `#9F221F` hover / `#E0524D` HUD highlight). Semantic status (personal-best delta, tier medals) uses muted Sage (`#1F6E4A` / `#5EAA82`) and understated metallic Bronze/Silver/Gold tones only where functionally needed.
+- **Initial Landing Screen (`/`)**: `/` serves as a clean, player-first landing page for **Kerb Arcade** with a direct above-the-fold launch CTA, platform overview, and crisp **Game Library** cards.
 
 ## Performance, Responsiveness & Zero-Jitter Gameplay
 

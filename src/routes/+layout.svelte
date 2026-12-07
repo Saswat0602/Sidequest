@@ -8,7 +8,7 @@
 
 <svelte:head>
 	<link rel="icon" type="image/svg+xml" href={favicon} />
-	<meta name="theme-color" content="#090f1c" />
+	<meta name="theme-color" content="#141413" />
 	<title>Kerb Arcade — Game Hub</title>
 </svelte:head>
 
