@@ -82,7 +82,7 @@ export function createViewport(canvas: HTMLCanvasElement): ViewportHandle {
 	const sunLight = new THREE.DirectionalLight('#fff7ed', 2.2);
 	sunLight.position.set(55, 90, 40);
 	sunLight.castShadow = true;
-	sunLight.shadow.mapSize.set(2048, 2048);
+	sunLight.shadow.mapSize.set(1024, 1024);
 	sunLight.shadow.camera.near = 10;
 	sunLight.shadow.camera.far = 360;
 	sunLight.shadow.camera.left = -180;

@@ -27,6 +27,7 @@ export function createInputController(targetWindow: Window = window): InputContr
 	let resetQueued = false;
 	let pauseQueued = false;
 	let cameraQueued = false;
+	let muteQueued = false;
 	let keyboardSteer = 0;
 	let prevGamepadReset = false;
 	let prevGamepadPause = false;
@@ -49,6 +50,7 @@ export function createInputController(targetWindow: Window = window): InputContr
 			if (event.code === 'KeyR') resetQueued = true;
 			if (event.code === 'Escape' || event.code === 'KeyP') pauseQueued = true;
 			if (event.code === 'KeyC') cameraQueued = true;
+			if (event.code === 'KeyM') muteQueued = true;
 		}
 		heldKeys.add(event.code);
 	};
@@ -142,10 +144,12 @@ export function createInputController(targetWindow: Window = window): InputContr
 		output.resetPressed = resetQueued || (gamepad?.resetPressed ?? false);
 		output.pausePressed = pauseQueued || (gamepad?.pausePressed ?? false);
 		output.cameraPressed = cameraQueued || (gamepad?.cameraPressed ?? false);
+		output.mutePressed = muteQueued;
 
 		resetQueued = false;
 		pauseQueued = false;
 		cameraQueued = false;
+		muteQueued = false;
 		return output;
 	};
 

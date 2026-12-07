@@ -1,0 +1,105 @@
+import type { SessionStepEvents, TelemetrySnapshot } from '#lib/game/session.js';
+import type { SectorNumber } from '#lib/game/timing.js';
+import type { SurfaceType } from '#lib/track/types.js';
+
+export type BannerTone = 'sector' | 'best' | 'lap';
+
+export interface GameCanvasControls {
+	togglePause: () => void;
+	restart: () => void;
+	toggleMute: () => void;
+}
+
+export function formatLapTime(seconds: number | null): string {
+	if (seconds === null || !Number.isFinite(seconds) || seconds < 0) {
+		return '--:--.---';
+	}
+	const totalMs = Math.round(seconds * 1000);
+	const mins = Math.floor(totalMs / 60_000);
+	const secs = Math.floor((totalMs % 60_000) / 1000);
+	const ms = totalMs % 1000;
+	const mm = String(mins).padStart(2, '0');
+	const ss = String(secs).padStart(2, '0');
+	const mmm = String(ms).padStart(3, '0');
+	return `${mm}:${ss}.${mmm}`;
+}
+
+export function formatDelta(seconds: number | null): string {
+	if (seconds === null || !Number.isFinite(seconds)) {
+		return '';
+	}
+	const sign = seconds >= 0 ? '+' : '-';
+	return `${sign}${Math.abs(seconds).toFixed(2)}s`;
+}
+
+/**
+ * Reactive Svelte 5 runes state bridge synced at HUD cadence from FreeDriveSession.
+ */
+export class HudState {
+	speedKmh = $state(0);
+	gear = $state(1);
+	rpmNormalized = $state(0);
+	surface = $state<SurfaceType>('asphalt');
+	onKerb = $state(false);
+	lap = $state(1);
+	currentLapTime = $state(0);
+	bestLapTime = $state<number | null>(null);
+	lastLapTime = $state<number | null>(null);
+	liveDelta = $state<number | null>(null);
+	currentSector = $state<SectorNumber>(1);
+	playerX = $state(0);
+	playerZ = $state(0);
+	paused = $state(false);
+	muted = $state(false);
+	bannerText = $state<string | null>(null);
+	bannerTone = $state<BannerTone>('sector');
+
+	private bannerTimeoutSec = 0;
+
+	syncFromTelemetry(snapshot: TelemetrySnapshot, frameDt: number): void {
+		this.speedKmh = snapshot.speedKmh;
+		this.gear = snapshot.gear;
+		this.rpmNormalized = snapshot.rpmNormalized;
+		this.surface = snapshot.surface;
+		this.onKerb = snapshot.onKerb;
+		this.lap = snapshot.lap;
+		this.currentLapTime = snapshot.currentLapTime;
+		this.bestLapTime = snapshot.bestLapTime;
+		this.lastLapTime = snapshot.lastLapTime;
+		this.liveDelta = snapshot.liveDelta;
+		this.currentSector = snapshot.currentSector;
+		this.playerX = snapshot.playerX;
+		this.playerZ = snapshot.playerZ;
+		this.paused = snapshot.paused;
+
+		if (this.bannerTimeoutSec > 0) {
+			this.bannerTimeoutSec -= frameDt;
+			if (this.bannerTimeoutSec <= 0) {
+				this.bannerText = null;
+			}
+		}
+	}
+
+	applyStepEvents(events: SessionStepEvents): void {
+		if (events.completedLapTime !== null) {
+			const formatted = formatLapTime(events.completedLapTime);
+			this.bannerText = events.isNewBestLap
+				? `NEW BEST LAP · ${formatted}`
+				: `LAP COMPLETE · ${formatted}`;
+			this.bannerTone = events.isNewBestLap ? 'best' : 'lap';
+			this.bannerTimeoutSec = 3.0;
+			return;
+		}
+
+		if (events.completedSector !== null && events.completedSectorTime !== null) {
+			this.bannerText = `SECTOR ${events.completedSector} · ${events.completedSectorTime.toFixed(2)}s`;
+			this.bannerTone = 'sector';
+			this.bannerTimeoutSec = 2.0;
+		}
+	}
+
+	clearBanner(): void {
+		this.bannerText = null;
+		this.bannerTimeoutSec = 0;
+	}
+}

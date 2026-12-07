@@ -13,9 +13,9 @@ Run from the repository root:
 - `npm run lint` — Run Prettier check and ESLint (`recommendedTypeChecked`)
 - `npm run format` — Format workspace files with Prettier
 - `npm run build` — Build production SvelteKit bundle
-- `npm run test:unit` — Run Vitest unit tests (`tests/unit/`) _(added in Phase 1)_
-- `npm run test:e2e` — Run Playwright browser tests (`tests/e2e/`) _(added in Phase 1)_
-- `npm run verify` — Full verification gate (`check`, `lint`, `test:unit`, `build`) _(added in Phase 1)_
+- `npm run test:unit` — Run Vitest unit tests (`tests/unit/`)
+- `npm run test:e2e` — Run Playwright browser tests (`tests/e2e/`)
+- `npm run verify` — Full verification gate (`check`, `lint`, `test:unit`, `build`)
 
 ## Architecture & Layer Boundaries
 
@@ -45,11 +45,20 @@ src/
 5. **No Dumping-Ground Files**: Never create `utils.ts`, `helpers.ts`, `common/`, or `misc/`. Place every file in its specific domain folder above.
 6. **Path Aliases**: Use `#lib/...` (configured in `package.json`) for cross-module imports inside `src/lib/`.
 
+## Performance, Responsiveness & Zero-Jitter Gameplay
+
+Smooth, lag-free, low-latency driving feel is a first-class requirement on every change:
+
+- **Fast Input Response**: Poll keyboard, gamepad, and touch inputs at the start of every frame with zero artificial delay on throttle/brake/steer; blur clicked HUD buttons immediately so `Space` (handbrake) never triggers UI focus actions.
+- **Jitter-Free Frame Pacing**: Run physics at `FIXED_DT = 1 / 60` (`MAX_FRAME_DT = 0.1`), and drive camera tracking with frame-rate-independent exponential smoothing (`1 - Math.exp(-k * dt)`) and shortest-angle yaw wrapping so motion stays silky across 60/120/144+ Hz displays.
+- **Zero Per-Frame GC / Lag Spikes**: Never allocate objects, arrays, `THREE.Vector3`s, or run `JSON.parse`/`localStorage` inside 60 Hz physics, AI, audio, or render hot paths; reuse pre-allocated scratch buffers and `Float64Array` tables.
+- **Lean GPU & DOM Budget**: Cap `devicePixelRatio` at `<= 2`, keep shadow maps `<= 1024x1024`, merge or instance static/particle geometry to minimize draw calls, throttle reactive Svelte HUD snapshots (`~20 Hz`), and avoid forced DOM layout reflows during animation frames.
+
 ## Code Quality & Type Safety
 
 - **Zero `any` Policy**: Never use `any`, `@ts-ignore`, or `eslint-disable`. Use strict interfaces, discriminated unions, generics, or `unknown` with type guards.
+- **Zero Build or Lint Errors**: `npm run check`, `npm run lint` (Prettier + ESLint), and `npm run build` must always pass with zero errors and zero warnings before any task is considered complete.
 - **Size & Complexity Limits**: Keep standard modules concise (< 300–500 lines), functions <= 75 lines, and nesting <= 3 levels.
-- **Zero Per-Frame Heap Churn**: Avoid allocating temporary vectors/arrays inside the 60 Hz physics/render hot paths; reuse pre-allocated buffers or scalar fields.
 
 ## Phase-Wise Workflow Contract
 

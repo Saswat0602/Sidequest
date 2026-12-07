@@ -16,6 +16,10 @@ test.describe('Phase 1 WebGL viewport', () => {
 
 		await page.goto('/');
 
+		await expect(page).toHaveTitle(/Kerb Racing/);
+		const iconHref = await page.locator('link[rel="icon"]').getAttribute('href');
+		expect(iconHref).toBeTruthy();
+
 		const canvas = page.getByLabel('Kerb Racing 3D Viewport');
 		await expect(canvas).toBeVisible();
 

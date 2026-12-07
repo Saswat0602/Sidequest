@@ -259,14 +259,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Crossing the start/finish line in reverse does not increment lap count.
-- [ ] Completing sectors 1 -> 2 -> 3 -> finish records deterministic lap time (`steps * FIXED_DT`).
-- [ ] Computes accurate live delta against stored best-lap sector benchmarks.
+- [x] Crossing the start/finish line in reverse does not increment lap count.
+- [x] Completing sectors 1 -> 2 -> 3 -> finish records deterministic lap time (`steps * FIXED_DT`).
+- [x] Computes accurate live delta against stored best-lap sector benchmarks.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/timing.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
+- [x] Tests pass: `npm run test:unit -- tests/unit/timing.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
 - [ ] Manual check: Drive backwards over start/finish in browser and confirm lap stays at 1.
 
 **Dependencies:** Task 8
@@ -286,14 +286,14 @@
 
 **Acceptance criteria:**
 
-- [ ] HUD renders cleanly inside viewport on desktop (`1280x720`) and mobile (`390x844`) with zero overflow.
-- [ ] Pressing `Esc` or Pause freezes simulation steps and shows Resume / Restart / Exit controls.
-- [ ] Minimap shows full circuit outline and real-time player dot position.
+- [x] HUD renders cleanly inside viewport on desktop (`1280x720`) and mobile (`390x844`) with zero overflow.
+- [x] Pressing `Esc` or Pause freezes simulation steps and shows Resume / Restart / Exit controls.
+- [x] Minimap shows full circuit outline and real-time player dot position.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit`
-- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
+- [x] Tests pass: `npm run test:unit`
+- [x] Build succeeds: `npm run check && npm run lint && npm run build`
 - [ ] Manual check: Verify Pause freezes car & timer, and Resume continues cleanly.
 
 **Dependencies:** Task 9
@@ -315,14 +315,14 @@
 
 **Acceptance criteria:**
 
-- [ ] AudioContext initializes safely on first user gesture and handles browser autoplay restrictions gracefully.
-- [ ] Engine pitch tracks RPM/gear; kerb rumble plays strictly while tires contact rumble kerbs.
-- [ ] Mute toggle silences master gain cleanly and pauses audio nodes when race is paused.
+- [x] AudioContext initializes safely on first user gesture and handles browser autoplay restrictions gracefully.
+- [x] Engine pitch tracks RPM/gear; kerb rumble plays strictly while tires contact rumble kerbs.
+- [x] Mute toggle silences master gain cleanly and pauses audio nodes when race is paused.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit`
-- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
+- [x] Tests pass: `npm run test:unit`
+- [x] Build succeeds: `npm run check && npm run lint && npm run build`
 - [ ] Manual check: Listen to engine shifts, tyre squeal in corners, kerb rumble, and mute toggle.
 
 **Dependencies:** Task 8
@@ -339,8 +339,8 @@
 
 ### Checkpoint 3: Time Trial Loop Complete (After Tasks 9–11)
 
-- [ ] `npm run verify` passes with timing unit tests
-- [ ] Full solo Time Trial loop (drive -> sectors -> lap completion -> pause/restart -> audio) works end-to-end
+- [x] `npm run verify` passes with timing unit tests
+- [x] Full solo Time Trial loop (drive -> sectors -> lap completion -> pause/restart -> audio) works end-to-end
 - [ ] Review with user before starting Phase 4
 
 ---

@@ -7,7 +7,9 @@
 </script>
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
+	<link rel="icon" type="image/svg+xml" href={favicon} />
+	<meta name="theme-color" content="#090f1c" />
+	<title>Kerb Racing — 3D Circuit Racer</title>
 </svelte:head>
 
 {@render children()}

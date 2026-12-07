@@ -1,0 +1,64 @@
+<script lang="ts">
+	interface Props {
+		muted: boolean;
+		onResume: () => void;
+		onRestart: () => void;
+		onToggleMute: () => void;
+	}
+
+	let { muted, onResume, onRestart, onToggleMute }: Props = $props();
+</script>
+
+<div
+	role="dialog"
+	aria-modal="true"
+	aria-labelledby="pause-modal-title"
+	data-testid="pause-modal"
+	class="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
+>
+	<div
+		class="w-full max-w-sm rounded-2xl border border-white/15 bg-slate-900 p-6 text-slate-100 shadow-2xl"
+	>
+		<h2 id="pause-modal-title" class="text-lg font-bold tracking-wider uppercase">
+			Session Paused
+		</h2>
+		<p class="mt-1 text-xs text-slate-400">Physics and lap timer are frozen until you resume.</p>
+
+		<div class="mt-5 flex flex-col gap-2.5">
+			<button
+				type="button"
+				data-testid="resume-button"
+				onclick={onResume}
+				class="w-full rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500 focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:outline-none"
+			>
+				Resume Driving
+			</button>
+
+			<button
+				type="button"
+				data-testid="restart-button"
+				onclick={onRestart}
+				class="w-full rounded-lg border border-white/15 bg-slate-800 px-4 py-2.5 text-sm font-semibold text-slate-100 transition hover:bg-slate-700 focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:outline-none"
+			>
+				Restart Session
+			</button>
+
+			<button
+				type="button"
+				onclick={onToggleMute}
+				class="w-full rounded-lg border border-white/15 bg-slate-800/70 px-4 py-2 text-sm font-medium text-slate-200 transition hover:bg-slate-700 focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:outline-none"
+			>
+				{muted ? 'Unmute Audio' : 'Mute Audio'}
+			</button>
+		</div>
+
+		<div class="mt-5 rounded-lg border border-white/10 bg-slate-950/60 p-3 text-xs text-slate-300">
+			<div class="font-semibold text-slate-100">Controls</div>
+			<ul class="mt-1.5 space-y-1 text-[11px] text-slate-400">
+				<li>WASD / Arrows — Throttle, Brake & Steer</li>
+				<li>Space — Handbrake Drift · R — Reset to Track</li>
+				<li>M — Toggle Audio · Esc / P — Pause</li>
+			</ul>
+		</div>
+	</div>
+</div>

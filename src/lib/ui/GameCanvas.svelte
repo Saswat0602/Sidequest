@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { createSoundEngine } from '#lib/audio/sound-engine.js';
+	import type { AudioTelemetry } from '#lib/audio/types.js';
+	import type { GameCanvasControls, HudState } from '#lib/game/hud-state.svelte.js';
 	import { FixedStepAccumulator } from '#lib/game/loop.js';
 	import { FreeDriveSession, type TelemetrySnapshot } from '#lib/game/session.js';
 	import { createInputController } from '#lib/input/controller.js';
@@ -11,10 +14,11 @@
 
 	interface Props {
 		track?: TrackDefinition;
-		onTelemetry?: (snapshot: TelemetrySnapshot) => void;
+		hud: HudState;
+		onControlsReady?: (controls: GameCanvasControls) => void;
 	}
 
-	let { track = CLUB_CIRCUIT, onTelemetry }: Props = $props();
+	let { track = CLUB_CIRCUIT, hud, onControlsReady }: Props = $props();
 
 	let canvasEl = $state<HTMLCanvasElement | null>(null);
 	let initError = $state<string | null>(null);
@@ -44,16 +48,73 @@
 		cameraRig.snapToVehicle(viewport.camera, session.vehicle);
 
 		const inputController = createInputController(window);
+		const soundEngine = createSoundEngine();
 		const accumulator = new FixedStepAccumulator();
+
 		const telemetryScratch: TelemetrySnapshot = {
 			speedKmh: 0,
+			speedMps: 0,
 			gear: 1,
 			rpmNormalized: 0,
+			throttle: 0,
+			slipAngle: 0,
 			surface: 'asphalt',
 			onKerb: false,
-			hitBarrier: false
+			hitBarrier: false,
+			lap: 1,
+			currentLapTime: 0,
+			bestLapTime: null,
+			lastLapTime: null,
+			liveDelta: null,
+			currentSector: 1,
+			trackS: 0,
+			playerX: 0,
+			playerZ: 0,
+			paused: false
+		};
+		const audioScratch: AudioTelemetry = {
+			speedMps: 0,
+			rpmNormalized: 0,
+			gear: 1,
+			throttle: 0,
+			slipAngle: 0,
+			surface: 'asphalt',
+			hitBarrierEdge: false,
+			paused: false
 		};
 		const stepInput = createEmptyInputFrame();
+
+		const syncHudNow = (dt = 0): void => {
+			hud.syncFromTelemetry(session.readTelemetry(telemetryScratch), dt);
+		};
+
+		const controls: GameCanvasControls = {
+			togglePause: () => {
+				session.togglePause();
+				syncHudNow(0);
+			},
+			restart: () => {
+				session.restart(true);
+				accumulator.reset();
+				carMesh.updateFromState(session.vehicle);
+				cameraRig.snapToVehicle(viewport.camera, session.vehicle);
+				hud.clearBanner();
+				syncHudNow(0);
+			},
+			toggleMute: () => {
+				soundEngine.unlock();
+				const nextMuted = !soundEngine.isMuted();
+				soundEngine.setMuted(nextMuted);
+				hud.muted = nextMuted;
+			}
+		};
+		onControlsReady?.(controls);
+
+		const handleGestureUnlock = (): void => {
+			soundEngine.unlock();
+		};
+		window.addEventListener('pointerdown', handleGestureUnlock, { passive: true });
+		window.addEventListener('keydown', handleGestureUnlock, { passive: true });
 
 		let lastTimeMs = performance.now();
 		let hudTimer = 0;
@@ -64,19 +125,37 @@
 			lastTimeMs = nowMs;
 
 			const frameInput = inputController.poll(deltaSeconds);
+			if (frameInput.pausePressed) {
+				controls.togglePause();
+			}
+			if (frameInput.mutePressed) {
+				controls.toggleMute();
+			}
+
 			stepInput.throttle = frameInput.throttle;
 			stepInput.brake = frameInput.brake;
 			stepInput.steer = frameInput.steer;
 			stepInput.handbrake = frameInput.handbrake;
 			stepInput.resetPressed = frameInput.resetPressed;
-			stepInput.pausePressed = frameInput.pausePressed;
+			stepInput.pausePressed = false;
 			stepInput.cameraPressed = frameInput.cameraPressed;
+			stepInput.mutePressed = false;
 
+			let hitBarrierEdge = false;
 			accumulator.advance(deltaSeconds, (dt) => {
-				session.step(dt, stepInput);
-				// Edge-triggered actions apply once on the first fixed substep
+				const events = session.step(dt, stepInput);
+				if (events.hitBarrierEdge) hitBarrierEdge = true;
+
+				if (events.completedLapTime !== null) {
+					hud.applyStepEvents(events);
+					soundEngine.playCue(events.isNewBestLap ? 'best_lap' : 'lap');
+					syncHudNow(0);
+				} else if (events.completedSector !== null) {
+					hud.applyStepEvents(events);
+					soundEngine.playCue('sector');
+				}
+
 				stepInput.resetPressed = false;
-				stepInput.pausePressed = false;
 				stepInput.cameraPressed = false;
 			});
 
@@ -84,24 +163,38 @@
 			cameraRig.update(viewport.camera, session.vehicle, deltaSeconds);
 			viewport.render();
 
+			audioScratch.speedMps = session.vehicle.speed;
+			audioScratch.rpmNormalized = Math.max(
+				0,
+				Math.min(1, (session.vehicle.rpm - 2200) / (8800 - 2200))
+			);
+			audioScratch.gear = session.vehicle.gear;
+			audioScratch.throttle = session.vehicle.throttleApplied;
+			audioScratch.slipAngle = session.vehicle.slipAngle;
+			audioScratch.surface = session.vehicle.surface;
+			audioScratch.hitBarrierEdge = hitBarrierEdge;
+			audioScratch.paused = session.paused;
+			soundEngine.update(audioScratch);
+
 			hudTimer += deltaSeconds;
-			if (onTelemetry && hudTimer >= 0.05) {
+			if (hudTimer >= 0.05) {
+				syncHudNow(hudTimer);
 				hudTimer = 0;
-				onTelemetry(session.readTelemetry(telemetryScratch));
 			}
 
 			rafId = requestAnimationFrame(frame);
 		};
 
-		if (onTelemetry) {
-			onTelemetry(session.readTelemetry(telemetryScratch));
-		}
+		syncHudNow(0);
 		viewport.render();
 		rafId = requestAnimationFrame(frame);
 
 		return () => {
 			active = false;
 			cancelAnimationFrame(rafId);
+			window.removeEventListener('pointerdown', handleGestureUnlock);
+			window.removeEventListener('keydown', handleGestureUnlock);
+			soundEngine.dispose();
 			inputController.dispose();
 			viewport?.scene.remove(carMesh.group);
 			carMesh.dispose();

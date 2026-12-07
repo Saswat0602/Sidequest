@@ -1,0 +1,84 @@
+import { expect, test } from '@playwright/test';
+
+test.describe('Phase 3 timing HUD, minimap, and pause modal', () => {
+	test('renders lap timer, minimap, mute toggle, and freeze/restart pause flow', async ({
+		page
+	}) => {
+		const consoleErrors: string[] = [];
+		const pageErrors: string[] = [];
+
+		page.on('console', (msg) => {
+			if (msg.type() === 'error') {
+				consoleErrors.push(msg.text());
+			}
+		});
+		page.on('pageerror', (error) => {
+			pageErrors.push(error.message);
+		});
+
+		await page.goto('/');
+
+		await expect(page.getByTestId('lap-counter')).toHaveText('LAP 1');
+		await expect(page.getByTestId('best-lap')).toHaveText('--:--.---');
+		await expect(page.getByLabel('Club Circuit minimap')).toBeVisible();
+		await expect(page.getByTestId('minimap-player-dot')).toBeVisible();
+
+		// Drive briefly to verify timer and speed advance
+		await page.keyboard.down('KeyW');
+		await expect
+			.poll(async () => Number((await page.getByTestId('speed-value').textContent()) ?? '0'), {
+				timeout: 5000
+			})
+			.toBeGreaterThanOrEqual(25);
+		await page.keyboard.up('KeyW');
+
+		const timerTextBeforePause = await page.getByTestId('lap-timer').textContent();
+		expect(timerTextBeforePause).not.toBe('00:00.000');
+
+		// Toggle mute via HUD button before pausing
+		const muteBtn = page.getByTestId('mute-button');
+		await expect(muteBtn).toHaveAttribute('aria-pressed', 'false');
+		await muteBtn.click();
+		await expect(muteBtn).toHaveAttribute('aria-pressed', 'true');
+		await muteBtn.click();
+		await expect(muteBtn).toHaveAttribute('aria-pressed', 'false');
+
+		// Pause via Escape and confirm timer stays frozen
+		await page.keyboard.press('Escape');
+		const pauseModal = page.getByTestId('pause-modal');
+		await expect(pauseModal).toBeVisible();
+
+		const frozenTimer = await page.getByTestId('lap-timer').textContent();
+		await page.waitForTimeout(250);
+		await expect(page.getByTestId('lap-timer')).toHaveText(frozenTimer ?? '');
+
+		// Toggle mute from inside PauseModal
+		await pauseModal.getByRole('button', { name: 'Mute Audio' }).click();
+		await expect(muteBtn).toHaveAttribute('aria-pressed', 'true');
+
+		// Resume hides PauseModal, then pause again and Restart resets cleanly
+		await page.getByTestId('resume-button').click();
+		await expect(pauseModal).toBeHidden();
+		await page.keyboard.press('Escape');
+		await expect(pauseModal).toBeVisible();
+
+		await page.getByTestId('restart-button').click();
+		await expect(pauseModal).toBeHidden();
+		await expect(page.getByTestId('speed-value')).toHaveText('0');
+		await expect(page.getByTestId('lap-timer')).toHaveText('00:00.000');
+
+		// Confirm zero overflow at mobile viewport too
+		await page.setViewportSize({ width: 390, height: 844 });
+		const mobileOverflow = await page.evaluate(() => ({
+			scrollWidth: document.documentElement.scrollWidth,
+			innerWidth: window.innerWidth,
+			scrollHeight: document.documentElement.scrollHeight,
+			innerHeight: window.innerHeight
+		}));
+		expect(mobileOverflow.scrollWidth).toBeLessThanOrEqual(mobileOverflow.innerWidth);
+		expect(mobileOverflow.scrollHeight).toBeLessThanOrEqual(mobileOverflow.innerHeight);
+
+		expect(consoleErrors).toEqual([]);
+		expect(pageErrors).toEqual([]);
+	});
+});
