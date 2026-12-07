@@ -349,7 +349,7 @@
 
 ### Task 12: Elevation-Aware Embankments, Instanced Scenery & Levels 2–4 Circuits
 
-**Description:** Add embankment skirts for elevated terrain, instanced biome scenery (grandstands/trees, corner chevrons, coastal/sandstone props, dusk skyline monoliths & portal arches per `dummy.html` reference), and author Level 2 ("Azure Bay" coastal chicane), Level 3 ("Stelvio Park" alpine switchback with elevation & gravel traps), and Level 4 ("Kerbstone GP" dusk/night championship circuit) in a unified catalog.
+**Description:** Add embankment skirts for elevated terrain, instanced biome scenery (grandstands & pine trees on Level 1/3, coastal palm trees & chevrons on Level 2 per `dummy2.html`, dusk/night skyline monoliths & dual-color portal arches on Level 4 per `dummy.html`/`dummy2.html`), and author Level 2 ("Azure Bay"), Level 3 ("Stelvio Park"), and Level 4 ("Kerbstone GP") in a unified catalog.
 
 **Acceptance criteria:**
 
@@ -409,7 +409,7 @@
 
 ### Task 14: Main Menu (Live Orbit Showcase), Level/Garage Select & Post-Race Results UI
 
-**Description:** Build Main Menu overlaid on a live 3D orbit showcase camera, 4-Level Circuit & Garage Select screen (track silhouette SVG, difficulty, grid size, par times, medals, lock badge, car/livery/handling picker, personal best), and Post-Race Podium/Results screen with Retry / Next Level / Menu actions.
+**Description:** Build Main Menu overlaid on a live 3D orbit showcase camera, 4-Level Circuit & Garage Select screen (track silhouette SVG, difficulty, grid size, par times, medals, lock badge, car cards with Speed/Handling/Drift stat bars per `dummy2.html`, livery/handling picker, personal best), and Post-Race Podium/Results screen with Retry / Next Level / Menu actions.
 
 **Acceptance criteria:**
 
@@ -571,7 +571,7 @@
 
 ### Task 19: Camera Angles, Render Alpha Interpolation & Instanced Particles/Skids
 
-**Description:** Add `prevState` -> `currState` render interpolation by `alpha` for jitter-free 60/120/144+ Hz motion, camera angle cycling (`C` key / HUD toggle: Chase, Hood, Elevated), pre-allocated `InstancedMesh` ring buffers for tyre smoke, kerb dust, and road skid marks (`PARTICLE_CAP = 80`, `SKID_CAP = 160`, zero per-frame allocations), and car headlights on dusk/night Level 4.
+**Description:** Add `prevState` -> `currState` render interpolation by `alpha` for jitter-free 60/120/144+ Hz motion, camera angle cycling (`C` key / HUD toggle: Chase, Hood, Elevated) with impact micro-shake, radial car contact shadows (`dummy2.html`), GPU-composited `scaleX` RPM/redline & speed-line HUD polish, pre-allocated `InstancedMesh` ring buffers for tyre smoke, kerb dust, sparks, and road skid marks (`PARTICLE_CAP = 80`, `SKID_CAP = 160`), and car headlights on dusk/night Level 4.
 
 **Acceptance criteria:**
 

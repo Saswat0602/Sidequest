@@ -4,7 +4,7 @@
 
 **Kerb Racing** is a deterministic 3D sim-cade circuit racing game built with SvelteKit 3, Svelte 5 (runes mode), TypeScript, Tailwind CSS v4, and Three.js. Players focus on braking zones, apexes, kerb grip/rumble, and lap times across 4 progressively challenging circuits with selectable car classes, handling presets, AI opponents, F1 launch-control grid starts, Time Trial ghost playback, procedural 3D visuals/instanced scenery, procedural Web Audio soundscapes, and Desktop/Gamepad/Mobile Touch controls.
 
-_(Design reference: `dummy.html` serves as an architectural & feature reference for render-state `alpha` interpolation, embankment skirts, instanced biome scenery, instanced particle/skid ring buffers, car classes/handling presets, F1 launch control, and 3-second rewind.)_
+_(Design references: `dummy.html` and `dummy2.html` serve as architectural & feature references for render-state `alpha` interpolation, car contact shadows, embankment skirts, instanced biome scenery, instanced particle/skid ring buffers, zero-reflow `scaleX` HUD bars, car classes/handling presets, F1 launch control, and 3-second rewind.)_
 
 ## Architecture Decisions
 
@@ -14,7 +14,7 @@ _(Design reference: `dummy.html` serves as an architectural & feature reference 
 - **Reactive State Bridge**: Physics and AI run on plain TypeScript structs at 60 Hz; `src/lib/game/hud-state.svelte.ts` receives throttled (~20 Hz) snapshots so Svelte 5 UI updates remain lightweight.
 - **Multi-Level Career Progression & Garages**:
   - **Level 1 — Club Circuit (Kerb Academy)**: Wide flat asphalt, 2 sweepers + 1 heavy hairpin, flat/rumble kerbs, grandstands & pine trees, 4 cars / 3 laps (unlocked by default).
-  - **Level 2 — Azure Bay (Coastal Chicane)**: Fast coastal sweepers into tight left-right S-chicane, raised rumble/sausage kerbs & corner chevrons, 6 cars / 3 laps (unlock: P3+ or Bronze on Level 1).
+  - **Level 2 — Azure Bay (Coastal Chicane)**: Fast coastal sweepers into tight left-right S-chicane, raised rumble/sausage kerbs, coastal palm trees & corner chevrons, 6 cars / 3 laps (unlock: P3+ or Bronze on Level 1).
   - **Level 3 — Stelvio Park (Alpine Switchback)**: Elevation undulation (+uphill braking, -downhill compression), embankment skirts, camber turns, gravel traps, 6 cars / 4 laps (unlock: P2+ or Bronze on Level 2).
   - **Level 4 — Kerbstone GP (Midnight / Dusk Championship)**: Full GP layout with long straight, double-apex, technical chicane, glowing portal arches, skyline monoliths, car headlights, 8 cars / 5 laps (unlock: P2+ or Bronze on Level 3).
   - **Car Classes & Handling Presets** _(from `dummy.html` reference)_: Selectable cars (`Apex GT3`, `S15 Drift`, `Formula V10`) + 6 liveries + handling modes (`Assist`, `Sport`, `Pro`) controlling slip freedom, opposite-lock counter-steer assist, and ESC.
