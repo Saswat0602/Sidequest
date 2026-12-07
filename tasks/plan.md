@@ -1,8 +1,8 @@
-# Implementation Plan: Kerb Racing
+# Implementation Plan: Kerb Arcade & Kerb Racing
 
 ## Overview
 
-**Kerb Racing** is a deterministic 3D sim-cade circuit racing game built with SvelteKit 3, Svelte 5 (runes mode), TypeScript, Tailwind CSS v4, and Three.js. Players focus on braking zones, apexes, kerb grip/rumble, and lap times across 4 progressively challenging circuits with selectable car classes, handling presets, AI opponents, F1 launch-control grid starts, Time Trial ghost playback, procedural 3D visuals/instanced scenery, procedural Web Audio soundscapes, and Desktop/Gamepad/Mobile Touch controls.
+**Kerb Arcade** is a multi-game SvelteKit 3 + Svelte 5 (runes mode) + TypeScript + Tailwind CSS v4 + Three.js browser gaming portal. The root route (`/`) serves as an interactive **Game Hub** where users choose which game to play, while each game lives in its own isolated route (`/games/<slug>`) and domain directory (`src/lib/games/<slug>/`) backed by shared infrastructure in `src/lib/platform/`. **Kerb Racing** is the flagship deterministic 3D sim-cade circuit racing game.
 
 _(Design references: `dummy.html` and `dummy2.html` serve as architectural & feature references for render-state `alpha` interpolation, car contact shadows, embankment skirts, instanced biome scenery, instanced particle/skid ring buffers, zero-reflow `scaleX` HUD bars, car classes/handling presets, F1 launch control, and 3-second rewind.)_
 
@@ -46,14 +46,21 @@ Detailed acceptance criteria, verification commands, dependencies, and file list
 - Task 11: Procedural Web Audio API Soundscape
 - **Checkpoint 3**: End-to-end solo Time Trial loop verified with audio and telemetry.
 
-### Phase 4: Multi-Level Circuits, Car Classes, Career Progression & Menus
+### Phase 4: Multi-Level Circuits, Car Classes, Career Progression & Menus _(Complete)_
 
 - Task 12: Elevation-Aware Embankments, Instanced Scenery & Levels 2–4 Circuits
 - Task 13: Car Classes, Handling Presets, Career Medals & Validated Persistence
 - Task 14: Main Menu (Live Orbit Showcase), Level/Garage Select & Post-Race Results UI
 - **Checkpoint 4**: Multi-level selection, car classes, unlocks, and `localStorage` persistence verified.
 
-### Phase 5: AI Opponents, F1 Launch Grid & Race Standings
+### Phase 4.5: Multi-Game Platform & Arcade Hub Restructure _(Complete)_
+
+- Task R1: Extract shared `src/lib/platform/` layer (`loop.ts`, `input/`, `storage/`, `game-catalog.ts`)
+- Task R2: Migrate Kerb Racing to `src/lib/games/kerb-racing/` & `/games/kerb-racing` with Return to Hub links
+- Task R3: Build Game Hub launcher at `/` (`GameHub.svelte`, `GameCard.svelte`) & verify E2E routing
+- **Checkpoint 4.5**: Multi-game routing, clean WebGL disposal on exit to hub, and all tests passing.
+
+### Phase 5: AI Opponents, F1 Launch Grid & Race Standings _(Kerb Racing)_
 
 - Task 15: AI Racing Line Curvature Profiler & Driver Controller
 - Task 16: Car-to-Car Soft Collisions, Slipstream & Race Standings

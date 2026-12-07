@@ -9,7 +9,7 @@
 <svelte:head>
 	<link rel="icon" type="image/svg+xml" href={favicon} />
 	<meta name="theme-color" content="#090f1c" />
-	<title>Kerb Racing — 3D Circuit Racer</title>
+	<title>Kerb Arcade — Game Hub</title>
 </svelte:head>
 
 {@render children()}

@@ -1,0 +1,102 @@
+import type {
+	CareerSaveData,
+	LapProgressionOutcome,
+	MedalTier,
+	TrackRecord
+} from '#lib/games/kerb-racing/progression/types.js';
+import type { ParTimes, TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
+
+const MEDAL_RANK: Record<MedalTier, number> = {
+	none: 0,
+	bronze: 1,
+	silver: 2,
+	gold: 3
+};
+
+export function createDefaultCareerSave(catalog: readonly TrackDefinition[]): CareerSaveData {
+	const records: Record<string, TrackRecord> = {};
+	for (const track of catalog) {
+		records[track.id] = { bestLapSeconds: null, medal: 'none', completedLaps: 0 };
+	}
+	return {
+		version: 1,
+		selectedTrackId: catalog[0]?.id ?? 'club-circuit',
+		selectedCarId: 'gt3',
+		selectedLiveryId: 'crimson',
+		selectedHandling: 'sport',
+		muted: false,
+		records
+	};
+}
+
+export function evaluateMedal(lapTimeSeconds: number, parTimes: ParTimes): MedalTier {
+	if (!Number.isFinite(lapTimeSeconds) || lapTimeSeconds <= 0) {
+		return 'none';
+	}
+	if (lapTimeSeconds <= parTimes.gold) return 'gold';
+	if (lapTimeSeconds <= parTimes.silver) return 'silver';
+	if (lapTimeSeconds <= parTimes.bronze) return 'bronze';
+	return 'none';
+}
+
+export function higherMedal(a: MedalTier, b: MedalTier): MedalTier {
+	return MEDAL_RANK[a] >= MEDAL_RANK[b] ? a : b;
+}
+
+export function isTrackUnlocked(
+	track: TrackDefinition,
+	catalog: readonly TrackDefinition[],
+	records: Readonly<Record<string, TrackRecord>>
+): boolean {
+	if (track.levelNumber <= 1) return true;
+	const prevTrack = catalog.find((t) => t.levelNumber === track.levelNumber - 1);
+	if (!prevTrack) return true;
+	const prevRecord = records[prevTrack.id];
+	return prevRecord !== undefined && MEDAL_RANK[prevRecord.medal] >= MEDAL_RANK.bronze;
+}
+
+export function recordLapCompletion(
+	save: CareerSaveData,
+	track: TrackDefinition,
+	lapTimeSeconds: number,
+	catalog: readonly TrackDefinition[]
+): LapProgressionOutcome {
+	const prevRec = save.records[track.id] ?? {
+		bestLapSeconds: null,
+		medal: 'none',
+		completedLaps: 0
+	};
+	const medalEarned = evaluateMedal(lapTimeSeconds, track.parTimes);
+	const isNewBest = prevRec.bestLapSeconds === null || lapTimeSeconds < prevRec.bestLapSeconds;
+
+	const nextRec: TrackRecord = {
+		bestLapSeconds: isNewBest ? lapTimeSeconds : prevRec.bestLapSeconds,
+		medal: higherMedal(prevRec.medal, medalEarned),
+		completedLaps: prevRec.completedLaps + 1
+	};
+
+	const nextRecords: Record<string, TrackRecord> = {
+		...save.records,
+		[track.id]: nextRec
+	};
+
+	let unlockedTrackId: string | null = null;
+	const nextTrack = catalog.find((t) => t.levelNumber === track.levelNumber + 1);
+	if (
+		nextTrack &&
+		!isTrackUnlocked(nextTrack, catalog, save.records) &&
+		isTrackUnlocked(nextTrack, catalog, nextRecords)
+	) {
+		unlockedTrackId = nextTrack.id;
+	}
+
+	return {
+		save: {
+			...save,
+			records: nextRecords
+		},
+		medalEarned,
+		isNewBest,
+		unlockedTrackId
+	};
+}

@@ -1,8 +1,8 @@
-# AGENTS.md — Kerb Racing
+# AGENTS.md — Kerb Arcade (Multi-Game Platform & Kerb Racing)
 
 ## Project Overview
 
-**Kerb Racing** is a deterministic 3D sim-cade circuit racing game built with **SvelteKit 3**, **Svelte 5 (runes mode)**, **TypeScript (strict)**, **Tailwind CSS v4**, and **Three.js**. Players attack braking zones, apexes, and rumble kerbs across 4 progressively technical circuits against AI opponents and Time Trial ghost cars.
+**Kerb Arcade** is a multi-game browser gaming platform built with **SvelteKit 3**, **Svelte 5 (runes mode)**, **TypeScript (strict)**, **Tailwind CSS v4**, and **Three.js**. The root route (`/`) presents the **Game Hub** launcher where players choose a game, and each game lives in its own isolated route (`/games/<slug>`) and domain module (`src/lib/games/<slug>/`). **Kerb Racing** is the flagship 3D sim-cade circuit racer.
 
 ## Commands
 
@@ -19,31 +19,44 @@ Run from the repository root:
 
 ## Architecture & Layer Boundaries
 
-Keep simulation, rendering, audio, input, persistence, and UI strictly separated:
+Keep shared platform infrastructure, individual games, simulation, rendering, audio, input, persistence, and UI strictly separated:
 
 ```text
 src/
-├── routes/                  # SvelteKit routes (+layout.svelte, +page.svelte, layout.css)
+├── routes/
+│   ├── +layout.svelte                 # App shell, favicon, default title, global CSS
+│   ├── +page.svelte                   # Game Hub launcher (choose a game)
+│   └── games/
+│       └── kerb-racing/+page.svelte   # Isolated route per game (/games/<slug>)
 └── lib/
-    ├── track/               # Closed 3D splines, elevation, kerb/surface queries, 4 circuit definitions
-    ├── physics/             # Sim-cade vehicle dynamics, weight transfer, tyre grip, car collisions
-    ├── ai/                  # Curvature speed profiler, racing-line steering/braking, overtaking
-    ├── game/                # Fixed-timestep loop, lap/sector timing, standings, ghost buffer, session
-    ├── input/               # Keyboard, Gamepad API, mobile touch controls -> unified InputFrame
-    ├── renderer/            # Three.js WebGL host, procedural track/car meshes, cameras, particles
-    ├── audio/               # Web Audio API procedural engine RPM, kerb rumble, tyre screech, chimes
-    ├── progression/         # Career unlocks, Bronze/Silver/Gold medals, validated localStorage storage
-    └── ui/                  # Svelte 5 HUD, minimap, menus, level select, pause/podium, touch overlay
+    ├── platform/                      # Shared multi-game engine & portal infrastructure
+    │   ├── game-catalog.ts            # GameManifest registry for all playable/planned games
+    │   ├── loop.ts                    # Shared deterministic FixedStepAccumulator
+    │   ├── input/                     # Shared Keyboard + Gamepad polling -> InputFrame
+    │   ├── storage/                   # Safe StorageLike + JSON storage utilities
+    │   └── ui/                        # GameHub & GameCard launcher components
+    └── games/
+        └── kerb-racing/               # Self-contained Kerb Racing game module
+            ├── track/                 # Closed 3D splines, elevation, kerb/surface queries, 4 circuits
+            ├── physics/               # Sim-cade vehicle dynamics, weight transfer, tyre grip, collisions
+            ├── ai/                    # Curvature speed profiler, racing-line steering/braking, overtaking
+            ├── game/                  # Lap/sector timing, standings, ghost buffer, session, hud-state
+            ├── input/                 # (Optional game-specific input adapters)
+            ├── renderer/              # Three.js WebGL host, procedural track/car meshes, cameras, FX
+            ├── audio/                 # Web Audio API procedural engine RPM, kerb rumble, tyre screech
+            ├── progression/           # Career unlocks, Bronze/Silver/Gold medals, localStorage persistence
+            └── ui/                    # Svelte 5 HUD, minimap, menus, level select, pause/podium, touch
 ```
 
 ### Hard Architectural Rules
 
-1. **Pure Simulation Isolation**: Modules in `src/lib/track/`, `src/lib/physics/`, `src/lib/ai/`, `src/lib/game/` (except `.svelte.ts` UI state bridges), and `src/lib/progression/` (except `storage.ts`) MUST NOT import `three`, DOM/browser globals (`window`, `document`), or Svelte APIs. They must run deterministically in Node/Vitest.
-2. **Fixed-Timestep Determinism**: Vehicle physics, AI, collisions, and lap timing run at `FIXED_DT = 1 / 60` seconds with frame-delta clamping so results do not vary with monitor refresh rate.
-3. **Renderer Ownership & Disposal**: All Three.js scene objects, procedural meshes, materials, and cameras live in `src/lib/renderer/`. Every created `BufferGeometry`, `Material`, `Texture`, and `WebGLRenderer` must be explicitly disposed on track change or component unmount.
-4. **Svelte 5 Runes Mode**: `vite.config.ts` enforces runes mode across the project. Use `$state`, `$derived`, `$effect`, and `$props`. Keep high-frequency 60 Hz simulation data in plain TypeScript objects and sync throttled/display snapshots into reactive `.svelte.ts` state for the HUD.
-5. **No Dumping-Ground Files**: Never create `utils.ts`, `helpers.ts`, `common/`, or `misc/`. Place every file in its specific domain folder above.
-6. **Path Aliases**: Use `#lib/...` (configured in `package.json`) for cross-module imports inside `src/lib/`.
+1. **Multi-Game Isolation**: Each game lives under `src/lib/games/<slug>/` and `src/routes/games/<slug>/`. Never cross-import between two different games; shared primitives belong strictly in `src/lib/platform/`.
+2. **Pure Simulation Isolation**: Pure simulation modules (`src/lib/platform/loop.ts`, and per-game `track/`, `physics/`, `ai/`, `game/` except `.svelte.ts` UI bridges, and `progression/` except `storage.ts`) MUST NOT import `three`, DOM/browser globals (`window`, `document`), or Svelte APIs. They must run deterministically in Node/Vitest.
+3. **Fixed-Timestep Determinism**: Simulation steps run at `FIXED_DT = 1 / 60` seconds with frame-delta clamping so results do not vary with monitor refresh rate.
+4. **Renderer Ownership & Disposal**: All Three.js scene objects, procedural meshes, materials, and cameras live in each game's `renderer/` folder. Every created `BufferGeometry`, `Material`, `Texture`, and `WebGLRenderer` must be explicitly disposed on track change or route unmount (e.g., when returning to `/`).
+5. **Svelte 5 Runes Mode**: `vite.config.ts` enforces runes mode across the project. Use `$state`, `$derived`, `$effect`, and `$props`. Keep high-frequency 60 Hz simulation data in plain TypeScript objects and sync throttled/display snapshots into reactive `.svelte.ts` state for the HUD.
+6. **No Dumping-Ground Files**: Never create `utils.ts`, `helpers.ts`, `common/`, or `misc/`. Place every file in its specific domain folder above.
+7. **Path Aliases**: Use `#lib/...` (configured in `package.json`) for cross-module imports inside `src/lib/`.
 
 ## Performance, Responsiveness & Zero-Jitter Gameplay
 
