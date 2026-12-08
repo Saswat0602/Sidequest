@@ -40,6 +40,16 @@ test.describe('Multi-game Hub launcher', () => {
 		expect(mobileOverflow.scrollWidth).toBeLessThanOrEqual(mobileOverflow.innerWidth);
 
 		await page.setViewportSize({ width: 1280, height: 720 });
+		await expect(page.getByTestId('leaderboard-section')).toBeVisible();
+		await page.getByTestId('board-tab-kerb').click();
+		await page.getByTestId('board-tab-global').click();
+
+		await page.getByTestId('auth-button').click();
+		await expect(page.getByTestId('auth-modal')).toBeVisible();
+		await expect(page.getByTestId('google-login-btn')).toBeVisible();
+		await page.getByTestId('auth-close-btn').click();
+		await expect(page.getByTestId('auth-modal')).toBeHidden();
+
 		await page.getByTestId('play-game-kerb-racing').click();
 
 		await expect(page).toHaveURL(/\/games\/kerb-racing$/);

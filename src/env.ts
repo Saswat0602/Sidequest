@@ -1,0 +1,12 @@
+import { defineEnvVars } from '@sveltejs/kit/env';
+
+const optionalEnv = (value: string | undefined): string => (value ?? '').trim();
+
+export const variables = defineEnvVars({
+	MONGODB_URI: { schema: optionalEnv },
+	MONGODB_DB_NAME: { schema: optionalEnv },
+	AUTH_SESSION_SECRET: { schema: optionalEnv },
+	AUTH_ENCRYPTION_KEY: { schema: optionalEnv },
+	GOOGLE_CLIENT_ID: { schema: optionalEnv },
+	GOOGLE_CLIENT_SECRET: { schema: optionalEnv }
+});

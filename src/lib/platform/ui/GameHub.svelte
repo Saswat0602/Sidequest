@@ -3,14 +3,19 @@
 	import { onMount } from 'svelte';
 	import { loadCareerSave } from '#lib/games/kerb-racing/progression/storage.js';
 	import { TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
+	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
 	import { GAME_CATALOG } from '#lib/platform/game-catalog.js';
 	import { themeState, toggleThemeMode } from '#lib/platform/theme.svelte.js';
+	import AuthModal from '#lib/platform/ui/AuthModal.svelte';
 	import GameCard from '#lib/platform/ui/GameCard.svelte';
+	import LeaderboardSection from '#lib/platform/ui/LeaderboardSection.svelte';
 
 	let kerbStatsSummary = $state<string | null>(null);
+	let authOpen = $state(false);
+	let boardRefreshNonce = $state(0);
 	const featuredGame = GAME_CATALOG[0];
 
-	onMount(() => {
+	function refreshLocalStatsSummary(): void {
 		const save = loadCareerSave(window.localStorage, TRACK_CATALOG);
 		let medals = 0;
 		let totalLaps = 0;
@@ -24,6 +29,17 @@
 			totalLaps > 0
 				? `Career Progress: ${medals}/${TRACK_CATALOG.length} Circuit Medals · ${totalLaps} Laps Completed`
 				: 'Career Ready · 4 Circuits · Level 1 Open';
+	}
+
+	onMount(() => {
+		refreshLocalStatsSummary();
+		void authState.refresh().then(async () => {
+			if (authState.user && authState.online) {
+				await authState.syncLocalKerbCareer();
+				refreshLocalStatsSummary();
+				boardRefreshNonce += 1;
+			}
+		});
 	});
 
 	function scrollToSection(id: string): void {
@@ -63,11 +79,44 @@
 				</button>
 				<button
 					type="button"
+					onclick={() => scrollToSection('leaderboards')}
+					class="hidden cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium text-[var(--ka-ink-secondary)] transition-colors hover:text-[var(--ka-ink)] focus-visible:ring-2 focus-visible:ring-[var(--ka-border-strong)] focus-visible:outline-none sm:inline-flex"
+				>
+					Leaderboards
+				</button>
+				<button
+					type="button"
 					onclick={() => scrollToSection('standards')}
 					class="hidden cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium text-[var(--ka-ink-secondary)] transition-colors hover:text-[var(--ka-ink)] focus-visible:ring-2 focus-visible:ring-[var(--ka-border-strong)] focus-visible:outline-none sm:inline-flex"
 				>
 					Built For Play
 				</button>
+
+				{#if authState.user}
+					<button
+						type="button"
+						data-testid="auth-button"
+						onclick={() => {
+							void authState.logout();
+						}}
+						class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--ka-ink)] transition-colors hover:border-[var(--ka-border-strong)]"
+						title="Click to sign out"
+					>
+						<span>{authState.user.handle}</span>
+						<span class="text-[var(--ka-ink-muted)]">· Sign Out</span>
+					</button>
+				{:else}
+					<button
+						type="button"
+						data-testid="auth-button"
+						onclick={() => {
+							authOpen = true;
+						}}
+						class="inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--ka-ink)] transition-colors hover:border-[var(--ka-border-strong)]"
+					>
+						Sign In
+					</button>
+				{/if}
 
 				<button
 					type="button"
@@ -236,6 +285,9 @@
 			</div>
 		</section>
 
+		<!-- Platform & Per-Game Leaderboards -->
+		<LeaderboardSection refreshNonce={boardRefreshNonce} />
+
 		<!-- Platform Standards -->
 		<section
 			id="standards"
@@ -276,4 +328,15 @@
 			<span>Clean WebGL browser gaming · Zero downloads</span>
 		</div>
 	</footer>
+
+	<AuthModal
+		open={authOpen}
+		onClose={() => {
+			authOpen = false;
+		}}
+		onAuthenticated={() => {
+			refreshLocalStatsSummary();
+			boardRefreshNonce += 1;
+		}}
+	/>
 </div>

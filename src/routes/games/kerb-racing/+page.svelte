@@ -30,6 +30,7 @@
 		TrackAtmosphereMode
 	} from '#lib/games/kerb-racing/progression/types.js';
 	import type { TouchInputOverride } from '#lib/platform/input/types.js';
+	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
 	import { getTrackById, TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 	import GameCanvas from '#lib/games/kerb-racing/ui/GameCanvas.svelte';
 	import LevelSelect from '#lib/games/kerb-racing/ui/LevelSelect.svelte';
@@ -51,6 +52,14 @@
 
 	onMount(() => {
 		save = loadCareerSave(window.localStorage, TRACK_CATALOG);
+		void authState.refresh().then(async () => {
+			if (authState.user && authState.online) {
+				const synced = await authState.syncLocalKerbCareer();
+				if (synced) {
+					save = synced;
+				}
+			}
+		});
 	});
 
 	const activeTrack = $derived(getTrackById(save.selectedTrackId));
@@ -91,6 +100,16 @@
 		if (outcome.unlockedTrackId) {
 			sessionUnlockedTrackName = getTrackById(outcome.unlockedTrackId).name;
 		}
+		if (authState.user && authState.online) {
+			void authState.submitKerbRecord({
+				trackId: activeTrack.id,
+				mode: save.selectedMode,
+				carId: save.selectedCarId,
+				liveryId: save.selectedLiveryId,
+				handling: save.selectedHandling,
+				lapTimeSeconds
+			});
+		}
 	}
 
 	function handleSessionFinish(summary: SessionResultSummary): void {
@@ -109,6 +128,17 @@
 			persistSave(unlockOutcome.save);
 			if (unlockOutcome.unlockedTrackId) {
 				sessionUnlockedTrackName = getTrackById(unlockOutcome.unlockedTrackId).name;
+			}
+			if (authState.user && authState.online && summary.bestLapSeconds !== null) {
+				void authState.submitKerbRecord({
+					trackId: activeTrack.id,
+					mode: summary.mode,
+					carId: save.selectedCarId,
+					liveryId: save.selectedLiveryId,
+					handling: save.selectedHandling,
+					lapTimeSeconds: summary.bestLapSeconds,
+					playerPosition: summary.playerPosition
+				});
 			}
 		}
 		appPhase = 'results';
