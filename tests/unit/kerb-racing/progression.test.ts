@@ -110,13 +110,20 @@ describe('Car specs, handling presets & career progression', () => {
 
 		const updated = recordLapCompletion(recovered, TRACK_CATALOG[0], 20.0, TRACK_CATALOG).save;
 		saveCareerSave(
-			{ ...updated, selectedCarId: 'v10', selectedLiveryId: 'cobalt', muted: true },
+			{
+				...updated,
+				selectedCarId: 'v10',
+				selectedLiveryId: 'cobalt',
+				atmosphere: 'night',
+				muted: true
+			},
 			storage
 		);
 
 		const reloaded = loadCareerSave(storage, TRACK_CATALOG);
 		expect(reloaded.selectedCarId).toBe('v10');
 		expect(reloaded.selectedLiveryId).toBe('cobalt');
+		expect(reloaded.atmosphere).toBe('night');
 		expect(reloaded.muted).toBe(true);
 		expect(reloaded.records[TRACK_CATALOG[0].id]?.medal).toBe('gold');
 	});

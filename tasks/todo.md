@@ -522,7 +522,25 @@
 
 ---
 
-### Checkpoint 4.5: Multi-Game Platform Ready (After Tasks R1–R4)
+### Task R5: Platform Day/Night Mode, 3D Track Atmosphere & Per-Game Color Variation
+
+**Description:** Add global Day/Night theme switching across the `/` landing screen and game UIs (`src/lib/platform/theme.svelte.ts` + `layout.css`), add per-game accent palette variation (`GameThemeTokens` in `game-catalog.ts` & `GameCard.svelte`) so different games never share identical color styling, and add selectable `Auto / Day / Night` 3D track lighting in Kerb Racing (`viewport.ts`, `LevelSelect.svelte`, `MainMenu.svelte`, `PauseModal.svelte`).
+
+**Acceptance criteria:**
+
+- [x] Day / Night toggle switches `/` and Kerb Racing UI cleanly between Warm Alabaster and Neutral Matte Carbon and persists across reloads.
+- [x] `GameManifest` defines structured per-game `theme` tokens (`accent`, `accentHover`, etc.) with curated non-neon variations so each game has distinct visual identity.
+- [x] Kerb Racing supports `Auto / Day / Night` 3D track atmosphere across all 4 circuits with clean resource management.
+- [x] Unit tests and Playwright E2E tests verify theme persistence, Day/Night toggle, and zero console errors.
+
+**Verification:**
+
+- [x] Tests pass: `npm run test:unit && npm run test:e2e`
+- [x] Build succeeds: `npm run verify`
+
+---
+
+### Checkpoint 4.5: Multi-Game Platform Ready (After Tasks R1–R5)
 
 - [x] `npm run verify` passes with platform & Kerb Racing unit tests
 - [x] `npm run test:e2e` passes all hub and Kerb Racing E2E suites

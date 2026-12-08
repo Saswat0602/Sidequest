@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('Multi-game Hub launcher', () => {
-	test('renders Game Hub at /, launches Kerb Racing, and returns cleanly', async ({ page }) => {
+	test('renders Game Hub at /, toggles Day/Night mode, launches Kerb Racing, and returns cleanly', async ({
+		page
+	}) => {
 		const consoleErrors: string[] = [];
 		const pageErrors: string[] = [];
 
@@ -20,6 +22,15 @@ test.describe('Multi-game Hub launcher', () => {
 		await expect(page.getByRole('heading', { name: /Precision browser games/i })).toBeVisible();
 		await expect(page.getByTestId('game-card-kerb-racing')).toBeVisible();
 
+		// Verify Day -> Night theme switch and reload persistence
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'day');
+		await page.getByTestId('theme-toggle').click();
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+		await page.reload();
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+		await page.getByTestId('theme-toggle').click();
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'day');
+
 		// Check zero horizontal overflow on hub (desktop & mobile)
 		await page.setViewportSize({ width: 390, height: 844 });
 		const mobileOverflow = await page.evaluate(() => ({
@@ -36,10 +47,18 @@ test.describe('Multi-game Hub launcher', () => {
 		await expect(page.getByLabel('Kerb Racing 3D Viewport')).toBeVisible();
 		await expect(page.getByTestId('main-menu')).toBeVisible();
 
-		// Return to Game Hub and verify clean teardown
+		// Verify theme toggle & atmosphere selector inside Kerb Racing
+		await page.getByTestId('menu-theme-toggle').click();
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+		await page.getByTestId('open-select-btn').click();
+		await page.getByTestId('atmosphere-night').click();
+		await page.getByTestId('select-back-btn').click();
+
+		// Return to Game Hub and verify persisted Night theme + clean teardown
 		await page.getByTestId('back-to-hub-link').click();
 		await expect(page).toHaveURL(/\/$/);
 		await expect(page.getByTestId('game-hub')).toBeVisible();
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
 
 		expect(consoleErrors).toEqual([]);
 		expect(pageErrors).toEqual([]);

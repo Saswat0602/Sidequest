@@ -2,6 +2,8 @@ import type { CarId, HandlingPresetId, LiveryId } from '#lib/games/kerb-racing/p
 
 export type MedalTier = 'none' | 'bronze' | 'silver' | 'gold';
 
+export type TrackAtmosphereMode = 'auto' | 'day' | 'night';
+
 export interface TrackRecord {
 	readonly bestLapSeconds: number | null;
 	readonly medal: MedalTier;
@@ -14,6 +16,7 @@ export interface CareerSaveData {
 	readonly selectedCarId: CarId;
 	readonly selectedLiveryId: LiveryId;
 	readonly selectedHandling: HandlingPresetId;
+	readonly atmosphere: TrackAtmosphereMode;
 	readonly muted: boolean;
 	readonly records: Readonly<Record<string, TrackRecord>>;
 }

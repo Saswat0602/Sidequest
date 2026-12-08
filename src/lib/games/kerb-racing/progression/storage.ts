@@ -10,6 +10,7 @@ import { createDefaultCareerSave } from '#lib/games/kerb-racing/progression/care
 import type {
 	CareerSaveData,
 	MedalTier,
+	TrackAtmosphereMode,
 	TrackRecord
 } from '#lib/games/kerb-racing/progression/types.js';
 import { TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
@@ -39,6 +40,10 @@ function parseLiveryId(value: unknown): LiveryId {
 
 function parseHandlingId(value: unknown): HandlingPresetId {
 	return HANDLING_PRESETS.some((h) => h.id === value) ? (value as HandlingPresetId) : 'sport';
+}
+
+function parseAtmosphereMode(value: unknown): TrackAtmosphereMode {
+	return value === 'day' || value === 'night' ? value : 'auto';
 }
 
 function parseTrackRecord(raw: unknown): TrackRecord {
@@ -98,6 +103,7 @@ export function parseCareerSave(
 		selectedCarId: parseCarId(parsed.selectedCarId),
 		selectedLiveryId: parseLiveryId(parsed.selectedLiveryId),
 		selectedHandling: parseHandlingId(parsed.selectedHandling),
+		atmosphere: parseAtmosphereMode(parsed.atmosphere),
 		muted: typeof parsed.muted === 'boolean' ? parsed.muted : false,
 		records
 	};

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { TrackAtmosphereMode } from '#lib/games/kerb-racing/progression/types.js';
 import {
 	buildTrackMeshes,
 	type TrackMeshHandle
@@ -9,7 +10,12 @@ import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
 export interface ViewportHandle {
 	readonly scene: THREE.Scene;
 	readonly camera: THREE.PerspectiveCamera;
-	mountTrack: (index: TrackSpatialIndex, definition: TrackDefinition) => void;
+	mountTrack: (
+		index: TrackSpatialIndex,
+		definition: TrackDefinition,
+		atmosphere?: TrackAtmosphereMode
+	) => void;
+	setAtmosphere: (definition: TrackDefinition, atmosphere: TrackAtmosphereMode) => void;
 	resize: (width: number, height: number) => void;
 	render: () => void;
 	dispose: () => void;
@@ -24,7 +30,7 @@ function buildCalibrationStage(
 
 	const groundGeo = new THREE.PlaneGeometry(400, 400);
 	const groundMat = new THREE.MeshStandardMaterial({
-		color: '#111827',
+		color: '#181816',
 		roughness: 0.92,
 		metalness: 0.05
 	});
@@ -36,7 +42,7 @@ function buildCalibrationStage(
 	ground.receiveShadow = true;
 	stage.add(ground);
 
-	const grid = new THREE.GridHelper(220, 44, '#38bdf8', '#1e293b');
+	const grid = new THREE.GridHelper(220, 44, '#8a8a83', '#2c2c28');
 	grid.position.y = 0.02;
 	geometries.push(grid.geometry);
 	if (Array.isArray(grid.material)) {
@@ -70,8 +76,8 @@ export function createViewport(canvas: HTMLCanvasElement): ViewportHandle {
 	renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 	const scene = new THREE.Scene();
-	scene.background = new THREE.Color('#090f1c');
-	scene.fog = new THREE.Fog('#090f1c', 110, 420);
+	scene.background = new THREE.Color('#141413');
+	scene.fog = new THREE.Fog('#141413', 110, 420);
 
 	const initialWidth = canvas.clientWidth || window.innerWidth || 1280;
 	const initialHeight = canvas.clientHeight || window.innerHeight || 720;
@@ -79,7 +85,7 @@ export function createViewport(canvas: HTMLCanvasElement): ViewportHandle {
 	camera.position.set(10, 11, 24);
 	camera.lookAt(-2, 0, -4);
 
-	const hemiLight = new THREE.HemisphereLight('#bae6fd', '#0f172a', 1.0);
+	const hemiLight = new THREE.HemisphereLight('#e6e6e1', '#1c1c1a', 1.0);
 	scene.add(hemiLight);
 
 	const sunLight = new THREE.DirectionalLight('#fff7ed', 2.2);
@@ -109,7 +115,54 @@ export function createViewport(canvas: HTMLCanvasElement): ViewportHandle {
 		calibrationStage = null;
 	};
 
-	const mountTrack = (index: TrackSpatialIndex, definition: TrackDefinition): void => {
+	const applyLightingAndSky = (
+		definition: TrackDefinition,
+		atmosphere: TrackAtmosphereMode
+	): void => {
+		const useDayOverride = atmosphere === 'day' && definition.lighting.night;
+		const useNightOverride = atmosphere === 'night' && !definition.lighting.night;
+
+		if (useDayOverride) {
+			scene.background = new THREE.Color('#a8c5e2');
+			scene.fog = new THREE.Fog('#d8e6f3', 150, 500);
+			hemiLight.color.set('#f8fafc');
+			hemiLight.groundColor.set('#2c333a');
+			hemiLight.intensity = 1.05;
+			sunLight.color.set('#fffbeb');
+			sunLight.intensity = 2.05;
+			renderer.toneMappingExposure = 1.05;
+		} else if (useNightOverride) {
+			scene.background = new THREE.Color('#0c0d10');
+			scene.fog = new THREE.Fog('#13151b', 120, 430);
+			hemiLight.color.set('#9bb0c9');
+			hemiLight.groundColor.set('#141518');
+			hemiLight.intensity = 0.82;
+			sunLight.color.set('#dbe4f0');
+			sunLight.intensity = 1.05;
+			renderer.toneMappingExposure = 1.1;
+		} else {
+			scene.background = new THREE.Color(definition.palette.sky);
+			scene.fog = new THREE.Fog(definition.palette.fog, 140, 480);
+			hemiLight.color.set(definition.lighting.hemiSky);
+			hemiLight.groundColor.set(definition.lighting.hemiGround);
+			hemiLight.intensity = definition.lighting.hemiIntensity;
+			sunLight.color.set(definition.lighting.sunColor);
+			sunLight.intensity = definition.lighting.sunIntensity;
+			renderer.toneMappingExposure = 1.05;
+		}
+
+		sunLight.position.set(
+			definition.lighting.sunPosition[0],
+			definition.lighting.sunPosition[1],
+			definition.lighting.sunPosition[2]
+		);
+	};
+
+	const mountTrack = (
+		index: TrackSpatialIndex,
+		definition: TrackDefinition,
+		atmosphere: TrackAtmosphereMode = 'auto'
+	): void => {
 		clearCalibrationStage();
 		if (activeTrack) {
 			scene.remove(activeTrack.group);
@@ -117,22 +170,14 @@ export function createViewport(canvas: HTMLCanvasElement): ViewportHandle {
 			activeTrack = null;
 		}
 
-		scene.background = new THREE.Color(definition.palette.sky);
-		scene.fog = new THREE.Fog(definition.palette.fog, 140, 480);
-
-		hemiLight.color.set(definition.lighting.hemiSky);
-		hemiLight.groundColor.set(definition.lighting.hemiGround);
-		hemiLight.intensity = definition.lighting.hemiIntensity;
-		sunLight.color.set(definition.lighting.sunColor);
-		sunLight.intensity = definition.lighting.sunIntensity;
-		sunLight.position.set(
-			definition.lighting.sunPosition[0],
-			definition.lighting.sunPosition[1],
-			definition.lighting.sunPosition[2]
-		);
-
+		applyLightingAndSky(definition, atmosphere);
 		activeTrack = buildTrackMeshes(index, definition);
 		scene.add(activeTrack.group);
+	};
+
+	const setAtmosphere = (definition: TrackDefinition, atmosphere: TrackAtmosphereMode): void => {
+		if (disposed || !activeTrack) return;
+		applyLightingAndSky(definition, atmosphere);
 	};
 
 	const resize = (width: number, height: number): void => {
@@ -184,6 +229,7 @@ export function createViewport(canvas: HTMLCanvasElement): ViewportHandle {
 		scene,
 		camera,
 		mountTrack,
+		setAtmosphere,
 		resize,
 		render,
 		dispose

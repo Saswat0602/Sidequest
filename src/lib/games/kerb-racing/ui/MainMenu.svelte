@@ -8,6 +8,7 @@
 	} from '#lib/games/kerb-racing/physics/catalog.js';
 	import type { TrackRecord } from '#lib/games/kerb-racing/progression/types.js';
 	import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
+	import { themeState, toggleThemeMode } from '#lib/platform/theme.svelte.js';
 
 	interface Props {
 		track: TrackDefinition;
@@ -39,51 +40,70 @@
 	class="absolute inset-0 z-10 flex items-center justify-center p-4 sm:justify-start sm:p-10"
 >
 	<div
-		class="w-full max-w-md rounded-xl border border-white/12 bg-[#141413]/90 p-6 text-[#f4f4f1] shadow-2xl backdrop-blur-md sm:p-7"
+		class="w-full max-w-md rounded-xl border border-[var(--ka-hud-border)] bg-[var(--ka-hud-panel)] p-6 text-[var(--ka-hud-ink)] shadow-2xl backdrop-blur-md sm:p-7"
 	>
-		<div class="flex items-center justify-between">
+		<div class="flex items-center justify-between gap-2">
 			<div class="flex items-center gap-2">
 				<span class="h-3 w-1 rounded-xs bg-[#b92b27]"></span>
-				<span class="text-xs font-semibold tracking-[0.2em] text-[#a1a19a] uppercase">
+				<span
+					class="text-xs font-semibold tracking-[0.2em] text-[var(--ka-hud-secondary)] uppercase"
+				>
 					Sim-Cade Circuit
 				</span>
 			</div>
-			<button
-				type="button"
-				onclick={onToggleMute}
-				aria-pressed={muted}
-				class="rounded-lg border border-white/14 bg-[#1c1c1a] px-2.5 py-1 text-[11px] font-semibold text-[#d6d6d0] transition-colors hover:bg-[#272724] focus-visible:ring-2 focus-visible:ring-[#e05a55] focus-visible:outline-none"
-			>
-				{muted ? 'Audio Off' : 'Audio On'}
-			</button>
+			<div class="flex items-center gap-1.5">
+				<button
+					type="button"
+					data-testid="menu-theme-toggle"
+					aria-pressed={themeState.mode === 'night'}
+					onclick={toggleThemeMode}
+					class="rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-card)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ka-hud-ink)] transition-colors hover:bg-[var(--ka-hud-elevated)] focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
+				>
+					{themeState.mode === 'night' ? 'Night UI' : 'Day UI'}
+				</button>
+				<button
+					type="button"
+					onclick={onToggleMute}
+					aria-pressed={muted}
+					class="rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-card)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ka-hud-ink)] transition-colors hover:bg-[var(--ka-hud-elevated)] focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
+				>
+					{muted ? 'Audio Off' : 'Audio On'}
+				</button>
+			</div>
 		</div>
 
-		<h1 class="mt-3 text-3xl font-bold tracking-tight text-white uppercase sm:text-4xl">
+		<h1
+			class="mt-3 text-3xl font-bold tracking-tight text-[var(--ka-hud-ink)] uppercase sm:text-4xl"
+		>
 			Kerb Racing
 		</h1>
-		<p class="mt-1 text-xs leading-relaxed text-[#a1a19a]">
+		<p class="mt-1 text-xs leading-relaxed text-[var(--ka-hud-secondary)]">
 			Attack braking zones, clip apex kerbs, and beat par lap times across 4 circuits.
 		</p>
 
-		<div class="mt-5 rounded-lg border border-white/10 bg-[#1c1c1a] p-4">
-			<div class="flex items-center justify-between text-[11px] text-[#a1a19a] uppercase">
+		<div class="mt-5 rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-card)] p-4">
+			<div
+				class="flex items-center justify-between text-[11px] text-[var(--ka-hud-secondary)] uppercase"
+			>
 				<span>Level {track.levelNumber} · {track.biome}</span>
-				<span class="font-semibold text-[#d6d6d0]">{record.medal.toUpperCase()} MEDAL</span>
+				<span class="font-semibold text-[var(--ka-hud-ink)]">
+					{record.medal.toUpperCase()} MEDAL
+				</span>
 			</div>
-			<div class="mt-1 text-lg font-bold text-white">{track.name}</div>
-			<div class="mt-0.5 text-xs text-[#a1a19a]">{track.subtitle}</div>
+			<div class="mt-1 text-lg font-bold text-[var(--ka-hud-ink)]">{track.name}</div>
+			<div class="mt-0.5 text-xs text-[var(--ka-hud-secondary)]">{track.subtitle}</div>
 
 			<div
-				class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2.5 text-xs"
+				class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ka-hud-border)] pt-2.5 text-xs"
 			>
-				<span class="flex items-center gap-2 text-[#e6e6e1]">
+				<span class="flex items-center gap-2 text-[var(--ka-hud-ink)]">
 					<span
-						class="inline-block h-3 w-3 rounded-full border border-white/35"
+						class="inline-block h-3 w-3 rounded-full border border-[var(--ka-hud-border)]"
 						style={`background-color: ${livery.hex}`}
 					></span>
 					{car.name} · {handling.name}
 				</span>
-				<span class="font-mono text-[#d6d6d0] tabular-nums">
+				<span class="font-mono text-[var(--ka-hud-secondary)] tabular-nums">
 					PB: {formatLapTime(record.bestLapSeconds)}
 				</span>
 			</div>
@@ -94,7 +114,7 @@
 				type="button"
 				data-testid="drive-now-btn"
 				onclick={onDriveNow}
-				class="w-full rounded-lg bg-[#b92b27] px-5 py-3 text-sm font-semibold tracking-wider text-white uppercase transition-colors hover:bg-[#9f221f] focus-visible:ring-2 focus-visible:ring-[#e05a55] focus-visible:outline-none"
+				class="w-full rounded-lg bg-[#b92b27] px-5 py-3 text-sm font-semibold tracking-wider text-white uppercase transition-colors hover:bg-[#9f221f] focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
 			>
 				Drive Now ({track.targetLaps} Laps)
 			</button>
@@ -103,25 +123,25 @@
 				type="button"
 				data-testid="open-select-btn"
 				onclick={onOpenSelect}
-				class="w-full rounded-lg border border-white/14 bg-[#1c1c1a] px-5 py-2.5 text-sm font-semibold text-[#f4f4f1] transition-colors hover:bg-[#272724] focus-visible:ring-2 focus-visible:ring-[#e05a55] focus-visible:outline-none"
+				class="w-full rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-card)] px-5 py-2.5 text-sm font-semibold text-[var(--ka-hud-ink)] transition-colors hover:bg-[var(--ka-hud-elevated)] focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
 			>
-				Circuits & Garage
+				Circuits &amp; Garage
 			</button>
 
 			<a
 				href={resolve('/')}
 				data-testid="back-to-hub-link"
-				class="block w-full rounded-lg border border-white/10 bg-[#181816] px-5 py-2 text-center text-xs font-medium text-[#a1a19a] transition-colors hover:bg-[#242422] hover:text-white focus-visible:ring-2 focus-visible:ring-[#e05a55] focus-visible:outline-none"
+				class="block w-full rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-elevated)] px-5 py-2 text-center text-xs font-medium text-[var(--ka-hud-secondary)] transition-colors hover:text-[var(--ka-hud-ink)] focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
 			>
 				← All Games Hub
 			</a>
 		</div>
 
-		<div class="mt-5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#8c8c85]">
-			<span><strong class="text-[#d6d6d0]">WASD/Arrows</strong> Drive</span>
-			<span><strong class="text-[#d6d6d0]">Space</strong> Drift</span>
-			<span><strong class="text-[#d6d6d0]">R</strong> Reset</span>
-			<span><strong class="text-[#d6d6d0]">Esc</strong> Pause</span>
+		<div class="mt-5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[var(--ka-hud-muted)]">
+			<span><strong class="text-[var(--ka-hud-ink)]">WASD/Arrows</strong> Drive</span>
+			<span><strong class="text-[var(--ka-hud-ink)]">Space</strong> Drift</span>
+			<span><strong class="text-[var(--ka-hud-ink)]">R</strong> Reset</span>
+			<span><strong class="text-[var(--ka-hud-ink)]">Esc</strong> Pause</span>
 		</div>
 	</div>
 </div>

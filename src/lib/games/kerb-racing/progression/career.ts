@@ -24,6 +24,7 @@ export function createDefaultCareerSave(catalog: readonly TrackDefinition[]): Ca
 		selectedCarId: 'gt3',
 		selectedLiveryId: 'crimson',
 		selectedHandling: 'sport',
+		atmosphere: 'auto',
 		muted: false,
 		records
 	};

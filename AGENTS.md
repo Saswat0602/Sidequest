@@ -31,7 +31,8 @@ src/
 │       └── kerb-racing/+page.svelte   # Isolated route per game (/games/<slug>)
 └── lib/
     ├── platform/                      # Shared multi-game engine & portal infrastructure
-    │   ├── game-catalog.ts            # GameManifest registry for all playable/planned games
+    │   ├── game-catalog.ts            # GameManifest & per-game color palette registry
+    │   ├── theme.svelte.ts            # Shared Day / Night theme state & persistence
     │   ├── loop.ts                    # Shared deterministic FixedStepAccumulator
     │   ├── input/                     # Shared Keyboard + Gamepad polling -> InputFrame
     │   ├── storage/                   # Safe StorageLike + JSON storage utilities
@@ -64,11 +65,12 @@ src/
 UI across `/` and every `/games/<slug>` game must feel intentionally crafted, restrained, and cohesive — never like a generic AI template:
 
 - **No Funky or Neon "AI-Slop" Colors**: Do NOT use blue-slate radial backgrounds (`#090f1c` / `slate-950` glows), neon `box-shadow` glowing dots, multi-color rainbow gradients, saturated neon badge clutter, or internal developer copy/file paths on player-facing screens.
-- **Centralized Neutral Palette (`src/routes/layout.css`)**:
-  - **Platform & Landing Surfaces**: Warm Alabaster `#F5F5F2` canvas, `#FFFFFF` card surface, `#ECECE8` subtle surface, `#DCDCD6` 1px hairline borders, `#141413` carbon primary ink, and `#575753` neutral secondary ink.
-  - **In-Game 3D HUD & Modal Surfaces**: Neutral Matte Carbon (`#141413` / `#1C1C1A` / `#242422`), `rgba(255, 255, 255, 0.12)` hairline borders, `#F4F4F1` ink, and `#9E9E98` secondary ink (no blue-slate tint over 3D scenes).
-  - **Single Disciplined Accent**: Racing Crimson (`#B92B27` primary action / `#9F221F` hover / `#E0524D` HUD highlight). Semantic status (personal-best delta, tier medals) uses muted Sage (`#1F6E4A` / `#5EAA82`) and understated metallic Bronze/Silver/Gold tones only where functionally needed.
-- **Initial Landing Screen (`/`)**: `/` serves as a clean, player-first landing page for **Kerb Arcade** with a direct above-the-fold launch CTA, platform overview, and crisp **Game Library** cards.
+- **Day & Night Mode (`src/routes/layout.css` + `src/lib/platform/theme.svelte.ts`)**:
+  - **Day Mode (`data-theme="day"`, default)**: Warm Alabaster `#F5F5F2` canvas, `#FFFFFF` card surface, `#ECECE8` subtle surface, `#DCDCD6` 1px hairline borders, `#141413` carbon primary ink, `#575753` neutral secondary ink; crisp frosted ivory HUD panels (`rgba(250, 250, 247, 0.92)`) over 3D scenes.
+  - **Night Mode (`data-theme="night"`)**: Neutral Matte Carbon `#121211` canvas, `#1A1A18` card surface, `#242421` subtle surface, `#2C2C28` 1px hairline borders, `#F4F4F1` ink, `#B5B5AE` secondary ink; crisp matte carbon HUD overlays (`rgba(20, 20, 19, 0.90)`) with zero blue-slate tint.
+  - Both `/` and every game must respect the shared `Day` / `Night` switcher, and 3D games should additionally support per-session `Auto / Day / Night` scene lighting where applicable.
+- **Per-Game Color Variation (`GameManifest.theme`)**: Do NOT reuse the exact same accent color across every game on the platform. Keep shared platform chrome neutral while each game declares its own clean, non-neon accent tokens in `game-catalog.ts` (e.g., Racing Crimson `#B92B27` for Kerb Racing, Forest Green `#1F6E4A`, Paddock Cobalt `#255387`, Terracotta Ochre `#A95826`, Steel Indigo `#3F4B75` for other titles). Semantic status uses muted Sage and understated metallic Bronze/Silver/Gold tones only where functionally needed.
+- **Initial Landing Screen (`/`)**: `/` serves as a clean, player-first landing page for **Kerb Arcade** with a direct above-the-fold launch CTA, Day / Night toggle, platform overview, and crisp **Game Library** cards styled with each game's distinct accent.
 
 ## Performance, Responsiveness & Zero-Jitter Gameplay
 

@@ -18,6 +18,7 @@
 		DEFAULT_VEHICLE_TUNING,
 		type VehicleTuning
 	} from '#lib/games/kerb-racing/physics/catalog.js';
+	import type { TrackAtmosphereMode } from '#lib/games/kerb-racing/progression/types.js';
 	import { ChaseCameraRig } from '#lib/games/kerb-racing/renderer/camera.js';
 	import { type CarMeshHandle, createCarMesh } from '#lib/games/kerb-racing/renderer/car-mesh.js';
 	import { createViewport, type ViewportHandle } from '#lib/games/kerb-racing/renderer/viewport.js';
@@ -28,6 +29,7 @@
 		track?: TrackDefinition;
 		liveryHex?: string;
 		tuning?: VehicleTuning;
+		atmosphere?: TrackAtmosphereMode;
 		phase?: AppPhase;
 		muted?: boolean;
 		hud: HudState;
@@ -40,8 +42,9 @@
 
 	let {
 		track = CLUB_CIRCUIT,
-		liveryHex = '#ef4444',
+		liveryHex = '#b92b27',
 		tuning = DEFAULT_VEHICLE_TUNING,
+		atmosphere = 'auto',
 		phase = 'racing',
 		muted = false,
 		hud,
@@ -288,13 +291,14 @@
 		if (activeTrackId !== track.id) {
 			activeTrackId = track.id;
 			sessionRef = new FreeDriveSession(track, tuning);
-			viewport.mountTrack(sessionRef.trackIndex, track);
+			viewport.mountTrack(sessionRef.trackIndex, track, atmosphere);
 			accumulator.reset();
 			hud.clearBanner();
 			cameraRig.snapToVehicle(viewport.camera, sessionRef.vehicle);
 			syncHudNow(0);
 		} else {
 			sessionRef?.setTuning(tuning);
+			viewport.setAtmosphere(track, atmosphere);
 		}
 
 		if (activeLiveryHex !== liveryHex || !carMeshRef) {

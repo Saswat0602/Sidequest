@@ -1,19 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import { GAME_CATALOG, getGameBySlug } from '#lib/platform/game-catalog.js';
+import { GAME_ACCENT_PRESETS, GAME_CATALOG, getGameBySlug } from '#lib/platform/game-catalog.js';
 import {
 	readRawStorage,
 	writeRawStorage,
 	type StorageLike
 } from '#lib/platform/storage/json-storage.js';
+import { loadThemeMode, parseThemeMode, saveThemeMode } from '#lib/platform/theme.js';
 
-describe('Platform game catalog & storage helpers', () => {
-	it('registers playable games with valid slugs and routes', () => {
+describe('Platform game catalog, theme & storage helpers', () => {
+	it('registers playable games with distinct accent themes, valid slugs, and routes', () => {
 		expect(GAME_CATALOG.length).toBeGreaterThanOrEqual(1);
 		const kerb = getGameBySlug('kerb-racing');
 		expect(kerb).not.toBeNull();
 		expect(kerb?.status).toBe('playable');
 		expect(kerb?.route).toBe('/games/kerb-racing');
+		expect(kerb?.theme.accent).toBe(GAME_ACCENT_PRESETS.crimson.accent);
 		expect(getGameBySlug('unknown-game')).toBeNull();
+
+		const accents = new Set(Object.values(GAME_ACCENT_PRESETS).map((p) => p.accent));
+		expect(accents.size).toBe(Object.keys(GAME_ACCENT_PRESETS).length);
+	});
+
+	it('persists and recovers Day / Night theme modes safely', () => {
+		const store = new Map<string, string>();
+		const memStorage: StorageLike = {
+			getItem: (k) => store.get(k) ?? null,
+			setItem: (k, v) => {
+				store.set(k, v);
+			}
+		};
+
+		expect(parseThemeMode(null)).toBe('day');
+		expect(parseThemeMode('invalid')).toBe('day');
+		expect(parseThemeMode('"night"')).toBe('night');
+		expect(loadThemeMode(memStorage)).toBe('day');
+
+		saveThemeMode('night', memStorage);
+		expect(loadThemeMode(memStorage)).toBe('night');
 	});
 
 	it('handles storage read/write and thrown storage exceptions safely', () => {

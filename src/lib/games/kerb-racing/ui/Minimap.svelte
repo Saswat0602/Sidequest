@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { ClosedSpline } from '#lib/games/kerb-racing/track/spline.js';
 	import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
+	import { themeState } from '#lib/platform/theme.svelte.js';
 
 	interface Props {
 		track: TrackDefinition;
@@ -53,10 +54,12 @@
 		x: playerX * mapGeometry.scale + mapGeometry.offsetX,
 		y: playerZ * mapGeometry.scale + mapGeometry.offsetY
 	});
+
+	const isNight = $derived(themeState.mode === 'night');
 </script>
 
 <div
-	class="pointer-events-none rounded-xl border border-white/12 bg-[#141413]/88 p-2 backdrop-blur-md"
+	class="pointer-events-none rounded-xl border border-[var(--ka-hud-border)] bg-[var(--ka-hud-panel)] p-2 backdrop-blur-md"
 	aria-label="Circuit Minimap"
 >
 	<svg
@@ -68,18 +71,18 @@
 		<path
 			d={mapGeometry.pathData}
 			fill="none"
-			stroke="rgba(255,255,255,0.22)"
+			stroke={isNight ? 'rgba(255,255,255,0.2)' : 'rgba(20,20,19,0.18)'}
 			stroke-width="8"
 			stroke-linejoin="round"
 		/>
 		<path
 			d={mapGeometry.pathData}
 			fill="none"
-			stroke="#f4f4f1"
+			stroke={isNight ? '#f4f4f1' : '#141413'}
 			stroke-width="3"
 			stroke-linejoin="round"
 		/>
-		<circle cx={mapGeometry.startX} cy={mapGeometry.startY} r="3.5" fill="#d4a84f" />
+		<circle cx={mapGeometry.startX} cy={mapGeometry.startY} r="3.5" fill="#b8862d" />
 		<circle
 			cx={playerDot.x}
 			cy={playerDot.y}

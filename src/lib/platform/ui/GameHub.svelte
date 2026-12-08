@@ -4,6 +4,7 @@
 	import { loadCareerSave } from '#lib/games/kerb-racing/progression/storage.js';
 	import { TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 	import { GAME_CATALOG } from '#lib/platform/game-catalog.js';
+	import { themeState, toggleThemeMode } from '#lib/platform/theme.svelte.js';
 	import GameCard from '#lib/platform/ui/GameCard.svelte';
 
 	let kerbStatsSummary = $state<string | null>(null);
@@ -32,11 +33,11 @@
 
 <div
 	data-testid="game-hub"
-	class="min-h-dvh w-full overflow-x-hidden bg-[#f5f5f2] text-[#141413] antialiased"
+	class="min-h-dvh w-full overflow-x-hidden bg-[var(--ka-canvas)] text-[var(--ka-ink)] antialiased transition-colors duration-200"
 >
 	<!-- Top Navigation Bar -->
-	<header class="border-b border-[#dcdcd6] bg-[#f5f5f2]/95">
-		<div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-8">
+	<header class="border-b border-[var(--ka-border)] bg-[var(--ka-canvas)]">
+		<div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-8">
 			<div class="flex items-center gap-3">
 				<span
 					class="flex h-8 w-8 items-center justify-center rounded-lg bg-[#141413] text-white"
@@ -47,30 +48,56 @@
 						<path d="M12 18 L16.5 10.5 L20 10.5 L15.5 18 Z" fill="#b92b27" />
 					</svg>
 				</span>
-				<span class="text-sm font-bold tracking-[0.14em] text-[#141413] uppercase">
+				<span class="text-sm font-bold tracking-[0.14em] text-[var(--ka-ink)] uppercase">
 					Kerb Arcade
 				</span>
 			</div>
 
-			<nav class="flex items-center gap-2 sm:gap-5" aria-label="Primary Navigation">
+			<nav class="flex items-center gap-2 sm:gap-4" aria-label="Primary Navigation">
 				<button
 					type="button"
 					onclick={() => scrollToSection('games')}
-					class="cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium text-[#575753] transition-colors hover:text-[#141413] focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
+					class="hidden cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium text-[var(--ka-ink-secondary)] transition-colors hover:text-[var(--ka-ink)] focus-visible:ring-2 focus-visible:ring-[var(--ka-border-strong)] focus-visible:outline-none sm:inline-flex"
 				>
 					Library
 				</button>
 				<button
 					type="button"
 					onclick={() => scrollToSection('standards')}
-					class="hidden cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium text-[#575753] transition-colors hover:text-[#141413] focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none sm:inline-flex"
+					class="hidden cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium text-[var(--ka-ink-secondary)] transition-colors hover:text-[var(--ka-ink)] focus-visible:ring-2 focus-visible:ring-[var(--ka-border-strong)] focus-visible:outline-none sm:inline-flex"
 				>
 					Built For Play
 				</button>
+
+				<button
+					type="button"
+					data-testid="theme-toggle"
+					aria-label={themeState.mode === 'night' ? 'Switch to Day mode' : 'Switch to Night mode'}
+					aria-pressed={themeState.mode === 'night'}
+					onclick={toggleThemeMode}
+					class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--ka-ink)] transition-colors hover:border-[var(--ka-border-strong)] focus-visible:ring-2 focus-visible:ring-[var(--ka-border-strong)] focus-visible:outline-none"
+				>
+					{#if themeState.mode === 'night'}
+						<svg viewBox="0 0 20 20" class="h-3.5 w-3.5 fill-current" aria-hidden="true">
+							<path
+								d="M10 3.2a.8.8 0 0 1 .8.8v1.2a.8.8 0 1 1-1.6 0V4a.8.8 0 0 1 .8-.8Zm0 10.8a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm6.8-4.8a.8.8 0 0 1 0 1.6h-1.2a.8.8 0 1 1 0-1.6h1.2Zm-12.4 0a.8.8 0 0 1 0 1.6H3.2a.8.8 0 1 1 0-1.6h1.2ZM10 14a.8.8 0 0 1 .8.8V16a.8.8 0 1 1-1.6 0v-1.2A.8.8 0 0 1 10 14Zm4.8-7.7a.8.8 0 0 1 0 1.1l-.85.85a.8.8 0 1 1-1.13-1.13l.85-.85a.8.8 0 0 1 1.13 0Zm-7.62 7.62a.8.8 0 0 1 0 1.13l-.85.85a.8.8 0 0 1-1.13-1.13l.85-.85a.8.8 0 0 1 1.13 0Zm8.47 1.98a.8.8 0 0 1-1.13 0l-.85-.85a.8.8 0 0 1 1.13-1.13l.85.85a.8.8 0 0 1 0 1.13ZM7.2 7.45a.8.8 0 0 1-1.13 0l-.85-.85a.8.8 0 0 1 1.13-1.13l.85.85a.8.8 0 0 1 0 1.13Z"
+							/>
+						</svg>
+						<span>Day</span>
+					{:else}
+						<svg viewBox="0 0 20 20" class="h-3.5 w-3.5 fill-current" aria-hidden="true">
+							<path
+								d="M15.9 12.6a6.4 6.4 0 0 1-8.5-8.5.75.75 0 0 0-.96-.96 7.5 7.5 0 1 0 10.42 10.42.75.75 0 0 0-.96-.96Z"
+							/>
+						</svg>
+						<span>Night</span>
+					{/if}
+				</button>
+
 				{#if featuredGame}
 					<a
 						href={resolve(featuredGame.route)}
-						class="inline-flex min-h-9 items-center rounded-lg bg-[#141413] px-3.5 py-1.5 text-xs font-semibold tracking-wide text-white transition-colors hover:bg-[#2b2b28] focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
+						class="inline-flex min-h-9 items-center rounded-lg bg-[var(--ka-cta-bg)] px-3.5 py-1.5 text-xs font-semibold tracking-wide text-[var(--ka-cta-ink)] transition-colors hover:bg-[var(--ka-cta-hover)] focus-visible:ring-2 focus-visible:ring-[var(--ka-border-strong)] focus-visible:outline-none"
 					>
 						Launch Game
 					</a>
@@ -81,24 +108,32 @@
 
 	<main class="mx-auto max-w-6xl px-4 sm:px-8">
 		<!-- Initial Landing Hero -->
-		<section class="border-b border-[#dcdcd6] py-12 sm:py-16 lg:py-20" aria-label="Introduction">
+		<section
+			class="border-b border-[var(--ka-border)] py-12 sm:py-16 lg:py-20"
+			aria-label="Introduction"
+		>
 			<div class="max-w-3xl">
-				<p class="text-xs font-semibold tracking-[0.2em] text-[#b92b27] uppercase">
+				<p class="text-xs font-semibold tracking-[0.2em] text-[var(--ka-ink-muted)] uppercase">
 					Browser Arcade Portal
 				</p>
-				<h1 class="mt-3 text-4xl font-bold tracking-tight text-[#141413] sm:text-5xl lg:text-6xl">
+				<h1
+					class="mt-3 text-4xl font-bold tracking-tight text-[var(--ka-ink)] sm:text-5xl lg:text-6xl"
+				>
 					Precision browser games, built to run smooth.
 				</h1>
-				<p class="mt-4 max-w-2xl text-base leading-relaxed text-[#575753] sm:text-lg">
-					Pick a title and play straight in WebGL with deterministic 60 Hz physics, low-latency
-					controls, and local career progression — zero downloads required.
+				<p
+					class="mt-4 max-w-2xl text-base leading-relaxed text-[var(--ka-ink-secondary)] sm:text-lg"
+				>
+					Each title runs in its own isolated engine and palette with deterministic 60 Hz physics,
+					low-latency controls, and local progression — zero downloads required.
 				</p>
 
 				<div class="mt-7 flex flex-wrap items-center gap-3">
 					{#if featuredGame}
 						<a
 							href={resolve(featuredGame.route)}
-							class="inline-flex min-h-11 items-center justify-center rounded-lg bg-[#b92b27] px-6 py-2.5 text-xs font-semibold tracking-wider text-white uppercase transition-colors hover:bg-[#9f221f] focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f5f5f2] focus-visible:outline-none"
+							style={`background-color: ${featuredGame.theme.accent};`}
+							class="inline-flex min-h-11 items-center justify-center rounded-lg px-6 py-2.5 text-xs font-semibold tracking-wider text-white uppercase transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--ka-border-strong)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ka-canvas)] focus-visible:outline-none"
 						>
 							Play Kerb Racing →
 						</a>
@@ -106,7 +141,7 @@
 					<button
 						type="button"
 						onclick={() => scrollToSection('games')}
-						class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-[#dcdcd6] bg-white px-5 py-2.5 text-xs font-semibold tracking-wider text-[#141413] uppercase transition-colors hover:border-[#b8b8b0] hover:bg-[#ecece8]/60 focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f5f5f2] focus-visible:outline-none"
+						class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-5 py-2.5 text-xs font-semibold tracking-wider text-[var(--ka-ink)] uppercase transition-colors hover:border-[var(--ka-border-strong)] focus-visible:ring-2 focus-visible:ring-[var(--ka-border-strong)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ka-canvas)] focus-visible:outline-none"
 					>
 						Browse Games ↓
 					</button>
@@ -115,33 +150,37 @@
 
 			<!-- Studio Telemetry Metrics Strip -->
 			<dl
-				class="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[#dcdcd6] bg-[#dcdcd6] sm:grid-cols-4"
+				class="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--ka-border)] bg-[var(--ka-border)] sm:grid-cols-4"
 			>
-				<div class="bg-white px-4 py-4 sm:px-5">
-					<dt class="text-[11px] font-medium tracking-wider text-[#72726c] uppercase">
+				<div class="bg-[var(--ka-surface)] px-4 py-4 sm:px-5">
+					<dt class="text-[11px] font-medium tracking-wider text-[var(--ka-ink-muted)] uppercase">
 						Active Circuits
 					</dt>
-					<dd class="mt-1 font-mono text-xl font-bold text-[#141413] tabular-nums">
+					<dd class="mt-1 font-mono text-xl font-bold text-[var(--ka-ink)] tabular-nums">
 						{TRACK_CATALOG.length} Biomes
 					</dd>
 				</div>
-				<div class="bg-white px-4 py-4 sm:px-5">
-					<dt class="text-[11px] font-medium tracking-wider text-[#72726c] uppercase">
+				<div class="bg-[var(--ka-surface)] px-4 py-4 sm:px-5">
+					<dt class="text-[11px] font-medium tracking-wider text-[var(--ka-ink-muted)] uppercase">
 						Simulation Step
 					</dt>
-					<dd class="mt-1 font-mono text-xl font-bold text-[#141413] tabular-nums">60 Hz Fixed</dd>
+					<dd class="mt-1 font-mono text-xl font-bold text-[var(--ka-ink)] tabular-nums">
+						60 Hz Fixed
+					</dd>
 				</div>
-				<div class="bg-white px-4 py-4 sm:px-5">
-					<dt class="text-[11px] font-medium tracking-wider text-[#72726c] uppercase">
-						Input Support
+				<div class="bg-[var(--ka-surface)] px-4 py-4 sm:px-5">
+					<dt class="text-[11px] font-medium tracking-wider text-[var(--ka-ink-muted)] uppercase">
+						Theme Mode
 					</dt>
-					<dd class="mt-1 font-mono text-xl font-bold text-[#141413]">Keys &amp; Pad</dd>
+					<dd class="mt-1 font-mono text-xl font-bold text-[var(--ka-ink)]">
+						{themeState.mode === 'night' ? 'Night Carbon' : 'Day Studio'}
+					</dd>
 				</div>
-				<div class="bg-white px-4 py-4 sm:px-5">
-					<dt class="text-[11px] font-medium tracking-wider text-[#72726c] uppercase">
+				<div class="bg-[var(--ka-surface)] px-4 py-4 sm:px-5">
+					<dt class="text-[11px] font-medium tracking-wider text-[var(--ka-ink-muted)] uppercase">
 						Playable Now
 					</dt>
-					<dd class="mt-1 font-mono text-xl font-bold text-[#141413] tabular-nums">
+					<dd class="mt-1 font-mono text-xl font-bold text-[var(--ka-ink)] tabular-nums">
 						{GAME_CATALOG.length} Title
 					</dd>
 				</div>
@@ -152,13 +191,13 @@
 		<section id="games" class="py-12 sm:py-14" aria-label="Available Games">
 			<div class="flex flex-wrap items-end justify-between gap-2">
 				<div>
-					<h2 class="text-2xl font-bold tracking-tight text-[#141413]">Game Library</h2>
-					<p class="mt-1 text-sm text-[#575753]">
-						Select a game below to launch directly into its live viewport.
+					<h2 class="text-2xl font-bold tracking-tight text-[var(--ka-ink)]">Game Library</h2>
+					<p class="mt-1 text-sm text-[var(--ka-ink-secondary)]">
+						Each game carries its own isolated controls, color identity, and save records.
 					</p>
 				</div>
-				<span class="font-mono text-xs text-[#72726c]">
-					{GAME_CATALOG.length} Active · Instant Load
+				<span class="font-mono text-xs text-[var(--ka-ink-muted)]">
+					{GAME_CATALOG.length} Active · Distinct Palettes
 				</span>
 			</div>
 
@@ -168,20 +207,30 @@
 				{/each}
 
 				<aside
-					class="flex flex-col justify-between rounded-xl border border-[#dcdcd6] bg-[#ecece8]/60 p-6 text-[#575753]"
+					class="flex flex-col justify-between rounded-xl border border-[var(--ka-border)] bg-[var(--ka-subtle)] p-6 text-[var(--ka-ink-secondary)]"
 				>
 					<div>
-						<span class="text-xs font-semibold tracking-[0.14em] text-[#72726c] uppercase">
+						<span
+							class="text-xs font-semibold tracking-[0.14em] text-[var(--ka-ink-muted)] uppercase"
+						>
 							Upcoming Releases
 						</span>
-						<h3 class="mt-3 text-xl font-bold text-[#141413]">More Arcade Titles Planned</h3>
-						<p class="mt-1.5 text-sm leading-relaxed text-[#575753]">
-							Additional browser-native games are planned for future drops, each built on an
-							isolated engine for fast startup, clean controls, and steady frame pacing.
+						<h3 class="mt-3 text-xl font-bold text-[var(--ka-ink)]">More Arcade Titles Planned</h3>
+						<p class="mt-1.5 text-sm leading-relaxed text-[var(--ka-ink-secondary)]">
+							Future browser titles will ship with their own dedicated game mechanics and distinct
+							editorial color identity — never one repetitive look across every game.
 						</p>
 					</div>
-					<div class="mt-6 border-t border-[#dcdcd6] pt-4 text-xs text-[#72726c]">
-						Kerb Racing is currently live with full 4-circuit career progression.
+					<div
+						class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ka-border)] pt-4 text-xs text-[var(--ka-ink-muted)]"
+					>
+						<span>Kerb Racing is currently live with 4 circuits.</span>
+						<span class="flex items-center gap-1.5" aria-hidden="true">
+							<span class="h-2.5 w-2.5 rounded-full bg-[#b92b27]"></span>
+							<span class="h-2.5 w-2.5 rounded-full bg-[#1f6e4a]"></span>
+							<span class="h-2.5 w-2.5 rounded-full bg-[#255387]"></span>
+							<span class="h-2.5 w-2.5 rounded-full bg-[#a95826]"></span>
+						</span>
 					</div>
 				</aside>
 			</div>
@@ -190,40 +239,40 @@
 		<!-- Platform Standards -->
 		<section
 			id="standards"
-			class="border-t border-[#dcdcd6] py-10 sm:py-12"
+			class="border-t border-[var(--ka-border)] py-10 sm:py-12"
 			aria-label="Platform Standards"
 		>
 			<div class="grid grid-cols-1 gap-6 sm:grid-cols-3">
 				<div>
-					<h3 class="text-sm font-bold text-[#141413]">Frame-Rate Independent Physics</h3>
-					<p class="mt-1.5 text-xs leading-relaxed text-[#575753]">
+					<h3 class="text-sm font-bold text-[var(--ka-ink)]">Frame-Rate Independent Physics</h3>
+					<p class="mt-1.5 text-xs leading-relaxed text-[var(--ka-ink-secondary)]">
 						Simulation runs on a fixed 60 Hz step accumulator with exponential camera smoothing so
 						handling feels consistent across 60 Hz and 144 Hz screens.
 					</p>
 				</div>
 				<div>
-					<h3 class="text-sm font-bold text-[#141413]">Zero-Latency Input Handling</h3>
-					<p class="mt-1.5 text-xs leading-relaxed text-[#575753]">
+					<h3 class="text-sm font-bold text-[var(--ka-ink)]">Zero-Latency Input Handling</h3>
+					<p class="mt-1.5 text-xs leading-relaxed text-[var(--ka-ink-secondary)]">
 						Keyboard and gamepad states poll cleanly on every animation frame with crisp brake,
 						throttle, drift, and reset response.
 					</p>
 				</div>
 				<div>
-					<h3 class="text-sm font-bold text-[#141413]">Local Career Persistence</h3>
-					<p class="mt-1.5 text-xs leading-relaxed text-[#575753]">
-						Best lap times, unlocked tracks, car setups, and circuit medals save automatically in
-						your browser with no account wall.
+					<h3 class="text-sm font-bold text-[var(--ka-ink)]">Day &amp; Night Visual Modes</h3>
+					<p class="mt-1.5 text-xs leading-relaxed text-[var(--ka-ink-secondary)]">
+						Switch comfortably between Warm Alabaster Day and Neutral Matte Carbon Night across the
+						hub and in-game telemetry.
 					</p>
 				</div>
 			</div>
 		</section>
 	</main>
 
-	<footer class="border-t border-[#dcdcd6] bg-[#ecece8]/50">
+	<footer class="border-t border-[var(--ka-border)] bg-[var(--ka-subtle)]">
 		<div
-			class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-[#72726c] sm:px-8"
+			class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-[var(--ka-ink-muted)] sm:px-8"
 		>
-			<span class="font-semibold text-[#141413]">Kerb Arcade</span>
+			<span class="font-semibold text-[var(--ka-ink)]">Kerb Arcade</span>
 			<span>Clean WebGL browser gaming · Zero downloads</span>
 		</div>
 	</footer>

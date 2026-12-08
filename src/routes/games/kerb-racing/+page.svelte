@@ -22,7 +22,11 @@
 		recordLapCompletion
 	} from '#lib/games/kerb-racing/progression/career.js';
 	import { loadCareerSave, saveCareerSave } from '#lib/games/kerb-racing/progression/storage.js';
-	import type { CareerSaveData, MedalTier } from '#lib/games/kerb-racing/progression/types.js';
+	import type {
+		CareerSaveData,
+		MedalTier,
+		TrackAtmosphereMode
+	} from '#lib/games/kerb-racing/progression/types.js';
 	import { getTrackById, TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 	import GameCanvas from '#lib/games/kerb-racing/ui/GameCanvas.svelte';
 	import LevelSelect from '#lib/games/kerb-racing/ui/LevelSelect.svelte';
@@ -123,6 +127,10 @@
 		persistSave({ ...save, selectedHandling: id });
 	}
 
+	function handleSelectAtmosphere(mode: TrackAtmosphereMode): void {
+		persistSave({ ...save, atmosphere: mode });
+	}
+
 	function handleNextLevel(): void {
 		if (!nextTrack) return;
 		persistSave({ ...save, selectedTrackId: nextTrack.id });
@@ -142,6 +150,7 @@
 		track={activeTrack}
 		liveryHex={activeLivery.hex}
 		tuning={activeTuning}
+		atmosphere={save.atmosphere}
 		phase={appPhase}
 		muted={save.muted}
 		{hud}
@@ -174,11 +183,13 @@
 			selectedCarId={save.selectedCarId}
 			selectedLiveryId={save.selectedLiveryId}
 			selectedHandling={save.selectedHandling}
+			selectedAtmosphere={save.atmosphere}
 			records={save.records}
 			onSelectTrack={handleSelectTrack}
 			onSelectCar={handleSelectCar}
 			onSelectLivery={handleSelectLivery}
 			onSelectHandling={handleSelectHandling}
+			onSelectAtmosphere={handleSelectAtmosphere}
 			onLaunch={startDrivingSession}
 			onBack={() => {
 				appPhase = 'menu';
