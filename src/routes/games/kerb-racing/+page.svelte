@@ -34,7 +34,7 @@
 	import { GAME_CATALOG } from '#lib/platform/game-catalog.js';
 	import GameAccessGate from '#lib/platform/ui/GameAccessGate.svelte';
 
-	const kerbGameManifest = GAME_CATALOG[0];
+	const kerbGameManifest = GAME_CATALOG.find((game) => game.slug === 'kerb-racing')!;
 	import { getTrackById, TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 	import GameCanvas from '#lib/games/kerb-racing/ui/GameCanvas.svelte';
 	import LevelSelect from '#lib/games/kerb-racing/ui/LevelSelect.svelte';

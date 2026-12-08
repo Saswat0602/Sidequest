@@ -56,7 +56,7 @@ export interface GameManifest {
 	readonly tagline: string;
 	readonly genre: string;
 	readonly status: GameAvailability;
-	readonly route: '/games/kerb-racing';
+	readonly route: '/games/kerb-racing' | '/games/ping-pong';
 	readonly accentColor: string;
 	readonly theme: GameThemeTokens;
 	readonly highlights: readonly string[];
@@ -76,7 +76,11 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		theme: GAME_ACCENT_PRESETS.crimson,
 		highlights: ['4 Biome Circuits', '3 Car Classes & Liveries', '60 Hz Deterministic Physics'],
 		controlsSummary: 'WASD / Arrows · Space Drift · R Reset · Gamepad'
-	}
+	},
+ {id:'ping-pong',slug:'ping-pong',title:'Ping Pong',genre:'Arcade Table Tennis',status:'playable',route:'/games/ping-pong',
+ tagline:'Curve a return down the line or challenge a friend across the same table.',
+ theme:GAME_ACCENT_PRESETS.forest,accentColor:GAME_ACCENT_PRESETS.forest.accent,highlights:['Solo or local versus','Classic & Overdrive','Touch controls'],controlsSummary:'W/S or drag · Space to smash'}
+
 ];
 
 export function getGameBySlug(slug: string): GameManifest | null {

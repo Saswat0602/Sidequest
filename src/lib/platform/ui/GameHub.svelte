@@ -14,7 +14,7 @@
 	let kerbStatsSummary = $state<string | null>(null);
 	let pendingGame = $state<GameManifest | null>(null);
 	let boardRefreshNonce = $state(0);
-	const featuredGame = GAME_CATALOG[0];
+	const featuredGame = GAME_CATALOG.find((game) => game.slug === 'kerb-racing')!;
 
 	function refreshLocalStatsSummary(): void {
 		const save = kerbProgressClient.loadLocal();

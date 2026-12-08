@@ -1,7 +1,9 @@
+import { pingPongPlugin } from './ping-pong-plugin.js';
 import { kerbRacingServerPlugin } from '#lib/server/games/kerb-racing-plugin.js';
 import type { GameServerPlugin } from '#lib/server/games/types.js';
 
 const REGISTERED_PLUGINS: Readonly<Record<string, GameServerPlugin>> = {
+	'ping-pong': pingPongPlugin,
 	'kerb-racing': kerbRacingServerPlugin
 };
 
