@@ -68,3 +68,91 @@ test.describe('Phase 4 menus, garage, multi-level selection, and persistence', (
 		expect(pageErrors).toEqual([]);
 	});
 });
+
+test('restores a signed-in career on a fresh browser and uploads garage changes', async ({
+	page
+}) => {
+	const user = {
+		id: 'cloud-driver',
+		handle: 'CloudDriver',
+		authProvider: 'local',
+		hasEmail: false
+	};
+	const state = { version: 1, selectedCarId: 'v10', selectedHandling: 'pro', records: {} };
+
+	await page.route('**/api/auth/me', (route) =>
+		route.fulfill({ json: { online: true, user, googleEnabled: false } })
+	);
+	await page.route('**/api/account/overview', (route) =>
+		route.fulfill({ json: { online: true, user, globalPoints: 0, summaries: {} } })
+	);
+	await page.route('**/api/games/kerb-racing/state', async (route) => {
+		const request = route.request();
+		const incoming: unknown = request.method() === 'PUT' ? request.postDataJSON() : state;
+		await route.fulfill({ json: { online: true, envelope: { state: incoming } } });
+	});
+
+	const restored = page.waitForResponse(
+		(response) => response.url().endsWith('/api/games/kerb-racing/state') && response.ok()
+	);
+	await page.goto('/games/kerb-racing');
+	expect((await restored).request().method()).toBe('GET');
+	await expect(page.getByTestId('main-menu')).toContainText('Formula V10 · Pro');
+
+	await page.getByTestId('open-select-btn').click();
+	const uploaded = page.waitForRequest(
+		(request) =>
+			request.url().endsWith('/api/games/kerb-racing/state') && request.method() === 'PUT'
+	);
+	await page.getByTestId('handling-sport').click();
+	expect((await uploaded).postDataJSON()).toMatchObject({
+		selectedCarId: 'v10',
+		selectedHandling: 'sport'
+	});
+});
+
+test('retries a queued score after a new browser connection', async ({ page }) => {
+	const user = {
+		id: 'retry-driver',
+		handle: 'RetryDriver',
+		authProvider: 'local',
+		hasEmail: false
+	};
+	const key = 'sq_score_outbox_v1/retry-driver/kerb-racing/test-score';
+	const score = { boardKey: 'club-circuit:time-trial', value: 35000 };
+	await page.addInitScript(
+		({ key, score }) => {
+			localStorage.setItem(key, JSON.stringify(score));
+		},
+		{ key, score }
+	);
+	await page.route('**/api/auth/me', (route) =>
+		route.fulfill({ json: { online: true, user, googleEnabled: false } })
+	);
+	await page.route('**/api/account/overview', (route) =>
+		route.fulfill({ json: { online: true, user, globalPoints: 0, summaries: {} } })
+	);
+	await page.route('**/api/games/kerb-racing/state', (route) =>
+		route.fulfill({ json: { online: true, envelope: { state: { version: 1, records: {} } } } })
+	);
+	let attempts = 0;
+	await page.route('**/api/games/kerb-racing/scores', (route) => {
+		attempts += 1;
+		return route.fulfill({ status: attempts === 1 ? 503 : 200, json: {} });
+	});
+
+	const failed = page.waitForResponse(
+		(response) =>
+			response.url().endsWith('/api/games/kerb-racing/scores') && response.status() === 503
+	);
+	await page.goto('/games/kerb-racing');
+	await failed;
+	expect(await page.evaluate((key) => localStorage.getItem(key), key)).not.toBeNull();
+
+	const retried = page.waitForResponse(
+		(response) => response.url().endsWith('/api/games/kerb-racing/scores') && response.ok()
+	);
+	await page.evaluate(() => window.dispatchEvent(new Event('online')));
+	expect((await retried).request().headers()['x-sidequest-account']).toBe(user.id);
+	await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), key)).toBeNull();
+});

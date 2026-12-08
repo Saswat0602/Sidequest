@@ -34,9 +34,10 @@ export interface GameServerPlugin<
 		readonly resumeSummary: string;
 	};
 	readonly validateScore: (raw: unknown) => ValidatedScoreInput | null;
-	readonly computeRankingContribution: (
-		state: TState | null,
-		scores: readonly GameScoreDoc[]
-	) => GameRankingContribution;
+	readonly mergeScoreMeta?: (
+		best: GameScoreDoc['meta'],
+		submitted: GameScoreDoc['meta'],
+		previous: GameScoreDoc['meta']
+	) => GameScoreDoc['meta'];
+	readonly computeRankingContribution: (scores: readonly GameScoreDoc[]) => GameRankingContribution;
 }
-

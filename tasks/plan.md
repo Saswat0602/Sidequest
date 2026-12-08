@@ -92,3 +92,9 @@ Detailed acceptance criteria, verification commands, dependencies, and file list
 1. All acceptance criteria in `tasks/todo.md` checked off after verification.
 2. Zero `any`, `@ts-ignore`, or `eslint-disable` usages.
 3. `npm run check`, `npm run lint`, `npm run test:unit`, and `npm run build` pass cleanly after final edits (plus `npm run test:e2e` at phase checkpoints).
+
+## Platform Expansion Roadmap
+
+1. Consolidate Kerb Racing persistence and verify cloud restore, score integrity, and concurrent saves.
+2. Add durable offline progress, submission retries, and server-verifiable runs. Validate these against a disposable MongoDB database and agree on a deployment adapter.
+3. Integrate one original 2D game to validate the catalog, per-game save schema, renderer lifecycle, and bundle budgets before expanding shared engine code.

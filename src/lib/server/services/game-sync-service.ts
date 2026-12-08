@@ -4,69 +4,55 @@ import type {
 	GameScoreRow,
 	PublicUser
 } from '#lib/platform/leaderboard/types.js';
+import type { GameServerPlugin } from '#lib/server/games/types.js';
 import { getGameServerPlugin } from '#lib/server/games/registry.js';
-import type {
-	GameScoreDoc,
-	GameStateDoc,
-	GlobalLeaderboardRepository,
-	GlobalRankingDoc,
-	UnifiedGameRepository
+import {
+	GLOBAL_RANKING_VERSION,
+	type GameScoreDoc,
+	type GameStateDoc,
+	type GlobalLeaderboardRepository,
+	type GlobalRankingDoc,
+	type UnifiedGameRepository
 } from '#lib/server/repositories/types.js';
 
 const MAX_STATE_BYTES = 64 * 1024;
+const MAX_WRITE_ATTEMPTS = 5;
 
 async function recomputeGlobalRanking(
 	gamesRepo: UnifiedGameRepository,
 	globalRepo: GlobalLeaderboardRepository,
 	user: PublicUser,
-	gameSlug: string
-): Promise<GlobalRankingDoc> {
-	const plugin = getGameServerPlugin(gameSlug);
-	const existingGlobal = await globalRepo.getUserRanking(user.id);
-	const perGamePoints: Record<string, number> = { ...(existingGlobal?.perGamePoints ?? {}) };
-
-	let goldMedals = existingGlobal?.goldMedals ?? 0;
-	let silverMedals = existingGlobal?.silverMedals ?? 0;
-	let bronzeMedals = existingGlobal?.bronzeMedals ?? 0;
-	let raceWins = existingGlobal?.raceWins ?? 0;
-
-	if (plugin) {
-		const [stateDoc, scores] = await Promise.all([
-			gamesRepo.getGameState(user.id, gameSlug),
-			gamesRepo.listUserGameScores(user.id, gameSlug)
-		]);
-		const contrib = plugin.computeRankingContribution(stateDoc?.state ?? null, scores);
-		perGamePoints[gameSlug] = contrib.arcadePoints;
-		if (gameSlug === 'kerb-racing') {
-			goldMedals = contrib.goldMedals ?? 0;
-			silverMedals = contrib.silverMedals ?? 0;
-			bronzeMedals = contrib.bronzeMedals ?? 0;
-			raceWins = contrib.raceWins ?? 0;
-		}
+	gameSlug: string,
+	plugin: GameServerPlugin
+): Promise<boolean> {
+	for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt += 1) {
+		const existing = await globalRepo.getUserRanking(user.id);
+		const scores = await gamesRepo.listUserGameScores(user.id, gameSlug);
+		const contribution = plugin.computeRankingContribution(scores);
+		const perGamePoints = { ...existing?.perGamePoints, [gameSlug]: contribution.arcadePoints };
+		const points = Object.values(perGamePoints);
+		const doc: GlobalRankingDoc = {
+			rankingVersion: GLOBAL_RANKING_VERSION,
+			revision: (existing?.revision ?? 0) + 1,
+			userId: user.id,
+			handle: user.handle,
+			arcadePoints: points.reduce((sum, value) => sum + value, 0),
+			goldMedals: contribution.goldMedals ?? existing?.goldMedals ?? 0,
+			silverMedals: contribution.silverMedals ?? existing?.silverMedals ?? 0,
+			bronzeMedals: contribution.bronzeMedals ?? existing?.bronzeMedals ?? 0,
+			raceWins: contribution.raceWins ?? existing?.raceWins ?? 0,
+			perGamePoints,
+			gamesPlayed: points.filter((value) => value > 0).length,
+			updatedAt: new Date()
+		};
+		if (await globalRepo.upsertRanking(doc, existing?.revision ?? null)) return true;
 	}
-
-	const totalPoints = Object.values(perGamePoints).reduce((sum, pts) => sum + pts, 0);
-	const gamesPlayed = Object.values(perGamePoints).filter((pts) => pts > 0).length;
-
-	const doc: GlobalRankingDoc = {
-		userId: user.id,
-		handle: user.handle,
-		arcadePoints: totalPoints,
-		goldMedals,
-		silverMedals,
-		bronzeMedals,
-		raceWins,
-		perGamePoints,
-		gamesPlayed,
-		updatedAt: new Date()
-	};
-	await globalRepo.upsertRanking(doc);
-	return doc;
+	return false;
 }
 
 export type UnifiedStateSyncResult =
 	| { readonly ok: true; readonly doc: GameStateDoc }
-	| { readonly ok: false; readonly status: 400 | 404 | 413; readonly error: string };
+	| { readonly ok: false; readonly status: 400 | 404 | 409 | 413; readonly error: string };
 
 export async function loadUnifiedGameState(
 	gamesRepo: UnifiedGameRepository,
@@ -100,7 +86,6 @@ export async function loadUnifiedGameState(
 
 export async function syncUnifiedGameState(
 	gamesRepo: UnifiedGameRepository,
-	globalRepo: GlobalLeaderboardRepository,
 	user: PublicUser,
 	slug: string,
 	rawJson: string
@@ -123,28 +108,30 @@ export async function syncUnifiedGameState(
 		return { ok: false, status: 400, error: 'Invalid game state payload.' };
 	}
 
-	const existing = await gamesRepo.getGameState(user.id, slug);
-	const merged = existing
-		? plugin.mergeStates(validated.state, existing.state)
-		: { state: validated.state, resumeSummary: validated.resumeSummary };
+	for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt += 1) {
+		const existing = await gamesRepo.getGameState(user.id, slug);
+		const merged = existing
+			? plugin.mergeStates(validated.state, existing.state)
+			: { state: validated.state, resumeSummary: validated.resumeSummary };
 
-	const nextDoc: GameStateDoc = {
-		userId: user.id,
-		gameSlug: slug,
-		schemaVersion: plugin.schemaVersion,
-		resumeSummary: merged.resumeSummary,
-		state: merged.state,
-		updatedAt: new Date()
-	};
-	await gamesRepo.saveGameState(nextDoc);
-	await recomputeGlobalRanking(gamesRepo, globalRepo, user, slug);
-
-	return { ok: true, doc: nextDoc };
+		const nextDoc: GameStateDoc = {
+			userId: user.id,
+			gameSlug: slug,
+			schemaVersion: plugin.schemaVersion,
+			resumeSummary: merged.resumeSummary,
+			state: merged.state,
+			revision: (existing?.revision ?? 0) + 1,
+			updatedAt: new Date()
+		};
+		if (!(await gamesRepo.saveGameState(nextDoc, existing?.revision ?? null))) continue;
+		return { ok: true, doc: nextDoc };
+	}
+	return { ok: false, status: 409, error: 'Save changed concurrently. Retry sync.' };
 }
 
 export type UnifiedScoreResult =
 	| { readonly ok: true; readonly isNewBest: boolean; readonly rows: readonly GameScoreRow[] }
-	| { readonly ok: false; readonly status: 400 | 404; readonly error: string };
+	| { readonly ok: false; readonly status: 400 | 404 | 409; readonly error: string };
 
 export async function submitUnifiedGameScore(
 	gamesRepo: UnifiedGameRepository,
@@ -162,34 +149,44 @@ export async function submitUnifiedGameScore(
 	}
 
 	const sortKey = validated.direction === 'asc' ? validated.value : -validated.value;
-	const prev = await gamesRepo.getUserScore(user.id, slug, validated.boardKey);
-	const isNewBest = !prev || sortKey < prev.sortKey;
+	for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt += 1) {
+		const prev = await gamesRepo.getUserScore(user.id, slug, validated.boardKey);
+		const isNewBest = !prev || sortKey < prev.sortKey;
 
-	const scoreDoc: GameScoreDoc = isNewBest
-		? {
-				userId: user.id,
-				handle: user.handle,
-				gameSlug: slug,
-				boardKey: validated.boardKey,
-				direction: validated.direction,
-				value: validated.value,
-				sortKey,
-				formattedValue: validated.formattedValue,
-				pointsEarned: validated.pointsEarned,
-				meta: validated.meta,
-				updatedAt: new Date()
-			}
-		: {
-				...prev,
-				handle: user.handle,
-				pointsEarned: Math.max(prev.pointsEarned, validated.pointsEarned),
-				updatedAt: new Date()
-			};
+		const best: GameScoreDoc = isNewBest
+			? {
+					userId: user.id,
+					handle: user.handle,
+					gameSlug: slug,
+					boardKey: validated.boardKey,
+					direction: validated.direction,
+					value: validated.value,
+					sortKey,
+					formattedValue: validated.formattedValue,
+					pointsEarned: validated.pointsEarned,
+					meta: validated.meta,
+					revision: (prev?.revision ?? 0) + 1,
+					updatedAt: new Date()
+				}
+			: {
+					...prev,
+					handle: user.handle,
+					pointsEarned: Math.max(prev.pointsEarned, validated.pointsEarned),
+					revision: (prev.revision ?? 0) + 1
+				};
 
-	await gamesRepo.upsertGameScore(scoreDoc);
-	await recomputeGlobalRanking(gamesRepo, globalRepo, user, slug);
-	const rows = await gamesRepo.getLeaderboard(slug, validated.boardKey, 15);
-	return { ok: true, isNewBest, rows };
+		const scoreDoc: GameScoreDoc = {
+			...best,
+			meta: plugin.mergeScoreMeta?.(best.meta, validated.meta, prev?.meta ?? {}) ?? best.meta
+		};
+		if (!(await gamesRepo.upsertGameScore(scoreDoc, prev?.revision ?? null))) continue;
+		if (!(await recomputeGlobalRanking(gamesRepo, globalRepo, user, slug, plugin))) {
+			return { ok: false, status: 409, error: 'Ranking changed concurrently. Retry submission.' };
+		}
+		const rows = await gamesRepo.getLeaderboard(slug, validated.boardKey, 15);
+		return { ok: true, isNewBest, rows };
+	}
+	return { ok: false, status: 409, error: 'Score changed concurrently. Retry submission.' };
 }
 
 export async function fetchAccountOverview(
@@ -215,7 +212,6 @@ export async function fetchAccountOverview(
 		online: true,
 		user,
 		summaries,
-		globalPoints: ranking?.arcadePoints ?? 0
+		globalPoints: ranking?.rankingVersion === GLOBAL_RANKING_VERSION ? ranking.arcadePoints : 0
 	};
 }
-

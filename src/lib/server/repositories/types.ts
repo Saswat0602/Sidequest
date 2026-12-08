@@ -1,14 +1,4 @@
-import type { CarId, LiveryId } from '#lib/games/kerb-racing/physics/catalog.js';
-import type {
-	CareerSaveData,
-	MedalTier,
-	SessionMode
-} from '#lib/games/kerb-racing/progression/types.js';
-import type {
-	GameScoreRow,
-	GlobalRankingRow,
-	KerbTrackLeaderboardRow
-} from '#lib/platform/leaderboard/types.js';
+import type { GameScoreRow, GlobalRankingRow } from '#lib/platform/leaderboard/types.js';
 
 export interface UserDoc {
 	readonly _id: string;
@@ -31,7 +21,11 @@ export interface SessionDoc {
 	readonly createdAt: Date;
 }
 
+export const GLOBAL_RANKING_VERSION = 2;
+
 export interface GlobalRankingDoc {
+	readonly rankingVersion?: number;
+	readonly revision?: number;
 	readonly userId: string;
 	readonly handle: string;
 	readonly arcadePoints: number;
@@ -45,6 +39,7 @@ export interface GlobalRankingDoc {
 }
 
 export interface GameStateDoc {
+	readonly revision?: number;
 	readonly userId: string;
 	readonly gameSlug: string;
 	readonly schemaVersion: number;
@@ -54,6 +49,7 @@ export interface GameStateDoc {
 }
 
 export interface GameScoreDoc {
+	readonly revision?: number;
 	readonly userId: string;
 	readonly handle: string;
 	readonly gameSlug: string;
@@ -64,27 +60,6 @@ export interface GameScoreDoc {
 	readonly formattedValue: string;
 	readonly pointsEarned: number;
 	readonly meta: Readonly<Record<string, string | number | boolean>>;
-	readonly updatedAt: Date;
-}
-
-export interface KerbCareerDoc {
-	readonly userId: string;
-	readonly save: CareerSaveData;
-	readonly raceWins: number;
-	readonly updatedAt: Date;
-}
-
-export interface KerbTrackRecordDoc {
-	readonly userId: string;
-	readonly handle: string;
-	readonly trackId: string;
-	readonly mode: SessionMode;
-	readonly carId: CarId;
-	readonly liveryId: LiveryId;
-	readonly liveryHex: string;
-	readonly bestLapMs: number;
-	readonly medal: MedalTier;
-	readonly bestPosition: number | null;
 	readonly updatedAt: Date;
 }
 
@@ -107,36 +82,20 @@ export interface UserRepository {
 
 export interface GlobalLeaderboardRepository {
 	getUserRanking: (userId: string) => Promise<GlobalRankingDoc | null>;
-	upsertRanking: (doc: GlobalRankingDoc) => Promise<void>;
+	upsertRanking: (doc: GlobalRankingDoc, previousRevision: number | null) => Promise<boolean>;
 	getTopRankings: (limit: number) => Promise<GlobalRankingRow[]>;
 }
 
 export interface UnifiedGameRepository {
 	getGameState: (userId: string, gameSlug: string) => Promise<GameStateDoc | null>;
 	listUserGameStates: (userId: string) => Promise<GameStateDoc[]>;
-	saveGameState: (doc: GameStateDoc) => Promise<void>;
+	saveGameState: (doc: GameStateDoc, previousRevision: number | null) => Promise<boolean>;
 	getUserScore: (
 		userId: string,
 		gameSlug: string,
 		boardKey: string
 	) => Promise<GameScoreDoc | null>;
 	listUserGameScores: (userId: string, gameSlug: string) => Promise<GameScoreDoc[]>;
-	upsertGameScore: (doc: GameScoreDoc) => Promise<void>;
+	upsertGameScore: (doc: GameScoreDoc, previousRevision: number | null) => Promise<boolean>;
 	getLeaderboard: (gameSlug: string, boardKey: string, limit: number) => Promise<GameScoreRow[]>;
-}
-
-export interface KerbRacingRepository {
-	getCareer: (userId: string) => Promise<KerbCareerDoc | null>;
-	saveCareer: (doc: KerbCareerDoc) => Promise<void>;
-	getUserTrackRecord: (
-		userId: string,
-		trackId: string,
-		mode: SessionMode
-	) => Promise<KerbTrackRecordDoc | null>;
-	upsertTrackRecord: (doc: KerbTrackRecordDoc) => Promise<void>;
-	getTrackLeaderboard: (
-		trackId: string,
-		mode: SessionMode,
-		limit: number
-	) => Promise<KerbTrackLeaderboardRow[]>;
 }

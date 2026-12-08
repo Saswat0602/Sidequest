@@ -2,11 +2,9 @@ import { getServerConfig, type ServerAuthConfig } from '#lib/server/config/env.j
 import { getMongoCollections } from '#lib/server/db/mongo.js';
 import { createMongoGameRepository } from '#lib/server/repositories/mongo-game-repository.js';
 import { createMongoGlobalRepository } from '#lib/server/repositories/mongo-global-repository.js';
-import { createMongoKerbRepository } from '#lib/server/repositories/mongo-kerb-repository.js';
 import { createMongoUserRepository } from '#lib/server/repositories/mongo-user-repository.js';
 import type {
 	GlobalLeaderboardRepository,
-	KerbRacingRepository,
 	UnifiedGameRepository,
 	UserRepository
 } from '#lib/server/repositories/types.js';
@@ -16,7 +14,6 @@ export interface ServerRepositories {
 	readonly users: UserRepository;
 	readonly globalLeaderboard: GlobalLeaderboardRepository;
 	readonly games: UnifiedGameRepository;
-	readonly kerbRacing: KerbRacingRepository;
 }
 
 const COOLDOWN_MS = 15_000;
@@ -46,8 +43,7 @@ export async function getServerRepositories(): Promise<ServerRepositories | null
 			config,
 			users: createMongoUserRepository(cols),
 			globalLeaderboard: createMongoGlobalRepository(cols),
-			games: createMongoGameRepository(cols),
-			kerbRacing: createMongoKerbRepository(cols)
+			games: createMongoGameRepository(cols)
 		};
 	} catch (err) {
 		g[COOLDOWN_SYM] = { uri: config.mongoUri, failedAtMs: now };

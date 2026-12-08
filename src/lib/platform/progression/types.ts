@@ -22,4 +22,3 @@ export interface GameProgressEnvelope<TState> {
 	readonly updatedAt: string;
 	readonly state: TState;
 }
-

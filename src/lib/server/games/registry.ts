@@ -14,4 +14,3 @@ export function getGameServerPlugin(slug: string): GameServerPlugin | null {
 export function listRegisteredGameSlugs(): readonly string[] {
 	return Object.keys(REGISTERED_PLUGINS);
 }
-

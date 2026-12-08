@@ -6,29 +6,42 @@ import type {
 	UnifiedGameRepository
 } from '#lib/server/repositories/types.js';
 
+import { tryRevisionWrite } from './mongo-revision-write.js';
+
 export function createMongoGameRepository(cols: SideQuestCollections): UnifiedGameRepository {
 	return {
 		getGameState: (userId: string, gameSlug: string) =>
 			cols.gameStates.findOne({ userId, gameSlug }),
 		listUserGameStates: (userId: string) => cols.gameStates.find({ userId }).toArray(),
-		saveGameState: async (doc: GameStateDoc) => {
-			await cols.gameStates.updateOne(
-				{ userId: doc.userId, gameSlug: doc.gameSlug },
-				{ $set: doc },
-				{ upsert: true }
-			);
-		},
+		saveGameState: (doc: GameStateDoc, previousRevision) =>
+			tryRevisionWrite(
+				cols.gameStates.updateOne(
+					{
+						userId: doc.userId,
+						gameSlug: doc.gameSlug,
+						revision: previousRevision ?? { $exists: false }
+					},
+					{ $set: doc },
+					{ upsert: previousRevision === null }
+				)
+			),
 		getUserScore: (userId: string, gameSlug: string, boardKey: string) =>
 			cols.gameScores.findOne({ userId, gameSlug, boardKey }),
 		listUserGameScores: (userId: string, gameSlug: string) =>
 			cols.gameScores.find({ userId, gameSlug }).toArray(),
-		upsertGameScore: async (doc: GameScoreDoc) => {
-			await cols.gameScores.updateOne(
-				{ userId: doc.userId, gameSlug: doc.gameSlug, boardKey: doc.boardKey },
-				{ $set: doc },
-				{ upsert: true }
-			);
-		},
+		upsertGameScore: (doc: GameScoreDoc, previousRevision) =>
+			tryRevisionWrite(
+				cols.gameScores.updateOne(
+					{
+						userId: doc.userId,
+						gameSlug: doc.gameSlug,
+						boardKey: doc.boardKey,
+						revision: previousRevision ?? { $exists: false }
+					},
+					{ $set: doc },
+					{ upsert: previousRevision === null }
+				)
+			),
 		getLeaderboard: async (
 			gameSlug: string,
 			boardKey: string,
@@ -56,4 +69,3 @@ export function createMongoGameRepository(cols: SideQuestCollections): UnifiedGa
 		}
 	};
 }
-

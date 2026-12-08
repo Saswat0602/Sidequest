@@ -58,8 +58,9 @@
 		save = loadCareerSave(window.sessionStorage, TRACK_CATALOG);
 		void authState.refresh().then(async () => {
 			if (authState.user && authState.online) {
+				const previousSave = save;
 				const synced = await authState.syncLocalKerbCareer();
-				if (synced) {
+				if (synced && save === previousSave) {
 					save = synced;
 				}
 			}
@@ -107,7 +108,7 @@
 		if (outcome.unlockedTrackId) {
 			sessionUnlockedTrackName = getTrackById(outcome.unlockedTrackId).name;
 		}
-		if (authState.user && authState.online) {
+		if (authState.user) {
 			void authState.submitKerbRecord({
 				trackId: activeTrack.id,
 				mode: save.selectedMode,
@@ -136,7 +137,7 @@
 			if (unlockOutcome.unlockedTrackId) {
 				sessionUnlockedTrackName = getTrackById(unlockOutcome.unlockedTrackId).name;
 			}
-			if (authState.user && authState.online && summary.bestLapSeconds !== null) {
+			if (authState.user && summary.bestLapSeconds !== null) {
 				void authState.submitKerbRecord({
 					trackId: activeTrack.id,
 					mode: summary.mode,

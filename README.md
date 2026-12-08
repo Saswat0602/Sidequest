@@ -1,56 +1,40 @@
-# sv
+# Side Quest
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+Side Quest is a SvelteKit browser game hub. Kerb Racing is the first playable game. The landing page is at `/` and Kerb Racing is at `/games/kerb-racing`.
 
-## Creating a project
-
-If you're seeing this, you've probably already done this step. Congrats!
+## Development
 
 ```sh
-# create a new project
-npx sv create my-app
-```
-
-To recreate this project with the same configuration:
-
-```sh
-# recreate this project
-npx sv@1.7.1 create --template minimal --types ts --add prettier eslint tailwindcss="plugins:typography" --install npm kerb-racing
-```
-
-## Adding features
-
-Add features to your project with `sv add`:
-
-```sh
-npx sv add
-```
-
-For example, to add Tailwind CSS:
-
-```sh
-npx sv add tailwindcss
-```
-
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
-
-```sh
+npm install
 npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
 ```
 
-## Building
+Guests can play without MongoDB. Their career stays in the current tab's session storage. Configure MongoDB to enable accounts, cloud saves, and public standings.
 
-To create a production version of your app:
+## MongoDB and accounts
+
+Copy `.env.example` to `.env` and set the following values.
+
+| Variable                                   | Purpose                                                                                             |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `MONGODB_URI`                              | Private connection string for the database user.                                                    |
+| `MONGODB_DB_NAME`                          | Database name. Defaults to `side_quest`.                                                            |
+| `AUTH_SESSION_SECRET`                      | Stable random secret for signing session cookies.                                                   |
+| `AUTH_ENCRYPTION_KEY`                      | Separate stable random secret for encrypted account data.                                           |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional Google sign-in credentials. Register `/api/auth/google/callback` on the deployment origin. |
+
+Use separate databases for development, testing, and production. The app's database user currently needs permission to create the indexes on its configured database.
+
+The unified game API stores one career per account and game in `game_states` and one personal best per account, game, and board in `game_scores`. Public standings use the score records. Uploaded career medals and unlocks remain personal. Signed-in score submissions queue locally after a failed upload and retry on reconnection or sign-in. The queue is scoped to the original account. Current score validation checks plausibility, and ranked play with server-verified results is a separate milestone.
+
+The old Kerb `/career` and `/records` endpoints have been retired. The configured database was checked before removal and both legacy collections were empty. For another environment, check those collections before deploying and migrate any existing data. Older global ranking rows are hidden until regenerated from a score submission.
+
+## Verification
 
 ```sh
-npm run build
+npm run verify
+npx playwright install chromium
+MONGODB_URI= npm run test:e2e
 ```
 
-You can preview the production build with `npm run preview`.
-
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+The browser suite uses guest flows and mocked account responses. Use a separate test database for a live authenticated save and restore check before deployment. See the [platform blueprint](game-engine/multi_game_web_platform_architecture.md) and [task checklist](tasks/todo.md) for the remaining milestones.

@@ -32,6 +32,11 @@ export const POST: RequestHandler = async ({ request, locals, params }) => {
 		return json({ error: 'Sign in to submit scores.' }, { status: 401 });
 	}
 
+	const expectedUserId = request.headers.get('X-Sidequest-Account');
+	if (expectedUserId !== null && expectedUserId !== locals.user.id) {
+		return json({ error: 'Sign in to the original account to sync this score.' }, { status: 403 });
+	}
+
 	let body: unknown;
 	try {
 		body = await request.json();
@@ -52,4 +57,3 @@ export const POST: RequestHandler = async ({ request, locals, params }) => {
 
 	return json({ online: true, isNewBest: res.isNewBest, entries: res.rows });
 };
-

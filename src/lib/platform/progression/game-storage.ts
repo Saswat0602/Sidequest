@@ -1,8 +1,4 @@
-import type {
-	GameProgressEnvelope,
-	GameSaveDescriptor,
-	GameScoreSubmission
-} from '#lib/platform/progression/types.js';
+import type { GameProgressEnvelope, GameSaveDescriptor } from '#lib/platform/progression/types.js';
 import {
 	GAME_SESSION_KEY_PREFIX,
 	getBrowserSessionStorage,
@@ -13,6 +9,11 @@ import {
 	writeRawStorage
 } from '#lib/platform/storage/json-storage.js';
 
+interface SyncAccount {
+	readonly userId: string;
+	readonly isCurrent: () => boolean;
+}
+
 export interface GameProgressClient<TState> {
 	readonly storageKey: string;
 	readonly descriptor: GameSaveDescriptor<TState>;
@@ -20,22 +21,18 @@ export interface GameProgressClient<TState> {
 	saveLocal: (state: TState, storage?: StorageLike | null) => void;
 	clearLocal: (storage?: StorageLike | null) => void;
 	syncWithCloud: (
-		localState: TState,
+		localState: TState | null,
 		isAuthenticated: boolean,
 		online: boolean,
-		storage?: StorageLike | null
+		storage?: StorageLike | null,
+		account?: SyncAccount
 	) => Promise<TState | null>;
-	submitScore: (
-		submission: GameScoreSubmission,
-		isAuthenticated: boolean,
-		online: boolean
-	) => Promise<boolean>;
 }
 
 /**
- * Creates a standardized client progression & leaderboard adapter for any Side Quest game.
+ * Creates a standardized client progression adapter for any Side Quest game.
  * Stores active tab state strictly in sessionStorage (automatically wiped when session closes for guests)
- * and syncs to MongoDB via /api/games/[slug]/state & /scores when signed in.
+ * and syncs to MongoDB via /api/games/[slug]/state when signed in.
  */
 export function createGameProgressClient<TState>(
 	descriptor: GameSaveDescriptor<TState>
@@ -65,45 +62,39 @@ export function createGameProgressClient<TState>(
 	};
 
 	const syncWithCloud = async (
-		localState: TState,
+		localState: TState | null,
 		isAuthenticated: boolean,
 		online: boolean,
-		storage: StorageLike | null = getBrowserSessionStorage()
+		storage: StorageLike | null = getBrowserSessionStorage(),
+		account?: SyncAccount
 	): Promise<TState | null> => {
 		if (!isAuthenticated || !online || typeof fetch === 'undefined') return null;
+		const previous = readRawStorage(storageKey, storage);
 		try {
-			const res = await fetch(`/api/games/${encodeURIComponent(descriptor.slug)}/state`, {
-				method: 'PUT',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify(localState)
-			});
+			const headers = new Headers();
+			if (account) headers.set('X-Sidequest-Account', account.userId);
+			if (localState !== null) headers.set('Content-Type', 'application/json');
+			const res = await fetch(
+				`/api/games/${encodeURIComponent(descriptor.slug)}/state`,
+				localState === null
+					? { method: 'GET', ...(account ? { headers } : {}) }
+					: {
+							method: 'PUT',
+							headers,
+							body: JSON.stringify(localState)
+						}
+			);
 			if (!res.ok) return null;
 			const data: unknown = await res.json();
 			if (!isPlainRecord(data) || !isPlainRecord(data.envelope)) return null;
 			const envelope = data.envelope as unknown as GameProgressEnvelope<unknown>;
 			const nextState = descriptor.parse(envelope.state);
+			if (account && !account.isCurrent()) return null;
+			if (readRawStorage(storageKey, storage) !== previous) return null;
 			saveLocal(nextState, storage);
 			return nextState;
 		} catch {
 			return null;
-		}
-	};
-
-	const submitScore = async (
-		submission: GameScoreSubmission,
-		isAuthenticated: boolean,
-		online: boolean
-	): Promise<boolean> => {
-		if (!isAuthenticated || !online || typeof fetch === 'undefined') return false;
-		try {
-			const res = await fetch(`/api/games/${encodeURIComponent(descriptor.slug)}/scores`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify(submission)
-			});
-			return res.ok;
-		} catch {
-			return false;
 		}
 	};
 
@@ -113,8 +104,6 @@ export function createGameProgressClient<TState>(
 		loadLocal,
 		saveLocal,
 		clearLocal,
-		syncWithCloud,
-		submitScore
+		syncWithCloud
 	};
 }
-

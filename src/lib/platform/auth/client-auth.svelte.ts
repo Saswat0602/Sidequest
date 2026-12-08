@@ -1,3 +1,4 @@
+import { flushGameScores, queueGameScore } from '#lib/platform/progression/score-outbox.js';
 import { kerbProgressClient } from '#lib/games/kerb-racing/progression/storage.js';
 import type { CareerSaveData } from '#lib/games/kerb-racing/progression/types.js';
 import type {
@@ -14,6 +15,7 @@ import {
 	GAME_SESSION_KEY_PREFIX,
 	getBrowserSessionStorage,
 	isPlainRecord,
+	readRawStorage,
 	removeStorageKey
 } from '#lib/platform/storage/json-storage.js';
 
@@ -27,6 +29,9 @@ function parseErrorMessage(raw: unknown, fallback: string): string {
 }
 
 class ClientAuthStore {
+	private refreshRequest: Promise<void> | null = null;
+	private careerSync: Promise<CareerSaveData | null> = Promise.resolve(null);
+
 	user = $state<PublicUser | null>(null);
 	online = $state(false);
 	googleEnabled = $state(false);
@@ -91,7 +96,14 @@ class ClientAuthStore {
 		return target;
 	}
 
-	async refresh(): Promise<void> {
+	refresh(): Promise<void> {
+		this.refreshRequest ??= this.loadSession().finally(() => {
+			this.refreshRequest = null;
+		});
+		return this.refreshRequest;
+	}
+
+	private async loadSession(): Promise<void> {
 		this.guestActive = this.readGuestFlag();
 		if (typeof fetch === 'undefined') return;
 		try {
@@ -104,6 +116,7 @@ class ClientAuthStore {
 			if (this.user) {
 				this.guestActive = false;
 				this.writeGuestFlag(false);
+				void this.retryPendingScores();
 				await this.refreshAccountOverview();
 			} else {
 				this.summaries = {};
@@ -153,6 +166,7 @@ class ClientAuthStore {
 				this.writeGuestFlag(false);
 			}
 			await this.syncLocalKerbCareer();
+			void this.retryPendingScores();
 			await this.refreshAccountOverview();
 			return true;
 		} catch {
@@ -179,44 +193,52 @@ class ClientAuthStore {
 		}
 	}
 
-	async syncLocalKerbCareer(): Promise<CareerSaveData | null> {
-		if (!this.online || !this.user || typeof window === 'undefined') return null;
-		const localSave = kerbProgressClient.loadLocal(getBrowserSessionStorage());
-		const merged = await kerbProgressClient.syncWithCloud(
-			localSave,
-			true,
-			this.online,
-			getBrowserSessionStorage()
-		);
-		if (merged) {
-			await this.refreshAccountOverview();
-		}
-		return merged;
+	syncLocalKerbCareer(): Promise<CareerSaveData | null> {
+		const userId = this.user?.id;
+		if (!this.online || !userId || typeof window === 'undefined') return Promise.resolve(null);
+
+		this.careerSync = this.careerSync.then(async () => {
+			if (!this.online || this.user?.id !== userId) return null;
+			const storage = getBrowserSessionStorage();
+			const localSave = readRawStorage(kerbProgressClient.storageKey, storage)
+				? kerbProgressClient.loadLocal(storage)
+				: null;
+			const merged = await kerbProgressClient.syncWithCloud(localSave, true, true, storage, {
+				userId,
+				isCurrent: () => this.user?.id === userId
+			});
+			if (this.user?.id !== userId) return null;
+			if (merged) await this.refreshAccountOverview();
+			return merged;
+		});
+		return this.careerSync;
+	}
+
+	async retryPendingScores(): Promise<void> {
+		const userId = this.user?.id;
+		if (!userId || !this.online) return;
+		const synced = await flushGameScores(userId);
+		if (synced && this.user?.id === userId) await this.refreshAccountOverview();
 	}
 
 	async submitKerbRecord(payload: SubmitKerbRecordPayload): Promise<void> {
-		if (!this.online || !this.user) return;
-		const localSave = kerbProgressClient.loadLocal(getBrowserSessionStorage());
-		await kerbProgressClient.syncWithCloud(localSave, true, true, getBrowserSessionStorage());
-		await kerbProgressClient.submitScore(
-			{
-				boardKey: `${payload.trackId}:${payload.mode}`,
-				direction: 'asc',
-				value: Math.round(payload.lapTimeSeconds * 1000),
-				formattedValue: `${payload.lapTimeSeconds.toFixed(3)}s`,
-				meta: {
-					trackId: payload.trackId,
-					mode: payload.mode,
-					carId: payload.carId,
-					liveryId: payload.liveryId,
-					handling: payload.handling,
-					playerPosition: payload.playerPosition ?? 0
-				}
-			},
-			true,
-			true
-		);
-		await this.refreshAccountOverview();
+		const userId = this.user?.id;
+		if (!userId) return;
+		queueGameScore(userId, 'kerb-racing', {
+			boardKey: `${payload.trackId}:${payload.mode}`,
+			direction: 'asc',
+			value: Math.round(payload.lapTimeSeconds * 1000),
+			formattedValue: `${payload.lapTimeSeconds.toFixed(3)}s`,
+			meta: {
+				trackId: payload.trackId,
+				mode: payload.mode,
+				carId: payload.carId,
+				liveryId: payload.liveryId,
+				handling: payload.handling,
+				playerPosition: payload.playerPosition ?? 0
+			}
+		});
+		await this.retryPendingScores();
 	}
 }
 

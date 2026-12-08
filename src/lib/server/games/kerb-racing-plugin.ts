@@ -1,18 +1,18 @@
 import { formatLapTime } from '#lib/games/kerb-racing/game/hud-state.svelte.js';
 import { getCarSpec, getLivery } from '#lib/games/kerb-racing/physics/catalog.js';
 import {
-	createDefaultCareerSave,
+	higherMedal,
+	mergeCareerData,
 	evaluateMedal,
 	summarizeCareerProgress
 } from '#lib/games/kerb-racing/progression/career.js';
 import { parseCareerSave } from '#lib/games/kerb-racing/progression/storage.js';
-import type { CareerSaveData } from '#lib/games/kerb-racing/progression/types.js';
+import type { CareerSaveData, MedalTier } from '#lib/games/kerb-racing/progression/types.js';
 import { getTrackById, TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 import { TrackSpatialIndex } from '#lib/games/kerb-racing/track/surface.js';
 import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
 import type { GameServerPlugin, ValidatedScoreInput } from '#lib/server/games/types.js';
 import type { GameScoreDoc } from '#lib/server/repositories/types.js';
-import { mergeCareerSaves } from '#lib/server/services/kerb-racing-sync-service.js';
 
 const MAX_PLAUSIBLE_SPEED_MPS = 84;
 const trackMinMsCache = new Map<string, number>();
@@ -48,7 +48,7 @@ export const kerbRacingServerPlugin: GameServerPlugin = {
 	mergeStates(incomingRaw: Record<string, unknown>, existingRaw: Record<string, unknown>) {
 		const incoming = parseCareerSave(JSON.stringify(incomingRaw), TRACK_CATALOG);
 		const existing = parseCareerSave(JSON.stringify(existingRaw), TRACK_CATALOG);
-		const merged = mergeCareerSaves(incoming, existing, TRACK_CATALOG);
+		const merged = mergeCareerData(incoming, existing, TRACK_CATALOG);
 		return {
 			state: merged as unknown as Record<string, unknown>,
 			resumeSummary: summarizeKerbCareerState(merged)
@@ -109,43 +109,37 @@ export const kerbRacingServerPlugin: GameServerPlugin = {
 		};
 	},
 
-	computeRankingContribution(
-		stateRaw: Record<string, unknown> | null,
-		scores: readonly GameScoreDoc[]
-	) {
-		const save = stateRaw
-			? parseCareerSave(JSON.stringify(stateRaw), TRACK_CATALOG)
-			: createDefaultCareerSave(TRACK_CATALOG);
+	mergeScoreMeta(best, submitted, previous) {
+		return {
+			...best,
+			hasRaceWin:
+				submitted.playerPosition === 1 ||
+				previous.playerPosition === 1 ||
+				previous.hasRaceWin === true
+		};
+	},
+
+	computeRankingContribution(scores: readonly GameScoreDoc[]) {
+		const medals = new Map<string, MedalTier>();
+		let raceWins = 0;
+		for (const score of scores) {
+			const { trackId, medal, mode, playerPosition, hasRaceWin } = score.meta;
+			if (typeof trackId !== 'string') continue;
+			const tier = medal === 'gold' || medal === 'silver' || medal === 'bronze' ? medal : 'none';
+			medals.set(trackId, higherMedal(medals.get(trackId) ?? 'none', tier));
+			if (mode === 'race' && (hasRaceWin === true || playerPosition === 1)) raceWins += 1;
+		}
 
 		let goldMedals = 0;
 		let silverMedals = 0;
 		let bronzeMedals = 0;
-		let raceWins = 0;
-		let arcadePoints = 0;
-
-		for (const track of TRACK_CATALOG) {
-			const rec = save.records[track.id];
-			if (!rec) continue;
-			if (rec.medal === 'gold') {
-				goldMedals += 1;
-				arcadePoints += 100;
-			} else if (rec.medal === 'silver') {
-				silverMedals += 1;
-				arcadePoints += 55;
-			} else if (rec.medal === 'bronze') {
-				bronzeMedals += 1;
-				arcadePoints += 25;
-			}
-			if (rec.completedLaps > 0) arcadePoints += 10;
+		for (const medal of medals.values()) {
+			if (medal === 'gold') goldMedals += 1;
+			if (medal === 'silver') silverMedals += 1;
+			if (medal === 'bronze') bronzeMedals += 1;
 		}
-
-		for (const sc of scores) {
-			if (sc.meta.playerPosition === 1) {
-				raceWins += 1;
-			}
-		}
-		arcadePoints += raceWins * 40;
-
+		const arcadePoints =
+			goldMedals * 100 + silverMedals * 55 + bronzeMedals * 25 + medals.size * 10 + raceWins * 40;
 		return { arcadePoints, goldMedals, silverMedals, bronzeMedals, raceWins };
 	}
 };

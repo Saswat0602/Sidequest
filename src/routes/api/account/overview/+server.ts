@@ -26,4 +26,3 @@ export const GET: RequestHandler = async ({ locals }) => {
 	const overview = await fetchAccountOverview(repos.games, repos.globalLeaderboard, locals.user);
 	return json(overview);
 };
-

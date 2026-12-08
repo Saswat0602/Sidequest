@@ -35,9 +35,11 @@ function createInMemoryUnifiedRepos() {
 					.filter((s) => s.userId === userId)
 					.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
 			),
-		saveGameState: (doc) => {
-			states.set(`${doc.userId}:${doc.gameSlug}`, doc);
-			return Promise.resolve();
+		saveGameState: (doc, previousRevision) => {
+			const key = `${doc.userId}:${doc.gameSlug}`;
+			if ((states.get(key)?.revision ?? null) !== previousRevision) return Promise.resolve(false);
+			states.set(key, doc);
+			return Promise.resolve(true);
 		},
 		getUserScore: (userId, gameSlug, boardKey) =>
 			Promise.resolve(scores.get(`${userId}:${gameSlug}:${boardKey}`) ?? null),
@@ -45,9 +47,11 @@ function createInMemoryUnifiedRepos() {
 			Promise.resolve(
 				Array.from(scores.values()).filter((s) => s.userId === userId && s.gameSlug === gameSlug)
 			),
-		upsertGameScore: (doc) => {
-			scores.set(`${doc.userId}:${doc.gameSlug}:${doc.boardKey}`, doc);
-			return Promise.resolve();
+		upsertGameScore: (doc, previousRevision) => {
+			const key = `${doc.userId}:${doc.gameSlug}:${doc.boardKey}`;
+			if ((scores.get(key)?.revision ?? null) !== previousRevision) return Promise.resolve(false);
+			scores.set(key, doc);
+			return Promise.resolve(true);
 		},
 		getLeaderboard: (gameSlug, boardKey, limit): Promise<GameScoreRow[]> =>
 			Promise.resolve(
@@ -73,9 +77,11 @@ function createInMemoryUnifiedRepos() {
 
 	const globalRepo: GlobalLeaderboardRepository = {
 		getUserRanking: (userId) => Promise.resolve(rankings.get(userId) ?? null),
-		upsertRanking: (doc) => {
+		upsertRanking: (doc, previousRevision) => {
+			if ((rankings.get(doc.userId)?.revision ?? null) !== previousRevision)
+				return Promise.resolve(false);
 			rankings.set(doc.userId, doc);
-			return Promise.resolve();
+			return Promise.resolve(true);
 		},
 		getTopRankings: (limit): Promise<GlobalRankingRow[]> =>
 			Promise.resolve(
@@ -122,22 +128,16 @@ describe('Unified 20+ Game Server Registry & Sync Service', () => {
 	});
 
 	it('rejects oversized state payloads (> 64 KB) with status 413', async () => {
-		const { gamesRepo, globalRepo } = createInMemoryUnifiedRepos();
+		const { gamesRepo } = createInMemoryUnifiedRepos();
 		const hugeJson = JSON.stringify({ pad: 'x'.repeat(70 * 1024) });
-		const res = await syncUnifiedGameState(
-			gamesRepo,
-			globalRepo,
-			demoUser,
-			'kerb-racing',
-			hugeJson
-		);
+		const res = await syncUnifiedGameState(gamesRepo, demoUser, 'kerb-racing', hugeJson);
 		expect(res.ok).toBe(false);
 		if (!res.ok) {
 			expect(res.status).toBe(413);
 		}
 	});
 
-	it('merges incoming state with cloud state, computes resumeSummary, and updates overview + global ranking', async () => {
+	it('merges incoming state with cloud state, computes resumeSummary without awarding public points for imported progress', async () => {
 		const { gamesRepo, globalRepo } = createInMemoryUnifiedRepos();
 
 		const base = createDefaultCareerSave(TRACK_CATALOG);
@@ -154,7 +154,6 @@ describe('Unified 20+ Game Server Registry & Sync Service', () => {
 		};
 		const firstSync = await syncUnifiedGameState(
 			gamesRepo,
-			globalRepo,
 			demoUser,
 			'kerb-racing',
 			JSON.stringify(initial)
@@ -174,7 +173,6 @@ describe('Unified 20+ Game Server Registry & Sync Service', () => {
 		};
 		const mergedSync = await syncUnifiedGameState(
 			gamesRepo,
-			globalRepo,
 			demoUser,
 			'kerb-racing',
 			JSON.stringify(slowerLocal)
@@ -186,26 +184,79 @@ describe('Unified 20+ Game Server Registry & Sync Service', () => {
 
 		const overview = await fetchAccountOverview(gamesRepo, globalRepo, demoUser);
 		expect(overview.online).toBe(true);
-		expect(overview.globalPoints).toBe(65); // silver (55) + completed laps (10)
+		expect(overview.globalPoints).toBe(0);
 		expect(overview.summaries['kerb-racing']?.resumeSummary).toBe('1/4 Medals · 5 Laps');
+	});
+
+	it('preserves progress from concurrent saves on different tracks', async () => {
+		const { gamesRepo } = createInMemoryUnifiedRepos();
+		const base = createDefaultCareerSave(TRACK_CATALOG);
+		const [first, second] = TRACK_CATALOG;
+		const saveTrack = (trackId: string) =>
+			syncUnifiedGameState(
+				gamesRepo,
+				demoUser,
+				'kerb-racing',
+				JSON.stringify({
+					...base,
+					records: {
+						[trackId]: { bestLapSeconds: 40, medal: 'bronze', completedLaps: 1 }
+					}
+				})
+			);
+		await Promise.all([saveTrack(first.id), saveTrack(second.id)]);
+		const latest = await loadUnifiedGameState(gamesRepo, demoUser, 'kerb-racing');
+		expect(latest.ok && latest.doc.resumeSummary).toBe('2/4 Medals · 2 Laps');
+	});
+
+	it('keeps the fastest lap when two personal bests are submitted concurrently', async () => {
+		const { gamesRepo, globalRepo } = createInMemoryUnifiedRepos();
+		const submit = (value: number) =>
+			submitUnifiedGameScore(gamesRepo, globalRepo, demoUser, 'kerb-racing', {
+				boardKey: 'club-circuit:time-trial',
+				value,
+				meta: { trackId: 'club-circuit', mode: 'time-trial' }
+			});
+		await Promise.all([submit(35000), submit(39000)]);
+		const rows = await gamesRepo.getLeaderboard('kerb-racing', 'club-circuit:time-trial', 10);
+		expect(rows[0]?.value).toBe(35000);
+	});
+
+	it('retains a race win without replacing a faster lap or awarding duplicate wins', async () => {
+		const { gamesRepo, globalRepo } = createInMemoryUnifiedRepos();
+		const submit = (value: number, playerPosition: number) =>
+			submitUnifiedGameScore(gamesRepo, globalRepo, demoUser, 'kerb-racing', {
+				boardKey: 'club-circuit:race',
+				value,
+				meta: { trackId: 'club-circuit', mode: 'race', playerPosition }
+			});
+		await submit(35000, 0);
+		await submit(39000, 1);
+		await submit(39000, 1);
+		const rows = await gamesRepo.getLeaderboard('kerb-racing', 'club-circuit:race', 10);
+		expect(rows[0]?.value).toBe(35000);
+		expect((await globalRepo.getUserRanking(demoUser.id))?.raceWins).toBe(1);
 	});
 
 	it('validates physical lap bounds and ranks unified game scores + multi-game perGamePoints rollup', async () => {
 		const { gamesRepo, globalRepo } = createInMemoryUnifiedRepos();
 
 		// Pre-seed another game's points on global ranking to confirm cross-game point rollup works
-		await globalRepo.upsertRanking({
-			userId: demoUser.id,
-			handle: demoUser.handle,
-			arcadePoints: 250,
-			goldMedals: 0,
-			silverMedals: 0,
-			bronzeMedals: 0,
-			raceWins: 0,
-			perGamePoints: { 'cyber-drift': 250 },
-			gamesPlayed: 1,
-			updatedAt: new Date()
-		});
+		await globalRepo.upsertRanking(
+			{
+				userId: demoUser.id,
+				handle: demoUser.handle,
+				arcadePoints: 250,
+				goldMedals: 0,
+				silverMedals: 0,
+				bronzeMedals: 0,
+				raceWins: 0,
+				perGamePoints: { 'cyber-drift': 250 },
+				gamesPlayed: 1,
+				updatedAt: new Date()
+			},
+			null
+		);
 
 		const impossible = await submitUnifiedGameScore(
 			gamesRepo,
@@ -242,7 +293,7 @@ describe('Unified 20+ Game Server Registry & Sync Service', () => {
 		}
 
 		const rankings = await globalRepo.getTopRankings(5);
-		expect(rankings[0]?.arcadePoints).toBe(290); // 250 from cyber-drift + 40 win bonus from kerb-racing
+		expect(rankings[0]?.arcadePoints).toBe(300); // 250 from cyber-drift + 10 for completion + 40 for the win
 		expect(rankings[0]?.gamesPlayed).toBe(2);
 	});
 });

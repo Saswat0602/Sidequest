@@ -4,8 +4,6 @@ import type {
 	GameScoreDoc,
 	GameStateDoc,
 	GlobalRankingDoc,
-	KerbCareerDoc,
-	KerbTrackRecordDoc,
 	SessionDoc,
 	UserDoc
 } from '#lib/server/repositories/types.js';
@@ -17,8 +15,6 @@ export interface SideQuestCollections {
 	readonly globalRankings: Collection<GlobalRankingDoc>;
 	readonly gameStates: Collection<GameStateDoc>;
 	readonly gameScores: Collection<GameScoreDoc>;
-	readonly kerbCareer: Collection<KerbCareerDoc>;
-	readonly kerbRecords: Collection<KerbTrackRecordDoc>;
 }
 
 const CLIENT_SYM = Symbol.for('side_quest_mongo_client');
@@ -65,13 +61,15 @@ async function ensureIndexesOnce(collections: SideQuestCollections): Promise<voi
 		collections.sessions.createIndex({ tokenHash: 1 }, { unique: true }),
 		collections.sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
 		collections.globalRankings.createIndex({ userId: 1 }, { unique: true }),
-		collections.globalRankings.createIndex({ arcadePoints: -1, updatedAt: 1 }),
+		collections.globalRankings.createIndex({
+			rankingVersion: 1,
+			arcadePoints: -1,
+			raceWins: -1,
+			updatedAt: 1
+		}),
 		collections.gameStates.createIndex({ userId: 1, gameSlug: 1 }, { unique: true }),
 		collections.gameScores.createIndex({ userId: 1, gameSlug: 1, boardKey: 1 }, { unique: true }),
-		collections.gameScores.createIndex({ gameSlug: 1, boardKey: 1, sortKey: 1, updatedAt: 1 }),
-		collections.kerbCareer.createIndex({ userId: 1 }, { unique: true }),
-		collections.kerbRecords.createIndex({ userId: 1, trackId: 1, mode: 1 }, { unique: true }),
-		collections.kerbRecords.createIndex({ trackId: 1, mode: 1, bestLapMs: 1 })
+		collections.gameScores.createIndex({ gameSlug: 1, boardKey: 1, sortKey: 1, updatedAt: 1 })
 	]);
 
 	g[INDEXED_SYM] = true;
@@ -92,9 +90,7 @@ export async function getMongoCollections(): Promise<SideQuestCollections | null
 		sessions: db.collection<SessionDoc>('sessions'),
 		globalRankings: db.collection<GlobalRankingDoc>('global_rankings'),
 		gameStates: db.collection<GameStateDoc>('game_states'),
-		gameScores: db.collection<GameScoreDoc>('game_scores'),
-		kerbCareer: db.collection<KerbCareerDoc>('kerb_racing_career'),
-		kerbRecords: db.collection<KerbTrackRecordDoc>('kerb_racing_records')
+		gameScores: db.collection<GameScoreDoc>('game_scores')
 	};
 	await ensureIndexesOnce(collections);
 	return collections;

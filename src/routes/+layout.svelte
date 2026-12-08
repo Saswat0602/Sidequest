@@ -2,6 +2,7 @@
 	import './layout.css';
 	import { onMount } from 'svelte';
 	import favicon from '#lib/assets/favicon.svg';
+	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
 	import { initThemeMode } from '#lib/platform/theme.svelte.js';
 	import type { LayoutProps } from './$types';
 
@@ -11,6 +12,8 @@
 		initThemeMode();
 	});
 </script>
+
+<svelte:window ononline={() => void authState.refresh()} />
 
 <svelte:head>
 	<link rel="icon" type="image/svg+xml" href={favicon} />

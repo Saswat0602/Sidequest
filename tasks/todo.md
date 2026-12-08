@@ -732,3 +732,15 @@
 
 - [x] `npm run check`, `npm run lint`, `npm run test:unit`, `npm run test:e2e`, and `npm run build` all pass cleanly
 - [x] Create final `walkthrough.md` summary and confirm release readiness with user
+
+## Platform Persistence Follow-up
+
+- [x] Inventory the configured MongoDB collections for legacy Kerb Racing data.
+- [x] Retire the empty legacy persistence path and derive public standings from accepted score records.
+- [x] Make progress restore and personal-best writes safe under concurrent requests.
+- [x] Verify the revised writes against a disposable MongoDB database.
+- [x] Verify the account-scoped score outbox and reconnection retries.
+- [ ] Add durable account-scoped offline career saves and decide how guest progress is kept.
+- [ ] Add server-verifiable runs for competitive leaderboards.
+- [ ] Choose the deployment adapter, validate production secrets, and move index setup to deployment.
+- [ ] Onboard one original 2D game through the shared platform.

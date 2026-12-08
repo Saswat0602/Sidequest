@@ -1,5 +1,5 @@
 import type { CarId, HandlingPresetId, LiveryId } from '#lib/games/kerb-racing/physics/catalog.js';
-import type { MedalTier, SessionMode } from '#lib/games/kerb-racing/progression/types.js';
+import type { SessionMode } from '#lib/games/kerb-racing/progression/types.js';
 
 export interface PublicUser {
 	readonly id: string;
@@ -51,20 +51,6 @@ export interface AccountOverviewResponse {
 	readonly user: PublicUser | null;
 	readonly summaries: Readonly<Record<string, GameResumeSummaryItem>>;
 	readonly globalPoints: number;
-}
-
-export interface KerbTrackLeaderboardRow {
-	readonly rank: number;
-	readonly userId: string;
-	readonly handle: string;
-	readonly trackId: string;
-	readonly mode: SessionMode;
-	readonly carId: CarId;
-	readonly liveryHex: string;
-	readonly bestLapMs: number;
-	readonly medal: MedalTier;
-	readonly bestPosition: number | null;
-	readonly updatedAt: string;
 }
 
 export interface SubmitKerbRecordPayload {

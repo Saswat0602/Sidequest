@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createGameProgressClient } from '#lib/platform/progression/game-storage.js';
 import type { GameSaveDescriptor } from '#lib/platform/progression/types.js';
 import {
@@ -94,16 +94,44 @@ describe('Unified Game Progress Client (Guest Session Isolation & SDK)', () => {
 		expect(client.loadLocal(sessionStore)).toEqual({ level: 1, score: 0 });
 	});
 
-	it('skips network sync and score submission when guest/offline', async () => {
+	it('restores an existing cloud career with GET on a fresh device', async () => {
+		const storage = createInspectableMemoryStorage();
+		const client = createGameProgressClient(demoDescriptor);
+		const state = { level: 5, score: 250 };
+		const fetch = vi
+			.spyOn(globalThis, 'fetch')
+			.mockResolvedValue(Response.json({ envelope: { state } }));
+		try {
+			expect(await client.syncWithCloud(null, true, true, storage)).toEqual(state);
+			expect(fetch).toHaveBeenCalledWith('/api/games/demo-puzzle/state', { method: 'GET' });
+			expect(client.loadLocal(storage)).toEqual(state);
+		} finally {
+			fetch.mockRestore();
+		}
+	});
+
+	it('preserves newer local changes while the cloud request is in flight', async () => {
+		const storage = createInspectableMemoryStorage();
+		const client = createGameProgressClient(demoDescriptor);
+		const first = { level: 2, score: 100 };
+		const latest = { level: 3, score: 250 };
+		client.saveLocal(first, storage);
+		const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
+			client.saveLocal(latest, storage);
+			return Promise.resolve(Response.json({ envelope: { state: first } }));
+		});
+		try {
+			await client.syncWithCloud(first, true, true, storage);
+			expect(client.loadLocal(storage)).toEqual(latest);
+		} finally {
+			fetch.mockRestore();
+		}
+	});
+
+	it('skips cloud sync when the player is a guest', async () => {
 		const sessionStore = createInspectableMemoryStorage();
 		const client = createGameProgressClient(demoDescriptor);
 		const syncRes = await client.syncWithCloud({ level: 2, score: 100 }, false, true, sessionStore);
-		const scoreRes = await client.submitScore(
-			{ boardKey: 'main', direction: 'desc', value: 100, formattedValue: '100 pts' },
-			false,
-			true
-		);
 		expect(syncRes).toBeNull();
-		expect(scoreRes).toBe(false);
 	});
 });

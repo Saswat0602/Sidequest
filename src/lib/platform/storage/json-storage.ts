@@ -13,7 +13,11 @@ export function isPlainRecord(value: unknown): value is Record<string, unknown> 
 }
 
 export function getBrowserLocalStorage(): StorageLike | null {
-	return typeof window !== 'undefined' ? window.localStorage : null;
+	try {
+		return typeof window !== 'undefined' ? window.localStorage : null;
+	} catch {
+		return null;
+	}
 }
 
 export function getBrowserSessionStorage(): StorageLike | null {
