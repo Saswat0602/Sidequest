@@ -1,7 +1,12 @@
-import { createEmptyInputFrame, type InputFrame } from '#lib/platform/input/types.js';
+import {
+	createEmptyInputFrame,
+	type InputFrame,
+	type TouchInputOverride
+} from '#lib/platform/input/types.js';
 
 export interface InputControllerHandle {
 	poll: (frameDt: number) => InputFrame;
+	setTouchOverride: (touch: TouchInputOverride | null) => void;
 	dispose: () => void;
 }
 
@@ -19,8 +24,8 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /**
- * Polls Keyboard and Gamepad API inputs into a unified InputFrame.
- * Smooths digital steering taps and emits edge-triggered reset/pause/camera flags.
+ * Polls Keyboard, Gamepad API, and optional Touch UI inputs into a unified InputFrame.
+ * Smooths digital steering taps and emits edge-triggered reset/pause/camera/mute flags.
  */
 export function createInputController(targetWindow: Window = window): InputControllerHandle {
 	const heldKeys = new Set<string>();
@@ -32,6 +37,7 @@ export function createInputController(targetWindow: Window = window): InputContr
 	let prevGamepadReset = false;
 	let prevGamepadPause = false;
 	let prevGamepadCamera = false;
+	let touchOverride: TouchInputOverride | null = null;
 
 	const output = createEmptyInputFrame();
 
@@ -41,9 +47,13 @@ export function createInputController(targetWindow: Window = window): InputContr
 			event.code === 'ArrowDown' ||
 			event.code === 'ArrowLeft' ||
 			event.code === 'ArrowRight' ||
-			event.code === 'Space'
+			event.code === 'Space' ||
+			event.code === 'Backspace'
 		) {
-			event.preventDefault();
+			const tag = (event.target as HTMLElement | null)?.tagName;
+			if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+				event.preventDefault();
+			}
 		}
 
 		if (!event.repeat) {
@@ -115,6 +125,10 @@ export function createInputController(targetWindow: Window = window): InputContr
 		return null;
 	};
 
+	const setTouchOverride = (nextTouch: TouchInputOverride | null): void => {
+		touchOverride = nextTouch;
+	};
+
 	const poll = (frameDt: number): InputFrame => {
 		const dt = clamp(frameDt, 0, 0.1);
 		const keyThrottle = heldKeys.has('KeyW') || heldKeys.has('ArrowUp') ? 1 : 0;
@@ -133,13 +147,26 @@ export function createInputController(targetWindow: Window = window): InputContr
 		}
 
 		const gamepad = pollGamepad();
-		output.throttle = clamp(Math.max(keyThrottle, gamepad?.throttle ?? 0), 0, 1);
-		output.brake = clamp(Math.max(keyBrake, gamepad?.brake ?? 0), 0, 1);
-		output.steer =
-			gamepad && Math.abs(gamepad.steer) > Math.abs(keyboardSteer)
-				? gamepad.steer
-				: clamp(keyboardSteer, -1, 1);
-		output.handbrake = heldKeys.has('Space') || (gamepad?.handbrake ?? false);
+		const touch = touchOverride;
+
+		output.throttle = clamp(
+			Math.max(keyThrottle, gamepad?.throttle ?? 0, touch?.throttle ?? 0),
+			0,
+			1
+		);
+		output.brake = clamp(Math.max(keyBrake, gamepad?.brake ?? 0, touch?.brake ?? 0), 0, 1);
+
+		let combinedSteer = keyboardSteer;
+		if (gamepad && Math.abs(gamepad.steer) > Math.abs(combinedSteer)) {
+			combinedSteer = gamepad.steer;
+		}
+		if (touch && Math.abs(touch.steer) > Math.abs(combinedSteer)) {
+			combinedSteer = touch.steer;
+		}
+		output.steer = clamp(combinedSteer, -1, 1);
+		output.handbrake =
+			heldKeys.has('Space') || (gamepad?.handbrake ?? false) || (touch?.handbrake ?? false);
+		output.rewindHeld = heldKeys.has('Backspace');
 
 		output.resetPressed = resetQueued || (gamepad?.resetPressed ?? false);
 		output.pausePressed = pauseQueued || (gamepad?.pausePressed ?? false);
@@ -158,7 +185,8 @@ export function createInputController(targetWindow: Window = window): InputContr
 		targetWindow.removeEventListener('keyup', onKeyUp);
 		targetWindow.removeEventListener('blur', onBlur);
 		heldKeys.clear();
+		touchOverride = null;
 	};
 
-	return { poll, dispose };
+	return { poll, setTouchOverride, dispose };
 }

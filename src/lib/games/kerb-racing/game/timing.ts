@@ -18,6 +18,14 @@ export interface TimingSnapshot {
 	bestSectorSplits: readonly [number | null, number | null, number | null];
 }
 
+export interface ActiveLapState {
+	lap: number;
+	currentLapTime: number;
+	highestSector: 0 | 1 | 2;
+	sector1Time: number | null;
+	sector2Time: number | null;
+}
+
 const CURVE_BINS = 100;
 
 function fillMissingCurveBins(bins: Float64Array, totalLapTime: number): void {
@@ -170,6 +178,24 @@ export class LapTimer {
 			this.bestSectors = [null, null, null];
 			this.bestBins.fill(-1);
 		}
+	}
+
+	copyActiveState(out: ActiveLapState): ActiveLapState {
+		out.lap = this.lap;
+		out.currentLapTime = this.currentLapTime;
+		out.highestSector = this.highestSector;
+		out.sector1Time = this.currentSectors[0];
+		out.sector2Time = this.currentSectors[1];
+		return out;
+	}
+
+	restoreActiveState(state: ActiveLapState): void {
+		this.lap = state.lap;
+		this.currentLapTime = Math.max(0, state.currentLapTime);
+		this.highestSector = state.highestSector;
+		this.currentSectors[0] = state.sector1Time;
+		this.currentSectors[1] = state.sector2Time;
+		this.currentSectors[2] = null;
 	}
 
 	private recordActiveBin(nextS: number): void {

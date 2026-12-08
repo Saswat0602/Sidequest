@@ -5,13 +5,18 @@ import {
 	type AiDriverRuntime
 } from '#lib/games/kerb-racing/ai/driver.js';
 import { RacingLineProfile } from '#lib/games/kerb-racing/ai/racing-line.js';
+import { LapGhostRecorder, RewindRingBuffer } from '#lib/games/kerb-racing/game/ghost.js';
 import {
 	advanceUnwrappedProgress,
 	type RaceEntrantState,
 	type StandingSummaryRow,
 	updateRaceStandings
 } from '#lib/games/kerb-racing/game/standings.js';
-import { LapTimer, type SectorNumber } from '#lib/games/kerb-racing/game/timing.js';
+import {
+	type ActiveLapState,
+	LapTimer,
+	type SectorNumber
+} from '#lib/games/kerb-racing/game/timing.js';
 import {
 	DEFAULT_VEHICLE_TUNING,
 	resolveVehicleTuning,
@@ -79,6 +84,9 @@ export interface TelemetrySnapshot {
 	launchRpmNormalized: number;
 	opponentDots: OpponentDotSnapshot[];
 	opponentCount: number;
+	ghostActive: boolean;
+	rewinding: boolean;
+	rewindFillRatio: number;
 	paused: boolean;
 	completedLapsCount: number;
 }
@@ -153,8 +161,13 @@ export class RaceSession {
 	readonly racingLine: RacingLineProfile;
 	readonly mode: SessionMode;
 	readonly timing: LapTimer;
+	readonly ghostRecorder = new LapGhostRecorder();
+	readonly rewindBuffer = new RewindRingBuffer();
 
 	vehicle: VehicleState;
+	ghostVehicle: VehicleState;
+	ghostActive = false;
+	rewinding = false;
 	vehicles: VehicleState[] = [];
 	aiSlots: AiRacerSlot[] = [];
 	standings: RaceEntrantState[] = [];
@@ -173,11 +186,19 @@ export class RaceSession {
 	private playerLiveryHex: string;
 	private lightTimer = 0;
 	private prevHitBarrier = false;
+	private rewindStepToggle = false;
 	private slipstreamBuf = new Float64Array(8);
 	private playerEntry: RaceEntrantState;
 
 	private readonly scratchProjection: TrackProjection = createEmptyTrackProjection();
 	private readonly aiInputScratch: VehicleControlInput = createEmptyInputFrame();
+	private readonly lapStateScratch: ActiveLapState = {
+		lap: 1,
+		currentLapTime: 0,
+		highestSector: 0,
+		sector1Time: null,
+		sector2Time: null
+	};
 
 	constructor(
 		definition: TrackDefinition,
@@ -195,6 +216,7 @@ export class RaceSession {
 
 		this.playerEntry = this.createEntrant('player', 'You', true, playerLiveryHex, 1, 0);
 		this.vehicle = createVehicleState(this.trackIndex, 0, 0);
+		this.ghostVehicle = createVehicleState(this.trackIndex, 0, 0);
 		this.initGrid();
 	}
 
@@ -304,6 +326,10 @@ export class RaceSession {
 		this.slipstreaming = false;
 		this.raceElapsedTime = 0;
 		this.prevHitBarrier = false;
+		this.rewinding = false;
+		this.rewindStepToggle = false;
+		this.ghostActive = false;
+		this.rewindBuffer.clear();
 		this.slipstreamBuf.fill(0);
 	}
 
@@ -397,6 +423,27 @@ export class RaceSession {
 		}
 	}
 
+	private stepTimeTrialRewind(): SessionStepEvents {
+		this.rewindStepToggle = !this.rewindStepToggle;
+		if (this.rewindStepToggle && this.rewindBuffer.getCount() > 0) {
+			const popped = this.rewindBuffer.popInto(this.vehicle, this.lapStateScratch);
+			if (popped.popped) {
+				this.timing.restoreActiveState(this.lapStateScratch);
+				this.playerEntry.unwrappedProgress = popped.unwrappedProgress;
+				this.playerEntry.trackS = this.vehicle.trackS;
+				this.ghostRecorder.truncateAfterTime(this.lapStateScratch.currentLapTime);
+			}
+		}
+		this.rewinding = true;
+		if (this.ghostRecorder.hasBestGhost()) {
+			this.ghostActive = this.ghostRecorder.sampleBestInto(
+				this.timing.getSnapshot(this.vehicle.trackS).currentLapTime,
+				this.ghostVehicle
+			);
+		}
+		return EMPTY_STEP_EVENTS;
+	}
+
 	step(dt: number, input: InputFrame): SessionStepEvents {
 		if (this.paused || this.sessionComplete) {
 			return EMPTY_STEP_EVENTS;
@@ -410,11 +457,19 @@ export class RaceSession {
 			return this.stepCountdown(dt, input);
 		}
 
+		if (this.mode === 'time-trial' && input.rewindHeld && this.rewindBuffer.getCount() > 0) {
+			return this.stepTimeTrialRewind();
+		}
+		this.rewinding = false;
+
 		this.raceElapsedTime += dt;
 
 		if (input.resetPressed) {
 			resetVehicleToCenterline(this.vehicle, this.trackIndex);
 			this.prevHitBarrier = false;
+			if (this.mode === 'time-trial') {
+				this.rewindBuffer.clear();
+			}
 			return EMPTY_STEP_EVENTS;
 		}
 
@@ -463,12 +518,38 @@ export class RaceSession {
 			) {
 				this.playerEntry.bestLapTime = timingEvents.completedLapTime;
 			}
+			if (this.mode === 'time-trial') {
+				if (timingEvents.isNewBestLap) {
+					this.ghostRecorder.promoteCurrentLapToBest();
+				} else {
+					this.ghostRecorder.resetCurrentLap();
+				}
+			}
 			if (this.lapTimes.length >= this.definition.targetLaps) {
 				this.playerEntry.finished = true;
 				this.playerEntry.finishTime = this.raceElapsedTime;
 				this.sessionComplete = true;
 				sessionCompleted = true;
 			}
+		} else if (this.mode === 'time-trial') {
+			this.timing.copyActiveState(this.lapStateScratch);
+			this.ghostRecorder.record(this.lapStateScratch.currentLapTime, this.vehicle, dt);
+			this.rewindBuffer.capture(
+				this.vehicle,
+				this.lapStateScratch,
+				this.playerEntry.unwrappedProgress,
+				dt
+			);
+		}
+
+		if (this.mode === 'time-trial' && this.ghostRecorder.hasBestGhost()) {
+			this.timing.copyActiveState(this.lapStateScratch);
+			this.ghostActive = this.ghostRecorder.sampleBestInto(
+				this.lapStateScratch.currentLapTime,
+				this.ghostVehicle
+			);
+		} else {
+			this.ghostActive = false;
 		}
 
 		if (this.vehicles.length > 1) {
@@ -490,6 +571,11 @@ export class RaceSession {
 
 	restart(preserveBest = false): void {
 		this.timing.reset(preserveBest);
+		if (preserveBest) {
+			this.ghostRecorder.resetCurrentLap();
+		} else {
+			this.ghostRecorder.resetAll();
+		}
 		this.paused = false;
 		this.sessionComplete = false;
 		this.lapTimes = [];
@@ -549,6 +635,9 @@ export class RaceSession {
 		out.lightsLit = this.lightsLit;
 		out.lightsOutActive = this.lightsOutBannerTimer > 0;
 		out.launchRpmNormalized = this.launchRpmNormalized;
+		out.ghostActive = this.ghostActive;
+		out.rewinding = this.rewinding;
+		out.rewindFillRatio = this.rewindBuffer.getFillRatio();
 		out.paused = this.paused;
 		out.completedLapsCount = this.lapTimes.length;
 

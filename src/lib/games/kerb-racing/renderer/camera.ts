@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import type { VehicleState } from '#lib/games/kerb-racing/physics/types.js';
 
+export type CameraMode = 'chase' | 'hood' | 'elevated';
+
+const CAMERA_MODES: readonly CameraMode[] = ['chase', 'hood', 'elevated'];
+
 function wrapAngleDiff(target: number, current: number): number {
 	const diff = target - current;
 	return Math.atan2(Math.sin(diff), Math.cos(diff));
@@ -11,18 +15,40 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /**
- * Spring-damped chase camera rig with shortest-angle yaw smoothing,
- * speed-linked FOV expansion, and subtle kerb vibration.
+ * Spring-damped multi-angle camera rig supporting Chase, Hood, and Elevated views,
+ * shortest-angle yaw smoothing, speed-linked FOV, and collision impact micro-shake.
  */
 export class ChaseCameraRig {
+	private mode: CameraMode = 'chase';
 	private currentYaw = 0;
 	private orbitAngle = 0.4;
+	private shakeAmplitude = 0;
+	private shakePhase = 0;
 	private initialized = false;
 	private readonly desiredPosition = new THREE.Vector3();
 	private readonly lookTarget = new THREE.Vector3();
 
+	getMode(): CameraMode {
+		return this.mode;
+	}
+
+	setMode(mode: CameraMode): void {
+		this.mode = mode;
+	}
+
+	cycleMode(): CameraMode {
+		const idx = CAMERA_MODES.indexOf(this.mode);
+		this.mode = CAMERA_MODES[(idx + 1) % CAMERA_MODES.length];
+		return this.mode;
+	}
+
+	triggerShake(intensity = 0.35): void {
+		this.shakeAmplitude = Math.min(0.65, Math.max(this.shakeAmplitude, intensity));
+	}
+
 	snapToVehicle(camera: THREE.PerspectiveCamera, state: VehicleState): void {
 		this.currentYaw = state.yaw;
+		this.shakeAmplitude = 0;
 		this.initialized = true;
 		this.applyTransform(camera, state, 1);
 	}
@@ -50,10 +76,19 @@ export class ChaseCameraRig {
 			return;
 		}
 		const dt = clamp(frameDt, 0, 0.1);
-		const yawAlpha = 1 - Math.exp(-8.5 * dt);
-		const posAlpha = 1 - Math.exp(-12 * dt);
+		const yawRate = this.mode === 'hood' ? 18.0 : 8.5;
+		const posRate = this.mode === 'hood' ? 28.0 : 12.0;
+		const yawAlpha = 1 - Math.exp(-yawRate * dt);
+		const posAlpha = this.mode === 'hood' ? 1 : 1 - Math.exp(-posRate * dt);
 
 		this.currentYaw += wrapAngleDiff(state.yaw, this.currentYaw) * yawAlpha;
+		if (this.shakeAmplitude > 0.002) {
+			this.shakeAmplitude *= Math.exp(-10.5 * dt);
+			this.shakePhase += dt * 52;
+		} else {
+			this.shakeAmplitude = 0;
+		}
+
 		this.applyTransform(camera, state, posAlpha);
 	}
 
@@ -63,17 +98,52 @@ export class ChaseCameraRig {
 		posAlpha: number
 	): void {
 		const speedRatio = clamp(state.speed / 64, 0, 1);
-		const distance = 7.4 + speedRatio * 1.15;
-		const height = 2.85 + speedRatio * 0.4;
+		const yaw = this.mode === 'hood' ? state.yaw : this.currentYaw;
+		const fx = -Math.sin(yaw);
+		const fz = -Math.cos(yaw);
 
-		const fx = -Math.sin(this.currentYaw);
-		const fz = -Math.cos(this.currentYaw);
+		let targetFov = 60 + speedRatio * 14;
+		if (this.mode === 'hood') {
+			this.desiredPosition.set(
+				state.x + fx * 0.25,
+				state.y + 1.24 + state.suspensionHeave * 0.25,
+				state.z + fz * 0.25
+			);
+			this.lookTarget.set(
+				state.x + fx * 26,
+				state.y + 1.08 + state.suspensionHeave * 0.12,
+				state.z + fz * 26
+			);
+			targetFov = 72 + speedRatio * 10;
+		} else if (this.mode === 'elevated') {
+			const distance = 13.6 + speedRatio * 1.4;
+			const height = 8.4 + speedRatio * 0.7;
+			this.desiredPosition.set(state.x - fx * distance, state.y + height, state.z - fz * distance);
+			this.lookTarget.set(state.x + fx * 10.5, state.y + 0.9, state.z + fz * 10.5);
+			targetFov = 52 + speedRatio * 6;
+		} else {
+			const distance = 7.4 + speedRatio * 1.15;
+			const height = 2.85 + speedRatio * 0.4;
+			this.desiredPosition.set(
+				state.x - fx * distance,
+				state.y + height + state.suspensionHeave * 0.35,
+				state.z - fz * distance
+			);
+			this.lookTarget.set(
+				state.x + fx * 6.5,
+				state.y + 1.05 + state.suspensionHeave * 0.15,
+				state.z + fz * 6.5
+			);
+		}
 
-		this.desiredPosition.set(
-			state.x - fx * distance,
-			state.y + height + state.suspensionHeave * 0.35,
-			state.z - fz * distance
-		);
+		if (this.shakeAmplitude > 0.002) {
+			const sx = Math.sin(this.shakePhase) * this.shakeAmplitude;
+			const sy = Math.cos(this.shakePhase * 1.37) * this.shakeAmplitude * 0.7;
+			this.desiredPosition.x += sx;
+			this.desiredPosition.y += sy;
+			this.lookTarget.x += sx * 0.5;
+			this.lookTarget.y += sy * 0.5;
+		}
 
 		if (posAlpha >= 1) {
 			camera.position.copy(this.desiredPosition);
@@ -81,21 +151,16 @@ export class ChaseCameraRig {
 			camera.position.lerp(this.desiredPosition, posAlpha);
 		}
 
-		this.lookTarget.set(
-			state.x + fx * 6.5,
-			state.y + 1.05 + state.suspensionHeave * 0.15,
-			state.z + fz * 6.5
-		);
 		camera.lookAt(this.lookTarget);
 
-		const targetFov = 60 + speedRatio * 14;
 		if (Math.abs(camera.fov - targetFov) > 0.05) {
-			camera.fov += (targetFov - camera.fov) * posAlpha;
+			camera.fov += (targetFov - camera.fov) * (posAlpha >= 1 ? 0.35 : posAlpha);
 			camera.updateProjectionMatrix();
 		}
 	}
 
 	reset(): void {
 		this.initialized = false;
+		this.shakeAmplitude = 0;
 	}
 }

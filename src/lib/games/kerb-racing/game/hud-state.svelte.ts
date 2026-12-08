@@ -6,7 +6,9 @@ import type {
 import type { StandingSummaryRow } from '#lib/games/kerb-racing/game/standings.js';
 import type { SectorNumber } from '#lib/games/kerb-racing/game/timing.js';
 import type { SessionMode } from '#lib/games/kerb-racing/progression/types.js';
+import type { CameraMode } from '#lib/games/kerb-racing/renderer/camera.js';
 import type { SurfaceType } from '#lib/games/kerb-racing/track/types.js';
+import type { TouchInputOverride } from '#lib/platform/input/types.js';
 
 export type BannerTone = 'sector' | 'best' | 'lap';
 
@@ -28,6 +30,8 @@ export interface GameCanvasControls {
 	restart: () => void;
 	toggleMute: () => void;
 	finishEarly: () => void;
+	cycleCamera: () => void;
+	setTouchInput: (touch: TouchInputOverride | null) => void;
 }
 
 export function formatLapTime(seconds: number | null): string {
@@ -81,6 +85,10 @@ export class HudState {
 	lightsOutActive = $state(false);
 	launchRpmNormalized = $state(0.15);
 	opponentDots = $state<OpponentDotSnapshot[]>([]);
+	ghostActive = $state(false);
+	rewinding = $state(false);
+	rewindFillRatio = $state(0);
+	cameraMode = $state<CameraMode>('chase');
 	paused = $state(false);
 	muted = $state(false);
 	bannerText = $state<string | null>(null);
@@ -114,6 +122,9 @@ export class HudState {
 		this.lightsOutActive = snapshot.lightsOutActive;
 		this.launchRpmNormalized = snapshot.launchRpmNormalized;
 		this.opponentDots = snapshot.opponentDots.slice(0, snapshot.opponentCount);
+		this.ghostActive = snapshot.ghostActive;
+		this.rewinding = snapshot.rewinding;
+		this.rewindFillRatio = snapshot.rewindFillRatio;
 		this.paused = snapshot.paused;
 
 		if (this.bannerTimeoutSec > 0) {

@@ -29,6 +29,7 @@
 		SessionMode,
 		TrackAtmosphereMode
 	} from '#lib/games/kerb-racing/progression/types.js';
+	import type { TouchInputOverride } from '#lib/platform/input/types.js';
 	import { getTrackById, TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 	import GameCanvas from '#lib/games/kerb-racing/ui/GameCanvas.svelte';
 	import LevelSelect from '#lib/games/kerb-racing/ui/LevelSelect.svelte';
@@ -223,6 +224,8 @@
 			{hud}
 			onTogglePause={handleTogglePause}
 			onToggleMute={handleToggleMute}
+			onCycleCamera={() => canvasControls?.cycleCamera()}
+			onTouchChange={(touch: TouchInputOverride | null) => canvasControls?.setTouchInput(touch)}
 		/>
 
 		{#if appPhase === 'paused'}

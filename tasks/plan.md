@@ -69,7 +69,7 @@ Detailed acceptance criteria, verification commands, dependencies, and file list
 - Task 17: F1 Launch-Control Countdown, AI Rendering & Race Mode Integration
 - **Checkpoint 5**: Full 4–8 car grid races verified across all 4 levels.
 
-### Phase 6: Ghost Car, Rewind, Instanced FX, Touch Controls & E2E Polish
+### Phase 6: Ghost Car, Rewind, Instanced FX, Touch Controls & E2E Polish _(Complete — Kerb Racing)_
 
 - Task 18: Time Trial Ghost Car Playback & 3-Second Rewind Ring Buffer
 - Task 19: Camera Angles (Chase/Hood/Elevated), Render Alpha Interpolation & Instanced Particles/Skids

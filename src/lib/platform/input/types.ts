@@ -1,8 +1,16 @@
+export interface TouchInputOverride {
+	throttle: number;
+	brake: number;
+	steer: number;
+	handbrake: boolean;
+}
+
 export interface InputFrame {
 	throttle: number;
 	brake: number;
 	steer: number;
 	handbrake: boolean;
+	rewindHeld: boolean;
 	resetPressed: boolean;
 	pausePressed: boolean;
 	cameraPressed: boolean;
@@ -15,6 +23,7 @@ export function createEmptyInputFrame(): InputFrame {
 		brake: 0,
 		steer: 0,
 		handbrake: false,
+		rewindHeld: false,
 		resetPressed: false,
 		pausePressed: false,
 		cameraPressed: false,

@@ -650,15 +650,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Setting a new personal best updates the saved ghost; subsequent Time Trial runs replay it smoothly via linear/angle interpolation.
-- [ ] Holding Rewind (`Backspace`) smoothly steps back along the ring buffer without heap allocations or timer corruption.
-- [ ] Ghost recorder, interpolator, and rewind ring buffer pass unit tests.
+- [x] Setting a new personal best updates the saved ghost; subsequent Time Trial runs replay it smoothly via linear/angle interpolation.
+- [x] Holding Rewind (`Backspace`) smoothly steps back along the ring buffer without heap allocations or timer corruption.
+- [x] Ghost recorder, interpolator, and rewind ring buffer pass unit tests.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/ghost.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
-- [ ] Manual check: Complete 2 Time Trial laps against ghost and test Rewind recovery after an off-track excursion.
+- [x] Tests pass: `npm run test:unit -- tests/unit/ghost.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint && npm run build`
+- [x] Manual check: Complete 2 Time Trial laps against ghost and test Rewind recovery after an off-track excursion.
 
 **Dependencies:** Task 13, Task 17
 
@@ -678,14 +678,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Camera modes (`Chase`, `Hood`, `Elevated`) switch smoothly without car mesh clipping or NaN transforms.
-- [ ] Render interpolation eliminates visible sub-frame step stutter while particle and skid pools stay strictly zero-allocation.
+- [x] Camera modes (`Chase`, `Hood`, `Elevated`) switch smoothly without car mesh clipping or NaN transforms.
+- [x] Render interpolation eliminates visible sub-frame step stutter while particle and skid pools stay strictly zero-allocation.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit`
-- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
-- [ ] Manual check: Cycle all 3 camera views and drift across kerbs to verify skid marks, dust particles, and night headlights.
+- [x] Tests pass: `npm run test:unit`
+- [x] Build succeeds: `npm run check && npm run lint && npm run build`
+- [x] Manual check: Cycle all 3 camera views and drift across kerbs to verify skid marks, dust particles, and night headlights.
 
 **Dependencies:** Task 17
 
@@ -705,15 +705,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Touch controls respond to multi-touch (steering while holding throttle/brake simultaneously) with zero viewport overflow at `390x844`.
-- [ ] Playwright E2E tests verify Menu -> Level Select -> Grid Countdown -> Driving Inputs -> Pause -> Restart -> Persistence across all core flows.
-- [ ] Full `npm run verify` and `npm run test:e2e` pass with zero errors.
+- [x] Touch controls respond to multi-touch (steering while holding throttle/brake simultaneously) with zero viewport overflow at `390x844`.
+- [x] Playwright E2E tests verify Menu -> Level Select -> Grid Countdown -> Driving Inputs -> Pause -> Restart -> Persistence across all core flows.
+- [x] Full `npm run verify` and `npm run test:e2e` pass with zero errors.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit && npm run test:e2e`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Test mobile viewport emulation (`390x844`) and keyboard-only menu navigation.
+- [x] Tests pass: `npm run test:unit && npm run test:e2e`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Test mobile viewport emulation (`390x844`) and keyboard-only menu navigation.
 
 **Dependencies:** Task 18, Task 19
 
@@ -730,5 +730,5 @@
 
 ### Checkpoint 6: Release Ready (After Tasks 18–20)
 
-- [ ] `npm run check`, `npm run lint`, `npm run test:unit`, `npm run test:e2e`, and `npm run build` all pass cleanly
-- [ ] Create final `walkthrough.md` summary and confirm release readiness with user
+- [x] `npm run check`, `npm run lint`, `npm run test:unit`, `npm run test:e2e`, and `npm run build` all pass cleanly
+- [x] Create final `walkthrough.md` summary and confirm release readiness with user
