@@ -51,6 +51,10 @@ test.describe('Multi-game Hub launcher', () => {
 		await expect(page.getByTestId('auth-modal')).toBeHidden();
 
 		await page.getByTestId('play-game-kerb-racing').click();
+		await expect(page.getByTestId('auth-modal')).toBeVisible();
+		await expect(page.getByTestId('google-login-btn')).toBeVisible();
+		await expect(page.getByTestId('guest-continue-btn')).toBeVisible();
+		await page.getByTestId('guest-continue-btn').click();
 
 		await expect(page).toHaveURL(/\/games\/kerb-racing$/);
 		await expect(page).toHaveTitle(/Kerb Racing/);
@@ -62,7 +66,21 @@ test.describe('Multi-game Hub launcher', () => {
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
 		await page.getByTestId('open-select-btn').click();
 		await page.getByTestId('atmosphere-night').click();
+		await page.getByTestId('car-card-v10').click();
 		await page.getByTestId('select-back-btn').click();
+
+		// Verify guest sessionStorage does NOT leak into a fresh browser context (ephemeral on session close)
+		const freshContext = await page.context().browser()?.newContext();
+		if (freshContext) {
+			const freshPage = await freshContext.newPage();
+			await freshPage.goto('/games/kerb-racing');
+			await expect(freshPage.getByTestId('game-access-gate')).toBeVisible();
+			const leakedGuestSave = await freshPage.evaluate(() =>
+				window.sessionStorage.getItem('sq_game_v1_kerb-racing')
+			);
+			expect(leakedGuestSave).toBeNull();
+			await freshContext.close();
+		}
 
 		// Return to Game Hub and verify persisted Night theme + clean teardown
 		await page.getByTestId('back-to-hub-link').click();

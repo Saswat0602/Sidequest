@@ -1,0 +1,42 @@
+import type { GameScoreDoc } from '#lib/server/repositories/types.js';
+
+export interface ValidatedScoreInput {
+	readonly boardKey: string;
+	readonly direction: 'asc' | 'desc';
+	readonly value: number;
+	readonly formattedValue: string;
+	readonly pointsEarned: number;
+	readonly meta: Readonly<Record<string, string | number | boolean>>;
+}
+
+export interface GameRankingContribution {
+	readonly arcadePoints: number;
+	readonly goldMedals?: number;
+	readonly silverMedals?: number;
+	readonly bronzeMedals?: number;
+	readonly raceWins?: number;
+}
+
+export interface GameServerPlugin<
+	TState extends Record<string, unknown> = Record<string, unknown>
+> {
+	readonly slug: string;
+	readonly schemaVersion: number;
+	readonly validateState: (raw: unknown) => {
+		readonly state: TState;
+		readonly resumeSummary: string;
+	} | null;
+	readonly mergeStates: (
+		incoming: TState,
+		existing: TState
+	) => {
+		readonly state: TState;
+		readonly resumeSummary: string;
+	};
+	readonly validateScore: (raw: unknown) => ValidatedScoreInput | null;
+	readonly computeRankingContribution: (
+		state: TState | null,
+		scores: readonly GameScoreDoc[]
+	) => GameRankingContribution;
+}
+

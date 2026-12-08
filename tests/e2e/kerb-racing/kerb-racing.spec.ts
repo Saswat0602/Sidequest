@@ -17,6 +17,7 @@ test.describe('Phase 6 — Full Kerb Racing E2E Polish & Mobile Touch Controls',
 		});
 
 		await page.goto('/games/kerb-racing');
+		await page.getByTestId('guest-continue-btn').click();
 		await expect(page.getByTestId('main-menu')).toBeVisible();
 
 		// Open Circuits, Mode & Garage and pick Time Trial + Night lighting

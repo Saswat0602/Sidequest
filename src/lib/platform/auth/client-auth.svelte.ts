@@ -1,14 +1,23 @@
-import { loadCareerSave, saveCareerSave } from '#lib/games/kerb-racing/progression/storage.js';
+import { kerbProgressClient } from '#lib/games/kerb-racing/progression/storage.js';
 import type { CareerSaveData } from '#lib/games/kerb-racing/progression/types.js';
-import { TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 import type {
+	AccountOverviewResponse,
 	AuthSessionResponse,
+	GameResumeSummaryItem,
+	GameScoreRow,
 	GlobalRankingRow,
-	KerbTrackLeaderboardRow,
 	PublicUser,
 	SubmitKerbRecordPayload
 } from '#lib/platform/leaderboard/types.js';
-import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
+import {
+	clearPrefixedStorage,
+	GAME_SESSION_KEY_PREFIX,
+	getBrowserSessionStorage,
+	isPlainRecord,
+	removeStorageKey
+} from '#lib/platform/storage/json-storage.js';
+
+const GUEST_SESSION_KEY = 'sq_guest_session_v1';
 
 function parseErrorMessage(raw: unknown, fallback: string): string {
 	if (isPlainRecord(raw) && typeof raw.error === 'string' && raw.error.length > 0) {
@@ -21,11 +30,69 @@ class ClientAuthStore {
 	user = $state<PublicUser | null>(null);
 	online = $state(false);
 	googleEnabled = $state(false);
+	guestActive = $state(false);
 	loading = $state(false);
 	initialized = $state(false);
 	error = $state<string | null>(null);
+	summaries = $state<Readonly<Record<string, GameResumeSummaryItem>>>({});
+	globalPoints = $state(0);
+
+	// Shared pre-launch auth gate state
+	authModalOpen = $state(false);
+	launchGateMode = $state(false);
+	pendingLaunchRoute = $state<string | null>(null);
+
+	private readGuestFlag(): boolean {
+		const session = getBrowserSessionStorage();
+		if (!session) return false;
+		try {
+			return session.getItem(GUEST_SESSION_KEY) === '1';
+		} catch {
+			return false;
+		}
+	}
+
+	private writeGuestFlag(active: boolean): void {
+		const session = getBrowserSessionStorage();
+		if (!session) return;
+		try {
+			if (active) {
+				session.setItem(GUEST_SESSION_KEY, '1');
+			} else {
+				removeStorageKey(GUEST_SESSION_KEY, session);
+			}
+		} catch {
+			// Ignore sessionStorage restrictions
+		}
+	}
+
+	canLaunchDirectly(): boolean {
+		return this.user !== null || this.guestActive;
+	}
+
+	openSignInModal(redirectRoute: string | null = null, allowGuest = false): void {
+		this.error = null;
+		this.pendingLaunchRoute = redirectRoute;
+		this.launchGateMode = allowGuest;
+		this.authModalOpen = true;
+	}
+
+	closeAuthModal(): void {
+		this.authModalOpen = false;
+		this.launchGateMode = false;
+		this.pendingLaunchRoute = null;
+	}
+
+	activateGuestSession(): string | null {
+		this.guestActive = true;
+		this.writeGuestFlag(true);
+		const target = this.pendingLaunchRoute;
+		this.closeAuthModal();
+		return target;
+	}
 
 	async refresh(): Promise<void> {
+		this.guestActive = this.readGuestFlag();
 		if (typeof fetch === 'undefined') return;
 		try {
 			const res = await fetch('/api/auth/me');
@@ -34,10 +101,31 @@ class ClientAuthStore {
 			this.online = Boolean(data.online);
 			this.googleEnabled = Boolean(data.googleEnabled);
 			this.user = data.user ?? null;
+			if (this.user) {
+				this.guestActive = false;
+				this.writeGuestFlag(false);
+				await this.refreshAccountOverview();
+			} else {
+				this.summaries = {};
+				this.globalPoints = 0;
+			}
 			this.initialized = true;
 		} catch {
 			this.online = false;
 			this.initialized = true;
+		}
+	}
+
+	async refreshAccountOverview(): Promise<void> {
+		if (!this.user || !this.online || typeof fetch === 'undefined') return;
+		try {
+			const res = await fetch('/api/account/overview');
+			if (!res.ok) return;
+			const data = (await res.json()) as AccountOverviewResponse;
+			this.summaries = data.summaries ?? {};
+			this.globalPoints = data.globalPoints ?? 0;
+		} catch {
+			// Ignore transient overview errors
 		}
 	}
 
@@ -61,8 +149,11 @@ class ClientAuthStore {
 			}
 			if (isPlainRecord(body) && isPlainRecord(body.user)) {
 				this.user = body.user as unknown as PublicUser;
+				this.guestActive = false;
+				this.writeGuestFlag(false);
 			}
 			await this.syncLocalKerbCareer();
+			await this.refreshAccountOverview();
 			return true;
 		} catch {
 			this.error = 'Unable to reach authentication server.';
@@ -77,6 +168,11 @@ class ClientAuthStore {
 		try {
 			await fetch('/api/auth/logout', { method: 'POST' });
 			this.user = null;
+			this.guestActive = false;
+			this.writeGuestFlag(false);
+			clearPrefixedStorage(GAME_SESSION_KEY_PREFIX, getBrowserSessionStorage());
+			this.summaries = {};
+			this.globalPoints = 0;
 			this.error = null;
 		} finally {
 			this.loading = false;
@@ -85,43 +181,42 @@ class ClientAuthStore {
 
 	async syncLocalKerbCareer(): Promise<CareerSaveData | null> {
 		if (!this.online || !this.user || typeof window === 'undefined') return null;
-		try {
-			const localSave = loadCareerSave(window.localStorage, TRACK_CATALOG);
-			const res = await fetch('/api/games/kerb-racing/career', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify(localSave)
-			});
-			if (!res.ok) return null;
-			const data = (await res.json()) as { online?: boolean; career?: CareerSaveData | null };
-			if (data.career) {
-				saveCareerSave(data.career, window.localStorage);
-				return data.career;
-			}
-			return null;
-		} catch {
-			return null;
+		const localSave = kerbProgressClient.loadLocal(getBrowserSessionStorage());
+		const merged = await kerbProgressClient.syncWithCloud(
+			localSave,
+			true,
+			this.online,
+			getBrowserSessionStorage()
+		);
+		if (merged) {
+			await this.refreshAccountOverview();
 		}
+		return merged;
 	}
 
-	async submitKerbRecord(payload: SubmitKerbRecordPayload): Promise<CareerSaveData | null> {
-		if (!this.online || !this.user) return null;
-		try {
-			const res = await fetch('/api/games/kerb-racing/records', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify(payload)
-			});
-			if (!res.ok) return null;
-			const data = (await res.json()) as { career?: CareerSaveData };
-			if (data.career && typeof window !== 'undefined') {
-				saveCareerSave(data.career, window.localStorage);
-				return data.career;
-			}
-			return null;
-		} catch {
-			return null;
-		}
+	async submitKerbRecord(payload: SubmitKerbRecordPayload): Promise<void> {
+		if (!this.online || !this.user) return;
+		const localSave = kerbProgressClient.loadLocal(getBrowserSessionStorage());
+		await kerbProgressClient.syncWithCloud(localSave, true, true, getBrowserSessionStorage());
+		await kerbProgressClient.submitScore(
+			{
+				boardKey: `${payload.trackId}:${payload.mode}`,
+				direction: 'asc',
+				value: Math.round(payload.lapTimeSeconds * 1000),
+				formattedValue: `${payload.lapTimeSeconds.toFixed(3)}s`,
+				meta: {
+					trackId: payload.trackId,
+					mode: payload.mode,
+					carId: payload.carId,
+					liveryId: payload.liveryId,
+					handling: payload.handling,
+					playerPosition: payload.playerPosition ?? 0
+				}
+			},
+			true,
+			true
+		);
+		await this.refreshAccountOverview();
 	}
 }
 
@@ -140,16 +235,16 @@ export async function fetchGlobalRankings(): Promise<{
 	}
 }
 
-export async function fetchKerbTrackLeaderboard(
-	trackId: string,
-	mode: 'race' | 'time-trial'
-): Promise<{ online: boolean; entries: KerbTrackLeaderboardRow[] }> {
+export async function fetchUnifiedGameLeaderboard(
+	slug: string,
+	boardKey: string
+): Promise<{ online: boolean; entries: GameScoreRow[] }> {
 	try {
 		const res = await fetch(
-			`/api/games/kerb-racing/records?trackId=${encodeURIComponent(trackId)}&mode=${encodeURIComponent(mode)}&limit=15`
+			`/api/games/${encodeURIComponent(slug)}/scores?boardKey=${encodeURIComponent(boardKey)}&limit=15`
 		);
 		if (!res.ok) return { online: false, entries: [] };
-		return (await res.json()) as { online: boolean; entries: KerbTrackLeaderboardRow[] };
+		return (await res.json()) as { online: boolean; entries: GameScoreRow[] };
 	} catch {
 		return { online: false, entries: [] };
 	}

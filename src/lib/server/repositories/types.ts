@@ -4,7 +4,11 @@ import type {
 	MedalTier,
 	SessionMode
 } from '#lib/games/kerb-racing/progression/types.js';
-import type { GlobalRankingRow, KerbTrackLeaderboardRow } from '#lib/platform/leaderboard/types.js';
+import type {
+	GameScoreRow,
+	GlobalRankingRow,
+	KerbTrackLeaderboardRow
+} from '#lib/platform/leaderboard/types.js';
 
 export interface UserDoc {
 	readonly _id: string;
@@ -35,6 +39,31 @@ export interface GlobalRankingDoc {
 	readonly silverMedals: number;
 	readonly bronzeMedals: number;
 	readonly raceWins: number;
+	readonly perGamePoints?: Readonly<Record<string, number>>;
+	readonly gamesPlayed?: number;
+	readonly updatedAt: Date;
+}
+
+export interface GameStateDoc {
+	readonly userId: string;
+	readonly gameSlug: string;
+	readonly schemaVersion: number;
+	readonly resumeSummary: string;
+	readonly state: Record<string, unknown>;
+	readonly updatedAt: Date;
+}
+
+export interface GameScoreDoc {
+	readonly userId: string;
+	readonly handle: string;
+	readonly gameSlug: string;
+	readonly boardKey: string;
+	readonly direction: 'asc' | 'desc';
+	readonly value: number;
+	readonly sortKey: number;
+	readonly formattedValue: string;
+	readonly pointsEarned: number;
+	readonly meta: Readonly<Record<string, string | number | boolean>>;
 	readonly updatedAt: Date;
 }
 
@@ -77,8 +106,23 @@ export interface UserRepository {
 }
 
 export interface GlobalLeaderboardRepository {
+	getUserRanking: (userId: string) => Promise<GlobalRankingDoc | null>;
 	upsertRanking: (doc: GlobalRankingDoc) => Promise<void>;
 	getTopRankings: (limit: number) => Promise<GlobalRankingRow[]>;
+}
+
+export interface UnifiedGameRepository {
+	getGameState: (userId: string, gameSlug: string) => Promise<GameStateDoc | null>;
+	listUserGameStates: (userId: string) => Promise<GameStateDoc[]>;
+	saveGameState: (doc: GameStateDoc) => Promise<void>;
+	getUserScore: (
+		userId: string,
+		gameSlug: string,
+		boardKey: string
+	) => Promise<GameScoreDoc | null>;
+	listUserGameScores: (userId: string, gameSlug: string) => Promise<GameScoreDoc[]>;
+	upsertGameScore: (doc: GameScoreDoc) => Promise<void>;
+	getLeaderboard: (gameSlug: string, boardKey: string, limit: number) => Promise<GameScoreRow[]>;
 }
 
 export interface KerbRacingRepository {

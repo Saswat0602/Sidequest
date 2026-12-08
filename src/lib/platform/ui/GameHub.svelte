@@ -1,34 +1,42 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
-	import { loadCareerSave } from '#lib/games/kerb-racing/progression/storage.js';
+	import { kerbProgressClient } from '#lib/games/kerb-racing/progression/storage.js';
 	import { TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
-	import { GAME_CATALOG } from '#lib/platform/game-catalog.js';
+	import { GAME_CATALOG, type GameManifest } from '#lib/platform/game-catalog.js';
 	import { themeState, toggleThemeMode } from '#lib/platform/theme.svelte.js';
 	import AuthModal from '#lib/platform/ui/AuthModal.svelte';
 	import GameCard from '#lib/platform/ui/GameCard.svelte';
 	import LeaderboardSection from '#lib/platform/ui/LeaderboardSection.svelte';
 
 	let kerbStatsSummary = $state<string | null>(null);
-	let authOpen = $state(false);
+	let pendingGame = $state<GameManifest | null>(null);
 	let boardRefreshNonce = $state(0);
 	const featuredGame = GAME_CATALOG[0];
 
 	function refreshLocalStatsSummary(): void {
-		const save = loadCareerSave(window.localStorage, TRACK_CATALOG);
-		let medals = 0;
-		let totalLaps = 0;
-		for (const track of TRACK_CATALOG) {
-			const rec = save.records[track.id];
-			if (!rec) continue;
-			if (rec.medal !== 'none') medals += 1;
-			totalLaps += rec.completedLaps;
+		const save = kerbProgressClient.loadLocal();
+		const summary = kerbProgressClient.descriptor.summarize(save);
+		const cloudSummary = authState.summaries['kerb-racing']?.resumeSummary;
+		if (authState.user && cloudSummary) {
+			kerbStatsSummary = `Cloud Resume: ${cloudSummary}`;
+			return;
 		}
 		kerbStatsSummary =
-			totalLaps > 0
-				? `Career Progress: ${medals}/${TRACK_CATALOG.length} Circuit Medals · ${totalLaps} Laps Completed`
-				: 'Career Ready · 4 Circuits · Level 1 Open';
+			summary === 'Club Circuit Ready'
+				? 'Guest Session Ready · 4 Circuits · Sign in to save across sessions'
+				: `Session Guest: ${summary} (clears when tab closes)`;
+	}
+
+	function handleLaunchGame(game: GameManifest, event?: MouseEvent): void {
+		if (authState.canLaunchDirectly()) {
+			return;
+		}
+		event?.preventDefault();
+		pendingGame = game;
+		authState.openSignInModal(game.route, true);
 	}
 
 	onMount(() => {
@@ -36,9 +44,9 @@
 		void authState.refresh().then(async () => {
 			if (authState.user && authState.online) {
 				await authState.syncLocalKerbCareer();
-				refreshLocalStatsSummary();
 				boardRefreshNonce += 1;
 			}
+			refreshLocalStatsSummary();
 		});
 	});
 
@@ -97,7 +105,10 @@
 						type="button"
 						data-testid="auth-button"
 						onclick={() => {
-							void authState.logout();
+							void authState.logout().then(() => {
+								refreshLocalStatsSummary();
+								boardRefreshNonce += 1;
+							});
 						}}
 						class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--ka-ink)] transition-colors hover:border-[var(--ka-border-strong)]"
 						title="Click to sign out"
@@ -110,7 +121,8 @@
 						type="button"
 						data-testid="auth-button"
 						onclick={() => {
-							authOpen = true;
+							pendingGame = null;
+							authState.openSignInModal(null, false);
 						}}
 						class="inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--ka-ink)] transition-colors hover:border-[var(--ka-border-strong)]"
 					>
@@ -146,6 +158,8 @@
 				{#if featuredGame}
 					<a
 						href={resolve(featuredGame.route)}
+						data-testid="nav-launch-btn"
+						onclick={(e) => handleLaunchGame(featuredGame, e)}
 						class="inline-flex min-h-9 items-center rounded-lg bg-[var(--ka-cta-bg)] px-3.5 py-1.5 text-xs font-semibold tracking-wide text-[var(--ka-cta-ink)] transition-colors hover:bg-[var(--ka-cta-hover)] focus-visible:ring-2 focus-visible:ring-[var(--ka-border-strong)] focus-visible:outline-none"
 					>
 						Launch Game
@@ -181,6 +195,8 @@
 					{#if featuredGame}
 						<a
 							href={resolve(featuredGame.route)}
+							data-testid="hero-play-btn"
+							onclick={(e) => handleLaunchGame(featuredGame, e)}
 							style={`background-color: ${featuredGame.theme.accent};`}
 							class="inline-flex min-h-11 items-center justify-center rounded-lg px-6 py-2.5 text-xs font-semibold tracking-wider text-white uppercase transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--ka-border-strong)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ka-canvas)] focus-visible:outline-none"
 						>
@@ -252,7 +268,16 @@
 
 			<div class="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-2">
 				{#each GAME_CATALOG as game (game.id)}
-					<GameCard {game} statsSummary={game.id === 'kerb-racing' ? kerbStatsSummary : null} />
+					{@const cloudSummary = authState.summaries[game.slug]?.resumeSummary}
+					<GameCard
+						{game}
+						statsSummary={game.id === 'kerb-racing'
+							? kerbStatsSummary
+							: cloudSummary
+								? `Cloud Resume: ${cloudSummary}`
+								: null}
+						onLaunch={handleLaunchGame}
+					/>
 				{/each}
 
 				<aside
@@ -330,13 +355,31 @@
 	</footer>
 
 	<AuthModal
-		open={authOpen}
+		open={authState.authModalOpen}
+		launchGateMode={authState.launchGateMode}
+		nextRoute={pendingGame?.route ?? '/'}
 		onClose={() => {
-			authOpen = false;
+			pendingGame = null;
+			authState.closeAuthModal();
 		}}
 		onAuthenticated={() => {
+			const target = pendingGame;
+			pendingGame = null;
+			authState.closeAuthModal();
 			refreshLocalStatsSummary();
 			boardRefreshNonce += 1;
+			if (target) {
+				void goto(resolve(target.route));
+			}
+		}}
+		onPlayAsGuest={() => {
+			const target = pendingGame;
+			pendingGame = null;
+			authState.activateGuestSession();
+			refreshLocalStatsSummary();
+			if (target) {
+				void goto(resolve(target.route));
+			}
 		}}
 	/>
 </div>

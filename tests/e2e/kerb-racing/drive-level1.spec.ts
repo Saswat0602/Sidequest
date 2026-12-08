@@ -15,6 +15,7 @@ test.describe('Phase 2 drivable Level 1 slice', () => {
 		});
 
 		await page.goto('/games/kerb-racing');
+		await page.getByTestId('guest-continue-btn').click();
 
 		const canvas = page.getByLabel('Kerb Racing 3D Viewport');
 		await expect(canvas).toBeVisible();

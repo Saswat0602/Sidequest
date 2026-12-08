@@ -31,6 +31,10 @@
 	} from '#lib/games/kerb-racing/progression/types.js';
 	import type { TouchInputOverride } from '#lib/platform/input/types.js';
 	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
+	import { GAME_CATALOG } from '#lib/platform/game-catalog.js';
+	import GameAccessGate from '#lib/platform/ui/GameAccessGate.svelte';
+
+	const kerbGameManifest = GAME_CATALOG[0];
 	import { getTrackById, TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 	import GameCanvas from '#lib/games/kerb-racing/ui/GameCanvas.svelte';
 	import LevelSelect from '#lib/games/kerb-racing/ui/LevelSelect.svelte';
@@ -51,7 +55,7 @@
 	let sessionUnlockedTrackName = $state<string | null>(null);
 
 	onMount(() => {
-		save = loadCareerSave(window.localStorage, TRACK_CATALOG);
+		save = loadCareerSave(window.sessionStorage, TRACK_CATALOG);
 		void authState.refresh().then(async () => {
 			if (authState.user && authState.online) {
 				const synced = await authState.syncLocalKerbCareer();
@@ -80,7 +84,10 @@
 	function persistSave(nextSave: CareerSaveData): void {
 		save = nextSave;
 		if (typeof window !== 'undefined') {
-			saveCareerSave(nextSave, window.localStorage);
+			saveCareerSave(nextSave, window.sessionStorage);
+			if (authState.user && authState.online) {
+				void authState.syncLocalKerbCareer();
+			}
 		}
 	}
 
@@ -194,96 +201,98 @@
 	<title>Kerb Racing — {activeTrack.name}</title>
 </svelte:head>
 
-<main class="relative h-dvh w-dvw overflow-hidden">
-	<GameCanvas
-		track={activeTrack}
-		liveryHex={activeLivery.hex}
-		tuning={activeTuning}
-		atmosphere={save.atmosphere}
-		mode={save.selectedMode}
-		phase={appPhase}
-		muted={save.muted}
-		{hud}
-		onLapComplete={handleLapComplete}
-		onSessionFinish={handleSessionFinish}
-		onPauseToggle={handleTogglePause}
-		onMuteToggle={handleToggleMute}
-		onControlsReady={(c: GameCanvasControls) => {
-			canvasControls = c;
-		}}
-	/>
-
-	{#if appPhase === 'menu'}
-		<MainMenu
+<GameAccessGate game={kerbGameManifest}>
+	<main class="relative h-dvh w-dvw overflow-hidden">
+		<GameCanvas
 			track={activeTrack}
-			car={activeCar}
-			livery={activeLivery}
-			handling={activeHandling}
+			liveryHex={activeLivery.hex}
+			tuning={activeTuning}
+			atmosphere={save.atmosphere}
 			mode={save.selectedMode}
-			record={activeRecord}
+			phase={appPhase}
 			muted={save.muted}
-			onDriveNow={startDrivingSession}
-			onOpenSelect={() => {
-				appPhase = 'select';
-			}}
-			onToggleMute={handleToggleMute}
-		/>
-	{:else if appPhase === 'select'}
-		<LevelSelect
-			selectedTrackId={save.selectedTrackId}
-			selectedCarId={save.selectedCarId}
-			selectedLiveryId={save.selectedLiveryId}
-			selectedHandling={save.selectedHandling}
-			selectedAtmosphere={save.atmosphere}
-			selectedMode={save.selectedMode}
-			records={save.records}
-			onSelectTrack={handleSelectTrack}
-			onSelectCar={handleSelectCar}
-			onSelectLivery={handleSelectLivery}
-			onSelectHandling={handleSelectHandling}
-			onSelectAtmosphere={handleSelectAtmosphere}
-			onSelectMode={handleSelectMode}
-			onLaunch={startDrivingSession}
-			onBack={() => {
-				appPhase = 'menu';
-			}}
-		/>
-	{:else if appPhase === 'racing' || appPhase === 'paused'}
-		<RaceHud
-			track={activeTrack}
 			{hud}
-			onTogglePause={handleTogglePause}
-			onToggleMute={handleToggleMute}
-			onCycleCamera={() => canvasControls?.cycleCamera()}
-			onTouchChange={(touch: TouchInputOverride | null) => canvasControls?.setTouchInput(touch)}
+			onLapComplete={handleLapComplete}
+			onSessionFinish={handleSessionFinish}
+			onPauseToggle={handleTogglePause}
+			onMuteToggle={handleToggleMute}
+			onControlsReady={(c: GameCanvasControls) => {
+				canvasControls = c;
+			}}
 		/>
 
-		{#if appPhase === 'paused'}
-			<PauseModal
+		{#if appPhase === 'menu'}
+			<MainMenu
+				track={activeTrack}
+				car={activeCar}
+				livery={activeLivery}
+				handling={activeHandling}
+				mode={save.selectedMode}
+				record={activeRecord}
 				muted={save.muted}
-				canFinishEarly={hud.completedLapsCount > 0}
-				onResume={handleTogglePause}
-				onRestart={startDrivingSession}
+				onDriveNow={startDrivingSession}
+				onOpenSelect={() => {
+					appPhase = 'select';
+				}}
 				onToggleMute={handleToggleMute}
-				onFinishEarly={() => canvasControls?.finishEarly()}
-				onQuitToMenu={() => {
+			/>
+		{:else if appPhase === 'select'}
+			<LevelSelect
+				selectedTrackId={save.selectedTrackId}
+				selectedCarId={save.selectedCarId}
+				selectedLiveryId={save.selectedLiveryId}
+				selectedHandling={save.selectedHandling}
+				selectedAtmosphere={save.atmosphere}
+				selectedMode={save.selectedMode}
+				records={save.records}
+				onSelectTrack={handleSelectTrack}
+				onSelectCar={handleSelectCar}
+				onSelectLivery={handleSelectLivery}
+				onSelectHandling={handleSelectHandling}
+				onSelectAtmosphere={handleSelectAtmosphere}
+				onSelectMode={handleSelectMode}
+				onLaunch={startDrivingSession}
+				onBack={() => {
+					appPhase = 'menu';
+				}}
+			/>
+		{:else if appPhase === 'racing' || appPhase === 'paused'}
+			<RaceHud
+				track={activeTrack}
+				{hud}
+				onTogglePause={handleTogglePause}
+				onToggleMute={handleToggleMute}
+				onCycleCamera={() => canvasControls?.cycleCamera()}
+				onTouchChange={(touch: TouchInputOverride | null) => canvasControls?.setTouchInput(touch)}
+			/>
+
+			{#if appPhase === 'paused'}
+				<PauseModal
+					muted={save.muted}
+					canFinishEarly={hud.completedLapsCount > 0}
+					onResume={handleTogglePause}
+					onRestart={startDrivingSession}
+					onToggleMute={handleToggleMute}
+					onFinishEarly={() => canvasControls?.finishEarly()}
+					onQuitToMenu={() => {
+						appPhase = 'menu';
+					}}
+				/>
+			{/if}
+		{:else if appPhase === 'results' && resultsSummary}
+			<RaceResults
+				track={activeTrack}
+				summary={resultsSummary}
+				medalEarned={sessionMedal}
+				isNewBest={sessionIsNewBest}
+				unlockedTrackName={sessionUnlockedTrackName}
+				hasNextTrack={canAdvanceNext}
+				onRetry={startDrivingSession}
+				onNextLevel={handleNextLevel}
+				onBackToMenu={() => {
 					appPhase = 'menu';
 				}}
 			/>
 		{/if}
-	{:else if appPhase === 'results' && resultsSummary}
-		<RaceResults
-			track={activeTrack}
-			summary={resultsSummary}
-			medalEarned={sessionMedal}
-			isNewBest={sessionIsNewBest}
-			unlockedTrackName={sessionUnlockedTrackName}
-			hasNextTrack={canAdvanceNext}
-			onRetry={startDrivingSession}
-			onNextLevel={handleNextLevel}
-			onBackToMenu={() => {
-				appPhase = 'menu';
-			}}
-		/>
-	{/if}
-</main>
+	</main>
+</GameAccessGate>

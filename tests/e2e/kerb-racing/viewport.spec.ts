@@ -15,6 +15,7 @@ test.describe('Phase 1 WebGL viewport', () => {
 		});
 
 		await page.goto('/games/kerb-racing');
+		await page.getByTestId('guest-continue-btn').click();
 
 		await expect(page).toHaveTitle(/Kerb Racing/);
 		const iconHref = await page.locator('link[rel="icon"]').getAttribute('href');

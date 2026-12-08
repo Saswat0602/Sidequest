@@ -6,7 +6,11 @@ import {
 	type HandlingPresetId,
 	type LiveryId
 } from '#lib/games/kerb-racing/physics/catalog.js';
-import { createDefaultCareerSave } from '#lib/games/kerb-racing/progression/career.js';
+import {
+	createDefaultCareerSave,
+	mergeCareerData,
+	summarizeCareerProgress
+} from '#lib/games/kerb-racing/progression/career.js';
 import type {
 	CareerSaveData,
 	MedalTier,
@@ -16,15 +20,17 @@ import type {
 } from '#lib/games/kerb-racing/progression/types.js';
 import { TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
+import { createGameProgressClient } from '#lib/platform/progression/game-storage.js';
+import type { GameSaveDescriptor } from '#lib/platform/progression/types.js';
 import {
-	getBrowserLocalStorage,
+	getBrowserSessionStorage,
 	isPlainRecord,
 	readRawStorage,
 	type StorageLike,
 	writeRawStorage
 } from '#lib/platform/storage/json-storage.js';
 
-export const CAREER_STORAGE_KEY = 'kerb_racing_career_v1';
+export const CAREER_STORAGE_KEY = 'sq_game_v1_kerb-racing';
 export type { StorageLike };
 
 function isValidMedal(value: unknown): value is MedalTier {
@@ -115,8 +121,23 @@ export function parseCareerSave(
 	};
 }
 
+export const kerbSaveDescriptor: GameSaveDescriptor<CareerSaveData> = {
+	slug: 'kerb-racing',
+	schemaVersion: 1,
+	createDefault: () => createDefaultCareerSave(TRACK_CATALOG),
+	parse: (raw: unknown) =>
+		isPlainRecord(raw)
+			? parseCareerSave(JSON.stringify(raw), TRACK_CATALOG)
+			: createDefaultCareerSave(TRACK_CATALOG),
+	merge: (local: CareerSaveData, cloud: CareerSaveData) =>
+		mergeCareerData(local, cloud, TRACK_CATALOG),
+	summarize: (save: CareerSaveData) => summarizeCareerProgress(save, TRACK_CATALOG)
+};
+
+export const kerbProgressClient = createGameProgressClient(kerbSaveDescriptor);
+
 export function loadCareerSave(
-	storage: StorageLike | null = getBrowserLocalStorage(),
+	storage: StorageLike | null = getBrowserSessionStorage(),
 	catalog: readonly TrackDefinition[] = TRACK_CATALOG
 ): CareerSaveData {
 	return parseCareerSave(readRawStorage(CAREER_STORAGE_KEY, storage), catalog);
@@ -124,7 +145,7 @@ export function loadCareerSave(
 
 export function saveCareerSave(
 	save: CareerSaveData,
-	storage: StorageLike | null = getBrowserLocalStorage()
+	storage: StorageLike | null = getBrowserSessionStorage()
 ): void {
 	writeRawStorage(CAREER_STORAGE_KEY, save, storage);
 }

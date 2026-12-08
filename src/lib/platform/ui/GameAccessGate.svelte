@@ -1,0 +1,98 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { onMount, type Snippet } from 'svelte';
+	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
+	import type { GameManifest } from '#lib/platform/game-catalog.js';
+	import AuthModal from '#lib/platform/ui/AuthModal.svelte';
+
+	interface Props {
+		game: GameManifest;
+		children: Snippet;
+	}
+
+	let { game, children }: Props = $props();
+
+	onMount(() => {
+		void authState.refresh();
+	});
+
+	const canEnter = $derived(authState.canLaunchDirectly());
+	const waiting = $derived(!authState.initialized);
+
+	function handleBackToHub(): void {
+		void goto(resolve('/'));
+	}
+</script>
+
+{#if canEnter}
+	{@render children()}
+{:else if waiting}
+	<div
+		class="flex min-h-dvh w-full items-center justify-center bg-[var(--ka-canvas)] text-xs font-semibold tracking-wider text-[var(--ka-ink-secondary)] uppercase"
+	>
+		Preparing {game.title}...
+	</div>
+{:else}
+	<div
+		data-testid="game-access-gate"
+		class="flex min-h-dvh w-full items-center justify-center bg-[var(--ka-canvas)] p-4 text-[var(--ka-ink)]"
+	>
+		<div
+			class="w-full max-w-md rounded-xl border border-[var(--ka-border)] bg-[var(--ka-surface)] p-6 shadow-xl"
+		>
+			<div class="flex items-center justify-between gap-2">
+				<span
+					class="text-[11px] font-semibold tracking-[0.16em] text-[var(--ka-ink-muted)] uppercase"
+				>
+					Side Quest · {game.genre}
+				</span>
+				<button
+					type="button"
+					onclick={handleBackToHub}
+					class="text-xs font-medium text-[var(--ka-ink-secondary)] hover:text-[var(--ka-ink)]"
+				>
+					← Back to Hub
+				</button>
+			</div>
+
+			<h1 class="mt-2 text-2xl font-bold text-[var(--ka-ink)]">{game.title}</h1>
+			<p class="mt-1 text-xs leading-relaxed text-[var(--ka-ink-secondary)]">
+				Sign in to save your progress, medals, and leaderboard scores across devices — or play
+				directly as a session guest (progress erases automatically when you close this tab).
+			</p>
+
+			<div class="mt-5 flex flex-col gap-2.5">
+				<button
+					type="button"
+					data-testid="gate-signin-btn"
+					onclick={() => authState.openSignInModal(game.route, true)}
+					class="w-full rounded-lg bg-[var(--ka-cta-bg)] px-4 py-2.5 text-xs font-semibold tracking-wider text-[var(--ka-cta-ink)] uppercase transition-colors hover:bg-[var(--ka-cta-hover)]"
+				>
+					Sign In / Google / Create Account
+				</button>
+
+				<button
+					type="button"
+					data-testid="guest-continue-btn"
+					onclick={() => {
+						authState.activateGuestSession();
+					}}
+					class="w-full rounded-lg border border-[var(--ka-border)] bg-[var(--ka-subtle)] px-4 py-2.5 text-xs font-semibold tracking-wider text-[var(--ka-ink)] uppercase transition-colors hover:border-[var(--ka-border-strong)]"
+				>
+					Play Directly as Guest
+				</button>
+			</div>
+		</div>
+
+		<AuthModal
+			open={authState.authModalOpen}
+			launchGateMode={authState.launchGateMode}
+			nextRoute={game.route}
+			onClose={() => authState.closeAuthModal()}
+			onPlayAsGuest={() => {
+				authState.activateGuestSession();
+			}}
+		/>
+	</div>
+{/if}

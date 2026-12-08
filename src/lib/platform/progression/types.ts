@@ -1,0 +1,25 @@
+export interface GameSaveDescriptor<TState> {
+	readonly slug: string;
+	readonly schemaVersion: number;
+	readonly createDefault: () => TState;
+	readonly parse: (raw: unknown) => TState;
+	readonly merge: (local: TState, cloud: TState) => TState;
+	readonly summarize: (state: TState) => string;
+}
+
+export interface GameScoreSubmission {
+	readonly boardKey: string;
+	readonly direction: 'asc' | 'desc';
+	readonly value: number;
+	readonly formattedValue: string;
+	readonly meta?: Readonly<Record<string, string | number | boolean>>;
+}
+
+export interface GameProgressEnvelope<TState> {
+	readonly gameSlug: string;
+	readonly schemaVersion: number;
+	readonly resumeSummary: string;
+	readonly updatedAt: string;
+	readonly state: TState;
+}
+

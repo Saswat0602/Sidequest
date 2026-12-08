@@ -79,6 +79,7 @@ function createMemoryRepos(): {
 	};
 
 	const global: GlobalLeaderboardRepository = {
+		getUserRanking: (userId) => Promise.resolve(globalMap.get(userId) ?? null),
 		upsertRanking: (doc) => {
 			globalMap.set(doc.userId, doc);
 			return Promise.resolve();

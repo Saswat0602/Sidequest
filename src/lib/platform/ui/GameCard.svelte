@@ -6,9 +6,10 @@
 	interface Props {
 		game: GameManifest;
 		statsSummary?: string | null;
+		onLaunch?: (game: GameManifest, event: MouseEvent) => void;
 	}
 
-	let { game, statsSummary = null }: Props = $props();
+	let { game, statsSummary = null, onLaunch }: Props = $props();
 
 	const accentText = $derived(
 		themeState.mode === 'night' ? game.theme.accentTextNight : game.theme.accentTextDay
@@ -70,6 +71,7 @@
 				<a
 					href={resolve(game.route)}
 					data-testid={`play-game-${game.id}`}
+					onclick={(e) => onLaunch?.(game, e)}
 					class="inline-flex min-h-10 items-center justify-center rounded-lg bg-[var(--card-accent)] px-5 py-2 text-xs font-semibold tracking-wide text-white uppercase transition-colors hover:bg-[var(--card-accent-hover)] focus-visible:ring-2 focus-visible:ring-[var(--card-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ka-surface)] focus-visible:outline-none"
 				>
 					Play {game.title} →

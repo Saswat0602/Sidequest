@@ -3,14 +3,11 @@ import {
 	createDefaultCareerSave,
 	evaluateMedal,
 	higherMedal,
+	mergeCareerData,
 	recordLapCompletion,
 	recordRaceFinishUnlock
 } from '#lib/games/kerb-racing/progression/career.js';
-import type {
-	CareerSaveData,
-	MedalTier,
-	TrackRecord
-} from '#lib/games/kerb-racing/progression/types.js';
+import type { CareerSaveData, MedalTier } from '#lib/games/kerb-racing/progression/types.js';
 import { getTrackById, TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 import { TrackSpatialIndex } from '#lib/games/kerb-racing/track/surface.js';
 import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
@@ -43,37 +40,7 @@ export function mergeCareerSaves(
 	cloudSave: CareerSaveData | null,
 	catalog: readonly TrackDefinition[] = TRACK_CATALOG
 ): CareerSaveData {
-	if (!cloudSave) return localSave;
-
-	const mergedRecords: Record<string, TrackRecord> = {};
-	for (const track of catalog) {
-		const a = localSave.records[track.id] ?? {
-			bestLapSeconds: null,
-			medal: 'none',
-			completedLaps: 0
-		};
-		const b = cloudSave.records[track.id] ?? {
-			bestLapSeconds: null,
-			medal: 'none',
-			completedLaps: 0
-		};
-
-		const bestLapSeconds: number | null =
-			a.bestLapSeconds !== null && b.bestLapSeconds !== null
-				? Math.min(a.bestLapSeconds, b.bestLapSeconds)
-				: (a.bestLapSeconds ?? b.bestLapSeconds);
-
-		mergedRecords[track.id] = {
-			bestLapSeconds,
-			medal: higherMedal(a.medal, b.medal),
-			completedLaps: Math.max(a.completedLaps, b.completedLaps)
-		};
-	}
-
-	return {
-		...localSave,
-		records: mergedRecords
-	};
+	return mergeCareerData(localSave, cloudSave, catalog);
 }
 
 export function computeGlobalRankingFromCareer(

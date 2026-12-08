@@ -141,3 +141,58 @@ export function recordRaceFinishUnlock(
 		unlockedTrackId: nextTrack.id
 	};
 }
+
+export function mergeCareerData(
+	localSave: CareerSaveData,
+	cloudSave: CareerSaveData | null,
+	catalog: readonly TrackDefinition[]
+): CareerSaveData {
+	if (!cloudSave) return localSave;
+
+	const mergedRecords: Record<string, TrackRecord> = {};
+	for (const track of catalog) {
+		const a = localSave.records[track.id] ?? {
+			bestLapSeconds: null,
+			medal: 'none',
+			completedLaps: 0
+		};
+		const b = cloudSave.records[track.id] ?? {
+			bestLapSeconds: null,
+			medal: 'none',
+			completedLaps: 0
+		};
+
+		const bestLapSeconds: number | null =
+			a.bestLapSeconds !== null && b.bestLapSeconds !== null
+				? Math.min(a.bestLapSeconds, b.bestLapSeconds)
+				: (a.bestLapSeconds ?? b.bestLapSeconds);
+
+		mergedRecords[track.id] = {
+			bestLapSeconds,
+			medal: higherMedal(a.medal, b.medal),
+			completedLaps: Math.max(a.completedLaps, b.completedLaps)
+		};
+	}
+
+	return {
+		...localSave,
+		records: mergedRecords
+	};
+}
+
+export function summarizeCareerProgress(
+	save: CareerSaveData,
+	catalog: readonly TrackDefinition[]
+): string {
+	let medals = 0;
+	let totalLaps = 0;
+	for (const track of catalog) {
+		const rec = save.records[track.id];
+		if (!rec) continue;
+		if (rec.medal !== 'none') medals += 1;
+		totalLaps += rec.completedLaps;
+	}
+	return totalLaps === 0 && medals === 0
+		? 'Club Circuit Ready'
+		: `${medals}/${catalog.length} Medals · ${totalLaps} Laps`;
+}

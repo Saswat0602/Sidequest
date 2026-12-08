@@ -23,7 +23,34 @@ export interface GlobalRankingRow {
 	readonly silverMedals: number;
 	readonly bronzeMedals: number;
 	readonly raceWins: number;
+	readonly gamesPlayed?: number;
 	readonly updatedAt: string;
+}
+
+export interface GameScoreRow {
+	readonly rank: number;
+	readonly userId: string;
+	readonly handle: string;
+	readonly gameSlug: string;
+	readonly boardKey: string;
+	readonly direction: 'asc' | 'desc';
+	readonly value: number;
+	readonly formattedValue: string;
+	readonly meta: Readonly<Record<string, string | number | boolean>>;
+	readonly updatedAt: string;
+}
+
+export interface GameResumeSummaryItem {
+	readonly gameSlug: string;
+	readonly resumeSummary: string;
+	readonly updatedAt: string;
+}
+
+export interface AccountOverviewResponse {
+	readonly online: boolean;
+	readonly user: PublicUser | null;
+	readonly summaries: Readonly<Record<string, GameResumeSummaryItem>>;
+	readonly globalPoints: number;
 }
 
 export interface KerbTrackLeaderboardRow {

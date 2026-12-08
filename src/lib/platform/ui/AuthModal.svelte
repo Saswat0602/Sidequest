@@ -3,11 +3,21 @@
 
 	interface Props {
 		open: boolean;
+		launchGateMode?: boolean;
+		nextRoute?: string;
 		onClose: () => void;
 		onAuthenticated?: () => void;
+		onPlayAsGuest?: () => void;
 	}
 
-	let { open, onClose, onAuthenticated }: Props = $props();
+	let {
+		open,
+		launchGateMode = false,
+		nextRoute = '/',
+		onClose,
+		onAuthenticated,
+		onPlayAsGuest
+	}: Props = $props();
 
 	let mode = $state<'login' | 'register'>('login');
 	let handle = $state('');
@@ -34,7 +44,7 @@
 			googleHint = 'Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env to enable Google login.';
 			return;
 		}
-		window.location.href = '/api/auth/google?next=/';
+		window.location.href = `/api/auth/google?next=${encodeURIComponent(nextRoute)}`;
 	}
 </script>
 
@@ -207,6 +217,22 @@
 				</svg>
 				<span>Continue with Google</span>
 			</button>
+
+			{#if launchGateMode && onPlayAsGuest}
+				<div class="mt-4 border-t border-[var(--ka-border)] pt-4">
+					<button
+						type="button"
+						data-testid="guest-continue-btn"
+						onclick={onPlayAsGuest}
+						class="w-full rounded-lg border border-[var(--ka-border)] bg-[var(--ka-subtle)] px-4 py-2.5 text-xs font-semibold tracking-wider text-[var(--ka-ink)] uppercase transition-colors hover:border-[var(--ka-border-strong)]"
+					>
+						Play Directly as Guest
+					</button>
+					<p class="mt-1.5 text-center text-[11px] text-[var(--ka-ink-muted)]">
+						Guest progress and scores erase automatically when this tab closes.
+					</p>
+				</div>
+			{/if}
 		</div>
 	</div>
 {/if}

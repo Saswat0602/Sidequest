@@ -1,15 +1,10 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { formatLapTime } from '#lib/games/kerb-racing/game/hud-state.svelte.js';
 	import { TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 	import {
 		fetchGlobalRankings,
-		fetchKerbTrackLeaderboard
+		fetchUnifiedGameLeaderboard
 	} from '#lib/platform/auth/client-auth.svelte.js';
-	import type {
-		GlobalRankingRow,
-		KerbTrackLeaderboardRow
-	} from '#lib/platform/leaderboard/types.js';
+	import type { GameScoreRow, GlobalRankingRow } from '#lib/platform/leaderboard/types.js';
 
 	interface Props {
 		refreshNonce?: number;
@@ -23,29 +18,26 @@
 	let dbOnline = $state(false);
 	let loading = $state(true);
 	let globalRows = $state<GlobalRankingRow[]>([]);
-	let trackRows = $state<KerbTrackLeaderboardRow[]>([]);
+	let trackRows = $state<GameScoreRow[]>([]);
+	let requestCounter = 0;
 
-	async function loadBoards(): Promise<void> {
+	async function loadBoards(trackId: string, mode: 'race' | 'time-trial'): Promise<void> {
+		const seq = ++requestCounter;
 		loading = true;
 		const [globalRes, kerbRes] = await Promise.all([
 			fetchGlobalRankings(),
-			fetchKerbTrackLeaderboard(selectedTrackId, selectedMode)
+			fetchUnifiedGameLeaderboard('kerb-racing', `${trackId}:${mode}`)
 		]);
+		if (seq !== requestCounter) return;
 		dbOnline = globalRes.online || kerbRes.online;
 		globalRows = globalRes.entries;
 		trackRows = kerbRes.entries;
 		loading = false;
 	}
 
-	onMount(() => {
-		void loadBoards();
-	});
-
 	$effect(() => {
 		void refreshNonce;
-		void selectedTrackId;
-		void selectedMode;
-		void loadBoards();
+		void loadBoards(selectedTrackId, selectedMode);
 	});
 </script>
 
@@ -160,8 +152,8 @@
 			<div class="px-5 py-8 text-center">
 				<p class="text-sm font-semibold text-[var(--ka-ink)]">Offline Guest Mode Active</p>
 				<p class="mt-1 text-xs text-[var(--ka-ink-secondary)]">
-					Your local medals and lap records are saved in this browser. Connect MongoDB to post and
-					view global rankings.
+					Guest session progress clears when your browser closes. Sign in when MongoDB is online to
+					post and view global rankings.
 				</p>
 			</div>
 		{:else if tab === 'global'}
@@ -227,23 +219,27 @@
 					</thead>
 					<tbody class="divide-y divide-[var(--ka-border)]">
 						{#each trackRows as row (row.userId)}
+							{@const liveryHex =
+								typeof row.meta.liveryHex === 'string' ? row.meta.liveryHex : '#b92b27'}
+							{@const carId = typeof row.meta.carId === 'string' ? row.meta.carId : 'gt3'}
+							{@const medal = typeof row.meta.medal === 'string' ? row.meta.medal : 'none'}
 							<tr class="hover:bg-[var(--ka-subtle)]">
 								<td class="px-4 py-2.5 font-mono font-bold text-[var(--ka-ink)]">#{row.rank}</td>
 								<td class="px-4 py-2.5">
 									<span class="inline-flex items-center gap-2 font-semibold text-[var(--ka-ink)]">
 										<span
 											class="inline-block h-2.5 w-2.5 rounded-full border border-[var(--ka-border)]"
-											style={`background-color: ${row.liveryHex}`}
+											style={`background-color: ${liveryHex}`}
 										></span>
 										{row.handle}
 									</span>
 								</td>
-								<td class="px-4 py-2.5 text-[var(--ka-ink-secondary)] uppercase">{row.carId}</td>
-								<td class="px-4 py-2.5 text-[var(--ka-ink-secondary)] uppercase">{row.medal}</td>
+								<td class="px-4 py-2.5 text-[var(--ka-ink-secondary)] uppercase">{carId}</td>
+								<td class="px-4 py-2.5 text-[var(--ka-ink-secondary)] uppercase">{medal}</td>
 								<td
 									class="px-4 py-2.5 text-right font-mono font-bold text-[var(--ka-ink)] tabular-nums"
 								>
-									{formatLapTime(row.bestLapMs / 1000)}
+									{row.formattedValue}
 								</td>
 							</tr>
 						{/each}

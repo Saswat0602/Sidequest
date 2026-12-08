@@ -17,6 +17,7 @@ test.describe('Phase 3 timing HUD, minimap, and pause modal', () => {
 		});
 
 		await page.goto('/games/kerb-racing');
+		await page.getByTestId('guest-continue-btn').click();
 
 		await page.getByTestId('drive-now-btn').click();
 

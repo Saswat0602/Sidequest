@@ -17,6 +17,7 @@ test.describe('Phase 4 menus, garage, multi-level selection, and persistence', (
 		});
 
 		await page.goto('/games/kerb-racing');
+		await page.getByTestId('guest-continue-btn').click();
 		await expect(page.getByTestId('main-menu')).toBeVisible();
 
 		// Open Circuits & Garage
