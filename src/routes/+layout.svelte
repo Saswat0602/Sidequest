@@ -15,7 +15,7 @@
 <svelte:head>
 	<link rel="icon" type="image/svg+xml" href={favicon} />
 	<meta name="theme-color" content="#f5f5f2" />
-	<title>Kerb Arcade — Game Hub</title>
+	<title>Side Quest — Game Hub</title>
 </svelte:head>
 
 {@render children()}

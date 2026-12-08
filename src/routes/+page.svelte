@@ -3,7 +3,7 @@
 </script>
 
 <svelte:head>
-	<title>Kerb Arcade — Game Hub</title>
+	<title>Side Quest — Game Hub</title>
 </svelte:head>
 
 <main class="min-h-dvh w-full">

@@ -1,8 +1,8 @@
-# AGENTS.md — Kerb Arcade (Multi-Game Platform & Kerb Racing)
+# AGENTS.md — Side Quest (Multi-Game Platform & Kerb Racing)
 
 ## Project Overview
 
-**Kerb Arcade** is a multi-game browser gaming platform built with **SvelteKit 3**, **Svelte 5 (runes mode)**, **TypeScript (strict)**, **Tailwind CSS v4**, and **Three.js**. The root route (`/`) presents the **Game Hub** launcher where players choose a game, and each game lives in its own isolated route (`/games/<slug>`) and domain module (`src/lib/games/<slug>/`). **Kerb Racing** is the flagship 3D sim-cade circuit racer.
+**Side Quest** is a multi-game browser gaming platform built with **SvelteKit 3**, **Svelte 5 (runes mode)**, **TypeScript (strict)**, **Tailwind CSS v4**, and **Three.js**. The root route (`/`) presents the **Game Hub** launcher where players choose a game, and each game lives in its own isolated route (`/games/<slug>`) and domain module (`src/lib/games/<slug>/`). **Kerb Racing** is the flagship 3D sim-cade circuit racer.
 
 ## Commands
 
@@ -70,7 +70,7 @@ UI across `/` and every `/games/<slug>` game must feel intentionally crafted, re
   - **Night Mode (`data-theme="night"`)**: Neutral Matte Carbon `#121211` canvas, `#1A1A18` card surface, `#242421` subtle surface, `#2C2C28` 1px hairline borders, `#F4F4F1` ink, `#B5B5AE` secondary ink; crisp matte carbon HUD overlays (`rgba(20, 20, 19, 0.90)`) with zero blue-slate tint.
   - Both `/` and every game must respect the shared `Day` / `Night` switcher, and 3D games should additionally support per-session `Auto / Day / Night` scene lighting where applicable.
 - **Per-Game Color Variation (`GameManifest.theme`)**: Do NOT reuse the exact same accent color across every game on the platform. Keep shared platform chrome neutral while each game declares its own clean, non-neon accent tokens in `game-catalog.ts` (e.g., Racing Crimson `#B92B27` for Kerb Racing, Forest Green `#1F6E4A`, Paddock Cobalt `#255387`, Terracotta Ochre `#A95826`, Steel Indigo `#3F4B75` for other titles). Semantic status uses muted Sage and understated metallic Bronze/Silver/Gold tones only where functionally needed.
-- **Initial Landing Screen (`/`)**: `/` serves as a clean, player-first landing page for **Kerb Arcade** with a direct above-the-fold launch CTA, Day / Night toggle, platform overview, and crisp **Game Library** cards styled with each game's distinct accent.
+- **Initial Landing Screen (`/`)**: `/` serves as a clean, player-first landing page for **Side Quest** with a direct above-the-fold launch CTA, Day / Night toggle, platform overview, and crisp **Game Library** cards styled with each game's distinct accent.
 
 ## Performance, Responsiveness & Zero-Jitter Gameplay
 

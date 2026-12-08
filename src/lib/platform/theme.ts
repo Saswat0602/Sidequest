@@ -7,7 +7,7 @@ import {
 
 export type ThemeMode = 'day' | 'night';
 
-export const THEME_STORAGE_KEY = 'kerb_arcade_theme_v1';
+export const THEME_STORAGE_KEY = 'side_quest_theme_v1';
 
 export function parseThemeMode(raw: string | null): ThemeMode {
 	if (!raw) return 'day';

@@ -49,7 +49,7 @@
 					</svg>
 				</span>
 				<span class="text-sm font-bold tracking-[0.14em] text-[var(--ka-ink)] uppercase">
-					Kerb Arcade
+					Side Quest
 				</span>
 			</div>
 
@@ -272,7 +272,7 @@
 		<div
 			class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-[var(--ka-ink-muted)] sm:px-8"
 		>
-			<span class="font-semibold text-[var(--ka-ink)]">Kerb Arcade</span>
+			<span class="font-semibold text-[var(--ka-ink)]">Side Quest</span>
 			<span>Clean WebGL browser gaming · Zero downloads</span>
 		</div>
 	</footer>

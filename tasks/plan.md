@@ -1,8 +1,8 @@
-# Implementation Plan: Kerb Arcade & Kerb Racing
+# Implementation Plan: Side Quest & Kerb Racing
 
 ## Overview
 
-**Kerb Arcade** is a multi-game SvelteKit 3 + Svelte 5 (runes mode) + TypeScript + Tailwind CSS v4 + Three.js browser gaming portal. The root route (`/`) serves as an interactive **Game Hub** where users choose which game to play, while each game lives in its own isolated route (`/games/<slug>`) and domain directory (`src/lib/games/<slug>/`) backed by shared infrastructure in `src/lib/platform/`. **Kerb Racing** is the flagship deterministic 3D sim-cade circuit racing game.
+**Side Quest** is a multi-game SvelteKit 3 + Svelte 5 (runes mode) + TypeScript + Tailwind CSS v4 + Three.js browser gaming portal. The root route (`/`) serves as an interactive **Game Hub** where users choose which game to play, while each game lives in its own isolated route (`/games/<slug>`) and domain directory (`src/lib/games/<slug>/`) backed by shared infrastructure in `src/lib/platform/`. **Kerb Racing** is the flagship deterministic 3D sim-cade circuit racing game.
 
 _(Design references: `dummy.html` and `dummy2.html` serve as architectural & feature references for render-state `alpha` interpolation, car contact shadows, embankment skirts, instanced biome scenery, instanced particle/skid ring buffers, zero-reflow `scaleX` HUD bars, car classes/handling presets, F1 launch control, and 3-second rewind.)_
 

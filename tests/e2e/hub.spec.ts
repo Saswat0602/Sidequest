@@ -17,7 +17,7 @@ test.describe('Multi-game Hub launcher', () => {
 		});
 
 		await page.goto('/');
-		await expect(page).toHaveTitle(/Kerb Arcade/);
+		await expect(page).toHaveTitle(/Side Quest/);
 		await expect(page.getByTestId('game-hub')).toBeVisible();
 		await expect(page.getByRole('heading', { name: /Precision browser games/i })).toBeVisible();
 		await expect(page.getByTestId('game-card-kerb-racing')).toBeVisible();

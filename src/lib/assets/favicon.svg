@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-	<title>Kerb Arcade</title>
+	<title>Side Quest</title>
 	<rect x="2" y="2" width="60" height="60" rx="14" fill="#141413" stroke="#2e2e2b" stroke-width="2" />
 	<!-- Sweeping apex kerb segments (crimson / warm stone) -->
 	<path d="M 10 50 Q 26 24 54 14 L 54 22 Q 30 31 18 52 Z" fill="#b92b27" />
