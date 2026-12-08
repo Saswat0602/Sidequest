@@ -29,18 +29,21 @@ test.describe('Phase 4 menus, garage, multi-level selection, and persistence', (
 		await expect(page.getByTestId('track-card-stelvio-park')).toBeDisabled();
 		await expect(page.getByTestId('track-card-kerbstone-gp')).toBeDisabled();
 
-		// Select Formula V10, Cobalt Blue livery, and Pro handling
+		// Select Formula V10, Cobalt Blue livery, and Pro handling, verify Race mode
 		await page.getByTestId('car-card-v10').click();
 		await page.getByTestId('livery-cobalt').click();
 		await page.getByTestId('handling-pro').click();
+		await expect(page.getByTestId('mode-race')).toHaveAttribute('aria-pressed', 'true');
 
 		// Reload and confirm garage selections persisted in localStorage
 		await page.reload();
 		await expect(page.getByTestId('main-menu')).toContainText('Formula V10 · Pro');
 
-		// Launch session from Main Menu -> Pause -> Quit to Menu
+		// Launch grid race from Main Menu -> verify F1 countdown & Position HUD -> Pause -> Quit to Menu
 		await page.getByTestId('drive-now-btn').click();
 		await expect(page.getByTestId('lap-counter')).toHaveText('LAP 1/3');
+		await expect(page.getByTestId('race-position')).toHaveText('P4/4');
+		await expect(page.getByTestId('countdown-overlay')).toBeVisible();
 
 		await page.keyboard.press('Escape');
 		await expect(page.getByTestId('pause-modal')).toBeVisible();

@@ -6,7 +6,8 @@ import {
 	createDefaultCareerSave,
 	evaluateMedal,
 	isTrackUnlocked,
-	recordLapCompletion
+	recordLapCompletion,
+	recordRaceFinishUnlock
 } from '#lib/games/kerb-racing/progression/career.js';
 import {
 	CAREER_STORAGE_KEY,
@@ -115,6 +116,7 @@ describe('Car specs, handling presets & career progression', () => {
 				selectedCarId: 'v10',
 				selectedLiveryId: 'cobalt',
 				atmosphere: 'night',
+				selectedMode: 'time-trial',
 				muted: true
 			},
 			storage
@@ -124,7 +126,20 @@ describe('Car specs, handling presets & career progression', () => {
 		expect(reloaded.selectedCarId).toBe('v10');
 		expect(reloaded.selectedLiveryId).toBe('cobalt');
 		expect(reloaded.atmosphere).toBe('night');
+		expect(reloaded.selectedMode).toBe('time-trial');
 		expect(reloaded.muted).toBe(true);
 		expect(reloaded.records[TRACK_CATALOG[0].id]?.medal).toBe('gold');
+	});
+
+	it('unlocks the next circuit via top-3 podium finish in race mode', () => {
+		const initial = createDefaultCareerSave(TRACK_CATALOG);
+		expect(isTrackUnlocked(TRACK_CATALOG[1], TRACK_CATALOG, initial.records)).toBe(false);
+
+		const p4 = recordRaceFinishUnlock(initial, TRACK_CATALOG[0], 4, TRACK_CATALOG);
+		expect(p4.unlockedTrackId).toBeNull();
+
+		const p2 = recordRaceFinishUnlock(initial, TRACK_CATALOG[0], 2, TRACK_CATALOG);
+		expect(p2.unlockedTrackId).toBe(TRACK_CATALOG[1].id);
+		expect(isTrackUnlocked(TRACK_CATALOG[1], TRACK_CATALOG, p2.save.records)).toBe(true);
 	});
 });

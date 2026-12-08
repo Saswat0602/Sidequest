@@ -5,6 +5,7 @@
 		type HudState
 	} from '#lib/games/kerb-racing/game/hud-state.svelte.js';
 	import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
+	import CountdownOverlay from '#lib/games/kerb-racing/ui/CountdownOverlay.svelte';
 	import Minimap from '#lib/games/kerb-racing/ui/Minimap.svelte';
 
 	interface Props {
@@ -48,6 +49,14 @@
 				>
 					LAP {hud.lap}/{hud.targetLaps}
 				</span>
+				{#if hud.mode === 'race' && hud.gridCount > 1}
+					<span
+						data-testid="race-position"
+						class="rounded bg-[#b92b27] px-1.5 py-0.5 font-mono text-[11px] font-bold text-white"
+					>
+						P{hud.position}/{hud.gridCount}
+					</span>
+				{/if}
 				<span class="font-mono text-[11px] text-[var(--ka-hud-secondary)]">
 					S{hud.currentSector}/3
 				</span>
@@ -73,14 +82,31 @@
 				{/if}
 			</div>
 
-			<div class="flex items-center gap-2 text-[11px] text-[var(--ka-hud-secondary)]">
-				<span class="uppercase">Best</span>
-				<span
-					data-testid="best-lap"
-					class="font-mono font-semibold text-[var(--ka-hud-ink)] tabular-nums"
-				>
-					{formattedBest}
-				</span>
+			<div
+				class="flex items-center justify-between gap-2 text-[11px] text-[var(--ka-hud-secondary)]"
+			>
+				<div class="flex items-center gap-2">
+					<span class="uppercase">Best</span>
+					<span
+						data-testid="best-lap"
+						class="font-mono font-semibold text-[var(--ka-hud-ink)] tabular-nums"
+					>
+						{formattedBest}
+					</span>
+				</div>
+				{#if hud.slipstreaming}
+					<span
+						data-testid="slipstream-badge"
+						class="rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase"
+						style="background-color: var(--ka-sage-bg); border-color: var(--ka-sage-border); color: var(--ka-sage-ink);"
+					>
+						Slipstream
+					</span>
+				{:else if hud.mode === 'race' && hud.gridCount > 1}
+					<span class="font-mono text-[10px] tabular-nums">
+						{hud.position === 1 ? 'LEADER' : `+${hud.gapToLeaderSeconds.toFixed(1)}s`}
+					</span>
+				{/if}
 			</div>
 		</section>
 
@@ -105,9 +131,16 @@
 				</button>
 			</div>
 
-			<Minimap {track} playerX={hud.playerX} playerZ={hud.playerZ} />
+			<Minimap {track} playerX={hud.playerX} playerZ={hud.playerZ} opponents={hud.opponentDots} />
 		</div>
 	</div>
+
+	<CountdownOverlay
+		countdownActive={hud.countdownActive}
+		lightsLit={hud.lightsLit}
+		lightsOutActive={hud.lightsOutActive}
+		launchRpmNormalized={hud.launchRpmNormalized}
+	/>
 
 	<!-- Transient sector / lap split banner -->
 	{#if hud.bannerText}

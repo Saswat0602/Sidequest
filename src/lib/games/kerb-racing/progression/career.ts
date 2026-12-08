@@ -25,6 +25,7 @@ export function createDefaultCareerSave(catalog: readonly TrackDefinition[]): Ca
 		selectedLiveryId: 'crimson',
 		selectedHandling: 'sport',
 		atmosphere: 'auto',
+		selectedMode: 'race',
 		muted: false,
 		records
 	};
@@ -99,5 +100,44 @@ export function recordLapCompletion(
 		medalEarned,
 		isNewBest,
 		unlockedTrackId
+	};
+}
+
+/**
+ * Unlocks the next circuit if the player earns a Bronze+ medal or finishes top 3 in a grid race.
+ */
+export function recordRaceFinishUnlock(
+	save: CareerSaveData,
+	track: TrackDefinition,
+	playerPosition: number,
+	catalog: readonly TrackDefinition[]
+): { readonly save: CareerSaveData; readonly unlockedTrackId: string | null } {
+	if (playerPosition > 3) {
+		return { save, unlockedTrackId: null };
+	}
+
+	const nextTrack = catalog.find((t) => t.levelNumber === track.levelNumber + 1);
+	if (!nextTrack || isTrackUnlocked(nextTrack, catalog, save.records)) {
+		return { save, unlockedTrackId: null };
+	}
+
+	const currentRec = save.records[track.id] ?? {
+		bestLapSeconds: null,
+		medal: 'none',
+		completedLaps: 0
+	};
+	const bumpedRec: TrackRecord = {
+		...currentRec,
+		medal: higherMedal(currentRec.medal, 'bronze')
+	};
+	return {
+		save: {
+			...save,
+			records: {
+				...save.records,
+				[track.id]: bumpedRec
+			}
+		},
+		unlockedTrackId: nextTrack.id
 	};
 }

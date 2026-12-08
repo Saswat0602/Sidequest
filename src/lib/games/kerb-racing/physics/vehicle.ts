@@ -84,14 +84,16 @@ function computeLongitudinalAccel(
 	grip: number,
 	drag: number,
 	slopeY: number,
-	tuning: VehicleTuning
+	tuning: VehicleTuning,
+	slipstreamBoost: number
 ): number {
 	const topRef = 64 * tuning.car.topSpeedScale;
 	let driveBrakeAccel: number;
 	if (vLong > 0.35 || (vLong >= -0.35 && throttle >= brake)) {
 		const torqueFade = 1 - 0.16 * clamp(Math.abs(vLong) / topRef, 0, 1);
+		const draftBoost = vLong > 8 && slipstreamBoost > 0 ? 1 + 0.11 * slipstreamBoost : 1;
 		const driveAccel =
-			throttle * VEHICLE_CONSTANTS.engineAccel * tuning.car.accelScale * torqueFade;
+			throttle * VEHICLE_CONSTANTS.engineAccel * tuning.car.accelScale * torqueFade * draftBoost;
 		const brakeDecel =
 			vLong > 0.1
 				? brake * VEHICLE_CONSTANTS.brakeDecel * tuning.car.brakeScale * (0.72 + 0.28 * grip)
@@ -105,13 +107,14 @@ function computeLongitudinalAccel(
 	}
 
 	const aeroScale = 1 / (tuning.car.topSpeedScale * tuning.car.topSpeedScale);
-	const aero = -VEHICLE_CONSTANTS.aeroDrag * aeroScale * vLong * Math.abs(vLong);
+	const draftAeroFactor = vLong > 8 && slipstreamBoost > 0 ? 1 - 0.38 * slipstreamBoost : 1;
+	const aero = -VEHICLE_CONSTANTS.aeroDrag * aeroScale * draftAeroFactor * vLong * Math.abs(vLong);
 	const rolling = -VEHICLE_CONSTANTS.rollingDrag * drag * vLong;
 	const slope = -GRAVITY * slopeY;
 	return driveBrakeAccel + aero + rolling + slope;
 }
 
-function resolveBarrierCollision(
+export function resolveBarrierCollision(
 	state: VehicleState,
 	track: TrackSpatialIndex,
 	projectionScratch: TrackProjection
@@ -201,7 +204,8 @@ export function stepVehicle(
 	track: TrackSpatialIndex,
 	dt: number,
 	projectionScratch: TrackProjection,
-	tuning: VehicleTuning = DEFAULT_VEHICLE_TUNING
+	tuning: VehicleTuning = DEFAULT_VEHICLE_TUNING,
+	slipstreamBoost = 0
 ): void {
 	const throttle = clamp(input.throttle, 0, 1);
 	const brake = clamp(input.brake, 0, 1);
@@ -236,7 +240,8 @@ export function stepVehicle(
 		surfaceProps.grip,
 		surfaceProps.drag,
 		projectionScratch.tangent.y,
-		tuning
+		tuning,
+		slipstreamBoost
 	);
 	vLong += aLong * dt;
 	if (Math.abs(vLong) < 0.08 && throttle === 0 && brake === 0) {

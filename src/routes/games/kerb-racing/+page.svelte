@@ -19,12 +19,14 @@
 		createDefaultCareerSave,
 		evaluateMedal,
 		isTrackUnlocked,
-		recordLapCompletion
+		recordLapCompletion,
+		recordRaceFinishUnlock
 	} from '#lib/games/kerb-racing/progression/career.js';
 	import { loadCareerSave, saveCareerSave } from '#lib/games/kerb-racing/progression/storage.js';
 	import type {
 		CareerSaveData,
 		MedalTier,
+		SessionMode,
 		TrackAtmosphereMode
 	} from '#lib/games/kerb-racing/progression/types.js';
 	import { getTrackById, TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
@@ -96,6 +98,18 @@
 			summary.bestLapSeconds !== null
 				? evaluateMedal(summary.bestLapSeconds, activeTrack.parTimes)
 				: 'none';
+		if (summary.mode === 'race') {
+			const unlockOutcome = recordRaceFinishUnlock(
+				save,
+				activeTrack,
+				summary.playerPosition,
+				TRACK_CATALOG
+			);
+			persistSave(unlockOutcome.save);
+			if (unlockOutcome.unlockedTrackId) {
+				sessionUnlockedTrackName = getTrackById(unlockOutcome.unlockedTrackId).name;
+			}
+		}
 		appPhase = 'results';
 	}
 
@@ -131,6 +145,10 @@
 		persistSave({ ...save, atmosphere: mode });
 	}
 
+	function handleSelectMode(mode: SessionMode): void {
+		persistSave({ ...save, selectedMode: mode });
+	}
+
 	function handleNextLevel(): void {
 		if (!nextTrack) return;
 		persistSave({ ...save, selectedTrackId: nextTrack.id });
@@ -151,6 +169,7 @@
 		liveryHex={activeLivery.hex}
 		tuning={activeTuning}
 		atmosphere={save.atmosphere}
+		mode={save.selectedMode}
 		phase={appPhase}
 		muted={save.muted}
 		{hud}
@@ -169,6 +188,7 @@
 			car={activeCar}
 			livery={activeLivery}
 			handling={activeHandling}
+			mode={save.selectedMode}
 			record={activeRecord}
 			muted={save.muted}
 			onDriveNow={startDrivingSession}
@@ -184,12 +204,14 @@
 			selectedLiveryId={save.selectedLiveryId}
 			selectedHandling={save.selectedHandling}
 			selectedAtmosphere={save.atmosphere}
+			selectedMode={save.selectedMode}
 			records={save.records}
 			onSelectTrack={handleSelectTrack}
 			onSelectCar={handleSelectCar}
 			onSelectLivery={handleSelectLivery}
 			onSelectHandling={handleSelectHandling}
 			onSelectAtmosphere={handleSelectAtmosphere}
+			onSelectMode={handleSelectMode}
 			onLaunch={startDrivingSession}
 			onBack={() => {
 				appPhase = 'menu';

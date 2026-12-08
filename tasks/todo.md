@@ -555,15 +555,15 @@
 
 **Acceptance criteria:**
 
-- [ ] AI racers brake smoothly before corners, target apexes, and accelerate cleanly on exits.
-- [ ] Headless Vitest simulation confirms AI completes 3 full laps on all 4 circuits without getting stuck on barriers.
-- [ ] Zero Three.js or DOM imports in `src/lib/ai/`.
+- [x] AI racers brake smoothly before corners, target apexes, and accelerate cleanly on exits.
+- [x] Headless Vitest simulation confirms AI completes 3 full laps on all 4 circuits without getting stuck on barriers.
+- [x] Zero Three.js or DOM imports in `src/lib/ai/`.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/ai-driver.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Watch AI pack lap Club Circuit and Stelvio Park cleanly.
+- [x] Tests pass: `npm run test:unit -- tests/unit/ai-driver.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Watch AI pack lap Club Circuit and Stelvio Park cleanly.
 
 **Dependencies:** Task 6, Task 12
 
@@ -583,15 +583,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Colliding cars separate cleanly with realistic velocity exchange and zero infinite overlap or extreme launch spikes.
-- [ ] Trailing closely behind another car grants measurable slipstream acceleration bonus.
-- [ ] Standings sort accurately during overtakes and lock final order once each car crosses the finish line.
+- [x] Colliding cars separate cleanly with realistic velocity exchange and zero infinite overlap or extreme launch spikes.
+- [x] Trailing closely behind another car grants measurable slipstream acceleration bonus.
+- [x] Standings sort accurately during overtakes and lock final order once each car crosses the finish line.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/standings-and-collisions.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Verify position HUD flips cleanly during side-by-side overtakes.
+- [x] Tests pass: `npm run test:unit -- tests/unit/standings-and-collisions.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Verify position HUD flips cleanly during side-by-side overtakes.
 
 **Dependencies:** Task 15
 
@@ -611,15 +611,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Cars hold grid position until lights out; revving inside the green launch RPM band grants a clean launch boost without wheelspin.
-- [ ] Player can race 4–8 AI opponents across all 4 levels, finish the race, and unlock next levels by finishing position or medal time.
-- [ ] All AI car meshes are disposed cleanly on exit/restart.
+- [x] Cars hold grid position until lights out; revving inside the green launch RPM band grants a clean launch boost without wheelspin.
+- [x] Player can race 4–8 AI opponents across all 4 levels, finish the race, and unlock next levels by finishing position or medal time.
+- [x] All AI car meshes are disposed cleanly on exit/restart.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit`
-- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
-- [ ] Manual check: Complete a full 4-car race on Level 1 and 6-car race on Level 2.
+- [x] Tests pass: `npm run test:unit`
+- [x] Build succeeds: `npm run check && npm run lint && npm run build`
+- [x] Manual check: Complete a full 4-car race on Level 1 and 6-car race on Level 2.
 
 **Dependencies:** Task 14, Task 16
 
@@ -636,9 +636,9 @@
 
 ### Checkpoint 5: Full Racing Game Complete (After Tasks 15–17)
 
-- [ ] `npm run verify` passes with AI, collision, and standings tests
-- [ ] Full 4–8 car grid races work across all 4 levels with competitive overtaking and career unlocks
-- [ ] Review race pacing and AI difficulty with user before starting Phase 6
+- [x] `npm run verify` passes with AI, collision, and standings tests
+- [x] Full 4–8 car grid races work across all 4 levels with competitive overtaking and career unlocks
+- [x] Review race pacing and AI difficulty with user before starting Phase 6
 
 ---
 

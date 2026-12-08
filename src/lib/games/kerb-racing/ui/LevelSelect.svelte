@@ -11,6 +11,7 @@
 	import { isTrackUnlocked } from '#lib/games/kerb-racing/progression/career.js';
 	import type {
 		MedalTier,
+		SessionMode,
 		TrackAtmosphereMode,
 		TrackRecord
 	} from '#lib/games/kerb-racing/progression/types.js';
@@ -25,12 +26,14 @@
 		selectedLiveryId: LiveryId;
 		selectedHandling: HandlingPresetId;
 		selectedAtmosphere: TrackAtmosphereMode;
+		selectedMode: SessionMode;
 		records: Readonly<Record<string, TrackRecord>>;
 		onSelectTrack: (id: string) => void;
 		onSelectCar: (id: CarId) => void;
 		onSelectLivery: (id: LiveryId) => void;
 		onSelectHandling: (id: HandlingPresetId) => void;
 		onSelectAtmosphere: (mode: TrackAtmosphereMode) => void;
+		onSelectMode: (mode: SessionMode) => void;
 		onLaunch: () => void;
 		onBack: () => void;
 	}
@@ -41,15 +44,22 @@
 		selectedLiveryId,
 		selectedHandling,
 		selectedAtmosphere,
+		selectedMode,
 		records,
 		onSelectTrack,
 		onSelectCar,
 		onSelectLivery,
 		onSelectHandling,
 		onSelectAtmosphere,
+		onSelectMode,
 		onLaunch,
 		onBack
 	}: Props = $props();
+
+	const MODE_OPTIONS: readonly { id: SessionMode; label: string }[] = [
+		{ id: 'race', label: 'Grand Prix Grid' },
+		{ id: 'time-trial', label: 'Time Trial' }
+	];
 
 	const ATMOSPHERE_OPTIONS: readonly { id: TrackAtmosphereMode; label: string }[] = [
 		{ id: 'auto', label: 'Circuit' },
@@ -334,6 +344,32 @@
 								}`}
 							>
 								{preset.name}
+							</button>
+						{/each}
+					</div>
+				</div>
+
+				<div>
+					<h3
+						class="text-xs font-semibold tracking-[0.18em] text-[var(--ka-hud-secondary)] uppercase"
+					>
+						Session Format
+					</h3>
+					<div class="mt-2 grid grid-cols-2 gap-2">
+						{#each MODE_OPTIONS as opt (opt.id)}
+							{@const active = selectedMode === opt.id}
+							<button
+								type="button"
+								data-testid={`mode-${opt.id}`}
+								aria-pressed={active}
+								onclick={() => onSelectMode(opt.id)}
+								class={`rounded-lg border px-2 py-2 text-center text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none ${
+									active
+										? 'border-[#b92b27] bg-[var(--ka-warn-bg)] text-[var(--ka-warn-ink)]'
+										: 'border-[var(--ka-hud-border)] bg-[var(--ka-hud-card)] text-[var(--ka-hud-ink)] hover:border-[var(--ka-border-strong)]'
+								}`}
+							>
+								{opt.label}
 							</button>
 						{/each}
 					</div>

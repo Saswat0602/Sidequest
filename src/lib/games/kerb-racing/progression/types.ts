@@ -4,6 +4,8 @@ export type MedalTier = 'none' | 'bronze' | 'silver' | 'gold';
 
 export type TrackAtmosphereMode = 'auto' | 'day' | 'night';
 
+export type SessionMode = 'race' | 'time-trial';
+
 export interface TrackRecord {
 	readonly bestLapSeconds: number | null;
 	readonly medal: MedalTier;
@@ -17,6 +19,7 @@ export interface CareerSaveData {
 	readonly selectedLiveryId: LiveryId;
 	readonly selectedHandling: HandlingPresetId;
 	readonly atmosphere: TrackAtmosphereMode;
+	readonly selectedMode: SessionMode;
 	readonly muted: boolean;
 	readonly records: Readonly<Record<string, TrackRecord>>;
 }

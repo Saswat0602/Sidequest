@@ -1,5 +1,11 @@
-import type { SessionStepEvents, TelemetrySnapshot } from '#lib/games/kerb-racing/game/session.js';
+import type {
+	OpponentDotSnapshot,
+	SessionStepEvents,
+	TelemetrySnapshot
+} from '#lib/games/kerb-racing/game/session.js';
+import type { StandingSummaryRow } from '#lib/games/kerb-racing/game/standings.js';
 import type { SectorNumber } from '#lib/games/kerb-racing/game/timing.js';
+import type { SessionMode } from '#lib/games/kerb-racing/progression/types.js';
 import type { SurfaceType } from '#lib/games/kerb-racing/track/types.js';
 
 export type BannerTone = 'sector' | 'best' | 'lap';
@@ -8,9 +14,13 @@ export type AppPhase = 'menu' | 'select' | 'racing' | 'paused' | 'results';
 
 export interface SessionResultSummary {
 	trackId: string;
+	mode: SessionMode;
 	lapTimes: readonly number[];
 	bestLapSeconds: number | null;
 	totalTimeSeconds: number;
+	playerPosition: number;
+	gridCount: number;
+	standings: readonly StandingSummaryRow[];
 }
 
 export interface GameCanvasControls {
@@ -43,14 +53,16 @@ export function formatDelta(seconds: number | null): string {
 }
 
 /**
- * Reactive Svelte 5 runes state bridge synced at HUD cadence from FreeDriveSession.
+ * Reactive Svelte 5 runes state bridge synced at HUD cadence from RaceSession.
  */
 export class HudState {
+	mode = $state<SessionMode>('race');
 	speedKmh = $state(0);
 	gear = $state(1);
 	rpmNormalized = $state(0);
 	surface = $state<SurfaceType>('asphalt');
 	onKerb = $state(false);
+	slipstreaming = $state(false);
 	lap = $state(1);
 	targetLaps = $state(3);
 	completedLapsCount = $state(0);
@@ -61,6 +73,14 @@ export class HudState {
 	currentSector = $state<SectorNumber>(1);
 	playerX = $state(0);
 	playerZ = $state(0);
+	position = $state(1);
+	gridCount = $state(1);
+	gapToLeaderSeconds = $state(0);
+	countdownActive = $state(false);
+	lightsLit = $state(0);
+	lightsOutActive = $state(false);
+	launchRpmNormalized = $state(0.15);
+	opponentDots = $state<OpponentDotSnapshot[]>([]);
 	paused = $state(false);
 	muted = $state(false);
 	bannerText = $state<string | null>(null);
@@ -69,11 +89,13 @@ export class HudState {
 	private bannerTimeoutSec = 0;
 
 	syncFromTelemetry(snapshot: TelemetrySnapshot, frameDt: number): void {
+		this.mode = snapshot.mode;
 		this.speedKmh = snapshot.speedKmh;
 		this.gear = snapshot.gear;
 		this.rpmNormalized = snapshot.rpmNormalized;
 		this.surface = snapshot.surface;
 		this.onKerb = snapshot.onKerb;
+		this.slipstreaming = snapshot.slipstreaming;
 		this.lap = snapshot.lap;
 		this.targetLaps = snapshot.targetLaps;
 		this.completedLapsCount = snapshot.completedLapsCount;
@@ -84,6 +106,14 @@ export class HudState {
 		this.currentSector = snapshot.currentSector;
 		this.playerX = snapshot.playerX;
 		this.playerZ = snapshot.playerZ;
+		this.position = snapshot.position;
+		this.gridCount = snapshot.gridCount;
+		this.gapToLeaderSeconds = snapshot.gapToLeaderSeconds;
+		this.countdownActive = snapshot.countdownActive;
+		this.lightsLit = snapshot.lightsLit;
+		this.lightsOutActive = snapshot.lightsOutActive;
+		this.launchRpmNormalized = snapshot.launchRpmNormalized;
+		this.opponentDots = snapshot.opponentDots.slice(0, snapshot.opponentCount);
 		this.paused = snapshot.paused;
 
 		if (this.bannerTimeoutSec > 0) {
@@ -95,6 +125,27 @@ export class HudState {
 	}
 
 	applyStepEvents(events: SessionStepEvents): void {
+		if (events.launchRating) {
+			if (events.launchRating === 'perfect') {
+				this.bannerText = 'PERFECT LAUNCH';
+				this.bannerTone = 'best';
+				this.bannerTimeoutSec = 1.6;
+				return;
+			}
+			if (events.launchRating === 'good') {
+				this.bannerText = 'GOOD LAUNCH';
+				this.bannerTone = 'lap';
+				this.bannerTimeoutSec = 1.4;
+				return;
+			}
+			if (events.launchRating === 'wheelspin') {
+				this.bannerText = 'WHEELSPIN START';
+				this.bannerTone = 'sector';
+				this.bannerTimeoutSec = 1.4;
+				return;
+			}
+		}
+
 		if (events.completedLapTime !== null) {
 			const formatted = formatLapTime(events.completedLapTime);
 			this.bannerText = events.isNewBestLap

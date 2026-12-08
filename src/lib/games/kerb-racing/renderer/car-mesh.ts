@@ -106,28 +106,28 @@ export function createCarMesh(liveryColor = '#ef4444'): CarMeshHandle {
 		return mesh;
 	};
 
-	// Floor & splitter
-	addPart(new THREE.BoxGeometry(1.78, 0.1, 4.25), carbonMat, 0, 0.22, 0);
+	// Floor & splitter (primary shadow silhouette caster)
+	addPart(new THREE.BoxGeometry(1.78, 0.1, 4.25), carbonMat, 0, 0.22, 0, true);
 	// Main sculpted monocoque
-	addPart(new THREE.BoxGeometry(0.98, 0.34, 4.05), primaryMat, 0, 0.44, 0.05);
+	addPart(new THREE.BoxGeometry(0.98, 0.34, 4.05), primaryMat, 0, 0.44, 0.05, true);
 	// Tapered nose cone
-	addPart(new THREE.BoxGeometry(0.76, 0.22, 1.15), primaryMat, 0, 0.38, -1.65);
+	addPart(new THREE.BoxGeometry(0.76, 0.22, 1.15), primaryMat, 0, 0.38, -1.65, false);
 	// Sidepods
-	addPart(new THREE.BoxGeometry(0.38, 0.28, 2.05), primaryMat, -0.68, 0.38, 0.22);
-	addPart(new THREE.BoxGeometry(0.38, 0.28, 2.05), primaryMat, 0.68, 0.38, 0.22);
+	addPart(new THREE.BoxGeometry(0.38, 0.28, 2.05), primaryMat, -0.68, 0.38, 0.22, false);
+	addPart(new THREE.BoxGeometry(0.38, 0.28, 2.05), primaryMat, 0.68, 0.38, 0.22, false);
 	// Racing stripe & engine cover fin
 	addPart(new THREE.BoxGeometry(0.24, 0.04, 2.4), accentMat, 0, 0.63, 0.45, false);
 	// Cockpit canopy & roll hoop
-	addPart(new THREE.BoxGeometry(0.66, 0.24, 1.15), canopyMat, 0, 0.67, 0.05);
-	addPart(new THREE.BoxGeometry(0.56, 0.28, 0.22), carbonMat, 0, 0.72, 0.68);
+	addPart(new THREE.BoxGeometry(0.66, 0.24, 1.15), canopyMat, 0, 0.67, 0.05, false);
+	addPart(new THREE.BoxGeometry(0.56, 0.28, 0.22), carbonMat, 0, 0.72, 0.68, false);
 	// Front wing
-	addPart(new THREE.BoxGeometry(1.9, 0.07, 0.46), carbonMat, 0, 0.22, -2.05);
+	addPart(new THREE.BoxGeometry(1.9, 0.07, 0.46), carbonMat, 0, 0.22, -2.05, false);
 	// Rear wing & endplates
-	addPart(new THREE.BoxGeometry(1.76, 0.08, 0.42), primaryMat, 0, 0.96, 1.92);
-	addPart(new THREE.BoxGeometry(0.06, 0.32, 0.48), carbonMat, -0.88, 0.85, 1.92);
-	addPart(new THREE.BoxGeometry(0.06, 0.32, 0.48), carbonMat, 0.88, 0.85, 1.92);
-	addPart(new THREE.BoxGeometry(0.08, 0.42, 0.22), carbonMat, -0.34, 0.72, 1.88);
-	addPart(new THREE.BoxGeometry(0.08, 0.42, 0.22), carbonMat, 0.34, 0.72, 1.88);
+	addPart(new THREE.BoxGeometry(1.76, 0.08, 0.42), primaryMat, 0, 0.96, 1.92, true);
+	addPart(new THREE.BoxGeometry(0.06, 0.32, 0.48), carbonMat, -0.88, 0.85, 1.92, false);
+	addPart(new THREE.BoxGeometry(0.06, 0.32, 0.48), carbonMat, 0.88, 0.85, 1.92, false);
+	addPart(new THREE.BoxGeometry(0.08, 0.42, 0.22), carbonMat, -0.34, 0.72, 1.88, false);
+	addPart(new THREE.BoxGeometry(0.08, 0.42, 0.22), carbonMat, 0.34, 0.72, 1.88, false);
 	// Active rear brake light bar + rain light
 	addPart(new THREE.BoxGeometry(0.54, 0.09, 0.08), brakeLightMat, -0.45, 0.45, 2.08, false);
 	addPart(new THREE.BoxGeometry(0.54, 0.09, 0.08), brakeLightMat, 0.45, 0.45, 2.08, false);

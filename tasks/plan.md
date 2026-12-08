@@ -62,7 +62,7 @@ Detailed acceptance criteria, verification commands, dependencies, and file list
 - Task R4: Clean Initial Landing Screen (`/`), Centralized Neutral Color Palette (`layout.css`), and Visual Restraint Audit across Hub & Kerb Racing UI
 - **Checkpoint 4.5**: Multi-game routing, clean landing screen, neutral color system, clean WebGL disposal on exit to hub, and all tests passing.
 
-### Phase 5: AI Opponents, F1 Launch Grid & Race Standings _(Kerb Racing)_
+### Phase 5: AI Opponents, F1 Launch Grid & Race Standings _(Complete — Kerb Racing)_
 
 - Task 15: AI Racing Line Curvature Profiler & Driver Controller
 - Task 16: Car-to-Car Soft Collisions, Slipstream & Race Standings

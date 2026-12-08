@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { OpponentDotSnapshot } from '#lib/games/kerb-racing/game/session.js';
 	import { ClosedSpline } from '#lib/games/kerb-racing/track/spline.js';
 	import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
 	import { themeState } from '#lib/platform/theme.svelte.js';
@@ -7,9 +8,10 @@
 		track: TrackDefinition;
 		playerX: number;
 		playerZ: number;
+		opponents?: readonly OpponentDotSnapshot[];
 	}
 
-	let { track, playerX, playerZ }: Props = $props();
+	let { track, playerX, playerZ, opponents = [] }: Props = $props();
 
 	const VIEW_SIZE = 128;
 	const PADDING = 14;
@@ -55,6 +57,14 @@
 		y: playerZ * mapGeometry.scale + mapGeometry.offsetY
 	});
 
+	const aiDots = $derived(
+		opponents.map((opp) => ({
+			x: opp.x * mapGeometry.scale + mapGeometry.offsetX,
+			y: opp.z * mapGeometry.scale + mapGeometry.offsetY,
+			hex: opp.liveryHex
+		}))
+	);
+
 	const isNight = $derived(themeState.mode === 'night');
 </script>
 
@@ -83,6 +93,16 @@
 			stroke-linejoin="round"
 		/>
 		<circle cx={mapGeometry.startX} cy={mapGeometry.startY} r="3.5" fill="#b8862d" />
+		{#each aiDots as dot, idx (idx)}
+			<circle
+				cx={dot.x}
+				cy={dot.y}
+				r="3.4"
+				fill={dot.hex}
+				stroke={isNight ? '#141413' : '#ffffff'}
+				stroke-width="1"
+			/>
+		{/each}
 		<circle
 			cx={playerDot.x}
 			cy={playerDot.y}

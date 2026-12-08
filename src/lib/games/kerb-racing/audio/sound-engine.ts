@@ -207,6 +207,14 @@ export function createSoundEngine(): SoundEngineHandle {
 	};
 
 	const playCue = (cue: SoundCue): void => {
+		if (cue === 'countdown_tick') {
+			playToneBurst(440, 440, 0.11, 0.18);
+			return;
+		}
+		if (cue === 'lights_out') {
+			playToneBurst(880, 880, 0.24, 0.22);
+			return;
+		}
 		if (cue === 'sector') {
 			playToneBurst(784, 784, 0.11, 0.16);
 			return;

@@ -34,4 +34,3 @@ export function applyThemeToDocument(mode: ThemeMode): void {
 		meta.setAttribute('content', mode === 'night' ? '#121211' : '#f5f5f2');
 	}
 }
-

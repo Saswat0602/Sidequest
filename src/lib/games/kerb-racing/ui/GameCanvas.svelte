@@ -10,26 +10,30 @@
 		HudState,
 		SessionResultSummary
 	} from '#lib/games/kerb-racing/game/hud-state.svelte.js';
-	import { FixedStepAccumulator } from '#lib/platform/loop.js';
-	import { FreeDriveSession, type TelemetrySnapshot } from '#lib/games/kerb-racing/game/session.js';
-	import { createInputController } from '#lib/platform/input/controller.js';
-	import { createEmptyInputFrame } from '#lib/platform/input/types.js';
+	import { RaceSession, type TelemetrySnapshot } from '#lib/games/kerb-racing/game/session.js';
 	import {
 		DEFAULT_VEHICLE_TUNING,
 		type VehicleTuning
 	} from '#lib/games/kerb-racing/physics/catalog.js';
-	import type { TrackAtmosphereMode } from '#lib/games/kerb-racing/progression/types.js';
+	import type {
+		SessionMode,
+		TrackAtmosphereMode
+	} from '#lib/games/kerb-racing/progression/types.js';
 	import { ChaseCameraRig } from '#lib/games/kerb-racing/renderer/camera.js';
 	import { type CarMeshHandle, createCarMesh } from '#lib/games/kerb-racing/renderer/car-mesh.js';
 	import { createViewport, type ViewportHandle } from '#lib/games/kerb-racing/renderer/viewport.js';
 	import { CLUB_CIRCUIT } from '#lib/games/kerb-racing/track/circuits/club-circuit.js';
 	import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
+	import { createInputController } from '#lib/platform/input/controller.js';
+	import { createEmptyInputFrame } from '#lib/platform/input/types.js';
+	import { FixedStepAccumulator } from '#lib/platform/loop.js';
 
 	interface Props {
 		track?: TrackDefinition;
 		liveryHex?: string;
 		tuning?: VehicleTuning;
 		atmosphere?: TrackAtmosphereMode;
+		mode?: SessionMode;
 		phase?: AppPhase;
 		muted?: boolean;
 		hud: HudState;
@@ -45,6 +49,7 @@
 		liveryHex = '#b92b27',
 		tuning = DEFAULT_VEHICLE_TUNING,
 		atmosphere = 'auto',
+		mode = 'race',
 		phase = 'racing',
 		muted = false,
 		hud,
@@ -59,16 +64,19 @@
 	let initError = $state<string | null>(null);
 
 	let viewportRef: ViewportHandle | null = null;
-	let sessionRef: FreeDriveSession | null = null;
+	let sessionRef: RaceSession | null = null;
 	let carMeshRef: CarMeshHandle | null = null;
+	let aiMeshRefs: CarMeshHandle[] = [];
 	let soundRef: SoundEngineHandle | null = null;
 	let activeTrackId = '';
+	let activeMode: SessionMode | '' = '';
 	let activeLiveryHex = '';
 
 	const cameraRig = new ChaseCameraRig();
 	const accumulator = new FixedStepAccumulator();
 
 	const telemetryScratch: TelemetrySnapshot = {
+		mode: 'race',
 		speedKmh: 0,
 		speedMps: 0,
 		gear: 1,
@@ -78,6 +86,7 @@
 		surface: 'asphalt',
 		onKerb: false,
 		hitBarrier: false,
+		slipstreaming: false,
 		lap: 1,
 		targetLaps: 3,
 		currentLapTime: 0,
@@ -88,6 +97,15 @@
 		trackS: 0,
 		playerX: 0,
 		playerZ: 0,
+		position: 1,
+		gridCount: 1,
+		gapToLeaderSeconds: 0,
+		countdownActive: false,
+		lightsLit: 0,
+		lightsOutActive: false,
+		launchRpmNormalized: 0.15,
+		opponentDots: [],
+		opponentCount: 0,
 		paused: false,
 		completedLapsCount: 0
 	};
@@ -103,6 +121,20 @@
 		paused: true
 	};
 
+	function disposeAiMeshes(viewport: ViewportHandle): void {
+		for (let i = 0; i < aiMeshRefs.length; i += 1) {
+			viewport.scene.remove(aiMeshRefs[i].group);
+			aiMeshRefs[i].dispose();
+		}
+		aiMeshRefs = [];
+	}
+
+	function syncAiMeshes(viewport: ViewportHandle, session: RaceSession): void {
+		for (let i = 0; i < aiMeshRefs.length && i < session.aiSlots.length; i += 1) {
+			aiMeshRefs[i].updateFromState(session.aiSlots[i].vehicle);
+		}
+	}
+
 	function syncHudNow(dt = 0): void {
 		if (!sessionRef) return;
 		hud.syncFromTelemetry(sessionRef.readTelemetry(telemetryScratch), dt);
@@ -110,15 +142,22 @@
 		hud.muted = muted;
 	}
 
-	function buildSummary(session: FreeDriveSession): SessionResultSummary {
+	function buildSummary(session: RaceSession): SessionResultSummary {
 		const lapTimes = [...session.lapTimes];
 		const bestLapSeconds = lapTimes.length > 0 ? Math.min(...lapTimes) : null;
-		const totalTimeSeconds = lapTimes.reduce((sum, t) => sum + t, 0);
+		const totalLapSum = lapTimes.reduce((sum, t) => sum + t, 0);
+		const totalTimeSeconds = session.raceElapsedTime > 0 ? session.raceElapsedTime : totalLapSum;
+		const standings = session.buildStandingSummary();
+		const playerRow = standings.find((r) => r.isPlayer);
 		return {
 			trackId: session.definition.id,
+			mode: session.mode,
 			lapTimes,
 			bestLapSeconds,
-			totalTimeSeconds
+			totalTimeSeconds,
+			playerPosition: playerRow?.position ?? 1,
+			gridCount: session.vehicles.length,
+			standings
 		};
 	}
 
@@ -151,6 +190,7 @@
 				sessionRef.restart(false);
 				accumulator.reset();
 				carMeshRef.updateFromState(sessionRef.vehicle);
+				syncAiMeshes(viewportRef, sessionRef);
 				cameraRig.snapToVehicle(viewportRef.camera, sessionRef.vehicle);
 				hud.clearBanner();
 				syncHudNow(0);
@@ -208,6 +248,15 @@
 					accumulator.advance(deltaSeconds, (dt) => {
 						const events = session.step(dt, stepInput);
 						if (events.hitBarrierEdge) hitBarrierEdge = true;
+						if (events.countdownTick) {
+							soundRef?.playCue('countdown_tick');
+							syncHudNow(0);
+						}
+						if (events.lightsOut) {
+							soundRef?.playCue('lights_out');
+							hud.applyStepEvents(events);
+							syncHudNow(0);
+						}
 
 						if (events.completedLapTime !== null) {
 							hud.applyStepEvents(events);
@@ -227,13 +276,13 @@
 					});
 
 					carMesh.updateFromState(session.vehicle);
+					syncAiMeshes(viewportRef, session);
 					cameraRig.update(viewportRef.camera, session.vehicle, deltaSeconds);
 
 					audioScratch.speedMps = session.vehicle.speed;
-					audioScratch.rpmNormalized = Math.max(
-						0,
-						Math.min(1, (session.vehicle.rpm - 2200) / (8800 - 2200))
-					);
+					audioScratch.rpmNormalized = session.countdownActive
+						? session.launchRpmNormalized
+						: Math.max(0, Math.min(1, (session.vehicle.rpm - 2200) / (8800 - 2200)));
 					audioScratch.gear = session.vehicle.gear;
 					audioScratch.throttle = session.vehicle.throttleApplied;
 					audioScratch.slipAngle = session.vehicle.slipAngle;
@@ -274,30 +323,52 @@
 				viewportRef.scene.remove(carMeshRef.group);
 				carMeshRef.dispose();
 			}
+			if (viewportRef) {
+				disposeAiMeshes(viewportRef);
+			}
 			carMeshRef = null;
 			sessionRef = null;
 			activeTrackId = '';
+			activeMode = '';
 			activeLiveryHex = '';
 			viewportRef?.dispose();
 			viewportRef = null;
 		};
 	});
 
-	// Reactively swap track, car livery, and tuning without recreating WebGL context
+	// Reactively swap track, mode, car livery, and tuning without recreating WebGL context
 	$effect(() => {
 		const viewport = viewportRef;
 		if (!viewport) return;
 
-		if (activeTrackId !== track.id) {
+		if (activeTrackId !== track.id || activeMode !== mode) {
+			const trackChanged = activeTrackId !== track.id;
 			activeTrackId = track.id;
-			sessionRef = new FreeDriveSession(track, tuning);
-			viewport.mountTrack(sessionRef.trackIndex, track, atmosphere);
+			activeMode = mode;
+
+			disposeAiMeshes(viewport);
+			sessionRef = new RaceSession(track, tuning, mode, liveryHex);
+			if (trackChanged) {
+				viewport.mountTrack(sessionRef.trackIndex, track, atmosphere);
+			} else {
+				viewport.setAtmosphere(track, atmosphere);
+			}
+
+			for (let i = 0; i < sessionRef.aiSlots.length; i += 1) {
+				const slot = sessionRef.aiSlots[i];
+				const aiMesh = createCarMesh(slot.entry.liveryHex);
+				aiMesh.updateFromState(slot.vehicle);
+				viewport.scene.add(aiMesh.group);
+				aiMeshRefs.push(aiMesh);
+			}
+
 			accumulator.reset();
 			hud.clearBanner();
 			cameraRig.snapToVehicle(viewport.camera, sessionRef.vehicle);
 			syncHudNow(0);
 		} else {
 			sessionRef?.setTuning(tuning);
+			sessionRef?.setPlayerLivery(liveryHex);
 			viewport.setAtmosphere(track, atmosphere);
 		}
 

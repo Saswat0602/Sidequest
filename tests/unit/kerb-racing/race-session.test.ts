@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { RaceSession } from '#lib/games/kerb-racing/game/session.js';
+import { DEFAULT_VEHICLE_TUNING } from '#lib/games/kerb-racing/physics/catalog.js';
+import { TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
+import { CLUB_CIRCUIT } from '#lib/games/kerb-racing/track/circuits/club-circuit.js';
+import { createEmptyInputFrame } from '#lib/platform/input/types.js';
+
+describe('Task 17 — RaceSession Grid Start & F1 Launch Control', () => {
+	it('spawns 4/6/8 cars per circuit level in race mode and 1 car in time trial', () => {
+		for (const track of TRACK_CATALOG) {
+			const race = new RaceSession(track, DEFAULT_VEHICLE_TUNING, 'race');
+			expect(race.vehicles.length).toBe(track.gridSize);
+			expect(race.aiSlots.length).toBe(track.gridSize - 1);
+			expect(race.countdownActive).toBe(true);
+			expect(race.standings[race.standings.length - 1].isPlayer).toBe(true);
+		}
+
+		const tt = new RaceSession(CLUB_CIRCUIT, DEFAULT_VEHICLE_TUNING, 'time-trial');
+		expect(tt.vehicles.length).toBe(1);
+		expect(tt.aiSlots.length).toBe(0);
+		expect(tt.countdownActive).toBe(false);
+	});
+
+	it('holds grid during 5-light countdown and rewards sweet-spot launch RPM', () => {
+		const dt = 1 / 60;
+		const session = new RaceSession(CLUB_CIRCUIT, DEFAULT_VEHICLE_TUNING, 'race');
+		const input = createEmptyInputFrame();
+
+		let ticks = 0;
+		let lightsOutSeen = false;
+		let launchRating: string | null = null;
+
+		for (let i = 0; i < 200; i += 1) {
+			// Feather throttle inside the 0.60..0.82 RPM sweet spot before Lights Out
+			input.throttle = session.launchRpmNormalized < 0.72 ? 1 : 0;
+			const events = session.step(dt, input);
+			if (events.countdownTick) ticks += 1;
+			if (session.countdownActive) {
+				expect(session.vehicle.speed).toBe(0);
+			}
+			if (events.lightsOut) {
+				lightsOutSeen = true;
+				launchRating = events.launchRating;
+				break;
+			}
+		}
+
+		expect(ticks).toBe(5);
+		expect(lightsOutSeen).toBe(true);
+		expect(launchRating).toBe('perfect');
+		expect(session.vehicle.speed).toBeCloseTo(20, 4);
+		expect(session.countdownActive).toBe(false);
+	});
+});

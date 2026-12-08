@@ -39,7 +39,7 @@
 	class="absolute inset-0 z-20 flex items-center justify-center bg-[var(--ka-hud-scrim)] p-4 backdrop-blur-md"
 >
 	<div
-		class="w-full max-w-md rounded-xl border border-[var(--ka-hud-border)] bg-[var(--ka-hud-card)] p-6 text-[var(--ka-hud-ink)] shadow-2xl"
+		class="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-xl border border-[var(--ka-hud-border)] bg-[var(--ka-hud-card)] p-6 text-[var(--ka-hud-ink)] shadow-2xl"
 	>
 		<div class="flex items-center justify-between gap-2">
 			<span
@@ -48,11 +48,21 @@
 			>
 				Level {track.levelNumber} Complete
 			</span>
-			<span
-				class="rounded border border-[var(--ka-hud-border)] bg-[var(--ka-hud-elevated)] px-2 py-0.5 text-xs font-semibold text-[var(--ka-hud-ink)] uppercase"
-			>
-				{medalEarned === 'none' ? 'Finished' : `${medalEarned} Medal`}
-			</span>
+			<div class="flex items-center gap-1.5">
+				{#if summary.mode === 'race'}
+					<span
+						data-testid="results-position"
+						class="rounded bg-[#b92b27] px-2 py-0.5 font-mono text-xs font-bold text-white uppercase"
+					>
+						P{summary.playerPosition} / {summary.gridCount}
+					</span>
+				{/if}
+				<span
+					class="rounded border border-[var(--ka-hud-border)] bg-[var(--ka-hud-elevated)] px-2 py-0.5 text-xs font-semibold text-[var(--ka-hud-ink)] uppercase"
+				>
+					{medalEarned === 'none' ? 'Finished' : `${medalEarned} Medal`}
+				</span>
+			</div>
 		</div>
 
 		<h2 id="results-title" class="mt-1 text-2xl font-bold text-[var(--ka-hud-ink)] uppercase">
@@ -92,7 +102,44 @@
 			</div>
 		</div>
 
-		{#if summary.lapTimes.length > 0}
+		{#if summary.mode === 'race' && summary.standings.length > 1}
+			<div class="mt-3">
+				<div
+					class="mb-1.5 text-[11px] font-semibold tracking-wider text-[var(--ka-hud-secondary)] uppercase"
+				>
+					Grid Classification
+				</div>
+				<ul
+					class="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-elevated)] p-2 text-xs"
+				>
+					{#each summary.standings as row (row.id)}
+						<li
+							class={`flex items-center justify-between rounded px-2 py-1 font-mono tabular-nums ${
+								row.isPlayer
+									? 'bg-[#b92b27]/12 font-bold text-[var(--ka-hud-ink)]'
+									: 'text-[var(--ka-hud-secondary)]'
+							}`}
+						>
+							<span class="flex items-center gap-2 font-sans">
+								<span class="w-5 font-mono text-[var(--ka-hud-ink)]">P{row.position}</span>
+								<span
+									class="inline-block h-2.5 w-2.5 rounded-full border border-[var(--ka-hud-border)]"
+									style={`background-color: ${row.liveryHex}`}
+								></span>
+								<span>{row.name}</span>
+							</span>
+							<span>
+								{row.position === 1
+									? row.finished && row.finishTime !== null
+										? formatLapTime(row.finishTime)
+										: 'LEADER'
+									: `+${row.gapToLeaderSeconds.toFixed(1)}s`}
+							</span>
+						</li>
+					{/each}
+				</ul>
+			</div>
+		{:else if summary.lapTimes.length > 0}
 			<ul
 				class="mt-3 max-h-32 space-y-1 overflow-y-auto rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-elevated)] p-2.5 text-xs"
 			>

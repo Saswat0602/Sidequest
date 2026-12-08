@@ -6,7 +6,7 @@
 		HandlingPreset,
 		LiveryOption
 	} from '#lib/games/kerb-racing/physics/catalog.js';
-	import type { TrackRecord } from '#lib/games/kerb-racing/progression/types.js';
+	import type { SessionMode, TrackRecord } from '#lib/games/kerb-racing/progression/types.js';
 	import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
 	import { themeState, toggleThemeMode } from '#lib/platform/theme.svelte.js';
 
@@ -15,6 +15,7 @@
 		car: CarSpec;
 		livery: LiveryOption;
 		handling: HandlingPreset;
+		mode: SessionMode;
 		record: TrackRecord;
 		muted: boolean;
 		onDriveNow: () => void;
@@ -27,6 +28,7 @@
 		car,
 		livery,
 		handling,
+		mode,
 		record,
 		muted,
 		onDriveNow,
@@ -78,7 +80,7 @@
 			Kerb Racing
 		</h1>
 		<p class="mt-1 text-xs leading-relaxed text-[var(--ka-hud-secondary)]">
-			Attack braking zones, clip apex kerbs, and beat par lap times across 4 circuits.
+			Attack braking zones, overtake rival grids, and beat par lap times across 4 circuits.
 		</p>
 
 		<div class="mt-5 rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-card)] p-4">
@@ -116,7 +118,9 @@
 				onclick={onDriveNow}
 				class="w-full rounded-lg bg-[#b92b27] px-5 py-3 text-sm font-semibold tracking-wider text-white uppercase transition-colors hover:bg-[#9f221f] focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
 			>
-				Drive Now ({track.targetLaps} Laps)
+				{mode === 'race'
+					? `Start ${track.gridSize}-Car Race (${track.targetLaps} Laps)`
+					: `Time Trial (${track.targetLaps} Laps)`}
 			</button>
 
 			<button
@@ -125,7 +129,7 @@
 				onclick={onOpenSelect}
 				class="w-full rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-card)] px-5 py-2.5 text-sm font-semibold text-[var(--ka-hud-ink)] transition-colors hover:bg-[var(--ka-hud-elevated)] focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
 			>
-				Circuits &amp; Garage
+				Circuits, Mode &amp; Garage
 			</button>
 
 			<a
