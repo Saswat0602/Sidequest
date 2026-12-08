@@ -1,0 +1,1675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DEVIL'S DOOR</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Crisp Geometric Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@700;800;900&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #121010;
+      color: #F5F2EB;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    /* Strict flat outer frame — zero blurry shadows, zero gradients */
+    .game-frame {
+      position: relative;
+      border: 4px solid #262120;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #1A100B;
+    }
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+    }
+    .flat-btn {
+      background: #1F1B1A;
+      border: 2px solid #352E2C;
+      color: #F5F2EB;
+      border-radius: 8px;
+      transition: background-color 0.1s ease, transform 0.08s ease;
+    }
+    .flat-btn:hover { background: #2D2726; }
+    .flat-btn:active { transform: scale(0.95); }
+    .touch-btn:active { transform: scale(0.93); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center px-2 sm:px-5 py-3">
+
+  <!-- Minimalist Top HUD Bar -->
+  <header class="w-full max-w-[960px] flex flex-wrap items-center justify-between gap-2 mb-2.5">
+    <div class="flex items-center gap-2">
+      <button id="btnDoors" class="flat-btn px-3 py-1.5 text-xs font-mono font-extrabold tracking-wider">
+        DOORS
+      </button>
+      <div id="hudStage" class="px-3 py-1.5 rounded-lg bg-[#1F1B1A] border-2 border-[#352E2C] font-mono text-xs font-extrabold tracking-wider text-[#F2B863]">
+        HUB
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <!-- Death Counter -->
+      <div class="px-3 py-1.5 rounded-lg bg-[#1F1B1A] border-2 border-[#352E2C] flex items-center gap-1.5 font-mono text-xs font-extrabold" title="Total Deaths">
+        <svg class="w-3.5 h-3.5 text-[#E8998D]" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2C7.03 2 3 5.8 3 10.5c0 2.84 1.48 5.34 3.75 6.86V20a2 2 0 002 2h6.5a2 2 0 002-2v-2.64C19.52 15.84 21 13.34 21 10.5 21 5.8 16.97 2 12 2zm-3 9.5a1.75 1.75 0 110-3.5 1.75 1.75 0 010 3.5zm6 0a1.75 1.75 0 110-3.5 1.75 1.75 0 010 3.5zm-4.5 6.5h3v2h-3v-2z"/>
+        </svg>
+        <span id="hudDeaths">0</span>
+      </div>
+      <button id="btnRetry" class="flat-btn px-2.5 py-1.5 text-xs font-mono font-extrabold" title="Restart Stage [R]">
+        ↻
+      </button>
+      <button id="btnSfx" class="flat-btn px-2.5 py-1.5 text-xs font-mono font-extrabold" title="Mute / Unmute Sound">
+        SFX
+      </button>
+      <button id="btnTouchToggle" class="flat-btn px-2.5 py-1.5 text-xs font-mono font-extrabold" title="Toggle Touch Controls">
+        PAD
+      </button>
+    </div>
+  </header>
+
+  <!-- Main 960x540 Logical Playfield -->
+  <main class="w-full max-w-[960px] flex flex-col items-center">
+    <div class="game-frame w-full">
+      <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+      <!-- Clean [DOORS] Stage Grid Overlay -->
+      <div id="doorsModal" class="hidden absolute inset-0 z-30 bg-[#121010]/95 flex items-center justify-center p-4">
+        <div class="w-full max-w-2xl max-h-full overflow-y-auto bg-[#1B1716] border-2 border-[#352E2C] rounded-xl p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b-2 border-[#2D2726]">
+            <div>
+              <h2 class="font-mono font-extrabold text-base tracking-wider text-[#F2B863]">DEVIL'S DOOR // SELECT STAGE</h2>
+              <p id="modalBest" class="text-[11px] font-mono text-[#9E9590] mt-0.5">4 Doors • 20 Stages</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btnGoHub" class="flat-btn px-3 py-1.5 text-xs font-mono font-extrabold text-[#F2B863]">
+                HUB ROOM
+              </button>
+              <button id="btnCloseDoors" class="flat-btn px-3 py-1.5 text-xs font-mono font-extrabold">
+                ✕
+              </button>
+            </div>
+          </div>
+          <div id="doorsGrid" class="flex flex-col gap-3"></div>
+        </div>
+      </div>
+
+      <!-- Clean Victory Screen Overlay -->
+      <div id="victoryModal" class="hidden absolute inset-0 z-30 bg-[#121010]/95 flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-[#1B1716] border-2 border-[#F0A875] rounded-xl p-6 text-center">
+          <div class="text-xs font-mono font-extrabold tracking-widest text-[#F0A875] mb-1">DOOR 4-5 CLEARED</div>
+          <h2 class="text-3xl font-black tracking-tight text-[#FAF6EE]">YOU BEAT THE DEVIL</h2>
+          <div class="grid grid-cols-2 gap-3 my-5 font-mono">
+            <div class="p-3 rounded-lg bg-[#121010] border-2 border-[#2D2726]">
+              <div class="text-[10px] text-[#9E9590]">TOTAL DEATHS</div>
+              <div id="vicDeaths" class="text-2xl font-extrabold text-[#E8998D] mt-0.5">0</div>
+            </div>
+            <div class="p-3 rounded-lg bg-[#121010] border-2 border-[#2D2726]">
+              <div class="text-[10px] text-[#9E9590]">TOTAL TIME</div>
+              <div id="vicTime" class="text-2xl font-extrabold text-[#A8D5BA] mt-0.5">00:00</div>
+            </div>
+          </div>
+          <div id="vicBestRecord" class="text-xs font-mono text-[#F2B863] mb-5"></div>
+          <div class="flex gap-2">
+            <button id="btnPlayAgain" class="flex-1 py-2.5 rounded-lg bg-[#F0A875] text-[#120E10] font-mono font-extrabold text-sm hover:opacity-90">
+              PLAY AGAIN
+            </button>
+            <button id="btnVicHub" class="flat-btn px-4 py-2.5 text-xs font-mono font-extrabold">
+              HUB
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Compact Keyboard Legend -->
+    <div class="w-full flex flex-wrap items-center justify-between gap-2 mt-2 text-[11px] font-mono text-[#8A817C] px-1">
+      <span>A/D or ◀/▶ MOVE • W/SPACE/▲ JUMP • R RETRY</span>
+      <span id="hudHintRight">CLICK ANY DOOR OR WALK TO ENTER</span>
+    </div>
+
+    <!-- Clean Flat Responsive Touch Controls -->
+    <div id="touchBar" class="hidden w-full flex items-center justify-between gap-3 mt-3 px-1">
+      <div class="flex items-center gap-2.5">
+        <button id="tLeft" class="touch-btn w-16 h-14 rounded-xl bg-[#1F1B1A] border-2 border-[#352E2C] text-xl font-black text-[#F5F2EB] flex items-center justify-center">◀</button>
+        <button id="tRight" class="touch-btn w-16 h-14 rounded-xl bg-[#1F1B1A] border-2 border-[#352E2C] text-xl font-black text-[#F5F2EB] flex items-center justify-center">▶</button>
+      </div>
+      <button id="tJump" class="touch-btn w-28 h-14 rounded-xl bg-[#F2B863] border-2 border-[#5C2E14] text-[#1A100B] font-mono font-extrabold text-sm tracking-wider flex items-center justify-center">
+        JUMP
+      </button>
+    </div>
+  </main>
+
+  <script>
+  (() => {
+    // =========================================================================
+    // 1. STRICT CONSTANTS & 4 FLAT TWO-TONE WORLD PALETTES
+    // =========================================================================
+    const W = 960;
+    const H = 540;
+    const STEP = 1 / 60;
+
+    // Physics constants (exact specification)
+    const MOVE_SPEED = 255;       // Instant snappy horizontal speed (zero slipperiness)
+    const JUMP_VY = -515;         // Max jump height ~87px, flat horizontal reach ~172-194px
+    const GRAVITY = 1520;         // Standard gravity
+    const APEX_VY = 65;           // Halved gravity window at apex
+    const JUMP_CUT = 0.45;        // Variable jump release multiplier
+    const COYOTE_TIME = 0.095;    // 95ms coyote time
+    const JUMP_BUFFER = 0.085;    // 85ms jump buffer
+    const CORNER_NUDGE = 8;       // 8px ceiling corner correction
+    const HAZARD_INSET = 4;       // Forgiving 4px inset hazard hitboxes
+    const PW = 22, PH = 30;       // Character silhouette dimensions
+
+    const WORLDS = [
+      { id: 1, name: 'THE PIT',     bg: '#F2B863', solid: '#5C2E14', ink: '#1A100B' },
+      { id: 2, name: 'SPIKE CITY',  bg: '#E8998D', solid: '#59253A', ink: '#1E0D15' },
+      { id: 3, name: 'TRICKERY',    bg: '#A8D5BA', solid: '#1E4337', ink: '#0D211A' },
+      { id: 4, name: 'FINAL DEVIL', bg: '#F0A875', solid: '#2B2226', ink: '#120E10' }
+    ];
+
+    // =========================================================================
+    // 2. SAFE LOCALSTORAGE WRAPPER
+    // =========================================================================
+    const Storage = {
+      get(key, fallback) {
+        try {
+          const v = localStorage.getItem(key);
+          return v === null ? fallback : JSON.parse(v);
+        } catch {
+          return fallback;
+        }
+      },
+      set(key, val) {
+        try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+      }
+    };
+
+    let completed = Storage.get('dd_completed', {}); // { "1-1": true, ... }
+    let bestDeaths = Storage.get('dd_best_deaths', null);
+    let muted = false;
+
+    // =========================================================================
+    // 3. PROCEDURAL WEB AUDIO SFX (ZERO EXTERNAL ASSETS)
+    // =========================================================================
+    const SFX = (() => {
+      let ctx = null;
+      function getCtx() {
+        if (muted) return null;
+        if (!ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) ctx = new AC();
+        }
+        if (ctx && ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      }
+
+      function tone(freq, type, dur, vol, slide = null, delay = 0) {
+        const c = getCtx(); if (!c) return;
+        const t = c.currentTime + delay;
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(25, slide), t + dur);
+        g.gain.setValueAtTime(vol, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(g); g.connect(c.destination);
+        osc.start(t); osc.stop(t + dur);
+      }
+
+      function crunch(dur = 0.14, vol = 0.14) {
+        const c = getCtx(); if (!c) return;
+        const len = Math.floor(c.sampleRate * dur);
+        const buf = c.createBuffer(1, len, c.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+        const src = c.createBufferSource();
+        src.buffer = buf;
+        const f = c.createBiquadFilter();
+        f.type = 'lowpass';
+        f.frequency.value = 1100;
+        const g = c.createGain();
+        g.gain.setValueAtTime(vol, c.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+        src.connect(f); f.connect(g); g.connect(c.destination);
+        src.start();
+      }
+
+      return {
+        jump()   { tone(260, 'square', 0.075, 0.06, 520); },
+        bounce() { tone(300, 'triangle', 0.14, 0.09, 780); },
+        trap()   { tone(620, 'square', 0.055, 0.065, 220); },
+        flip()   { tone(340, 'triangle', 0.10, 0.08, 660); },
+        death()  { crunch(0.14, 0.13); tone(180, 'square', 0.13, 0.09, 55); },
+        clear()  {
+          tone(523.25, 'square', 0.09, 0.06, null, 0);
+          tone(659.25, 'square', 0.09, 0.06, null, 0.065);
+          tone(783.99, 'square', 0.14, 0.07, null, 0.13);
+        },
+        fanfare() {
+          const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+          notes.forEach((n, i) => tone(n, 'square', i === 4 ? 0.30 : 0.10, 0.07, null, i * 0.08));
+        }
+      };
+    })();
+
+    // =========================================================================
+    // 4. ALL 20 HANDCRAFTED STAGES (4 DOORS x 5 STAGES) — 100% VERIFIED MATH
+    //    Standard room walls: Left 0..40, Right 920..960, Top 0..40, Floor y=420
+    // =========================================================================
+    const WALLS_STD = () => [
+      { x: 0, y: 0, w: 40, h: 540, kind: 'solid' },
+      { x: 920, y: 0, w: 40, h: 540, kind: 'solid' },
+      { x: 0, y: 0, w: 960, h: 40, kind: 'solid' }
+    ];
+
+    function buildStageData(worldIdx, stageIdx) {
+      const code = `${worldIdx + 1}-${stageIdx + 1}`;
+      const base = {
+        code,
+        worldIdx,
+        stageIdx,
+        spawn: { x: 95, y: 420 - PH / 2 },
+        door: { x: 840, y: 420 - 62, w: 38, h: 62 },
+        blocks: WALLS_STD(),
+        pits: [],       // Dynamic floor slabs with opening/sliding/expanding pits
+        spikes: [],
+        saws: [],
+        springs: [],
+        gravPads: [],
+        fakeDoors: [],
+        reverseX: null,
+        closingWall: null
+      };
+
+      // -----------------------------------------------------------------------
+      // DOOR 1: THE PIT
+      // -----------------------------------------------------------------------
+      if (code === '1-1') {
+        // Classic single 110px pit opens smoothly as player crosses x=350
+        base.pits.push({
+          y: 420, h: 120, minX: 40, maxX: 920,
+          gaps: [{ x: 380, w: 0, targetW: 110, trigX: 350, openRate: 920, triggered: false }]
+        });
+      }
+      else if (code === '1-2') {
+        // Double bait: pit 1 opens at x=250 (105px), pit 2 opens at x=540 (115px)
+        base.pits.push({
+          y: 420, h: 120, minX: 40, maxX: 920,
+          gaps: [
+            { x: 285, w: 0, targetW: 105, trigX: 250, openRate: 900, triggered: false },
+            { x: 580, w: 0, targetW: 115, trigX: 540, openRate: 900, triggered: false }
+          ]
+        });
+      }
+      else if (code === '1-3') {
+        // Sliding Pit: 105px gap opens at x=360 and smoothly slides right toward landing zone
+        base.pits.push({
+          y: 420, h: 120, minX: 40, maxX: 920,
+          gaps: [{
+            x: 395, w: 0, targetW: 105, trigX: 360, openRate: 950,
+            slideToX: 575, slideSpeed: 145, triggered: false
+          }]
+        });
+      }
+      else if (code === '1-4') {
+        // Expanding Gap: innocent 48px gap widens suddenly to 128px, plus small 95px floor drop before door
+        base.pits.push({
+          y: 420, h: 120, minX: 40, maxX: 920,
+          gaps: [
+            { x: 375, w: 48, targetW: 128, trigX: 350, openRate: 760, triggered: false },
+            { x: 675, w: 0,  targetW: 95,  trigX: 640, openRate: 900, triggered: false }
+          ]
+        });
+      }
+      else if (code === '1-5') {
+        // Crumble Pillars: 4 crisp pillars drop 0.28s after stepped on, final door ledge nudges 55px right
+        base.spawn = { x: 85, y: 420 - PH / 2 };
+        base.blocks.push(
+          { x: 40,  y: 420, w: 100, h: 120, kind: 'solid' },
+          { x: 215, y: 420, w: 60,  h: 120, kind: 'crumble', delay: 0.28 },
+          { x: 350, y: 420, w: 60,  h: 120, kind: 'crumble', delay: 0.28 },
+          { x: 485, y: 420, w: 60,  h: 120, kind: 'crumble', delay: 0.28 },
+          { x: 620, y: 420, w: 60,  h: 120, kind: 'crumble', delay: 0.28 },
+          { x: 745, y: 420, w: 120, h: 120, kind: 'nudgeRight', trigX: 635, targetX: 800, speed: 340 }
+        );
+        base.door = { x: 790, y: 420 - 62, w: 38, h: 62, nudgeWithBlock: true, trigX: 635, targetX: 845, speed: 340 };
+      }
+
+      // -----------------------------------------------------------------------
+      // DOOR 2: SPIKE CITY
+      // -----------------------------------------------------------------------
+      else if (code === '2-1') {
+        // Two hidden floor spike clusters pop up sharply at x=310 and x=570
+        base.blocks.push({ x: 40, y: 420, w: 880, h: 120, kind: 'solid' });
+        base.spikes.push(
+          { x: 345, y: 420, w: 48, h: 22, dir: 'up', hidden: true, trigX: 310 },
+          { x: 605, y: 420, w: 48, h: 22, dir: 'up', hidden: true, trigX: 570 }
+        );
+      }
+      else if (code === '2-2') {
+        // Sliding Spike: 42px spike cluster slides smoothly left once x > 250
+        base.blocks.push({ x: 40, y: 420, w: 880, h: 120, kind: 'solid' });
+        base.spikes.push({
+          x: 690, y: 420, w: 42, h: 22, dir: 'up', hidden: false,
+          slideTrigX: 250, slideToX: 155, slideSpeed: 235
+        });
+      }
+      else if (code === '2-3') {
+        // Low Clearance: low overhead ceiling block with hidden ceiling spikes if you jump too high over small floor spike
+        base.blocks.push(
+          { x: 40, y: 420, w: 880, h: 120, kind: 'solid' },
+          { x: 310, y: 40, w: 340, h: 292, kind: 'solid' } // Ceiling bottom at y=332 (88px clearance)
+        );
+        base.spikes.push(
+          { x: 462, y: 420, w: 36, h: 18, dir: 'up', hidden: false },
+          { x: 335, y: 332, w: 290, h: 24, dir: 'down', hidden: true, highJumpTrig: { minX: 310, maxX: 650, heightAboveFloor: 38 } }
+        );
+      }
+      else if (code === '2-4') {
+        // Doorstep Betrayal: clear 100px pit, then spike pops up near door and door hops 85px right onto safe 50px step
+        base.blocks.push(
+          { x: 40,  y: 420, w: 330, h: 120, kind: 'solid' }, // Pit: 370..470 (100px)
+          { x: 470, y: 420, w: 250, h: 120, kind: 'solid' },
+          { x: 720, y: 370, w: 200, h: 170, kind: 'solid' }  // Safe 50px step-up
+        );
+        base.spikes.push(
+          { x: 654, y: 420, w: 42, h: 22, dir: 'up', hidden: true, trigX: 595 }
+        );
+        base.door = {
+          x: 665, y: 420 - 62, w: 38, h: 62,
+          hopTrigX: 595, hopToX: 750, hopToY: 370 - 62
+        };
+      }
+      else if (code === '2-5') {
+        // Spike Wave: 3 floor spike strips pop up and retract in a fast rhythmic wave while 95px pit opens in center
+        base.pits.push({
+          y: 420, h: 120, minX: 40, maxX: 920,
+          gaps: [{ x: 435, w: 0, targetW: 95, trigX: 390, openRate: 900, triggered: false }]
+        });
+        base.spikes.push(
+          { x: 245, y: 420, w: 48, h: 22, dir: 'up', wave: { period: 1.5, offset: 0.0, upDur: 0.62 } },
+          { x: 575, y: 420, w: 48, h: 22, dir: 'up', wave: { period: 1.5, offset: 0.45, upDur: 0.62 } },
+          { x: 710, y: 420, w: 48, h: 22, dir: 'up', wave: { period: 1.5, offset: 0.90, upDur: 0.62 } }
+        );
+      }
+
+      // -----------------------------------------------------------------------
+      // DOOR 3: TRICKERY
+      // -----------------------------------------------------------------------
+      else if (code === '3-1') {
+        // The Shy Door: approaching right door (x=660) slides it to x=95 while 105px pit opens in center
+        base.pits.push({
+          y: 420, h: 120, minX: 40, maxX: 920,
+          gaps: [{ x: 430, w: 0, targetW: 105, trigX: 660, openRate: 920, triggered: false }]
+        });
+        base.door = {
+          x: 835, y: 420 - 62, w: 38, h: 62,
+          fleeTrigX: 660, fleeToX: 95, fleeSpeed: 820
+        };
+      }
+      else if (code === '3-2') {
+        // Falling Ceiling Stairs: two ceiling blocks slam down to become 60px steps up to elevated door
+        base.blocks.push(
+          { x: 40,  y: 420, w: 690, h: 120, kind: 'solid' },
+          { x: 730, y: 300, w: 190, h: 240, kind: 'solid' }, // Elevated exit ledge (y=300)
+          { x: 470, y: 110, w: 96,  h: 60,  kind: 'crusher', trigX: 435, delay: 0.08, stopY: 360 },
+          { x: 598, y: 60,  w: 96,  h: 118, kind: 'crusher', trigX: 560, delay: 0.08, stopY: 302 }
+        );
+        base.door = { x: 840, y: 300 - 62, w: 38, h: 62 };
+      }
+      else if (code === '3-3') {
+        // Spring Betrayal: bounce pad launches toward upper platform while ceiling spike slides over straight-up path
+        base.blocks.push(
+          { x: 40,  y: 420, w: 500, h: 120, kind: 'solid' },
+          { x: 495, y: 270, w: 425, h: 270, kind: 'solid' }, // Upper platform (150px higher)
+          { x: 310, y: 40,  w: 155, h: 152, kind: 'solid' }  // Ceiling above spring (bottom y=192)
+        );
+        base.springs.push({ x: 365, y: 408, w: 56, h: 12, boostVy: -735 });
+        base.spikes.push({
+          x: 220, y: 192, w: 80, h: 24, dir: 'down', hidden: false,
+          slideOnSpring: true, slideToX: 353, slideSpeed: 680
+        });
+        base.door = { x: 840, y: 270 - 62, w: 38, h: 62 };
+      }
+      else if (code === '3-4') {
+        // Reverse Controls: dashed center line reverses L/R across two clean 95px jumps
+        base.reverseX = 330;
+        base.blocks.push(
+          { x: 40,  y: 420, w: 405, h: 120, kind: 'solid' }, // Gap 1: 445..540 (95px)
+          { x: 540, y: 420, w: 125, h: 120, kind: 'solid' }, // Gap 2: 665..760 (95px)
+          { x: 760, y: 420, w: 160, h: 120, kind: 'solid' }
+        );
+      }
+      else if (code === '3-5') {
+        // The Elevator Lie: lift carries you up toward high exit ledge, then drops swiftly near top
+        base.blocks.push(
+          { x: 40,  y: 420, w: 315, h: 120, kind: 'solid' },
+          { x: 385, y: 404, w: 112, h: 20,  kind: 'lieElevator', riseSpeed: 118, betrayY: 268 },
+          { x: 530, y: 230, w: 390, h: 310, kind: 'solid' }
+        );
+        base.door = { x: 840, y: 230 - 62, w: 38, h: 62 };
+      }
+
+      // -----------------------------------------------------------------------
+      // DOOR 4: FINAL DEVIL
+      // -----------------------------------------------------------------------
+      else if (code === '4-1') {
+        // Mimic Door: closer fake door snaps into spikes when approached; real door sits past 105px jump
+        base.blocks.push(
+          { x: 40,  y: 420, w: 500, h: 120, kind: 'solid' }, // Gap: 540..645 (105px)
+          { x: 645, y: 420, w: 275, h: 120, kind: 'solid' }
+        );
+        base.fakeDoors.push({ x: 465, y: 420 - 62, w: 38, h: 62, trigX: 405, snapped: false });
+        base.door = { x: 840, y: 420 - 62, w: 38, h: 62 };
+      }
+      else if (code === '4-2') {
+        // Twin Sawblades: minimalist dark spinning gears slide along flat tracks when jumping over two clean gaps
+        base.blocks.push(
+          { x: 40,  y: 420, w: 250, h: 120, kind: 'solid' }, // Gap 1: 290..390 (100px)
+          { x: 390, y: 420, w: 180, h: 120, kind: 'solid' }, // Gap 2: 570..670 (100px)
+          { x: 670, y: 420, w: 250, h: 120, kind: 'solid' }
+        );
+        base.saws.push(
+          { x: 550, y: 406, r: 20, trigX: 265, targetX: 412, speed: 170, triggered: false, rot: 0 },
+          { x: 812, y: 406, r: 20, trigX: 545, targetX: 690, speed: 185, triggered: false, rot: 0 }
+        );
+      }
+      else if (code === '4-3') {
+        // Gravity Flip Hall: chevron pad flips gravity up onto ceiling, cross inverted 105px ceiling pit, second pad drops to door
+        // Replace standard ceiling with split ceiling so inverted pit is open to sky!
+        base.blocks = [
+          { x: 0,   y: 0,   w: 40,  h: 540, kind: 'solid' },
+          { x: 920, y: 0,   w: 40,  h: 540, kind: 'solid' },
+          { x: 40,  y: 420, w: 260, h: 120, kind: 'solid' },
+          { x: 40,  y: 0,   w: 410, h: 115, kind: 'solid' }, // Ceiling 1: 40..450 (underside y=115)
+          // Open Inverted Pit: 450..555 (105px)
+          { x: 555, y: 0,   w: 365, h: 115, kind: 'solid' }, // Ceiling 2: 555..920 (underside y=115)
+          { x: 660, y: 420, w: 260, h: 120, kind: 'solid' }
+        ];
+        base.gravPads.push(
+          { x: 215, y: 408, w: 58, h: 12, dir: -1 },
+          { x: 675, y: 115, w: 58, h: 12, dir: 1 }
+        );
+      }
+      else if (code === '4-4') {
+        // Closing Wall: left wall advances rightward at 115 px/s across two pop-up spikes and a 100px opening pit
+        base.closingWall = { x: 0, w: 40, speed: 115, active: false };
+        base.pits.push({
+          y: 420, h: 120, minX: 40, maxX: 920,
+          gaps: [{ x: 460, w: 0, targetW: 100, trigX: 420, openRate: 920, triggered: false }]
+        });
+        base.spikes.push(
+          { x: 292, y: 420, w: 42, h: 22, dir: 'up', hidden: true, trigX: 250 },
+          { x: 695, y: 420, w: 42, h: 22, dir: 'up', hidden: true, trigX: 650 }
+        );
+      }
+      else if (code === '4-5') {
+        // THE FINAL DEVIL: opening pit + sliding spike + falling ceiling step + door hop
+        base.spawn = { x: 85, y: 420 - PH / 2 };
+        base.pits.push({
+          y: 420, h: 120, minX: 40, maxX: 680,
+          gaps: [{ x: 215, w: 0, targetW: 100, trigX: 185, openRate: 950, triggered: false }]
+        });
+        base.blocks.push(
+          { x: 555, y: 115, w: 90,  h: 62,  kind: 'crusher', trigX: 515, delay: 0.08, stopY: 358 },
+          { x: 680, y: 358, w: 240, h: 182, kind: 'solid' }
+        );
+        base.spikes.push(
+          { x: 500, y: 420, w: 42, h: 22, dir: 'up', hidden: false, slideTrigX: 295, slideToX: 355, slideSpeed: 210 },
+          { x: 744, y: 358, w: 36, h: 20, dir: 'up', hidden: true, trigX: 695 }
+        );
+        base.door = {
+          x: 740, y: 358 - 62, w: 38, h: 62,
+          hopTrigX: 695, hopToX: 845, hopToY: 358 - 62
+        };
+      }
+
+      return base;
+    }
+
+    // =========================================================================
+    // 5. ENGINE STATE & HUB / STAGE LOADER
+    // =========================================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const keys = {};
+    const touch = { left: false, right: false, jump: false };
+
+    let totalDeaths = 0;
+    let totalTime = 0;
+    let mode = 'hub'; // 'hub' | 'stage'
+    let S = null;     // Active simulation state
+    let hoveredHubDoor = -1;
+
+    // Hub Room Door definitions
+    const HUB_DOORS = [
+      { worldIdx: 0, x: 186, y: 420 - 74, w: 48, h: 74 },
+      { worldIdx: 1, x: 372, y: 420 - 74, w: 48, h: 74 },
+      { worldIdx: 2, x: 558, y: 420 - 74, w: 48, h: 74 },
+      { worldIdx: 3, x: 744, y: 420 - 74, w: 48, h: 74 }
+    ];
+
+    function setupHiDPI() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function createPlayer(x, y) {
+      return {
+        x, y, vx: 0, vy: 0, w: PW, h: PH,
+        facing: 1, onGround: false, wasOnGround: false,
+        coyote: 0, jumpBuf: 0,
+        sx: 1, sy: 1, stride: 0,
+        dead: false, shockTimer: 0
+      };
+    }
+
+    function loadHub(withWipe = true) {
+      mode = 'hub';
+      S = {
+        palette: WORLDS[0],
+        paused: false,
+        wipe: withWipe ? 1 : 0,
+        wipeDir: withWipe ? -1 : 0,
+        wipeNext: null,
+        shake: 0,
+        shakeFrames: 0,
+        p: createPlayer(110, 420 - PH / 2),
+        blocks: [
+          ...WALLS_STD(),
+          { x: 40, y: 420, w: 880, h: 120, kind: 'solid' }
+        ],
+        particles: []
+      };
+      document.getElementById('hudStage').textContent = 'HUB';
+      document.getElementById('hudStage').style.color = WORLDS[0].bg;
+      document.getElementById('hudHintRight').textContent = 'WALK TO DOOR + W/▲ OR CLICK DOOR';
+    }
+
+    function loadStage(worldIdx, stageIdx, withWipe = true) {
+      mode = 'stage';
+      const data = buildStageData(worldIdx, stageIdx);
+      const pal = WORLDS[worldIdx];
+
+      S = {
+        ...data,
+        palette: pal,
+        paused: false,
+        time: 0,
+        gravDir: 1,
+        gravCd: 0,
+        reversed: false,
+        respawnTimer: 0,
+        shakeFrames: 0,
+        wipe: withWipe ? 1 : 0,
+        wipeDir: withWipe ? -1 : 0,
+        wipeNext: null,
+        p: createPlayer(data.spawn.x, data.spawn.y),
+        blocks: data.blocks.map(b => ({
+          ...b, vx: 0, vy: 0, dx: 0, dy: 0,
+          active: true, triggered: false, landed: false,
+          delayTimer: b.delay || 0, shakeX: 0,
+          betrayed: false
+        })),
+        spikes: data.spikes.map(sp => ({
+          ...sp,
+          active: !sp.hidden && !sp.wave,
+          popProg: (!sp.hidden && !sp.wave) ? 1 : 0,
+          sliding: false
+        })),
+        door: {
+          ...data.door,
+          fleeing: false,
+          hopping: false,
+          hopT: 0,
+          startX: data.door.x,
+          startY: data.door.y,
+          nudging: false
+        },
+        particles: []
+      };
+
+      document.getElementById('hudStage').textContent = data.code;
+      document.getElementById('hudStage').style.color = pal.bg;
+      document.getElementById('hudHintRight').textContent = `DOOR ${worldIdx + 1}: ${pal.name}`;
+    }
+
+    function transitionTo(fn) {
+      if (!S || S.wipeDir === 1) return;
+      S.wipeDir = 1;
+      S.wipeNext = fn;
+    }
+
+    function enterDoorFromHub(worldIdx) {
+      // Pick first uncleared stage in that door, or stage 0 if all 5 cleared
+      let targetStage = 0;
+      for (let i = 0; i < 5; i++) {
+        if (!completed[`${worldIdx + 1}-${i + 1}`]) { targetStage = i; break; }
+      }
+      SFX.clear();
+      transitionTo(() => loadStage(worldIdx, targetStage, true));
+    }
+
+    function countDoorPips(worldIdx) {
+      let n = 0;
+      for (let i = 1; i <= 5; i++) if (completed[`${worldIdx + 1}-${i}`]) n++;
+      return n;
+    }
+
+    // Helper: expand dynamic pit rows into solid segments for collision & rendering
+    function getPitSegments(pit) {
+      const sorted = [...pit.gaps].filter(g => g.w > 0.5).sort((a, b) => a.x - b.x);
+      const segs = [];
+      let curX = pit.minX;
+      for (const g of sorted) {
+        if (g.x > curX) segs.push({ x: curX, y: pit.y, w: g.x - curX, h: pit.h, kind: 'solid', dx: 0, dy: 0, active: true });
+        curX = Math.max(curX, g.x + g.w);
+      }
+      if (curX < pit.maxX) segs.push({ x: curX, y: pit.y, w: pit.maxX - curX, h: pit.h, kind: 'solid', dx: 0, dy: 0, active: true });
+      return segs;
+    }
+
+    function getAllSolidBlocks() {
+      const list = S.blocks.filter(b => b.active);
+      if (S.pits) {
+        for (const pit of S.pits) list.push(...getPitSegments(pit));
+      }
+      if (S.closingWall) {
+        list.push({ x: S.closingWall.x, y: 0, w: S.closingWall.w, h: H, kind: 'closingWall', dx: 0, dy: 0, active: true });
+      }
+      return list;
+    }
+
+    // =========================================================================
+    // 6. DEATH, RESPAWN & STAGE CLEAR
+    // =========================================================================
+    function killPlayer() {
+      if (S.p.dead || S.wipeDir === 1) return;
+      S.p.dead = true;
+      totalDeaths++;
+      document.getElementById('hudDeaths').textContent = totalDeaths;
+      S.respawnTimer = 0.24; // Instant 0.24s respawn
+      S.shakeFrames = 3;     // Brief 3-frame micro-shake
+      SFX.death();
+
+      // Instant crisp pop-apart burst of 14 flat dark geometric squares with gravity
+      for (let i = 0; i < 14; i++) {
+        const ang = (i / 14) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+        const spd = 130 + Math.random() * 210;
+        S.particles.push({
+          x: S.p.x + (Math.random() - 0.5) * 10,
+          y: S.p.y + (Math.random() - 0.5) * 14,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 140 * S.gravDir,
+          sz: 4 + Math.floor(Math.random() * 4),
+          life: 0.36
+        });
+      }
+    }
+
+    function clearCurrentStage() {
+      if (S.wipeDir === 1) return;
+      completed[S.code] = true;
+      Storage.set('dd_completed', completed);
+
+      const isFinalStage = (S.worldIdx === 3 && S.stageIdx === 4);
+      if (isFinalStage) {
+        SFX.fanfare();
+        if (bestDeaths === null || totalDeaths < bestDeaths) {
+          bestDeaths = totalDeaths;
+          Storage.set('dd_best_deaths', bestDeaths);
+        }
+        transitionTo(() => showVictory());
+      } else if (S.stageIdx === 4) {
+        SFX.fanfare();
+        transitionTo(() => loadStage(S.worldIdx + 1, 0, true));
+      } else {
+        SFX.clear();
+        transitionTo(() => loadStage(S.worldIdx, S.stageIdx + 1, true));
+      }
+    }
+
+    // =========================================================================
+    // 7. FIXED-TIMESTEP 60 HZ SIMULATION LOOP
+    // =========================================================================
+    function step(dt) {
+      if (!S || S.paused) return;
+
+      // Smooth black geometric wipe transition
+      if (S.wipeDir === -1 && S.wipe > 0) {
+        S.wipe = Math.max(0, S.wipe - dt * 5.2);
+      } else if (S.wipeDir === 1) {
+        S.wipe = Math.min(1, S.wipe + dt * 5.2);
+        if (S.wipe >= 1 && S.wipeNext) {
+          const fn = S.wipeNext;
+          S.wipeNext = null;
+          fn();
+        }
+        return;
+      }
+
+      if (S.shakeFrames > 0) S.shakeFrames--;
+
+      // Update pop-apart death particles with gravity
+      for (let i = S.particles.length - 1; i >= 0; i--) {
+        const pt = S.particles[i];
+        pt.vy += 1300 * (S.gravDir || 1) * dt;
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) S.particles.splice(i, 1);
+      }
+
+      // Respawn countdown
+      if (mode === 'stage' && S.p.dead) {
+        S.respawnTimer -= dt;
+        if (S.respawnTimer <= 0) {
+          loadStage(S.worldIdx, S.stageIdx, false);
+        }
+        return;
+      }
+
+      if (mode === 'stage') {
+        S.time += dt;
+        totalTime += dt;
+        if (S.gravCd > 0) S.gravCd -= dt;
+      }
+
+      const p = S.p;
+      const g = mode === 'stage' ? S.gravDir : 1;
+
+      if (p.shockTimer > 0) p.shockTimer -= dt;
+      if (p.coyote > 0) p.coyote -= dt;
+      if (p.jumpBuf > 0) p.jumpBuf -= dt;
+      p.sx += (1 - p.sx) * 18 * dt;
+      p.sy += (1 - p.sy) * 18 * dt;
+
+      // -----------------------------------------------------------------------
+      // A. UPDATE STAGE TRAPS & MOVING PLATFORMS (BEFORE PLAYER COLLISION)
+      // -----------------------------------------------------------------------
+      if (mode === 'stage') {
+        // 1. Dynamic Pits
+        for (const pit of S.pits) {
+          for (const gap of pit.gaps) {
+            if (!gap.triggered && p.x > gap.trigX) {
+              gap.triggered = true;
+              p.shockTimer = 0.35;
+              SFX.trap();
+            }
+            if (gap.triggered) {
+              if (gap.w < gap.targetW) {
+                gap.w = Math.min(gap.targetW, gap.w + gap.openRate * dt);
+              } else if (gap.slideToX !== undefined && gap.x < gap.slideToX) {
+                gap.x = Math.min(gap.slideToX, gap.x + gap.slideSpeed * dt);
+              }
+            }
+          }
+        }
+
+        // 2. Blocks (Crumble, Crusher, NudgeRight, LieElevator) + Platform Carry
+        for (const b of S.blocks) {
+          b.dx = 0; b.dy = 0;
+          if (!b.active) continue;
+          const oldX = b.x, oldY = b.y;
+
+          if (b.kind === 'crumble' && b.triggered) {
+            if (b.delayTimer > 0) {
+              b.delayTimer -= dt;
+              b.shakeX = (Math.random() - 0.5) * 4;
+            } else {
+              b.shakeX = 0;
+              b.vy += 1700 * dt;
+              b.y += b.vy * dt;
+              if (b.y > H + 120) b.active = false;
+            }
+          }
+          else if (b.kind === 'nudgeRight') {
+            if (!b.triggered && p.x > b.trigX) { b.triggered = true; p.shockTimer = 0.35; SFX.trap(); }
+            if (b.triggered && b.x < b.targetX) {
+              b.x = Math.min(b.targetX, b.x + b.speed * dt);
+            }
+          }
+          else if (b.kind === 'crusher') {
+            if (!b.triggered && p.x > b.trigX) { b.triggered = true; p.shockTimer = 0.35; SFX.trap(); }
+            if (b.triggered && !b.landed) {
+              if (b.delayTimer > 0) {
+                b.delayTimer -= dt;
+                b.shakeX = (Math.random() - 0.5) * 4;
+              } else {
+                b.shakeX = 0;
+                b.vy += 2900 * dt;
+                b.y += b.vy * dt;
+                if (b.y >= b.stopY) {
+                  b.y = b.stopY; b.vy = 0; b.landed = true;
+                  S.shakeFrames = 3;
+                }
+              }
+            }
+          }
+          else if (b.kind === 'lieElevator' && b.triggered) {
+            if (!b.betrayed) {
+              b.y -= b.riseSpeed * dt;
+              if (b.y <= b.betrayY) {
+                b.betrayed = true;
+                p.shockTimer = 0.35;
+                SFX.trap();
+              }
+            } else {
+              b.vy += 1650 * dt;
+              b.y += b.vy * dt;
+              if (b.y > H + 100) b.active = false;
+            }
+          }
+
+          b.dx = b.x - oldX;
+          b.dy = b.y - oldY;
+
+          // Proper platform carry when standing on moving block
+          if (p.onGround && (b.dx !== 0 || b.dy !== 0)) {
+            const horiz = p.x + p.w / 2 > oldX + 1 && p.x - p.w / 2 < oldX + b.w - 1;
+            const footY = g === 1 ? p.y + p.h / 2 : p.y - p.h / 2;
+            const surfY = g === 1 ? oldY : oldY + b.h;
+            if (horiz && Math.abs(footY - surfY) <= 6) {
+              p.x += b.dx;
+              p.y += b.dy;
+            }
+          }
+        }
+
+        // 3. Closing Wall (Stage 4-4)
+        if (S.closingWall) {
+          if (!S.closingWall.active && p.x > 108) {
+            S.closingWall.active = true;
+            p.shockTimer = 0.35;
+            SFX.trap();
+          }
+          if (S.closingWall.active) {
+            S.closingWall.x += S.closingWall.speed * dt;
+            if (p.x - p.w / 2 < S.closingWall.x + S.closingWall.w - 2) {
+              killPlayer(); return;
+            }
+          }
+        }
+
+        // 4. Door Behaviors (Nudge, Flee, Hop)
+        const d = S.door;
+        if (d.nudgeWithBlock) {
+          if (!d.nudging && p.x > d.trigX) d.nudging = true;
+          if (d.nudging && d.x < d.targetX) d.x = Math.min(d.targetX, d.x + d.speed * dt);
+        }
+        if (d.fleeTrigX !== undefined) {
+          if (!d.fleeing && p.x > d.fleeTrigX) { d.fleeing = true; p.shockTimer = 0.35; SFX.trap(); }
+          if (d.fleeing && d.x > d.fleeToX) d.x = Math.max(d.fleeToX, d.x - d.fleeSpeed * dt);
+        }
+        if (d.hopTrigX !== undefined) {
+          if (!d.hopping && p.x > d.hopTrigX) {
+            d.hopping = true; d.hopT = 0; p.shockTimer = 0.35; SFX.trap();
+          }
+          if (d.hopping && d.hopT < 1) {
+            d.hopT = Math.min(1, d.hopT + dt * 4.2);
+            const t = d.hopT;
+            d.x = d.startX + (d.hopToX - d.startX) * t;
+            d.y = d.startY + (d.hopToY - d.startY) * t - Math.sin(t * Math.PI) * 52;
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // B. INSTANT SNAPPY PLAYER MOVEMENT & PHYSICS
+      // -----------------------------------------------------------------------
+      if (mode === 'stage' && S.reverseX !== null) {
+        S.reversed = p.x > S.reverseX;
+      }
+
+      let move = (keys['KeyD'] || keys['ArrowRight'] || touch.right ? 1 : 0)
+               - (keys['KeyA'] || keys['ArrowLeft'] || touch.left ? 1 : 0);
+      if (mode === 'stage' && S.reversed) move *= -1;
+
+      // Instant snappy velocity (zero slipperiness)
+      p.vx = move * MOVE_SPEED;
+      if (move !== 0) p.facing = move;
+
+      if (p.onGround && move !== 0) {
+        p.stride += Math.abs(p.vx) * dt * 0.115;
+      } else if (p.onGround) {
+        p.stride = 0;
+      }
+
+      // Gravity + Halved Apex Gravity (|vy| < 65)
+      const jumpHeld = keys['Space'] || keys['KeyW'] || keys['ArrowUp'] || touch.jump;
+      let grav = GRAVITY;
+      if (jumpHeld && Math.abs(p.vy) < APEX_VY && !p.onGround) grav *= 0.5;
+      p.vy += grav * g * dt;
+      if (g === 1) p.vy = Math.min(780, p.vy);
+      else p.vy = Math.max(-780, p.vy);
+
+      // Jump Execution (95ms coyote + 85ms buffer)
+      if (p.jumpBuf > 0 && p.coyote > 0) {
+        // In Hub Room: if standing directly in front of a door, enter that door!
+        if (mode === 'hub') {
+          const hitDoor = HUB_DOORS.find(hd => Math.abs(p.x - (hd.x + hd.w / 2)) < 32);
+          if (hitDoor) {
+            p.jumpBuf = 0;
+            enterDoorFromHub(hitDoor.worldIdx);
+            return;
+          }
+        }
+        p.vy = JUMP_VY * g;
+        p.coyote = 0; p.jumpBuf = 0; p.onGround = false;
+        p.sx = 0.80; p.sy = 1.24;
+        SFX.jump();
+      }
+
+      const solids = getAllSolidBlocks();
+
+      // Horizontal Move + Collision
+      p.x += p.vx * dt;
+      for (const b of solids) {
+        if (p.x + p.w / 2 > b.x && p.x - p.w / 2 < b.x + b.w &&
+            p.y + p.h / 2 > b.y + 1 && p.y - p.h / 2 < b.y + b.h - 1) {
+          if (p.vx > 0) p.x = b.x - p.w / 2;
+          else if (p.vx < 0) p.x = b.x + b.w + p.w / 2;
+          p.vx = 0;
+        }
+      }
+
+      // Vertical Move + Collision + 8px Ceiling Corner Correction
+      p.wasOnGround = p.onGround;
+      p.y += p.vy * dt;
+      p.onGround = false;
+      for (const b of solids) {
+        if (p.x + p.w / 2 > b.x && p.x - p.w / 2 < b.x + b.w &&
+            p.y + p.h / 2 > b.y && p.y - p.h / 2 < b.y + b.h) {
+          // Crusher slamming down on top of player
+          if (b.kind === 'crusher' && b.triggered && !b.landed && b.vy > 100 && p.y > b.y + b.h * 0.35) {
+            killPlayer(); return;
+          }
+          const landing = (g === 1 && p.vy >= 0) || (g === -1 && p.vy <= 0);
+          if (landing) {
+            p.y = g === 1 ? b.y - p.h / 2 : b.y + b.h + p.h / 2;
+            if (!p.wasOnGround && Math.abs(p.vy) > 180) {
+              p.sx = 1.22; p.sy = 0.80;
+            }
+            p.vy = 0;
+            p.onGround = true;
+            p.coyote = COYOTE_TIME;
+            if ((b.kind === 'crumble' || b.kind === 'lieElevator') && !b.triggered) {
+              b.triggered = true;
+              if (b.kind === 'crumble') SFX.trap();
+            }
+          } else {
+            // 8px ceiling corner correction
+            const leftClip = (p.x + p.w / 2) - b.x;
+            const rightClip = (b.x + b.w) - (p.x - p.w / 2);
+            if (leftClip > 0 && leftClip <= CORNER_NUDGE) {
+              p.x -= leftClip + 0.5;
+            } else if (rightClip > 0 && rightClip <= CORNER_NUDGE) {
+              p.x += rightClip + 0.5;
+            } else {
+              p.y = g === 1 ? b.y + b.h + p.h / 2 : b.y - p.h / 2;
+              p.vy = 0;
+            }
+          }
+        }
+      }
+
+      if (mode !== 'stage') return;
+
+      // Out-of-bounds pit / inverted sky death
+      if (p.y > H + 35 || p.y < -35) { killPlayer(); return; }
+
+      // -----------------------------------------------------------------------
+      // C. SPRINGS, GRAVITY PADS, HAZARDS & DOORS
+      // -----------------------------------------------------------------------
+      for (const sp of S.springs) {
+        if (p.x + p.w / 2 > sp.x && p.x - p.w / 2 < sp.x + sp.w &&
+            p.y + p.h / 2 >= sp.y && p.y + p.h / 2 <= sp.y + sp.h + 10 && p.vy >= 0) {
+          p.vy = sp.boostVy;
+          p.onGround = false;
+          p.sx = 0.72; p.sy = 1.32;
+          SFX.bounce();
+          // Trigger any spike tied to spring
+          for (const sk of S.spikes) {
+            if (sk.slideOnSpring && !sk.sliding) {
+              sk.sliding = true; p.shockTimer = 0.35; SFX.trap();
+            }
+          }
+        }
+      }
+
+      for (const gp of S.gravPads) {
+        if (S.gravCd <= 0 &&
+            p.x + p.w / 2 > gp.x && p.x - p.w / 2 < gp.x + gp.w &&
+            p.y + p.h / 2 > gp.y - 4 && p.y - p.h / 2 < gp.y + gp.h + 4) {
+          S.gravDir = gp.dir;
+          S.gravCd = 0.42;
+          p.vy = S.gravDir * 220;
+          p.onGround = false;
+          SFX.flip();
+        }
+      }
+
+      // Spikes (Pop-up, Sliding, High-Jump Ceiling, Rhythmic Wave) — Forgiving 4px inset hitbox
+      for (const sk of S.spikes) {
+        if (sk.wave) {
+          const t = (S.time + sk.wave.offset) % sk.wave.period;
+          const up = t < sk.wave.upDur;
+          sk.active = up;
+          sk.popProg = up ? Math.min(1, sk.popProg + dt * 16) : Math.max(0, sk.popProg - dt * 16);
+        } else {
+          if (sk.hidden && !sk.active) {
+            if (sk.trigX !== undefined && p.x > sk.trigX) {
+              sk.active = true; p.shockTimer = 0.35; SFX.trap();
+            }
+            if (sk.highJumpTrig) {
+              const ht = sk.highJumpTrig;
+              const offFloor = 420 - (p.y + p.h / 2);
+              if (p.x > ht.minX && p.x < ht.maxX && offFloor > ht.heightAboveFloor) {
+                sk.active = true; p.shockTimer = 0.35; SFX.trap();
+              }
+            }
+          }
+          if (sk.active && sk.popProg < 1) sk.popProg = Math.min(1, sk.popProg + dt * 18);
+          if (sk.slideTrigX !== undefined && !sk.sliding && p.x > sk.slideTrigX) {
+            sk.sliding = true; p.shockTimer = 0.35; SFX.trap();
+          }
+          if (sk.sliding) {
+            if (sk.x > sk.slideToX) sk.x = Math.max(sk.slideToX, sk.x - sk.slideSpeed * dt);
+            else if (sk.x < sk.slideToX) sk.x = Math.min(sk.slideToX, sk.x + sk.slideSpeed * dt);
+          }
+        }
+
+        if (sk.popProg > 0.35) {
+          const curH = sk.h * sk.popProg;
+          const topY = sk.dir === 'up' ? sk.y - curH : sk.y;
+          const hx1 = sk.x + HAZARD_INSET;
+          const hx2 = sk.x + sk.w - HAZARD_INSET;
+          const hy1 = topY + HAZARD_INSET;
+          const hy2 = topY + curH - (sk.dir === 'up' ? 0 : HAZARD_INSET);
+          if (p.x + p.w / 2 > hx1 && p.x - p.w / 2 < hx2 &&
+              p.y + p.h / 2 > hy1 && p.y - p.h / 2 < hy2) {
+            killPlayer(); return;
+          }
+        }
+      }
+
+      // Twin Sawblades (Stage 4-2)
+      for (const sw of S.saws) {
+        sw.rot += 8.5 * dt;
+        if (!sw.triggered && p.x > sw.trigX) {
+          sw.triggered = true; p.shockTimer = 0.35; SFX.trap();
+        }
+        if (sw.triggered && sw.x > sw.targetX) {
+          sw.x = Math.max(sw.targetX, sw.x - sw.speed * dt);
+        }
+        if (Math.hypot(p.x - sw.x, p.y - sw.y) < (sw.r - HAZARD_INSET) + 10) {
+          killPlayer(); return;
+        }
+      }
+
+      // Mimic Fake Door (Stage 4-1)
+      for (const fd of S.fakeDoors) {
+        if (!fd.snapped && p.x > fd.trigX) {
+          fd.snapped = true; p.shockTimer = 0.35; SFX.trap();
+        }
+        if (fd.snapped) {
+          const hx1 = fd.x + HAZARD_INSET, hx2 = fd.x + fd.w - HAZARD_INSET;
+          const hy1 = (fd.y + fd.h - 28) + HAZARD_INSET, hy2 = fd.y + fd.h;
+          if (p.x + p.w / 2 > hx1 && p.x - p.w / 2 < hx2 &&
+              p.y + p.h / 2 > hy1 && p.y - p.h / 2 < hy2) {
+            killPlayer(); return;
+          }
+        }
+      }
+
+      // Exit Door Check
+      const d = S.door;
+      if (p.x + p.w / 2 > d.x + 6 && p.x - p.w / 2 < d.x + d.w - 6 &&
+          p.y + p.h / 2 > d.y + 6 && p.y - p.h / 2 < d.y + d.h) {
+        clearCurrentStage();
+      }
+    }
+
+    // =========================================================================
+    // 8. ULTRA-CLEAN FLAT TWO-TONE RENDERER (ZERO GRADIENTS, ZERO BLUR)
+    // =========================================================================
+    function fillRoundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawDoor(x, y, w, h, pal, highlight = false) {
+      ctx.fillStyle = pal.ink;
+      ctx.fillRect(x, y, w, h);
+      // Clean flat recessed interior frame
+      ctx.fillStyle = highlight ? pal.bg : pal.solid;
+      ctx.fillRect(x + 5, y + 5, w - 10, h - 5);
+      // Inner pure dark door body
+      ctx.fillStyle = pal.ink;
+      ctx.fillRect(x + 8, y + 8, w - 16, h - 8);
+      // Minimalist doorknob dot
+      ctx.fillStyle = pal.bg;
+      ctx.fillRect(x + w - 13, y + h / 2, 4, 4);
+    }
+
+    function drawSpikes(x, y, w, h, dir, popProg, color) {
+      if (popProg <= 0.02) return;
+      const curH = h * popProg;
+      const count = Math.max(2, Math.round(w / 14));
+      const sw = w / count;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      for (let i = 0; i < count; i++) {
+        const sx = x + i * sw;
+        if (dir === 'up') {
+          ctx.moveTo(sx, y);
+          ctx.lineTo(sx + sw / 2, y - curH);
+          ctx.lineTo(sx + sw, y);
+        } else {
+          ctx.moveTo(sx, y);
+          ctx.lineTo(sx + sw / 2, y + curH);
+          ctx.lineTo(sx + sw, y);
+        }
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawCharacter(p, pal, g) {
+      ctx.save();
+      // Strictly pivot squash-and-stretch at bottom-center (feet)
+      const anchorY = g === 1 ? p.y + p.h / 2 : p.y - p.h / 2;
+      ctx.translate(p.x, anchorY);
+      ctx.scale(p.sx, p.sy * g);
+
+      // Subtle running forward lean
+      if (p.onGround && Math.abs(p.vx) > 20) {
+        ctx.rotate(p.facing * 0.075);
+      }
+
+      ctx.fillStyle = pal.ink;
+
+      // Snappy Animated Legs (running stride on ground, tucked mid-air)
+      if (!p.onGround) {
+        // Tucked legs mid-air
+        fillRoundRect(-7, -9, 5, 7, 2);
+        fillRoundRect(2, -7, 5, 6, 2);
+      } else if (Math.abs(p.vx) > 20) {
+        const swing = Math.sin(p.stride) * 5;
+        const liftL = Math.max(0, -Math.cos(p.stride) * 3.5);
+        const liftR = Math.max(0,  Math.cos(p.stride) * 3.5);
+        fillRoundRect(-6 + swing, -8 - liftL, 4.5, 8, 2);
+        fillRoundRect(1.5 - swing, -8 - liftR, 4.5, 8, 2);
+      } else {
+        // Crisp idle stance
+        fillRoundRect(-6.5, -8, 4.5, 8, 1.5);
+        fillRoundRect(2, -8, 4.5, 8, 1.5);
+      }
+
+      // Clean Solid Rounded-Rect Body + Head Silhouette (no scarf, no cape, no clutter)
+      fillRoundRect(-9, -22, 18, 15, 4);    // Torso
+      fillRoundRect(-8.5, -30, 17, 13, 5);  // Head
+
+      // Brief crisp white startled eyes (o_o) ONLY for 0.35s when a trap triggers nearby
+      if (p.shockTimer > 0) {
+        const dirOff = p.facing * 2;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(-3.5 + dirOff, -23.5, 2.3, 0, Math.PI * 2);
+        ctx.arc(3.5 + dirOff, -23.5, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = pal.ink;
+        ctx.fillRect(-4 + dirOff, -24, 1.4, 1.4);
+        ctx.fillRect(3 + dirOff, -24, 1.4, 1.4);
+      }
+
+      ctx.restore();
+
+      // Clean Reverse-Control indicator above player when active
+      if (mode === 'stage' && S.reversed) {
+        ctx.fillStyle = pal.ink;
+        ctx.font = '800 15px JetBrains Mono';
+        ctx.textAlign = 'center';
+        ctx.fillText('⇄', p.x, p.y - 24 * g);
+      }
+    }
+
+    function draw() {
+      if (!S) return;
+      const pal = S.palette;
+
+      // Pure Flat Two-Tone Background
+      ctx.fillStyle = pal.bg;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.save();
+      if (S.shakeFrames > 0) {
+        ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
+      }
+
+      // -----------------------------------------------------------------------
+      // HUB ROOM RENDERING
+      // -----------------------------------------------------------------------
+      if (mode === 'hub') {
+        // Solid walls & floor
+        ctx.fillStyle = pal.solid;
+        for (const b of S.blocks) ctx.fillRect(b.x, b.y, b.w, b.h);
+
+        // Bold flat title
+        ctx.fillStyle = pal.solid;
+        ctx.font = '900 44px Inter';
+        ctx.textAlign = 'center';
+        ctx.fillText("DEVIL'S DOOR", W / 2, 132);
+
+        ctx.font = '800 13px JetBrains Mono';
+        ctx.fillText('CHOOSE A DOOR TO BEGIN', W / 2, 162);
+
+        // 4 Bold Numbered Doors + Completion Pips Underneath
+        for (const hd of HUB_DOORS) {
+          const wInfo = WORLDS[hd.worldIdx];
+          const pips = countDoorPips(hd.worldIdx);
+          const near = Math.abs(S.p.x - (hd.x + hd.w / 2)) < 32;
+          const isHover = hoveredHubDoor === hd.worldIdx;
+
+          // Door number & name above
+          ctx.fillStyle = pal.ink;
+          ctx.font = '900 22px JetBrains Mono';
+          ctx.textAlign = 'center';
+          ctx.fillText(String(wInfo.id), hd.x + hd.w / 2, hd.y - 28);
+
+          ctx.fillStyle = pal.solid;
+          ctx.font = '800 11px JetBrains Mono';
+          ctx.fillText(wInfo.name, hd.x + hd.w / 2, hd.y - 11);
+
+          // Door silhouette
+          drawDoor(hd.x, hd.y, hd.w, hd.h, pal, near || isHover);
+
+          // Subtle enter prompt if character is standing in front of door
+          if (near) {
+            ctx.fillStyle = pal.ink;
+            ctx.font = '800 11px JetBrains Mono';
+            ctx.fillText('[W / ▲]', hd.x + hd.w / 2, hd.y - 54);
+          }
+
+          // 5 Crisp Completion Pips Underneath Door (inside solid floor bar)
+          const pipSize = 7, pipGap = 4;
+          const totalW = 5 * pipSize + 4 * pipGap;
+          const startX = hd.x + hd.w / 2 - totalW / 2;
+          const pipY = 442;
+          for (let i = 0; i < 5; i++) {
+            const px = startX + i * (pipSize + pipGap);
+            if (i < pips) {
+              ctx.fillStyle = pal.bg;
+              ctx.fillRect(px, pipY, pipSize, pipSize);
+            } else {
+              ctx.strokeStyle = pal.bg;
+              ctx.lineWidth = 1.5;
+              ctx.strokeRect(px + 0.75, pipY + 0.75, pipSize - 1.5, pipSize - 1.5);
+            }
+          }
+        }
+
+        // Character in Hub
+        drawCharacter(S.p, pal, 1);
+      }
+
+      // -----------------------------------------------------------------------
+      // STAGE RENDERING
+      // -----------------------------------------------------------------------
+      else {
+        // Reverse Controls Crisp Dashed Line (3-4)
+        if (S.reverseX !== null) {
+          ctx.strokeStyle = pal.solid;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([8, 8]);
+          ctx.beginPath();
+          ctx.moveTo(S.reverseX, 40);
+          ctx.lineTo(S.reverseX, 420);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Exit Door
+        drawDoor(S.door.x, S.door.y, S.door.w, S.door.h, pal, false);
+
+        // Mimic Fake Door (4-1)
+        for (const fd of S.fakeDoors) {
+          if (!fd.snapped) {
+            drawDoor(fd.x, fd.y, fd.w, fd.h, pal, false);
+          } else {
+            drawSpikes(fd.x, fd.y + fd.h, fd.w, 28, 'up', 1, pal.solid);
+          }
+        }
+
+        // Solid Blocks & Dynamic Pit Floor Segments
+        ctx.fillStyle = pal.solid;
+        for (const b of S.blocks) {
+          if (!b.active) continue;
+          ctx.fillRect(b.x + (b.shakeX || 0), b.y, b.w, b.h);
+        }
+        for (const pit of S.pits) {
+          for (const seg of getPitSegments(pit)) {
+            ctx.fillRect(seg.x, seg.y, seg.w, seg.h);
+          }
+        }
+        if (S.closingWall) {
+          ctx.fillStyle = pal.ink;
+          ctx.fillRect(S.closingWall.x, 0, S.closingWall.w, H);
+          // Crisp teeth on advancing edge
+          drawSpikes(S.closingWall.x + S.closingWall.w, 40, 12, 0, 'up', 0, pal.ink);
+        }
+
+        // Springs (3-3)
+        for (const sp of S.springs) {
+          ctx.fillStyle = pal.ink;
+          ctx.fillRect(sp.x, sp.y, sp.w, sp.h);
+          ctx.fillStyle = pal.bg;
+          ctx.fillRect(sp.x + 8, sp.y + 3, sp.w - 16, 3);
+        }
+
+        // Gravity Flip Chevron Pads (4-3)
+        for (const gp of S.gravPads) {
+          ctx.fillStyle = pal.ink;
+          ctx.fillRect(gp.x, gp.y, gp.w, gp.h);
+          ctx.fillStyle = pal.bg;
+          ctx.font = '800 10px JetBrains Mono';
+          ctx.textAlign = 'center';
+          ctx.fillText(gp.dir === -1 ? '▲▲' : '▼▼', gp.x + gp.w / 2, gp.y + 9.5);
+        }
+
+        // Spikes
+        for (const sk of S.spikes) {
+          drawSpikes(sk.x, sk.y, sk.w, sk.h, sk.dir, sk.popProg, pal.solid);
+        }
+
+        // Twin Sawblades (Minimalist Dark Spinning Gears)
+        for (const sw of S.saws) {
+          ctx.save();
+          ctx.translate(sw.x, sw.y);
+          ctx.rotate(sw.rot);
+          ctx.fillStyle = pal.ink;
+          ctx.beginPath();
+          const teeth = 8;
+          for (let i = 0; i < teeth * 2; i++) {
+            const a = (i / (teeth * 2)) * Math.PI * 2;
+            const r = i % 2 === 0 ? sw.r : sw.r * 0.68;
+            if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+            else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = pal.bg;
+          ctx.beginPath();
+          ctx.arc(0, 0, sw.r * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Player Silhouette
+        if (!S.p.dead) {
+          drawCharacter(S.p, pal, S.gravDir);
+        }
+
+        // Death Pop-Apart Flat Dark Squares
+        ctx.fillStyle = pal.ink;
+        for (const pt of S.particles) {
+          ctx.fillRect(pt.x - pt.sz / 2, pt.y - pt.sz / 2, pt.sz, pt.sz);
+        }
+      }
+
+      ctx.restore();
+
+      // Smooth Black Geometric Wipe Transition
+      if (S.wipe > 0.01) {
+        ctx.fillStyle = '#120E10';
+        const span = (W + H) * S.wipe;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(span, 0);
+        ctx.lineTo(0, span);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // =========================================================================
+    // 9. UI MODALS, CLICKABLE HUB DOORS, INPUT SAFETY & TOUCH CONTROLS
+    // =========================================================================
+    function openDoorsModal() {
+      if (!S) return;
+      S.paused = true;
+      const grid = document.getElementById('doorsGrid');
+      const totalCleared = Object.keys(completed).length;
+      document.getElementById('modalBest').textContent =
+        `${totalCleared}/20 Stages Cleared` + (bestDeaths !== null ? ` • Best Run: ${bestDeaths} Deaths` : '');
+
+      grid.innerHTML = WORLDS.map((w, wi) => `
+        <div class="p-3 rounded-lg bg-[#121010] border-2 border-[#2D2726]">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2">
+              <span class="w-3 h-3 rounded-sm inline-block" style="background:${w.bg}"></span>
+              <span class="font-mono text-xs font-extrabold text-[#F5F2EB]">DOOR ${w.id} — ${w.name}</span>
+            </div>
+            <span class="font-mono text-[11px] text-[#9E9590]">${countDoorPips(wi)}/5</span>
+          </div>
+          <div class="grid grid-cols-5 gap-2">
+            ${[0, 1, 2, 3, 4].map(si => {
+              const code = `${w.id}-${si + 1}`;
+              const done = !!completed[code];
+              const isCur = mode === 'stage' && S.code === code;
+              return `
+                <button data-wi="${wi}" data-si="${si}" class="py-2 rounded-lg font-mono text-xs font-extrabold border-2 transition ${isCur ? 'ring-2 ring-white' : ''}" style="background:${done ? w.bg : '#1F1B1A'}; color:${done ? w.ink : '#F5F2EB'}; border-color:${done ? w.solid : '#352E2C'}">
+                  ${code}
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      grid.querySelectorAll('button[data-wi]').forEach(btn => {
+        btn.onclick = () => {
+          document.getElementById('doorsModal').classList.add('hidden');
+          loadStage(Number(btn.dataset.wi), Number(btn.dataset.si), true);
+        };
+      });
+      document.getElementById('doorsModal').classList.remove('hidden');
+    }
+
+    function showVictory() {
+      S.paused = true;
+      const mins = Math.floor(totalTime / 60);
+      const secs = Math.floor(totalTime % 60);
+      document.getElementById('vicDeaths').textContent = totalDeaths;
+      document.getElementById('vicTime').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      document.getElementById('vicBestRecord').textContent =
+        bestDeaths !== null ? `BEST RECORD: ${bestDeaths} DEATHS` : '';
+      document.getElementById('victoryModal').classList.remove('hidden');
+    }
+
+    // Canvas Mouse Hover & Click for Hub Doors
+    function getCanvasPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * W,
+        y: ((e.clientY - rect.top) / rect.height) * H
+      };
+    }
+
+    canvas.addEventListener('mousemove', e => {
+      if (mode !== 'hub' || !S || S.paused) {
+        hoveredHubDoor = -1;
+        canvas.style.cursor = 'default';
+        return;
+      }
+      const pos = getCanvasPos(e);
+      let found = -1;
+      for (const hd of HUB_DOORS) {
+        if (pos.x >= hd.x - 10 && pos.x <= hd.x + hd.w + 10 && pos.y >= hd.y - 36 && pos.y <= hd.y + hd.h + 20) {
+          found = hd.worldIdx; break;
+        }
+      }
+      hoveredHubDoor = found;
+      canvas.style.cursor = found !== -1 ? 'pointer' : 'default';
+    });
+
+    canvas.addEventListener('click', e => {
+      if (mode !== 'hub' || !S || S.paused) return;
+      const pos = getCanvasPos(e);
+      for (const hd of HUB_DOORS) {
+        if (pos.x >= hd.x - 10 && pos.x <= hd.x + hd.w + 10 && pos.y >= hd.y - 36 && pos.y <= hd.y + hd.h + 20) {
+          enterDoorFromHub(hd.worldIdx);
+          return;
+        }
+      }
+    });
+
+    // Clear held keys on window blur / visibilitychange
+    function clearKeys() {
+      for (const k in keys) keys[k] = false;
+      touch.left = false; touch.right = false; touch.jump = false;
+    }
+    window.addEventListener('blur', clearKeys);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) clearKeys(); });
+    window.addEventListener('resize', setupHiDPI);
+
+    window.addEventListener('keydown', e => {
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      if (!keys[e.code] && ['Space', 'KeyW', 'ArrowUp'].includes(e.code) && S && !S.paused) {
+        S.p.jumpBuf = JUMP_BUFFER;
+      }
+      if (!keys[e.code] && e.code === 'KeyR' && mode === 'stage' && S && !S.paused) {
+        loadStage(S.worldIdx, S.stageIdx, false);
+      }
+      if (!keys[e.code] && e.code === 'Escape') {
+        const dm = document.getElementById('doorsModal');
+        if (!dm.classList.contains('hidden')) {
+          dm.classList.add('hidden');
+          if (S) S.paused = false;
+        } else {
+          openDoorsModal();
+        }
+      }
+      keys[e.code] = true;
+    });
+
+    window.addEventListener('keyup', e => {
+      keys[e.code] = false;
+      if (['Space', 'KeyW', 'ArrowUp'].includes(e.code) && S && !S.paused && !S.p.dead) {
+        const g = mode === 'stage' ? S.gravDir : 1;
+        const movingUp = (g === 1 && S.p.vy < 0) || (g === -1 && S.p.vy > 0);
+        if (movingUp) S.p.vy *= JUMP_CUT;
+      }
+    });
+
+    // Touch Controls Binding
+    function bindTouch(id, prop, isJump = false) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const start = e => {
+        e.preventDefault();
+        touch[prop] = true;
+        if (isJump && S && !S.paused) S.p.jumpBuf = JUMP_BUFFER;
+      };
+      const end = () => {
+        touch[prop] = false;
+        if (isJump && S && !S.paused && !S.p.dead) {
+          const g = mode === 'stage' ? S.gravDir : 1;
+          const movingUp = (g === 1 && S.p.vy < 0) || (g === -1 && S.p.vy > 0);
+          if (movingUp) S.p.vy *= JUMP_CUT;
+        }
+      };
+      el.addEventListener('touchstart', start, { passive: false });
+      el.addEventListener('touchend', end);
+      el.addEventListener('touchcancel', end);
+      el.addEventListener('mousedown', start);
+      el.addEventListener('mouseup', end);
+      el.addEventListener('mouseleave', end);
+    }
+    bindTouch('tLeft', 'left');
+    bindTouch('tRight', 'right');
+    bindTouch('tJump', 'jump', true);
+
+    // HUD Button Wiring
+    document.getElementById('btnDoors').onclick = openDoorsModal;
+    document.getElementById('btnCloseDoors').onclick = () => {
+      document.getElementById('doorsModal').classList.add('hidden');
+      if (S) S.paused = false;
+    };
+    document.getElementById('btnGoHub').onclick = () => {
+      document.getElementById('doorsModal').classList.add('hidden');
+      loadHub(true);
+    };
+    document.getElementById('btnRetry').onclick = () => {
+      if (mode === 'stage' && S && !S.paused) loadStage(S.worldIdx, S.stageIdx, false);
+      else if (mode === 'hub' && S && !S.paused) loadHub(false);
+    };
+    document.getElementById('btnSfx').onclick = e => {
+      muted = !muted;
+      e.target.textContent = muted ? 'MUTE' : 'SFX';
+      e.target.style.opacity = muted ? '0.6' : '1';
+    };
+    document.getElementById('btnTouchToggle').onclick = () => {
+      document.getElementById('touchBar').classList.toggle('hidden');
+    };
+    document.getElementById('btnPlayAgain').onclick = () => {
+      document.getElementById('victoryModal').classList.add('hidden');
+      totalDeaths = 0;
+      totalTime = 0;
+      document.getElementById('hudDeaths').textContent = '0';
+      loadStage(0, 0, true);
+    };
+    document.getElementById('btnVicHub').onclick = () => {
+      document.getElementById('victoryModal').classList.add('hidden');
+      loadHub(true);
+    };
+
+    // Auto-show touch controls on touch-capable or narrow mobile viewports
+    if ('ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth < 640) {
+      document.getElementById('touchBar').classList.remove('hidden');
+    }
+
+    // Boot 60 Hz Fixed-Timestep Accumulator
+    window.onload = () => {
+      setupHiDPI();
+      loadHub(true);
+      let last = performance.now();
+      let acc = 0;
+      function loop(now) {
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        acc += dt;
+        while (acc >= STEP) {
+          step(STEP);
+          acc -= STEP;
+        }
+        draw();
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    };
+  })();
+  </script>
+</body>
+</html>

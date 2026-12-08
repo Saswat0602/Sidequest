@@ -30,4 +30,4 @@ vite.config.ts.timestamp-*
 /playwright/.cache
 /dummy.html
 /dummy2.html
-/dev
+# /dev
