@@ -71,7 +71,7 @@ export interface GameManifest {
 	readonly categories: readonly GameCategory[];
 	readonly viewportMode: 'fill' | 'flow';
 	readonly status: GameAvailability;
-	readonly route: '/games/kerb-racing' | '/games/ping-pong' | '/games/neon-dash';
+	readonly route: `/games/${string}`;
 	readonly ogImage: string;
 	readonly accentColor: string;
 	readonly theme: GameThemeTokens;

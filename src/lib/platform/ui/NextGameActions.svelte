@@ -14,14 +14,14 @@
 	function launchNext(event: MouseEvent): void {
 		if (!nextGame) return;
 		if (event.currentTarget instanceof HTMLElement) event.currentTarget.blur();
-		void goto(resolve(nextGame.route));
+		void goto(resolve('/games/[slug]', { slug: nextGame.slug }));
 	}
 
 	function launchRandom(event: MouseEvent): void {
 		if (event.currentTarget instanceof HTMLElement) event.currentTarget.blur();
 		const target = getRandomOtherGame(currentSlug);
 		if (target) {
-			void goto(resolve(target.route));
+			void goto(resolve('/games/[slug]', { slug: target.slug }));
 		}
 	}
 </script>

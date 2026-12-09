@@ -30,6 +30,7 @@ function createFakeAudioEnv() {
 				cancelScheduledValues: vi.fn(),
 				setValueAtTime: vi.fn(),
 				linearRampToValueAtTime: vi.fn(),
+				exponentialRampToValueAtTime: vi.fn(),
 				setTargetAtTime: vi.fn()
 			},
 			connect: vi.fn(),
@@ -44,6 +45,15 @@ function createFakeAudioEnv() {
 			pan: { value: 0 },
 			connect: vi.fn(),
 			disconnect: vi.fn()
+		})),
+		createOscillator: vi.fn(() => ({
+			type: 'triangle',
+			frequency: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+			connect: vi.fn(),
+			start: vi.fn(),
+			stop: vi.fn(),
+			disconnect: vi.fn(),
+			onended: null as (() => void) | null
 		})),
 		createBufferSource: vi.fn(() => {
 			const src: CreatedSourceSpy = {
@@ -151,7 +161,9 @@ describe('Side Quest Platform AudioEngine', () => {
 		// Mute blocks playback until unmuted
 		engine.setMuted(true);
 		expect(engine.play('shared', 'ui_click')).toBe(false);
+		expect(engine.playSynthTone({ fromFreq: 220, toFreq: 440, durationSec: 0.1 })).toBe(false);
 		engine.setMuted(false);
+		expect(engine.playSynthTone({ fromFreq: 220, toFreq: 440, durationSec: 0.1 })).toBe(true);
 
 		// Lowpass ducking works cleanly
 		await engine.playBgm('neon-dash', 'bgm_dash', 0.2);

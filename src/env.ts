@@ -8,5 +8,10 @@ export const variables = defineEnvVars({
 	AUTH_SESSION_SECRET: { schema: optionalEnv },
 	AUTH_ENCRYPTION_KEY: { schema: optionalEnv },
 	GOOGLE_CLIENT_ID: { schema: optionalEnv },
-	GOOGLE_CLIENT_SECRET: { schema: optionalEnv }
+	GOOGLE_CLIENT_SECRET: { schema: optionalEnv },
+	SMTP_HOST: { schema: optionalEnv },
+	SMTP_PORT: { schema: optionalEnv },
+	SMTP_USER: { schema: optionalEnv },
+	SMTP_PASS: { schema: optionalEnv },
+	SMTP_FROM: { schema: optionalEnv }
 });

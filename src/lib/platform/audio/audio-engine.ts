@@ -8,7 +8,8 @@ import type {
 	ManifestSoundEntry,
 	PlatformAudioHandle,
 	PlaySfxOptions,
-	RawAudioManifest
+	RawAudioManifest,
+	SynthToneOptions
 } from '#lib/platform/audio/types.js';
 import {
 	getBrowserLocalStorage,
@@ -296,6 +297,33 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 		}
 
 		src.start(0);
+		return true;
+	}
+
+	/** Plays a lightweight Web Audio oscillator fallback through the shared SFX bus. */
+	playSynthTone(opts: SynthToneOptions): boolean {
+		const ctx = this.ensureContext();
+		if (!ctx || !this.sfxGain || this.muted || ctx.state !== 'running') {
+			return false;
+		}
+		const duration = Math.max(0.01, opts.durationSec);
+		const now = ctx.currentTime;
+		const osc = ctx.createOscillator();
+		const gain = ctx.createGain();
+		osc.type = opts.type ?? 'triangle';
+		osc.frequency.setValueAtTime(Math.max(20, opts.fromFreq), now);
+		osc.frequency.exponentialRampToValueAtTime(Math.max(20, opts.toFreq), now + duration);
+		const targetGain = clamp(opts.volume ?? 0.08, 0.001, 0.5);
+		gain.gain.setValueAtTime(targetGain, now);
+		gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+		osc.connect(gain);
+		gain.connect(this.sfxGain);
+		osc.onended = () => {
+			osc.disconnect();
+			gain.disconnect();
+		};
+		osc.start(now);
+		osc.stop(now + duration);
 		return true;
 	}
 

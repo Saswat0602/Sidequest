@@ -1,19 +1,14 @@
 import { platformAudio } from '#lib/platform/audio/audio-engine.js';
 
 export class CabinetSound {
-	private context: AudioContext | undefined;
 	private hitToggle = false;
-	private muted = false;
-
-	setMuted(muted: boolean): void {
-		this.muted = muted;
-	}
 
 	enable(): void {
 		platformAudio.unlock();
-		if (typeof AudioContext === 'undefined') return;
-		this.context ??= new AudioContext();
-		if (this.context.state === 'suspended') void this.context.resume().catch(() => undefined);
+	}
+
+	setMuted(muted: boolean): void {
+		platformAudio.setMuted(muted);
 	}
 
 	hitPaddle(rally: number): void {
@@ -50,26 +45,16 @@ export class CabinetSound {
 	}
 
 	tone(from: number, to: number, duration: number, type: OscillatorType = 'triangle'): void {
-		const context = this.context;
-		if (this.muted || context?.state !== 'running') return;
-		const oscillator = context.createOscillator();
-		const gain = context.createGain();
-		const now = context.currentTime;
-		oscillator.type = type;
-		oscillator.frequency.setValueAtTime(from, now);
-		oscillator.frequency.exponentialRampToValueAtTime(to, now + duration);
-		gain.gain.setValueAtTime(0.065, now);
-		gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-		oscillator.connect(gain).connect(context.destination);
-		oscillator.start();
-		oscillator.stop(now + duration);
-		oscillator.onended = () => {
-			oscillator.disconnect();
-			gain.disconnect();
-		};
+		platformAudio.playSynthTone({
+			fromFreq: from,
+			toFreq: to,
+			durationSec: duration,
+			volume: 0.065,
+			type
+		});
 	}
 
 	dispose(): void {
-		if (this.context) void this.context.close().catch(() => undefined);
+		// Lifecycle cleanup and BGM release are owned centrally by GameShell + platformAudio
 	}
 }

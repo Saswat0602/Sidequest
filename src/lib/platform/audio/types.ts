@@ -20,6 +20,14 @@ export interface PlaySfxOptions {
 	readonly pan?: number;
 }
 
+export interface SynthToneOptions {
+	readonly fromFreq: number;
+	readonly toFreq: number;
+	readonly durationSec: number;
+	readonly volume?: number;
+	readonly type?: OscillatorType;
+}
+
 export interface AudioPrefs {
 	readonly muted: boolean;
 	readonly masterVolume: number;
@@ -37,6 +45,7 @@ export interface PlatformAudioHandle {
 	preloadPack: (packId: AudioPackId) => Promise<void>;
 	preloadForGame: (slug: string) => Promise<void>;
 	play: <P extends AudioPackId>(packId: P, cue: AudioCueKey<P>, opts?: PlaySfxOptions) => boolean;
+	playSynthTone: (opts: SynthToneOptions) => boolean;
 	playBgm: <P extends AudioPackId>(
 		packId: P,
 		cue: AudioCueKey<P>,

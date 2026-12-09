@@ -6,10 +6,7 @@ const patterns = [
 ];
 
 export class RhythmAudio {
-	private context: AudioContext | undefined;
-	private output: GainNode | undefined;
 	private lastBeat = -1;
-	private muted = false;
 	private bgmStarted = false;
 
 	enable(): void {
@@ -17,20 +14,10 @@ export class RhythmAudio {
 		void platformAudio.playBgm('neon-dash', 'bgm_dash', 0.4).then((started) => {
 			this.bgmStarted = started;
 		});
-		if (typeof AudioContext === 'undefined') return;
-		if (!this.context) {
-			this.context = new AudioContext();
-			this.output = this.context.createGain();
-			this.output.connect(this.context.destination);
-			this.setMuted(this.muted);
-		}
-		if (this.context.state === 'suspended') void this.context.resume().catch(() => undefined);
 	}
 
 	setMuted(muted: boolean): void {
-		this.muted = muted;
 		platformAudio.setMuted(muted);
-		if (this.output) this.output.gain.value = muted ? 0 : 1;
 	}
 
 	setPaused(paused: boolean): void {
@@ -73,27 +60,16 @@ export class RhythmAudio {
 	}
 
 	private tone(from: number, to: number, duration: number, volume: number): void {
-		const context = this.context;
-		if (this.muted || context?.state !== 'running' || !this.output) return;
-		const oscillator = context.createOscillator();
-		const envelope = context.createGain();
-		const time = context.currentTime;
-		oscillator.type = 'triangle';
-		oscillator.frequency.setValueAtTime(from, time);
-		oscillator.frequency.exponentialRampToValueAtTime(to, time + duration);
-		envelope.gain.setValueAtTime(volume, time);
-		envelope.gain.exponentialRampToValueAtTime(0.001, time + duration);
-		oscillator.connect(envelope).connect(this.output);
-		oscillator.onended = () => {
-			oscillator.disconnect();
-			envelope.disconnect();
-		};
-		oscillator.start(time);
-		oscillator.stop(time + duration);
+		platformAudio.playSynthTone({
+			fromFreq: from,
+			toFreq: to,
+			durationSec: duration,
+			volume,
+			type: 'triangle'
+		});
 	}
 
 	dispose(): void {
 		this.stopBgm();
-		if (this.context) void this.context.close().catch(() => undefined);
 	}
 }

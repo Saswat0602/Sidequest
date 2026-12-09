@@ -77,7 +77,7 @@
 
 		{#if game.status === 'playable'}
 			<a
-				href={resolve(game.route)}
+				href={resolve('/games/[slug]', { slug: game.slug })}
 				data-testid={`play-game-${game.id}`}
 				onclick={(e) => onLaunch?.(game, e)}
 				class="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-[var(--card-accent)] px-4 py-2 text-xs font-semibold tracking-wider text-white uppercase transition-colors hover:bg-[var(--card-accent-hover)] focus-visible:ring-2 focus-visible:ring-[var(--card-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ka-surface)] focus-visible:outline-none"

@@ -249,7 +249,7 @@
 			refreshLocalStatsSummary();
 			boardRefreshNonce += 1;
 			if (target) {
-				void goto(resolve(target.route));
+				void goto(resolve('/games/[slug]', { slug: target.slug }));
 			}
 		}}
 		onPlayAsGuest={() => {
@@ -258,7 +258,7 @@
 			authState.activateGuestSession();
 			refreshLocalStatsSummary();
 			if (target) {
-				void goto(resolve(target.route));
+				void goto(resolve('/games/[slug]', { slug: target.slug }));
 			}
 		}}
 	/>
