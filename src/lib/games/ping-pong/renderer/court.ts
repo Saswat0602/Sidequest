@@ -1,15 +1,79 @@
-import {powers,type Match} from '../game/match.js';
-export function drawCourt(ctx:CanvasRenderingContext2D,m:Match,night:boolean){
-ctx.fillStyle=night?'#183d30':'#236447';ctx.fillRect(0,0,1000,620);
-ctx.strokeStyle='#c4d5c2';ctx.lineWidth=3;ctx.strokeRect(17,17,966,586);
-ctx.fillStyle='#afc6af';ctx.fillRect(499,18,2,584);
-ctx.globalAlpha=.4;ctx.fillRect(18,309,964,2);ctx.globalAlpha=1;
-for(let i=0;i<2;i++){
- const p=m.pads[i];ctx.fillStyle=p.armed>0?'#ffc477':'#f8f4e4';ctx.fillRect(i===0?31:956,p.y-p.height/2,13,p.height);
- if(p.shield){ctx.fillStyle='#c4d5c2';ctx.fillRect(i===0?5:991,20,4,580);}
+import { COURT_HEIGHT, COURT_WIDTH, powerColors, powerSymbols, type Match } from '../game/match.js';
+
+export function drawCourt(ctx: CanvasRenderingContext2D, match: Match, night: boolean): void {
+	ctx.fillStyle = night ? '#16392e' : '#21533e';
+	ctx.fillRect(0, 0, COURT_WIDTH, COURT_HEIGHT);
+	ctx.fillStyle = night ? '#1a3f33' : '#255a43';
+	for (let y = 20; y < 600; y += 80) ctx.fillRect(18, y, 964, 40);
+
+	ctx.strokeStyle = '#b8cfb1';
+	ctx.lineWidth = 3;
+	ctx.strokeRect(17, 17, 966, 586);
+	ctx.globalAlpha = 0.32;
+	ctx.beginPath();
+	ctx.arc(500, 310, 84, 0, 2 * Math.PI);
+	ctx.moveTo(18, 310);
+	ctx.lineTo(982, 310);
+	ctx.stroke();
+	ctx.globalAlpha = 0.85;
+	ctx.setLineDash(netDashes);
+	ctx.beginPath();
+	ctx.moveTo(500, 19);
+	ctx.lineTo(500, 601);
+	ctx.stroke();
+	ctx.setLineDash(solidLine);
+	ctx.globalAlpha = 1;
+
+	for (let side = 0; side < 2; side++) {
+		const pad = match.pads[side];
+		const x = side === 0 ? 29 : 956;
+		ctx.fillStyle = pad.armed > 0 ? '#ffd284' : side === 0 ? '#f8f4e4' : '#ffad83';
+		ctx.fillRect(x, pad.y - pad.height / 2, 15, pad.height);
+		if (pad.shield) {
+			ctx.fillStyle = powerColors[2];
+			ctx.fillRect(side === 0 ? 5 : 991, 20, 4, 580);
+		}
+	}
+	for (const ball of match.balls) {
+		if (!ball.active) continue;
+		ctx.strokeStyle = ball.charged ? '#ffae7a' : '#ecd8a5';
+		ctx.globalAlpha = ball.charged ? 0.65 : 0.22;
+		ctx.lineWidth = ball.charged ? 7 : 4;
+		ctx.beginPath();
+		ctx.moveTo(ball.x, ball.y);
+		ctx.lineTo(ball.x - ball.vx * 0.037, ball.y - ball.vy * 0.037);
+		ctx.stroke();
+		ctx.globalAlpha = 1;
+		drawBall(ctx, ball.x, ball.y, ball.charged);
+	}
+	if (match.serve > 0) drawBall(ctx, 500, 310, false);
+	for (const orb of match.orbs) if (orb.life > 0) drawPickup(ctx, orb);
 }
-ctx.fillStyle='#ffe5a9';
-for(const b of m.balls){if(!b.active)continue;ctx.beginPath();ctx.arc(b.x,b.y,8,0,Math.PI*2);ctx.fill();}
-if(m.orb.life>0){ctx.fillStyle='#f6e8c8';ctx.beginPath();ctx.arc(m.orb.x,m.orb.y,22,0,Math.PI*2);ctx.fill();ctx.fillStyle='#183d30';ctx.textAlign='center';ctx.font='bold 18px system-ui';ctx.fillText(['2×','↕','S','»'][m.orb.kind],m.orb.x,m.orb.y+6);}
+
+const netDashes = [8, 10];
+const solidLine: number[] = [];
+
+function drawBall(ctx: CanvasRenderingContext2D, x: number, y: number, charged: boolean): void {
+	ctx.fillStyle = charged ? '#ffbf83' : '#fff0b9';
+	ctx.beginPath();
+	ctx.arc(x, y, 8, 0, 2 * Math.PI);
+	ctx.fill();
 }
-export {powers};
+
+function drawPickup(ctx: CanvasRenderingContext2D, orb: Match['orbs'][number]): void {
+	const color = powerColors[orb.kind];
+	ctx.strokeStyle = color;
+	ctx.lineWidth = 2;
+	ctx.beginPath();
+	ctx.arc(orb.x, orb.y, 27 + 3 * Math.sin(orb.life * 8), 0, 2 * Math.PI);
+	ctx.stroke();
+	ctx.fillStyle = color;
+	ctx.beginPath();
+	ctx.arc(orb.x, orb.y, 22, 0, 2 * Math.PI);
+	ctx.fill();
+	ctx.fillStyle = '#142e23';
+	ctx.textAlign = 'center';
+	ctx.textBaseline = 'middle';
+	ctx.font = 'bold 22px monospace';
+	ctx.fillText(powerSymbols[orb.kind], orb.x, orb.y);
+}

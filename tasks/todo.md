@@ -743,4 +743,4 @@
 - [ ] Add durable account-scoped offline career saves and decide how guest progress is kept.
 - [ ] Add server-verifiable runs for competitive leaderboards.
 - [ ] Choose the deployment adapter, validate production secrets, and move index setup to deployment.
-- [ ] Onboard one original 2D game through the shared platform.
+- [x] Onboard Ping Pong through the shared platform and verify account restore, guest play, and arcade controls.
