@@ -56,6 +56,8 @@ test('clears a stage through real keyboard events and offers the next stage', as
 	await expect(page.getByRole('region', { name: 'Stage', exact: true })).toContainText(
 		'Gravity Shift'
 	);
+	await page.getByTestId('shell-restart-btn').click();
+	await expect(page.getByRole('region', { name: 'Stage', exact: true })).toContainText('Attempt 2');
 	await page.getByRole('button', { name: 'Stage select' }).click();
 	await expect(page.getByRole('button', { name: /Neon Pulse.*Best 100%/ })).toBeVisible();
 	await page.getByRole('link', { name: 'Game Library' }).click();
@@ -80,9 +82,14 @@ test('supports mobile tap, pause, retry, and both themes', async ({ browser }) =
 		await page.getByRole('button', { name: 'Pause', exact: true }).tap();
 		await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
 		await page.getByRole('button', { name: 'Resume', exact: true }).tap();
-		await expect(page.getByRole('status').filter({ hasText: 'Retrying' })).toBeVisible({
-			timeout: 5000
-		});
+		await page.waitForFunction(
+			() =>
+				Array.from(document.querySelectorAll('[role="status"]')).some(
+					(el) => el.getClientRects().length > 0 && el.textContent?.includes('Retrying')
+				),
+			undefined,
+			{ timeout: 5000 }
+		);
 		await expect(page.getByRole('region', { name: 'Stage', exact: true })).toContainText(
 			'Attempt 2'
 		);

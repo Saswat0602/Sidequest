@@ -25,3 +25,8 @@ Log non-obvious bugs and exact root causes/fixes here so future sessions never r
 - **Playwright Strict-Mode Collision Between `<GameShell>` Bar & In-Game Pause/Resume Buttons**:
   - **Symptom**: Substring locators like `getByRole('button', { name: 'Pause' })` match both `<GameShell>`'s `"Pause game (Esc)"` button and an in-game HUD `"Pause"` button.
   - **Fix**: Target shell buttons via `data-testid="shell-*"` or use `{ exact: true }` for in-game `"Pause"` / `"Resume"` dialog buttons.
+
+- **Neon Dash `onMount` `retry` Shadowing & Transient `220 ms` Crash Status Polling**:
+  - **Symptom**: `<GameShell>` `Restart` (`shell-restart-btn` / `KeyR`) failed to restart a run, and Playwright `toBeVisible()` timed out looking for `<span role="status">Retrying…</span>` even though the stage auto-restarted.
+  - **Root Cause**: `onMount` declared `const retry = () => void sync()` for the `online` listener, shadowing the component's `retry()` method passed to `onRestart`; separately, `Playfield.svelte` restarts `220 ms` after crash while Playwright's default `toBeVisible()` backoff slows to `1000 ms` polling.
+  - **Fix**: Name the online sync listener `retrySync` so `onRestart: retry` invokes stage restart, blur pointer-clicked in-play `Restart` buttons (`detail > 0`), and use `page.waitForFunction` (`raf` polling) for sub-second status assertions.

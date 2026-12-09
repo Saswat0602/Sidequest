@@ -148,6 +148,13 @@
 		if (run) begin(run.stage, attempt + 1);
 	}
 
+	function handleRestartClick(event: MouseEvent) {
+		if (event.detail > 0 && event.currentTarget instanceof HTMLButtonElement) {
+			event.currentTarget.blur();
+		}
+		retry();
+	}
+
 	function exit() {
 		run = null;
 		phase = 'menu';
@@ -277,7 +284,7 @@
 				{#if phase === 'play'}
 					<div class="dash-actions">
 						<button onclick={() => (phase = 'pause')}>Pause</button>
-						<button onclick={retry}>Restart</button>
+						<button onclick={handleRestartClick}>Restart</button>
 						<button onclick={exit}>Stage select</button>
 					</div>
 				{/if}
