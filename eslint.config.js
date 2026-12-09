@@ -37,6 +37,10 @@ export default defineConfig(
 		}
 	},
 	{
+		files: ['.agent/scripts/*.mjs', '.agent/templates/*.ts'],
+		...ts.configs.disableTypeChecked
+	},
+	{
 		// Override or add rule settings here, such as:
 		// 'svelte/button-has-type': 'error'
 		rules: {}

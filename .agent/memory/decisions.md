@@ -1,0 +1,27 @@
+# Side Quest Architectural Decisions Log
+
+Append major cross-cutting architectural choices here so future agents preserve rationale rather than reversing decisions accidentally.
+
+- **Svelte 5 + SvelteKit 3 + Pure TS Game Isolation**:
+  - **Decision**: Use HTML5 `<canvas>` 2D (simple arcade), PixiJS v8 + Rapier2D (physics 2D when added), and vanilla Three.js (3D) hosted inside `<GameShell>`. Avoid React, R3F, and monolithic Phaser wrappers.
+  - **Why**: Keeps pure simulation testable in Vitest without DOM/WebGL, avoids duplicate UI frameworks, and gives deterministic `destroy()` GPU cleanup.
+
+- **Guest Ephemeral `sessionStorage` vs. Cloud MongoDB**:
+  - **Decision**: Active per-game progression lives in `sessionStorage` (`sq_game_v1_<slug>/${owner ?? 'guest'}`) via `createAccountStateController`. Only signed-in users persist to MongoDB (`/api/games/[slug]/state`), IndexedDB replays (`replay-db.ts`), and `score-outbox.ts`.
+  - **Why**: Guarantees guest progress automatically vanishes when the browser session/tab closes without mixing guest data into signed-in accounts.
+
+- **Signed Run-Session Anti-Cheat Tokens (`anti-cheat.ts`)**:
+  - **Decision**: Public leaderboard submissions (`POST /api/games/[slug]/scores`) validate single-use HMAC-SHA256 `runToken`s (`POST /api/games/[slug]/session`) against user identity, game slug, expiry, and `getMinRunDurationMs`.
+  - **Why**: Blocks client-fabricated score submissions and instant replay cheating while staying backwards-compatible with offline `score-outbox.ts` retries.
+
+- **Static Audio Pack & Runtime Manifest (`static/audio/audio_manifest.json`)**:
+  - **Decision**: Serve 168 sound cues across 14 packs cleanly from `static/audio/` through `platformAudio` (`src/lib/platform/audio/audio-engine.ts`), reading `src` / `loop` / `volume` / `jitter` from `/audio/audio_manifest.json` at runtime.
+  - **Why**: Zero JS bundle bloat, lazy per-game loading (~0.4–1 MB per game), non-BGM continuous loop tracking (`playLoop` / `stopLoop`), buffer eviction on exit (`releaseGame`), and zero-code `.wav` -> `.ogg` / CC0 replacements.
+
+- **Vite Rolldown Chunk Splitting (`vite.config.ts`)**:
+  - **Decision**: Split `three` cleanly into isolated vendor chunks (`vendor-three-core`, `vendor-three`) with `maxSize: 380_000`.
+  - **Why**: Eliminates `> 500 kB` build warnings and prevents Hub & 2D games from downloading WebGL code.
+
+- **Untracked Prototypes (`dev/`)**:
+  - **Decision**: `dev/` is ignored in `.gitignore` and kept untracked in Git (`git rm -r --cached dev`).
+  - **Why**: Keeps raw HTML experiments & source assets separate from production SvelteKit routes.

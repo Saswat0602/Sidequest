@@ -1,0 +1,30 @@
+{
+	"sidequest-pre-tool-guard": {
+		"PreToolUse": [
+			{
+				"matcher": "edit_file|write_file|run_command",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "node ./scripts/pre-tool-guard.mjs",
+						"timeout": 10
+					}
+				]
+			}
+		]
+	},
+	"sidequest-post-tool-audit": {
+		"PostToolUse": [
+			{
+				"matcher": "edit_file|write_file",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "node ./scripts/post-tool-audit.mjs",
+						"timeout": 10
+					}
+				]
+			}
+		]
+	}
+}
