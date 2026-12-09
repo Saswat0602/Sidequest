@@ -1,84 +1,84 @@
 {
   "shared": {
     "ui_hover": {
-      "src": "/audio/shared/ui_hover.wav",
+      "src": "/audio/shared/ui_hover.ogg",
       "loop": false,
       "volume": 0.45,
       "jitter": 0.03,
       "description": "Soft hover tick on buttons"
     },
     "ui_click": {
-      "src": "/audio/shared/ui_click.wav",
+      "src": "/audio/shared/ui_click.ogg",
       "loop": false,
       "volume": 0.75,
       "jitter": 0.04,
       "description": "Crisp primary button click"
     },
     "ui_back": {
-      "src": "/audio/shared/ui_back.wav",
+      "src": "/audio/shared/ui_back.ogg",
       "loop": false,
       "volume": 0.7,
       "jitter": 0.03,
       "description": "Lower back/cancel click"
     },
     "ui_toggle": {
-      "src": "/audio/shared/ui_toggle.wav",
+      "src": "/audio/shared/ui_toggle.ogg",
       "loop": false,
       "volume": 0.65,
       "jitter": 0.02,
       "description": "Switch toggle snap"
     },
     "modal_open": {
-      "src": "/audio/shared/modal_open.wav",
+      "src": "/audio/shared/modal_open.ogg",
       "loop": false,
       "volume": 0.65,
       "jitter": 0.0,
       "description": "Modal/drawer open swoosh"
     },
     "modal_close": {
-      "src": "/audio/shared/modal_close.wav",
+      "src": "/audio/shared/modal_close.ogg",
       "loop": false,
       "volume": 0.65,
       "jitter": 0.0,
       "description": "Modal/drawer close swoosh"
     },
     "countdown_321": {
-      "src": "/audio/shared/countdown_321.wav",
+      "src": "/audio/shared/countdown_321.ogg",
       "loop": false,
       "volume": 0.8,
       "jitter": 0.0,
       "description": "Countdown tick (3, 2, 1)"
     },
     "countdown_go": {
-      "src": "/audio/shared/countdown_go.wav",
+      "src": "/audio/shared/countdown_go.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.0,
       "description": "Countdown GO chime"
     },
     "star_1": {
-      "src": "/audio/shared/star_1.wav",
+      "src": "/audio/shared/star_1.ogg",
       "loop": false,
       "volume": 0.82,
       "jitter": 0.0,
       "description": "1st star earned"
     },
     "star_2": {
-      "src": "/audio/shared/star_2.wav",
+      "src": "/audio/shared/star_2.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.0,
       "description": "2nd star earned"
     },
     "star_3": {
-      "src": "/audio/shared/star_3.wav",
+      "src": "/audio/shared/star_3.ogg",
       "loop": false,
       "volume": 0.9,
       "jitter": 0.0,
       "description": "3rd star earned sparkle"
     },
     "error_buzz": {
-      "src": "/audio/shared/error_buzz.wav",
+      "src": "/audio/shared/error_buzz.ogg",
       "loop": false,
       "volume": 0.7,
       "jitter": 0.0,
@@ -87,133 +87,133 @@
   },
   "angrybird": {
     "bgm_meadow": {
-      "src": "/audio/angrybird/bgm_meadow.wav",
+      "src": "/audio/angrybird/bgm_meadow.ogg",
       "loop": true,
       "volume": 0.45,
       "jitter": 0.0,
       "description": "Upbeat playful meadow BGM loop"
     },
     "sling_stretch": {
-      "src": "/audio/angrybird/sling_stretch.wav",
+      "src": "/audio/angrybird/sling_stretch.ogg",
       "loop": false,
       "volume": 0.7,
       "jitter": 0.06,
       "description": "Elastic rubber band stretch"
     },
     "sling_release": {
-      "src": "/audio/angrybird/sling_release.wav",
+      "src": "/audio/angrybird/sling_release.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.06,
       "description": "Slingshot snap launch"
     },
     "bird_launch_red": {
-      "src": "/audio/angrybird/bird_launch_red.wav",
+      "src": "/audio/angrybird/bird_launch_red.ogg",
       "loop": false,
       "volume": 0.8,
       "jitter": 0.06,
       "description": "Red bird launch cry"
     },
     "bird_ability_turbo": {
-      "src": "/audio/angrybird/bird_ability_turbo.wav",
+      "src": "/audio/angrybird/bird_ability_turbo.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.06,
       "description": "Yellow bird turbo dash"
     },
     "bird_ability_split": {
-      "src": "/audio/angrybird/bird_ability_split.wav",
+      "src": "/audio/angrybird/bird_ability_split.ogg",
       "loop": false,
       "volume": 0.82,
       "jitter": 0.06,
       "description": "Blue bird 3-way split"
     },
     "bird_ability_bomb": {
-      "src": "/audio/angrybird/bird_ability_bomb.wav",
+      "src": "/audio/angrybird/bird_ability_bomb.ogg",
       "loop": false,
       "volume": 0.95,
       "jitter": 0.06,
       "description": "Black bird heavy bomb blast"
     },
     "bird_ability_egg": {
-      "src": "/audio/angrybird/bird_ability_egg.wav",
+      "src": "/audio/angrybird/bird_ability_egg.ogg",
       "loop": false,
       "volume": 0.8,
       "jitter": 0.06,
       "description": "White bird egg drop whistle"
     },
     "ice_hit": {
-      "src": "/audio/angrybird/ice_hit.wav",
+      "src": "/audio/angrybird/ice_hit.ogg",
       "loop": false,
       "volume": 0.72,
       "jitter": 0.06,
       "description": "Ice/glass light hit"
     },
     "ice_break": {
-      "src": "/audio/angrybird/ice_break.wav",
+      "src": "/audio/angrybird/ice_break.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.06,
       "description": "Ice/glass shatter"
     },
     "wood_hit": {
-      "src": "/audio/angrybird/wood_hit.wav",
+      "src": "/audio/angrybird/wood_hit.ogg",
       "loop": false,
       "volume": 0.75,
       "jitter": 0.06,
       "description": "Wood beam knock"
     },
     "wood_break": {
-      "src": "/audio/angrybird/wood_break.wav",
+      "src": "/audio/angrybird/wood_break.ogg",
       "loop": false,
       "volume": 0.88,
       "jitter": 0.06,
       "description": "Wood splinter crack"
     },
     "stone_hit": {
-      "src": "/audio/angrybird/stone_hit.wav",
+      "src": "/audio/angrybird/stone_hit.ogg",
       "loop": false,
       "volume": 0.8,
       "jitter": 0.06,
       "description": "Stone block thud"
     },
     "stone_break": {
-      "src": "/audio/angrybird/stone_break.wav",
+      "src": "/audio/angrybird/stone_break.ogg",
       "loop": false,
       "volume": 0.9,
       "jitter": 0.06,
       "description": "Stone crumble break"
     },
     "tnt_explode": {
-      "src": "/audio/angrybird/tnt_explode.wav",
+      "src": "/audio/angrybird/tnt_explode.ogg",
       "loop": false,
       "volume": 0.95,
       "jitter": 0.06,
       "description": "TNT chain detonation"
     },
     "pig_hit": {
-      "src": "/audio/angrybird/pig_hit.wav",
+      "src": "/audio/angrybird/pig_hit.ogg",
       "loop": false,
       "volume": 0.75,
       "jitter": 0.06,
       "description": "Pig hurt oink"
     },
     "pig_pop": {
-      "src": "/audio/angrybird/pig_pop.wav",
+      "src": "/audio/angrybird/pig_pop.ogg",
       "loop": false,
       "volume": 0.88,
       "jitter": 0.06,
       "description": "Pig defeated pop"
     },
     "level_win": {
-      "src": "/audio/angrybird/level_win.wav",
+      "src": "/audio/angrybird/level_win.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.0,
       "description": "Stage cleared fanfare"
     },
     "level_fail": {
-      "src": "/audio/angrybird/level_fail.wav",
+      "src": "/audio/angrybird/level_fail.ogg",
       "loop": false,
       "volume": 0.8,
       "jitter": 0.0,
@@ -222,98 +222,98 @@
   },
   "devil": {
     "bgm_troll": {
-      "src": "/audio/devil/bgm_troll.wav",
+      "src": "/audio/devil/bgm_troll.ogg",
       "loop": true,
       "volume": 0.35,
       "jitter": 0.0,
       "description": "Minimal quirky troll tension loop"
     },
     "step": {
-      "src": "/audio/devil/step.wav",
+      "src": "/audio/devil/step.ogg",
       "loop": false,
       "volume": 0.45,
       "jitter": 0.06,
       "description": "Crisp runner footstep"
     },
     "jump": {
-      "src": "/audio/devil/jump.wav",
+      "src": "/audio/devil/jump.ogg",
       "loop": false,
       "volume": 0.78,
       "jitter": 0.06,
       "description": "Tight platform jump"
     },
     "land": {
-      "src": "/audio/devil/land.wav",
+      "src": "/audio/devil/land.ogg",
       "loop": false,
       "volume": 0.55,
       "jitter": 0.06,
       "description": "Soft landing thud"
     },
     "trap_floor_drop": {
-      "src": "/audio/devil/trap_floor_drop.wav",
+      "src": "/audio/devil/trap_floor_drop.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.06,
       "description": "Floor crumble & drop"
     },
     "trap_spikes": {
-      "src": "/audio/devil/trap_spikes.wav",
+      "src": "/audio/devil/trap_spikes.ogg",
       "loop": false,
       "volume": 0.88,
       "jitter": 0.06,
       "description": "Pop-up spikes metallic shing"
     },
     "trap_crusher": {
-      "src": "/audio/devil/trap_crusher.wav",
+      "src": "/audio/devil/trap_crusher.ogg",
       "loop": false,
       "volume": 0.92,
       "jitter": 0.06,
       "description": "Heavy crusher slam"
     },
     "trap_spring": {
-      "src": "/audio/devil/trap_spring.wav",
+      "src": "/audio/devil/trap_spring.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.06,
       "description": "Comical springboard boing"
     },
     "trap_saw_loop": {
-      "src": "/audio/devil/trap_saw_loop.wav",
+      "src": "/audio/devil/trap_saw_loop.ogg",
       "loop": true,
       "volume": 0.55,
       "jitter": 0.0,
       "description": "Chasing buzzsaw loop"
     },
     "trap_door_flee": {
-      "src": "/audio/devil/trap_door_flee.wav",
+      "src": "/audio/devil/trap_door_flee.ogg",
       "loop": false,
       "volume": 0.82,
       "jitter": 0.06,
       "description": "Fleeing door cheeky slide-whistle"
     },
     "death_pop": {
-      "src": "/audio/devil/death_pop.wav",
+      "src": "/audio/devil/death_pop.ogg",
       "loop": false,
       "volume": 0.88,
       "jitter": 0.06,
       "description": "Ultra-fast death pop (<0.15s)"
     },
     "key_pickup": {
-      "src": "/audio/devil/key_pickup.wav",
+      "src": "/audio/devil/key_pickup.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.06,
       "description": "Key collected chime"
     },
     "door_enter": {
-      "src": "/audio/devil/door_enter.wav",
+      "src": "/audio/devil/door_enter.ogg",
       "loop": false,
       "volume": 0.8,
       "jitter": 0.06,
       "description": "Door iris-wipe transition"
     },
     "crown_win": {
-      "src": "/audio/devil/crown_win.wav",
+      "src": "/audio/devil/crown_win.ogg",
       "loop": false,
       "volume": 0.9,
       "jitter": 0.0,
@@ -322,84 +322,84 @@
   },
   "pacman": {
     "intro_jingle": {
-      "src": "/audio/pacman/intro_jingle.wav",
+      "src": "/audio/pacman/intro_jingle.ogg",
       "loop": false,
       "volume": 0.8,
       "jitter": 0.0,
       "description": "Classic opening arcade jingle"
     },
     "waka_1": {
-      "src": "/audio/pacman/waka_1.wav",
+      "src": "/audio/pacman/waka_1.ogg",
       "loop": false,
       "volume": 0.7,
       "jitter": 0.0,
       "description": "Pellet eat tone A"
     },
     "waka_2": {
-      "src": "/audio/pacman/waka_2.wav",
+      "src": "/audio/pacman/waka_2.ogg",
       "loop": false,
       "volume": 0.7,
       "jitter": 0.0,
       "description": "Pellet eat tone B"
     },
     "siren_tier1": {
-      "src": "/audio/pacman/siren_tier1.wav",
+      "src": "/audio/pacman/siren_tier1.ogg",
       "loop": true,
       "volume": 0.4,
       "jitter": 0.0,
       "description": "Ghost siren loop (Tier 1)"
     },
     "siren_tier2": {
-      "src": "/audio/pacman/siren_tier2.wav",
+      "src": "/audio/pacman/siren_tier2.ogg",
       "loop": true,
       "volume": 0.45,
       "jitter": 0.0,
       "description": "Ghost siren loop (Tier 2 faster)"
     },
     "siren_fright": {
-      "src": "/audio/pacman/siren_fright.wav",
+      "src": "/audio/pacman/siren_fright.ogg",
       "loop": true,
       "volume": 0.48,
       "jitter": 0.0,
       "description": "Frightened ghosts blue mode loop"
     },
     "siren_eyes": {
-      "src": "/audio/pacman/siren_eyes.wav",
+      "src": "/audio/pacman/siren_eyes.ogg",
       "loop": true,
       "volume": 0.48,
       "jitter": 0.0,
       "description": "Eaten ghost eyes returning loop"
     },
     "power_pellet": {
-      "src": "/audio/pacman/power_pellet.wav",
+      "src": "/audio/pacman/power_pellet.ogg",
       "loop": false,
       "volume": 0.82,
       "jitter": 0.06,
       "description": "Power pellet pickup"
     },
     "ghost_eaten": {
-      "src": "/audio/pacman/ghost_eaten.wav",
+      "src": "/audio/pacman/ghost_eaten.ogg",
       "loop": false,
       "volume": 0.88,
       "jitter": 0.06,
       "description": "Ghost chomp crunch"
     },
     "fruit_bonus": {
-      "src": "/audio/pacman/fruit_bonus.wav",
+      "src": "/audio/pacman/fruit_bonus.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.06,
       "description": "Bonus fruit collected"
     },
     "extra_life": {
-      "src": "/audio/pacman/extra_life.wav",
+      "src": "/audio/pacman/extra_life.ogg",
       "loop": false,
       "volume": 0.88,
       "jitter": 0.0,
       "description": "1-UP extra life chime"
     },
     "death": {
-      "src": "/audio/pacman/death.wav",
+      "src": "/audio/pacman/death.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.0,
@@ -408,98 +408,98 @@
   },
   "tresure": {
     "bgm_island": {
-      "src": "/audio/tresure/bgm_island.wav",
+      "src": "/audio/tresure/bgm_island.ogg",
       "loop": true,
       "volume": 0.45,
       "jitter": 0.0,
       "description": "Relaxed coastal marimba exploration loop"
     },
     "bgm_ruins": {
-      "src": "/audio/tresure/bgm_ruins.wav",
+      "src": "/audio/tresure/bgm_ruins.ogg",
       "loop": true,
       "volume": 0.45,
       "jitter": 0.0,
       "description": "Tense ancient ruins percussion loop"
     },
     "step_sand": {
-      "src": "/audio/tresure/step_sand.wav",
+      "src": "/audio/tresure/step_sand.ogg",
       "loop": false,
       "volume": 0.5,
       "jitter": 0.06,
       "description": "Sand footstep crunch"
     },
     "step_grass": {
-      "src": "/audio/tresure/step_grass.wav",
+      "src": "/audio/tresure/step_grass.ogg",
       "loop": false,
       "volume": 0.48,
       "jitter": 0.06,
       "description": "Grass rustle step"
     },
     "step_stone": {
-      "src": "/audio/tresure/step_stone.wav",
+      "src": "/audio/tresure/step_stone.ogg",
       "loop": false,
       "volume": 0.55,
       "jitter": 0.06,
       "description": "Ruin stone tap"
     },
     "step_water": {
-      "src": "/audio/tresure/step_water.wav",
+      "src": "/audio/tresure/step_water.ogg",
       "loop": false,
       "volume": 0.6,
       "jitter": 0.06,
       "description": "Shallow water splash"
     },
     "sonar_ping": {
-      "src": "/audio/tresure/sonar_ping.wav",
+      "src": "/audio/tresure/sonar_ping.ogg",
       "loop": false,
       "volume": 0.82,
       "jitter": 0.06,
       "description": "Relic compass ground sonar ping"
     },
     "shovel_dig": {
-      "src": "/audio/tresure/shovel_dig.wav",
+      "src": "/audio/tresure/shovel_dig.ogg",
       "loop": false,
       "volume": 0.8,
       "jitter": 0.06,
       "description": "Shovel scooping dirt"
     },
     "bottle_map": {
-      "src": "/audio/tresure/bottle_map.wav",
+      "src": "/audio/tresure/bottle_map.ogg",
       "loop": false,
       "volume": 0.8,
       "jitter": 0.06,
       "description": "Message bottle cork pop"
     },
     "relic_found": {
-      "src": "/audio/tresure/relic_found.wav",
+      "src": "/audio/tresure/relic_found.ogg",
       "loop": false,
       "volume": 0.92,
       "jitter": 0.0,
       "description": "Legendary relic discovery chord"
     },
     "coin_shop": {
-      "src": "/audio/tresure/coin_shop.wav",
+      "src": "/audio/tresure/coin_shop.ogg",
       "loop": false,
       "volume": 0.82,
       "jitter": 0.06,
       "description": "Gold coin / camp shop upgrade"
     },
     "rune_gate": {
-      "src": "/audio/tresure/rune_gate.wav",
+      "src": "/audio/tresure/rune_gate.ogg",
       "loop": false,
       "volume": 0.88,
       "jitter": 0.06,
       "description": "Stone rune switch & heavy gate grind"
     },
     "lantern_flash": {
-      "src": "/audio/tresure/lantern_flash.wav",
+      "src": "/audio/tresure/lantern_flash.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.06,
       "description": "Lantern flash stun burst"
     },
     "sentinel_hit": {
-      "src": "/audio/tresure/sentinel_hit.wav",
+      "src": "/audio/tresure/sentinel_hit.ogg",
       "loop": false,
       "volume": 0.9,
       "jitter": 0.06,
@@ -508,77 +508,77 @@
   },
   "ragdoll-archer": {
     "bgm_duel": {
-      "src": "/audio/ragdoll-archer/bgm_duel.wav",
+      "src": "/audio/ragdoll-archer/bgm_duel.ogg",
       "loop": true,
       "volume": 0.42,
       "jitter": 0.0,
       "description": "Gritty dark archery tension loop"
     },
     "bow_draw": {
-      "src": "/audio/ragdoll-archer/bow_draw.wav",
+      "src": "/audio/ragdoll-archer/bow_draw.ogg",
       "loop": false,
       "volume": 0.72,
       "jitter": 0.06,
       "description": "Bowstring draw creak"
     },
     "bow_release": {
-      "src": "/audio/ragdoll-archer/bow_release.wav",
+      "src": "/audio/ragdoll-archer/bow_release.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.06,
       "description": "Arrow release twang"
     },
     "arrow_whoosh": {
-      "src": "/audio/ragdoll-archer/arrow_whoosh.wav",
+      "src": "/audio/ragdoll-archer/arrow_whoosh.ogg",
       "loop": false,
       "volume": 0.65,
       "jitter": 0.06,
       "description": "Arrow flying through air"
     },
     "arrow_wood": {
-      "src": "/audio/ragdoll-archer/arrow_wood.wav",
+      "src": "/audio/ragdoll-archer/arrow_wood.ogg",
       "loop": false,
       "volume": 0.8,
       "jitter": 0.06,
       "description": "Arrow thwack into wood/ground"
     },
     "arrow_armor": {
-      "src": "/audio/ragdoll-archer/arrow_armor.wav",
+      "src": "/audio/ragdoll-archer/arrow_armor.ogg",
       "loop": false,
       "volume": 0.88,
       "jitter": 0.06,
       "description": "Armor/shield metallic deflection"
     },
     "arrow_body": {
-      "src": "/audio/ragdoll-archer/arrow_body.wav",
+      "src": "/audio/ragdoll-archer/arrow_body.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.06,
       "description": "Body hit thud"
     },
     "headshot_crit": {
-      "src": "/audio/ragdoll-archer/headshot_crit.wav",
+      "src": "/audio/ragdoll-archer/headshot_crit.ogg",
       "loop": false,
       "volume": 0.92,
       "jitter": 0.06,
       "description": "Crisp headshot crit ding"
     },
     "ragdoll_thud": {
-      "src": "/audio/ragdoll-archer/ragdoll_thud.wav",
+      "src": "/audio/ragdoll-archer/ragdoll_thud.ogg",
       "loop": false,
       "volume": 0.68,
       "jitter": 0.06,
       "description": "Ragdoll ground tumble"
     },
     "slowmo_whoosh": {
-      "src": "/audio/ragdoll-archer/slowmo_whoosh.wav",
+      "src": "/audio/ragdoll-archer/slowmo_whoosh.ogg",
       "loop": false,
       "volume": 0.82,
       "jitter": 0.06,
       "description": "Kill-cam slow-mo bass sweep"
     },
     "match_win": {
-      "src": "/audio/ragdoll-archer/match_win.wav",
+      "src": "/audio/ragdoll-archer/match_win.ogg",
       "loop": false,
       "volume": 0.88,
       "jitter": 0.0,
@@ -587,63 +587,63 @@
   },
   "skyhook": {
     "bgm_skyhook": {
-      "src": "/audio/skyhook/bgm_skyhook.wav",
+      "src": "/audio/skyhook/bgm_skyhook.ogg",
       "loop": true,
       "volume": 0.45,
       "jitter": 0.0,
       "description": "High-momentum kinetic synth loop"
     },
     "hook_fire": {
-      "src": "/audio/skyhook/hook_fire.wav",
+      "src": "/audio/skyhook/hook_fire.ogg",
       "loop": false,
       "volume": 0.82,
       "jitter": 0.06,
       "description": "Pneumatic grapple launch"
     },
     "hook_latch": {
-      "src": "/audio/skyhook/hook_latch.wav",
+      "src": "/audio/skyhook/hook_latch.ogg",
       "loop": false,
       "volume": 0.9,
       "jitter": 0.06,
       "description": "Crisp metallic anchor latch"
     },
     "hook_release": {
-      "src": "/audio/skyhook/hook_release.wav",
+      "src": "/audio/skyhook/hook_release.ogg",
       "loop": false,
       "volume": 0.78,
       "jitter": 0.06,
       "description": "Grapple release air whoosh"
     },
     "wind_loop": {
-      "src": "/audio/skyhook/wind_loop.wav",
+      "src": "/audio/skyhook/wind_loop.ogg",
       "loop": true,
       "volume": 0.35,
       "jitter": 0.0,
       "description": "Continuous high-speed wind bed"
     },
     "boost_ring": {
-      "src": "/audio/skyhook/boost_ring.wav",
+      "src": "/audio/skyhook/boost_ring.ogg",
       "loop": false,
       "volume": 0.88,
       "jitter": 0.06,
       "description": "Boost ring momentum chime"
     },
     "bounce_pad": {
-      "src": "/audio/skyhook/bounce_pad.wav",
+      "src": "/audio/skyhook/bounce_pad.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.06,
       "description": "Bounce pad thump"
     },
     "hazard_zap": {
-      "src": "/audio/skyhook/hazard_zap.wav",
+      "src": "/audio/skyhook/hazard_zap.ogg",
       "loop": false,
       "volume": 0.88,
       "jitter": 0.06,
       "description": "Hazard collision zap"
     },
     "finish_portal": {
-      "src": "/audio/skyhook/finish_portal.wav",
+      "src": "/audio/skyhook/finish_portal.ogg",
       "loop": false,
       "volume": 0.9,
       "jitter": 0.0,
@@ -652,77 +652,77 @@
   },
   "neon-blade": {
     "bgm_cyber": {
-      "src": "/audio/neon-blade/bgm_cyber.wav",
+      "src": "/audio/neon-blade/bgm_cyber.ogg",
       "loop": true,
       "volume": 0.48,
       "jitter": 0.0,
       "description": "130 BPM darksynth cyberpunk loop"
     },
     "slash_1": {
-      "src": "/audio/neon-blade/slash_1.wav",
+      "src": "/audio/neon-blade/slash_1.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.06,
       "description": "Katana slash variation 1"
     },
     "slash_2": {
-      "src": "/audio/neon-blade/slash_2.wav",
+      "src": "/audio/neon-blade/slash_2.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.06,
       "description": "Katana slash variation 2"
     },
     "slash_charged": {
-      "src": "/audio/neon-blade/slash_charged.wav",
+      "src": "/audio/neon-blade/slash_charged.ogg",
       "loop": false,
       "volume": 0.92,
       "jitter": 0.06,
       "description": "Heavy charged plasma cleave"
     },
     "parry_slice": {
-      "src": "/audio/neon-blade/parry_slice.wav",
+      "src": "/audio/neon-blade/parry_slice.ogg",
       "loop": false,
       "volume": 0.95,
       "jitter": 0.06,
       "description": "Bullet slice / parry SHING + sub"
     },
     "dash_zip": {
-      "src": "/audio/neon-blade/dash_zip.wav",
+      "src": "/audio/neon-blade/dash_zip.ogg",
       "loop": false,
       "volume": 0.82,
       "jitter": 0.06,
       "description": "Cyber dash electronic zip"
     },
     "enemy_telegraph": {
-      "src": "/audio/neon-blade/enemy_telegraph.wav",
+      "src": "/audio/neon-blade/enemy_telegraph.ogg",
       "loop": false,
       "volume": 0.78,
       "jitter": 0.06,
       "description": "Enemy laser lock-on beep"
     },
     "enemy_cleave": {
-      "src": "/audio/neon-blade/enemy_cleave.wav",
+      "src": "/audio/neon-blade/enemy_cleave.ogg",
       "loop": false,
       "volume": 0.88,
       "jitter": 0.06,
       "description": "Enemy cyber cleave crunch"
     },
     "combo_ping": {
-      "src": "/audio/neon-blade/combo_ping.wav",
+      "src": "/audio/neon-blade/combo_ping.ogg",
       "loop": false,
       "volume": 0.78,
       "jitter": 0.06,
       "description": "Combo counter rising ping (pitch-scale in code)"
     },
     "slowmo_enter": {
-      "src": "/audio/neon-blade/slowmo_enter.wav",
+      "src": "/audio/neon-blade/slowmo_enter.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.06,
       "description": "Time-slow bass warp"
     },
     "stage_clear": {
-      "src": "/audio/neon-blade/stage_clear.wav",
+      "src": "/audio/neon-blade/stage_clear.ogg",
       "loop": false,
       "volume": 0.88,
       "jitter": 0.0,
@@ -731,56 +731,56 @@
   },
   "neon-dash": {
     "bgm_dash": {
-      "src": "/audio/neon-dash/bgm_dash.wav",
+      "src": "/audio/neon-dash/bgm_dash.ogg",
       "loop": true,
       "volume": 0.5,
       "jitter": 0.0,
       "description": "134 BPM driving synthwave runner loop"
     },
     "jump": {
-      "src": "/audio/neon-dash/jump.wav",
+      "src": "/audio/neon-dash/jump.ogg",
       "loop": false,
       "volume": 0.82,
       "jitter": 0.06,
       "description": "Punchy synth jump"
     },
     "air_dash": {
-      "src": "/audio/neon-dash/air_dash.wav",
+      "src": "/audio/neon-dash/air_dash.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.06,
       "description": "Air-dash jet burst"
     },
     "gravity_flip": {
-      "src": "/audio/neon-dash/gravity_flip.wav",
+      "src": "/audio/neon-dash/gravity_flip.ogg",
       "loop": false,
       "volume": 0.84,
       "jitter": 0.06,
       "description": "Gravity flip sci-fi sweep"
     },
     "speed_pad": {
-      "src": "/audio/neon-dash/speed_pad.wav",
+      "src": "/audio/neon-dash/speed_pad.ogg",
       "loop": false,
       "volume": 0.86,
       "jitter": 0.06,
       "description": "Speed pad turbo zoom"
     },
     "orb_pickup": {
-      "src": "/audio/neon-dash/orb_pickup.wav",
+      "src": "/audio/neon-dash/orb_pickup.ogg",
       "loop": false,
       "volume": 0.8,
       "jitter": 0.06,
       "description": "Collectible orb chime (pitch-scale for streaks)"
     },
     "near_miss": {
-      "src": "/audio/neon-dash/near_miss.wav",
+      "src": "/audio/neon-dash/near_miss.ogg",
       "loop": false,
       "volume": 0.78,
       "jitter": 0.06,
       "description": "Near-miss whip crack"
     },
     "crash_shatter": {
-      "src": "/audio/neon-dash/crash_shatter.wav",
+      "src": "/audio/neon-dash/crash_shatter.ogg",
       "loop": false,
       "volume": 0.92,
       "jitter": 0.06,
@@ -789,63 +789,63 @@
   },
   "space-dash": {
     "bgm_space": {
-      "src": "/audio/space-dash/bgm_space.wav",
+      "src": "/audio/space-dash/bgm_space.ogg",
       "loop": true,
       "volume": 0.45,
       "jitter": 0.0,
       "description": "Atmospheric spacewave arpeggio loop"
     },
     "thruster_loop": {
-      "src": "/audio/space-dash/thruster_loop.wav",
+      "src": "/audio/space-dash/thruster_loop.ogg",
       "loop": true,
       "volume": 0.32,
       "jitter": 0.0,
       "description": "Ship engine thruster hum loop"
     },
     "lane_shift": {
-      "src": "/audio/space-dash/lane_shift.wav",
+      "src": "/audio/space-dash/lane_shift.ogg",
       "loop": false,
       "volume": 0.75,
       "jitter": 0.06,
       "description": "Lane-shift / barrel roll swoosh"
     },
     "hyper_boost": {
-      "src": "/audio/space-dash/hyper_boost.wav",
+      "src": "/audio/space-dash/hyper_boost.ogg",
       "loop": false,
       "volume": 0.88,
       "jitter": 0.06,
       "description": "Hyper-boost sonic riser"
     },
     "energy_cell": {
-      "src": "/audio/space-dash/energy_cell.wav",
+      "src": "/audio/space-dash/energy_cell.ogg",
       "loop": false,
       "volume": 0.82,
       "jitter": 0.06,
       "description": "Energy cell pickup chirp"
     },
     "shield_hit": {
-      "src": "/audio/space-dash/shield_hit.wav",
+      "src": "/audio/space-dash/shield_hit.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.06,
       "description": "Energy shield absorb buzz"
     },
     "shield_down": {
-      "src": "/audio/space-dash/shield_down.wav",
+      "src": "/audio/space-dash/shield_down.ogg",
       "loop": false,
       "volume": 0.88,
       "jitter": 0.06,
       "description": "Shield depleted power-down"
     },
     "hull_alarm": {
-      "src": "/audio/space-dash/hull_alarm.wav",
+      "src": "/audio/space-dash/hull_alarm.ogg",
       "loop": false,
       "volume": 0.8,
       "jitter": 0.06,
       "description": "Low-hull cockpit klaxon"
     },
     "ship_explode": {
-      "src": "/audio/space-dash/ship_explode.wav",
+      "src": "/audio/space-dash/ship_explode.ogg",
       "loop": false,
       "volume": 0.95,
       "jitter": 0.06,
@@ -854,91 +854,91 @@
   },
   "shooter": {
     "bgm_combat": {
-      "src": "/audio/shooter/bgm_combat.wav",
+      "src": "/audio/shooter/bgm_combat.ogg",
       "loop": true,
       "volume": 0.44,
       "jitter": 0.0,
       "description": "Gritty tactical industrial combat loop"
     },
     "gun_pistol": {
-      "src": "/audio/shooter/gun_pistol.wav",
+      "src": "/audio/shooter/gun_pistol.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.06,
       "description": "Punchy pistol shot"
     },
     "gun_shotgun": {
-      "src": "/audio/shooter/gun_shotgun.wav",
+      "src": "/audio/shooter/gun_shotgun.ogg",
       "loop": false,
       "volume": 0.92,
       "jitter": 0.06,
       "description": "Heavy booming shotgun blast"
     },
     "gun_smg": {
-      "src": "/audio/shooter/gun_smg.wav",
+      "src": "/audio/shooter/gun_smg.ogg",
       "loop": false,
       "volume": 0.78,
       "jitter": 0.06,
       "description": "Rapid tactical SMG pop"
     },
     "gun_railgun": {
-      "src": "/audio/shooter/gun_railgun.wav",
+      "src": "/audio/shooter/gun_railgun.ogg",
       "loop": false,
       "volume": 0.9,
       "jitter": 0.06,
       "description": "High-powered energy/sniper crack"
     },
     "dry_click": {
-      "src": "/audio/shooter/dry_click.wav",
+      "src": "/audio/shooter/dry_click.ogg",
       "loop": false,
       "volume": 0.78,
       "jitter": 0.06,
       "description": "Empty magazine dry click"
     },
     "reload": {
-      "src": "/audio/shooter/reload.wav",
+      "src": "/audio/shooter/reload.ogg",
       "loop": false,
       "volume": 0.8,
       "jitter": 0.06,
       "description": "Mechanical reload click-clack"
     },
     "hit_marker": {
-      "src": "/audio/shooter/hit_marker.wav",
+      "src": "/audio/shooter/hit_marker.ogg",
       "loop": false,
       "volume": 0.75,
       "jitter": 0.06,
       "description": "Crisp hit-marker confirmation tick"
     },
     "crit_kill": {
-      "src": "/audio/shooter/crit_kill.wav",
+      "src": "/audio/shooter/crit_kill.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.06,
       "description": "Headshot / kill confirm chime"
     },
     "barrel_explode": {
-      "src": "/audio/shooter/barrel_explode.wav",
+      "src": "/audio/shooter/barrel_explode.ogg",
       "loop": false,
       "volume": 0.95,
       "jitter": 0.06,
       "description": "Explosive barrel detonation"
     },
     "pickup_ammo": {
-      "src": "/audio/shooter/pickup_ammo.wav",
+      "src": "/audio/shooter/pickup_ammo.ogg",
       "loop": false,
       "volume": 0.8,
       "jitter": 0.06,
       "description": "Ammo/medkit equip click"
     },
     "dodge_roll": {
-      "src": "/audio/shooter/dodge_roll.wav",
+      "src": "/audio/shooter/dodge_roll.ogg",
       "loop": false,
       "volume": 0.75,
       "jitter": 0.06,
       "description": "Tactical dodge roll swoosh"
     },
     "wave_clear": {
-      "src": "/audio/shooter/wave_clear.wav",
+      "src": "/audio/shooter/wave_clear.ogg",
       "loop": false,
       "volume": 0.88,
       "jitter": 0.0,
@@ -947,63 +947,63 @@
   },
   "pingpong": {
     "bgm_lofi": {
-      "src": "/audio/pingpong/bgm_lofi.wav",
+      "src": "/audio/pingpong/bgm_lofi.ogg",
       "loop": true,
       "volume": 0.22,
       "jitter": 0.0,
       "description": "Subtle lo-fi lounge groove (keep low)"
     },
     "paddle_hit_1": {
-      "src": "/audio/pingpong/paddle_hit_1.wav",
+      "src": "/audio/pingpong/paddle_hit_1.ogg",
       "loop": false,
       "volume": 0.88,
       "jitter": 0.06,
       "description": "Hollow wooden paddle tock A"
     },
     "paddle_hit_2": {
-      "src": "/audio/pingpong/paddle_hit_2.wav",
+      "src": "/audio/pingpong/paddle_hit_2.ogg",
       "loop": false,
       "volume": 0.88,
       "jitter": 0.06,
       "description": "Hollow wooden paddle tock B"
     },
     "table_bounce": {
-      "src": "/audio/pingpong/table_bounce.wav",
+      "src": "/audio/pingpong/table_bounce.ogg",
       "loop": false,
       "volume": 0.8,
       "jitter": 0.06,
       "description": "Crisp table surface pik"
     },
     "power_smash": {
-      "src": "/audio/pingpong/power_smash.wav",
+      "src": "/audio/pingpong/power_smash.ogg",
       "loop": false,
       "volume": 0.95,
       "jitter": 0.06,
       "description": "Power smash crack + air whip"
     },
     "net_cord": {
-      "src": "/audio/pingpong/net_cord.wav",
+      "src": "/audio/pingpong/net_cord.ogg",
       "loop": false,
       "volume": 0.75,
       "jitter": 0.06,
       "description": "Net cord dull thwip"
     },
     "point_win": {
-      "src": "/audio/pingpong/point_win.wav",
+      "src": "/audio/pingpong/point_win.ogg",
       "loop": false,
       "volume": 0.82,
       "jitter": 0.0,
       "description": "Point scored chime"
     },
     "point_lose": {
-      "src": "/audio/pingpong/point_lose.wav",
+      "src": "/audio/pingpong/point_lose.ogg",
       "loop": false,
       "volume": 0.75,
       "jitter": 0.0,
       "description": "Point lost muted tone"
     },
     "match_win": {
-      "src": "/audio/pingpong/match_win.wav",
+      "src": "/audio/pingpong/match_win.ogg",
       "loop": false,
       "volume": 0.9,
       "jitter": 0.0,
@@ -1012,91 +1012,91 @@
   },
   "arcade1-10": {
     "bgm_retro_upbeat": {
-      "src": "/audio/arcade1-10/bgm_retro_upbeat.wav",
+      "src": "/audio/arcade1-10/bgm_retro_upbeat.ogg",
       "loop": true,
       "volume": 0.4,
       "jitter": 0.0,
       "description": "Upbeat chiptune loop (Tetris/Snake/Suika)"
     },
     "bgm_retro_action": {
-      "src": "/audio/arcade1-10/bgm_retro_action.wav",
+      "src": "/audio/arcade1-10/bgm_retro_action.ogg",
       "loop": true,
       "volume": 0.42,
       "jitter": 0.0,
       "description": "High-tempo retro action loop (Galaga/Asteroids/Invaders/Hex)"
     },
     "tetris_rotate": {
-      "src": "/audio/arcade1-10/tetris_rotate.wav",
+      "src": "/audio/arcade1-10/tetris_rotate.ogg",
       "loop": false,
       "volume": 0.72,
       "jitter": 0.06,
       "description": "Tetris piece rotate tick"
     },
     "tetris_drop": {
-      "src": "/audio/arcade1-10/tetris_drop.wav",
+      "src": "/audio/arcade1-10/tetris_drop.ogg",
       "loop": false,
       "volume": 0.82,
       "jitter": 0.06,
       "description": "Tetris hard-drop lock thud"
     },
     "tetris_clear": {
-      "src": "/audio/arcade1-10/tetris_clear.wav",
+      "src": "/audio/arcade1-10/tetris_clear.ogg",
       "loop": false,
       "volume": 0.88,
       "jitter": 0.06,
       "description": "Line clear / Tetris chime"
     },
     "retro_laser": {
-      "src": "/audio/arcade1-10/retro_laser.wav",
+      "src": "/audio/arcade1-10/retro_laser.ogg",
       "loop": false,
       "volume": 0.8,
       "jitter": 0.06,
       "description": "Galaga/Asteroids/Invaders laser pew"
     },
     "retro_explode": {
-      "src": "/audio/arcade1-10/retro_explode.wav",
+      "src": "/audio/arcade1-10/retro_explode.ogg",
       "loop": false,
       "volume": 0.88,
       "jitter": 0.06,
       "description": "Retro arcade explosion / Bomberman blast"
     },
     "invader_step": {
-      "src": "/audio/arcade1-10/invader_step.wav",
+      "src": "/audio/arcade1-10/invader_step.ogg",
       "loop": false,
       "volume": 0.85,
       "jitter": 0.0,
       "description": "Space Invaders bass march step (pitch-cycle 4 notes)"
     },
     "ufo_warble": {
-      "src": "/audio/arcade1-10/ufo_warble.wav",
+      "src": "/audio/arcade1-10/ufo_warble.ogg",
       "loop": true,
       "volume": 0.55,
       "jitter": 0.0,
       "description": "Mystery UFO warble loop"
     },
     "apple_blip": {
-      "src": "/audio/arcade1-10/apple_blip.wav",
+      "src": "/audio/arcade1-10/apple_blip.ogg",
       "loop": false,
       "volume": 0.8,
       "jitter": 0.06,
       "description": "Snake apple / Rhythm orb pickup"
     },
     "dash_jump": {
-      "src": "/audio/arcade1-10/dash_jump.wav",
+      "src": "/audio/arcade1-10/dash_jump.ogg",
       "loop": false,
       "volume": 0.8,
       "jitter": 0.06,
       "description": "Rhythm Dash jump / Super Hex lane click"
     },
     "mine_flag": {
-      "src": "/audio/arcade1-10/mine_flag.wav",
+      "src": "/audio/arcade1-10/mine_flag.ogg",
       "loop": false,
       "volume": 0.75,
       "jitter": 0.06,
       "description": "Minesweeper reveal/flag click"
     },
     "suika_merge": {
-      "src": "/audio/arcade1-10/suika_merge.wav",
+      "src": "/audio/arcade1-10/suika_merge.ogg",
       "loop": false,
       "volume": 0.88,
       "jitter": 0.06,
@@ -1105,98 +1105,98 @@
   },
   "arcade11-20": {
     "bgm_puzzle_chill": {
-      "src": "/audio/arcade11-20/bgm_puzzle_chill.wav",
+      "src": "/audio/arcade11-20/bgm_puzzle_chill.ogg",
       "loop": true,
       "volume": 0.35,
       "jitter": 0.0,
       "description": "Clean puzzle chill loop (2048/Sokoban/Golf/Connect4)"
     },
     "bgm_versus_pulse": {
-      "src": "/audio/arcade11-20/bgm_versus_pulse.wav",
+      "src": "/audio/arcade11-20/bgm_versus_pulse.ogg",
       "loop": true,
       "volume": 0.42,
       "jitter": 0.0,
       "description": "Modern versus pulse loop (TD/Tank/Tron/AirHockey/Missile/Luftrausers)"
     },
     "tile_slide": {
-      "src": "/audio/arcade11-20/tile_slide.wav",
+      "src": "/audio/arcade11-20/tile_slide.ogg",
       "loop": false,
       "volume": 0.68,
       "jitter": 0.06,
       "description": "2048 tile slide / card move"
     },
     "crate_push": {
-      "src": "/audio/arcade11-20/crate_push.wav",
+      "src": "/audio/arcade11-20/crate_push.ogg",
       "loop": false,
       "volume": 0.8,
       "jitter": 0.06,
       "description": "Sokoban crate push / 2048 merge thud"
     },
     "turret_zap": {
-      "src": "/audio/arcade11-20/turret_zap.wav",
+      "src": "/audio/arcade11-20/turret_zap.ogg",
       "loop": false,
       "volume": 0.8,
       "jitter": 0.06,
       "description": "Maze TD turret fire / Missile launch"
     },
     "tank_cannon": {
-      "src": "/audio/arcade11-20/tank_cannon.wav",
+      "src": "/audio/arcade11-20/tank_cannon.ogg",
       "loop": false,
       "volume": 0.88,
       "jitter": 0.06,
       "description": "Tank Trouble cannon / Missile detonation"
     },
     "ricochet_ping": {
-      "src": "/audio/arcade11-20/ricochet_ping.wav",
+      "src": "/audio/arcade11-20/ricochet_ping.ogg",
       "loop": false,
       "volume": 0.82,
       "jitter": 0.06,
       "description": "Tank bullet wall ricochet metallic ping"
     },
     "heal_chime": {
-      "src": "/audio/arcade11-20/heal_chime.wav",
+      "src": "/audio/arcade11-20/heal_chime.ogg",
       "loop": false,
       "volume": 0.8,
       "jitter": 0.06,
       "description": "Luftrausers repair halo / Sokoban target lock"
     },
     "golf_putt": {
-      "src": "/audio/arcade11-20/golf_putt.wav",
+      "src": "/audio/arcade11-20/golf_putt.ogg",
       "loop": false,
       "volume": 0.82,
       "jitter": 0.06,
       "description": "Mini-Golf crisp putter tap"
     },
     "golf_cup": {
-      "src": "/audio/arcade11-20/golf_cup.wav",
+      "src": "/audio/arcade11-20/golf_cup.ogg",
       "loop": false,
       "volume": 0.86,
       "jitter": 0.06,
       "description": "Mini-Golf ball in cup rattle + chime"
     },
     "puck_clack": {
-      "src": "/audio/arcade11-20/puck_clack.wav",
+      "src": "/audio/arcade11-20/puck_clack.ogg",
       "loop": false,
       "volume": 0.9,
       "jitter": 0.06,
       "description": "Air Hockey hard plastic puck clack"
     },
     "tron_turn": {
-      "src": "/audio/arcade11-20/tron_turn.wav",
+      "src": "/audio/arcade11-20/tron_turn.ogg",
       "loop": false,
       "volume": 0.8,
       "jitter": 0.06,
       "description": "Tron sharp 90-degree synth turn"
     },
     "disc_drop": {
-      "src": "/audio/arcade11-20/disc_drop.wav",
+      "src": "/audio/arcade11-20/disc_drop.ogg",
       "loop": false,
       "volume": 0.82,
       "jitter": 0.06,
       "description": "Connect 4 plastic disc drop clatter"
     },
     "goal_horn": {
-      "src": "/audio/arcade11-20/goal_horn.wav",
+      "src": "/audio/arcade11-20/goal_horn.ogg",
       "loop": false,
       "volume": 0.9,
       "jitter": 0.0,
