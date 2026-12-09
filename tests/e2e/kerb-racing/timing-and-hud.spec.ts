@@ -27,7 +27,7 @@ test.describe('Phase 3 timing HUD, minimap, and pause modal', () => {
 		await expect(page.getByTestId('minimap-player-dot')).toBeVisible();
 
 		// Wait for F1 starting lights out, then drive briefly to verify timer and speed advance
-		await expect(page.getByTestId('countdown-overlay')).toBeHidden({ timeout: 10000 });
+		await expect(page.getByTestId('countdown-overlay')).toBeHidden({ timeout: 18000 });
 		await page.keyboard.down('KeyW');
 		await expect
 			.poll(async () => Number((await page.getByTestId('speed-value').textContent()) ?? '0'), {

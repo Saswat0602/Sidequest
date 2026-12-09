@@ -158,7 +158,8 @@
 
 	const prevPoses: PoseSlot[] = Array.from({ length: MAX_GRID }, createPoseSlot);
 	const currPoses: PoseSlot[] = Array.from({ length: MAX_GRID }, createPoseSlot);
-	let interpScratch: VehicleState | null = null;
+	let playerInterpScratch: VehicleState | null = null;
+	let aiInterpScratch: VehicleState | null = null;
 
 	const telemetryScratch: TelemetrySnapshot = {
 		mode: 'race',
@@ -370,9 +371,13 @@
 					stepInput.mutePressed = false;
 
 					let hitBarrierEdge = false;
+					let resetTriggered = false;
 					const stepResult = accumulator.advance(deltaSeconds, (dt) => {
 						for (let i = 0; i < session.vehicles.length && i < MAX_GRID; i += 1) {
 							copyVehicleToPose(session.vehicles[i], prevPoses[i]);
+						}
+						if (stepInput.resetPressed) {
+							resetTriggered = true;
 						}
 
 						const events = session.step(dt, stepInput);
@@ -411,24 +416,32 @@
 						stepInput.resetPressed = false;
 					});
 
-					const interp = interpScratch ?? { ...session.vehicle };
-					interpScratch = interp;
+					if (resetTriggered) {
+						copyVehicleToPose(session.vehicle, prevPoses[0]);
+						copyVehicleToPose(session.vehicle, currPoses[0]);
+						cameraRig.snapToVehicle(viewportRef.camera, session.vehicle);
+					}
+
+					const playerInterp = playerInterpScratch ?? { ...session.vehicle };
+					playerInterpScratch = playerInterp;
 					const renderPlayer = interpolatePoseInto(
 						prevPoses[0],
 						currPoses[0],
 						stepResult.alpha,
 						session.vehicle,
-						interp
+						playerInterp
 					);
 					carMesh.updateFromState(renderPlayer);
 
+					const aiInterp = aiInterpScratch ?? { ...session.vehicle };
+					aiInterpScratch = aiInterp;
 					for (let i = 0; i < aiMeshRefs.length && i < session.aiSlots.length; i += 1) {
 						const renderAi = interpolatePoseInto(
 							prevPoses[i + 1],
 							currPoses[i + 1],
 							stepResult.alpha,
 							session.aiSlots[i].vehicle,
-							interp
+							aiInterp
 						);
 						aiMeshRefs[i].updateFromState(renderAi);
 					}
