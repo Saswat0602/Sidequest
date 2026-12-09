@@ -14,8 +14,8 @@ export class RhythmAudio {
 
 	enable(): void {
 		platformAudio.unlock();
-		void platformAudio.playBgm('neon-dash', 'bgm_dash', 0.4).then(() => {
-			this.bgmStarted = true;
+		void platformAudio.playBgm('neon-dash', 'bgm_dash', 0.4).then((started) => {
+			this.bgmStarted = started;
 		});
 		if (typeof AudioContext === 'undefined') return;
 		if (!this.context) {

@@ -132,9 +132,14 @@
 		if (document.hidden) pause();
 	}
 
+	$effect(() => {
+		sound.setMuted(muted);
+	});
+
 	onMount(() => {
 		const context = canvas.getContext('2d');
 		if (!context) return;
+		sound.setMuted(muted);
 		viewportHandle = observeCanvasViewport(canvas, context, viewportOptions);
 		const loop = new FixedStepAccumulator();
 		let frame = 0;

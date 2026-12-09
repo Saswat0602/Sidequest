@@ -59,6 +59,7 @@
 	const hud = new HudState();
 
 	let save = $state<CareerSaveData>(createDefaultCareerSave(TRACK_CATALOG));
+	let muted = $state(platformAudio.muted);
 	let appPhase = $state<AppPhase>('menu');
 	let canvasControls: GameCanvasControls | null = null;
 	let stateController: ReturnType<typeof createAccountStateController<CareerSaveData>> | null =
@@ -137,7 +138,7 @@
 			canPause: () => appPhase === 'racing' || appPhase === 'paused',
 			isPaused: () => appPhase === 'paused',
 			canRestart: () => appPhase === 'racing' || appPhase === 'paused' || appPhase === 'results',
-			isMuted: () => save.muted,
+			isMuted: () => muted,
 			handlesOwnShortcuts: { pause: true, restart: true, mute: true },
 			onPauseToggle: handleTogglePause,
 			onRestart: startDrivingSession,
@@ -254,7 +255,7 @@
 			}
 		}
 		appPhase = 'results';
-		if (!save.muted) {
+		if (!muted) {
 			platformAudio.unlock();
 			if (sessionMedal === 'gold') platformAudio.play('shared', 'star_3');
 			else if (sessionMedal === 'silver') platformAudio.play('shared', 'star_2');
@@ -271,7 +272,10 @@
 	}
 
 	function handleToggleMute(): void {
-		persistSave({ ...save, muted: !save.muted });
+		const next = !muted;
+		muted = next;
+		platformAudio.setMuted(next);
+		persistSave({ ...save, muted: next });
 	}
 
 	function handleSelectTrack(id: string): void {
@@ -319,7 +323,7 @@
 		atmosphere={save.atmosphere}
 		mode={save.selectedMode}
 		phase={appPhase}
-		muted={save.muted}
+		{muted}
 		{hud}
 		onLapComplete={handleLapComplete}
 		onBestGhostUpdated={handleBestGhostUpdated}
@@ -343,7 +347,7 @@
 			handling={activeHandling}
 			mode={save.selectedMode}
 			record={activeRecord}
-			muted={save.muted}
+			{muted}
 			onDriveNow={startDrivingSession}
 			onOpenSelect={() => {
 				appPhase = 'select';
@@ -382,7 +386,7 @@
 
 		{#if appPhase === 'paused'}
 			<PauseModal
-				muted={save.muted}
+				{muted}
 				canFinishEarly={hud.completedLapsCount > 0}
 				onResume={handleTogglePause}
 				onRestart={startDrivingSession}

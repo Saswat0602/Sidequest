@@ -25,6 +25,7 @@
 	>('sidequest:shellBridge');
 	let { owner }: { owner: string | null } = $props();
 	let save = $state(parseSave({})),
+		muted = $state(platformAudio.muted),
 		phase = $state<'setup' | 'play' | 'pause' | 'result'>('setup');
 	let match = $state.raw<Match | null>(null),
 		score = $state([0, 0]),
@@ -121,7 +122,7 @@
 			canPause: () => phase === 'play' || phase === 'pause',
 			isPaused: () => phase === 'pause',
 			canRestart: () => match !== null && phase !== 'setup',
-			isMuted: () => save.muted,
+			isMuted: () => muted,
 			handlesOwnShortcuts: {
 				get pause() {
 					return phase === 'play';
@@ -134,7 +135,12 @@
 			onRestart: () => {
 				if (match) start();
 			},
-			onMuteToggle: () => set('muted', !save.muted)
+			onMuteToggle: () => {
+				const next = !muted;
+				muted = next;
+				platformAudio.setMuted(next);
+				set('muted', next);
+			}
 		});
 		window.addEventListener('online', retry);
 		return () => {
@@ -164,8 +170,11 @@
 		void platformAudio.playBgm('pingpong', 'bgm_lofi', 0.6);
 	}
 	$effect(() => {
-		platformAudio.setMuted(save.muted);
+		platformAudio.setMuted(muted);
 		platformAudio.setSlowMo(phase === 'pause');
+		if (phase === 'setup' || phase === 'result') {
+			platformAudio.stopBgm(0.35);
+		}
 	});
 	function update() {
 		if (!match) return;
@@ -310,7 +319,7 @@
 						<Court
 							{match}
 							playing={phase === 'play'}
-							muted={save.muted}
+							{muted}
 							onchange={update}
 							onpause={() => (phase = 'pause')}
 						/>

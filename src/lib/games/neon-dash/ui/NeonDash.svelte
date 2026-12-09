@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { getContext, onMount } from 'svelte';
+	import { platformAudio } from '#lib/platform/audio/audio-engine.js';
 	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
 	import type { GameShellControlsBridge } from '#lib/platform/engine/types.js';
 	import { queueGameScore } from '#lib/platform/progression/score-outbox.js';
@@ -22,6 +23,7 @@
 	>('sidequest:shellBridge');
 	let { owner }: { owner: string | null } = $props();
 	let save = $state(dashSaveDescriptor.createDefault());
+	let muted = $state(platformAudio.muted);
 	let phase = $state<'menu' | 'play' | 'pause' | 'clear'>('menu');
 	let run = $state.raw<DashRun | null>(null);
 	let attempt = $state(1);
@@ -56,7 +58,7 @@
 			canPause: () => phase === 'play' || phase === 'pause',
 			isPaused: () => phase === 'pause',
 			canRestart: () => run !== null && phase !== 'menu',
-			isMuted: () => save.muted,
+			isMuted: () => muted,
 			handlesOwnShortcuts: {
 				get pause() {
 					return phase === 'play';
@@ -70,7 +72,12 @@
 				else if (phase === 'pause') phase = 'play';
 			},
 			onRestart: retry,
-			onMuteToggle: () => commit({ ...save, muted: !save.muted })
+			onMuteToggle: () => {
+				const next = !muted;
+				muted = next;
+				platformAudio.setMuted(next);
+				commit({ ...save, muted: next });
+			}
 		});
 		window.addEventListener('online', retry);
 		return () => {
@@ -82,7 +89,7 @@
 	});
 
 	$effect(() => {
-		audio.setMuted(save.muted);
+		audio.setMuted(muted);
 		audio.setPaused(phase === 'pause');
 		if (phase === 'menu' || phase === 'clear') {
 			audio.stopBgm();

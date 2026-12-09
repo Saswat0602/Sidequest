@@ -615,7 +615,7 @@
 	});
 </script>
 
-<div class="relative h-dvh w-dvw overflow-hidden bg-[#141413] select-none">
+<div class="relative h-full w-full overflow-hidden bg-[#141413] select-none">
 	<canvas bind:this={canvasEl} class="block h-full w-full" aria-label="Kerb Racing 3D Viewport"
 	></canvas>
 

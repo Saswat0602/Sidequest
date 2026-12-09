@@ -181,15 +181,21 @@ test.describe('Multi-game Hub launcher', () => {
 		}));
 		expect(mobileOverflow.scrollWidth).toBeLessThanOrEqual(mobileOverflow.innerWidth);
 		await page.setViewportSize({ width: 1280, height: 720 });
-		await muteBtn.click();
-		await expect(muteBtn).toHaveAttribute('aria-pressed', 'false');
 
-		// Enter Kerb Racing and verify window blur auto-pause during live racing
+		// Return to Ping Pong setup and verify persistent mute carries across into Kerb Racing
+		await page.keyboard.press('Escape');
+		await page.getByRole('button', { name: 'Match setup' }).click();
+		await expect(page.getByRole('button', { name: 'Start match' })).toBeVisible();
+
 		await page.goto('/games/kerb-racing');
 		await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
 			'content',
 			'/og/kerb-racing.png'
 		);
+		await expect(page.getByTestId('shell-mute-btn')).toHaveAttribute('aria-pressed', 'true');
+		await page.getByTestId('shell-mute-btn').click();
+		await expect(page.getByTestId('shell-mute-btn')).toHaveAttribute('aria-pressed', 'false');
+
 		await page.getByTestId('drive-now-btn').click();
 		await expect(page.getByLabel('Club Circuit minimap')).toBeVisible();
 		await page.evaluate(() => window.dispatchEvent(new Event('blur')));

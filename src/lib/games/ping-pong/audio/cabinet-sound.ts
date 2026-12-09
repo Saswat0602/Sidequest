@@ -3,6 +3,11 @@ import { platformAudio } from '#lib/platform/audio/audio-engine.js';
 export class CabinetSound {
 	private context: AudioContext | undefined;
 	private hitToggle = false;
+	private muted = false;
+
+	setMuted(muted: boolean): void {
+		this.muted = muted;
+	}
 
 	enable(): void {
 		platformAudio.unlock();
@@ -46,7 +51,7 @@ export class CabinetSound {
 
 	tone(from: number, to: number, duration: number, type: OscillatorType = 'triangle'): void {
 		const context = this.context;
-		if (context?.state !== 'running') return;
+		if (this.muted || context?.state !== 'running') return;
 		const oscillator = context.createOscillator();
 		const gain = context.createGain();
 		const now = context.currentTime;

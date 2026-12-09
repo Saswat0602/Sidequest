@@ -2,22 +2,14 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
-	import {
-		extractKerbMetrics,
-		kerbProgressClient
-	} from '#lib/games/kerb-racing/progression/storage.js';
-	import { TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
-	import { dashSaveDescriptor, extractDashMetrics } from '#lib/games/neon-dash/progression/save.js';
-	import { extractPongMetrics, parseSave } from '#lib/games/ping-pong/progression/state.js';
 	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
 	import {
 		GAME_CATALOG,
 		type GameCategory,
 		type GameManifest
 	} from '#lib/platform/game-catalog.js';
-	import { createGameProgressClient } from '#lib/platform/progression/game-storage.js';
 	import type { UnifiedGameMetrics } from '#lib/platform/progression/types.js';
-	import { getBrowserSessionStorage, readRawStorage } from '#lib/platform/storage/json-storage.js';
+	import { getClientGameRuntime } from '#lib/platform/registry/client-registry.js';
 	import { themeState, toggleThemeMode } from '#lib/platform/theme.svelte.js';
 	import AuthModal from '#lib/platform/ui/AuthModal.svelte';
 	import GameCard from '#lib/platform/ui/GameCard.svelte';
@@ -30,7 +22,6 @@
 	let pendingGame = $state<GameManifest | null>(null);
 	let signOutConfirmOpen = $state(false);
 	let boardRefreshNonce = $state(0);
-	const dashProgressClient = createGameProgressClient(dashSaveDescriptor);
 
 	const availableCategories = $derived.by((): readonly ('All' | GameCategory)[] => {
 		const cats: ('All' | GameCategory)[] = ['All'];
@@ -49,29 +40,23 @@
 	});
 
 	function refreshLocalStatsSummary(): void {
-		const kerbSave = kerbProgressClient.loadLocal();
-		const dashSave = dashProgressClient.loadLocal();
-		let pongMetrics = extractPongMetrics(parseSave({}));
-		const pongRaw = readRawStorage(
-			'sq_game_v1_ping-pong/' + (authState.user?.id ?? 'guest'),
-			getBrowserSessionStorage()
-		);
-		if (pongRaw) {
-			try {
-				pongMetrics = extractPongMetrics(parseSave(JSON.parse(pongRaw)));
-			} catch {
-				// Ignore corrupted guest session entry
-			}
-		}
-
-		localMetrics = {
-			'kerb-racing': extractKerbMetrics(kerbSave, TRACK_CATALOG),
-			'neon-dash': extractDashMetrics(dashSave),
-			'ping-pong': pongMetrics
-		};
-
+		const ownerId = authState.user?.id ?? null;
 		const cloudSummary = authState.summaries['kerb-racing']?.resumeSummary;
 		kerbStatsSummary = authState.user && cloudSummary ? cloudSummary : null;
+
+		void Promise.all(
+			GAME_CATALOG.map(async (game) => {
+				const entry = getClientGameRuntime(game.slug);
+				const metrics = entry?.loadMetrics ? await entry.loadMetrics(ownerId) : null;
+				return [game.slug, metrics] as const;
+			})
+		).then((pairs) => {
+			const next: Record<string, UnifiedGameMetrics> = {};
+			for (const [slug, metrics] of pairs) {
+				if (metrics) next[slug] = metrics;
+			}
+			localMetrics = next;
+		});
 	}
 
 	function handleLaunchGame(game: GameManifest, event?: MouseEvent): void {

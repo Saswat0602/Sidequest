@@ -41,7 +41,7 @@ export interface PlatformAudioHandle {
 		packId: P,
 		cue: AudioCueKey<P>,
 		fadeSec?: number
-	) => Promise<void>;
+	) => Promise<boolean>;
 	stopBgm: (fadeSec?: number) => void;
 	playLoop: <P extends AudioPackId>(
 		packId: P,

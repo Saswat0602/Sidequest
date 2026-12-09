@@ -8,6 +8,12 @@ node_modules
 .cloudflare
 /.svelte-kit
 /build
+/dist
+/.next
+
+# Logs & Archives
+*.log
+*.zip
 
 # OS
 .DS_Store

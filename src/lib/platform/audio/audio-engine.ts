@@ -303,17 +303,18 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 		packId: P,
 		cue: AudioCueKey<P>,
 		fadeSec = 0.5
-	): Promise<void> {
-		if (!(await this.init())) return;
+	): Promise<boolean> {
+		if (!(await this.init())) return false;
 		const ctx = this.ensureContext();
 		const entry = this.getEntry(packId, cue);
-		if (!ctx || !entry || !this.bgmGain) return;
+		if (!ctx || !entry || !this.bgmGain) return false;
 
 		const id = `${packId}/${cue}`;
-		if (this.currentBgm?.id === id) return;
+		if (this.currentBgm?.id === id) return true;
 
 		const buf = await this.loadCue(packId, cue);
-		if (!buf || !this.bgmGain || this.currentBgm?.id === id) return;
+		if (!buf || !this.bgmGain) return false;
+		if (this.currentBgm?.id === id) return true;
 
 		this.stopBgm(fadeSec);
 
@@ -330,6 +331,7 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 		voiceGain.connect(this.bgmGain);
 		src.start(0);
 		this.currentBgm = { id, packId, source: src, gain: voiceGain };
+		return true;
 	}
 
 	private stopVoice(voice: ActiveLoopVoice, fadeSec: number): void {
