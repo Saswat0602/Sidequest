@@ -1,3 +1,11 @@
+export interface UnifiedGameMetrics {
+	readonly bestScore: string | null;
+	readonly stars: number;
+	readonly unlockedLevel: number;
+	readonly plays: number;
+	readonly lastPlayed: string | null;
+}
+
 export interface GameSaveDescriptor<TState> {
 	readonly slug: string;
 	readonly schemaVersion: number;

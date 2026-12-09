@@ -1,5 +1,6 @@
 import type { CarId, HandlingPresetId, LiveryId } from '#lib/games/kerb-racing/physics/catalog.js';
 import type { SessionMode } from '#lib/games/kerb-racing/progression/types.js';
+import type { UnifiedGameMetrics } from '#lib/platform/progression/types.js';
 
 export interface PublicUser {
 	readonly id: string;
@@ -44,6 +45,7 @@ export interface GameResumeSummaryItem {
 	readonly gameSlug: string;
 	readonly resumeSummary: string;
 	readonly updatedAt: string;
+	readonly metrics?: UnifiedGameMetrics;
 }
 
 export interface AccountOverviewResponse {

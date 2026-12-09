@@ -39,7 +39,7 @@
 	import RaceHud from '#lib/games/kerb-racing/ui/RaceHud.svelte';
 	import RaceResults from '#lib/games/kerb-racing/ui/RaceResults.svelte';
 	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
-	import type { GameRenderMetrics } from '#lib/platform/engine/types.js';
+	import type { GameRenderMetrics, GameShellControlsBridge } from '#lib/platform/engine/types.js';
 	import type { TouchInputOverride } from '#lib/platform/input/types.js';
 	import { createAccountStateController } from '#lib/platform/progression/game-storage.js';
 	import { loadReplayRecord, saveReplayRecord } from '#lib/platform/storage/replay-db.js';
@@ -52,6 +52,9 @@
 	const registerMetricsProvider = getContext<
 		((provider: () => GameRenderMetrics | null) => void) | undefined
 	>('sidequest:registerMetrics');
+	const registerShellBridge = getContext<
+		((bridge: GameShellControlsBridge) => () => void) | undefined
+	>('sidequest:shellBridge');
 
 	const hud = new HudState();
 
@@ -122,11 +125,34 @@
 		const handleOnline = (): void => {
 			void syncNow();
 		};
+		const autoPauseIfRacing = (): void => {
+			if (appPhase === 'racing') {
+				appPhase = 'paused';
+			}
+		};
+		const handleVisibilityChange = (): void => {
+			if (document.hidden) autoPauseIfRacing();
+		};
+		const unregisterBridge = registerShellBridge?.({
+			canPause: () => appPhase === 'racing' || appPhase === 'paused',
+			isPaused: () => appPhase === 'paused',
+			canRestart: () => appPhase === 'racing' || appPhase === 'paused' || appPhase === 'results',
+			isMuted: () => save.muted,
+			handlesOwnShortcuts: { pause: true, restart: true, mute: true },
+			onPauseToggle: handleTogglePause,
+			onRestart: startDrivingSession,
+			onMuteToggle: handleToggleMute
+		});
 		window.addEventListener('online', handleOnline);
+		window.addEventListener('blur', autoPauseIfRacing);
+		document.addEventListener('visibilitychange', handleVisibilityChange);
 
 		return () => {
 			mounted = false;
+			unregisterBridge?.();
 			window.removeEventListener('online', handleOnline);
+			window.removeEventListener('blur', autoPauseIfRacing);
+			document.removeEventListener('visibilitychange', handleVisibilityChange);
 		};
 	});
 
@@ -285,7 +311,7 @@
 	<title>Kerb Racing — {activeTrack.name}</title>
 </svelte:head>
 
-<main class="relative h-dvh w-dvw overflow-hidden">
+<main class="relative h-full w-full overflow-hidden">
 	<GameCanvas
 		track={activeTrack}
 		liveryHex={activeLivery.hex}

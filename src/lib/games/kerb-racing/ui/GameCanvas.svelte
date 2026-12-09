@@ -35,7 +35,8 @@
 		type InputControllerHandle
 	} from '#lib/platform/input/controller.js';
 	import { createEmptyInputFrame, type TouchInputOverride } from '#lib/platform/input/types.js';
-	import { FixedStepAccumulator } from '#lib/platform/loop.js';
+	import { FixedStepAccumulator, MAX_FRAME_DT } from '#lib/platform/loop.js';
+	import { platformPrefs } from '#lib/platform/preferences.svelte.js';
 
 	interface Props {
 		track?: TrackDefinition;
@@ -346,8 +347,9 @@
 
 		const frame = (nowMs: number): void => {
 			if (!active || !viewportRef) return;
-			const deltaSeconds = Math.min(0.1, Math.max(0, (nowMs - lastTimeMs) / 1000));
+			const deltaSeconds = Math.min(MAX_FRAME_DT, Math.max(0, (nowMs - lastTimeMs) / 1000));
 			lastTimeMs = nowMs;
+			cameraRig.setShakeEnabled(platformPrefs.screenShake);
 
 			const frameInput = inputController.poll(deltaSeconds);
 			if (frameInput.mutePressed) {

@@ -2,23 +2,74 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
-	import { kerbProgressClient } from '#lib/games/kerb-racing/progression/storage.js';
+	import {
+		extractKerbMetrics,
+		kerbProgressClient
+	} from '#lib/games/kerb-racing/progression/storage.js';
 	import { TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
+	import { dashSaveDescriptor, extractDashMetrics } from '#lib/games/neon-dash/progression/save.js';
+	import { extractPongMetrics, parseSave } from '#lib/games/ping-pong/progression/state.js';
 	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
-	import { GAME_CATALOG, type GameManifest } from '#lib/platform/game-catalog.js';
+	import {
+		GAME_CATALOG,
+		type GameCategory,
+		type GameManifest
+	} from '#lib/platform/game-catalog.js';
+	import { createGameProgressClient } from '#lib/platform/progression/game-storage.js';
+	import type { UnifiedGameMetrics } from '#lib/platform/progression/types.js';
+	import { getBrowserSessionStorage, readRawStorage } from '#lib/platform/storage/json-storage.js';
 	import { themeState, toggleThemeMode } from '#lib/platform/theme.svelte.js';
 	import AuthModal from '#lib/platform/ui/AuthModal.svelte';
 	import GameCard from '#lib/platform/ui/GameCard.svelte';
 	import LeaderboardSection from '#lib/platform/ui/LeaderboardSection.svelte';
 
 	let kerbStatsSummary = $state<string | null>(null);
+	let localMetrics = $state<Readonly<Record<string, UnifiedGameMetrics>>>({});
+	let selectedCategory = $state<'All' | GameCategory>('All');
 	let pendingGame = $state<GameManifest | null>(null);
 	let boardRefreshNonce = $state(0);
 	const featuredGame = GAME_CATALOG.find((game) => game.slug === 'kerb-racing')!;
+	const dashProgressClient = createGameProgressClient(dashSaveDescriptor);
+
+	const availableCategories = $derived.by((): readonly ('All' | GameCategory)[] => {
+		const cats: ('All' | GameCategory)[] = ['All'];
+		for (const game of GAME_CATALOG) {
+			for (const c of game.categories) {
+				if (!cats.includes(c)) cats.push(c);
+			}
+		}
+		return cats;
+	});
+
+	const filteredGames = $derived.by(() => {
+		const category = selectedCategory;
+		if (category === 'All') return GAME_CATALOG;
+		return GAME_CATALOG.filter((game) => game.categories.includes(category));
+	});
 
 	function refreshLocalStatsSummary(): void {
-		const save = kerbProgressClient.loadLocal();
-		const summary = kerbProgressClient.descriptor.summarize(save);
+		const kerbSave = kerbProgressClient.loadLocal();
+		const summary = kerbProgressClient.descriptor.summarize(kerbSave);
+		const dashSave = dashProgressClient.loadLocal();
+		let pongMetrics = extractPongMetrics(parseSave({}));
+		const pongRaw = readRawStorage(
+			'sq_game_v1_ping-pong/' + (authState.user?.id ?? 'guest'),
+			getBrowserSessionStorage()
+		);
+		if (pongRaw) {
+			try {
+				pongMetrics = extractPongMetrics(parseSave(JSON.parse(pongRaw)));
+			} catch {
+				// Ignore corrupted guest session entry
+			}
+		}
+
+		localMetrics = {
+			'kerb-racing': extractKerbMetrics(kerbSave, TRACK_CATALOG),
+			'neon-dash': extractDashMetrics(dashSave),
+			'ping-pong': pongMetrics
+		};
+
 		const cloudSummary = authState.summaries['kerb-racing']?.resumeSummary;
 		if (authState.user && cloudSummary) {
 			kerbStatsSummary = `Cloud Resume: ${cloudSummary}`;
@@ -246,7 +297,8 @@
 						Playable Now
 					</dt>
 					<dd class="mt-1 font-mono text-xl font-bold text-[var(--ka-ink)] tabular-nums">
-						{GAME_CATALOG.length} Title
+						{GAME_CATALOG.length}
+						{GAME_CATALOG.length === 1 ? 'Title' : 'Titles'}
 					</dd>
 				</div>
 			</dl>
@@ -254,23 +306,43 @@
 
 		<!-- Game Selection Library -->
 		<section id="games" class="py-12 sm:py-14" aria-label="Available Games">
-			<div class="flex flex-wrap items-end justify-between gap-2">
+			<div class="flex flex-wrap items-end justify-between gap-3">
 				<div>
 					<h2 class="text-2xl font-bold tracking-tight text-[var(--ka-ink)]">Game Library</h2>
 					<p class="mt-1 text-sm text-[var(--ka-ink-secondary)]">
 						Each game carries its own isolated controls, color identity, and save records.
 					</p>
 				</div>
-				<span class="font-mono text-xs text-[var(--ka-ink-muted)]">
-					{GAME_CATALOG.length} Active · Distinct Palettes
-				</span>
+				<div
+					class="flex flex-wrap items-center gap-1.5"
+					role="group"
+					aria-label="Filter games by category"
+				>
+					{#each availableCategories as category (category)}
+						<button
+							type="button"
+							data-testid={`filter-cat-${category.toLowerCase()}`}
+							aria-pressed={selectedCategory === category}
+							onclick={() => (selectedCategory = category)}
+							class={`min-h-8 cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+								selectedCategory === category
+									? 'border-[var(--ka-ink)] bg-[var(--ka-ink)] text-[var(--ka-canvas)]'
+									: 'border-[var(--ka-border)] bg-[var(--ka-surface)] text-[var(--ka-ink-secondary)] hover:border-[var(--ka-border-strong)] hover:text-[var(--ka-ink)]'
+							}`}
+						>
+							{category}
+						</button>
+					{/each}
+				</div>
 			</div>
 
 			<div class="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-2">
-				{#each GAME_CATALOG as game (game.id)}
+				{#each filteredGames as game (game.id)}
 					{@const cloudSummary = authState.summaries[game.slug]?.resumeSummary}
+					{@const cloudMetrics = authState.summaries[game.slug]?.metrics}
 					<GameCard
 						{game}
+						metrics={cloudMetrics ?? localMetrics[game.slug] ?? null}
 						statsSummary={game.id === 'kerb-racing'
 							? kerbStatsSummary
 							: cloudSummary

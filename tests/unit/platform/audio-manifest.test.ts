@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -29,6 +29,7 @@ describe('Platform Audio Manifest & Static Assets Parity', () => {
 		expect(Object.keys(manifest).sort()).toEqual([...packIds].sort());
 
 		let totalFiles = 0;
+		let oggBytes = 0;
 		for (const packId of packIds) {
 			const expectedCues = [...AUDIO_PACK_CUES[packId]].sort();
 			const actualPack = manifest[packId] ?? {};
@@ -37,13 +38,18 @@ describe('Platform Audio Manifest & Static Assets Parity', () => {
 			for (const cue of expectedCues) {
 				const entry = actualPack[cue];
 				expect(entry.src.startsWith('/audio/')).toBe(true);
-				const diskPath = join(staticRoot, entry.src.replace(/^\/+/, ''));
-				expect(existsSync(diskPath), `Missing audio asset on disk: ${diskPath}`).toBe(true);
+				expect(entry.src.endsWith('.ogg')).toBe(true);
+				const oggPath = join(staticRoot, entry.src.replace(/^\/+/, ''));
+				const mp3Path = oggPath.replace(/\.ogg$/, '.mp3');
+				expect(existsSync(oggPath), `Missing .ogg asset on disk: ${oggPath}`).toBe(true);
+				expect(existsSync(mp3Path), `Missing Safari .mp3 fallback on disk: ${mp3Path}`).toBe(true);
+				oggBytes += statSync(oggPath).size;
 				totalFiles += 1;
 			}
 		}
 
 		expect(totalFiles).toBe(168);
+		expect(oggBytes).toBeLessThanOrEqual(2_500_000);
 	});
 
 	it('maps catalog slugs cleanly onto audio packs without cross-contamination', () => {

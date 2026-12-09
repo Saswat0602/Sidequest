@@ -21,3 +21,7 @@ Log non-obvious bugs and exact root causes/fixes here so future sessions never r
 - **MongoDB Atlas `SSL alert number 80` (`tlsv1 alert internal error`)**:
   - **Symptom**: Connection drops immediately after TLS `ClientHello` before peer certificates are exchanged.
   - **Root Cause**: Public IPv4 not allowlisted in Atlas Network Access (or paused cluster / port `27017` ISP interference). `container.ts` has a 15-second cooldown fallback so Side Quest keeps working cleanly offline as guest/local.
+
+- **Playwright Strict-Mode Collision Between `<GameShell>` Bar & In-Game Pause/Resume Buttons**:
+  - **Symptom**: Substring locators like `getByRole('button', { name: 'Pause' })` match both `<GameShell>`'s `"Pause game (Esc)"` button and an in-game HUD `"Pause"` button.
+  - **Fix**: Target shell buttons via `data-testid="shell-*"` or use `{ exact: true }` for in-game `"Pause"` / `"Resume"` dialog buttons.

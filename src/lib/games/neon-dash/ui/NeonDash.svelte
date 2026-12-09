@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { resolve } from '$app/paths';
+	import { getContext, onMount } from 'svelte';
 	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
+	import type { GameShellControlsBridge } from '#lib/platform/engine/types.js';
 	import { queueGameScore } from '#lib/platform/progression/score-outbox.js';
-	import { themeState, toggleThemeMode } from '#lib/platform/theme.svelte.js';
+	import NextGameActions from '#lib/platform/ui/NextGameActions.svelte';
 	import { RhythmAudio } from '../audio/rhythm.js';
 	import { DashRun } from '../game/run.js';
 	import { stages, type Stage } from '../game/stages.js';
@@ -17,6 +17,9 @@
 	import Playfield from './Playfield.svelte';
 	import './neon-dash.css';
 
+	const registerShellBridge = getContext<
+		((bridge: GameShellControlsBridge) => () => void) | undefined
+	>('sidequest:shellBridge');
 	let { owner }: { owner: string | null } = $props();
 	let save = $state(dashSaveDescriptor.createDefault());
 	let phase = $state<'menu' | 'play' | 'pause' | 'clear'>('menu');
@@ -49,9 +52,30 @@
 			if (mounted) ready = true;
 		});
 		const retry = () => void sync();
+		const unregisterBridge = registerShellBridge?.({
+			canPause: () => phase === 'play' || phase === 'pause',
+			isPaused: () => phase === 'pause',
+			canRestart: () => run !== null && phase !== 'menu',
+			isMuted: () => save.muted,
+			handlesOwnShortcuts: {
+				get pause() {
+					return phase === 'play';
+				},
+				get restart() {
+					return phase === 'play';
+				}
+			},
+			onPauseToggle: () => {
+				if (phase === 'play') phase = 'pause';
+				else if (phase === 'pause') phase = 'play';
+			},
+			onRestart: retry,
+			onMuteToggle: () => commit({ ...save, muted: !save.muted })
+		});
 		window.addEventListener('online', retry);
 		return () => {
 			mounted = false;
+			unregisterBridge?.();
 			window.removeEventListener('online', retry);
 			audio.dispose();
 		};
@@ -122,15 +146,6 @@
 </script>
 
 <main class="dash" class:dash-active={phase !== 'menu'}>
-	<nav class="dash-nav" aria-label="Neon Dash">
-		<a href={resolve('/')}>← Game Library</a>
-		<div>
-			<button onclick={toggleThemeMode}>{themeState.mode === 'day' ? 'Night' : 'Day'} mode</button>
-			<button disabled={!ready} onclick={() => commit({ ...save, muted: !save.muted })}>
-				{save.muted ? 'Unmute' : 'Mute'}
-			</button>
-		</div>
-	</nav>
 	<header class="dash-title">
 		<p>Rhythm platformer</p>
 		<h1>Neon <span>Dash</span></h1>
@@ -233,6 +248,9 @@
 								</button>
 								<button onclick={exit}>Stage select</button>
 							</div>
+							{#if phase === 'clear'}
+								<NextGameActions currentSlug="neon-dash" />
+							{/if}
 						</div>
 					</div>
 				{:else if crashed}

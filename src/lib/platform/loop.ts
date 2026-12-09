@@ -1,5 +1,6 @@
 export const FIXED_DT = 1 / 60;
-export const MAX_FRAME_DT = 0.1;
+/** Cap per-frame delta at 50 ms (3 physics steps max) so tab switches never explode physics. */
+export const MAX_FRAME_DT = 0.05;
 
 export interface FixedStepResult {
 	steps: number;

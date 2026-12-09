@@ -224,10 +224,20 @@ export async function fetchAccountOverview(
 
 	const summaries: Record<string, GameResumeSummaryItem> = {};
 	for (const st of states) {
+		const plugin = getGameServerPlugin(st.gameSlug);
+		const rawMetrics = plugin?.extractMetrics?.(st.state);
 		summaries[st.gameSlug] = {
 			gameSlug: st.gameSlug,
 			resumeSummary: st.resumeSummary,
-			updatedAt: st.updatedAt.toISOString()
+			updatedAt: st.updatedAt.toISOString(),
+			...(rawMetrics
+				? {
+						metrics: {
+							...rawMetrics,
+							lastPlayed: st.updatedAt.toISOString()
+						}
+					}
+				: {})
 		};
 	}
 

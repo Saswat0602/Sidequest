@@ -2,15 +2,14 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { getGameBySlug } from '#lib/platform/game-catalog.js';
+	import GameHead from '#lib/platform/ui/GameHead.svelte';
 	import GameShell from '#lib/platform/ui/GameShell.svelte';
 
 	const slug = $derived(page.params.slug ?? '');
 	const game = $derived(getGameBySlug(slug));
 </script>
 
-<svelte:head>
-	<title>{game ? `${game.title} · Side Quest` : 'Game Not Found · Side Quest'}</title>
-</svelte:head>
+<GameHead {game} />
 
 {#if game}
 	<GameShell {game} />

@@ -24,6 +24,7 @@ export class ChaseCameraRig {
 	private orbitAngle = 0.4;
 	private shakeAmplitude = 0;
 	private shakePhase = 0;
+	private shakeEnabled = true;
 	private initialized = false;
 	private readonly desiredPosition = new THREE.Vector3();
 	private readonly lookTarget = new THREE.Vector3();
@@ -42,7 +43,15 @@ export class ChaseCameraRig {
 		return this.mode;
 	}
 
+	setShakeEnabled(enabled: boolean): void {
+		this.shakeEnabled = enabled;
+		if (!enabled) {
+			this.shakeAmplitude = 0;
+		}
+	}
+
 	triggerShake(intensity = 0.35): void {
+		if (!this.shakeEnabled) return;
 		this.shakeAmplitude = Math.min(0.65, Math.max(this.shakeAmplitude, intensity));
 	}
 
@@ -82,7 +91,7 @@ export class ChaseCameraRig {
 		const posAlpha = this.mode === 'hood' ? 1 : 1 - Math.exp(-posRate * dt);
 
 		this.currentYaw += wrapAngleDiff(state.yaw, this.currentYaw) * yawAlpha;
-		if (this.shakeAmplitude > 0.002) {
+		if (this.shakeEnabled && this.shakeAmplitude > 0.002) {
 			this.shakeAmplitude *= Math.exp(-10.5 * dt);
 			this.shakePhase += dt * 52;
 		} else {

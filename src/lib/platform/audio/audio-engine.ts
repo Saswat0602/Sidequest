@@ -30,6 +30,24 @@ function clamp(value: number, min: number, max: number): number {
 	return value < min ? min : value > max ? max : value;
 }
 
+function browserSupportsOggVorbis(): boolean {
+	if (typeof document === 'undefined') return true;
+	try {
+		const probe = document.createElement('audio');
+		if (typeof probe.canPlayType !== 'function') return true;
+		const support = probe.canPlayType('audio/ogg; codecs="vorbis"');
+		return support === 'probably' || support === 'maybe';
+	} catch {
+		return true;
+	}
+}
+
+function buildCodecFallbackCandidates(src: string, preferOgg: boolean): readonly string[] {
+	if (!src.endsWith('.ogg')) return [src];
+	const mp3 = `${src.slice(0, -4)}.mp3`;
+	return preferOgg ? [src, mp3] : [mp3, src];
+}
+
 function parseEntry(raw: unknown): ManifestSoundEntry | null {
 	if (!isPlainRecord(raw) || typeof raw.src !== 'string') return null;
 	return {
@@ -190,17 +208,26 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 		const ctx = this.ensureContext();
 		if (!entry || !ctx || typeof fetch === 'undefined') return Promise.resolve(null);
 
-		const req = fetch(entry.src)
-			.then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error('HTTP error'))))
-			.then((ab) => ctx.decodeAudioData(ab))
-			.then((buf) => {
-				this.buffers.set(id, buf);
-				return buf;
-			})
-			.catch(() => null)
-			.finally(() => {
-				this.loading.delete(id);
-			});
+		const candidates = buildCodecFallbackCandidates(entry.src, browserSupportsOggVorbis());
+		const decodeCandidate = async (): Promise<AudioBuffer | null> => {
+			for (const url of candidates) {
+				try {
+					const res = await fetch(url);
+					if (!res.ok) continue;
+					const ab = await res.arrayBuffer();
+					const buf = await ctx.decodeAudioData(ab);
+					this.buffers.set(id, buf);
+					return buf;
+				} catch {
+					// Try next codec candidate (e.g., .mp3 fallback for older Safari)
+				}
+			}
+			return null;
+		};
+
+		const req = decodeCandidate().finally(() => {
+			this.loading.delete(id);
+		});
 
 		this.loading.set(id, req);
 		return req;

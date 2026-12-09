@@ -6,9 +6,30 @@ export interface GameRenderMetrics {
 	readonly textures: number;
 }
 
+export interface GameControlBinding {
+	readonly keys: readonly string[];
+	readonly action: string;
+}
+
+export interface GameShellControlsBridge {
+	readonly canPause?: () => boolean;
+	readonly isPaused?: () => boolean;
+	readonly canRestart?: () => boolean;
+	readonly isMuted?: () => boolean;
+	readonly handlesOwnShortcuts?: {
+		readonly pause?: boolean;
+		readonly restart?: boolean;
+		readonly mute?: boolean;
+	};
+	readonly onPauseToggle?: () => void;
+	readonly onRestart?: () => void;
+	readonly onMuteToggle?: () => void;
+}
+
 export interface GameShellContext {
 	readonly owner: string | null;
 	readonly registerMetricsProvider?: (provider: () => GameRenderMetrics | null) => void;
+	readonly registerShellBridge?: (bridge: GameShellControlsBridge) => () => void;
 }
 
 /**

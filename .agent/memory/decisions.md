@@ -25,3 +25,7 @@ Append major cross-cutting architectural choices here so future agents preserve 
 - **Untracked Prototypes (`dev/`)**:
   - **Decision**: `dev/` is ignored in `.gitignore` and kept untracked in Git (`git rm -r --cached dev`).
   - **Why**: Keeps raw HTML experiments & source assets separate from production SvelteKit routes.
+
+- **Unified `<GameShell>` Bridge & Compressed Dual-Codec Audio**:
+  - **Decision**: `GameShell.svelte` renders the unified top bar (`← Game Library`, Title, Controls + Screen Shake popover, Pause `Esc`, Restart `R`, Mute `M`, Theme, Fullscreen `F`) connected via `sidequest:shellBridge`, while `static/audio/` serves `.ogg` (`1293 KB`) with automatic `.mp3` fallback in `audio-engine.ts` for older Safari, and `MAX_FRAME_DT = 0.05` (3 substeps max).
+  - **Why**: Prevents per-game nav duplication, standardizes tab/blur pause & HiDPI scaling (`canvas-viewport.ts`) + juice (`effects.ts`), and keeps audio downloads tiny without sacrificing Safari playback.

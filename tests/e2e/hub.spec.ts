@@ -123,4 +123,79 @@ test.describe('Multi-game Hub launcher', () => {
 		expect(consoleErrors).toEqual([]);
 		expect(pageErrors).toEqual([]);
 	});
+
+	test('filters lobby categories, verifies OpenGraph tags, and stress-tests GameShell controls', async ({
+		page
+	}) => {
+		const consoleErrors: string[] = [];
+		const pageErrors: string[] = [];
+		page.on('console', (msg) => {
+			if (msg.type() === 'error') consoleErrors.push(msg.text());
+		});
+		page.on('pageerror', (error) => {
+			pageErrors.push(error.message);
+		});
+
+		await page.goto('/');
+		await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+			'content',
+			'/og/hub.png'
+		);
+		await page.getByTestId('filter-cat-racing').click();
+		await expect(page.getByTestId('game-card-kerb-racing')).toBeVisible();
+		await expect(page.getByTestId('game-card-ping-pong')).toHaveCount(0);
+		await page.getByTestId('filter-cat-all').click();
+		await expect(page.getByTestId('game-card-ping-pong')).toBeVisible();
+
+		// Enter Ping Pong and verify OG meta, GameShell top bar, rapid [R] x10 spam, resize & mute
+		await page.getByTestId('play-game-ping-pong').click();
+		await page.getByTestId('guest-continue-btn').click();
+		await expect(page).toHaveURL(/\/games\/ping-pong$/);
+		await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+			'content',
+			'/og/ping-pong.png'
+		);
+		await expect(page.getByTestId('game-shell-bar')).toBeVisible();
+
+		await page.getByTestId('shell-controls-btn').click();
+		await expect(page.getByTestId('shell-controls-overlay')).toBeVisible();
+		await page.getByTestId('shell-shake-toggle').click();
+		await expect(page.getByTestId('shell-shake-toggle')).toContainText('Off');
+		await page.getByTestId('shell-shake-toggle').click();
+		await page.getByTestId('shell-controls-btn').click();
+
+		await page.getByRole('button', { name: 'Start match' }).click();
+		for (let i = 0; i < 10; i += 1) {
+			await page.keyboard.press('KeyR');
+		}
+		await expect(page.getByLabel('Ping Pong court')).toBeVisible();
+
+		// Toggle mute mid-BGM via GameShell and resize mid-run desktop -> mobile -> desktop
+		const muteBtn = page.getByTestId('shell-mute-btn');
+		await muteBtn.click();
+		await expect(muteBtn).toHaveAttribute('aria-pressed', 'true');
+		await page.setViewportSize({ width: 390, height: 844 });
+		const mobileOverflow = await page.evaluate(() => ({
+			scrollWidth: document.documentElement.scrollWidth,
+			innerWidth: window.innerWidth
+		}));
+		expect(mobileOverflow.scrollWidth).toBeLessThanOrEqual(mobileOverflow.innerWidth);
+		await page.setViewportSize({ width: 1280, height: 720 });
+		await muteBtn.click();
+		await expect(muteBtn).toHaveAttribute('aria-pressed', 'false');
+
+		// Enter Kerb Racing and verify window blur auto-pause during live racing
+		await page.goto('/games/kerb-racing');
+		await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+			'content',
+			'/og/kerb-racing.png'
+		);
+		await page.getByTestId('drive-now-btn').click();
+		await expect(page.getByLabel('Club Circuit minimap')).toBeVisible();
+		await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+		await expect(page.getByTestId('pause-modal')).toBeVisible();
+
+		expect(consoleErrors).toEqual([]);
+		expect(pageErrors).toEqual([]);
+	});
 });

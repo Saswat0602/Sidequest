@@ -1,3 +1,4 @@
+import type { UnifiedGameMetrics } from '#lib/platform/progression/types.js';
 import type { GameScoreDoc } from '#lib/server/repositories/types.js';
 
 export interface ValidatedScoreInput {
@@ -41,5 +42,6 @@ export interface GameServerPlugin<
 		submitted: GameScoreDoc['meta'],
 		previous: GameScoreDoc['meta']
 	) => GameScoreDoc['meta'];
+	readonly extractMetrics?: (state: TState) => UnifiedGameMetrics;
 	readonly computeRankingContribution: (scores: readonly GameScoreDoc[]) => GameRankingContribution;
 }
