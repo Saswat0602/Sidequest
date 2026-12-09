@@ -1,0 +1,167 @@
+import type { Obstacle, Stage } from './stages.js';
+
+export const CEILING = 7;
+const TOP = CEILING - 1;
+const GRAVITY = 85;
+const TERMINAL_SPEED = 32;
+type Effect = 'jump' | 'bounce' | 'flip' | 'crash' | 'clear';
+
+/** Sweep the runner's inset rectangle against a stationary rectangle. */
+function overlapsSweep(
+	x: number,
+	y: number,
+	dx: number,
+	dy: number,
+	left: number,
+	bottom: number,
+	right: number,
+	top: number
+): boolean {
+	const minX = left - 0.92,
+		maxX = right - 0.08;
+	const minY = bottom - 0.96,
+		maxY = top - 0.04;
+	if (dx === 0 && (x <= minX || x >= maxX)) return false;
+	if (dy === 0 && (y <= minY || y >= maxY)) return false;
+	const enterX = dx === 0 ? -Infinity : (minX - x) / dx;
+	const exitX = dx === 0 ? Infinity : (maxX - x) / dx;
+	const enterY = dy === 0 ? -Infinity : ((dy > 0 ? minY : maxY) - y) / dy;
+	const exitY = dy === 0 ? Infinity : ((dy > 0 ? maxY : minY) - y) / dy;
+	return Math.max(enterX, enterY, 0) < Math.min(exitX, exitY, 1);
+}
+
+export class DashRun {
+	x = 0;
+	y = 0;
+	vy = 0;
+	gravity: 1 | -1 = 1;
+	grounded = true;
+	held = false;
+	buffer = 0;
+	elapsed = 0;
+	status: 'running' | 'crashed' | 'cleared' = 'running';
+	effect: Effect | null = null;
+	readonly used: Uint8Array;
+	readonly speed: number;
+
+	constructor(readonly stage: Stage) {
+		this.used = new Uint8Array(stage.obstacles.length);
+		this.speed = stage.bpm / 15;
+	}
+
+	get percent(): number {
+		return this.status === 'cleared'
+			? 100
+			: Math.min(99, Math.floor((this.x * 100) / this.stage.length));
+	}
+
+	press(): void {
+		this.held = true;
+		this.buffer = 0.16;
+	}
+	release(): void {
+		this.held = false;
+	}
+
+	step(dt: number): void {
+		if (this.status !== 'running') return;
+		this.effect = null;
+		this.elapsed += dt;
+		this.buffer = Math.max(0, this.buffer - dt);
+		const previousX = this.x;
+		const previousY = this.y;
+		this.x += this.speed * dt;
+		if (this.grounded && (this.held || this.buffer > 0)) this.launch(19.6, 'jump');
+		this.vy = Math.max(
+			-TERMINAL_SPEED,
+			Math.min(TERMINAL_SPEED, this.vy - GRAVITY * this.gravity * dt)
+		);
+		this.y += this.vy * dt;
+		this.grounded = false;
+		if (this.y <= 0 || this.y >= TOP) this.landAtBoundary();
+		if (this.checkCourse(previousX, previousY)) {
+			this.status = 'crashed';
+			this.effect = 'crash';
+		} else if (this.x >= this.stage.length) {
+			this.status = 'cleared';
+			this.effect = 'clear';
+		}
+	}
+
+	private launch(speed: number, effect: 'jump' | 'bounce'): void {
+		this.vy = speed * this.gravity;
+		this.grounded = false;
+		this.buffer = 0;
+		this.effect = effect;
+	}
+
+	private landAtBoundary(): void {
+		this.y = this.y <= 0 ? 0 : TOP;
+		this.vy = 0;
+		this.grounded = this.y === (this.gravity === 1 ? 0 : TOP);
+	}
+
+	private checkCourse(previousX: number, previousY: number): boolean {
+		const dx = this.x - previousX;
+		const obstacles = this.stage.obstacles;
+		for (let i = 0; i < obstacles.length; i++) {
+			const o = obstacles[i];
+			const width = o.w ?? 1;
+			if (o.x > this.x + 2 || o.x + width < previousX - 1.25) continue;
+			if (o.type === 'ring') {
+				if (
+					!this.used[i] &&
+					(this.held || this.buffer > 0) &&
+					Math.hypot(this.x - o.x, this.y - o.y) < 1.25
+				) {
+					this.used[i] = 1;
+					this.launch(19.9, 'bounce');
+				}
+				continue;
+			}
+			const bottom = o.y + (o.type === 'spike' ? 0.05 : o.type === 'spike_down' ? 0.44 : 0);
+			const height = o.h ?? (o.type === 'block' ? 1 : o.type === 'pad' ? 0.45 : 2.6);
+			const spike = o.type === 'spike' || o.type === 'spike_down';
+			const left = o.x + (spike ? 0.3 : 0);
+			const right = o.x + (spike ? 0.7 : width);
+			const top = bottom + (spike ? 0.51 : height);
+			if (!overlapsSweep(previousX, previousY, dx, this.y - previousY, left, bottom, right, top))
+				continue;
+			if (spike) return true;
+			if (o.type === 'block') {
+				if (!this.hitBlock(previousY, bottom, top)) return true;
+			} else if (!this.used[i]) {
+				this.used[i] = 1;
+				this.activate(o);
+			}
+		}
+		return false;
+	}
+
+	private hitBlock(previousY: number, bottom: number, top: number): boolean {
+		if (previousY >= top - 0.28 && this.vy <= 0) {
+			this.y = top;
+			this.grounded = this.gravity === 1;
+		} else if (previousY + 1 <= bottom + 0.28 && this.vy >= 0) {
+			this.y = bottom - 1;
+			this.grounded = this.gravity === -1;
+		} else {
+			return false;
+		}
+		this.vy = 0;
+		return true;
+	}
+
+	private activate(obstacle: Obstacle): void {
+		if (obstacle.type === 'pad') {
+			this.launch(25, 'bounce');
+			return;
+		}
+		const next = obstacle.type === 'portal_up' ? -1 : 1;
+		if (next === this.gravity) return;
+		this.gravity = next;
+		this.vy = -4.5 * next;
+		this.grounded = false;
+		this.effect = 'flip';
+	}
+}

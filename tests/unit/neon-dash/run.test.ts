@@ -1,0 +1,63 @@
+import { clearInputs } from './clear-replays.js';
+import { describe, expect, it } from 'vitest';
+import { DashRun } from '#lib/games/neon-dash/game/run.js';
+import { stages, type Obstacle } from '#lib/games/neon-dash/game/stages.js';
+import { FIXED_DT, FixedStepAccumulator } from '#lib/platform/loop.js';
+
+function runWith(...obstacles: Obstacle[]) {
+	return new DashRun({ ...stages[0], obstacles });
+}
+
+describe('Neon Dash simulation', () => {
+	it('jumps on a brief press and settles on the floor', () => {
+		const run = runWith();
+		run.press();
+		run.release();
+		run.step(FIXED_DT);
+		expect(run.y).toBeGreaterThan(0);
+		for (let i = 0; i < 30; i++) run.step(FIXED_DT);
+		expect(run.y).toBe(0);
+	});
+	it('crashes on a spike and caps unfinished progress below 100', () => {
+		const run = runWith({ type: 'spike', x: 3, y: 0 });
+		for (let i = 0; i < 30; i++) run.step(FIXED_DT);
+		expect(run.status).toBe('crashed');
+		expect(run.percent).toBeLessThan(100);
+	});
+	it('triggers pads and consumes a nearby ring only once', () => {
+		const run = runWith({ type: 'pad', x: 1, y: 0 }, { type: 'ring', x: 1.5, y: 2.5 });
+		run.step(FIXED_DT);
+		expect(run.vy).toBe(25);
+		run.press();
+		for (let i = 0; i < 8; i++) run.step(FIXED_DT);
+		expect([...run.used]).toEqual([1, 1]);
+	});
+	it('flips gravity and lands on the ceiling', () => {
+		const run = runWith({ type: 'portal_up', x: 1, y: 0 });
+		for (let i = 0; i < 35; i++) run.step(FIXED_DT);
+		expect(run.gravity).toBe(-1);
+		expect(run.y).toBe(6);
+		expect(run.grounded).toBe(true);
+	});
+});
+
+it.each([0, 1] as const)('clears stage %i with the same inputs at 60 and 144 Hz', (index) => {
+	function replay(hz: number) {
+		const run = new DashRun(stages[index]);
+		const accumulator = new FixedStepAccumulator();
+		const taps = new Set<number>(clearInputs[index]);
+		for (let frame = 0; frame < hz * 25 && run.status === 'running'; frame++) {
+			accumulator.advance(1 / hz, (dt, tick) => {
+				if (taps.has(tick - 1)) {
+					run.press();
+					run.release();
+				}
+				run.step(dt);
+			});
+		}
+		expect(run.status).toBe('cleared');
+		expect(run.percent).toBe(100);
+		return { elapsed: run.elapsed, used: [...run.used] };
+	}
+	expect(replay(144)).toEqual(replay(60));
+});

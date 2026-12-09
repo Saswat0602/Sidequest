@@ -1,0 +1,120 @@
+import { expect, test } from '@playwright/test';
+import { clearInputs } from '../../unit/neon-dash/clear-replays.js';
+
+test('clears a stage through real keyboard events and offers the next stage', async ({ page }) => {
+	await page.goto('/');
+	await page.getByTestId('play-game-neon-dash').click();
+	await page.getByTestId('guest-continue-btn').click();
+	await expect(page).toHaveURL(/\/games\/neon-dash$/);
+	await page.evaluate(() => {
+		const queue = new Map<number, FrameRequestCallback>();
+		let nextId = 0;
+		let time = 10;
+		const request = window.requestAnimationFrame.bind(window);
+		const cancel = window.cancelAnimationFrame.bind(window);
+		window.requestAnimationFrame = (callback) => {
+			queue.set(++nextId, callback);
+			return nextId;
+		};
+		window.cancelAnimationFrame = (id) => {
+			queue.delete(id);
+		};
+		Object.assign(window, {
+			restoreDashFrame: () => {
+				window.requestAnimationFrame = request;
+				window.cancelAnimationFrame = cancel;
+			},
+			dashFrame: () => {
+				time += 1000 / 60;
+				const callbacks = [...queue.values()];
+				queue.clear();
+				for (const callback of callbacks) callback(time);
+			}
+		});
+	});
+	await page
+		.getByRole('button', { name: /Neon Pulse/ })
+		.evaluate((button: HTMLButtonElement) => button.click());
+	await expect(page.getByLabel('Neon Dash playfield')).toBeVisible();
+	await page.evaluate(
+		(ticks) => {
+			const clock = window as Window & { dashFrame?: () => void; restoreDashFrame?: () => void };
+			const jumps = new Set<number>(ticks);
+			clock.dashFrame?.(); // First paint establishes the clock.
+			for (let tick = 0; tick < 1162; tick++) {
+				if (jumps.has(tick)) {
+					window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+					window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
+				}
+				clock.dashFrame?.();
+			}
+		},
+		[...clearInputs[0]]
+	);
+	await expect(page.getByRole('heading', { name: 'Stage clear' })).toBeVisible();
+	await page.getByRole('button', { name: 'Next stage' }).click();
+	await expect(page.getByRole('region', { name: 'Stage', exact: true })).toContainText(
+		'Gravity Shift'
+	);
+	await page.getByRole('button', { name: 'Stage select' }).click();
+	await expect(page.getByRole('button', { name: /Neon Pulse.*Best 100%/ })).toBeVisible();
+	await page.getByRole('link', { name: 'Game Library' }).click();
+	await expect(page.getByTestId('game-card-neon-dash')).toBeVisible();
+});
+
+test('supports mobile tap, pause, retry, and both themes', async ({ browser }) => {
+	const context = await browser.newContext({
+		viewport: { width: 390, height: 844 },
+		hasTouch: true
+	});
+	try {
+		const page = await context.newPage();
+		await page.goto('/games/neon-dash');
+		await page.getByTestId('guest-continue-btn').tap();
+		await page.getByRole('button', { name: 'Night mode' }).tap();
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+		await page.getByRole('button', { name: 'Day mode' }).tap();
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'day');
+		await page.getByRole('button', { name: /Neon Pulse/ }).tap();
+		await page.getByLabel('Neon Dash playfield').tap();
+		await page.getByRole('button', { name: 'Pause', exact: true }).tap();
+		await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
+		await page.getByRole('button', { name: 'Resume', exact: true }).tap();
+		await expect(page.getByRole('status').filter({ hasText: 'Retrying' })).toBeVisible({
+			timeout: 5000
+		});
+		await expect(page.getByRole('region', { name: 'Stage', exact: true })).toContainText(
+			'Attempt 2'
+		);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+			390
+		);
+	} finally {
+		await context.close();
+	}
+});
+
+test('switches public stage boards in the hub', async ({ page }) => {
+	await page.route('**/api/games/neon-dash/scores?**', (route) =>
+		route.fulfill({
+			json: {
+				online: true,
+				entries: [
+					{
+						rank: 1,
+						userId: 'player',
+						handle: 'Runner',
+						formattedValue: route.request().url().includes('gravity-shift') ? '93%' : '100%'
+					}
+				]
+			}
+		})
+	);
+	await page.goto('/');
+	await page.getByTestId('board-tab-neon-dash').click();
+	await expect(page.getByRole('table', { name: 'Stage completion rankings' })).toContainText(
+		'100%'
+	);
+	await page.getByRole('button', { name: 'Gravity Shift' }).click();
+	await expect(page.getByRole('table', { name: 'Stage completion rankings' })).toContainText('93%');
+});

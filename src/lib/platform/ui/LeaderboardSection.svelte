@@ -1,4 +1,5 @@
 <script lang="ts">
+	import StageLeaderboard from '#lib/games/neon-dash/ui/StageLeaderboard.svelte';
 	import { TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 	import {
 		fetchGlobalRankings,
@@ -12,7 +13,7 @@
 
 	let { refreshNonce = 0 }: Props = $props();
 
-	let tab = $state<'global' | 'kerb-racing'>('global');
+	let tab = $state<'global' | 'kerb-racing' | 'neon-dash'>('global');
 	let selectedTrackId = $state(TRACK_CATALOG[0]?.id ?? 'club-circuit');
 	let selectedMode = $state<'race' | 'time-trial'>('race');
 	let dbOnline = $state(false);
@@ -51,12 +52,12 @@
 		<div>
 			<h2 class="text-2xl font-bold tracking-tight text-[var(--ka-ink)]">Leaderboards</h2>
 			<p class="mt-1 text-sm text-[var(--ka-ink-secondary)]">
-				Platform rankings across all Side Quest titles plus per-circuit Kerb Racing times.
+				View Global Arcade standings, Kerb Racing lap times, and Neon Dash stage records.
 			</p>
 		</div>
 
 		<div
-			class="flex items-center gap-1.5 rounded-lg border border-[var(--ka-border)] bg-[var(--ka-subtle)] p-1"
+			class="flex flex-wrap items-center gap-1.5 rounded-lg border border-[var(--ka-border)] bg-[var(--ka-subtle)] p-1"
 		>
 			<button
 				type="button"
@@ -85,6 +86,20 @@
 				}`}
 			>
 				Kerb Racing
+			</button>
+			<button
+				type="button"
+				data-testid="board-tab-neon-dash"
+				onclick={() => {
+					tab = 'neon-dash';
+				}}
+				class={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+					tab === 'neon-dash'
+						? 'bg-[var(--ka-surface)] text-[var(--ka-ink)] shadow-xs'
+						: 'text-[var(--ka-ink-secondary)] hover:text-[var(--ka-ink)]'
+				}`}
+			>
+				Neon Dash
 			</button>
 		</div>
 	</div>
@@ -144,7 +159,9 @@
 			</div>
 		{/if}
 
-		{#if loading}
+		{#if tab === 'neon-dash'}
+			<StageLeaderboard {refreshNonce} />
+		{:else if loading}
 			<div class="px-5 py-8 text-center text-xs text-[var(--ka-ink-muted)]">
 				Loading leaderboard...
 			</div>

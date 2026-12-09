@@ -56,7 +56,7 @@ export interface GameManifest {
 	readonly tagline: string;
 	readonly genre: string;
 	readonly status: GameAvailability;
-	readonly route: '/games/kerb-racing' | '/games/ping-pong';
+	readonly route: '/games/kerb-racing' | '/games/ping-pong' | '/games/neon-dash';
 	readonly accentColor: string;
 	readonly theme: GameThemeTokens;
 	readonly highlights: readonly string[];
@@ -89,6 +89,19 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		accentColor: GAME_ACCENT_PRESETS.forest.accent,
 		highlights: ['Solo or local versus', 'Classic & Overdrive', 'Touch controls'],
 		controlsSummary: 'W/S or drag · Space to smash'
+	},
+	{
+		id: 'neon-dash',
+		slug: 'neon-dash',
+		title: 'Neon Dash',
+		genre: 'Rhythm Platformer',
+		status: 'playable',
+		route: '/games/neon-dash',
+		tagline: 'Jump to the beat, chain bounce rings, and flip gravity in two timed stages.',
+		theme: GAME_ACCENT_PRESETS.indigo,
+		accentColor: GAME_ACCENT_PRESETS.indigo.accent,
+		highlights: ['2 rhythm stages', 'Gravity flips', 'Stage leaderboards'],
+		controlsSummary: 'Space / W / ↑ or tap to jump'
 	}
 ];
 

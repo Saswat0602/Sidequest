@@ -180,7 +180,10 @@ export async function submitUnifiedGameScore(
 			meta: plugin.mergeScoreMeta?.(best.meta, validated.meta, prev?.meta ?? {}) ?? best.meta
 		};
 		if (!(await gamesRepo.upsertGameScore(scoreDoc, prev?.revision ?? null))) continue;
-		if (!(await recomputeGlobalRanking(gamesRepo, globalRepo, user, slug, plugin))) {
+		if (
+			plugin.affectsGlobalRanking !== false &&
+			!(await recomputeGlobalRanking(gamesRepo, globalRepo, user, slug, plugin))
+		) {
 			return { ok: false, status: 409, error: 'Ranking changed concurrently. Retry submission.' };
 		}
 		const rows = await gamesRepo.getLeaderboard(slug, validated.boardKey, 15);

@@ -744,3 +744,10 @@
 - [ ] Add server-verifiable runs for competitive leaderboards.
 - [ ] Choose the deployment adapter, validate production secrets, and move index setup to deployment.
 - [x] Onboard Ping Pong through the shared platform and verify account restore, guest play, and arcade controls.
+
+## Neon Dash
+
+- [x] Port both rhythm stages and verify full clears at 60 and 144 Hz display rates.
+- [x] Add the accessible stage picker, playfield, controls, and hub entry.
+- [x] Verify account progress, public stage rankings, and retry-safe personal bests with disposable MongoDB.
+- [x] Pass the verification gate and full browser suite.

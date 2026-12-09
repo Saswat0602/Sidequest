@@ -33,6 +33,7 @@ export interface GameServerPlugin<
 		readonly state: TState;
 		readonly resumeSummary: string;
 	};
+	readonly affectsGlobalRanking?: boolean;
 	readonly validateScore: (raw: unknown) => ValidatedScoreInput | null;
 	readonly mergeScoreMeta?: (
 		best: GameScoreDoc['meta'],

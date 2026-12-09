@@ -1,0 +1,65 @@
+import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
+import type { GameSaveDescriptor, GameScoreSubmission } from '#lib/platform/progression/types.js';
+import type { StageId } from '../game/stages.js';
+
+export const runnerColors = {
+	sky: { label: 'Glacier', hex: '#8cd6e2' },
+	gold: { label: 'Amber', hex: '#f5c475' },
+	rose: { label: 'Rose', hex: '#e8a0b6' },
+	mint: { label: 'Mint', hex: '#9cdbb4' }
+} as const;
+
+function percent(value: unknown): number {
+	return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100
+		? value
+		: 0;
+}
+
+export type DashSave = {
+	color: keyof typeof runnerColors;
+	muted: boolean;
+	records: Record<StageId, number>;
+};
+
+export function parseDashSave(value: unknown): DashSave {
+	const data = isPlainRecord(value) ? value : {};
+	const records = isPlainRecord(data.records) ? data.records : {};
+	const color = data.color;
+	return {
+		color: color === 'gold' || color === 'rose' || color === 'mint' ? color : 'sky',
+		muted: data.muted === true,
+		records: {
+			'neon-pulse': percent(records['neon-pulse']),
+			'gravity-shift': percent(records['gravity-shift'])
+		}
+	};
+}
+
+export const dashSaveDescriptor: GameSaveDescriptor<DashSave> = {
+	slug: 'neon-dash',
+	schemaVersion: 1,
+	createDefault: () => parseDashSave(null),
+	parse: parseDashSave,
+	merge: (incoming, existing) => ({
+		...incoming,
+		records: {
+			'neon-pulse': Math.max(incoming.records['neon-pulse'], existing.records['neon-pulse']),
+			'gravity-shift': Math.max(
+				incoming.records['gravity-shift'],
+				existing.records['gravity-shift']
+			)
+		}
+	}),
+	summarize: (save) =>
+		`Neon Pulse ${save.records['neon-pulse']}% · Gravity Shift ${save.records['gravity-shift']}%`
+};
+
+export function dashScore(stageId: StageId, value: number): GameScoreSubmission {
+	return {
+		boardKey: stageId,
+		direction: 'desc',
+		value,
+		formattedValue: `${value}%`,
+		meta: { stageId }
+	};
+}
