@@ -1,10 +1,12 @@
 import { MongoClient, type Collection, type Db } from 'mongodb';
 import { getServerConfig } from '#lib/server/config/env.js';
 import type {
+	AuthTokenDoc,
 	GameScoreDoc,
 	GameStateDoc,
 	GlobalRankingDoc,
 	SessionDoc,
+	SupportTicketDoc,
 	UserDoc
 } from '#lib/server/repositories/types.js';
 
@@ -12,6 +14,8 @@ export interface SideQuestCollections {
 	readonly db: Db;
 	readonly users: Collection<UserDoc>;
 	readonly sessions: Collection<SessionDoc>;
+	readonly authTokens: Collection<AuthTokenDoc>;
+	readonly supportTickets: Collection<SupportTicketDoc>;
 	readonly globalRankings: Collection<GlobalRankingDoc>;
 	readonly gameStates: Collection<GameStateDoc>;
 	readonly gameScores: Collection<GameScoreDoc>;
@@ -60,6 +64,11 @@ async function ensureIndexesOnce(collections: SideQuestCollections): Promise<voi
 		),
 		collections.sessions.createIndex({ tokenHash: 1 }, { unique: true }),
 		collections.sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+		collections.sessions.createIndex({ userId: 1 }),
+		collections.authTokens.createIndex({ tokenHash: 1 }, { unique: true }),
+		collections.authTokens.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+		collections.authTokens.createIndex({ userId: 1, kind: 1 }),
+		collections.supportTickets.createIndex({ createdAt: -1 }),
 		collections.globalRankings.createIndex({ userId: 1 }, { unique: true }),
 		collections.globalRankings.createIndex({
 			rankingVersion: 1,
@@ -88,6 +97,8 @@ export async function getMongoCollections(): Promise<SideQuestCollections | null
 		db,
 		users: db.collection<UserDoc>('users'),
 		sessions: db.collection<SessionDoc>('sessions'),
+		authTokens: db.collection<AuthTokenDoc>('auth_tokens'),
+		supportTickets: db.collection<SupportTicketDoc>('support_tickets'),
 		globalRankings: db.collection<GlobalRankingDoc>('global_rankings'),
 		gameStates: db.collection<GameStateDoc>('game_states'),
 		gameScores: db.collection<GameScoreDoc>('game_scores')

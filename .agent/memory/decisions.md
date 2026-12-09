@@ -29,3 +29,7 @@ Append major cross-cutting architectural choices here so future agents preserve 
 - **Unified `<GameShell>` Bridge & Compressed Dual-Codec Audio**:
   - **Decision**: `GameShell.svelte` renders the unified top bar (`← Game Library`, Title, Controls + Screen Shake popover, Pause `Esc`, Restart `R`, Mute `M`, Theme, Fullscreen `F`) connected via `sidequest:shellBridge`, while `static/audio/` serves `.ogg` (`1293 KB`) with automatic `.mp3` fallback in `audio-engine.ts` for older Safari, and `MAX_FRAME_DT = 0.05` (3 substeps max). Oscillator fallbacks route through `platformAudio.playSynthTone(...)` so games avoid duplicate `AudioContext`s.
   - **Why**: Prevents per-game nav duplication, standardizes tab/blur pause & HiDPI scaling (`canvas-viewport.ts`) + juice (`effects.ts`), and keeps audio downloads tiny without sacrificing Safari playback or leaking multiple Web Audio contexts.
+
+- **Account Recovery, Minimalist Email Templates & Profile Preferences**:
+  - **Decision**: `auth_tokens` (hashed single-use TTL tokens) and `support_tickets` live alongside `users`, using `nodemailer` (`src/lib/server/email/mailer.ts`) with flat single-column editorial templates (`templates.ts`, zero box-in-box nesting). Player profiles (`/profile`) store geometric emblem/accent, bio, encrypted recovery email, and synced display/audio preferences.
+  - **Why**: Supports email verification, password recovery, support contact forms, and device-synced preferences cleanly without uploading user files or exposing unencrypted PII.

@@ -257,4 +257,139 @@ test.describe('Multi-game Hub launcher', () => {
 		await expect(authBtn).toHaveText('Sign In');
 		expect(logoutCalls).toBe(1);
 	});
+
+	test('serves Privacy, Terms, Support form, Forgot Password flow, and Profile preferences', async ({
+		page
+	}) => {
+		const consoleErrors: string[] = [];
+		const pageErrors: string[] = [];
+		page.on('console', (msg) => {
+			if (msg.type() === 'error') consoleErrors.push(msg.text());
+		});
+		page.on('pageerror', (error) => {
+			pageErrors.push(error.message);
+		});
+
+		await page.goto('/privacy');
+		await expect(page.getByRole('heading', { name: 'Privacy Policy' })).toBeVisible();
+		await page.goto('/terms');
+		await expect(page.getByRole('heading', { name: 'Terms & Conditions' })).toBeVisible();
+
+		await page.route('**/api/support', (route) =>
+			route.fulfill({
+				status: 201,
+				json: { ok: true, ticketId: 'ticket1234', mailSent: false, persisted: false }
+			})
+		);
+		await page.goto('/support');
+		await expect(page.getByRole('heading', { name: 'Help & Support' })).toBeVisible();
+		await page.getByLabel('Reply Email').fill('player@example.com');
+		await page.getByLabel('Subject').fill('Controller Question');
+		await page.getByLabel('Details').fill('Testing keyboard controls and support submission flow.');
+		await page.getByTestId('support-submit-btn').click();
+		await expect(page.getByTestId('support-success')).toContainText('#ticket12');
+
+		// Forgot password mode inside AuthModal
+		await page.route('**/api/auth/forgot-password', (route) =>
+			route.fulfill({
+				json: {
+					ok: true,
+					message:
+						'If an account with a verified or linked email exists, a reset link has been sent.'
+				}
+			})
+		);
+		await page.goto('/');
+		await page.getByTestId('auth-button').click();
+		await page.getByTestId('forgot-password-link').click();
+		await page.getByLabel('Handle or Email').fill('apex_driver');
+		await page.getByTestId('forgot-submit-btn').click();
+		await expect(page.getByTestId('auth-modal')).toContainText('reset link has been sent');
+
+		// Signed-in Profile & Preferences sync
+		await page.route('**/api/auth/me', (route) =>
+			route.fulfill({
+				json: {
+					online: true,
+					googleEnabled: false,
+					user: {
+						id: 'u-prof-1',
+						handle: 'apex_driver',
+						authProvider: 'local',
+						hasEmail: true,
+						emailVerified: true,
+						avatarEmblem: 'apex',
+						accentPreset: 'crimson'
+					}
+				}
+			})
+		);
+		await page.route('**/api/account/overview', (route) =>
+			route.fulfill({ json: { globalPoints: 450, summaries: {} } })
+		);
+		await page.route('**/api/account/profile', async (route) => {
+			if (route.request().method() === 'GET') {
+				return route.fulfill({
+					json: {
+						profile: {
+							id: 'u-prof-1',
+							handle: 'apex_driver',
+							authProvider: 'local',
+							hasEmail: true,
+							emailVerified: true,
+							maskedEmail: 'ap***@example.com',
+							bio: 'Sim racer',
+							avatarEmblem: 'apex',
+							accentPreset: 'crimson',
+							preferences: {
+								theme: 'day',
+								screenShake: true,
+								audioMuted: false,
+								bgmVolume: 1,
+								sfxVolume: 1,
+								touchControls: 'auto',
+								controlHints: true
+							},
+							createdAt: '2026-12-09T00:00:00.000Z'
+						}
+					}
+				});
+			}
+			const reqBody = route.request().postDataJSON() as Record<string, unknown>;
+			return route.fulfill({
+				json: {
+					profile: {
+						id: 'u-prof-1',
+						handle: reqBody.handle ?? 'apex_driver',
+						authProvider: 'local',
+						hasEmail: true,
+						emailVerified: true,
+						maskedEmail: 'ap***@example.com',
+						bio: reqBody.bio ?? '',
+						avatarEmblem: reqBody.avatarEmblem ?? 'apex',
+						accentPreset: reqBody.accentPreset ?? 'crimson',
+						preferences: reqBody.preferences,
+						createdAt: '2026-12-09T00:00:00.000Z'
+					},
+					verificationSent: false,
+					handleChanged: false
+				}
+			});
+		});
+
+		await page.goto('/profile');
+		await expect(page.getByRole('heading', { name: 'apex_driver' })).toBeVisible();
+		await page.getByLabel('Short Bio').fill('Clean lap hunter');
+		await page.getByRole('button', { name: 'night', exact: true }).click();
+		await page.getByTestId('save-profile-btn').click();
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+
+		// Switch back cleanly to day theme
+		await page.getByRole('button', { name: 'day', exact: true }).click();
+		await page.getByTestId('save-profile-btn').click();
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'day');
+
+		expect(consoleErrors).toEqual([]);
+		expect(pageErrors).toEqual([]);
+	});
 });

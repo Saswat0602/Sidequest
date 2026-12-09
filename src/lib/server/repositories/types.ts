@@ -1,4 +1,10 @@
+import type { GameAccentPresetId } from '#lib/platform/game-catalog.js';
 import type { GameScoreRow, GlobalRankingRow } from '#lib/platform/leaderboard/types.js';
+import type {
+	AccountPreferences,
+	AvatarEmblemId,
+	SupportCategory
+} from '#lib/platform/profile/types.js';
 
 export interface UserDoc {
 	readonly _id: string;
@@ -8,9 +14,40 @@ export interface UserDoc {
 	readonly authProvider: 'local' | 'google';
 	readonly emailEncrypted: string | null;
 	readonly emailHash: string | null;
+	readonly emailVerified?: boolean;
 	readonly googleSubHash: string | null;
+	readonly bio?: string;
+	readonly avatarEmblem?: AvatarEmblemId;
+	readonly accentPreset?: GameAccentPresetId;
+	readonly preferences?: AccountPreferences;
 	readonly createdAt: Date;
 	readonly updatedAt: Date;
+}
+
+export type AuthTokenKind = 'verify_email' | 'reset_password';
+
+export interface AuthTokenDoc {
+	readonly _id: string;
+	readonly tokenHash: string;
+	readonly userId: string;
+	readonly kind: AuthTokenKind;
+	readonly targetEmailEncrypted?: string;
+	readonly targetEmailHash?: string;
+	readonly expiresAt: Date;
+	readonly usedAt: Date | null;
+	readonly createdAt: Date;
+}
+
+export interface SupportTicketDoc {
+	readonly _id: string;
+	readonly userId: string | null;
+	readonly category: SupportCategory;
+	readonly subject: string;
+	readonly replyEmailEncrypted: string;
+	readonly replyEmailHash: string;
+	readonly message: string;
+	readonly mailSent: boolean;
+	readonly createdAt: Date;
 }
 
 export interface SessionDoc {
@@ -78,6 +115,40 @@ export interface UserRepository {
 	createSession: (session: SessionDoc) => Promise<void>;
 	findValidSessionByTokenHash: (tokenHash: string, now: Date) => Promise<SessionDoc | null>;
 	deleteSessionByTokenHash: (tokenHash: string) => Promise<void>;
+	deleteSessionsForUser?: (userId: string) => Promise<void>;
+}
+
+export interface ProfileUpdatePatch {
+	readonly handle?: string;
+	readonly handleLower?: string;
+	readonly bio?: string;
+	readonly avatarEmblem?: AvatarEmblemId;
+	readonly accentPreset?: GameAccentPresetId;
+	readonly preferences?: AccountPreferences;
+	readonly emailEncrypted?: string | null;
+	readonly emailHash?: string | null;
+	readonly emailVerified?: boolean;
+}
+
+export interface AccountProfileRepository {
+	updateProfile: (userId: string, patch: ProfileUpdatePatch) => Promise<UserDoc | null>;
+	updatePasswordHash: (userId: string, passwordHash: string) => Promise<void>;
+	cascadeHandleUpdate: (userId: string, handle: string) => Promise<void>;
+}
+
+export interface AuthTokenRepository {
+	createToken: (doc: AuthTokenDoc) => Promise<void>;
+	invalidateUserTokens: (userId: string, kind: AuthTokenKind, now: Date) => Promise<void>;
+	consumeValidToken: (
+		tokenHash: string,
+		kind: AuthTokenKind,
+		now: Date
+	) => Promise<AuthTokenDoc | null>;
+}
+
+export interface SupportTicketRepository {
+	createTicket: (doc: SupportTicketDoc) => Promise<void>;
+	markTicketMailSent: (id: string, sent: boolean) => Promise<void>;
 }
 
 export interface GlobalLeaderboardRepository {
