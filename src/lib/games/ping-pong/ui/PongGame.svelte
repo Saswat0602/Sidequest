@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
+	import { platformAudio } from '#lib/platform/audio/audio-engine.js';
 	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
 	import { themeState, toggleThemeMode } from '#lib/platform/theme.svelte.js';
 	import {
@@ -136,7 +137,13 @@
 			mega: [false, false]
 		};
 		phase = 'play';
+		platformAudio.unlock();
+		void platformAudio.playBgm('pingpong', 'bgm_lofi', 0.6);
 	}
+	$effect(() => {
+		platformAudio.setMuted(save.muted);
+		platformAudio.setSlowMo(phase === 'pause');
+	});
 	function update() {
 		if (!match) return;
 		score[0] = match.pads[0].score;
@@ -154,6 +161,10 @@
 		}
 		if (match.winner < 0 || phase !== 'play') return;
 		phase = 'result';
+		platformAudio.stopBgm(0.4);
+		if (match.winner === 0) {
+			platformAudio.play('pingpong', 'match_win');
+		}
 		if (match.settings.mode === 'solo') {
 			save.bestRally = Math.max(save.bestRally, best);
 			if (match.winner === 0) {

@@ -57,7 +57,13 @@
 		};
 	});
 
-	$effect(() => audio.setMuted(save.muted));
+	$effect(() => {
+		audio.setMuted(save.muted);
+		audio.setPaused(phase === 'pause');
+		if (phase === 'menu' || phase === 'clear') {
+			audio.stopBgm();
+		}
+	});
 
 	function commit(next: DashSave) {
 		save = next;

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onDestroy, onMount, setContext } from 'svelte';
+	import { platformAudio } from '#lib/platform/audio/audio-engine.js';
 	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
 	import type {
 		ClientGameRuntimeEntry,
@@ -26,6 +27,16 @@
 
 	onMount(() => {
 		showPerf = new URLSearchParams(window.location.search).get('perf') === '1';
+		void platformAudio.preloadForGame(game.slug);
+		const handleUnlock = (): void => {
+			platformAudio.unlock();
+		};
+		window.addEventListener('pointerdown', handleUnlock, { passive: true });
+		window.addEventListener('keydown', handleUnlock, { passive: true });
+		return () => {
+			window.removeEventListener('pointerdown', handleUnlock);
+			window.removeEventListener('keydown', handleUnlock);
+		};
 	});
 
 	function registerMetricsProvider(provider: () => GameRenderMetrics | null): void {
@@ -90,6 +101,7 @@
 
 	onDestroy(() => {
 		cleanupImperative();
+		platformAudio.releaseGame(game.slug);
 	});
 </script>
 

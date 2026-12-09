@@ -1,0 +1,452 @@
+import {
+	type AudioCueKey,
+	type AudioPackId,
+	resolveAudioPack
+} from '#lib/platform/audio/manifest.js';
+import type {
+	AudioPrefs,
+	ManifestSoundEntry,
+	PlatformAudioHandle,
+	PlaySfxOptions,
+	RawAudioManifest
+} from '#lib/platform/audio/types.js';
+import {
+	getBrowserLocalStorage,
+	isPlainRecord,
+	readRawStorage,
+	writeRawStorage
+} from '#lib/platform/storage/json-storage.js';
+
+const AUDIO_PREFS_KEY = 'side_quest_audio_prefs_v1';
+
+interface ActiveLoopVoice {
+	readonly id: string;
+	readonly packId: AudioPackId;
+	readonly source: AudioBufferSourceNode;
+	readonly gain: GainNode;
+}
+
+function clamp(value: number, min: number, max: number): number {
+	return value < min ? min : value > max ? max : value;
+}
+
+function parseEntry(raw: unknown): ManifestSoundEntry | null {
+	if (!isPlainRecord(raw) || typeof raw.src !== 'string') return null;
+	return {
+		src: raw.src,
+		loop: raw.loop === true,
+		volume:
+			typeof raw.volume === 'number' && Number.isFinite(raw.volume) ? clamp(raw.volume, 0, 1) : 0.7,
+		jitter:
+			typeof raw.jitter === 'number' && Number.isFinite(raw.jitter) ? clamp(raw.jitter, 0, 0.5) : 0,
+		description: typeof raw.description === 'string' ? raw.description : ''
+	};
+}
+
+function parseManifestJson(raw: unknown): RawAudioManifest | null {
+	if (!isPlainRecord(raw)) return null;
+	const parsed: Record<string, Record<string, ManifestSoundEntry>> = {};
+	for (const [packKey, packVal] of Object.entries(raw)) {
+		if (!isPlainRecord(packVal)) continue;
+		const entries: Record<string, ManifestSoundEntry> = {};
+		for (const [cueKey, cueVal] of Object.entries(packVal)) {
+			const entry = parseEntry(cueVal);
+			if (entry) entries[cueKey] = entry;
+		}
+		parsed[packKey] = entries;
+	}
+	return parsed;
+}
+
+function loadPrefs(): AudioPrefs {
+	const raw = readRawStorage(AUDIO_PREFS_KEY, getBrowserLocalStorage());
+	if (!raw) return { muted: false, masterVolume: 1, bgmVolume: 1, sfxVolume: 1 };
+	try {
+		const parsed: unknown = JSON.parse(raw);
+		if (!isPlainRecord(parsed)) {
+			return { muted: false, masterVolume: 1, bgmVolume: 1, sfxVolume: 1 };
+		}
+		return {
+			muted: parsed.muted === true,
+			masterVolume: typeof parsed.masterVolume === 'number' ? clamp(parsed.masterVolume, 0, 1) : 1,
+			bgmVolume: typeof parsed.bgmVolume === 'number' ? clamp(parsed.bgmVolume, 0, 1) : 1,
+			sfxVolume: typeof parsed.sfxVolume === 'number' ? clamp(parsed.sfxVolume, 0, 1) : 1
+		};
+	} catch {
+		return { muted: false, masterVolume: 1, bgmVolume: 1, sfxVolume: 1 };
+	}
+}
+
+export class SideQuestAudioEngine implements PlatformAudioHandle {
+	private ctx: AudioContext | null = null;
+	private masterGain: GainNode | null = null;
+	private bgmGain: GainNode | null = null;
+	private bgmFilter: BiquadFilterNode | null = null;
+	private sfxGain: GainNode | null = null;
+
+	private manifest: RawAudioManifest | null = null;
+	private manifestPromise: Promise<boolean> | null = null;
+	private readonly buffers = new Map<string, AudioBuffer>();
+	private readonly loading = new Map<string, Promise<AudioBuffer | null>>();
+	private readonly activeLoops = new Map<string, ActiveLoopVoice>();
+	private currentBgm: ActiveLoopVoice | null = null;
+
+	muted = false;
+	masterVolume = 1;
+	bgmVolume = 1;
+	sfxVolume = 1;
+
+	constructor() {
+		if (typeof window !== 'undefined') {
+			const prefs = loadPrefs();
+			this.muted = prefs.muted;
+			this.masterVolume = prefs.masterVolume;
+			this.bgmVolume = prefs.bgmVolume;
+			this.sfxVolume = prefs.sfxVolume;
+		}
+	}
+
+	private persistPrefs(): void {
+		writeRawStorage(
+			AUDIO_PREFS_KEY,
+			{
+				muted: this.muted,
+				masterVolume: this.masterVolume,
+				bgmVolume: this.bgmVolume,
+				sfxVolume: this.sfxVolume
+			} satisfies AudioPrefs,
+			getBrowserLocalStorage()
+		);
+	}
+
+	private ensureContext(): AudioContext | null {
+		if (typeof window === 'undefined') return null;
+		const win = window as unknown as {
+			AudioContext?: typeof AudioContext;
+			webkitAudioContext?: typeof AudioContext;
+		};
+		const Ctor = win.AudioContext ?? win.webkitAudioContext;
+		if (!Ctor) return null;
+
+		if (!this.ctx) {
+			this.ctx = new Ctor();
+			this.masterGain = this.ctx.createGain();
+			this.masterGain.gain.value = this.muted ? 0 : this.masterVolume;
+			this.masterGain.connect(this.ctx.destination);
+
+			this.bgmFilter = this.ctx.createBiquadFilter();
+			this.bgmFilter.type = 'lowpass';
+			this.bgmFilter.frequency.value = 20_000;
+
+			this.bgmGain = this.ctx.createGain();
+			this.bgmGain.gain.value = this.bgmVolume;
+			this.bgmGain.connect(this.bgmFilter);
+			this.bgmFilter.connect(this.masterGain);
+
+			this.sfxGain = this.ctx.createGain();
+			this.sfxGain.gain.value = this.sfxVolume;
+			this.sfxGain.connect(this.masterGain);
+		}
+		return this.ctx;
+	}
+
+	unlock(): void {
+		const ctx = this.ensureContext();
+		if (ctx && ctx.state === 'suspended') {
+			void ctx.resume().catch(() => undefined);
+		}
+	}
+
+	init(manifestUrl = '/audio/audio_manifest.json'): Promise<boolean> {
+		if (this.manifest) return Promise.resolve(true);
+		if (typeof fetch === 'undefined') return Promise.resolve(false);
+		this.manifestPromise ??= fetch(manifestUrl)
+			.then((res) => (res.ok ? res.json() : null))
+			.then((raw: unknown) => {
+				const parsed = parseManifestJson(raw);
+				if (!parsed) return false;
+				this.manifest = parsed;
+				return true;
+			})
+			.catch(() => false)
+			.finally(() => {
+				this.manifestPromise = null;
+			});
+		return this.manifestPromise;
+	}
+
+	private getEntry(packId: AudioPackId, cue: string): ManifestSoundEntry | null {
+		return this.manifest?.[packId]?.[cue] ?? null;
+	}
+
+	private loadCue(packId: AudioPackId, cue: string): Promise<AudioBuffer | null> {
+		const id = `${packId}/${cue}`;
+		const cached = this.buffers.get(id);
+		if (cached) return Promise.resolve(cached);
+		const inflight = this.loading.get(id);
+		if (inflight) return inflight;
+
+		const entry = this.getEntry(packId, cue);
+		const ctx = this.ensureContext();
+		if (!entry || !ctx || typeof fetch === 'undefined') return Promise.resolve(null);
+
+		const req = fetch(entry.src)
+			.then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error('HTTP error'))))
+			.then((ab) => ctx.decodeAudioData(ab))
+			.then((buf) => {
+				this.buffers.set(id, buf);
+				return buf;
+			})
+			.catch(() => null)
+			.finally(() => {
+				this.loading.delete(id);
+			});
+
+		this.loading.set(id, req);
+		return req;
+	}
+
+	async preloadPack(packId: AudioPackId): Promise<void> {
+		const ok = await this.init();
+		if (!ok) return;
+		const pack = this.manifest?.[packId];
+		if (!pack) return;
+		await Promise.all(Object.keys(pack).map((cue) => this.loadCue(packId, cue)));
+	}
+
+	async preloadForGame(slug: string): Promise<void> {
+		await this.preloadPack('shared');
+		const pack = resolveAudioPack(slug);
+		if (pack) {
+			await this.preloadPack(pack);
+		}
+	}
+
+	play<P extends AudioPackId>(packId: P, cue: AudioCueKey<P>, opts?: PlaySfxOptions): boolean {
+		const ctx = this.ensureContext();
+		const entry = this.getEntry(packId, cue);
+		if (!ctx || !entry || !this.sfxGain) return false;
+		if (this.muted || ctx.state !== 'running') {
+			void this.loadCue(packId, cue);
+			return false;
+		}
+
+		const id = `${packId}/${cue}`;
+		const buf = this.buffers.get(id);
+		if (!buf) {
+			void this.loadCue(packId, cue);
+			return false;
+		}
+
+		const src = ctx.createBufferSource();
+		src.buffer = buf;
+		const jitter = entry.jitter > 0 ? (Math.random() * 2 - 1) * entry.jitter : 0;
+		const comboBoost = opts?.combo ? Math.min(opts.combo * 0.06, 0.8) : 0;
+		src.playbackRate.value = Math.max(0.4, (opts?.rate ?? 1) + jitter + comboBoost);
+
+		const voiceGain = ctx.createGain();
+		const vel = opts?.velocity !== undefined ? clamp(opts.velocity, 0.15, 1) : 1;
+		voiceGain.gain.value = (opts?.volume ?? entry.volume) * vel;
+
+		if (opts?.pan !== undefined && typeof ctx.createStereoPanner === 'function') {
+			const panner = ctx.createStereoPanner();
+			panner.pan.value = clamp(opts.pan, -1, 1);
+			src.connect(voiceGain);
+			voiceGain.connect(panner);
+			panner.connect(this.sfxGain);
+			src.onended = () => {
+				src.disconnect();
+				voiceGain.disconnect();
+				panner.disconnect();
+			};
+		} else {
+			src.connect(voiceGain);
+			voiceGain.connect(this.sfxGain);
+			src.onended = () => {
+				src.disconnect();
+				voiceGain.disconnect();
+			};
+		}
+
+		src.start(0);
+		return true;
+	}
+
+	async playBgm<P extends AudioPackId>(
+		packId: P,
+		cue: AudioCueKey<P>,
+		fadeSec = 0.5
+	): Promise<void> {
+		if (!(await this.init())) return;
+		const ctx = this.ensureContext();
+		const entry = this.getEntry(packId, cue);
+		if (!ctx || !entry || !this.bgmGain) return;
+
+		const id = `${packId}/${cue}`;
+		if (this.currentBgm?.id === id) return;
+
+		const buf = await this.loadCue(packId, cue);
+		if (!buf || !this.bgmGain || this.currentBgm?.id === id) return;
+
+		this.stopBgm(fadeSec);
+
+		const src = ctx.createBufferSource();
+		src.buffer = buf;
+		src.loop = true;
+
+		const voiceGain = ctx.createGain();
+		const now = ctx.currentTime;
+		voiceGain.gain.setValueAtTime(0.0001, now);
+		voiceGain.gain.linearRampToValueAtTime(entry.volume, now + Math.max(0.02, fadeSec));
+
+		src.connect(voiceGain);
+		voiceGain.connect(this.bgmGain);
+		src.start(0);
+		this.currentBgm = { id, packId, source: src, gain: voiceGain };
+	}
+
+	private stopVoice(voice: ActiveLoopVoice, fadeSec: number): void {
+		if (!this.ctx) return;
+		const now = this.ctx.currentTime;
+		const safeFade = Math.max(0.02, fadeSec);
+		try {
+			voice.gain.gain.cancelScheduledValues(now);
+			voice.gain.gain.setValueAtTime(Math.max(0.0001, voice.gain.gain.value), now);
+			voice.gain.gain.linearRampToValueAtTime(0.0001, now + safeFade);
+			voice.source.onended = () => {
+				voice.source.disconnect();
+				voice.gain.disconnect();
+			};
+			voice.source.stop(now + safeFade + 0.04);
+		} catch {
+			voice.source.disconnect();
+			voice.gain.disconnect();
+		}
+	}
+
+	stopBgm(fadeSec = 0.35): void {
+		if (!this.currentBgm) return;
+		this.stopVoice(this.currentBgm, fadeSec);
+		this.currentBgm = null;
+	}
+
+	async playLoop<P extends AudioPackId>(
+		packId: P,
+		cue: AudioCueKey<P>,
+		opts?: PlaySfxOptions
+	): Promise<void> {
+		if (!(await this.init())) return;
+		const ctx = this.ensureContext();
+		const entry = this.getEntry(packId, cue);
+		if (!ctx || !entry || !this.sfxGain) return;
+
+		const id = `${packId}/${cue}`;
+		if (this.activeLoops.has(id)) return;
+
+		const buf = await this.loadCue(packId, cue);
+		if (!buf || !this.sfxGain || this.activeLoops.has(id)) return;
+
+		const src = ctx.createBufferSource();
+		src.buffer = buf;
+		src.loop = true;
+		src.playbackRate.value = Math.max(0.4, opts?.rate ?? 1);
+
+		const voiceGain = ctx.createGain();
+		voiceGain.gain.value = opts?.volume ?? entry.volume;
+
+		src.connect(voiceGain);
+		voiceGain.connect(this.sfxGain);
+		src.start(0);
+		this.activeLoops.set(id, { id, packId, source: src, gain: voiceGain });
+	}
+
+	stopLoop<P extends AudioPackId>(packId: P, cue: AudioCueKey<P>, fadeSec = 0.2): void {
+		const id = `${packId}/${cue}`;
+		const voice = this.activeLoops.get(id);
+		if (!voice) return;
+		this.activeLoops.delete(id);
+		this.stopVoice(voice, fadeSec);
+	}
+
+	stopLoopsForPack(packId: AudioPackId, fadeSec = 0.2): void {
+		for (const [id, voice] of this.activeLoops.entries()) {
+			if (voice.packId === packId) {
+				this.activeLoops.delete(id);
+				this.stopVoice(voice, fadeSec);
+			}
+		}
+	}
+
+	setSlowMo(active: boolean): void {
+		if (!this.bgmFilter || !this.bgmGain || !this.ctx) return;
+		const now = this.ctx.currentTime;
+		this.bgmFilter.frequency.setTargetAtTime(active ? 650 : 20_000, now, 0.08);
+		this.bgmGain.gain.setTargetAtTime(active ? 0.55 * this.bgmVolume : this.bgmVolume, now, 0.08);
+	}
+
+	setMuted(muted: boolean): void {
+		this.muted = muted;
+		this.persistPrefs();
+		if (this.masterGain && this.ctx) {
+			this.masterGain.gain.setTargetAtTime(
+				muted ? 0 : this.masterVolume,
+				this.ctx.currentTime,
+				0.02
+			);
+		}
+	}
+
+	toggleMute(): boolean {
+		this.setMuted(!this.muted);
+		return this.muted;
+	}
+
+	setChannelVolumes(partial: Partial<Omit<AudioPrefs, 'muted'>>): void {
+		if (partial.masterVolume !== undefined) {
+			this.masterVolume = clamp(partial.masterVolume, 0, 1);
+			if (this.masterGain && this.ctx && !this.muted) {
+				this.masterGain.gain.setTargetAtTime(this.masterVolume, this.ctx.currentTime, 0.02);
+			}
+		}
+		if (partial.bgmVolume !== undefined) {
+			this.bgmVolume = clamp(partial.bgmVolume, 0, 1);
+			if (this.bgmGain && this.ctx) {
+				this.bgmGain.gain.setTargetAtTime(this.bgmVolume, this.ctx.currentTime, 0.02);
+			}
+		}
+		if (partial.sfxVolume !== undefined) {
+			this.sfxVolume = clamp(partial.sfxVolume, 0, 1);
+			if (this.sfxGain && this.ctx) {
+				this.sfxGain.gain.setTargetAtTime(this.sfxVolume, this.ctx.currentTime, 0.02);
+			}
+		}
+		this.persistPrefs();
+	}
+
+	releasePack(packId: AudioPackId): void {
+		if (this.currentBgm?.packId === packId) {
+			this.stopBgm(0.15);
+		}
+		this.stopLoopsForPack(packId, 0.15);
+		if (packId === 'shared') return;
+		const prefix = `${packId}/`;
+		for (const key of this.buffers.keys()) {
+			if (key.startsWith(prefix)) {
+				this.buffers.delete(key);
+			}
+		}
+	}
+
+	releaseGame(slug: string): void {
+		const pack = resolveAudioPack(slug);
+		if (pack) {
+			this.releasePack(pack);
+		}
+	}
+
+	getCachedBufferCount(): number {
+		return this.buffers.size;
+	}
+}
+
+export const platformAudio = new SideQuestAudioEngine();

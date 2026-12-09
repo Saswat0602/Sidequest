@@ -40,4 +40,3 @@ export type ClientGameRuntimeEntry =
 			readonly kind: 'imperative';
 			readonly createGame: () => Promise<PlayableGame>;
 	  };
-

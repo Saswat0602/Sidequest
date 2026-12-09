@@ -117,4 +117,3 @@ export function verifyRunToken(
 		claims: { runId, userId: claimUser, gameSlug: claimSlug, startedAtMs, expiresAtMs }
 	};
 }
-

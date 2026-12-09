@@ -47,7 +47,7 @@
 				match.settings.mode === 'duo' && event.clientX > bounds.left + bounds.width / 2 ? 1 : 0;
 			pointers.set(event.pointerId, side);
 			canvas.setPointerCapture(event.pointerId);
-			if (match.smash(side) && !muted) sound.tone(250, 110, 0.09);
+			if (match.smash(side) && !muted) sound.smash();
 		}
 		const side = pointers.get(event.pointerId);
 		if (side === undefined && (event.pointerType !== 'mouse' || match.settings.mode === 'duo'))
@@ -95,8 +95,7 @@
 				event.code === 'Space' || event.code === 'KeyD' || event.code === 'ShiftLeft';
 			const rightSmash =
 				match.settings.mode === 'duo' && (event.code === 'Enter' || event.code === 'ArrowLeft');
-			if ((leftSmash || rightSmash) && match.smash(leftSmash ? 0 : 1) && !muted)
-				sound.tone(250, 110, 0.09);
+			if ((leftSmash || rightSmash) && match.smash(leftSmash ? 0 : 1) && !muted) sound.smash();
 		}
 		match.axis[0] = Number(keys.has('KeyS')) - Number(keys.has('KeyW'));
 		match.axis[1] = Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp'));
@@ -123,6 +122,7 @@
 			const shieldSaves = match.shieldSaves;
 			const powerHits = match.powerHits;
 			const score = match.pads[0].score + match.pads[1].score;
+			const prevLeftScore = match.pads[0].score;
 			if (playing) loop.advance(wasPlaying ? (time - last) / 1000 : 0, step);
 			else if (wasPlaying) {
 				loop.reset();
@@ -130,11 +130,11 @@
 			}
 			const pointScored = score !== match.pads[0].score + match.pads[1].score;
 			if (!muted) {
-				if (pointScored) sound.tone(380, 170, 0.24);
-				else if (powerHits !== match.powerHits) sound.tone(310, 920, 0.19);
-				else if (shieldSaves !== match.shieldSaves) sound.tone(650, 340, 0.15);
-				else if (smashHits !== match.smashHits) sound.tone(230, 100, 0.16, 'sawtooth');
-				else if (hits !== match.hits) sound.tone(440 + Math.min(match.rally, 18) * 28, 280, 0.08);
+				if (pointScored) sound.scorePoint(match.pads[0].score > prevLeftScore);
+				else if (powerHits !== match.powerHits) sound.powerPickup();
+				else if (shieldSaves !== match.shieldSaves) sound.shieldSave();
+				else if (smashHits !== match.smashHits) sound.smash();
+				else if (hits !== match.hits) sound.hitPaddle(match.rally);
 			}
 			if (playing && (pointScored || powerHits !== match.powerHits || time >= hudAt)) {
 				hudAt = time + 50;

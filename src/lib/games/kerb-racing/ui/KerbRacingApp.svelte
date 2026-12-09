@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { getContext, onMount } from 'svelte';
+	import { platformAudio } from '#lib/platform/audio/audio-engine.js';
 	import type { GhostSample } from '#lib/games/kerb-racing/game/ghost.js';
 	import {
 		type AppPhase,
@@ -227,6 +228,12 @@
 			}
 		}
 		appPhase = 'results';
+		if (!save.muted) {
+			platformAudio.unlock();
+			if (sessionMedal === 'gold') platformAudio.play('shared', 'star_3');
+			else if (sessionMedal === 'silver') platformAudio.play('shared', 'star_2');
+			else if (sessionMedal === 'bronze') platformAudio.play('shared', 'star_1');
+		}
 	}
 
 	function handleTogglePause(): void {

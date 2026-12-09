@@ -84,4 +84,3 @@ describe('Signed Run-Session Anti-Cheat', () => {
 		).toBe(false);
 	});
 });
-
