@@ -12,6 +12,7 @@
 	import { getClientGameRuntime } from '#lib/platform/registry/client-registry.js';
 	import { themeState, toggleThemeMode } from '#lib/platform/theme.svelte.js';
 	import AuthModal from '#lib/platform/ui/AuthModal.svelte';
+	import AvatarEmblem from '#lib/platform/ui/AvatarEmblem.svelte';
 	import GameCard from '#lib/platform/ui/GameCard.svelte';
 	import LeaderboardSection from '#lib/platform/ui/LeaderboardSection.svelte';
 	import SignOutModal from '#lib/platform/ui/SignOutModal.svelte';
@@ -125,6 +126,19 @@
 				</button>
 
 				{#if authState.user}
+					<a
+						href={resolve('/profile')}
+						data-testid="profile-link"
+						class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--ka-ink)] transition-colors hover:border-[var(--ka-border-strong)]"
+						title="Player profile & preferences"
+					>
+						<AvatarEmblem
+							emblem={authState.user.avatarEmblem}
+							accent={authState.user.accentPreset}
+							size="sm"
+						/>
+						<span class="hidden sm:inline">Profile</span>
+					</a>
 					<button
 						type="button"
 						data-testid="auth-button"
@@ -227,10 +241,17 @@
 
 	<footer class="border-t border-[var(--ka-border)] bg-[var(--ka-canvas)]">
 		<div
-			class="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-[var(--ka-ink-muted)] sm:px-6 lg:px-10"
+			class="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs text-[var(--ka-ink-muted)] sm:px-6 lg:px-10"
 		>
 			<span class="font-semibold text-[var(--ka-ink)]">Side Quest</span>
-			<span>Instant browser games</span>
+			<nav class="flex flex-wrap items-center gap-4" aria-label="Footer Navigation">
+				{#if authState.user}
+					<a href={resolve('/profile')} class="hover:text-[var(--ka-ink)]">Profile</a>
+				{/if}
+				<a href={resolve('/support')} class="hover:text-[var(--ka-ink)]">Help &amp; Support</a>
+				<a href={resolve('/privacy')} class="hover:text-[var(--ka-ink)]">Privacy</a>
+				<a href={resolve('/terms')} class="hover:text-[var(--ka-ink)]">Terms</a>
+			</nav>
 		</div>
 	</footer>
 

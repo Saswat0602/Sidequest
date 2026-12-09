@@ -414,6 +414,13 @@
 								<strong>{platformPrefs.screenShake ? 'On' : 'Off'}</strong>
 							</button>
 
+							<a
+								href={resolve('/support')}
+								class="inline-flex min-h-8 items-center rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--ka-ink-secondary)] hover:text-[var(--ka-ink)]"
+							>
+								Help &amp; Support →
+							</a>
+
 							<button
 								type="button"
 								onclick={(e) => {

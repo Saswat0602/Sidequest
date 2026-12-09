@@ -1,5 +1,7 @@
 import type { CarId, HandlingPresetId, LiveryId } from '#lib/games/kerb-racing/physics/catalog.js';
 import type { SessionMode } from '#lib/games/kerb-racing/progression/types.js';
+import type { GameAccentPresetId } from '#lib/platform/game-catalog.js';
+import type { AccountPreferences, AvatarEmblemId } from '#lib/platform/profile/types.js';
 import type { UnifiedGameMetrics } from '#lib/platform/progression/types.js';
 
 export interface PublicUser {
@@ -7,6 +9,11 @@ export interface PublicUser {
 	readonly handle: string;
 	readonly authProvider: 'local' | 'google';
 	readonly hasEmail: boolean;
+	readonly emailVerified?: boolean;
+	readonly bio?: string;
+	readonly avatarEmblem?: AvatarEmblemId;
+	readonly accentPreset?: GameAccentPresetId;
+	readonly preferences?: AccountPreferences;
 }
 
 export interface AuthSessionResponse {

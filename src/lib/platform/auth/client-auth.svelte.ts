@@ -1,3 +1,8 @@
+import { platformAudio } from '#lib/platform/audio/audio-engine.js';
+import { GAME_ACCENT_PRESETS } from '#lib/platform/game-catalog.js';
+import { syncAccountDisplayPreferences } from '#lib/platform/preferences.svelte.js';
+import type { AccountPreferences, AccountProfile } from '#lib/platform/profile/types.js';
+import { setThemeMode } from '#lib/platform/theme.svelte.js';
 import { clearAccountReplays } from '#lib/platform/storage/replay-db.js';
 import { flushGameScores, queueGameScore } from '#lib/platform/progression/score-outbox.js';
 import { kerbProgressClient } from '#lib/games/kerb-racing/progression/storage.js';
@@ -117,6 +122,7 @@ class ClientAuthStore {
 			if (this.user) {
 				this.guestActive = false;
 				this.writeGuestFlag(false);
+				this.applyAccountPreferences(this.user.preferences);
 				void this.retryPendingScores();
 				await this.refreshAccountOverview();
 			} else {
@@ -128,6 +134,36 @@ class ClientAuthStore {
 			this.online = false;
 			this.initialized = true;
 		}
+	}
+
+	private applyAccountPreferences(prefs?: AccountPreferences): void {
+		if (!prefs) return;
+		setThemeMode(prefs.theme);
+		syncAccountDisplayPreferences(prefs);
+		platformAudio.setMuted(prefs.audioMuted);
+		platformAudio.setChannelVolumes({
+			bgmVolume: prefs.bgmVolume,
+			sfxVolume: prefs.sfxVolume
+		});
+	}
+
+	syncFromProfile(profile: AccountProfile): void {
+		const accentExists = Object.prototype.hasOwnProperty.call(
+			GAME_ACCENT_PRESETS,
+			profile.accentPreset
+		);
+		this.user = {
+			id: profile.id,
+			handle: profile.handle,
+			authProvider: profile.authProvider,
+			hasEmail: profile.hasEmail,
+			emailVerified: profile.emailVerified,
+			bio: profile.bio,
+			avatarEmblem: profile.avatarEmblem,
+			accentPreset: accentExists ? profile.accentPreset : 'crimson',
+			preferences: profile.preferences
+		};
+		this.applyAccountPreferences(profile.preferences);
 	}
 
 	async refreshAccountOverview(): Promise<void> {
@@ -146,15 +182,20 @@ class ClientAuthStore {
 	async submitCredentials(
 		mode: 'login' | 'register',
 		handle: string,
-		password: string
+		password: string,
+		email = ''
 	): Promise<boolean> {
 		this.loading = true;
 		this.error = null;
 		try {
+			const payload =
+				mode === 'register' && email.trim().length > 0
+					? { handle, password, email: email.trim() }
+					: { handle, password };
 			const res = await fetch(`/api/auth/${mode}`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ handle, password })
+				body: JSON.stringify(payload)
 			});
 			const body: unknown = await res.json();
 			if (!res.ok) {
@@ -165,6 +206,7 @@ class ClientAuthStore {
 				this.user = body.user as unknown as PublicUser;
 				this.guestActive = false;
 				this.writeGuestFlag(false);
+				this.applyAccountPreferences(this.user.preferences);
 			}
 			await this.syncLocalKerbCareer();
 			void this.retryPendingScores();
