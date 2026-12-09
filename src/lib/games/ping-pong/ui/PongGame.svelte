@@ -210,10 +210,11 @@
 						<span class="pong-preview-ball"></span>
 					</div>
 				</div>
-				<div class="pong-record" aria-label="Personal records">
+				<section class="pong-record" aria-labelledby="pong-record-title">
+					<h2 id="pong-record-title">Personal records</h2>
 					<span><strong>{save.winIds.length}</strong> Solo wins</span>
 					<span><strong>{save.bestRally}</strong> Best rally</span>
-				</div>
+				</section>
 			</div>
 
 			<section class="pong-settings" aria-labelledby="pong-setup-title">

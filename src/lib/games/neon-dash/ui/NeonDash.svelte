@@ -15,6 +15,7 @@
 		type DashSave
 	} from '../progression/save.js';
 	import Playfield from './Playfield.svelte';
+	import StageLeaderboard from './StageLeaderboard.svelte';
 	import './neon-dash.css';
 
 	let { owner }: { owner: string | null } = $props();
@@ -26,6 +27,7 @@
 	let crashed = $state(false);
 	let beat = $state(false);
 	let ready = $state(false);
+	let boardsOpen = $state(false);
 	const audio = new RhythmAudio();
 	let saves: ReturnType<typeof createDashProgress> | undefined;
 	let mounted = false;
@@ -160,6 +162,12 @@
 				</fieldset>
 			</section>
 		</div>
+		<details class="dash-boards" bind:open={boardsOpen}>
+			<summary>Public stage leaderboards</summary>
+			{#if boardsOpen}
+				<StageLeaderboard refreshNonce={0} />
+			{/if}
+		</details>
 		<ul class="dash-guide" aria-label="Course mechanics">
 			<li>
 				<span>◇</span>

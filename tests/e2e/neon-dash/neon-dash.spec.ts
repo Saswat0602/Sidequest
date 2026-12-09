@@ -94,7 +94,7 @@ test('supports mobile tap, pause, retry, and both themes', async ({ browser }) =
 	}
 });
 
-test('switches public stage boards in the hub', async ({ page }) => {
+test('switches public stage boards from the stage picker and hub', async ({ page }) => {
 	await page.route('**/api/games/neon-dash/scores?**', (route) =>
 		route.fulfill({
 			json: {
@@ -112,9 +112,14 @@ test('switches public stage boards in the hub', async ({ page }) => {
 	);
 	await page.goto('/');
 	await page.getByTestId('board-tab-neon-dash').click();
-	await expect(page.getByRole('table', { name: 'Stage completion rankings' })).toContainText(
-		'100%'
-	);
+	const table = page.getByRole('table', { name: 'Stage completion rankings' });
+	await expect(table).toContainText('100%');
 	await page.getByRole('button', { name: 'Gravity Shift' }).click();
-	await expect(page.getByRole('table', { name: 'Stage completion rankings' })).toContainText('93%');
+	await expect(table).toContainText('93%');
+	await page.getByTestId('play-game-neon-dash').click();
+	await page.getByTestId('guest-continue-btn').click();
+	await page.getByText('Public stage leaderboards', { exact: true }).click();
+	await expect(table).toContainText('100%');
+	await page.getByRole('button', { name: 'Gravity Shift', exact: true }).click();
+	await expect(table).toContainText('93%');
 });

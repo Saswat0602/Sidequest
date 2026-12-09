@@ -7,6 +7,9 @@ test('launches from the hub and completes a local match with a rematch', async (
 	await page.getByTestId('play-game-ping-pong').click();
 	await page.getByTestId('guest-continue-btn').click();
 	await expect(page).toHaveURL(/\/games\/ping-pong$/);
+	const records = page.getByRole('region', { name: 'Personal records' });
+	await expect(records).toContainText('Solo wins');
+	await expect(records).toContainText('Best rally');
 	await expect(page.getByRole('region', { name: 'Overdrive power-ups' })).toBeVisible();
 	await page.getByRole('button', { name: 'Local versus' }).click();
 	await page.getByRole('button', { name: 'Classic', exact: true }).click();

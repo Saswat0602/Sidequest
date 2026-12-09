@@ -285,6 +285,25 @@
 .dash-run-controls {
 	padding: 0.65rem 0.3rem 0.2rem;
 }
+.dash-boards {
+	margin-top: 0.85rem;
+	border: 1px solid var(--ka-border);
+	border-radius: 0.65rem;
+	background: var(--ka-surface);
+}
+.dash-boards summary {
+	padding: 0.65rem 0.9rem;
+	font-size: 0.85rem;
+	font-weight: 650;
+	cursor: pointer;
+}
+.dash-boards summary:focus-visible {
+	outline: 2px solid var(--dash-accent-text);
+	outline-offset: 2px;
+}
+.dash-boards[open] summary {
+	border-bottom: 1px solid var(--ka-border);
+}
 .dash-guide {
 	display: grid;
 	grid-template-columns: repeat(4, minmax(0, 1fr));
