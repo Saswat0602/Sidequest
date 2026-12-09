@@ -109,6 +109,11 @@ export const kerbRacingServerPlugin: GameServerPlugin = {
 		};
 	},
 
+	getMinRunDurationMs(validated: ValidatedScoreInput): number {
+		const trackId = typeof validated.meta.trackId === 'string' ? validated.meta.trackId : '';
+		return trackId ? getMinLapMs(trackId) : 5_000;
+	},
+
 	mergeScoreMeta(best, submitted, previous) {
 		return {
 			...best,

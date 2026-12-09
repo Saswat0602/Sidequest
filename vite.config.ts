@@ -18,5 +18,27 @@ export default defineConfig({
 			// See https://svelte.dev/docs/kit/adapters for more information about adapters.
 			adapter: adapter()
 		})
-	]
+	],
+	build: {
+		rolldownOptions: {
+			output: {
+				codeSplitting: {
+					groups: [
+						{
+							name: 'vendor-three-core',
+							test: /[\\/]node_modules[\\/]three[\\/]build[\\/]/,
+							maxSize: 380_000,
+							priority: 20
+						},
+						{
+							name: 'vendor-three',
+							test: /[\\/]node_modules[\\/]three[\\/]/,
+							maxSize: 380_000,
+							priority: 10
+						}
+					]
+				}
+			}
+		}
+	}
 });

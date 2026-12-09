@@ -61,4 +61,5 @@ export interface SubmitKerbRecordPayload {
 	readonly handling: HandlingPresetId;
 	readonly lapTimeSeconds: number;
 	readonly playerPosition?: number;
+	readonly runToken?: string;
 }

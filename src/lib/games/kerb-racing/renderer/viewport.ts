@@ -7,6 +7,12 @@ import {
 import type { TrackSpatialIndex } from '#lib/games/kerb-racing/track/surface.js';
 import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
 
+export interface ViewportPerfInfo {
+	readonly drawCalls: number;
+	readonly geometries: number;
+	readonly textures: number;
+}
+
 export interface ViewportHandle {
 	readonly scene: THREE.Scene;
 	readonly camera: THREE.PerspectiveCamera;
@@ -18,6 +24,7 @@ export interface ViewportHandle {
 	setAtmosphere: (definition: TrackDefinition, atmosphere: TrackAtmosphereMode) => void;
 	resize: (width: number, height: number) => void;
 	render: () => void;
+	getInfo: () => ViewportPerfInfo;
 	dispose: () => void;
 }
 
@@ -232,6 +239,11 @@ export function createViewport(canvas: HTMLCanvasElement): ViewportHandle {
 		setAtmosphere,
 		resize,
 		render,
+		getInfo: () => ({
+			drawCalls: renderer.info.render.calls,
+			geometries: renderer.info.memory.geometries,
+			textures: renderer.info.memory.textures
+		}),
 		dispose
 	};
 }

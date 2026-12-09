@@ -1,0 +1,43 @@
+import type { Component } from 'svelte';
+
+export interface GameRenderMetrics {
+	readonly drawCalls: number;
+	readonly geometries: number;
+	readonly textures: number;
+}
+
+export interface GameShellContext {
+	readonly owner: string | null;
+	readonly registerMetricsProvider?: (provider: () => GameRenderMetrics | null) => void;
+}
+
+/**
+ * Standard imperative client lifecycle contract for canvas/WASM games mounted inside GameShell.
+ */
+export interface PlayableGame {
+	readonly slug: string;
+	init(
+		container: HTMLElement,
+		ctx: GameShellContext,
+		onProgress?: (pct: number) => void
+	): Promise<void>;
+	start(): void;
+	pause(): void;
+	resume(): void;
+	restart(): void;
+	resize(width: number, height: number): void;
+	destroy(): void;
+}
+
+export type ClientGameRuntimeEntry =
+	| {
+			readonly slug: string;
+			readonly kind: 'svelte';
+			readonly loadComponent: () => Promise<{ default: Component<{ owner: string | null }> }>;
+	  }
+	| {
+			readonly slug: string;
+			readonly kind: 'imperative';
+			readonly createGame: () => Promise<PlayableGame>;
+	  };
+

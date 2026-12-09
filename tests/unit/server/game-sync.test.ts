@@ -7,6 +7,7 @@ import type {
 	PublicUser
 } from '#lib/platform/leaderboard/types.js';
 import { getGameServerPlugin, listRegisteredGameSlugs } from '#lib/server/games/registry.js';
+import { clearConsumedRunsForTest, issueRunToken } from '#lib/server/games/anti-cheat.js';
 import type {
 	GameScoreDoc,
 	GameStateDoc,
@@ -295,5 +296,47 @@ describe('Unified 20+ Game Server Registry & Sync Service', () => {
 		const rankings = await globalRepo.getTopRankings(5);
 		expect(rankings[0]?.arcadePoints).toBe(300); // 250 from cyber-drift + 10 for completion + 40 for the win
 		expect(rankings[0]?.gamesPlayed).toBe(2);
+	});
+
+	it('enforces signed runToken verification when antiCheat options are active', async () => {
+		clearConsumedRunsForTest();
+		const { gamesRepo, globalRepo } = createInMemoryUnifiedRepos();
+		const secret = 'sync-service-run-token-secret-123456';
+		const startedAt = 1_700_000_000_000;
+
+		const missingToken = await submitUnifiedGameScore(
+			gamesRepo,
+			globalRepo,
+			demoUser,
+			'kerb-racing',
+			{
+				boardKey: 'club-circuit:time-trial',
+				direction: 'asc',
+				value: 39000,
+				formattedValue: '00:39.000',
+				meta: { trackId: 'club-circuit', mode: 'time-trial' }
+			},
+			{ secret, requireRunToken: true, nowMs: startedAt + 40_000 }
+		);
+		expect(missingToken.ok).toBe(false);
+
+		const runToken = issueRunToken(demoUser.id, 'kerb-racing', secret, startedAt);
+		const validWithToken = await submitUnifiedGameScore(
+			gamesRepo,
+			globalRepo,
+			demoUser,
+			'kerb-racing',
+			{
+				boardKey: 'club-circuit:time-trial',
+				direction: 'asc',
+				value: 39000,
+				formattedValue: '00:39.000',
+				runToken,
+				meta: { trackId: 'club-circuit', mode: 'time-trial' }
+			},
+			{ secret, requireRunToken: true, nowMs: startedAt + 40_000 }
+		);
+		expect(validWithToken.ok).toBe(true);
+		clearConsumedRunsForTest();
 	});
 });

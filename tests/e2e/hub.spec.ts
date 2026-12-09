@@ -91,4 +91,36 @@ test.describe('Multi-game Hub launcher', () => {
 		expect(consoleErrors).toEqual([]);
 		expect(pageErrors).toEqual([]);
 	});
+
+	test('mounts unknown dynamic route fallback, perf monitor, and passes 5x enter/exit leak stress cycle cleanly', async ({
+		page
+	}) => {
+		const consoleErrors: string[] = [];
+		const pageErrors: string[] = [];
+		page.on('console', (msg) => {
+			if (msg.type() === 'error') consoleErrors.push(msg.text());
+		});
+		page.on('pageerror', (error) => {
+			pageErrors.push(error.message);
+		});
+
+		await page.goto('/games/nonexistent-arcade-slug');
+		await expect(page.getByTestId('unknown-game-route')).toBeVisible();
+
+		await page.goto('/games/kerb-racing?perf=1');
+		await page.getByTestId('guest-continue-btn').click();
+		await expect(page.getByTestId('perf-monitor')).toBeVisible();
+		await expect(page.getByTestId('main-menu')).toBeVisible();
+
+		for (let i = 0; i < 4; i += 1) {
+			await page.getByTestId('back-to-hub-link').click();
+			await expect(page.getByTestId('game-hub')).toBeVisible();
+			await page.getByTestId('play-game-kerb-racing').click();
+			await expect(page.getByLabel('Kerb Racing 3D Viewport')).toBeVisible();
+			await expect(page.getByTestId('main-menu')).toBeVisible();
+		}
+
+		expect(consoleErrors).toEqual([]);
+		expect(pageErrors).toEqual([]);
+	});
 });

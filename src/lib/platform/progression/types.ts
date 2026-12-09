@@ -12,6 +12,7 @@ export interface GameScoreSubmission {
 	readonly direction: 'asc' | 'desc';
 	readonly value: number;
 	readonly formattedValue: string;
+	readonly runToken?: string;
 	readonly meta?: Readonly<Record<string, string | number | boolean>>;
 }
 

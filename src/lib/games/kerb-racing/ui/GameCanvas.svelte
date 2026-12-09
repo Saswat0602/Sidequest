@@ -4,6 +4,7 @@
 		type SoundEngineHandle
 	} from '#lib/games/kerb-racing/audio/sound-engine.js';
 	import type { AudioTelemetry } from '#lib/games/kerb-racing/audio/types.js';
+	import type { GhostSample } from '#lib/games/kerb-racing/game/ghost.js';
 	import type {
 		AppPhase,
 		GameCanvasControls,
@@ -46,6 +47,7 @@
 		muted?: boolean;
 		hud: HudState;
 		onLapComplete?: (lapTimeSeconds: number) => void;
+		onBestGhostUpdated?: (lapTimeSeconds: number, samples: readonly GhostSample[]) => void;
 		onSessionFinish?: (summary: SessionResultSummary) => void;
 		onPauseToggle?: () => void;
 		onMuteToggle?: () => void;
@@ -132,6 +134,7 @@
 		muted = false,
 		hud,
 		onLapComplete,
+		onBestGhostUpdated,
 		onSessionFinish,
 		onPauseToggle,
 		onMuteToggle,
@@ -324,7 +327,11 @@
 			},
 			setTouchInput: (touch: TouchInputOverride | null) => {
 				inputController.setTouchOverride(touch);
-			}
+			},
+			loadGhostSamples: (samples: readonly GhostSample[]) => {
+				sessionRef?.ghostRecorder.loadBestSamples(samples);
+			},
+			getRenderMetrics: () => viewportRef?.getInfo() ?? null
 		};
 		onControlsReady?.(controls);
 
@@ -404,6 +411,16 @@
 							hud.applyStepEvents(events);
 							soundRef?.playCue(events.isNewBestLap ? 'best_lap' : 'lap');
 							onLapComplete?.(events.completedLapTime);
+							if (
+								events.isNewBestLap &&
+								session.mode === 'time-trial' &&
+								session.ghostRecorder.hasBestGhost()
+							) {
+								onBestGhostUpdated?.(
+									events.completedLapTime,
+									session.ghostRecorder.exportBestSamples()
+								);
+							}
 							syncHudNow(0);
 							if (events.sessionCompleted) {
 								onSessionFinish?.(buildSummary(session));

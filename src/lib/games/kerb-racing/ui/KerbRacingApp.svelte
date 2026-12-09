@@ -1,0 +1,378 @@
+<script lang="ts">
+	import { getContext, onMount } from 'svelte';
+	import type { GhostSample } from '#lib/games/kerb-racing/game/ghost.js';
+	import {
+		type AppPhase,
+		type GameCanvasControls,
+		HudState,
+		type SessionResultSummary
+	} from '#lib/games/kerb-racing/game/hud-state.svelte.js';
+	import {
+		type CarId,
+		getCarSpec,
+		getHandlingPreset,
+		getLivery,
+		type HandlingPresetId,
+		type LiveryId,
+		resolveVehicleTuning
+	} from '#lib/games/kerb-racing/physics/catalog.js';
+	import {
+		createDefaultCareerSave,
+		evaluateMedal,
+		isTrackUnlocked,
+		recordLapCompletion,
+		recordRaceFinishUnlock
+	} from '#lib/games/kerb-racing/progression/career.js';
+	import { kerbSaveDescriptor } from '#lib/games/kerb-racing/progression/storage.js';
+	import type {
+		CareerSaveData,
+		MedalTier,
+		SessionMode,
+		TrackAtmosphereMode
+	} from '#lib/games/kerb-racing/progression/types.js';
+	import { getTrackById, TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
+	import GameCanvas from '#lib/games/kerb-racing/ui/GameCanvas.svelte';
+	import LevelSelect from '#lib/games/kerb-racing/ui/LevelSelect.svelte';
+	import MainMenu from '#lib/games/kerb-racing/ui/MainMenu.svelte';
+	import PauseModal from '#lib/games/kerb-racing/ui/PauseModal.svelte';
+	import RaceHud from '#lib/games/kerb-racing/ui/RaceHud.svelte';
+	import RaceResults from '#lib/games/kerb-racing/ui/RaceResults.svelte';
+	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
+	import type { GameRenderMetrics } from '#lib/platform/engine/types.js';
+	import type { TouchInputOverride } from '#lib/platform/input/types.js';
+	import { createAccountStateController } from '#lib/platform/progression/game-storage.js';
+	import { loadReplayRecord, saveReplayRecord } from '#lib/platform/storage/replay-db.js';
+
+	interface Props {
+		owner?: string | null;
+	}
+
+	let { owner = null }: Props = $props();
+	const registerMetricsProvider = getContext<
+		((provider: () => GameRenderMetrics | null) => void) | undefined
+	>('sidequest:registerMetrics');
+
+	const hud = new HudState();
+
+	let save = $state<CareerSaveData>(createDefaultCareerSave(TRACK_CATALOG));
+	let appPhase = $state<AppPhase>('menu');
+	let canvasControls: GameCanvasControls | null = null;
+	let stateController: ReturnType<typeof createAccountStateController<CareerSaveData>> | null =
+		null;
+	let mounted = false;
+	let activeRunToken: string | null = null;
+
+	let resultsSummary = $state<SessionResultSummary | null>(null);
+	let sessionMedal = $state<MedalTier>('none');
+	let sessionIsNewBest = $state(false);
+	let sessionUnlockedTrackName = $state<string | null>(null);
+
+	async function syncNow(): Promise<void> {
+		const merged = await stateController?.sync();
+		if (merged && mounted) {
+			save = merged;
+			await authState.refreshAccountOverview();
+		}
+	}
+
+	async function hydrateSavedGhost(trackId: string, mode: SessionMode): Promise<void> {
+		if (!owner || owner !== authState.user?.id || mode !== 'time-trial') return;
+		const stored = await loadReplayRecord<GhostSample>(
+			owner,
+			'kerb-racing',
+			`${trackId}:time-trial`
+		);
+		if (mounted && stored && stored.samples.length > 1) {
+			canvasControls?.loadGhostSamples?.(stored.samples);
+		}
+	}
+
+	function issueNextRunToken(): void {
+		if (!owner || owner !== authState.user?.id) {
+			activeRunToken = null;
+			return;
+		}
+		activeRunToken = null;
+		const account = owner;
+		void authState.requestRunToken('kerb-racing').then((token) => {
+			if (mounted && authState.user?.id === account && token) {
+				activeRunToken = token;
+			}
+		});
+	}
+
+	onMount(() => {
+		mounted = true;
+		const account = owner;
+		stateController = createAccountStateController(
+			kerbSaveDescriptor,
+			account,
+			() => (authState.user?.id ?? null) === account,
+			{ online: () => authState.online }
+		);
+		save = stateController.load();
+
+		void syncNow().then(() => {
+			if (mounted) {
+				void hydrateSavedGhost(save.selectedTrackId, save.selectedMode);
+			}
+		});
+
+		const handleOnline = (): void => {
+			void syncNow();
+		};
+		window.addEventListener('online', handleOnline);
+
+		return () => {
+			mounted = false;
+			window.removeEventListener('online', handleOnline);
+		};
+	});
+
+	const activeTrack = $derived(getTrackById(save.selectedTrackId));
+	const activeCar = $derived(getCarSpec(save.selectedCarId));
+	const activeLivery = $derived(getLivery(save.selectedLiveryId));
+	const activeHandling = $derived(getHandlingPreset(save.selectedHandling));
+	const activeTuning = $derived(resolveVehicleTuning(save.selectedCarId, save.selectedHandling));
+	const activeRecord = $derived(
+		save.records[activeTrack.id] ?? { bestLapSeconds: null, medal: 'none', completedLaps: 0 }
+	);
+	const nextTrack = $derived(
+		TRACK_CATALOG.find((t) => t.levelNumber === activeTrack.levelNumber + 1) ?? null
+	);
+	const canAdvanceNext = $derived(
+		nextTrack !== null && isTrackUnlocked(nextTrack, TRACK_CATALOG, save.records)
+	);
+
+	function persistSave(nextSave: CareerSaveData): void {
+		save = nextSave;
+		stateController?.save(nextSave);
+		void syncNow();
+	}
+
+	function startDrivingSession(): void {
+		resultsSummary = null;
+		sessionMedal = 'none';
+		sessionIsNewBest = false;
+		sessionUnlockedTrackName = null;
+		canvasControls?.restart();
+		void hydrateSavedGhost(activeTrack.id, save.selectedMode);
+		issueNextRunToken();
+		appPhase = 'racing';
+	}
+
+	function handleLapComplete(lapTimeSeconds: number): void {
+		const outcome = recordLapCompletion(save, activeTrack, lapTimeSeconds, TRACK_CATALOG);
+		persistSave(outcome.save);
+		if (outcome.isNewBest) sessionIsNewBest = true;
+		if (outcome.unlockedTrackId) {
+			sessionUnlockedTrackName = getTrackById(outcome.unlockedTrackId).name;
+		}
+		if (owner && owner === authState.user?.id) {
+			const token = activeRunToken ?? undefined;
+			issueNextRunToken();
+			void authState.submitKerbRecord({
+				trackId: activeTrack.id,
+				mode: save.selectedMode,
+				carId: save.selectedCarId,
+				liveryId: save.selectedLiveryId,
+				handling: save.selectedHandling,
+				lapTimeSeconds,
+				...(token ? { runToken: token } : {})
+			});
+		}
+	}
+
+	function handleBestGhostUpdated(lapTimeSeconds: number, samples: readonly GhostSample[]): void {
+		if (!owner || owner !== authState.user?.id || save.selectedMode !== 'time-trial') return;
+		void saveReplayRecord({
+			ownerId: owner,
+			gameSlug: 'kerb-racing',
+			boardKey: `${activeTrack.id}:time-trial`,
+			lapTimeSeconds,
+			samples
+		});
+	}
+
+	function handleSessionFinish(summary: SessionResultSummary): void {
+		resultsSummary = summary;
+		sessionMedal =
+			summary.bestLapSeconds !== null
+				? evaluateMedal(summary.bestLapSeconds, activeTrack.parTimes)
+				: 'none';
+		if (summary.mode === 'race') {
+			const unlockOutcome = recordRaceFinishUnlock(
+				save,
+				activeTrack,
+				summary.playerPosition,
+				TRACK_CATALOG
+			);
+			persistSave(unlockOutcome.save);
+			if (unlockOutcome.unlockedTrackId) {
+				sessionUnlockedTrackName = getTrackById(unlockOutcome.unlockedTrackId).name;
+			}
+			if (owner && owner === authState.user?.id && summary.bestLapSeconds !== null) {
+				const token = activeRunToken ?? undefined;
+				activeRunToken = null;
+				void authState.submitKerbRecord({
+					trackId: activeTrack.id,
+					mode: summary.mode,
+					carId: save.selectedCarId,
+					liveryId: save.selectedLiveryId,
+					handling: save.selectedHandling,
+					lapTimeSeconds: summary.bestLapSeconds,
+					playerPosition: summary.playerPosition,
+					...(token ? { runToken: token } : {})
+				});
+			}
+		}
+		appPhase = 'results';
+	}
+
+	function handleTogglePause(): void {
+		if (appPhase === 'racing') {
+			appPhase = 'paused';
+		} else if (appPhase === 'paused') {
+			appPhase = 'racing';
+		}
+	}
+
+	function handleToggleMute(): void {
+		persistSave({ ...save, muted: !save.muted });
+	}
+
+	function handleSelectTrack(id: string): void {
+		persistSave({ ...save, selectedTrackId: id });
+	}
+
+	function handleSelectCar(id: CarId): void {
+		persistSave({ ...save, selectedCarId: id });
+	}
+
+	function handleSelectLivery(id: LiveryId): void {
+		persistSave({ ...save, selectedLiveryId: id });
+	}
+
+	function handleSelectHandling(id: HandlingPresetId): void {
+		persistSave({ ...save, selectedHandling: id });
+	}
+
+	function handleSelectAtmosphere(mode: TrackAtmosphereMode): void {
+		persistSave({ ...save, atmosphere: mode });
+	}
+
+	function handleSelectMode(mode: SessionMode): void {
+		persistSave({ ...save, selectedMode: mode });
+	}
+
+	function handleNextLevel(): void {
+		if (!nextTrack) return;
+		persistSave({ ...save, selectedTrackId: nextTrack.id });
+		queueMicrotask(() => {
+			startDrivingSession();
+		});
+	}
+</script>
+
+<svelte:head>
+	<title>Kerb Racing — {activeTrack.name}</title>
+</svelte:head>
+
+<main class="relative h-dvh w-dvw overflow-hidden">
+	<GameCanvas
+		track={activeTrack}
+		liveryHex={activeLivery.hex}
+		tuning={activeTuning}
+		atmosphere={save.atmosphere}
+		mode={save.selectedMode}
+		phase={appPhase}
+		muted={save.muted}
+		{hud}
+		onLapComplete={handleLapComplete}
+		onBestGhostUpdated={handleBestGhostUpdated}
+		onSessionFinish={handleSessionFinish}
+		onPauseToggle={handleTogglePause}
+		onMuteToggle={handleToggleMute}
+		onControlsReady={(c: GameCanvasControls) => {
+			canvasControls = c;
+			if (c.getRenderMetrics) {
+				registerMetricsProvider?.(c.getRenderMetrics);
+			}
+			void hydrateSavedGhost(activeTrack.id, save.selectedMode);
+		}}
+	/>
+
+	{#if appPhase === 'menu'}
+		<MainMenu
+			track={activeTrack}
+			car={activeCar}
+			livery={activeLivery}
+			handling={activeHandling}
+			mode={save.selectedMode}
+			record={activeRecord}
+			muted={save.muted}
+			onDriveNow={startDrivingSession}
+			onOpenSelect={() => {
+				appPhase = 'select';
+			}}
+			onToggleMute={handleToggleMute}
+		/>
+	{:else if appPhase === 'select'}
+		<LevelSelect
+			selectedTrackId={save.selectedTrackId}
+			selectedCarId={save.selectedCarId}
+			selectedLiveryId={save.selectedLiveryId}
+			selectedHandling={save.selectedHandling}
+			selectedAtmosphere={save.atmosphere}
+			selectedMode={save.selectedMode}
+			records={save.records}
+			onSelectTrack={handleSelectTrack}
+			onSelectCar={handleSelectCar}
+			onSelectLivery={handleSelectLivery}
+			onSelectHandling={handleSelectHandling}
+			onSelectAtmosphere={handleSelectAtmosphere}
+			onSelectMode={handleSelectMode}
+			onLaunch={startDrivingSession}
+			onBack={() => {
+				appPhase = 'menu';
+			}}
+		/>
+	{:else if appPhase === 'racing' || appPhase === 'paused'}
+		<RaceHud
+			track={activeTrack}
+			{hud}
+			onTogglePause={handleTogglePause}
+			onToggleMute={handleToggleMute}
+			onCycleCamera={() => canvasControls?.cycleCamera()}
+			onTouchChange={(touch: TouchInputOverride | null) => canvasControls?.setTouchInput(touch)}
+		/>
+
+		{#if appPhase === 'paused'}
+			<PauseModal
+				muted={save.muted}
+				canFinishEarly={hud.completedLapsCount > 0}
+				onResume={handleTogglePause}
+				onRestart={startDrivingSession}
+				onToggleMute={handleToggleMute}
+				onFinishEarly={() => canvasControls?.finishEarly()}
+				onQuitToMenu={() => {
+					appPhase = 'menu';
+				}}
+			/>
+		{/if}
+	{:else if appPhase === 'results' && resultsSummary}
+		<RaceResults
+			track={activeTrack}
+			summary={resultsSummary}
+			medalEarned={sessionMedal}
+			isNewBest={sessionIsNewBest}
+			unlockedTrackName={sessionUnlockedTrackName}
+			hasNextTrack={canAdvanceNext}
+			onRetry={startDrivingSession}
+			onNextLevel={handleNextLevel}
+			onBackToMenu={() => {
+				appPhase = 'menu';
+			}}
+		/>
+	{/if}
+</main>

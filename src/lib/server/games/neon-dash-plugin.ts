@@ -41,5 +41,6 @@ export const neonDashPlugin: GameServerPlugin = {
 			meta: { stageId }
 		};
 	},
+	getMinRunDurationMs: (validated) => Math.floor((validated.value / 100) * 4_000),
 	computeRankingContribution: () => ({ arcadePoints: 0 })
 };

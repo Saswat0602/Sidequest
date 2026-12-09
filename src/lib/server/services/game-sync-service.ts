@@ -4,6 +4,8 @@ import type {
 	GameScoreRow,
 	PublicUser
 } from '#lib/platform/leaderboard/types.js';
+import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
+import { verifyRunToken } from '#lib/server/games/anti-cheat.js';
 import type { GameServerPlugin } from '#lib/server/games/types.js';
 import { getGameServerPlugin } from '#lib/server/games/registry.js';
 import {
@@ -133,12 +135,19 @@ export type UnifiedScoreResult =
 	| { readonly ok: true; readonly isNewBest: boolean; readonly rows: readonly GameScoreRow[] }
 	| { readonly ok: false; readonly status: 400 | 404 | 409; readonly error: string };
 
+export interface ScoreAntiCheatOptions {
+	readonly secret: string;
+	readonly requireRunToken?: boolean;
+	readonly nowMs?: number;
+}
+
 export async function submitUnifiedGameScore(
 	gamesRepo: UnifiedGameRepository,
 	globalRepo: GlobalLeaderboardRepository,
 	user: PublicUser,
 	slug: string,
-	rawScore: unknown
+	rawScore: unknown,
+	antiCheat?: ScoreAntiCheatOptions
 ): Promise<UnifiedScoreResult> {
 	const plugin = getGameServerPlugin(slug);
 	if (!plugin) return { ok: false, status: 404, error: 'Unknown game slug.' };
@@ -146,6 +155,17 @@ export async function submitUnifiedGameScore(
 	const validated = plugin.validateScore(rawScore);
 	if (!validated) {
 		return { ok: false, status: 400, error: 'Score submission failed validation checks.' };
+	}
+
+	if (antiCheat?.requireRunToken && plugin.getMinRunDurationMs) {
+		const token = isPlainRecord(rawScore) ? rawScore.runToken : undefined;
+		const minDurationMs = plugin.getMinRunDurationMs(validated);
+		const check = verifyRunToken(token, user.id, slug, antiCheat.secret, minDurationMs, {
+			nowMs: antiCheat.nowMs
+		});
+		if (!check.ok) {
+			return { ok: false, status: 400, error: check.reason };
+		}
 	}
 
 	const sortKey = validated.direction === 'asc' ? validated.value : -validated.value;

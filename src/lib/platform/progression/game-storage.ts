@@ -107,3 +107,75 @@ export function createGameProgressClient<TState>(
 		syncWithCloud
 	};
 }
+
+export interface AccountStateController<TState> {
+	readonly load: () => TState;
+	readonly save: (value: TState) => void;
+	readonly sync: () => Promise<TState | null>;
+}
+
+/**
+ * Owner-scoped progression controller with dirty tracking, monotonic version guard,
+ * and serialized cloud synchronization. Uses sessionStorage so guest data clears when closed.
+ */
+export function createAccountStateController<TState>(
+	descriptor: GameSaveDescriptor<TState>,
+	owner: string | null,
+	isCurrent: () => boolean,
+	options?: {
+		readonly storage?: StorageLike | null;
+		readonly online?: () => boolean;
+	}
+): AccountStateController<TState> {
+	const base = createGameProgressClient(descriptor);
+	const rawStorage = options?.storage ?? getBrowserSessionStorage();
+	const isOnline = options?.online ?? (() => true);
+	const suffix = owner ? `/${encodeURIComponent(owner)}` : '/guest';
+	const dirtyKey = `${base.storageKey}${suffix}/dirty`;
+
+	const scopedStorage: StorageLike | null = rawStorage
+		? {
+				getItem: (key) => readRawStorage(`${key}${suffix}`, rawStorage),
+				setItem: (key, value) => rawStorage.setItem(`${key}${suffix}`, value),
+				removeItem: (key) => removeStorageKey(`${key}${suffix}`, rawStorage)
+			}
+		: null;
+
+	let state = base.loadLocal(scopedStorage);
+	let dirty = readRawStorage(dirtyKey, rawStorage) === 'true';
+	let version = 0;
+	let pending: Promise<TState | null> = Promise.resolve(null);
+
+	function save(value: TState): void {
+		state = value;
+		version += 1;
+		base.saveLocal(value, scopedStorage);
+		if (owner) {
+			dirty = true;
+			writeRawStorage(dirtyKey, true, rawStorage);
+		}
+	}
+
+	async function syncOnce(): Promise<TState | null> {
+		if (!owner || !isCurrent() || !isOnline()) return null;
+		const snapshotVersion = version;
+		const merged = await base.syncWithCloud(dirty ? state : null, true, true, scopedStorage, {
+			userId: owner,
+			isCurrent: () => isCurrent() && version === snapshotVersion
+		});
+		if (!merged || version !== snapshotVersion || !isCurrent()) return null;
+		dirty = false;
+		state = merged;
+		removeStorageKey(dirtyKey, rawStorage);
+		return merged;
+	}
+
+	return {
+		load: () => state,
+		save,
+		sync: () => {
+			pending = pending.then(syncOnce);
+			return pending;
+		}
+	};
+}

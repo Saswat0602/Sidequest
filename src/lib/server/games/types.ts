@@ -35,6 +35,7 @@ export interface GameServerPlugin<
 	};
 	readonly affectsGlobalRanking?: boolean;
 	readonly validateScore: (raw: unknown) => ValidatedScoreInput | null;
+	readonly getMinRunDurationMs?: (validated: ValidatedScoreInput) => number;
 	readonly mergeScoreMeta?: (
 		best: GameScoreDoc['meta'],
 		submitted: GameScoreDoc['meta'],

@@ -54,12 +54,13 @@ export const dashSaveDescriptor: GameSaveDescriptor<DashSave> = {
 		`Neon Pulse ${save.records['neon-pulse']}% · Gravity Shift ${save.records['gravity-shift']}%`
 };
 
-export function dashScore(stageId: StageId, value: number): GameScoreSubmission {
+export function dashScore(stageId: StageId, value: number, runToken?: string): GameScoreSubmission {
 	return {
 		boardKey: stageId,
 		direction: 'desc',
 		value,
 		formattedValue: `${value}%`,
+		...(runToken ? { runToken } : {}),
 		meta: { stageId }
 	};
 }

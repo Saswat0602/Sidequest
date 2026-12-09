@@ -26,6 +26,7 @@
 	let crashed = $state(false);
 	let beat = $state(false);
 	let ready = $state(false);
+	let activeRunToken: string | null = null;
 	const audio = new RhythmAudio();
 	let saves: ReturnType<typeof createDashProgress> | undefined;
 	let mounted = false;
@@ -72,6 +73,13 @@
 		crashed = false;
 		beat = false;
 		phase = 'play';
+		activeRunToken = null;
+		const runRef = run;
+		void authState.requestRunToken('neon-dash').then((token) => {
+			if (mounted && run === runRef && token) {
+				activeRunToken = token;
+			}
+		});
 	}
 
 	function update() {
@@ -90,7 +98,9 @@
 		if (value <= save.records[stageId]) return;
 		commit({ ...save, records: { ...save.records, [stageId]: value } });
 		if (owner && owner === authState.user?.id) {
-			queueGameScore(owner, 'neon-dash', dashScore(stageId, value));
+			const token = activeRunToken ?? undefined;
+			activeRunToken = null;
+			queueGameScore(owner, 'neon-dash', dashScore(stageId, value, token));
 			void authState.retryPendingScores();
 		}
 	}
