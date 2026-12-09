@@ -1,3 +1,9 @@
+import { platformAudio } from '#lib/platform/audio/audio-engine.js';
+import { GAME_ACCENT_PRESETS } from '#lib/platform/game-catalog.js';
+import { syncAccountDisplayPreferences } from '#lib/platform/preferences.svelte.js';
+import type { AccountPreferences, AccountProfile } from '#lib/platform/profile/types.js';
+import { setThemeMode } from '#lib/platform/theme.svelte.js';
+import { clearAccountReplays } from '#lib/platform/storage/replay-db.js';
 import { flushGameScores, queueGameScore } from '#lib/platform/progression/score-outbox.js';
 import { kerbProgressClient } from '#lib/games/kerb-racing/progression/storage.js';
 import type { CareerSaveData } from '#lib/games/kerb-racing/progression/types.js';
@@ -116,6 +122,7 @@ class ClientAuthStore {
 			if (this.user) {
 				this.guestActive = false;
 				this.writeGuestFlag(false);
+				this.applyAccountPreferences(this.user.preferences);
 				void this.retryPendingScores();
 				await this.refreshAccountOverview();
 			} else {
@@ -127,6 +134,36 @@ class ClientAuthStore {
 			this.online = false;
 			this.initialized = true;
 		}
+	}
+
+	private applyAccountPreferences(prefs?: AccountPreferences): void {
+		if (!prefs) return;
+		setThemeMode(prefs.theme);
+		syncAccountDisplayPreferences(prefs);
+		platformAudio.setMuted(prefs.audioMuted);
+		platformAudio.setChannelVolumes({
+			bgmVolume: prefs.bgmVolume,
+			sfxVolume: prefs.sfxVolume
+		});
+	}
+
+	syncFromProfile(profile: AccountProfile): void {
+		const accentExists = Object.prototype.hasOwnProperty.call(
+			GAME_ACCENT_PRESETS,
+			profile.accentPreset
+		);
+		this.user = {
+			id: profile.id,
+			handle: profile.handle,
+			authProvider: profile.authProvider,
+			hasEmail: profile.hasEmail,
+			emailVerified: profile.emailVerified,
+			bio: profile.bio,
+			avatarEmblem: profile.avatarEmblem,
+			accentPreset: accentExists ? profile.accentPreset : 'crimson',
+			preferences: profile.preferences
+		};
+		this.applyAccountPreferences(profile.preferences);
 	}
 
 	async refreshAccountOverview(): Promise<void> {
@@ -145,15 +182,20 @@ class ClientAuthStore {
 	async submitCredentials(
 		mode: 'login' | 'register',
 		handle: string,
-		password: string
+		password: string,
+		email = ''
 	): Promise<boolean> {
 		this.loading = true;
 		this.error = null;
 		try {
+			const payload =
+				mode === 'register' && email.trim().length > 0
+					? { handle, password, email: email.trim() }
+					: { handle, password };
 			const res = await fetch(`/api/auth/${mode}`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ handle, password })
+				body: JSON.stringify(payload)
 			});
 			const body: unknown = await res.json();
 			if (!res.ok) {
@@ -164,6 +206,7 @@ class ClientAuthStore {
 				this.user = body.user as unknown as PublicUser;
 				this.guestActive = false;
 				this.writeGuestFlag(false);
+				this.applyAccountPreferences(this.user.preferences);
 			}
 			await this.syncLocalKerbCareer();
 			void this.retryPendingScores();
@@ -178,6 +221,7 @@ class ClientAuthStore {
 	}
 
 	async logout(): Promise<void> {
+		const prevUserId = this.user?.id ?? null;
 		this.loading = true;
 		try {
 			await fetch('/api/auth/logout', { method: 'POST' });
@@ -185,6 +229,9 @@ class ClientAuthStore {
 			this.guestActive = false;
 			this.writeGuestFlag(false);
 			clearPrefixedStorage(GAME_SESSION_KEY_PREFIX, getBrowserSessionStorage());
+			if (prevUserId) {
+				void clearAccountReplays(prevUserId);
+			}
 			this.summaries = {};
 			this.globalPoints = 0;
 			this.error = null;
@@ -200,15 +247,28 @@ class ClientAuthStore {
 		this.careerSync = this.careerSync.then(async () => {
 			if (!this.online || this.user?.id !== userId) return null;
 			const storage = getBrowserSessionStorage();
-			const localSave = readRawStorage(kerbProgressClient.storageKey, storage)
-				? kerbProgressClient.loadLocal(storage)
-				: null;
+			const guestKey = `${kerbProgressClient.storageKey}/guest`;
+			const rawGuest = readRawStorage(guestKey, storage);
+			let localSave: CareerSaveData | null = null;
+			if (rawGuest) {
+				try {
+					localSave = kerbProgressClient.descriptor.parse(JSON.parse(rawGuest));
+				} catch {
+					localSave = null;
+				}
+			} else if (readRawStorage(kerbProgressClient.storageKey, storage)) {
+				localSave = kerbProgressClient.loadLocal(storage);
+			}
+
 			const merged = await kerbProgressClient.syncWithCloud(localSave, true, true, storage, {
 				userId,
 				isCurrent: () => this.user?.id === userId
 			});
 			if (this.user?.id !== userId) return null;
-			if (merged) await this.refreshAccountOverview();
+			if (merged) {
+				removeStorageKey(guestKey, storage);
+				await this.refreshAccountOverview();
+			}
 			return merged;
 		});
 		return this.careerSync;
@@ -221,6 +281,20 @@ class ClientAuthStore {
 		if (synced && this.user?.id === userId) await this.refreshAccountOverview();
 	}
 
+	async requestRunToken(slug: string): Promise<string | null> {
+		if (!this.user || !this.online || typeof fetch === 'undefined') return null;
+		try {
+			const res = await fetch(`/api/games/${encodeURIComponent(slug)}/session`, {
+				method: 'POST'
+			});
+			if (!res.ok) return null;
+			const data: unknown = await res.json();
+			return isPlainRecord(data) && typeof data.runToken === 'string' ? data.runToken : null;
+		} catch {
+			return null;
+		}
+	}
+
 	async submitKerbRecord(payload: SubmitKerbRecordPayload): Promise<void> {
 		const userId = this.user?.id;
 		if (!userId) return;
@@ -229,6 +303,7 @@ class ClientAuthStore {
 			direction: 'asc',
 			value: Math.round(payload.lapTimeSeconds * 1000),
 			formattedValue: `${payload.lapTimeSeconds.toFixed(3)}s`,
+			...(payload.runToken ? { runToken: payload.runToken } : {}),
 			meta: {
 				trackId: payload.trackId,
 				mode: payload.mode,

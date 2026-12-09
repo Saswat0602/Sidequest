@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { resolve } from '$app/paths';
+	import { getContext, onMount } from 'svelte';
+	import { platformAudio } from '#lib/platform/audio/audio-engine.js';
 	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
+	import type { GameShellControlsBridge } from '#lib/platform/engine/types.js';
 	import { queueGameScore } from '#lib/platform/progression/score-outbox.js';
-	import { themeState, toggleThemeMode } from '#lib/platform/theme.svelte.js';
+	import NextGameActions from '#lib/platform/ui/NextGameActions.svelte';
 	import { RhythmAudio } from '../audio/rhythm.js';
 	import { DashRun } from '../game/run.js';
 	import { stages, type Stage } from '../game/stages.js';
@@ -18,8 +19,12 @@
 	import StageLeaderboard from './StageLeaderboard.svelte';
 	import './neon-dash.css';
 
+	const registerShellBridge = getContext<
+		((bridge: GameShellControlsBridge) => () => void) | undefined
+	>('sidequest:shellBridge');
 	let { owner }: { owner: string | null } = $props();
 	let save = $state(dashSaveDescriptor.createDefault());
+	let muted = $state(platformAudio.muted);
 	let phase = $state<'menu' | 'play' | 'pause' | 'clear'>('menu');
 	let run = $state.raw<DashRun | null>(null);
 	let attempt = $state(1);
@@ -28,6 +33,7 @@
 	let beat = $state(false);
 	let ready = $state(false);
 	let boardsOpen = $state(false);
+	let activeRunToken: string | null = null;
 	const audio = new RhythmAudio();
 	let saves: ReturnType<typeof createDashProgress> | undefined;
 	let mounted = false;
@@ -49,16 +55,48 @@
 		void sync().finally(() => {
 			if (mounted) ready = true;
 		});
-		const retry = () => void sync();
-		window.addEventListener('online', retry);
+		const retrySync = () => void sync();
+		const unregisterBridge = registerShellBridge?.({
+			canPause: () => phase === 'play' || phase === 'pause',
+			isPaused: () => phase === 'pause',
+			canRestart: () => run !== null && phase !== 'menu',
+			isMuted: () => muted,
+			handlesOwnShortcuts: {
+				get pause() {
+					return phase === 'play';
+				},
+				get restart() {
+					return phase === 'play';
+				}
+			},
+			onPauseToggle: () => {
+				if (phase === 'play') phase = 'pause';
+				else if (phase === 'pause') phase = 'play';
+			},
+			onRestart: retry,
+			onMuteToggle: () => {
+				const next = !muted;
+				muted = next;
+				platformAudio.setMuted(next);
+				commit({ ...save, muted: next });
+			}
+		});
+		window.addEventListener('online', retrySync);
 		return () => {
 			mounted = false;
-			window.removeEventListener('online', retry);
+			unregisterBridge?.();
+			window.removeEventListener('online', retrySync);
 			audio.dispose();
 		};
 	});
 
-	$effect(() => audio.setMuted(save.muted));
+	$effect(() => {
+		audio.setMuted(muted);
+		audio.setPaused(phase === 'pause');
+		if (phase === 'menu' || phase === 'clear') {
+			audio.stopBgm();
+		}
+	});
 
 	function commit(next: DashSave) {
 		save = next;
@@ -74,6 +112,13 @@
 		crashed = false;
 		beat = false;
 		phase = 'play';
+		activeRunToken = null;
+		const runRef = run;
+		void authState.requestRunToken('neon-dash').then((token) => {
+			if (mounted && run === runRef && token) {
+				activeRunToken = token;
+			}
+		});
 	}
 
 	function update() {
@@ -92,7 +137,9 @@
 		if (value <= save.records[stageId]) return;
 		commit({ ...save, records: { ...save.records, [stageId]: value } });
 		if (owner && owner === authState.user?.id) {
-			queueGameScore(owner, 'neon-dash', dashScore(stageId, value));
+			const token = activeRunToken ?? undefined;
+			activeRunToken = null;
+			queueGameScore(owner, 'neon-dash', dashScore(stageId, value, token));
 			void authState.retryPendingScores();
 		}
 	}
@@ -108,15 +155,6 @@
 </script>
 
 <main class="dash" class:dash-active={phase !== 'menu'}>
-	<nav class="dash-nav" aria-label="Neon Dash">
-		<a href={resolve('/')}>← Game Library</a>
-		<div>
-			<button onclick={toggleThemeMode}>{themeState.mode === 'day' ? 'Night' : 'Day'} mode</button>
-			<button disabled={!ready} onclick={() => commit({ ...save, muted: !save.muted })}>
-				{save.muted ? 'Unmute' : 'Mute'}
-			</button>
-		</div>
-	</nav>
 	<header class="dash-title">
 		<p>Rhythm platformer</p>
 		<h1>Neon <span>Dash</span></h1>
@@ -225,6 +263,9 @@
 								</button>
 								<button onclick={exit}>Stage select</button>
 							</div>
+							{#if phase === 'clear'}
+								<NextGameActions currentSlug="neon-dash" />
+							{/if}
 						</div>
 					</div>
 				{:else if crashed}

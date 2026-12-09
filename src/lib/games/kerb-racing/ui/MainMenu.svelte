@@ -8,7 +8,9 @@
 	} from '#lib/games/kerb-racing/physics/catalog.js';
 	import type { SessionMode, TrackRecord } from '#lib/games/kerb-racing/progression/types.js';
 	import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
+	import { platformPrefs } from '#lib/platform/preferences.svelte.js';
 	import { themeState, toggleThemeMode } from '#lib/platform/theme.svelte.js';
+	import KeycapBadges from '#lib/platform/ui/KeycapBadges.svelte';
 
 	interface Props {
 		track: TrackDefinition;
@@ -141,11 +143,18 @@
 			</a>
 		</div>
 
-		<div class="mt-5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[var(--ka-hud-muted)]">
-			<span><strong class="text-[var(--ka-hud-ink)]">WASD/Arrows</strong> Drive</span>
-			<span><strong class="text-[var(--ka-hud-ink)]">Space</strong> Drift</span>
-			<span><strong class="text-[var(--ka-hud-ink)]">R</strong> Reset</span>
-			<span><strong class="text-[var(--ka-hud-ink)]">Esc</strong> Pause</span>
-		</div>
+		{#if platformPrefs.controlHints}
+			<div class="mt-4">
+				<KeycapBadges
+					compact
+					bindings={[
+						{ keys: ['WASD'], action: 'Drive' },
+						{ keys: ['Space'], action: 'Drift' },
+						{ keys: ['R'], action: 'Reset' },
+						{ keys: ['Esc'], action: 'Pause' }
+					]}
+				/>
+			</div>
+		{/if}
 	</div>
 </div>

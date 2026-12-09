@@ -6,8 +6,10 @@ import {
 	type HandlingPresetId,
 	type LiveryId
 } from '#lib/games/kerb-racing/physics/catalog.js';
+import { formatLapTime } from '#lib/games/kerb-racing/game/hud-state.svelte.js';
 import {
 	createDefaultCareerSave,
+	isTrackUnlocked,
 	mergeCareerData,
 	summarizeCareerProgress
 } from '#lib/games/kerb-racing/progression/career.js';
@@ -21,7 +23,7 @@ import type {
 import { TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
 import { createGameProgressClient } from '#lib/platform/progression/game-storage.js';
-import type { GameSaveDescriptor } from '#lib/platform/progression/types.js';
+import type { GameSaveDescriptor, UnifiedGameMetrics } from '#lib/platform/progression/types.js';
 import {
 	getBrowserSessionStorage,
 	isPlainRecord,
@@ -118,6 +120,41 @@ export function parseCareerSave(
 		selectedMode: parseSessionMode(parsed.selectedMode),
 		muted: typeof parsed.muted === 'boolean' ? parsed.muted : false,
 		records
+	};
+}
+
+export function extractKerbMetrics(
+	save: CareerSaveData,
+	catalog: readonly TrackDefinition[] = TRACK_CATALOG,
+	lastPlayed: string | null = null
+): UnifiedGameMetrics {
+	let stars = 0;
+	let plays = 0;
+	let unlockedLevel = 1;
+	let bestLapSeconds: number | null = null;
+
+	for (const track of catalog) {
+		if (isTrackUnlocked(track, catalog, save.records)) {
+			unlockedLevel = Math.max(unlockedLevel, track.levelNumber);
+		}
+		const rec = save.records[track.id];
+		if (!rec) continue;
+		plays += rec.completedLaps;
+		if (rec.medal === 'gold') stars += 3;
+		else if (rec.medal === 'silver') stars += 2;
+		else if (rec.medal === 'bronze') stars += 1;
+		if (rec.bestLapSeconds !== null) {
+			bestLapSeconds =
+				bestLapSeconds === null ? rec.bestLapSeconds : Math.min(bestLapSeconds, rec.bestLapSeconds);
+		}
+	}
+
+	return {
+		bestScore: bestLapSeconds !== null ? formatLapTime(bestLapSeconds) : null,
+		stars,
+		unlockedLevel,
+		plays,
+		lastPlayed
 	};
 }
 

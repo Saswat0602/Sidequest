@@ -10,6 +10,7 @@
 	import Minimap from '#lib/games/kerb-racing/ui/Minimap.svelte';
 	import TouchControls from '#lib/games/kerb-racing/ui/TouchControls.svelte';
 	import type { TouchInputOverride } from '#lib/platform/input/types.js';
+	import { platformPrefs } from '#lib/platform/preferences.svelte.js';
 
 	interface Props {
 		track: TrackDefinition;
@@ -25,7 +26,11 @@
 	let touchControlsEnabled = $state(false);
 
 	onMount(() => {
-		if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+		if (platformPrefs.touchControls === 'always') {
+			touchControlsEnabled = true;
+		} else if (platformPrefs.touchControls === 'off') {
+			touchControlsEnabled = false;
+		} else if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
 			touchControlsEnabled = window.matchMedia('(pointer: coarse)').matches;
 		}
 	});

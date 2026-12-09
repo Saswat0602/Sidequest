@@ -1,6 +1,6 @@
 # Side Quest
 
-Side Quest is a SvelteKit browser game hub. Kerb Racing is the first playable game. The landing page is at `/` and Kerb Racing is at `/games/kerb-racing`.
+Side Quest is a SvelteKit browser game portal built with Svelte 5, TypeScript, Tailwind CSS v4, and MongoDB. The hub lives at `/`, with lazy-loaded playable titles at `/games/kerb-racing`, `/games/ping-pong`, and `/games/neon-dash`.
 
 ## Development
 

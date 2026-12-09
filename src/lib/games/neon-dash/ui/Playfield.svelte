@@ -121,7 +121,7 @@
 				loop.reset();
 				clearInput();
 			}
-			if (retryWait >= 0.58) {
+			if (retryWait >= 0.22) {
 				onretry();
 				return;
 			}

@@ -37,59 +37,45 @@ The following layout illustrates where additional capabilities can live. Extend 
 
 ```text
 static/
-└── games/                              # [ADD] Heavy binary assets served outside Vite bundles
-    ├── shared/                         # [ADD] Draco decoder WASM, shared UI SFX, fonts
-    └── kerb-racing/                    # [ADD] .glb cars/tracks, .webp textures, .ogg engine audio
+└── audio/                              # [EXISTING] Served at /audio/... (14 packs, 168 WAVs)
+    ├── audio_manifest.json             # [EXISTING] Runtime source of truth (src, loop, volume, jitter)
+    ├── shared/                         # [EXISTING] 12 UI/countdown/star cues
+    └── <pack>/                         # [EXISTING] 13 game audio packs + BGMs/loops
 
 src/
 ├── lib/
 │   ├── assets/                         # [EXISTING] Small icons, thumbnails, SVG UI assets
 │   │
-│   ├── platform/                       # [EXISTING] Expand this as your shared client engine
-│   │   ├── engine/                     # [ADD] Build ONCE, import into all 30 games
-│   │   │   ├── GameLoop.ts             # Fixed-timestep physics + clamped deltaTime render loop
-│   │   │   ├── InputManager.ts         # Unified Keyboard, Mouse, Touch (nipplejs) & Gamepad
-│   │   │   ├── AudioManager.ts         # Howler wrapper (master/SFX/music channels, mute, pitch)
-│   │   │   ├── ObjectPool.ts           # Zero-GC pooling for bullets, sparks, smoke, enemies
-│   │   │   ├── StateMachine.ts         # Standard FSM (LOADING -> MENU -> PLAYING -> PAUSED -> END)
-│   │   │   ├── CameraJuice.ts          # Reusable screen shake, hit-stop (freeze frames), lerp
-│   │   │   └── types.ts                # Shared PlayableGame lifecycle interface
-│   │   │
-│   │   ├── physics/                    # [ADD] Singleton WASM loaders
-│   │   │   ├── rapier2d.ts             # Initializes Rapier2D WASM once per session
-│   │   │   └── rapier3d.ts             # Initializes Rapier3D WASM once per session
-│   │   │
-│   │   ├── loaders/                    # [ADD] Unified asset & level parsers
-│   │   │   ├── AssetPreloader.ts       # Progress-tracked loader for Pixi, GLTF/Draco, Audio
-│   │   │   └── MapParser.ts            # Parses LDtk / Tiled JSON into sprites + Rapier colliders
-│   │   │
-│   │   ├── storage/                    # [ADD] Client-side caching & API sync
-│   │   │   ├── local-db.ts             # Dexie (IndexedDB) for ghost laps & offline saves
-│   │   │   └── sync-client.ts          # Talks cleanly to src/routes/api/ for scores & unlocks
-│   │   │
-│   │   ├── registry/                   # [ADD] Client-side mirror of server/games/registry.ts
-│   │   │   └── client-registry.ts      # Lazy dynamic import() map + thumbnails/controls metadata
-│   │   │
-│   │   └── ui/                         # [ADD] Shared Svelte overlays for every game
-│   │       ├── GameShell.svelte        # Fullscreen, Pause, Mute, Restart, Exit + lifecycle host
-│   │       ├── LoadingOverlay.svelte   # Asset/WASM loading progress bar
-│   │       ├── PauseMenu.svelte        # Settings, volume sliders, control bindings
-│   │       ├── ResultsModal.svelte     # Score, PB, leaderboard submit, Next Level / Retry
-│   │       ├── TouchOverlay.svelte     # Auto-enabled virtual joystick/buttons on touchscreens
-│   │       └── PerfMonitor.svelte      # Dev-only FPS, draw calls & memory leak counter
+│   ├── platform/                       # [EXISTING] Shared client engine & UI host
+│   │   ├── audio/                      # [EXISTING] Typed Sound & BGM engine
+│   │   │   ├── types.ts                # ManifestSoundEntry, PlaySfxOptions, AudioPrefs
+│   │   │   ├── manifest.ts             # AUDIO_PACK_CUES & resolveAudioPack(slug)
+│   │   │   └── audio-engine.ts         # platformAudio (play, playBgm, playLoop, setSlowMo, releaseGame)
+│   │   ├── engine/                     # [EXISTING] PlayableGame lifecycle types
+│   │   │   └── types.ts                # PlayableGame & ClientGameRuntimeEntry
+│   │   ├── progression/                # [EXISTING] Account state + outbox
+│   │   │   ├── game-storage.ts         # createGameProgressClient + createAccountStateController
+│   │   │   └── score-outbox.ts         # Offline localStorage queue -> /api/games/[slug]/scores
+│   │   ├── storage/                    # [EXISTING] Safe browser persistence
+│   │   │   ├── json-storage.ts         # sessionStorage guest isolation + localStorage theme/outbox
+│   │   │   └── replay-db.ts            # IndexedDB best-lap ghost replays (signed-in only)
+│   │   ├── registry/                   # [EXISTING] Lazy client loader
+│   │   │   └── client-registry.ts      # () => import(...) map mirrored with server/games/registry.ts
+│   │   └── ui/                         # [EXISTING] Shared Svelte shell & telemetry
+│   │       ├── GameAccessGate.svelte   # Auth / Guest entry guard
+│   │       ├── GameShell.svelte        # Unified loader, audio preload/eviction, ResizeObserver, destroy()
+│   │       └── PerfMonitor.svelte      # ?perf=1 FPS, frame time, heap, GPU drawCalls/geometries
 │   │
 │   ├── games/
-│   │   └── kerb-racing/                # [EXISTING] Great template for all future games
+│   │   └── kerb-racing/                # [EXISTING] Template for all future games
 │   │       ├── ai/                     # [EXISTING]
-│   │       ├── audio/                  # [EXISTING]
+│   │       ├── audio/                  # [EXISTING] Procedural RPM/tyre engine + shared cues
 │   │       ├── game/                   # [EXISTING]
 │   │       ├── physics/                # [EXISTING]
 │   │       ├── progression/            # [EXISTING]
 │   │       ├── renderer/               # [EXISTING]
 │   │       ├── track/                  # [EXISTING] (Swap per genre: levels/, waves/, sky/)
-│   │       ├── ui/                     # [EXISTING] Game-specific HUD (speedometer, mini-map)
-│   │       ├── workers/                # [ADD - Optional] Off-thread physics/AI for heavy 3D games
-│   │       └── index.ts                # [ADD] Exports standard PlayableGame interface + manifest
+│   │       └── ui/                     # [EXISTING] GameCanvas + KerbRacingApp
 │   │
 │   └── server/                         # [EXISTING]
 │       ├── auth/                       # [EXISTING]
@@ -97,18 +83,26 @@ src/
 │       ├── db/                         # [EXISTING]
 │       ├── games/                      # [EXISTING]
 │       │   ├── kerb-racing-plugin.ts   # [EXISTING]
+│       │   ├── neon-dash-plugin.ts     # [EXISTING]
+│       │   ├── ping-pong-plugin.ts     # [EXISTING]
 │       │   ├── registry.ts             # [EXISTING]
-│       │   ├── types.ts                # [EXISTING] -> Add score-validation & session hooks
-│       │   └── anti-cheat.ts           # [ADD] Run-session tokens & sanity bounds per game
+│       │   ├── types.ts                # [EXISTING]
+│       │   └── anti-cheat.ts           # [EXISTING] HMAC-SHA256 signed runTokens + min-duration check
 │       ├── repositories/               # [EXISTING]
 │       ├── services/                   # [EXISTING]
 │       └── index.ts                    # [EXISTING]
 │
 └── routes/
-    ├── api/                            # [EXISTING]
+    ├── api/
+    │   └── games/[slug]/
+    │       ├── session/+server.ts      # [EXISTING] Issues signed anti-cheat runToken
+    │       ├── state/+server.ts        # [EXISTING] GET/PUT unified game state
+    │       └── scores/+server.ts       # [EXISTING] GET/POST unified validated scores
     └── games/
-        ├── kerb-racing/+page.svelte    # [EXISTING] Keep custom routes when needed
-        └── [slug]/+page.svelte         # [ADD - Recommended] Auto-mounts the other 25+ games lazily
+        ├── kerb-racing/+page.svelte    # [EXISTING] Thin wrapper -> <GameShell>
+        ├── ping-pong/+page.svelte      # [EXISTING] Thin wrapper -> <GameShell>
+        ├── neon-dash/+page.svelte      # [EXISTING] Thin wrapper -> <GameShell>
+        └── [slug]/+page.svelte         # [EXISTING] Dynamic fallback route for future games 4–30
 ```
 
 ---
@@ -150,6 +144,29 @@ The unified API currently derives public standings from accepted scores and keep
 
 1. **`POST /api/games/[slug]/session`:** Issues a signed `runId` + server timestamp when a match starts.
 2. **`POST /api/games/[slug]/scores`:** The game plugin validates the run ID, duration, and score bounds. Competitive modes require evidence the server can verify, such as deterministic input replay.
+
+### D. Unified Static Audio & BGM Standard (`static/audio/` + `src/lib/platform/audio/`)
+
+All 168 cues across 14 packs live in `static/audio/` (`.wav`, or drop-in `.ogg`/CC0 swaps updated in `static/audio/audio_manifest.json` with zero game code edits):
+
+| Pack              | Files | BGM & Continuous `[LOOP]` Cues                             | Scenario SFX Keys                                                                                                                                                                                                                                                                      |
+| :---------------- | :---- | :--------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shared/`         | 12    | —                                                          | `ui_hover`, `ui_click`, `ui_back`, `ui_toggle`, `modal_open`, `modal_close`, `countdown_321`, `countdown_go`, `star_1`, `star_2`, `star_3`, `error_buzz`                                                                                                                               |
+| `angrybird/`      | 19    | `bgm_meadow`                                               | `sling_stretch`, `sling_release`, `bird_launch_red`, `bird_ability_turbo`, `bird_ability_split`, `bird_ability_bomb`, `bird_ability_egg`, `ice_hit`, `ice_break`, `wood_hit`, `wood_break`, `stone_hit`, `stone_break`, `tnt_explode`, `pig_hit`, `pig_pop`, `level_win`, `level_fail` |
+| `devil/`          | 14    | `bgm_troll`, `trap_saw_loop`                               | `step`, `jump`, `land`, `trap_floor_drop`, `trap_spikes`, `trap_crusher`, `trap_spring`, `trap_door_flee`, `death_pop`, `key_pickup`, `door_enter`, `crown_win`                                                                                                                        |
+| `pacman/`         | 12    | `siren_tier1`, `siren_tier2`, `siren_fright`, `siren_eyes` | `intro_jingle`, `waka_1`, `waka_2`, `power_pellet`, `ghost_eaten`, `fruit_bonus`, `extra_life`, `death`                                                                                                                                                                                |
+| `tresure/`        | 14    | `bgm_island`, `bgm_ruins`                                  | `step_sand`, `step_grass`, `step_stone`, `step_water`, `sonar_ping`, `shovel_dig`, `bottle_map`, `relic_found`, `coin_shop`, `rune_gate`, `lantern_flash`, `sentinel_hit`                                                                                                              |
+| `ragdoll-archer/` | 11    | `bgm_duel`                                                 | `bow_draw`, `bow_release`, `arrow_whoosh`, `arrow_wood`, `arrow_armor`, `arrow_body`, `headshot_crit`, `ragdoll_thud`, `slowmo_whoosh`, `match_win`                                                                                                                                    |
+| `skyhook/`        | 9     | `bgm_skyhook`, `wind_loop`                                 | `hook_fire`, `hook_latch`, `hook_release`, `boost_ring`, `bounce_pad`, `hazard_zap`, `finish_portal`                                                                                                                                                                                   |
+| `neon-blade/`     | 11    | `bgm_cyber`                                                | `slash_1`, `slash_2`, `slash_charged`, `parry_slice`, `dash_zip`, `enemy_telegraph`, `enemy_cleave`, `combo_ping`, `slowmo_enter`, `stage_clear`                                                                                                                                       |
+| `neon-dash/`      | 8     | `bgm_dash`                                                 | `jump`, `air_dash`, `gravity_flip`, `speed_pad`, `orb_pickup`, `near_miss`, `crash_shatter`                                                                                                                                                                                            |
+| `space-dash/`     | 9     | `bgm_space`, `thruster_loop`                               | `lane_shift`, `hyper_boost`, `energy_cell`, `shield_hit`, `shield_down`, `hull_alarm`, `ship_explode`                                                                                                                                                                                  |
+| `shooter/`        | 13    | `bgm_combat`                                               | `gun_pistol`, `gun_shotgun`, `gun_smg`, `gun_railgun`, `dry_click`, `reload`, `hit_marker`, `crit_kill`, `barrel_explode`, `pickup_ammo`, `dodge_roll`, `wave_clear`                                                                                                                   |
+| `pingpong/`       | 9     | `bgm_lofi`                                                 | `paddle_hit_1`, `paddle_hit_2`, `table_bounce`, `power_smash`, `net_cord`, `point_win`, `point_lose`, `match_win`                                                                                                                                                                      |
+| `arcade1-10/`     | 13    | `bgm_retro_upbeat`, `bgm_retro_action`, `ufo_warble`       | `tetris_rotate`, `tetris_drop`, `tetris_clear`, `retro_laser`, `retro_explode`, `invader_step`, `apple_blip`, `dash_jump`, `mine_flag`, `suika_merge`                                                                                                                                  |
+| `arcade11-20/`    | 14    | `bgm_puzzle_chill`, `bgm_versus_pulse`                     | `tile_slide`, `crate_push`, `turret_zap`, `tank_cannon`, `ricochet_ping`, `heal_chime`, `golf_putt`, `golf_cup`, `puck_clack`, `tron_turn`, `disc_drop`, `goal_horn`                                                                                                                   |
+
+- Optional production compression: batch-convert `.wav` → `.ogg` (`ffmpeg -i file.wav -c:a libvorbis -q:a 4 file.ogg`) and update `"src"` inside `static/audio/audio_manifest.json` (~7.8 MB → ~1.5 MB).
 
 ---
 

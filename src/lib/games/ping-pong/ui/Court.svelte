@@ -1,7 +1,14 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+	import {
+		beginViewportFrame,
+		mapClientToLogical,
+		observeCanvasViewport
+	} from '#lib/platform/display/canvas-viewport.js';
+	import { DecayShake2D, HitstopTimer } from '#lib/platform/juice/effects.js';
 	import { FixedStepAccumulator } from '#lib/platform/loop.js';
+	import { platformPrefs } from '#lib/platform/preferences.svelte.js';
 	import { themeState } from '#lib/platform/theme.svelte.js';
 	import { CabinetSound } from '../audio/cabinet-sound.js';
 	import { COURT_HEIGHT, COURT_WIDTH, type Match } from '../game/match.js';
@@ -22,6 +29,14 @@
 	} = $props();
 	let canvas: HTMLCanvasElement;
 	const sound = new CabinetSound();
+	const viewportOptions = {
+		logicalWidth: COURT_WIDTH,
+		logicalHeight: COURT_HEIGHT,
+		letterbox: true
+	} as const;
+	let viewportHandle: ReturnType<typeof observeCanvasViewport> | null = null;
+	const hitstop = new HitstopTimer();
+	const shake = new DecayShake2D();
 	const pointers = new SvelteMap<number, number>();
 	const keys = new SvelteSet<string>();
 	const gameKeys = new Set([
@@ -47,12 +62,22 @@
 				match.settings.mode === 'duo' && event.clientX > bounds.left + bounds.width / 2 ? 1 : 0;
 			pointers.set(event.pointerId, side);
 			canvas.setPointerCapture(event.pointerId);
-			if (match.smash(side) && !muted) sound.tone(250, 110, 0.09);
+			if (match.smash(side) && !muted) sound.smash();
 		}
 		const side = pointers.get(event.pointerId);
 		if (side === undefined && (event.pointerType !== 'mouse' || match.settings.mode === 'duo'))
 			return;
-		match.pointer[side ?? 0] = ((event.clientY - bounds.top) * COURT_HEIGHT) / bounds.height;
+		if (viewportHandle) {
+			match.pointer[side ?? 0] = mapClientToLogical(
+				event.clientX,
+				event.clientY,
+				bounds,
+				viewportHandle.metrics,
+				viewportOptions
+			).y;
+		} else {
+			match.pointer[side ?? 0] = ((event.clientY - bounds.top) * COURT_HEIGHT) / bounds.height;
+		}
 	}
 
 	function release(event: PointerEvent) {
@@ -95,8 +120,7 @@
 				event.code === 'Space' || event.code === 'KeyD' || event.code === 'ShiftLeft';
 			const rightSmash =
 				match.settings.mode === 'duo' && (event.code === 'Enter' || event.code === 'ArrowLeft');
-			if ((leftSmash || rightSmash) && match.smash(leftSmash ? 0 : 1) && !muted)
-				sound.tone(250, 110, 0.09);
+			if ((leftSmash || rightSmash) && match.smash(leftSmash ? 0 : 1) && !muted) sound.smash();
 		}
 		match.axis[0] = Number(keys.has('KeyS')) - Number(keys.has('KeyW'));
 		match.axis[1] = Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp'));
@@ -108,9 +132,15 @@
 		if (document.hidden) pause();
 	}
 
+	$effect(() => {
+		sound.setMuted(muted);
+	});
+
 	onMount(() => {
 		const context = canvas.getContext('2d');
 		if (!context) return;
+		sound.setMuted(muted);
+		viewportHandle = observeCanvasViewport(canvas, context, viewportOptions);
 		const loop = new FixedStepAccumulator();
 		let frame = 0;
 		let last = 0;
@@ -118,27 +148,45 @@
 		let wasPlaying = false;
 		const step = (dt: number) => match.step(dt);
 		function render(ctx: CanvasRenderingContext2D, time: number) {
+			const frameDt = wasPlaying ? Math.max(0, (time - last) / 1000) : 0;
 			const hits = match.hits;
 			const smashHits = match.smashHits;
 			const shieldSaves = match.shieldSaves;
 			const powerHits = match.powerHits;
 			const score = match.pads[0].score + match.pads[1].score;
-			if (playing) loop.advance(wasPlaying ? (time - last) / 1000 : 0, step);
-			else if (wasPlaying) {
+			const prevLeftScore = match.pads[0].score;
+			if (playing) {
+				if (!hitstop.consume(frameDt)) {
+					loop.advance(frameDt, step);
+				}
+			} else if (wasPlaying) {
 				loop.reset();
+				hitstop.reset();
+				shake.reset();
 				clearInput();
 			}
 			const pointScored = score !== match.pads[0].score + match.pads[1].score;
+			if (pointScored) {
+				hitstop.trigger(0.045);
+				shake.trigger(8);
+			} else if (smashHits !== match.smashHits || shieldSaves !== match.shieldSaves) {
+				hitstop.trigger(0.032);
+				shake.trigger(5);
+			}
 			if (!muted) {
-				if (pointScored) sound.tone(380, 170, 0.24);
-				else if (powerHits !== match.powerHits) sound.tone(310, 920, 0.19);
-				else if (shieldSaves !== match.shieldSaves) sound.tone(650, 340, 0.15);
-				else if (smashHits !== match.smashHits) sound.tone(230, 100, 0.16, 'sawtooth');
-				else if (hits !== match.hits) sound.tone(440 + Math.min(match.rally, 18) * 28, 280, 0.08);
+				if (pointScored) sound.scorePoint(match.pads[0].score > prevLeftScore);
+				else if (powerHits !== match.powerHits) sound.powerPickup();
+				else if (shieldSaves !== match.shieldSaves) sound.shieldSave();
+				else if (smashHits !== match.smashHits) sound.smash();
+				else if (hits !== match.hits) sound.hitPaddle(match.rally);
 			}
 			if (playing && (pointScored || powerHits !== match.powerHits || time >= hudAt)) {
 				hudAt = time + 50;
 				onchange();
+			}
+			shake.step(frameDt, platformPrefs.screenShake);
+			if (viewportHandle) {
+				beginViewportFrame(ctx, viewportHandle.metrics, shake.offsetX, shake.offsetY);
 			}
 			drawCourt(ctx, match, themeState.mode === 'night');
 			last = time;
@@ -153,6 +201,8 @@
 		frame = requestAnimationFrame(tick);
 		return () => {
 			cancelAnimationFrame(frame);
+			viewportHandle?.dispose();
+			viewportHandle = null;
 			window.removeEventListener('keydown', keyboard);
 			window.removeEventListener('keyup', keyboard);
 			window.removeEventListener('blur', pause);

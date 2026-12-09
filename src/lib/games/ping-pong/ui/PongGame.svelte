@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { resolve } from '$app/paths';
+	import { getContext, onMount } from 'svelte';
+	import { platformAudio } from '#lib/platform/audio/audio-engine.js';
 	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
-	import { themeState, toggleThemeMode } from '#lib/platform/theme.svelte.js';
+	import type { GameShellControlsBridge } from '#lib/platform/engine/types.js';
+	import NextGameActions from '#lib/platform/ui/NextGameActions.svelte';
 	import {
 		getBrowserSessionStorage,
 		readRawStorage,
@@ -19,8 +20,12 @@
 		SMASH_COOLDOWN
 	} from '../game/match.js';
 	import Court from './Court.svelte';
+	const registerShellBridge = getContext<
+		((bridge: GameShellControlsBridge) => () => void) | undefined
+	>('sidequest:shellBridge');
 	let { owner }: { owner: string | null } = $props();
 	let save = $state(parseSave({})),
+		muted = $state(platformAudio.muted),
 		phase = $state<'setup' | 'play' | 'pause' | 'result'>('setup');
 	let match = $state.raw<Match | null>(null),
 		score = $state([0, 0]),
@@ -113,9 +118,34 @@
 			if (alive) ready = true;
 		});
 		const retry = () => void restore();
+		const unregisterBridge = registerShellBridge?.({
+			canPause: () => phase === 'play' || phase === 'pause',
+			isPaused: () => phase === 'pause',
+			canRestart: () => match !== null && phase !== 'setup',
+			isMuted: () => muted,
+			handlesOwnShortcuts: {
+				get pause() {
+					return phase === 'play';
+				}
+			},
+			onPauseToggle: () => {
+				if (phase === 'play') phase = 'pause';
+				else if (phase === 'pause') phase = 'play';
+			},
+			onRestart: () => {
+				if (match) start();
+			},
+			onMuteToggle: () => {
+				const next = !muted;
+				muted = next;
+				platformAudio.setMuted(next);
+				set('muted', next);
+			}
+		});
 		window.addEventListener('online', retry);
 		return () => {
 			alive = false;
+			unregisterBridge?.();
 			window.removeEventListener('online', retry);
 		};
 	});
@@ -136,7 +166,16 @@
 			mega: [false, false]
 		};
 		phase = 'play';
+		platformAudio.unlock();
+		void platformAudio.playBgm('pingpong', 'bgm_lofi', 0.6);
 	}
+	$effect(() => {
+		platformAudio.setMuted(muted);
+		platformAudio.setSlowMo(phase === 'pause');
+		if (phase === 'setup' || phase === 'result') {
+			platformAudio.stopBgm(0.35);
+		}
+	});
 	function update() {
 		if (!match) return;
 		score[0] = match.pads[0].score;
@@ -154,6 +193,10 @@
 		}
 		if (match.winner < 0 || phase !== 'play') return;
 		phase = 'result';
+		platformAudio.stopBgm(0.4);
+		if (match.winner === 0) {
+			platformAudio.play('pingpong', 'match_win');
+		}
 		if (match.settings.mode === 'solo') {
 			save.bestRally = Math.max(save.bestRally, best);
 			if (match.winner === 0) {
@@ -175,18 +218,6 @@
 </script>
 
 <main class="pong-cabinet" class:pong-active={phase !== 'setup'}>
-	<nav class="pong-nav" aria-label="Ping Pong">
-		<a href={resolve('/')}>← Game Library</a>
-		<div>
-			<button class="pong-switch" onclick={toggleThemeMode}>
-				{themeState.mode === 'day' ? 'Night' : 'Day'} mode
-			</button>
-			<button class="pong-switch" onclick={() => set('muted', !save.muted)}>
-				{save.muted ? 'Unmute' : 'Mute'}
-			</button>
-		</div>
-	</nav>
-
 	<header class="pong-title">
 		<p>Arcade table tennis</p>
 		<h1>Ping <span>Pong</span></h1>
@@ -289,7 +320,7 @@
 						<Court
 							{match}
 							playing={phase === 'play'}
-							muted={save.muted}
+							{muted}
 							onchange={update}
 							onpause={() => (phase = 'pause')}
 						/>
@@ -321,6 +352,9 @@
 									</button>
 									<button class="pong-switch" onclick={() => (phase = 'setup')}>Match setup</button>
 								</div>
+								{#if phase === 'result'}
+									<NextGameActions currentSlug="ping-pong" />
+								{/if}
 							</div>
 						</div>
 					{/if}

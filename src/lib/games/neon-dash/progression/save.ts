@@ -1,5 +1,9 @@
 import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
-import type { GameSaveDescriptor, GameScoreSubmission } from '#lib/platform/progression/types.js';
+import type {
+	GameSaveDescriptor,
+	GameScoreSubmission,
+	UnifiedGameMetrics
+} from '#lib/platform/progression/types.js';
 import type { StageId } from '../game/stages.js';
 
 export const runnerColors = {
@@ -54,12 +58,33 @@ export const dashSaveDescriptor: GameSaveDescriptor<DashSave> = {
 		`Neon Pulse ${save.records['neon-pulse']}% · Gravity Shift ${save.records['gravity-shift']}%`
 };
 
-export function dashScore(stageId: StageId, value: number): GameScoreSubmission {
+export function extractDashMetrics(
+	save: DashSave,
+	lastPlayed: string | null = null
+): UnifiedGameMetrics {
+	const pulse = save.records['neon-pulse'];
+	const shift = save.records['gravity-shift'];
+	const peak = Math.max(pulse, shift);
+	const stageStars = (pct: number): number => (pct >= 100 ? 3 : pct >= 60 ? 2 : pct >= 25 ? 1 : 0);
+	const stars = stageStars(pulse) + stageStars(shift);
+	const unlockedLevel = pulse >= 100 ? 2 : 1;
+	const plays = (pulse > 0 ? 1 : 0) + (shift > 0 ? 1 : 0);
+	return {
+		bestScore: peak > 0 ? `${peak}%` : null,
+		stars,
+		unlockedLevel,
+		plays,
+		lastPlayed
+	};
+}
+
+export function dashScore(stageId: StageId, value: number, runToken?: string): GameScoreSubmission {
 	return {
 		boardKey: stageId,
 		direction: 'desc',
 		value,
 		formattedValue: `${value}%`,
+		...(runToken ? { runToken } : {}),
 		meta: { stageId }
 	};
 }

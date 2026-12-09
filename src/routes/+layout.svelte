@@ -18,6 +18,9 @@
 <svelte:head>
 	<link rel="icon" type="image/svg+xml" href={favicon} />
 	<meta name="theme-color" content="#f5f5f2" />
+	<meta property="og:site_name" content="Side Quest" />
+	<meta property="og:type" content="website" />
+	<meta name="twitter:card" content="summary_large_image" />
 	<title>Side Quest — Game Hub</title>
 </svelte:head>
 

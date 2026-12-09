@@ -6,7 +6,7 @@ import {
 	evaluateMedal,
 	summarizeCareerProgress
 } from '#lib/games/kerb-racing/progression/career.js';
-import { parseCareerSave } from '#lib/games/kerb-racing/progression/storage.js';
+import { extractKerbMetrics, parseCareerSave } from '#lib/games/kerb-racing/progression/storage.js';
 import type { CareerSaveData, MedalTier } from '#lib/games/kerb-racing/progression/types.js';
 import { getTrackById, TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 import { TrackSpatialIndex } from '#lib/games/kerb-racing/track/surface.js';
@@ -53,6 +53,10 @@ export const kerbRacingServerPlugin: GameServerPlugin = {
 			state: merged as unknown as Record<string, unknown>,
 			resumeSummary: summarizeKerbCareerState(merged)
 		};
+	},
+
+	extractMetrics(state: Record<string, unknown>) {
+		return extractKerbMetrics(parseCareerSave(JSON.stringify(state), TRACK_CATALOG), TRACK_CATALOG);
 	},
 
 	validateScore(raw: unknown): ValidatedScoreInput | null {
@@ -107,6 +111,11 @@ export const kerbRacingServerPlugin: GameServerPlugin = {
 				playerPosition: playerPos
 			}
 		};
+	},
+
+	getMinRunDurationMs(validated: ValidatedScoreInput): number {
+		const trackId = typeof validated.meta.trackId === 'string' ? validated.meta.trackId : '';
+		return trackId ? getMinLapMs(trackId) : 5_000;
 	},
 
 	mergeScoreMeta(best, submitted, previous) {

@@ -1,10 +1,18 @@
 import { getServerConfig, type ServerAuthConfig } from '#lib/server/config/env.js';
 import { getMongoCollections } from '#lib/server/db/mongo.js';
+import {
+	createMongoAuthTokenRepository,
+	createMongoProfileRepository,
+	createMongoSupportRepository
+} from '#lib/server/repositories/mongo-account-repository.js';
 import { createMongoGameRepository } from '#lib/server/repositories/mongo-game-repository.js';
 import { createMongoGlobalRepository } from '#lib/server/repositories/mongo-global-repository.js';
 import { createMongoUserRepository } from '#lib/server/repositories/mongo-user-repository.js';
 import type {
+	AccountProfileRepository,
+	AuthTokenRepository,
 	GlobalLeaderboardRepository,
+	SupportTicketRepository,
 	UnifiedGameRepository,
 	UserRepository
 } from '#lib/server/repositories/types.js';
@@ -12,6 +20,9 @@ import type {
 export interface ServerRepositories {
 	readonly config: ServerAuthConfig;
 	readonly users: UserRepository;
+	readonly profiles: AccountProfileRepository;
+	readonly authTokens: AuthTokenRepository;
+	readonly support: SupportTicketRepository;
 	readonly globalLeaderboard: GlobalLeaderboardRepository;
 	readonly games: UnifiedGameRepository;
 }
@@ -42,6 +53,9 @@ export async function getServerRepositories(): Promise<ServerRepositories | null
 		return {
 			config,
 			users: createMongoUserRepository(cols),
+			profiles: createMongoProfileRepository(cols),
+			authTokens: createMongoAuthTokenRepository(cols),
+			support: createMongoSupportRepository(cols),
 			globalLeaderboard: createMongoGlobalRepository(cols),
 			games: createMongoGameRepository(cols)
 		};

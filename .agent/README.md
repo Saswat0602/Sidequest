@@ -1,0 +1,53 @@
+# `.agent/` Index — Side Quest
+
+Shared workspace intelligence for **Antigravity**, **Codex**, and **Claude Code**.
+
+## 1. Rules (`.agent/rules/`)
+
+`00-core-behavior.md` uses `trigger: always_on`; rules `01`–`12` use `trigger: model_decision` so agents load only what the current task touches:
+
+| Rule File                                                                      | Scope / When to Read                                                                   |
+| :----------------------------------------------------------------------------- | :------------------------------------------------------------------------------------- |
+| [00-core-behavior.md](./rules/00-core-behavior.md)                             | **Always read**: Approved engines, behavior rules, zero `any`, Day/Night restraint     |
+| [01-tech-stack-and-architecture.md](./rules/01-tech-stack-and-architecture.md) | Game isolation, pure simulation boundary, `GameShell`, `PlayableGame`, registry parity |
+| [02-game-loop-and-lifecycle.md](./rules/02-game-loop-and-lifecycle.md)         | `FIXED_DT = 1/60`, RAF only, `visibilitychange` blur pause, input poll, `destroy()`    |
+| [03-performance-and-memory.md](./rules/03-performance-and-memory.md)           | `16.6 ms` frame budget, zero-GC hot paths, object pooling, DOM avoidance, leak checks  |
+| [04-canvas2d.md](./rules/04-canvas2d.md)                                       | HTML5 `<canvas>` 2D DPR cap, path batching, offscreen surfaces                         |
+| [05-pixi-rapier2d.md](./rules/05-pixi-rapier2d.md)                             | PixiJS v8 + Rapier2D WASM lifecycle, fixed step, `world.free()` & `app.destroy()`      |
+| [06-threejs.md](./rules/06-threejs.md)                                         | Three.js DPR `<= 2`, `renderer.compile`, `InstancedMesh`, chunking, `.dispose()`       |
+| [07-svelte-ui.md](./rules/07-svelte-ui.md)                                     | Svelte 5 Runes, ~20 Hz HUD bridge, CSS tokens, `blur()`, WebGL error alert             |
+| [08-input-audio-mobile.md](./rules/08-input-audio-mobile.md)                   | Keyboard/Gamepad/Touch, `platformAudio`, pause ducking, mobile `390x844`, a11y         |
+| [09-code-quality-typescript.md](./rules/09-code-quality-typescript.md)         | Zero `any`, SvelteKit 3 API rules, complexity caps, `#lib/` aliases                    |
+| [10-security-and-scores.md](./rules/10-security-and-scores.md)                 | Guest `sessionStorage` erasure, MongoDB sync, `anti-cheat.ts` signed `runToken`s       |
+| [11-assets.md](./rules/11-assets.md)                                           | `static/audio/` runtime manifest, WebP/AVIF & Draco `.glb` budgets, untracked `dev/`   |
+| [12-testing-and-release.md](./rules/12-testing-and-release.md)                 | Mandatory `verify` + Playwright + `?perf=1` leak checks + memory logging               |
+
+## 2. Skills & Slash Workflows (`.agent/skills/`)
+
+_(Note: Antigravity 2.0 unifies legacy `workflows/*.md` and `skills/*/SKILL.md` into Skills, supporting both automatic relevance discovery and direct `/<name>` slash invocation.)_
+
+- [new-game/SKILL.md](./skills/new-game/SKILL.md) (`/new-game`) — End-to-end game creation orchestrator
+- [fix-bug/SKILL.md](./skills/fix-bug/SKILL.md) (`/fix-bug`) — Root-cause reproduction, fix, regression test & memory log
+- [release/SKILL.md](./skills/release/SKILL.md) (`/release`) — Full pre-release quality, parity & leak audit
+- [add-sidequest-game/SKILL.md](./skills/add-sidequest-game/SKILL.md) — Detailed 4-touchpoint game wiring runbook
+- [integrate-game-audio/SKILL.md](./skills/integrate-game-audio/SKILL.md) — `static/audio/` + `platformAudio` SFX/BGM/loop integration
+- [performance-audit/SKILL.md](./skills/performance-audit/SKILL.md) — `?perf=1`, GPU draw calls & 5× leak stress audit
+- [fix-jitter-lag/SKILL.md](./skills/fix-jitter-lag/SKILL.md) — Eliminate stutter, aliasing & variable-dt jitter
+- [add-dependency/SKILL.md](./skills/add-dependency/SKILL.md) — Dependency approval & chunking process
+- [optimize-assets/SKILL.md](./skills/optimize-assets/SKILL.md) — `.ogg`, WebP/AVIF, and Draco `.glb` compression
+
+## 3. Code Templates (`.agent/templates/`)
+
+- [fixed-loop.ts](./templates/fixed-loop.ts) — Fixed-timestep `FixedStepAccumulator` + `visibilitychange` loop
+- [object-pool.ts](./templates/object-pool.ts) — Zero-GC fixed-capacity object pool
+- [game-module.ts](./templates/game-module.ts) — Starter `PlayableGame` lifecycle implementation for `GameShell`
+
+## 4. Institutional Memory (`.agent/memory/`)
+
+- [decisions.md](./memory/decisions.md) — Architecture choices and rationale
+- [known-issues.md](./memory/known-issues.md) — Resolved traps & recurring environment notes
+
+## 5. Lifecycle Hooks (`.agent/hooks.json`)
+
+- `PreToolUse` (`scripts/pre-tool-guard.mjs`) — Blocks `any`/`@ts-ignore`/`eslint-disable`, blocks React/R3F/Phaser imports, blocks `setInterval` gameplay loops, blocks `localStorage` guest leaks, blocks rendering/DOM inside pure sim, blocks `git add dev/`, and prompts on dependency installs or `.env` edits.
+- `PostToolUse` (`scripts/post-tool-audit.mjs`) — Audits `src/` edits for `public/audio/` paths, uncancelled `requestAnimationFrame`, uncapped `devicePixelRatio`, uncleaned listeners, and missing GPU `.dispose()`.

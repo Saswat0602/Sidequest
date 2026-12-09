@@ -25,8 +25,8 @@ test.describe('Phase 2 drivable Level 1 slice', () => {
 		const speedEl = page.getByTestId('speed-value');
 		await expect(speedEl).toHaveText('0');
 
-		// Wait for F1 starting grid lights out before accelerating
-		await expect(page.getByTestId('countdown-overlay')).toBeHidden({ timeout: 10000 });
+		// Wait for F1 starting grid lights out before accelerating (software WebGL runs <60fps in headless CI)
+		await expect(page.getByTestId('countdown-overlay')).toBeHidden({ timeout: 18000 });
 
 		// Hold throttle to accelerate along the main straight
 		await page.keyboard.down('KeyW');

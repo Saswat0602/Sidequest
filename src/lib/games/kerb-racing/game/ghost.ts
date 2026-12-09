@@ -199,6 +199,14 @@ export class LapGhostRecorder {
 		return this.bestSamples.length;
 	}
 
+	exportBestSamples(): GhostSample[] {
+		return this.bestSamples.map((s) => ({ ...s }));
+	}
+
+	loadBestSamples(samples: readonly GhostSample[]): void {
+		this.bestSamples = samples.map((s) => ({ ...s }));
+	}
+
 	sampleBestInto(elapsedLapTime: number, outState: VehicleState): boolean {
 		return sampleGhostAtTime(this.bestSamples, elapsedLapTime, outState);
 	}

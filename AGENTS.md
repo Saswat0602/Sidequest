@@ -1,8 +1,17 @@
 # AGENTS.md — Side Quest (Multi-Game Platform & Kerb Racing)
 
+> **Modular Rules, Skills, Templates, Memory & Hooks (Antigravity / Codex / Claude Code):**
+> All project rules (`00`–`12`), slash workflows & skills, templates, memory logs, and automated `PreToolUse`/`PostToolUse` hooks live in [`.agent/`](./.agent/README.md) (see also [CLAUDE.md](./CLAUDE.md)). Before any task:
+>
+> 1. Read [`.agent/rules/00-core-behavior.md`](./.agent/rules/00-core-behavior.md) (always) and [`.agent/README.md`](./.agent/README.md) to pick matching rules.
+> 2. Read [`.agent/rules/01-tech-stack-and-architecture.md`](./.agent/rules/01-tech-stack-and-architecture.md) and [`.agent/rules/02-game-loop-and-lifecycle.md`](./.agent/rules/02-game-loop-and-lifecycle.md) for any game/loop/state work.
+> 3. Follow matching skills/workflows in `.agent/skills/` (`new-game`, `fix-bug`, `release`, `add-sidequest-game`, `integrate-game-audio`, `performance-audit`, `fix-jitter-lag`) and reuse `.agent/templates/`.
+> 4. Check and update `.agent/memory/decisions.md` and `.agent/memory/known-issues.md` when resolving pitfalls or making architectural changes.
+> 5. Never mark work done until all gates in [`.agent/rules/12-testing-and-release.md`](./.agent/rules/12-testing-and-release.md) pass.
+
 ## Project Overview
 
-**Side Quest** is a multi-game browser gaming platform built with **SvelteKit 3**, **Svelte 5 (runes mode)**, **TypeScript (strict)**, **Tailwind CSS v4**, and **Three.js**. The root route (`/`) presents the **Game Hub** launcher where players choose a game, and each game lives in its own isolated route (`/games/<slug>`) and domain module (`src/lib/games/<slug>/`). **Kerb Racing** is the flagship 3D sim-cade circuit racer.
+**Side Quest** is a multi-game browser gaming platform built with **SvelteKit 3**, **Svelte 5 (runes mode)**, **TypeScript (strict)**, **Tailwind CSS v4**, **Canvas 2D / PixiJS + Rapier2D / Three.js**, and **MongoDB**. The root route (`/`) presents the **Game Hub** launcher where players choose a game, and each game lives in its own isolated domain module (`src/lib/games/<slug>/`) mounted through `<GameShell>` (`/games/<slug>` custom or dynamic `/games/[slug]`).
 
 ## Commands
 
@@ -29,25 +38,23 @@ src/
 │   ├── +page.svelte                   # Clean initial landing screen & Game Hub launcher
 │   └── games/
 │       └── kerb-racing/+page.svelte   # Isolated route per game (/games/<slug>)
-└── lib/
-    ├── platform/                      # Shared multi-game engine & portal infrastructure
-    │   ├── game-catalog.ts            # GameManifest & per-game color palette registry
-    │   ├── theme.svelte.ts            # Shared Day / Night theme state & persistence
-    │   ├── loop.ts                    # Shared deterministic FixedStepAccumulator
-    │   ├── input/                     # Shared Keyboard + Gamepad polling -> InputFrame
-    │   ├── storage/                   # Safe StorageLike + JSON storage utilities
-    │   └── ui/                        # GameHub & GameCard launcher components
-    └── games/
-        └── kerb-racing/               # Self-contained Kerb Racing game module
-            ├── track/                 # Closed 3D splines, elevation, kerb/surface queries, 4 circuits
-            ├── physics/               # Sim-cade vehicle dynamics, weight transfer, tyre grip, collisions
-            ├── ai/                    # Curvature speed profiler, racing-line steering/braking, overtaking
-            ├── game/                  # Lap/sector timing, standings, ghost buffer, session, hud-state
-            ├── input/                 # (Optional game-specific input adapters)
-            ├── renderer/              # Three.js WebGL host, procedural track/car meshes, cameras, FX
-            ├── audio/                 # Web Audio API procedural engine RPM, kerb rumble, tyre screech
-            ├── progression/           # Career unlocks, Bronze/Silver/Gold medals, localStorage persistence
-            └── ui/                    # Svelte 5 HUD, minimap, menus, level select, pause/podium, touch
+├── lib/
+│   ├── platform/                      # Shared multi-game engine & portal infrastructure
+│   │   ├── audio/                     # Typed static AudioEngine (static/audio/audio_manifest.json)
+│   │   ├── engine/                    # PlayableGame contract & ClientGameRuntimeEntry
+│   │   ├── game-catalog.ts            # GameManifest & per-game color palette registry
+│   │   ├── theme.svelte.ts            # Shared Day / Night theme state & persistence
+│   │   ├── loop.ts                    # Shared deterministic FixedStepAccumulator
+│   │   ├── input/                     # Shared Keyboard + Gamepad polling -> InputFrame
+│   │   ├── progression/               # createAccountStateController + durable score-outbox
+│   │   ├── registry/                  # Lazy client-registry () => import(...) map
+│   │   ├── storage/                   # sessionStorage isolation + replay-db (IndexedDB ghosts)
+│   │   └── ui/                        # GameHub, GameAccessGate, GameShell, PerfMonitor
+│   ├── server/                        # Auth, MongoDB repos, anti-cheat runTokens, game plugins
+│   └── games/
+│       ├── kerb-racing/               # Flagship 3D circuit racer
+│       ├── ping-pong/                 # Canvas 2D arcade table tennis
+│       └── neon-dash/                 # Canvas 2D rhythm platformer
 ```
 
 ### Hard Architectural Rules

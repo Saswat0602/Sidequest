@@ -1,5 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
+import { getServerConfig } from '#lib/server/config/env.js';
 import { getServerRepositories } from '#lib/server/db/container.js';
 import { getGameServerPlugin } from '#lib/server/games/registry.js';
 import { submitUnifiedGameScore } from '#lib/server/services/game-sync-service.js';
@@ -49,7 +50,8 @@ export const POST: RequestHandler = async ({ request, locals, params }) => {
 		repos.globalLeaderboard,
 		locals.user,
 		params.slug,
-		body
+		body,
+		{ secret: getServerConfig().sessionSecret, requireRunToken: true }
 	);
 	if (!res.ok) {
 		return json({ error: res.error }, { status: res.status });

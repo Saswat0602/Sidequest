@@ -10,7 +10,7 @@ _(Design references: `dummy.html` and `dummy2.html` serve as architectural & fea
 
 - **Pure Simulation Core (`track`, `physics`, `ai`, `game`)**: Zero Three.js rendering, DOM, or Svelte dependencies inside simulation modules so all physics, spline projections, lap timing, and AI racing-line logic can run deterministically in Vitest at `FIXED_DT = 1 / 60` seconds.
 - **Zero-Jitter Render Interpolation & Lean GPU**: Store `prevState` -> `currState` transform pairs and interpolate by `alpha` on every `requestAnimationFrame` for silky 60/120/144+ Hz motion; batch scenery, kerbs, particles, and skid marks via `InstancedMesh` ring buffers with zero per-frame allocations.
-- **Procedural 3D Visuals & Audio**: Zero external `.glb`/audio asset dependencies; procedural Three.js track ribbons, embankment skirts, segmented kerbs, car geometry, instanced particles, and Web Audio API synthesis ensure fast load times and clean resource disposal.
+- **Procedural 3D Visuals & Hybrid Audio (`static/audio/` + Procedural Synthesis)**: Kerb Racing generates procedural Three.js track ribbons, embankment skirts, car meshes, instanced particles, and continuous engine RPM/tyre/kerb Web Audio synthesis while triggering `shared` UI/medal stingers through `platformAudio`. All 2D/3D arcade games share lazy-loaded packs (`shared` + 13 game packs, 168 cues) served from `static/audio/audio_manifest.json`.
 - **Reactive State Bridge**: Physics and AI run on plain TypeScript structs at 60 Hz; `src/lib/games/kerb-racing/game/hud-state.svelte.ts` receives throttled (~20 Hz) snapshots so Svelte 5 UI updates remain lightweight.
 - **Clean Neutral Visual System, Day/Night Mode & Per-Game Color Variation**: Platform shell supports crisp **Day** (`#F5F5F2` / `#FFFFFF`) and **Night** (`#121211` / `#1A1A18`) modes persisted in `localStorage` without neon glows or blue-slate tints; each game declares its own distinct, non-neon accent palette (`GameManifest.theme`) so titles have visual variety, and Kerb Racing additionally supports selectable **Auto / Day / Night** 3D track lighting.
 - **Multi-Level Career Progression & Garages**:
@@ -93,8 +93,35 @@ Detailed acceptance criteria, verification commands, dependencies, and file list
 2. Zero `any`, `@ts-ignore`, or `eslint-disable` usages.
 3. `npm run check`, `npm run lint`, `npm run test:unit`, and `npm run build` pass cleanly after final edits (plus `npm run test:e2e` at phase checkpoints).
 
+### Phase 7: Scalable 20+ Game Architecture, State Hardening, Anti-Cheat & Unified Audio _(Complete)_
+
+- **Owner-Scoped Account State & Guest Erasure**: `createAccountStateController` (`sessionStorage` under `sq_game_v1_<slug>/${owner ?? 'guest'}` + `/dirty` + optimistic concurrency `revision` in MongoDB), IndexedDB ghost persistence (`replay-db.ts`) for signed-in accounts only, and durable `score-outbox.ts` retries.
+- **Signed Run-Session Anti-Cheat**: `src/lib/server/games/anti-cheat.ts` + `POST /api/games/[slug]/session` issuing single-use HMAC-SHA256 `runToken` claims checked against minimum physical run durations on score submission.
+- **20–30 Game Shell & Dynamic Mounting**: `PlayableGame` contract (`src/lib/platform/engine/types.ts`), lazy `client-registry.ts`, shared `GameShell.svelte` + `?perf=1` `PerfMonitor.svelte`, catch-all `/games/[slug]/+page.svelte`, and Vite Rolldown `codeSplitting` keeping Three.js chunks under `400 kB`.
+- **Unified Multi-Game Audio (`static/audio/` + `src/lib/platform/audio/`)**: Typed `SideQuestAudioEngine` (`platformAudio`) with runtime `audio_manifest.json` resolution, BGM crossfading, named continuous loops (`playLoop`/`stopLoop`), pause ducking (`setSlowMo`), and automatic buffer eviction on `GameShell` unmount (`releaseGame`), integrated across Ping Pong, Neon Dash, and Kerb Racing stingers.
+
+## Multi-Game Audio & BGM Asset Map (`static/audio/audio_manifest.json`)
+
+| Audio Pack Folder | Files | BGM & `[LOOP]` Tracks (Must Stop/Evict on Exit)            | Mapped Catalog Slugs                                                               |
+| :---------------- | :---- | :--------------------------------------------------------- | :--------------------------------------------------------------------------------- |
+| `shared/`         | 12    | `—` _(warm in cache across hub & games)_                   | Platform UI, Countdown & Stars                                                     |
+| `pingpong/`       | 9     | `bgm_lofi`                                                 | `ping-pong`                                                                        |
+| `neon-dash/`      | 8     | `bgm_dash`                                                 | `neon-dash`                                                                        |
+| `angrybird/`      | 19    | `bgm_meadow`                                               | `angrybird`, `slingshot-siege`                                                     |
+| `devil/`          | 14    | `bgm_troll`, `trap_saw_loop`                               | `devil`, `devil-door`                                                              |
+| `pacman/`         | 12    | `siren_tier1`, `siren_tier2`, `siren_fright`, `siren_eyes` | `pacman`                                                                           |
+| `tresure/`        | 14    | `bgm_island`, `bgm_ruins`                                  | `tresure`, `treasure-hunt`                                                         |
+| `ragdoll-archer/` | 11    | `bgm_duel`                                                 | `ragdoll-archer`                                                                   |
+| `skyhook/`        | 9     | `bgm_skyhook`, `wind_loop`                                 | `skyhook`                                                                          |
+| `neon-blade/`     | 11    | `bgm_cyber`                                                | `neon-blade`                                                                       |
+| `space-dash/`     | 9     | `bgm_space`, `thruster_loop`                               | `space-dash`                                                                       |
+| `shooter/`        | 13    | `bgm_combat`                                               | `shooter`                                                                          |
+| `arcade1-10/`     | 13    | `bgm_retro_upbeat`, `bgm_retro_action`, `ufo_warble`       | `tetris`, `snake`, `suika`, `galaga`, `asteroids`, `space-invaders`, `minesweeper` |
+| `arcade11-20/`    | 14    | `bgm_puzzle_chill`, `bgm_versus_pulse`                     | `2048`, `sokoban`, `mini-golf`, `air-hockey`, `tron`, `connect-4`                  |
+
+> **Workspace Automation (`.agent/`)**: Guardrails (`rules/sidequest-game-standards.md`), workflows (`skills/add-sidequest-game/`, `skills/integrate-game-audio/`), and `PreToolUse`/`PostToolUse` hooks (`hooks.json`) keep type safety, simulation purity, guest sessionStorage isolation, and audio manifest integrity enforced automatically.
+
 ## Platform Expansion Roadmap
 
-1. Consolidate Kerb Racing persistence and verify cloud restore, score integrity, and concurrent saves.
-2. Add durable offline progress, submission retries, and server-verifiable runs. Validate these against a disposable MongoDB database and agree on a deployment adapter.
-3. Integrate one original 2D game to validate the catalog, per-game save schema, renderer lifecycle, and bundle budgets before expanding shared engine code.
+1. **Completed Foundation**: Kerb Racing, Ping Pong, and Neon Dash run on `GameShell`, unified `createAccountStateController`, `anti-cheat.ts` run tokens, and `static/audio/`.
+2. **Next Titles from `dev/`**: Use the `.agent/skills/add-sidequest-game/SKILL.md` checklist when implementing remaining 2D/3D prototypes (`angrybird`, `devil`, `pacman`, `ragdoll-archer`, `skyhook`, `neon-blade`, `space-dash`, `shooter`, `tresure`, `arcade1-10`, `arcade11-20`).

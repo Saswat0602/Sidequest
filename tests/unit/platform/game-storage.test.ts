@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createGameProgressClient } from '#lib/platform/progression/game-storage.js';
+import {
+	createAccountStateController,
+	createGameProgressClient
+} from '#lib/platform/progression/game-storage.js';
 import type { GameSaveDescriptor } from '#lib/platform/progression/types.js';
 import {
 	clearPrefixedStorage,
@@ -133,5 +136,38 @@ describe('Unified Game Progress Client (Guest Session Isolation & SDK)', () => {
 		const client = createGameProgressClient(demoDescriptor);
 		const syncRes = await client.syncWithCloud({ level: 2, score: 100 }, false, true, sessionStore);
 		expect(syncRes).toBeNull();
+	});
+
+	it('isolates owner-scoped state keys and ignores stale cloud merges when edited concurrently', async () => {
+		const sessionStore = createInspectableMemoryStorage();
+		const guestCtrl = createAccountStateController(demoDescriptor, null, () => true, {
+			storage: sessionStore
+		});
+		guestCtrl.save({ level: 9, score: 900 });
+		expect(sessionStore.getItem('sq_game_v1_demo-puzzle/guest')).not.toBeNull();
+
+		const activeUser = 'user-42';
+		const userCtrl = createAccountStateController(
+			demoDescriptor,
+			'user-42',
+			() => activeUser === 'user-42',
+			{ storage: sessionStore }
+		);
+
+		userCtrl.save({ level: 2, score: 150 });
+		expect(sessionStore.getItem('sq_game_v1_demo-puzzle/user-42/dirty')).toBe('true');
+
+		const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
+			userCtrl.save({ level: 3, score: 400 });
+			return Promise.resolve(Response.json({ envelope: { state: { level: 2, score: 150 } } }));
+		});
+		try {
+			const synced = await userCtrl.sync();
+			expect(synced).toBeNull();
+			expect(userCtrl.load()).toEqual({ level: 3, score: 400 });
+			expect(sessionStore.getItem('sq_game_v1_demo-puzzle/user-42/dirty')).toBe('true');
+		} finally {
+			fetchSpy.mockRestore();
+		}
 	});
 });

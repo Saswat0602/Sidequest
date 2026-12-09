@@ -1,0 +1,184 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SideQuestAudioEngine } from '#lib/platform/audio/audio-engine.js';
+
+interface CreatedSourceSpy {
+	loop: boolean;
+	playbackRate: { value: number };
+	start: ReturnType<typeof vi.fn>;
+	stop: ReturnType<typeof vi.fn>;
+	disconnect: ReturnType<typeof vi.fn>;
+}
+
+function createFakeAudioEnv() {
+	const sources: CreatedSourceSpy[] = [];
+	const filterFreq = {
+		value: 20_000,
+		setTargetAtTime: vi.fn((target: number) => {
+			filterFreq.value = target;
+		})
+	};
+
+	const fakeCtx = {
+		state: 'running' as AudioContextState,
+		currentTime: 10,
+		destination: {},
+		resume: vi.fn(() => Promise.resolve()),
+		decodeAudioData: vi.fn(() => Promise.resolve({ duration: 0.5 } as AudioBuffer)),
+		createGain: vi.fn(() => ({
+			gain: {
+				value: 1,
+				cancelScheduledValues: vi.fn(),
+				setValueAtTime: vi.fn(),
+				linearRampToValueAtTime: vi.fn(),
+				exponentialRampToValueAtTime: vi.fn(),
+				setTargetAtTime: vi.fn()
+			},
+			connect: vi.fn(),
+			disconnect: vi.fn()
+		})),
+		createBiquadFilter: vi.fn(() => ({
+			type: 'lowpass',
+			frequency: filterFreq,
+			connect: vi.fn()
+		})),
+		createStereoPanner: vi.fn(() => ({
+			pan: { value: 0 },
+			connect: vi.fn(),
+			disconnect: vi.fn()
+		})),
+		createOscillator: vi.fn(() => ({
+			type: 'triangle',
+			frequency: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+			connect: vi.fn(),
+			start: vi.fn(),
+			stop: vi.fn(),
+			disconnect: vi.fn(),
+			onended: null as (() => void) | null
+		})),
+		createBufferSource: vi.fn(() => {
+			const src: CreatedSourceSpy = {
+				loop: false,
+				playbackRate: { value: 1 },
+				start: vi.fn(),
+				stop: vi.fn(),
+				disconnect: vi.fn()
+			};
+			const full = {
+				...src,
+				buffer: null,
+				connect: vi.fn(),
+				onended: null as (() => void) | null
+			};
+			sources.push(full);
+			return full;
+		})
+	};
+
+	const mockManifest = {
+		shared: {
+			ui_click: {
+				src: '/audio/shared/ui_click.wav',
+				loop: false,
+				volume: 0.75,
+				jitter: 0,
+				description: 'click'
+			}
+		},
+		'neon-dash': {
+			bgm_dash: {
+				src: '/audio/neon-dash/bgm_dash.wav',
+				loop: true,
+				volume: 0.6,
+				jitter: 0,
+				description: 'bgm'
+			},
+			jump: {
+				src: '/audio/neon-dash/jump.wav',
+				loop: false,
+				volume: 0.8,
+				jitter: 0,
+				description: 'jump'
+			}
+		},
+		skyhook: {
+			wind_loop: {
+				src: '/audio/skyhook/wind_loop.wav',
+				loop: true,
+				volume: 0.5,
+				jitter: 0,
+				description: 'wind'
+			}
+		}
+	};
+
+	const fetchedUrls: string[] = [];
+	const fetchSpy = vi.fn((url: string | URL | Request) => {
+		const u = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+		fetchedUrls.push(u);
+		if (u.endsWith('audio_manifest.json')) {
+			return Promise.resolve(Response.json(mockManifest));
+		}
+		return Promise.resolve(new Response(new Uint8Array([1, 2, 3, 4]).buffer));
+	});
+
+	class MockAudioContext {
+		constructor() {
+			return fakeCtx;
+		}
+	}
+
+	vi.stubGlobal('window', {
+		AudioContext: MockAudioContext
+	});
+	vi.stubGlobal('fetch', fetchSpy);
+
+	return { fakeCtx, sources, filterFreq, fetchedUrls };
+}
+
+describe('Side Quest Platform AudioEngine', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('preloads only shared + target game pack, plays cached SFX synchronously with pitch math, and evicts cleanly on releaseGame', async () => {
+		const { sources, filterFreq, fetchedUrls } = createFakeAudioEnv();
+		const engine = new SideQuestAudioEngine();
+		engine.unlock();
+
+		// Preloading neon-dash must NOT download skyhook assets
+		await engine.preloadForGame('neon-dash');
+		expect(fetchedUrls).toContain('/audio/shared/ui_click.wav');
+		expect(fetchedUrls).toContain('/audio/neon-dash/jump.wav');
+		expect(fetchedUrls).not.toContain('/audio/skyhook/wind_loop.wav');
+		expect(engine.getCachedBufferCount()).toBe(3);
+
+		// Cached SFX plays synchronously and scales playbackRate with combo
+		const played = engine.play('neon-dash', 'jump', { combo: 5 });
+		expect(played).toBe(true);
+		expect(sources[0]?.playbackRate.value).toBeCloseTo(1.3, 3);
+		expect(sources[0]?.start).toHaveBeenCalledWith(0);
+
+		// Mute blocks playback until unmuted
+		engine.setMuted(true);
+		expect(engine.play('shared', 'ui_click')).toBe(false);
+		expect(engine.playSynthTone({ fromFreq: 220, toFreq: 440, durationSec: 0.1 })).toBe(false);
+		engine.setMuted(false);
+		expect(engine.playSynthTone({ fromFreq: 220, toFreq: 440, durationSec: 0.1 })).toBe(true);
+
+		// Lowpass ducking works cleanly
+		await engine.playBgm('neon-dash', 'bgm_dash', 0.2);
+		engine.setSlowMo(true);
+		expect(filterFreq.value).toBe(650);
+		engine.setSlowMo(false);
+		expect(filterFreq.value).toBe(20_000);
+
+		// Exiting game stops game BGM & loops and evicts neon-dash buffers while keeping shared warm
+		await engine.playLoop('skyhook', 'wind_loop');
+		expect(engine.getCachedBufferCount()).toBe(4);
+		engine.releaseGame('neon-dash');
+		expect(engine.getCachedBufferCount()).toBe(2); // shared/ui_click + skyhook/wind_loop remain
+		engine.stopLoopsForPack('skyhook');
+		engine.releasePack('skyhook');
+		expect(engine.getCachedBufferCount()).toBe(1); // shared/ui_click stays warm
+	});
+});

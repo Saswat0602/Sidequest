@@ -25,6 +25,8 @@ export interface SessionResultSummary {
 	standings: readonly StandingSummaryRow[];
 }
 
+import type { GhostSample } from '#lib/games/kerb-racing/game/ghost.js';
+
 export interface GameCanvasControls {
 	togglePause: () => void;
 	restart: () => void;
@@ -32,6 +34,8 @@ export interface GameCanvasControls {
 	finishEarly: () => void;
 	cycleCamera: () => void;
 	setTouchInput: (touch: TouchInputOverride | null) => void;
+	loadGhostSamples?: (samples: readonly GhostSample[]) => void;
+	getRenderMetrics?: () => { drawCalls: number; geometries: number; textures: number } | null;
 }
 
 export function formatLapTime(seconds: number | null): string {

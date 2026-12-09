@@ -1,5 +1,9 @@
 import { isStageId } from '#lib/games/neon-dash/game/stages.js';
-import { dashSaveDescriptor, type DashSave } from '#lib/games/neon-dash/progression/save.js';
+import {
+	dashSaveDescriptor,
+	extractDashMetrics,
+	type DashSave
+} from '#lib/games/neon-dash/progression/save.js';
 import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
 import type { GameServerPlugin } from './types.js';
 
@@ -19,6 +23,7 @@ export const neonDashPlugin: GameServerPlugin = {
 			)
 		),
 	affectsGlobalRanking: false,
+	extractMetrics: (state) => extractDashMetrics(dashSaveDescriptor.parse(state)),
 	validateScore: (raw) => {
 		if (!isPlainRecord(raw) || !isPlainRecord(raw.meta)) return null;
 		const { stageId } = raw.meta;
@@ -41,5 +46,6 @@ export const neonDashPlugin: GameServerPlugin = {
 			meta: { stageId }
 		};
 	},
+	getMinRunDurationMs: (validated) => Math.floor((validated.value / 100) * 4_000),
 	computeRankingContribution: () => ({ arcadePoints: 0 })
 };

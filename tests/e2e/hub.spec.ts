@@ -19,7 +19,7 @@ test.describe('Multi-game Hub launcher', () => {
 		await page.goto('/');
 		await expect(page).toHaveTitle(/Side Quest/);
 		await expect(page.getByTestId('game-hub')).toBeVisible();
-		await expect(page.getByRole('heading', { name: /Precision browser games/i })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Games' })).toBeVisible();
 		await expect(page.getByTestId('game-card-kerb-racing')).toBeVisible();
 
 		// Verify Day -> Night theme switch and reload persistence
@@ -87,6 +87,307 @@ test.describe('Multi-game Hub launcher', () => {
 		await expect(page).toHaveURL(/\/$/);
 		await expect(page.getByTestId('game-hub')).toBeVisible();
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+
+		expect(consoleErrors).toEqual([]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test('mounts unknown dynamic route fallback, perf monitor, and passes 5x enter/exit leak stress cycle cleanly', async ({
+		page
+	}) => {
+		const consoleErrors: string[] = [];
+		const pageErrors: string[] = [];
+		page.on('console', (msg) => {
+			if (msg.type() === 'error') consoleErrors.push(msg.text());
+		});
+		page.on('pageerror', (error) => {
+			pageErrors.push(error.message);
+		});
+
+		await page.goto('/games/nonexistent-arcade-slug');
+		await expect(page.getByTestId('unknown-game-route')).toBeVisible();
+
+		await page.goto('/games/kerb-racing?perf=1');
+		await page.getByTestId('guest-continue-btn').click();
+		await expect(page.getByTestId('perf-monitor')).toBeVisible();
+		await expect(page.getByTestId('main-menu')).toBeVisible();
+
+		for (let i = 0; i < 4; i += 1) {
+			await page.getByTestId('back-to-hub-link').click();
+			await expect(page.getByTestId('game-hub')).toBeVisible();
+			await page.getByTestId('play-game-kerb-racing').click();
+			await expect(page.getByLabel('Kerb Racing 3D Viewport')).toBeVisible();
+			await expect(page.getByTestId('main-menu')).toBeVisible();
+		}
+
+		expect(consoleErrors).toEqual([]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test('filters lobby categories, verifies OpenGraph tags, and stress-tests GameShell controls', async ({
+		page
+	}) => {
+		const consoleErrors: string[] = [];
+		const pageErrors: string[] = [];
+		page.on('console', (msg) => {
+			if (msg.type() === 'error') consoleErrors.push(msg.text());
+		});
+		page.on('pageerror', (error) => {
+			pageErrors.push(error.message);
+		});
+
+		await page.goto('/');
+		await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+			'content',
+			'/og/hub.png'
+		);
+		await page.getByTestId('filter-cat-racing').click();
+		await expect(page.getByTestId('game-card-kerb-racing')).toBeVisible();
+		await expect(page.getByTestId('game-card-ping-pong')).toHaveCount(0);
+		await page.getByTestId('filter-cat-all').click();
+		await expect(page.getByTestId('game-card-ping-pong')).toBeVisible();
+
+		// Enter Ping Pong and verify OG meta, GameShell top bar, rapid [R] x10 spam, resize & mute
+		await page.getByTestId('play-game-ping-pong').click();
+		await page.getByTestId('guest-continue-btn').click();
+		await expect(page).toHaveURL(/\/games\/ping-pong$/);
+		await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+			'content',
+			'/og/ping-pong.png'
+		);
+		await expect(page.getByTestId('game-shell-bar')).toBeVisible();
+
+		await page.getByTestId('shell-controls-btn').click();
+		await expect(page.getByTestId('shell-controls-overlay')).toBeVisible();
+		await page.getByTestId('shell-shake-toggle').click();
+		await expect(page.getByTestId('shell-shake-toggle')).toContainText('Off');
+		await page.getByTestId('shell-shake-toggle').click();
+		await page.getByTestId('shell-controls-btn').click();
+
+		await page.getByRole('button', { name: 'Start match' }).click();
+		for (let i = 0; i < 10; i += 1) {
+			await page.keyboard.press('KeyR');
+		}
+		await expect(page.getByLabel('Ping Pong court')).toBeVisible();
+
+		// Toggle mute mid-BGM via GameShell and resize mid-run desktop -> mobile -> desktop
+		const muteBtn = page.getByTestId('shell-mute-btn');
+		await muteBtn.click();
+		await expect(muteBtn).toHaveAttribute('aria-pressed', 'true');
+		await page.setViewportSize({ width: 390, height: 844 });
+		const mobileOverflow = await page.evaluate(() => ({
+			scrollWidth: document.documentElement.scrollWidth,
+			innerWidth: window.innerWidth
+		}));
+		expect(mobileOverflow.scrollWidth).toBeLessThanOrEqual(mobileOverflow.innerWidth);
+		await page.setViewportSize({ width: 1280, height: 720 });
+
+		// Return to Ping Pong setup and verify persistent mute carries across into Kerb Racing
+		await page.keyboard.press('Escape');
+		await page.getByRole('button', { name: 'Match setup' }).click();
+		await expect(page.getByRole('button', { name: 'Start match' })).toBeVisible();
+
+		await page.goto('/games/kerb-racing');
+		await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+			'content',
+			'/og/kerb-racing.png'
+		);
+		await expect(page.getByTestId('shell-mute-btn')).toHaveAttribute('aria-pressed', 'true');
+		await page.getByTestId('shell-mute-btn').click();
+		await expect(page.getByTestId('shell-mute-btn')).toHaveAttribute('aria-pressed', 'false');
+
+		await page.getByTestId('drive-now-btn').click();
+		await expect(page.getByLabel('Club Circuit minimap')).toBeVisible();
+		await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+		await expect(page.getByTestId('pause-modal')).toBeVisible();
+
+		expect(consoleErrors).toEqual([]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test('requires confirmation modal before signing out when signed in', async ({ page }) => {
+		let signedIn = true;
+		let logoutCalls = 0;
+
+		await page.route('**/api/auth/me', (route) =>
+			route.fulfill({
+				json: {
+					online: true,
+					googleEnabled: false,
+					user: signedIn ? { id: 'u-test-1', handle: 'apex_driver' } : null
+				}
+			})
+		);
+		await page.route('**/api/account/overview', (route) =>
+			route.fulfill({ json: { globalPoints: 0, summaries: {} } })
+		);
+		await page.route('**/api/auth/logout', (route) => {
+			logoutCalls += 1;
+			signedIn = false;
+			return route.fulfill({ json: { ok: true } });
+		});
+
+		await page.goto('/');
+		const authBtn = page.getByTestId('auth-button');
+		await expect(authBtn).toContainText('apex_driver');
+
+		// Clicking sign out opens confirmation modal instead of immediately logging out
+		await authBtn.click();
+		await expect(page.getByTestId('signout-modal')).toBeVisible();
+		await expect(page.getByTestId('signout-modal')).toContainText('apex_driver');
+		expect(logoutCalls).toBe(0);
+
+		// Cancel keeps session active
+		await page.getByTestId('signout-cancel-btn').click();
+		await expect(page.getByTestId('signout-modal')).toBeHidden();
+		await expect(authBtn).toContainText('apex_driver');
+		expect(logoutCalls).toBe(0);
+
+		// Escape keeps session active
+		await authBtn.click();
+		await expect(page.getByTestId('signout-modal')).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(page.getByTestId('signout-modal')).toBeHidden();
+		expect(logoutCalls).toBe(0);
+
+		// Confirm logs out cleanly
+		await authBtn.click();
+		await page.getByTestId('signout-confirm-btn').click();
+		await expect(page.getByTestId('signout-modal')).toBeHidden();
+		await expect(authBtn).toHaveText('Sign In');
+		expect(logoutCalls).toBe(1);
+	});
+
+	test('serves Privacy, Terms, Support form, Forgot Password flow, and Profile preferences', async ({
+		page
+	}) => {
+		const consoleErrors: string[] = [];
+		const pageErrors: string[] = [];
+		page.on('console', (msg) => {
+			if (msg.type() === 'error') consoleErrors.push(msg.text());
+		});
+		page.on('pageerror', (error) => {
+			pageErrors.push(error.message);
+		});
+
+		await page.goto('/privacy');
+		await expect(page.getByRole('heading', { name: 'Privacy Policy' })).toBeVisible();
+		await page.goto('/terms');
+		await expect(page.getByRole('heading', { name: 'Terms & Conditions' })).toBeVisible();
+
+		await page.route('**/api/support', (route) =>
+			route.fulfill({
+				status: 201,
+				json: { ok: true, ticketId: 'ticket1234', mailSent: false, persisted: false }
+			})
+		);
+		await page.goto('/support');
+		await expect(page.getByRole('heading', { name: 'Help & Support' })).toBeVisible();
+		await page.getByLabel('Reply Email').fill('player@example.com');
+		await page.getByLabel('Subject').fill('Controller Question');
+		await page.getByLabel('Details').fill('Testing keyboard controls and support submission flow.');
+		await page.getByTestId('support-submit-btn').click();
+		await expect(page.getByTestId('support-success')).toContainText('#ticket12');
+
+		// Forgot password mode inside AuthModal
+		await page.route('**/api/auth/forgot-password', (route) =>
+			route.fulfill({
+				json: {
+					ok: true,
+					message:
+						'If an account with a verified or linked email exists, a reset link has been sent.'
+				}
+			})
+		);
+		await page.goto('/');
+		await page.getByTestId('auth-button').click();
+		await page.getByTestId('forgot-password-link').click();
+		await page.getByLabel('Handle or Email').fill('apex_driver');
+		await page.getByTestId('forgot-submit-btn').click();
+		await expect(page.getByTestId('auth-modal')).toContainText('reset link has been sent');
+
+		// Signed-in Profile & Preferences sync
+		await page.route('**/api/auth/me', (route) =>
+			route.fulfill({
+				json: {
+					online: true,
+					googleEnabled: false,
+					user: {
+						id: 'u-prof-1',
+						handle: 'apex_driver',
+						authProvider: 'local',
+						hasEmail: true,
+						emailVerified: true,
+						avatarEmblem: 'apex',
+						accentPreset: 'crimson'
+					}
+				}
+			})
+		);
+		await page.route('**/api/account/overview', (route) =>
+			route.fulfill({ json: { globalPoints: 450, summaries: {} } })
+		);
+		await page.route('**/api/account/profile', async (route) => {
+			if (route.request().method() === 'GET') {
+				return route.fulfill({
+					json: {
+						profile: {
+							id: 'u-prof-1',
+							handle: 'apex_driver',
+							authProvider: 'local',
+							hasEmail: true,
+							emailVerified: true,
+							maskedEmail: 'ap***@example.com',
+							bio: 'Sim racer',
+							avatarEmblem: 'apex',
+							accentPreset: 'crimson',
+							preferences: {
+								theme: 'day',
+								screenShake: true,
+								audioMuted: false,
+								bgmVolume: 1,
+								sfxVolume: 1,
+								touchControls: 'auto',
+								controlHints: true
+							},
+							createdAt: '2026-12-09T00:00:00.000Z'
+						}
+					}
+				});
+			}
+			const reqBody = route.request().postDataJSON() as Record<string, unknown>;
+			return route.fulfill({
+				json: {
+					profile: {
+						id: 'u-prof-1',
+						handle: reqBody.handle ?? 'apex_driver',
+						authProvider: 'local',
+						hasEmail: true,
+						emailVerified: true,
+						maskedEmail: 'ap***@example.com',
+						bio: reqBody.bio ?? '',
+						avatarEmblem: reqBody.avatarEmblem ?? 'apex',
+						accentPreset: reqBody.accentPreset ?? 'crimson',
+						preferences: reqBody.preferences,
+						createdAt: '2026-12-09T00:00:00.000Z'
+					},
+					verificationSent: false,
+					handleChanged: false
+				}
+			});
+		});
+
+		await page.goto('/profile');
+		await expect(page.getByRole('heading', { name: 'apex_driver' })).toBeVisible();
+		await page.getByLabel('Short Bio').fill('Clean lap hunter');
+		await page.getByRole('button', { name: 'night', exact: true }).click();
+		await page.getByTestId('save-profile-btn').click();
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+
+		// Switch back cleanly to day theme
+		await page.getByRole('button', { name: 'day', exact: true }).click();
+		await page.getByTestId('save-profile-btn').click();
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'day');
 
 		expect(consoleErrors).toEqual([]);
 		expect(pageErrors).toEqual([]);

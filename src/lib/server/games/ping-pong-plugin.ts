@@ -1,4 +1,5 @@
 import {
+	extractPongMetrics,
 	mergeSave,
 	parseSave,
 	summarize,
@@ -16,5 +17,6 @@ export const pingPongPlugin: GameServerPlugin = {
 	mergeStates: (incoming, existing) =>
 		envelope(mergeSave(parseSave(incoming), parseSave(existing))),
 	validateScore: () => null,
+	extractMetrics: (state) => extractPongMetrics(parseSave(state)),
 	computeRankingContribution: () => ({ arcadePoints: 0 })
 };

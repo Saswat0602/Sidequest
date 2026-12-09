@@ -22,7 +22,7 @@ test('launches from the hub and completes a local match with a rematch', async (
 	await page.getByRole('button', { name: 'Start match' }).click();
 	await page.keyboard.press('Escape');
 	await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
-	await page.getByRole('button', { name: 'Resume' }).click();
+	await page.getByRole('button', { name: 'Resume', exact: true }).click();
 	await page.keyboard.down('KeyW');
 	await page.keyboard.down('ArrowUp');
 	await expect(page.getByRole('button', { name: 'Rematch' })).toBeVisible({ timeout: 20_000 });
@@ -54,7 +54,7 @@ test('plays a solo match and accepts mobile tap controls', async ({ browser }) =
 			'aria-disabled',
 			'true'
 		);
-		await page.getByRole('button', { name: 'Pause' }).tap();
+		await page.getByRole('button', { name: 'Pause', exact: true }).tap();
 		await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
 			390

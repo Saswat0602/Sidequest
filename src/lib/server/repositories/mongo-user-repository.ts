@@ -30,6 +30,9 @@ export function createMongoUserRepository(cols: SideQuestCollections): UserRepos
 			cols.sessions.findOne({ tokenHash, expiresAt: { $gt: now } }),
 		deleteSessionByTokenHash: async (tokenHash) => {
 			await cols.sessions.deleteOne({ tokenHash });
+		},
+		deleteSessionsForUser: async (userId) => {
+			await cols.sessions.deleteMany({ userId });
 		}
 	};
 }

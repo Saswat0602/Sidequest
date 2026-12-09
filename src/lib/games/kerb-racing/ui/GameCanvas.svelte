@@ -4,6 +4,7 @@
 		type SoundEngineHandle
 	} from '#lib/games/kerb-racing/audio/sound-engine.js';
 	import type { AudioTelemetry } from '#lib/games/kerb-racing/audio/types.js';
+	import type { GhostSample } from '#lib/games/kerb-racing/game/ghost.js';
 	import type {
 		AppPhase,
 		GameCanvasControls,
@@ -34,7 +35,8 @@
 		type InputControllerHandle
 	} from '#lib/platform/input/controller.js';
 	import { createEmptyInputFrame, type TouchInputOverride } from '#lib/platform/input/types.js';
-	import { FixedStepAccumulator } from '#lib/platform/loop.js';
+	import { FixedStepAccumulator, MAX_FRAME_DT } from '#lib/platform/loop.js';
+	import { platformPrefs } from '#lib/platform/preferences.svelte.js';
 
 	interface Props {
 		track?: TrackDefinition;
@@ -46,6 +48,7 @@
 		muted?: boolean;
 		hud: HudState;
 		onLapComplete?: (lapTimeSeconds: number) => void;
+		onBestGhostUpdated?: (lapTimeSeconds: number, samples: readonly GhostSample[]) => void;
 		onSessionFinish?: (summary: SessionResultSummary) => void;
 		onPauseToggle?: () => void;
 		onMuteToggle?: () => void;
@@ -132,6 +135,7 @@
 		muted = false,
 		hud,
 		onLapComplete,
+		onBestGhostUpdated,
 		onSessionFinish,
 		onPauseToggle,
 		onMuteToggle,
@@ -158,7 +162,8 @@
 
 	const prevPoses: PoseSlot[] = Array.from({ length: MAX_GRID }, createPoseSlot);
 	const currPoses: PoseSlot[] = Array.from({ length: MAX_GRID }, createPoseSlot);
-	let interpScratch: VehicleState | null = null;
+	let playerInterpScratch: VehicleState | null = null;
+	let aiInterpScratch: VehicleState | null = null;
 
 	const telemetryScratch: TelemetrySnapshot = {
 		mode: 'race',
@@ -323,7 +328,11 @@
 			},
 			setTouchInput: (touch: TouchInputOverride | null) => {
 				inputController.setTouchOverride(touch);
-			}
+			},
+			loadGhostSamples: (samples: readonly GhostSample[]) => {
+				sessionRef?.ghostRecorder.loadBestSamples(samples);
+			},
+			getRenderMetrics: () => viewportRef?.getInfo() ?? null
 		};
 		onControlsReady?.(controls);
 
@@ -338,8 +347,9 @@
 
 		const frame = (nowMs: number): void => {
 			if (!active || !viewportRef) return;
-			const deltaSeconds = Math.min(0.1, Math.max(0, (nowMs - lastTimeMs) / 1000));
+			const deltaSeconds = Math.min(MAX_FRAME_DT, Math.max(0, (nowMs - lastTimeMs) / 1000));
 			lastTimeMs = nowMs;
+			cameraRig.setShakeEnabled(platformPrefs.screenShake);
 
 			const frameInput = inputController.poll(deltaSeconds);
 			if (frameInput.mutePressed) {
@@ -370,9 +380,13 @@
 					stepInput.mutePressed = false;
 
 					let hitBarrierEdge = false;
+					let resetTriggered = false;
 					const stepResult = accumulator.advance(deltaSeconds, (dt) => {
 						for (let i = 0; i < session.vehicles.length && i < MAX_GRID; i += 1) {
 							copyVehicleToPose(session.vehicles[i], prevPoses[i]);
+						}
+						if (stepInput.resetPressed) {
+							resetTriggered = true;
 						}
 
 						const events = session.step(dt, stepInput);
@@ -399,6 +413,16 @@
 							hud.applyStepEvents(events);
 							soundRef?.playCue(events.isNewBestLap ? 'best_lap' : 'lap');
 							onLapComplete?.(events.completedLapTime);
+							if (
+								events.isNewBestLap &&
+								session.mode === 'time-trial' &&
+								session.ghostRecorder.hasBestGhost()
+							) {
+								onBestGhostUpdated?.(
+									events.completedLapTime,
+									session.ghostRecorder.exportBestSamples()
+								);
+							}
 							syncHudNow(0);
 							if (events.sessionCompleted) {
 								onSessionFinish?.(buildSummary(session));
@@ -411,24 +435,32 @@
 						stepInput.resetPressed = false;
 					});
 
-					const interp = interpScratch ?? { ...session.vehicle };
-					interpScratch = interp;
+					if (resetTriggered) {
+						copyVehicleToPose(session.vehicle, prevPoses[0]);
+						copyVehicleToPose(session.vehicle, currPoses[0]);
+						cameraRig.snapToVehicle(viewportRef.camera, session.vehicle);
+					}
+
+					const playerInterp = playerInterpScratch ?? { ...session.vehicle };
+					playerInterpScratch = playerInterp;
 					const renderPlayer = interpolatePoseInto(
 						prevPoses[0],
 						currPoses[0],
 						stepResult.alpha,
 						session.vehicle,
-						interp
+						playerInterp
 					);
 					carMesh.updateFromState(renderPlayer);
 
+					const aiInterp = aiInterpScratch ?? { ...session.vehicle };
+					aiInterpScratch = aiInterp;
 					for (let i = 0; i < aiMeshRefs.length && i < session.aiSlots.length; i += 1) {
 						const renderAi = interpolatePoseInto(
 							prevPoses[i + 1],
 							currPoses[i + 1],
 							stepResult.alpha,
 							session.aiSlots[i].vehicle,
-							interp
+							aiInterp
 						);
 						aiMeshRefs[i].updateFromState(renderAi);
 					}
@@ -583,7 +615,7 @@
 	});
 </script>
 
-<div class="relative h-dvh w-dvw overflow-hidden bg-[#141413] select-none">
+<div class="relative h-full w-full overflow-hidden bg-[#141413] select-none">
 	<canvas bind:this={canvasEl} class="block h-full w-full" aria-label="Kerb Racing 3D Viewport"
 	></canvas>
 

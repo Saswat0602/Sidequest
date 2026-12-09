@@ -1,0 +1,27 @@
+# Side Quest Known Issues & Resolved Pitfalls
+
+Log non-obvious bugs and exact root causes/fixes here so future sessions never repeat them.
+
+- **Shared Interpolation Scratch Object Hijacked Chase Camera (Kerb Racing)**:
+  - **Symptom**: In Grand Prix Race mode, `Cam: Chase` tracked the brown AI car while the player's red car sat behind or steered blindly off track into grass (`0 KM/H`).
+  - **Root Cause**: `GameCanvas.svelte` interpolated both `renderPlayer` and every `renderAi` into the exact same scratch object (`interpScratch`), overwriting `renderPlayer` with `aiSlots[aiSlots.length - 1]`.
+  - **Fix**: Keep strictly separate scratch structs (`playerInterpScratch` vs. `aiInterpScratch`) per entity class.
+
+- **Vitest Fails on `$state` / `SvelteMap` Outside `.svelte` Compilation**:
+  - **Symptom**: Importing a `.svelte.ts` platform engine module directly into Vitest fails with `ReferenceError: $state is not defined`.
+  - **Fix**: Keep shared platform runtime engines (`audio-engine.ts`, `loop.ts`, `game-storage.ts`, `replay-db.ts`) as pure framework-agnostic TypeScript (using standard `Map` and explicit callbacks/getters).
+
+- **SvelteKit v3 Import & Throw Rules**:
+  - Import `Handle` from `'@sveltejs/kit/hooks'`, private env from `'$app/env/private'` (`src/env.ts`), and `page` from `'$app/state'` (avoid `'$app/environment'`). Return `new Response(null, { status: 302, headers: { Location } })` in `+server.ts` instead of `throw redirect(...)` so `@typescript-eslint/only-throw-error` passes.
+
+- **Headless Software WebGL (Playwright) Countdown Timing**:
+  - **Symptom**: SwiftShader software WebGL renders ~4× slower than wall-clock time on CPU CI, so `FIXED_DT` clamped steps advance slower than real time.
+  - **Fix**: Use generous E2E timeouts (`18000 ms`) when waiting on WebGL-backed animation timers like `countdown-overlay` in headless Playwright tests.
+
+- **MongoDB Atlas `SSL alert number 80` (`tlsv1 alert internal error`)**:
+  - **Symptom**: Connection drops immediately after TLS `ClientHello` before peer certificates are exchanged.
+  - **Root Cause**: Public IPv4 not allowlisted in Atlas Network Access (or paused cluster / port `27017` ISP interference). `container.ts` has a 15-second cooldown fallback so Side Quest keeps working cleanly offline as guest/local.
+
+- **Playwright Strict-Mode Collision Between `<GameShell>` Bar & In-Game Pause/Resume Buttons**:
+  - **Symptom**: Substring locators like `getByRole('button', { name: 'Pause' })` match both `<GameShell>`'s `"Pause game (Esc)"` button and an in-game HUD `"Pause"` button.
+  - **Fix**: Target shell buttons via `data-testid="shell-*"` or use `{ exact: true }` for in-game `"Pause"` / `"Resume"` dialog buttons.

@@ -1,3 +1,4 @@
+import type { UnifiedGameMetrics } from '#lib/platform/progression/types.js';
 import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
 export type Mode = 'solo' | 'duo';
 export type Difficulty = 'rookie' | 'pro' | 'overlord';
@@ -45,4 +46,17 @@ export function mergeSave(incoming: PongSave, existing: PongSave): PongSave {
 }
 export function summarize(s: PongSave) {
 	return `${s.winIds.length} solo wins · Best rally ${s.bestRally}`;
+}
+export function extractPongMetrics(
+	s: PongSave,
+	lastPlayed: string | null = null
+): UnifiedGameMetrics {
+	const stars = s.winIds.length >= 5 ? 3 : s.winIds.length >= 2 ? 2 : s.winIds.length >= 1 ? 1 : 0;
+	return {
+		bestScore: s.bestRally > 0 ? `${s.bestRally} rally` : null,
+		stars,
+		unlockedLevel: 1,
+		plays: s.winIds.length,
+		lastPlayed
+	};
 }

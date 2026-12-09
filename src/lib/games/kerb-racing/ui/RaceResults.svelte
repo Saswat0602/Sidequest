@@ -5,6 +5,7 @@
 	} from '#lib/games/kerb-racing/game/hud-state.svelte.js';
 	import type { MedalTier } from '#lib/games/kerb-racing/progression/types.js';
 	import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
+	import NextGameActions from '#lib/platform/ui/NextGameActions.svelte';
 
 	interface Props {
 		track: TrackDefinition;
@@ -181,6 +182,8 @@
 			>
 				Back to Menu
 			</button>
+
+			<NextGameActions currentSlug="kerb-racing" />
 		</div>
 	</div>
 </div>
