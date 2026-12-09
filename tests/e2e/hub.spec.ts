@@ -19,7 +19,7 @@ test.describe('Multi-game Hub launcher', () => {
 		await page.goto('/');
 		await expect(page).toHaveTitle(/Side Quest/);
 		await expect(page.getByTestId('game-hub')).toBeVisible();
-		await expect(page.getByRole('heading', { name: /Precision browser games/i })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Games' })).toBeVisible();
 		await expect(page.getByTestId('game-card-kerb-racing')).toBeVisible();
 
 		// Verify Day -> Night theme switch and reload persistence
@@ -197,5 +197,58 @@ test.describe('Multi-game Hub launcher', () => {
 
 		expect(consoleErrors).toEqual([]);
 		expect(pageErrors).toEqual([]);
+	});
+
+	test('requires confirmation modal before signing out when signed in', async ({ page }) => {
+		let signedIn = true;
+		let logoutCalls = 0;
+
+		await page.route('**/api/auth/me', (route) =>
+			route.fulfill({
+				json: {
+					online: true,
+					googleEnabled: false,
+					user: signedIn ? { id: 'u-test-1', handle: 'apex_driver' } : null
+				}
+			})
+		);
+		await page.route('**/api/account/overview', (route) =>
+			route.fulfill({ json: { globalPoints: 0, summaries: {} } })
+		);
+		await page.route('**/api/auth/logout', (route) => {
+			logoutCalls += 1;
+			signedIn = false;
+			return route.fulfill({ json: { ok: true } });
+		});
+
+		await page.goto('/');
+		const authBtn = page.getByTestId('auth-button');
+		await expect(authBtn).toContainText('apex_driver');
+
+		// Clicking sign out opens confirmation modal instead of immediately logging out
+		await authBtn.click();
+		await expect(page.getByTestId('signout-modal')).toBeVisible();
+		await expect(page.getByTestId('signout-modal')).toContainText('apex_driver');
+		expect(logoutCalls).toBe(0);
+
+		// Cancel keeps session active
+		await page.getByTestId('signout-cancel-btn').click();
+		await expect(page.getByTestId('signout-modal')).toBeHidden();
+		await expect(authBtn).toContainText('apex_driver');
+		expect(logoutCalls).toBe(0);
+
+		// Escape keeps session active
+		await authBtn.click();
+		await expect(page.getByTestId('signout-modal')).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(page.getByTestId('signout-modal')).toBeHidden();
+		expect(logoutCalls).toBe(0);
+
+		// Confirm logs out cleanly
+		await authBtn.click();
+		await page.getByTestId('signout-confirm-btn').click();
+		await expect(page.getByTestId('signout-modal')).toBeHidden();
+		await expect(authBtn).toHaveText('Sign In');
+		expect(logoutCalls).toBe(1);
 	});
 });

@@ -45,16 +45,11 @@
 <section
 	id="leaderboards"
 	data-testid="leaderboard-section"
-	class="border-t border-[var(--ka-border)] py-12 sm:py-14"
+	class="border-t border-[var(--ka-border)] py-8 sm:py-10"
 	aria-label="Global and Game Leaderboards"
 >
-	<div class="flex flex-wrap items-end justify-between gap-3">
-		<div>
-			<h2 class="text-2xl font-bold tracking-tight text-[var(--ka-ink)]">Leaderboards</h2>
-			<p class="mt-1 text-sm text-[var(--ka-ink-secondary)]">
-				View Global Arcade standings, Kerb Racing lap times, and Neon Dash stage records.
-			</p>
-		</div>
+	<div class="flex flex-wrap items-center justify-between gap-3">
+		<h2 class="text-xl font-bold tracking-tight text-[var(--ka-ink)]">Leaderboards</h2>
 
 		<div
 			class="flex flex-wrap items-center gap-1.5 rounded-lg border border-[var(--ka-border)] bg-[var(--ka-subtle)] p-1"

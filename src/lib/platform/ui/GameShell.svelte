@@ -242,7 +242,7 @@
 			class="relative z-30 shrink-0 border-b border-[var(--ka-border)] bg-[var(--ka-surface)]/95 backdrop-blur-md"
 		>
 			<div
-				class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-5"
+				class="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-6"
 			>
 				<div class="flex min-w-0 items-center gap-2 sm:gap-3">
 					<a
@@ -377,7 +377,9 @@
 					aria-label={`${game.title} controls`}
 					class="border-t border-[var(--ka-border)] bg-[var(--ka-surface)] px-3 py-3 sm:px-5"
 				>
-					<div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
+					<div
+						class="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-4"
+					>
 						<div class="space-y-1.5">
 							<p
 								class="text-[11px] font-semibold tracking-[0.14em] text-[var(--ka-ink-muted)] uppercase"
