@@ -8,14 +8,14 @@ description: Mandatory verification gates, ?perf=1 leak checks, mobile/touch E2E
 Never mark a task or game complete until **every** applicable gate passes **after your final edit**:
 
 1. **Full Static & Unit Gate**:
-   - `npm run format && npm run verify` (`svelte-check`, `prettier --check`, `eslint` with zero errors & warnings, `vitest run` passing cleanly, `vite build` with zero >500 kB chunk warnings).
+   - Format changed files and run `npm run verify` (`svelte-check`, `prettier --check`, `eslint` with zero errors and warnings, `vitest run`, and `vite build` with zero >500 kB chunk warnings).
    - Confirm `.agent/` parity tests (`agent-hooks.test.ts`, `client-registry.test.ts`, `audio-manifest.test.ts`).
 2. **Playwright E2E & Stress Verification**:
-   - `npm run test:e2e`:
-     - Auth/Guest gate flow & ephemeral guest `sessionStorage` check across fresh context.
-     - Real input gameplay, pause (`Escape`), restart, results modal, and clean exit to `/`.
-     - Mobile (`390x844`) zero horizontal/vertical overflow and touch control checks.
-     - `?perf=1` `PerfMonitor.svelte` + 5× enter/exit cycle (`/` ↔ `/games/<slug>`) with zero console/page errors or leaked GPU resources.
+   - Run `npm run test:e2e` for auth/guest entry, ephemeral guest saves, real input, pause with `P`, restart, results, mobile controls, and clean exit to `/`.
+   - For a new game or a change to input or rendering, check play-surface default behavior, touch on a fine-pointer device, and effective canvas DPR in portrait (390 × 844) and landscape.
+   - For a new game or changes to shared loading or lifecycle, follow [the performance audit](../skills/performance-audit/SKILL.md). Capture cold requests and collect heap and live resource counts through five SPA enter/exit cycles. A console/page-error smoke test alone leaves the memory check open.
+   - For audio changes, delay a game cue until after exit and check that it stays silent and uncached. Check explicit pause/resume, background silence, and gesture recovery in WebKit when available.
+   - For storage changes, test denied storage getters, quota errors, relevant IndexedDB failure paths, old save formats, remount, and guest/account isolation.
 3. **Update Institutional Memory & Report Honestly**:
    - Record major architectural decisions in `.agent/memory/decisions.md` and non-obvious resolved bugs in `.agent/memory/known-issues.md`.
-   - Report only exact observed commands, counts, and failures from the final post-edit run.
+   - Report exact observed commands, counts, failures, and any browser or hardware checks still unverified.

@@ -2,6 +2,15 @@
 
 Log non-obvious bugs and exact root causes/fixes here so future sessions never repeat them.
 
+## Open findings from the platform audit
+
+- **Guest launch can stall when storage is blocked.** A throwing `sessionStorage` getter escaped the helper before auth initialization and left Ping Pong on its preparing screen. The regression check should deny the getter and confirm guest start and remount still work.
+- **A pending audio request can outlive its game.** Delaying Ping Pong's music request until after returning to the Hub started a looping source on the Hub. The regression check should delay a cue across route exit and verify that playback and the game cache stay released.
+
+See [the platform audit](../../game-engine/game-platform-audit.md) for the remaining findings and verification limits.
+
+## Resolved pitfalls
+
 - **Shared Interpolation Scratch Object Hijacked Chase Camera (Kerb Racing)**:
   - **Symptom**: In Grand Prix Race mode, `Cam: Chase` tracked the brown AI car while the player's red car sat behind or steered blindly off track into grass (`0 KM/H`).
   - **Root Cause**: `GameCanvas.svelte` interpolated both `renderPlayer` and every `renderAi` into the exact same scratch object (`interpScratch`), overwriting `renderPlayer` with `aiSlots[aiSlots.length - 1]`.
@@ -23,7 +32,7 @@ Log non-obvious bugs and exact root causes/fixes here so future sessions never r
   - **Root Cause**: Public IPv4 not allowlisted in Atlas Network Access (or paused cluster / port `27017` ISP interference). `container.ts` has a 15-second cooldown fallback so Side Quest keeps working cleanly offline as guest/local.
 
 - **Playwright Strict-Mode Collision Between `<GameShell>` Bar & In-Game Pause/Resume Buttons**:
-  - **Symptom**: Substring locators like `getByRole('button', { name: 'Pause' })` match both `<GameShell>`'s `"Pause game (Esc)"` button and an in-game HUD `"Pause"` button.
+  - **Symptom**: Substring locators like `getByRole('button', { name: 'Pause' })` match both the shell's pause button and a game's HUD pause button.
   - **Fix**: Target shell buttons via `data-testid="shell-*"` or use `{ exact: true }` for in-game `"Pause"` / `"Resume"` dialog buttons.
 
 - **Neon Dash `onMount` `retry` Shadowing & Transient `220 ms` Crash Status Polling**:

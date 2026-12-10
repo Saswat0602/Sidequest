@@ -16,6 +16,8 @@ description: Multi-game domain isolation, pure simulation boundary, config centr
 ## Hosting & Registry Contracts
 
 - Mount every game cleanly inside `<GameShell {game}>` (`src/lib/platform/ui/GameShell.svelte`), using `GameAccessGate` + `{#key authState.user?.id}`.
-- Implement `PlayableGame` (`src/lib/platform/engine/types.ts`) for imperative canvas/WASM games (`init`, `start`, `pause`, `resume`, `restart`, `resize`, `destroy`).
+- Use the shell for pause/resume, restart, mute, fullscreen, and browser lifecycle policy. Route toolbar and keyboard actions to the same behavior. Keep scoring and reset rules in the game and send results through shared progression.
+- Implement `PlayableGame` (`src/lib/platform/engine/types.ts`) for imperative canvas/WASM games. Svelte runtimes use component mount/unmount and `GameShellControlsBridge`. Both runtime types must support pause, resume, restart, resize, and teardown.
 - Keep `src/lib/platform/game-catalog.ts`, `src/lib/platform/registry/client-registry.ts` (lazy `() => import(...)`), and `src/lib/server/games/registry.ts` 1:1 in sync.
+- Keep Hub and auth dependencies limited to platform metadata and save summaries. Load runtime, assets, engine libraries, and optional game UI only when needed. Hub summaries must work without importing every game's runtime or progression module on mount.
 - Zero shared mutable render/pose scratch objects between player and AI interpolation loops.

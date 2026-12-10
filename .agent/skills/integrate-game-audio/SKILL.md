@@ -16,7 +16,7 @@ All 168 sounds across 14 packs (`shared` + 13 game packs) live in `static/audio/
 
 ## Runtime API (`src/lib/platform/audio/audio-engine.ts`)
 
-1. **Automatic Preload & Teardown**: `<GameShell {game}>` automatically calls `platformAudio.preloadForGame(game.slug)` on entry and `platformAudio.releaseGame(game.slug)` on unmount (stopping active BGM/loops and evicting game buffers while keeping `'shared'` cached).
+1. **Preload and teardown** — Start preload through `GameShell` when the game mounts. Load only the selected game's cues and `'shared'`. If multiple games use one pack, select the current game's cues. On exit, release active voices and game buffers and invalidate that mount's pending requests. Recheck ownership after each await before caching a decode or starting a loop. Keep shared cues reusable.
 2. **Synchronous One-Shot SFX**:
    - `platformAudio.play('pacman', 'waka_1', { velocity: 0.9, combo: 2, pan: -0.3 })`
    - Returns `boolean`: returns `true` when played synchronously from decoded memory, or `false` if muted/uncached (allowing procedural Web Audio fallback).
@@ -27,7 +27,10 @@ All 168 sounds across 14 packs (`shared` + 13 game packs) live in `static/audio/
    - Use for `wind_loop` (`skyhook`), `trap_saw_loop` (`devil`), `thruster_loop` (`space-dash`), `siren_tier1..2` / `siren_fright` / `siren_eyes` (`pacman`), and `ufo_warble` (`arcade1-10`):
    - `void platformAudio.playLoop('skyhook', 'wind_loop')`
    - `platformAudio.stopLoop('skyhook', 'wind_loop', 0.2)`
+5. **Gesture and background behavior** — Use the shared context for procedural audio as well. Unlock from a trusted gesture and silence audio while the document is hidden, independently of the player's mute preference and the foreground pause filter. Follow [rule 08](../../rules/08-input-audio-mobile.md) for recovery.
 
 ## Verification
 
 Run `npm run test:unit -- tests/unit/platform/audio-manifest.test.ts tests/unit/platform/audio-engine.test.ts` after any audio or manifest change.
+
+In a browser, delay a cue during preload or playback, leave the game, and then release the response. Check that a late decode neither starts audio nor repopulates the released game cache. Confirm background silence and recovery on the next trusted gesture. Record whether real Safari or WebKit was exercised.

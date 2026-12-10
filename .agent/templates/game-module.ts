@@ -1,96 +1,81 @@
-import { platformAudio } from '#lib/platform/audio/audio-engine.js';
 import type { GameShellContext, PlayableGame } from '#lib/platform/engine/types.js';
-import { FixedStepAccumulator } from '#lib/platform/loop.js';
+import { startDeterministicLoop, type LoopHandle } from './fixed-loop.js';
 
 /**
  * Starter imperative PlayableGame module template mounted cleanly by GameShell.svelte.
- * Replace `example-game` and fill physics/renderer steps without per-frame allocations.
+ * Copy alongside fixed-loop.ts. Connect the host's control bridge and paused UI
+ * to game state, and let GameShell own game audio preload and release.
  */
 export function createExampleGame(): PlayableGame {
 	const slug = 'example-game';
-	const accumulator = new FixedStepAccumulator();
-
-	let container: HTMLElement | null = null;
 	let canvas: HTMLCanvasElement | null = null;
 	let ctx: CanvasRenderingContext2D | null = null;
-	let rafId = 0;
-	let lastMs = 0;
-	let running = false;
-	let paused = false;
-
-	const onVisibility = (): void => {
-		if (document.hidden) paused = true;
-		accumulator.reset();
-	};
-
-	const tick = (nowMs: number): void => {
-		if (!running || !ctx || !canvas) return;
-		const dt = Math.min(0.1, Math.max(0, (nowMs - lastMs) / 1000));
-		lastMs = nowMs;
-
-		if (!paused) {
-			accumulator.advance(dt, () => {
-				// Fixed-timestep simulation step (pure math, zero allocations)
-			});
-		}
-
-		ctx.clearRect(0, 0, canvas.width, canvas.height);
-		rafId = requestAnimationFrame(tick);
-	};
+	let loop: LoopHandle | null = null;
+	let inputListeners: AbortController | null = null;
+	const cancelPlayDefault = (event: Event): void => event.preventDefault();
 
 	return {
 		slug,
 		init(host: HTMLElement, _shellCtx: GameShellContext, onProgress?: (pct: number) => void) {
-			container = host;
 			canvas = document.createElement('canvas');
 			canvas.style.display = 'block';
 			canvas.style.width = '100%';
 			canvas.style.height = '100%';
+			canvas.style.touchAction = 'none';
+			canvas.style.userSelect = 'none';
 			ctx = canvas.getContext('2d');
+			if (!ctx) return Promise.reject(new Error('Unable to initialize the 2D canvas.'));
+			inputListeners = new AbortController();
+			const { signal } = inputListeners;
+			canvas.addEventListener('wheel', cancelPlayDefault, { passive: false, signal });
+			canvas.addEventListener('contextmenu', cancelPlayDefault, { signal });
 			host.appendChild(canvas);
 			this.resize(host.clientWidth || 1280, host.clientHeight || 720);
-			document.addEventListener('visibilitychange', onVisibility);
 			onProgress?.(100);
 			return Promise.resolve();
 		},
 		start() {
-			if (running) return;
-			running = true;
-			paused = false;
-			lastMs = performance.now();
-			rafId = requestAnimationFrame(tick);
+			if (!ctx || !canvas || loop) return;
+			loop = startDeterministicLoop({
+				update: () => {
+					// Advance plain TypeScript simulation state.
+				},
+				render: () => {
+					if (ctx && canvas) ctx.clearRect(0, 0, canvas.width, canvas.height);
+				},
+				onBlurPause: () => {
+					// Clear held inputs and update the host's paused state.
+				}
+			});
 		},
 		pause() {
-			paused = true;
-			platformAudio.setSlowMo(true);
+			loop?.pause();
 		},
 		resume() {
-			paused = false;
-			lastMs = performance.now();
-			accumulator.reset();
-			platformAudio.setSlowMo(false);
+			loop?.resume();
 		},
 		restart() {
-			accumulator.reset();
+			loop?.pause();
+			// Reset the simulation state before resuming.
+			loop?.resume();
 		},
 		resize(width: number, height: number) {
 			if (!canvas || !ctx) return;
-			const dpr = Math.min(window.devicePixelRatio || 1, 2);
+			// Use coarse input as a quality hint only. Touch UI needs a real touch event.
+			const maxDpr = window.matchMedia('(any-pointer: coarse)').matches ? 1.5 : 2;
+			const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
 			canvas.width = Math.max(1, Math.floor(width * dpr));
 			canvas.height = Math.max(1, Math.floor(height * dpr));
 			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		},
 		destroy() {
-			running = false;
-			cancelAnimationFrame(rafId);
-			document.removeEventListener('visibilitychange', onVisibility);
-			platformAudio.releaseGame(slug);
-			if (canvas && container?.contains(canvas)) {
-				container.removeChild(canvas);
-			}
+			loop?.destroy();
+			loop = null;
+			inputListeners?.abort();
+			inputListeners = null;
+			canvas?.remove();
 			canvas = null;
 			ctx = null;
-			container = null;
 		}
 	};
 }

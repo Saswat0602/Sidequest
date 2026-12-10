@@ -10,6 +10,7 @@ Use PixiJS v8 + Rapier2D (`@dimforge/rapier2d-compat`) for physics-driven 2D gam
 - **Singleton WASM Initialization**: Load Rapier2D WASM once per session asynchronously inside `init()` with a visible loading indicator; never block initial Hub load.
 - **Fixed-Step Synchronization**: Step `world.step()` strictly at `FIXED_DT = 1 / 60` inside `FixedStepAccumulator`, keep entity transforms in pure TS structures for interpolation, and copy poses to Pixi sprites/containers during `render(alpha)`.
 - **Batching & Sprites**: Use texture atlases/spritesheets (`PIXI.Spritesheet`), pooled `ParticleContainer` or sprite pools for bullets/debris, and Pixi additive blending (`blendMode = 'add'`) sparingly for glow effects.
+- Apply [the shared HiDPI policy](./04-canvas2d.md) to Pixi renderer resolution and resize it on layout and orientation changes.
 - **Mandatory Disposal (`destroy()`)**:
   - Call `world.free()` on the Rapier2D world.
   - Call `app.destroy(true, { children: true, texture: true })` (passing `{ texture: false }` only for explicitly shared atlas caches).

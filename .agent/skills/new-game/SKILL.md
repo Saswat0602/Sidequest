@@ -7,7 +7,7 @@ description: >-
 
 # `/new-game` Workflow
 
-1. Read `.agent/rules/00-core-behavior.md`, `.agent/rules/01-architecture-and-state.md`, and `.agent/rules/02-performance-and-gameloop.md`.
+1. Read [core behavior](../../rules/00-core-behavior.md), [architecture](../../rules/01-tech-stack-and-architecture.md), [lifecycle](../../rules/02-game-loop-and-lifecycle.md), and [input, audio, and mobile](../../rules/08-input-audio-mobile.md).
 2. Follow `.agent/skills/add-sidequest-game/SKILL.md` end to end (choosing `<canvas>` 2D, PixiJS+Rapier2D, or Three.js cleanly for the genre).
 3. Wire sound & BGM loops from `static/audio/` via `.agent/skills/integrate-game-audio/SKILL.md`.
 4. Add unit tests (`tests/unit/<slug>/`), Playwright E2E spec (`tests/e2e/<slug>/`), run `/release` verification, and log architecture notes in `.agent/memory/decisions.md`.

@@ -1,7 +1,7 @@
 ---
 name: optimize-assets
 description: >-
-  Compress and organize audio (.wav -> .ogg), 2D textures (WebP/AVIF atlases), and 3D models (Draco .glb)
+  Compress and organize audio (WAV to Ogg), 2D textures (WebP/AVIF atlases), and 3D models (Draco GLB)
   under static/ within Side Quest's per-game download budget.
 ---
 
@@ -10,7 +10,7 @@ description: >-
 ## Storage Placement
 
 - Audio packs & manifest live in `static/audio/` (`/audio/...`). Never place raw media inside `src/` or `public/`.
-- Per-game binary bundles (models/atlases) belong in `static/games/<slug>/` under a `5–10 MB` per-game cap.
+- Per-game binary bundles belong in `static/games/<slug>/` and count toward [the initial transfer budget](../../rules/11-assets.md).
 - Reference prototypes stay strictly in untracked `dev/`.
 
 ## Optimization Steps
@@ -21,4 +21,4 @@ description: >-
    - Convert PNG/JPG assets to WebP/AVIF (`power-of-two` dimensions where helpful) and combine sprites into texture atlases cleanly.
 3. **3D Models (Future External `.glb`)**:
    - Run `gltf-transform` / `gltfpack` with Draco or Meshopt compression and KTX2/Basis textures.
-4. **Verify**: Check chunk & static footprint via `npm run build` and `tests/unit/platform/audio-manifest.test.ts`.
+4. **Verify** — Check the build and audio manifest test, then measure cold requests through first play against the production preview.

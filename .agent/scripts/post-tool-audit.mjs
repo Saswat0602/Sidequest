@@ -36,24 +36,45 @@ try {
 }
 
 const warnings = [];
+const gameSource = relPath.startsWith('src/lib/games/');
+const playSurfaceSource = gameSource || relPath === 'src/lib/platform/display/canvas-viewport.ts';
 
 if (/public\/audio\//.test(contents)) {
 	warnings.push('Use /audio/... served from static/audio/ instead of public/audio/.');
 }
 
 if (
-	relPath.endsWith('.svelte') &&
+	(gameSource || relPath.endsWith('.svelte')) &&
 	/\brequestAnimationFrame\s*\(/.test(contents) &&
 	!/\bcancelAnimationFrame\s*\(/.test(contents)
 ) {
 	warnings.push('requestAnimationFrame detected without cancelAnimationFrame cleanup on unmount.');
 }
 
+if (/\bsetPixelRatio\s*\(\s*(?:window\.)?devicePixelRatio\b/.test(contents)) {
+	warnings.push(
+		'Cap renderer DPR at 2 on desktop and 1.5 on mobile. See .agent/rules/04-canvas2d.md.'
+	);
+}
+
 if (
-	/\bsetPixelRatio\s*\(\s*(?:window\.)?devicePixelRatio/.test(contents) &&
-	!/Math\.min\s*\([^)]*devicePixelRatio/.test(contents)
+	playSurfaceSource &&
+	/\bMath\.min\s*\(\s*(?:window\.)?devicePixelRatio(?:\s*\|\|\s*1)?\s*,\s*2\s*\)/.test(contents)
 ) {
-	warnings.push('Cap devicePixelRatio at <= 2 with Math.min(window.devicePixelRatio || 1, 2).');
+	warnings.push(
+		'Check that the desktop DPR limit has a separate mobile limit of 1 to 1.5. See .agent/rules/04-canvas2d.md.'
+	);
+}
+
+if (
+	gameSource &&
+	relPath.endsWith('.svelte') &&
+	/\(pointer:\s*coarse\)|\b(?:ontouchstart|maxTouchPoints)\b/.test(contents) &&
+	!/\bpointerType\b/.test(contents)
+) {
+	warnings.push(
+		'If capability detection controls touch UI, switch automatic reveal to a real touch pointer event. See .agent/rules/08-input-audio-mobile.md.'
+	);
 }
 
 if (/\bnew\s+THREE\.WebGLRenderer\s*\(/.test(contents) && !/\.dispose\s*\(\)/.test(contents)) {
@@ -65,6 +86,13 @@ if (
 	!/window\.removeEventListener\s*\(/.test(contents)
 ) {
 	warnings.push('window.addEventListener detected without matching removeEventListener cleanup.');
+}
+
+if (
+	/document\.addEventListener\s*\(\s*['"]visibilitychange['"]/.test(contents) &&
+	!/document\.removeEventListener\s*\(\s*['"]visibilitychange['"]/.test(contents)
+) {
+	warnings.push('Check visibilitychange listener cleanup on route exit or effect teardown.');
 }
 
 if (warnings.length === 0) {
