@@ -96,6 +96,11 @@ function loadPrefs(): AudioPrefs {
 	}
 }
 
+interface InflightCueLoad {
+	readonly epoch: number;
+	readonly promise: Promise<AudioBuffer | null>;
+}
+
 export class SideQuestAudioEngine implements PlatformAudioHandle {
 	private ctx: AudioContext | null = null;
 	private masterGain: GainNode | null = null;
@@ -106,9 +111,13 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 	private manifest: RawAudioManifest | null = null;
 	private manifestPromise: Promise<boolean> | null = null;
 	private readonly buffers = new Map<string, AudioBuffer>();
-	private readonly loading = new Map<string, Promise<AudioBuffer | null>>();
+	private readonly loading = new Map<string, InflightCueLoad>();
+	private readonly packEpochs = new Map<AudioPackId, number>();
+	private readonly packControllers = new Map<AudioPackId, AbortController>();
+	private readonly loopRequests = new Map<string, number>();
 	private readonly activeLoops = new Map<string, ActiveLoopVoice>();
 	private currentBgm: ActiveLoopVoice | null = null;
+	private bgmSequence = 0;
 
 	muted = false;
 	masterVolume = 1;
@@ -198,55 +207,86 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 		return this.manifest?.[packId]?.[cue] ?? null;
 	}
 
-	private loadCue(packId: AudioPackId, cue: string): Promise<AudioBuffer | null> {
+	private getPackEpoch(packId: AudioPackId): number {
+		return this.packEpochs.get(packId) ?? 0;
+	}
+
+	private getPackAbortSignal(packId: AudioPackId): AbortSignal | undefined {
+		if (typeof AbortController === 'undefined') return undefined;
+		let controller = this.packControllers.get(packId);
+		if (!controller || controller.signal.aborted) {
+			controller = new AbortController();
+			this.packControllers.set(packId, controller);
+		}
+		return controller.signal;
+	}
+
+	private loadCue(
+		packId: AudioPackId,
+		cue: string,
+		expectedEpoch: number = this.getPackEpoch(packId)
+	): Promise<AudioBuffer | null> {
+		if (this.getPackEpoch(packId) !== expectedEpoch) return Promise.resolve(null);
+
 		const id = `${packId}/${cue}`;
 		const cached = this.buffers.get(id);
 		if (cached) return Promise.resolve(cached);
 		const inflight = this.loading.get(id);
-		if (inflight) return inflight;
+		if (inflight && inflight.epoch === expectedEpoch) return inflight.promise;
 
 		const entry = this.getEntry(packId, cue);
 		const ctx = this.ensureContext();
 		if (!entry || !ctx || typeof fetch === 'undefined') return Promise.resolve(null);
 
 		const candidates = buildCodecFallbackCandidates(entry.src, browserSupportsOggVorbis());
+		const signal = this.getPackAbortSignal(packId);
 		const decodeCandidate = async (): Promise<AudioBuffer | null> => {
 			for (const url of candidates) {
+				if (this.getPackEpoch(packId) !== expectedEpoch) return null;
 				try {
-					const res = await fetch(url);
-					if (!res.ok) continue;
+					const res = await fetch(url, signal ? { signal } : undefined);
+					if (!res.ok || this.getPackEpoch(packId) !== expectedEpoch) continue;
 					const ab = await res.arrayBuffer();
+					if (this.getPackEpoch(packId) !== expectedEpoch) return null;
 					const buf = await ctx.decodeAudioData(ab);
+					if (this.getPackEpoch(packId) !== expectedEpoch) return null;
 					this.buffers.set(id, buf);
 					return buf;
 				} catch {
+					if (this.getPackEpoch(packId) !== expectedEpoch) return null;
 					// Try next codec candidate (e.g., .mp3 fallback for older Safari)
 				}
 			}
 			return null;
 		};
 
-		const req = decodeCandidate().finally(() => {
-			this.loading.delete(id);
+		const promise = decodeCandidate().finally(() => {
+			if (this.loading.get(id)?.promise === promise) {
+				this.loading.delete(id);
+			}
 		});
 
-		this.loading.set(id, req);
-		return req;
+		this.loading.set(id, { epoch: expectedEpoch, promise });
+		return promise;
 	}
 
-	async preloadPack(packId: AudioPackId): Promise<void> {
+	async preloadPack(
+		packId: AudioPackId,
+		expectedEpoch: number = this.getPackEpoch(packId)
+	): Promise<void> {
 		const ok = await this.init();
-		if (!ok) return;
+		if (!ok || this.getPackEpoch(packId) !== expectedEpoch) return;
 		const pack = this.manifest?.[packId];
 		if (!pack) return;
-		await Promise.all(Object.keys(pack).map((cue) => this.loadCue(packId, cue)));
+		await Promise.all(Object.keys(pack).map((cue) => this.loadCue(packId, cue, expectedEpoch)));
 	}
 
 	async preloadForGame(slug: string): Promise<void> {
-		await this.preloadPack('shared');
 		const pack = resolveAudioPack(slug);
-		if (pack) {
-			await this.preloadPack(pack);
+		const expectedPackEpoch = pack ? this.getPackEpoch(pack) : 0;
+		await this.preloadPack('shared');
+		if (pack && this.getPackEpoch(pack) === expectedPackEpoch) {
+			await this.preloadPack(pack, expectedPackEpoch);
 		}
 	}
 
@@ -332,7 +372,10 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 		cue: AudioCueKey<P>,
 		fadeSec = 0.5
 	): Promise<boolean> {
+		const expectedEpoch = this.getPackEpoch(packId);
+		const bgmGen = ++this.bgmSequence;
 		if (!(await this.init())) return false;
+		if (this.getPackEpoch(packId) !== expectedEpoch || this.bgmSequence !== bgmGen) return false;
 		const ctx = this.ensureContext();
 		const entry = this.getEntry(packId, cue);
 		if (!ctx || !entry || !this.bgmGain) return false;
@@ -340,11 +383,16 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 		const id = `${packId}/${cue}`;
 		if (this.currentBgm?.id === id) return true;
 
-		const buf = await this.loadCue(packId, cue);
+		const buf = await this.loadCue(packId, cue, expectedEpoch);
 		if (!buf || !this.bgmGain) return false;
+		if (this.getPackEpoch(packId) !== expectedEpoch || this.bgmSequence !== bgmGen) return false;
 		if (this.currentBgm?.id === id) return true;
 
-		this.stopBgm(fadeSec);
+		if (this.currentBgm) {
+			this.stopVoice(this.currentBgm, fadeSec);
+			this.currentBgm = null;
+		}
+		this.setSlowMo(false);
 
 		const src = ctx.createBufferSource();
 		src.buffer = buf;
@@ -382,6 +430,8 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 	}
 
 	stopBgm(fadeSec = 0.35): void {
+		this.bgmSequence += 1;
+		this.setSlowMo(false);
 		if (!this.currentBgm) return;
 		this.stopVoice(this.currentBgm, fadeSec);
 		this.currentBgm = null;
@@ -392,16 +442,25 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 		cue: AudioCueKey<P>,
 		opts?: PlaySfxOptions
 	): Promise<void> {
+		const expectedEpoch = this.getPackEpoch(packId);
+		const id = `${packId}/${cue}`;
+		const reqGen = (this.loopRequests.get(id) ?? 0) + 1;
+		this.loopRequests.set(id, reqGen);
+
 		if (!(await this.init())) return;
+		if (this.getPackEpoch(packId) !== expectedEpoch || this.loopRequests.get(id) !== reqGen) {
+			return;
+		}
 		const ctx = this.ensureContext();
 		const entry = this.getEntry(packId, cue);
 		if (!ctx || !entry || !this.sfxGain) return;
-
-		const id = `${packId}/${cue}`;
 		if (this.activeLoops.has(id)) return;
 
-		const buf = await this.loadCue(packId, cue);
+		const buf = await this.loadCue(packId, cue, expectedEpoch);
 		if (!buf || !this.sfxGain || this.activeLoops.has(id)) return;
+		if (this.getPackEpoch(packId) !== expectedEpoch || this.loopRequests.get(id) !== reqGen) {
+			return;
+		}
 
 		const src = ctx.createBufferSource();
 		src.buffer = buf;
@@ -419,6 +478,7 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 
 	stopLoop<P extends AudioPackId>(packId: P, cue: AudioCueKey<P>, fadeSec = 0.2): void {
 		const id = `${packId}/${cue}`;
+		this.loopRequests.set(id, (this.loopRequests.get(id) ?? 0) + 1);
 		const voice = this.activeLoops.get(id);
 		if (!voice) return;
 		this.activeLoops.delete(id);
@@ -426,6 +486,12 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 	}
 
 	stopLoopsForPack(packId: AudioPackId, fadeSec = 0.2): void {
+		const prefix = `${packId}/`;
+		for (const key of this.loopRequests.keys()) {
+			if (key.startsWith(prefix)) {
+				this.loopRequests.set(key, (this.loopRequests.get(key) ?? 0) + 1);
+			}
+		}
 		for (const [id, voice] of this.activeLoops.entries()) {
 			if (voice.packId === packId) {
 				this.activeLoops.delete(id);
@@ -481,12 +547,25 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 	}
 
 	releasePack(packId: AudioPackId): void {
+		this.packEpochs.set(packId, this.getPackEpoch(packId) + 1);
+		const controller = this.packControllers.get(packId);
+		if (controller) {
+			controller.abort();
+			this.packControllers.delete(packId);
+		}
 		if (this.currentBgm?.packId === packId) {
 			this.stopBgm(0.15);
+		} else if (!this.currentBgm) {
+			this.setSlowMo(false);
 		}
 		this.stopLoopsForPack(packId, 0.15);
-		if (packId === 'shared') return;
 		const prefix = `${packId}/`;
+		for (const key of this.loading.keys()) {
+			if (key.startsWith(prefix)) {
+				this.loading.delete(key);
+			}
+		}
+		if (packId === 'shared') return;
 		for (const key of this.buffers.keys()) {
 			if (key.startsWith(prefix)) {
 				this.buffers.delete(key);

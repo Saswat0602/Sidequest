@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	createAccountStateController,
 	createGameProgressClient
@@ -6,7 +6,10 @@ import {
 import type { GameSaveDescriptor } from '#lib/platform/progression/types.js';
 import {
 	clearPrefixedStorage,
+	clearTabSessionMemoryForTest,
 	GAME_SESSION_KEY_PREFIX,
+	getBrowserSessionStorage,
+	getResilientSessionStorage,
 	isPlainRecord,
 	type StorageLike
 } from '#lib/platform/storage/json-storage.js';
@@ -169,5 +172,69 @@ describe('Unified Game Progress Client (Guest Session Isolation & SDK)', () => {
 		} finally {
 			fetchSpy.mockRestore();
 		}
+	});
+});
+
+describe('Blocked & Quota-Limited Session Storage Fallbacks', () => {
+	afterEach(() => {
+		clearTabSessionMemoryForTest();
+		vi.unstubAllGlobals();
+	});
+
+	it('guards throwing window.sessionStorage getter and preserves guest/progression state in tab memory across remounts', () => {
+		const blockedWindow = {};
+		Object.defineProperty(blockedWindow, 'sessionStorage', {
+			get() {
+				throw new DOMException('Blocked by privacy policy', 'SecurityError');
+			}
+		});
+		vi.stubGlobal('window', blockedWindow);
+
+		expect(getBrowserSessionStorage()).toBeNull();
+		const resilient = getResilientSessionStorage();
+		expect(resilient).not.toBeNull();
+
+		resilient?.setItem('sq_guest_session_v1', '1');
+		expect(resilient?.getItem('sq_guest_session_v1')).toBe('1');
+
+		const mount1 = createAccountStateController(demoDescriptor, null, () => true);
+		mount1.save({ level: 7, score: 2100 });
+
+		const mount2 = createAccountStateController(demoDescriptor, null, () => true);
+		expect(mount2.load()).toEqual({ level: 7, score: 2100 });
+
+		clearPrefixedStorage(GAME_SESSION_KEY_PREFIX, getResilientSessionStorage());
+		const mount3 = createAccountStateController(demoDescriptor, null, () => true);
+		expect(mount3.load()).toEqual({ level: 1, score: 0 });
+		expect(resilient?.getItem('sq_guest_session_v1')).toBe('1');
+	});
+
+	it('survives QuotaExceededError on setItem across remounts without losing latest saves', () => {
+		const backing = new Map<string, string>([
+			['sq_game_v1_demo-puzzle/guest', '{"level":1,"score":5}']
+		]);
+		const quotaStorage: StorageLike = {
+			getItem: (key) => backing.get(key) ?? null,
+			setItem: () => {
+				throw new DOMException('Quota exceeded', 'QuotaExceededError');
+			},
+			removeItem: (key) => {
+				backing.delete(key);
+			},
+			key: (index) => Array.from(backing.keys())[index] ?? null,
+			get length() {
+				return backing.size;
+			}
+		};
+
+		const ctrl1 = createAccountStateController(demoDescriptor, null, () => true, {
+			storage: quotaStorage
+		});
+		ctrl1.save({ level: 5, score: 800 });
+
+		const ctrl2 = createAccountStateController(demoDescriptor, null, () => true, {
+			storage: quotaStorage
+		});
+		expect(ctrl2.load()).toEqual({ level: 5, score: 800 });
 	});
 });

@@ -28,7 +28,7 @@ Append major cross-cutting architectural choices here so future agents preserve 
 
 - **Unified `<GameShell>` Bridge & Compressed Dual-Codec Audio**:
   - `GameShell.svelte` owns the toolbar through `sidequest:shellBridge`. The fixed-step accumulator uses `MAX_FRAME_DT = 0.05`, and audio serves Ogg with MP3 fallback. Shared procedural audio can use `platformAudio.playSynthTone(...)`.
-  - The platform audit led to a documented follow-up policy for `P` pause, independent background silence, and mount-scoped audio cancellation. Existing game behavior still needs to be brought into line with [the input and audio rules](../rules/08-input-audio-mobile.md) and [the lifecycle rules](../rules/02-game-loop-and-lifecycle.md).
+  - Mount-scoped audio pack epochs + `AbortController` signals (`audio-engine.ts`) invalidate delayed fetches/decodes on `releasePack`/`releaseGame`, and `createResilientStorage()` (`json-storage.ts`) backs blocked/full `sessionStorage` with tab-scoped memory cleared on logout. Existing gameplay input/DPR/disposal work continues in Phase 12 per [rule 08](../rules/08-input-audio-mobile.md) and [rule 02](../rules/02-game-loop-and-lifecycle.md).
 
 - **Account Recovery, Minimalist Email Templates & Profile Preferences**:
   - **Decision**: `auth_tokens` (hashed single-use TTL tokens) and `support_tickets` live alongside `users`, using `nodemailer` (`src/lib/server/email/mailer.ts`) with flat single-column editorial templates (`templates.ts`, zero box-in-box nesting). Player profiles (`/profile`) store geometric emblem/accent, bio, encrypted recovery email, and synced display/audio preferences.

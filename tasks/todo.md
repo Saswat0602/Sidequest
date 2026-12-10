@@ -1,753 +1,1173 @@
-# Kerb Racing — Phase-Wise Task Breakdown
+# Side Quest — Phase-Wise Remediation & 40-Game Scaling Checklist
 
-> Work strictly **one phase at a time** in dependency order. Update checkboxes as each task and checkpoint is verified.
+> **Execution Rule:** Work strictly **one phase (and one task) at a time** in dependency order. Do not start Phase `N + 1` until Phase `N`'s Checkpoint passes completely.  
+> **Completed History:** Phases 1–7 (`Tasks 1–20`, `R1–R5`, Ping Pong, Neon Dash) are archived in [`tasks/archive/phases-1-7-todo.md`](./archive/phases-1-7-todo.md); the 3 open follow-up items from Phase 7 (`L743–745`) are integrated directly into Tasks `8.2`, `9.1–9.3`, and `10.2–10.3`.
 
 ---
 
-## Phase 1: Foundation, Testing Harness & 3D Viewport
+## Phase 8: Critical Runtime Hotfixes & Governance Foundation
 
-### Task 1: Configure Vitest & Playwright Verification Harness
+### Task 8.1: Fix `.agent/hooks.json` Relative Script Paths (`P0-AGENT-01`)
 
-**Description:** Install `vitest` and `@playwright/test`, configure unit and headless WebGL E2E runners, and wire `test:unit`, `test:e2e`, and `verify` npm scripts.
+**Description:** Update `.agent/hooks.json` command paths from `./scripts/*.mjs` to `node .agent/scripts/*.mjs` so IDE/CLI harnesses resolve hooks from the repository root, and update `tests/unit/platform/agent-hooks.test.ts` to run them with `cwd: ROOT`.
 
 **Acceptance criteria:**
 
-- [x] `npm run test:unit` runs Vitest against `tests/unit/**/*.test.ts` and passes a smoke test.
-- [x] `npm run test:e2e` runs Playwright headless Chromium (with WebGL SwiftShader flags) against the app.
-- [x] `npm run verify` executes `check`, `lint`, `test:unit`, and `build` sequentially.
+- [x] `.agent/hooks.json` executes `.agent/scripts/pre-tool-guard.mjs` and `.agent/scripts/post-tool-audit.mjs` cleanly from repo root.
+- [x] `agent-hooks.test.ts` parses the exact command strings from `hooks.json` and executes them with `cwd: ROOT`.
 
 **Verification:**
 
-- [x] Tests pass: `npm run test:unit`
-- [x] Build succeeds: `npm run check && npm run lint && npm run build`
-- [x] Manual check: Confirm Playwright launches Chromium without missing browser binaries.
+- [x] Tests pass: `npm run test:unit -- tests/unit/platform/agent-hooks.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Run `node .agent/scripts/pre-tool-guard.mjs` from repo root via stdin test payload.
 
 **Dependencies:** None
 
 **Files likely touched:**
 
-- `package.json`
-- `vitest.config.ts`
-- `playwright.config.ts`
-- `tests/unit/smoke.test.ts`
+- `.agent/hooks.json`
+- `tests/unit/platform/agent-hooks.test.ts`
 
-**Estimated scope:** Small (3–4 config/test files)
+**Estimated scope:** Small (2 files)
 
 ---
 
-### Task 2: Deterministic Fixed-Timestep Loop & Closed Spline Math
+### Task 8.2: Guard `getBrowserSessionStorage()` & Add Tab-Scoped Guest/Progression Memory Fallback (`audit/#1`)
 
-**Description:** Implement a fixed-timestep accumulator (`FIXED_DT = 1 / 60`, max delta clamping) and a closed 3D Catmull-Rom spline evaluator with arc-length lookup table, tangents, normals, and curvature calculation.
+**Description:** Wrap `window.sessionStorage` access in `try/catch` inside `getBrowserSessionStorage()`, maintain tab-scoped in-memory guest activation and owner-scoped progression fallback in `client-auth.svelte.ts` and `createAccountStateController` when browser storage throws or hits quota, and verify remount/logout isolation.
 
 **Acceptance criteria:**
 
-- [x] Fixed-timestep loop produces deterministic step counts across variable frame deltas and clamps large tab-switch pauses.
-- [x] Closed spline maps normalized progress `s` in `[0, 1)` smoothly around loop closure with continuous tangents and curvature values.
-- [x] Zero Three.js or DOM imports in `loop.ts` or `spline.ts`.
+- [x] Throwing `window.sessionStorage` getter or `setItem` quota error never prevents guest launch on `/` or `/games/<slug>`.
+- [x] Guest decision and in-tab progression survive game remounts within the tab when storage is denied, and clear cleanly on logout/account switch.
+- [x] Denied-storage regression test passes in Vitest and Chromium Playwright.
 
 **Verification:**
 
-- [x] Tests pass: `npm run test:unit -- tests/unit/spline-and-loop.test.ts`
-- [x] Build succeeds: `npm run check && npm run lint`
-- [x] Manual check: Review curvature output on a closed oval and chicane test fixture.
+- [x] Tests pass: `npm run test:unit -- tests/unit/platform/game-storage.test.ts`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Stub `Object.defineProperty(window, 'sessionStorage', { get() { throw new DOMException('denied', 'SecurityError'); } })` in Playwright and verify guest launch + remount.
 
-**Dependencies:** Task 1
+**Dependencies:** None
 
 **Files likely touched:**
 
-- `src/lib/game/loop.ts`
-- `src/lib/track/spline.ts`
-- `tests/unit/spline-and-loop.test.ts`
+- `src/lib/platform/storage/json-storage.ts`
+- `src/lib/platform/auth/client-auth.svelte.ts`
+- `src/lib/platform/progression/game-storage.ts`
+- `tests/unit/platform/game-storage.test.ts`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Task 8.3: Add Mount-Scoped Audio Cancellation Tokens & Reset `setSlowMo` on Exit (`audit/#2`, `P1-GAME-02`)
+
+**Description:** Bind async audio preload, decode, `playBgm`, and `playLoop` calls in `SideQuestAudioEngine` to a mount/ownership token invalidated by `GameShell` on unmount/route switch, and reset `setSlowMo(false)` inside `stopBgm()` and `releasePack()`.
+
+**Acceptance criteria:**
+
+- [x] Delayed BGM/loop fetches or decodes resolved after `GameShell` exits never start playback or repopulate the evicted buffer cache.
+- [x] Exiting Ping Pong or Neon Dash while paused (`setSlowMo(true)`) restores `bgmFilter` (`20_000 Hz`) and `bgmGain` for subsequent games.
+
+**Verification:**
+
+- [x] Tests pass: `npm run test:unit -- tests/unit/platform/audio-engine.test.ts`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Throttle `bgm_lofi.ogg` in Chromium, exit to `/`, release response, verify silence and `getCachedBufferCount()`.
+
+**Dependencies:** None
+
+**Files likely touched:**
+
+- `src/lib/platform/audio/audio-engine.ts`
+- `src/lib/platform/ui/GameShell.svelte`
+- `tests/unit/platform/audio-engine.test.ts`
 
 **Estimated scope:** Medium (3 files)
 
 ---
 
-### Task 3: Three.js WebGL Viewport Host & Resource Disposal
+### Task 8.4: Align `AGENTS.md`, `.agent/rules/`, Skills & Templates With Verified Architecture (`P1-AGENT-02..05`, `P2-AGENT-07`)
 
-**Description:** Create the Three.js WebGL viewport host (`WebGLRenderer`, perspective camera, directional + hemisphere lights, resize observer, HiDPI cap <= 2, full `dispose()`) and Svelte 5 canvas host component.
-
-**Acceptance criteria:**
-
-- [x] Viewport fills `100dvh` with zero horizontal/vertical page overflow.
-- [x] Resizing updates camera aspect ratio and renderer size cleanly.
-- [x] Unmounting `GameCanvas.svelte` disposes renderer and scene resources without console or WebGL errors.
-
-**Verification:**
-
-- [x] Tests pass: `npm run test:e2e` (canvas mount + zero console error smoke check)
-- [x] Build succeeds: `npm run check && npm run lint && npm run build`
-- [ ] Manual check: Resize browser window and verify crisp viewport rendering.
-
-**Dependencies:** Task 2
-
-**Files likely touched:**
-
-- `src/lib/renderer/viewport.ts`
-- `src/lib/ui/GameCanvas.svelte`
-- `src/routes/+page.svelte`
-- `tests/e2e/viewport.spec.ts`
-
-**Estimated scope:** Medium (3–4 files)
-
----
-
-### Checkpoint 1: Foundation Complete (After Tasks 1–3)
-
-- [x] `npm run verify` passes (`check`, `lint`, `test:unit`, `build`)
-- [x] `npm run test:e2e` confirms WebGL canvas mounts cleanly with zero console errors
-- [ ] Review with user before starting Phase 2
-
----
-
-## Phase 2: Track Geometry, Sim-Cade Physics & Drivable Slice (Level 1)
-
-### Task 4: Track Schema, Kerb Zones & Spatial Surface Lookup
-
-**Description:** Define typed track schemas (`TrackDefinition`, `KerbSegment`, `SurfaceType`: `asphalt`, `kerb_flat`, `kerb_rumble`, `grass`, `gravel`), implement spatial point-to-track projection returning lateral offset, `s`, elevation, grip, and drag, and author Level 1 ("Club Circuit").
+**Description:** Promote reviewed drafts from `docs/audit/drafts/` (`AGENT.md` -> `AGENTS.md`, `13-database-serverless.md`, `14-security-and-secrets.md`), update `.agent/skills/add-sidequest-game/SKILL.md`, tag uninstalled `pixi.js`/`rapier2d` as `[PLANNED]`, and align `CLAUDE.md` & `.agent/README.md`.
 
 **Acceptance criteria:**
 
-- [x] `projectPointToTrack(x, z)` returns accurate progress `s`, lateral offset `d`, surface type, grip multiplier, and drag coefficient.
-- [x] Inner and outer apex kerb intervals classify `kerb_flat` and `kerb_rumble` deterministically.
-- [x] Level 1 ("Club Circuit") passes closed-loop geometry validation.
+- [x] Root `AGENTS.md` and `.agent/rules/` match `MAX_FRAME_DT = 0.05`, `kind: 'svelte'` + `PlayableGame` contract, `/games/[slug]`, `13-database-serverless.md`, and `14-security-and-secrets.md`.
+- [x] Zero broken file references across `.agent/skills/*/SKILL.md` and `.agent/README.md`.
 
 **Verification:**
 
-- [x] Tests pass: `npm run test:unit -- tests/unit/track-surface.test.ts`
+- [x] Tests pass: `npm run test:unit -- tests/unit/platform/agent-hooks.test.ts`
 - [x] Build succeeds: `npm run check && npm run lint`
-- [x] Manual check: Verify kerb intervals align with Club Circuit corners.
+- [x] Manual check: Audit all rule links in `AGENTS.md` and `.agent/README.md`.
 
-**Dependencies:** Task 2
-
-**Files likely touched:**
-
-- `src/lib/track/types.ts`
-- `src/lib/track/surface.ts`
-- `src/lib/track/circuits/club-circuit.ts`
-- `tests/unit/track-surface.test.ts`
-
-**Estimated scope:** Medium (4 files)
-
----
-
-### Task 5: Procedural Three.js Track & Environment Mesh Builder
-
-**Description:** Build procedural Three.js road ribbon, alternating red/white inner/outer kerb meshes, barrier walls, start/finish gantry, and ground plane from any `TrackDefinition`, with complete resource disposal.
-
-**Acceptance criteria:**
-
-- [x] Road ribbon and barriers close seamlessly at `s = 0` with consistent face winding.
-- [x] Kerb segments render at exact lateral/longitudinal coordinates matching `surface.ts`.
-- [x] `disposeTrackMeshes()` frees all geometries and materials cleanly.
-
-**Verification:**
-
-- [x] Tests pass: `npm run test:unit`
-- [x] Build succeeds: `npm run check && npm run lint && npm run build`
-- [ ] Manual check: Inspect Club Circuit from overview camera in browser for seams or z-fighting.
-
-**Dependencies:** Task 3, Task 4
-
-**Files likely touched:**
-
-- `src/lib/renderer/track-mesh.ts`
-- `src/lib/renderer/materials.ts`
-
-**Estimated scope:** Small (2 files)
-
----
-
-### Task 6: Deterministic Sim-Cade Vehicle Physics Model
-
-**Description:** Implement deterministic sim-cade vehicle dynamics (`stepVehicle`): engine torque/gears, braking with front/rear weight transfer, speed-sensitive steering, lateral tyre grip & slip-angle drift/recovery, surface grip/drag modifiers, kerb rumble bump impulse, and tangential barrier collision response.
-
-**Acceptance criteria:**
-
-- [x] Straight-line acceleration and braking distances behave smoothly and deterministically at `FIXED_DT = 1 / 60`.
-- [x] Riding `kerb_rumble` produces measurable vertical/roll disturbance without destabilizing the car; off-track grass/gravel slows the car noticeably.
-- [x] Car cannot tunnel through or get wedged inside track barriers.
-
-**Verification:**
-
-- [x] Tests pass: `npm run test:unit -- tests/unit/vehicle-physics.test.ts`
-- [x] Build succeeds: `npm run check && npm run lint`
-- [x] Manual check: Review telemetry numbers (top speed, braking G, slip angle) in unit test output.
-
-**Dependencies:** Task 4
-
-**Files likely touched:**
-
-- `src/lib/physics/types.ts`
-- `src/lib/physics/constants.ts`
-- `src/lib/physics/vehicle.ts`
-- `tests/unit/vehicle-physics.test.ts`
-
-**Estimated scope:** Medium (4 files)
-
----
-
-### Task 7: Procedural Car Mesh & Dynamic Chase Camera
-
-**Description:** Build a stylized procedural motorsport car mesh (chassis, aero wings, cockpit/halo, 4 rotating/steering wheels, active brake lights, suspension pitch/roll tilt) and a spring-damped chase camera with speed-linked FOV and subtle kerb vibration.
-
-**Acceptance criteria:**
-
-- [x] Front wheels turn visually with steer angle; all wheels rotate proportionally to vehicle speed.
-- [x] Car body pitches forward on braking, squats on acceleration, and rolls in corners; brake lights glow on brake input.
-- [x] Chase camera follows car heading smoothly with zero gimbal snap across `±π` yaw wraparound.
-
-**Verification:**
-
-- [x] Tests pass: `npm run test:unit`
-- [x] Build succeeds: `npm run check && npm run lint && npm run build`
-- [ ] Manual check: Drive slalom and brake hard in browser to verify visual car & camera feel.
-
-**Dependencies:** Task 5, Task 6
-
-**Files likely touched:**
-
-- `src/lib/renderer/car-mesh.ts`
-- `src/lib/renderer/camera.ts`
-
-**Estimated scope:** Small (2 files)
-
----
-
-### Task 8: Unified Input Abstraction & Drivable Level 1 Integration
-
-**Description:** Implement `InputFrame` polling for Keyboard (`WASD`/Arrows, `Space` handbrake, `R` reset, `C` camera, `Esc` pause) and Gamepad API, and wire the simulation loop + Three.js renderer into a playable Level 1 Free Drive slice.
-
-**Acceptance criteria:**
-
-- [x] Keyboard and Gamepad inputs map cleanly into clamped `InputFrame` values.
-- [x] Reset (`R`) places the car cleanly back onto the nearest centerline point facing forward.
-- [x] Player can drive full laps around Level 1 ("Club Circuit") smoothly at 60 FPS.
-
-**Verification:**
-
-- [x] Tests pass: `npm run test:unit`
-- [x] Build succeeds: `npm run check && npm run lint && npm run build`
-- [ ] Manual check: Playtest Club Circuit lap in browser using keyboard controls.
-
-**Dependencies:** Task 7
-
-**Files likely touched:**
-
-- `src/lib/input/types.ts`
-- `src/lib/input/controller.ts`
-- `src/lib/game/session.ts`
-- `src/routes/+page.svelte`
-
-**Estimated scope:** Medium (4 files)
-
----
-
-### Checkpoint 2: Drivable Level 1 Prototype (After Tasks 4–8)
-
-- [x] All Phase 2 unit tests (`track-surface`, `vehicle-physics`) and `npm run verify` pass
-- [x] Browser E2E confirms Level 1 renders and car responds to driving inputs with zero errors
-- [ ] Review driving feel and kerb response with user before starting Phase 3
-
----
-
-## Phase 3: Lap Timing, Telemetry HUD & Procedural Web Audio
-
-### Task 9: Checkpoint-Validated Lap & Sector Timing Engine
-
-**Description:** Implement ordered 3-sector gate validation (`s` sectors 1–3) so reverse crossings cannot forge laps, and compute current lap time, sector splits, best lap time, and live delta vs personal best.
-
-**Acceptance criteria:**
-
-- [x] Crossing the start/finish line in reverse does not increment lap count.
-- [x] Completing sectors 1 -> 2 -> 3 -> finish records deterministic lap time (`steps * FIXED_DT`).
-- [x] Computes accurate live delta against stored best-lap sector benchmarks.
-
-**Verification:**
-
-- [x] Tests pass: `npm run test:unit -- tests/unit/timing.test.ts`
-- [x] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Drive backwards over start/finish in browser and confirm lap stays at 1.
-
-**Dependencies:** Task 8
-
-**Files likely touched:**
-
-- `src/lib/game/timing.ts`
-- `tests/unit/timing.test.ts`
-
-**Estimated scope:** Small (2 files)
-
----
-
-### Task 10: Race Telemetry HUD, Minimap & Pause Overlay
-
-**Description:** Create throttled reactive HUD state bridge (`hud-state.svelte.ts`), telemetry HUD (km/h speedometer, gear, RPM bar, lap/sector timer, delta badge, surface/kerb indicator), live SVG track minimap, and Pause/Restart modal.
-
-**Acceptance criteria:**
-
-- [x] HUD renders cleanly inside viewport on desktop (`1280x720`) and mobile (`390x844`) with zero overflow.
-- [x] Pressing `Esc` or Pause freezes simulation steps and shows Resume / Restart / Exit controls.
-- [x] Minimap shows full circuit outline and real-time player dot position.
-
-**Verification:**
-
-- [x] Tests pass: `npm run test:unit`
-- [x] Build succeeds: `npm run check && npm run lint && npm run build`
-- [ ] Manual check: Verify Pause freezes car & timer, and Resume continues cleanly.
-
-**Dependencies:** Task 9
-
-**Files likely touched:**
-
-- `src/lib/game/hud-state.svelte.ts`
-- `src/lib/ui/RaceHud.svelte`
-- `src/lib/ui/Minimap.svelte`
-- `src/lib/ui/PauseModal.svelte`
-
-**Estimated scope:** Medium (4 files)
-
----
-
-### Task 11: Procedural Web Audio API Soundscape
-
-**Description:** Build a procedural Web Audio API sound engine synthesizing engine RPM harmonics with gear-shift pitch changes, slip-angle-driven tyre screech, kerb rumble pulses on `kerb_rumble`, barrier impact thud, and lap/countdown chimes with mute & volume controls.
-
-**Acceptance criteria:**
-
-- [x] AudioContext initializes safely on first user gesture and handles browser autoplay restrictions gracefully.
-- [x] Engine pitch tracks RPM/gear; kerb rumble plays strictly while tires contact rumble kerbs.
-- [x] Mute toggle silences master gain cleanly and pauses audio nodes when race is paused.
-
-**Verification:**
-
-- [x] Tests pass: `npm run test:unit`
-- [x] Build succeeds: `npm run check && npm run lint && npm run build`
-- [ ] Manual check: Listen to engine shifts, tyre squeal in corners, kerb rumble, and mute toggle.
-
-**Dependencies:** Task 8
-
-**Files likely touched:**
-
-- `src/lib/audio/types.ts`
-- `src/lib/audio/sound-engine.ts`
-- `src/lib/game/session.ts`
-
-**Estimated scope:** Medium (3 files)
-
----
-
-### Checkpoint 3: Time Trial Loop Complete (After Tasks 9–11)
-
-- [x] `npm run verify` passes with timing unit tests
-- [x] Full solo Time Trial loop (drive -> sectors -> lap completion -> pause/restart -> audio) works end-to-end
-- [ ] Review with user before starting Phase 4
-
----
-
-## Phase 4: Multi-Level Circuits, Career Progression & Menus
-
-### Task 12: Elevation-Aware Embankments, Instanced Scenery & Levels 2–4 Circuits
-
-**Description:** Add embankment skirts for elevated terrain, instanced biome scenery (grandstands & pine trees on Level 1/3, coastal palm trees & chevrons on Level 2 per `dummy2.html`, dusk/night skyline monoliths & dual-color portal arches on Level 4 per `dummy.html`/`dummy2.html`), and author Level 2 ("Azure Bay"), Level 3 ("Stelvio Park"), and Level 4 ("Kerbstone GP") in a unified catalog.
-
-**Acceptance criteria:**
-
-- [x] All 4 circuits pass automated geometry validation (no self-intersecting road widths, continuous closure, valid kerb intervals, valid grid spacing).
-- [x] Uphill/downhill elevation affects vehicle longitudinal gravity cleanly on Level 3, with embankment skirts blending hills into the ground.
-- [x] Biome scenery uses `InstancedMesh` batching and `disposeTrackMeshes()` frees every resource cleanly on track switch.
-
-**Verification:**
-
-- [x] Tests pass: `npm run test:unit -- tests/unit/track-catalog.test.ts`
-- [x] Build succeeds: `npm run check && npm run lint && npm run build`
-- [ ] Manual check: Test-drive all 4 circuits in browser and inspect elevation & lighting palettes.
-
-**Dependencies:** Task 5, Task 10
-
-**Files likely touched:**
-
-- `src/lib/track/circuits/azure-bay.ts`
-- `src/lib/track/circuits/stelvio-park.ts`
-- `src/lib/track/circuits/kerbstone-gp.ts`
-- `src/lib/track/catalog.ts`
-- `tests/unit/track-catalog.test.ts`
-
-**Estimated scope:** Medium (5 files)
-
----
-
-### Task 13: Car Classes, Handling Presets, Career Medals & Validated Persistence
-
-**Description:** Define selectable car specs (`Apex GT3`, `S15 Drift`, `Formula V10`), 6 liveries, and handling presets (`Assist`, `Sport`, `Pro` with opposite-lock steering & ESC tuning inspired by `dummy.html`), plus Career unlock rules, Bronze/Silver/Gold medals, personal bests, and schema-validated `localStorage` persistence.
-
-**Acceptance criteria:**
-
-- [x] Car spec and handling preset measurably alter top speed, acceleration, grip, and drift slip behavior in `stepVehicle`.
-- [x] Meeting Level `N` unlock target unlocks Level `N + 1` and awards appropriate Bronze/Silver/Gold medal.
-- [x] Corrupted or incompatible `localStorage` JSON falls back cleanly to default save state without throwing.
-
-**Verification:**
-
-- [x] Tests pass: `npm run test:unit -- tests/unit/progression.test.ts`
-- [x] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Corrupt `localStorage` key in DevTools and verify clean recovery.
-
-**Dependencies:** Task 12
-
-**Files likely touched:**
-
-- `src/lib/physics/constants.ts`
-- `src/lib/progression/types.ts`
-- `src/lib/progression/career.ts`
-- `src/lib/progression/storage.ts`
-- `tests/unit/progression.test.ts`
-
-**Estimated scope:** Medium (5 files)
-
----
-
-### Task 14: Main Menu (Live Orbit Showcase), Level/Garage Select & Post-Race Results UI
-
-**Description:** Build Main Menu overlaid on a live 3D orbit showcase camera, 4-Level Circuit & Garage Select screen (track silhouette SVG, difficulty, grid size, par times, medals, lock badge, car cards with Speed/Handling/Drift stat bars per `dummy2.html`, livery/handling picker, personal best), and Post-Race Podium/Results screen with Retry / Next Level / Menu actions.
-
-**Acceptance criteria:**
-
-- [x] Locked levels clearly display unlock requirements; unlocked levels launch directly with the chosen car, livery, and handling preset.
-- [x] Post-Race Results screen displays lap breakdown, medal earned, new PB/unlock callouts, and Next Level flow.
-- [x] Full keyboard navigation and zero viewport overflow across desktop and mobile sizes.
-
-**Verification:**
-
-- [x] Tests pass: `npm run test:unit`
-- [x] Build succeeds: `npm run check && npm run lint && npm run build`
-- [ ] Manual check: Navigate Menu -> Level Select -> Complete Time Trial -> Results -> Reload page.
-
-**Dependencies:** Task 13
-
-**Files likely touched:**
-
-- `src/lib/ui/MainMenu.svelte`
-- `src/lib/ui/LevelSelect.svelte`
-- `src/lib/ui/RaceResults.svelte`
-- `src/routes/+page.svelte`
-
-**Estimated scope:** Medium (4 files)
-
----
-
-### Checkpoint 4: Multi-Level Progression Complete (After Tasks 12–14)
-
-- [x] `npm run verify` passes (`track-catalog` and `progression` tests included)
-- [x] All 4 levels are playable in Time Trial with persistent medals and progression unlocks
-- [ ] Review with user before starting Phase 5
-
----
-
-## Phase 4.5: Multi-Game Platform & Arcade Hub Restructure
-
-### Task R1: Shared Platform Layer (`src/lib/platform/`)
-
-**Description:** Extract shared fixed-timestep loop, Keyboard/Gamepad input polling, safe JSON storage utilities, and a central `GAME_CATALOG` manifest into `src/lib/platform/` for all games.
-
-**Acceptance criteria:**
-
-- [x] `GAME_CATALOG` registers playable games with typed `route`, `slug`, `genre`, and highlights.
-- [x] `loop.ts` and `json-storage.ts` have zero Three.js, DOM, or Svelte UI imports.
-
-**Verification:**
-
-- [x] Tests pass: `npm run test:unit -- tests/unit/platform/platform-catalog.test.ts`
-- [x] Build succeeds: `npm run check && npm run lint`
-
----
-
-### Task R2: Isolate Kerb Racing Under `src/lib/games/kerb-racing/` & `/games/kerb-racing`
-
-**Description:** Move all Kerb Racing simulation, renderer, audio, progression, and UI modules into `src/lib/games/kerb-racing/` and host the game at `/games/kerb-racing`, adding Return to Hub links in `MainMenu.svelte` and `PauseModal.svelte`.
-
-**Acceptance criteria:**
-
-- [x] Zero cross-game couplings; all Kerb Racing imports resolve cleanly via `#lib/games/kerb-racing/...` and `#lib/platform/...`.
-- [x] Returning to `/` from Kerb Racing disposes WebGL & Web Audio resources cleanly.
-
-**Verification:**
-
-- [x] Tests pass: `npm run test:unit`
-- [x] Build succeeds: `npm run check && npm run lint && npm run build`
-
----
-
-### Task R3: Game Hub Launcher at `/` & Routing E2E Verification
-
-**Description:** Build `GameHub.svelte` and `GameCard.svelte` at `/` so players choose which game to launch on initial load, with live career stats summary and an extensible slot for future games.
-
-**Acceptance criteria:**
-
-- [x] `/` loads the Game Hub with zero horizontal overflow on desktop and mobile (`390x844`).
-- [x] Launching Kerb Racing navigates to `/games/kerb-racing` and returning to `/` works with zero console/page errors.
-
-**Verification:**
-
-- [x] Tests pass: `npm run test:e2e` (`hub.spec.ts` + `kerb-racing/*.spec.ts`)
-- [x] Build succeeds: `npm run verify`
-
----
-
-### Task R4: Clean Initial Landing Screen & Disciplined Neutral Color Palette
-
-**Description:** Replace generic dark-navy/neon styling across the entire app with a crisp, restrained neutral token palette (`src/routes/layout.css` + `AGENTS.md`), upgrade `/` into a true player-facing initial landing screen (`GameHub.svelte` + `GameCard.svelte`), and apply Neutral Matte Carbon + Racing Crimson styling across all Kerb Racing HUD/menus/modals and favicon.
-
-**Acceptance criteria:**
-
-- [x] `/` opens as a clean initial landing screen with Warm Alabaster (`#F5F5F2`) / pure card surfaces, header nav, above-the-fold Launch CTA, platform qualities strip, Game Library cards, and zero developer boilerplate copy.
-- [x] Zero blue-slate radial glows, neon `box-shadow` glowing dots, or multi-color rainbow bars remain across platform and Kerb Racing UI.
-- [x] `AGENTS.md`, `tasks/plan.md`, and `tasks/todo.md` document the clean color palette and landing screen standards.
-
-**Verification:**
-
-- [x] Tests pass: `npm run test:unit && npm run test:e2e`
-- [x] Build succeeds: `npm run verify`
+**Dependencies:** Task 8.1
 
 **Files likely touched:**
 
 - `AGENTS.md`
+- `CLAUDE.md`
+- `.agent/README.md`
+- `.agent/rules/13-database-serverless.md`
+- `.agent/rules/14-security-and-secrets.md`
+
+**Estimated scope:** Medium (5+ doc/rule files; no runtime logic changes)
+
+---
+
+### Task 8.5: Expand `.agent/scripts/` Guardrails & Template Type-Checking (`P2-AGENT-08`)
+
+**Description:** Expand `pre-tool-guard.mjs` across `src/` + `tests/` and pure-sim boundaries (`rapier2d`, `fetch`, `RAF`, `Storage`), expand `post-tool-audit.mjs` to `.ts` files and `document.addEventListener`, and type-check `.agent/templates/*.ts` cleanly.
+
+**Acceptance criteria:**
+
+- [x] Guardrail unit tests fail on `any`, `localStorage`, or uncleaned RAF inside `.ts` imperative game files and `src/routes/`.
+- [x] `.agent/templates/*.ts` pass strict TypeScript checking.
+
+**Verification:**
+
+- [x] Tests pass: `npm run test:unit -- tests/unit/platform/agent-hooks.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Run `npm run check` after updating `tsconfig.json` / `eslint.config.js` template inclusion.
+
+**Dependencies:** Task 8.1, Task 8.4
+
+**Files likely touched:**
+
+- `.agent/scripts/pre-tool-guard.mjs`
+- `.agent/scripts/post-tool-audit.mjs`
+- `tsconfig.json`
+- `eslint.config.js`
+- `tests/unit/platform/agent-hooks.test.ts`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+### Checkpoint 8: Governance & Critical Browser Hotfixes Complete
+
+- [x] `npm run verify` passes (`check`, `lint`, `test:unit`, `build`)
+- [x] Denied `sessionStorage` guest launch + remount verified in Chromium
+- [x] Delayed-audio exit cancellation verified in Chromium
+- [ ] Confirm Phase 9 serverless deployment target with user before proceeding
+
+---
+
+## Phase 9: Serverless Adapter, Fail-Closed Env, CI/CD & DB Foundation
+
+### Task 9.1: Pin Serverless Adapter, Node 24 Engine & Deployment Config (`P0-OPS-02`, `P1-ARCH-05`, `P2-OPS-02`)
+
+**Description:** Replace `@sveltejs/adapter-auto` with the confirmed target adapter (`@sveltejs/adapter-vercel` or verified Cloudflare target), pin `"engines": { "node": ">=24 <25" }` + `.nvmrc`, and add co-located serverless region/runtime config (`vercel.json` or `wrangler.toml`).
+
+**Acceptance criteria:**
+
+- [ ] `npm run build` produces zero `adapter-auto` missing-environment warnings.
+- [ ] Target host runtime supports `mongodb` + `nodemailer` (or documented proxy) and pins region co-located with Atlas.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Inspect build output adapter step and `package.json` `"engines"`.
+
+**Dependencies:** Checkpoint 8 + User Deployment Target Decision
+
+**Files likely touched:**
+
+- `package.json`
+- `vite.config.ts`
+- `.nvmrc`
+- `vercel.json` (or `wrangler.toml`)
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Task 9.2: Fail-Closed Production Secret Validation (`P0-OPS-03`, `P0-SEC-04`)
+
+**Description:** Remove silent `getEphemeralDevSecret()` and `encryptionKey || sessionSecret` fallbacks in production (`NODE_ENV === 'production'` or `VERCEL_ENV`), throwing on missing, short (`< 32` chars), identical, or `.env.example` placeholder secrets.
+
+**Acceptance criteria:**
+
+- [ ] Production config resolution throws immediately when `AUTH_SESSION_SECRET` or distinct `AUTH_ENCRYPTION_KEY` is invalid/missing.
+- [ ] Dev/test ephemeral fallback works cleanly only when `NODE_ENV !== 'production'` and `MONGODB_URI` is not production.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/server/env.test.ts`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Run `NODE_ENV=production` unit probe asserting startup error on missing secret.
+
+**Dependencies:** Task 9.1
+
+**Files likely touched:**
+
+- `src/env.ts`
+- `src/lib/server/config/env.ts`
+- `tests/unit/server/env.test.ts`
+
+**Estimated scope:** Medium (3 files)
+
+---
+
+### Task 9.3: Serverless MongoDB Pooling & Out-of-Band Index Script (`P0-DB-01`, `P2-DB-03`)
+
+**Description:** Lower `maxPoolSize` to `<= 5`, set `minPoolSize: 0` & `maxIdleTimeMS: 30_000`, evict dropped clients from `globalThis` on `close` (or `@vercel/functions`), extract the 15 `createIndex` DDL calls + `support_tickets` userId/replyEmailHash/TTL indexes into `scripts/db-indexes.mjs`, and gate runtime index creation behind dev-only flag.
+
+**Acceptance criteria:**
+
+- [ ] Request paths perform `0` `createIndex` DDL calls in production (`ENABLE_RUNTIME_INDEX_SYNC` unset).
+- [ ] `scripts/db-indexes.mjs` idempotently creates all required indexes across all collections (`support_tickets` included).
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/server/`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Inspect `getMongoCollections()` for zero runtime DDL calls and test `scripts/db-indexes.mjs` against disposable MongoDB.
+
+**Dependencies:** Task 9.1
+
+**Files likely touched:**
+
+- `src/lib/server/db/mongo.ts`
+- `src/lib/server/db/container.ts`
+- `scripts/db-indexes.mjs`
+- `package.json`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Task 9.4: Lazy DB Resolution in `hooks.server.ts` & `handleError` Hook (`P1-ARCH-04`, `P1-PERF-01`)
+
+**Description:** Skip `getServerRepositories()` in `src/hooks.server.ts` whenever the `sq_session` cookie is absent so anonymous SSR/static routes make `0` MongoDB calls, and add `export const handleError` for structured server error sanitization.
+
+**Acceptance criteria:**
+
+- [ ] Requests without `sq_session` cookie to `/`, `/privacy`, `/terms`, and `/support` trigger `0` MongoDB connections.
+- [ ] Unhandled exceptions in server hooks emit sanitized structured logs without leaking stack traces to clients.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/server/`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Hit `/` without cookie and verify `getServerRepositories()` is not invoked.
+
+**Dependencies:** Task 9.3
+
+**Files likely touched:**
+
+- `src/hooks.server.ts`
+- `tests/unit/server/hooks.test.ts`
+
+**Estimated scope:** Small (2 files)
+
+---
+
+### Task 9.5: Add GitHub Actions CI Pipeline (`.github/workflows/ci.yml`) (`P0-OPS-01`, `P1-TEST-04`)
+
+**Description:** Create `.github/workflows/ci.yml` executing `npm ci`, `npm run verify`, `npm audit --audit-level=high`, and `MONGODB_URI= npm run test:e2e` on PRs and pushes to `master`.
+
+**Acceptance criteria:**
+
+- [ ] Workflow file validates YAML syntax and runs check, lint, unit tests, build, vulnerability audit, and Playwright E2E.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run verify`
+- [ ] Build succeeds: `npm run lint` (Prettier formatting check on `.github/workflows/ci.yml`)
+- [ ] Manual check: Validate workflow steps and action versions against Node 24.
+
+**Dependencies:** Task 8.1, Task 9.1
+
+**Files likely touched:**
+
+- `.github/workflows/ci.yml`
+- `package.json` (`verify:full` script optional)
+
+**Estimated scope:** Small (1–2 files)
+
+---
+
+### Checkpoint 9: Serverless Runtime, Secrets, Pooling & CI Verified
+
+- [ ] `npm run verify` passes with zero `adapter-auto` warnings
+- [ ] Fail-closed env tests pass for `NODE_ENV=production`
+- [ ] Anonymous SSR requests perform zero MongoDB handshakes/DDL
+
+---
+
+## Phase 10: Security, Auth Hardening & Distributed Anti-Cheat
+
+### Task 10.1: Fix Google OAuth Pre-Hijacking, Async `scrypt`, `next` Redirect & `E11000` Races (`P0-SEC-03`, `P1-SEC-01`, `P2-SEC-03`, `P2-DB-01`)
+
+**Description:** Require `byEmail.emailVerified === true` before auto-linking Google OAuth in `authenticateGoogleProfile`, switch `scryptSync` to async `promisify(scrypt)`, block `/\evil.com` backslash open redirects in `google/+server.ts` & `callback/+server.ts`, and map MongoDB `E11000` collisions cleanly to HTTP `409` or suffix retry.
+
+**Acceptance criteria:**
+
+- [ ] Google OAuth never attaches `googleSubHash` to an unverified local account (`emailVerified === false`).
+- [ ] Password hashing/verification runs asynchronously without blocking the Node event loop.
+- [ ] Concurrent duplicate register/OAuth tests return `409` / clean retry instead of `500`, and `/\evil.com` redirects normalize to `'/'`.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/server/auth-and-sync.test.ts`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Inspect `google.ts` / `auth-service.ts` edge cases.
+
+**Dependencies:** Task 9.3
+
+**Files likely touched:**
+
+- `src/lib/server/auth/crypto.ts`
+- `src/lib/server/services/auth-service.ts`
+- `src/routes/api/auth/google/+server.ts`
+- `src/routes/api/auth/google/callback/+server.ts`
+- `src/lib/server/repositories/mongo-user-repository.ts`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+### Task 10.2: Persist Distributed Anti-Cheat `runToken`s & Bind `boardKey` (`P0-SEC-01`, `P1-DB-04` Token Burn)
+
+**Description:** Persist single-use `runId` consumption in MongoDB (`run_tokens` with unique `{ runId: 1 }` and TTL `{ expiresAt: 1 }`) instead of in-memory `Set`, bind optional/required `boardKey` into `SignedRunClaims`, tighten TTL (30 min), and consume the token only after DB persistence succeeds (preventing OCC `409` retries from burning valid tokens).
+
+**Acceptance criteria:**
+
+- [ ] Replaying a `runToken` across separate instances/restarts or across mismatched `boardKey`s fails with `400`/`409`.
+- [ ] Transient OCC `409` write retries do not burn an unused `runToken`.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/server/anti-cheat.test.ts tests/unit/server/game-sync.test.ts`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Clear module caches in test and verify Mongo `run_tokens` still rejects replay.
+
+**Dependencies:** Task 9.3
+
+**Files likely touched:**
+
+- `src/lib/server/games/anti-cheat.ts`
+- `src/lib/server/db/mongo.ts`
+- `scripts/db-indexes.mjs`
+- `src/routes/api/games/[slug]/session/+server.ts`
+- `src/lib/server/services/game-sync-service.ts`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+### Task 10.3: Server-Verifiable Bounds, Deterministic Replay Verification & Cross-Game Medal Sum (`P0-SEC-02`, `P1-DB-02`, `tasks/todo.md#L744`)
+
+**Description:** Calibrate realistic minimum lap/stage bounds for `kerb-racing-plugin.ts` & `neon-dash-plugin.ts`, add compact deterministic input-replay verification for competitive ranked submissions (reusing pure Node `DashRun` / `RaceSession`), prevent `PUT /api/games/[slug]/state` from self-granting competitive medals/unlocks, and fix `recomputeGlobalRanking` (`perGameBreakdown`) so medals/wins sum across games rather than overwriting.
+
+**Acceptance criteria:**
+
+- [ ] Impossible Kerb/Neon times and spoofed `playerPosition` / replay-mismatched payloads are rejected server-side.
+- [ ] Submitting scores across 2 medal-awarding games sums `goldMedals`/`silverMedals`/`bronzeMedals`/`raceWins` cleanly.
+- [ ] `PUT /state` cannot elevate server-authoritative medals or ranked unlocks.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/server/game-sync.test.ts tests/unit/neon-dash/progression.test.ts`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Verify deterministic Neon Dash clear replay runs cleanly in Node plugin.
+
+**Dependencies:** Task 10.2
+
+**Files likely touched:**
+
+- `src/lib/server/games/kerb-racing-plugin.ts`
+- `src/lib/server/games/neon-dash-plugin.ts`
+- `src/lib/server/services/game-sync-service.ts`
+- `src/lib/server/repositories/types.ts`
+- `tests/unit/server/game-sync.test.ts`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+### Task 10.4: Idempotent Score Retries (`submissionId`) & Kerb Client Token/Ghost Race Guards (`audit`, `P1-DB-04`, `P2-SEC-01`)
+
+**Description:** Add stable `submissionId` per logical score attempt in `score-outbox.ts` so retries after lost acknowledgements or partial ranking failures return idempotently without double-crediting or dropping valid runs; wrap `game_scores` + `global_rankings` updates cleanly; and add request-generation / track-mode guards to Kerb's `issueNextRunToken()` and `hydrateSavedGhost()`.
+
+**Acceptance criteria:**
+
+- [ ] Score retry after lost response or ranking conflict leaves one credited result, consistent global ranking, and an empty outbox.
+- [ ] Resolving an older Kerb token or ghost fetch out of order never overwrites a newer run or switched track.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/platform/score-outbox.test.ts tests/unit/server/game-sync.test.ts`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Simulate out-of-order token & ghost promises in unit/component check.
+
+**Dependencies:** Task 10.2, Task 10.3
+
+**Files likely touched:**
+
+- `src/lib/platform/progression/score-outbox.ts`
+- `src/lib/server/services/game-sync-service.ts`
+- `src/lib/games/kerb-racing/ui/KerbRacingApp.svelte`
+- `tests/unit/platform/score-outbox.test.ts`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Task 10.5: Distributed Rate Limiting & Bot Protection (`P0-SEC-05`)
+
+**Description:** Implement a distributed serverless rate limiter (`rate_limits` Mongo TTL / Upstash Redis per user decision) and Turnstile/CAPTCHA verification hook across `/api/auth/{login,register,forgot-password,reset-password}`, `/api/support`, and `/api/games/[slug]/{session,scores}`.
+
+**Acceptance criteria:**
+
+- [ ] Burst traffic exceeding threshold returns HTTP `429` with `Retry-After` header across serverless invocations.
+- [ ] Unauthenticated spam on `/api/support` and `/api/auth/register` / `forgot-password` is throttled and Turnstile-validated when configured.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/server/rate-limit.test.ts`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Verify `429` response and `Retry-After` headers.
+
+**Dependencies:** Task 9.3 + User Rate-Limit Store Decision
+
+**Files likely touched:**
+
+- `src/lib/server/auth/rate-limit.ts`
+- `src/routes/api/auth/{login,register,forgot-password}/+server.ts`
+- `src/routes/api/support/+server.ts`
+- `src/routes/api/games/[slug]/scores/+server.ts`
+- `tests/unit/server/rate-limit.test.ts`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+### Task 10.6: Strict CSP & HTTP Security Headers (`P1-SEC-02`)
+
+**Description:** Enable SvelteKit `kit.csp` (nonce/hash mode) in `vite.config.ts` and attach `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` (`no-referrer` on `/reset-password` & `/verify-email`), `Permissions-Policy`, and HTTPS `Strict-Transport-Security` in `src/hooks.server.ts`.
+
+**Acceptance criteria:**
+
+- [ ] All HTML/API responses include defensive security headers and strict CSP without blocking Three.js, WebGL, Web Audio, or Google OAuth.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Inspect response headers on `/`, `/games/kerb-racing`, and `/reset-password` in `vite preview` + Playwright console check.
+
+**Dependencies:** Task 9.4
+
+**Files likely touched:**
+
+- `vite.config.ts`
+- `src/hooks.server.ts`
+- `tests/e2e/hub.spec.ts`
+
+**Estimated scope:** Medium (3 files)
+
+---
+
+### Task 10.7: Sanitize `.env` Errors, Cap Score Body, Validate `APP_ORIGIN` & Revoke Sessions (`P2-SEC-02`, `P2-SEC-04`)
+
+**Description:** Replace internal `.env`/`MONGODB_URI` strings returned in 503 responses and UI modals with player-safe copy, enforce `Content-Type: application/json` + `8 KB` max body on `scores/+server.ts` & `state/+server.ts`, validate `APP_ORIGIN` allowlist for auth emails, clear query `?token=` via `history.replaceState`, and revoke other sessions on password change.
+
+**Acceptance criteria:**
+
+- [ ] Zero `.env` or `MONGODB_URI` strings appear in API JSON errors or `AuthModal`/`profile` UI.
+- [ ] Score payloads `> 8 KB` or non-JSON `state` bodies return `413`/`415`; password updates revoke sibling sessions.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/server/`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Grep `src/` for `MONGODB_URI in .env` returning 0 user-facing occurrences.
+
+**Dependencies:** Task 10.1
+
+**Files likely touched:**
+
+- `src/lib/server/config/env.ts`
+- `src/lib/server/services/profile-service.ts`
+- `src/routes/api/games/[slug]/scores/+server.ts`
+- `src/routes/api/games/[slug]/state/+server.ts`
+- `src/lib/platform/ui/AuthModal.svelte`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+### Checkpoint 10: Security, Auth & Anti-Cheat Hardened
+
+- [ ] `npm run verify` passes
+- [ ] OAuth pre-hijack, persistent `runToken`, score bounds, `submissionId` idempotency, rate limit `429`, and CSP tests pass
+
+---
+
+## Phase 11: Legal, Privacy Compliance & Operations Readiness
+
+### Task 11.1: Implement GDPR Export/Deletion & Honest Support Errors (`P0-LEGAL-01`, `P2-SEC-03` Logout Cleanup)
+
+**Description:** Add `GET /api/account/export` and `DELETE /api/account` (cascading deletion across all 7 MongoDB collections + `clearAccountReplays` + clearing `sq_score_outbox_v1/<userId>/` on `logout()`), and return HTTP `503` from `POST /api/support` when both MongoDB persistence and SMTP delivery fail.
+
+**Acceptance criteria:**
+
+- [ ] Authenticated users can export all stored account/game/support data as JSON and delete their account across all collections.
+- [ ] `POST /api/support` never claims `"Request recorded"` (`201`) when both DB and SMTP fail; `logout()` clears user outbox entries.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/server/profile-and-recovery.test.ts`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Test offline `/support` submit UI displays honest error on `503`.
+
+**Dependencies:** Task 9.3, Task 10.1
+
+**Files likely touched:**
+
+- `src/routes/api/account/export/+server.ts`
+- `src/routes/api/account/+server.ts`
+- `src/lib/server/repositories/mongo-account-repository.ts`
+- `src/routes/api/support/+server.ts`
+- `src/lib/platform/auth/client-auth.svelte.ts`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+### Task 11.2: Legal Operator Disclosures, COPPA Age Gate & Explicit Terms Consent (`P0-LEGAL-02`, `P1-LEGAL-01`, `P1-LEGAL-03`, `P2-LEGAL-02`)
+
+**Description:** Update `/privacy` and `/terms` with operator legal identity, jurisdiction, sub-processor disclosures (hosting, MongoDB Atlas, Google OAuth, SMTP), and accurate `localStorage`/`IndexedDB` descriptions; add age-eligibility gate on registration/OAuth (routing minors under threshold to ephemeral Guest mode); and add explicit Terms/Privacy agreement copy in `AuthModal.svelte` + subtle storage notice link.
+
+**Acceptance criteria:**
+
+- [ ] `/privacy` and `/terms` render operator contact, governing law, sub-processors, and accurate storage tables.
+- [ ] Registration enforces age eligibility confirmation and explicit Terms/Privacy acknowledgment.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Walk registration and guest fallback in browser on `/`.
+
+**Dependencies:** Task 11.1 + User Legal Operator Details
+
+**Files likely touched:**
+
+- `src/routes/privacy/+page.svelte`
+- `src/routes/terms/+page.svelte`
+- `src/lib/platform/ui/AuthModal.svelte`
+- `src/routes/api/auth/register/+server.ts`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Task 11.3: Add `/api/health` Readiness Endpoint & Structured Error Tracking (`P1-OPS-01`, `P1-OPS-02`)
+
+**Description:** Implement `GET /api/health` (lightweight DB ping with short timeout + `Cache-Control: no-store`, returning `503` if configured DB is unreachable) and add `src/hooks.client.ts` + structured PII-scrubbed logging / optional Sentry (`SENTRY_DSN`) hooks across server and client.
+
+**Acceptance criteria:**
+
+- [ ] `/api/health` reports `{ ok, db, version }` without triggering runtime `createIndex` DDL.
+- [ ] Unhandled client and server errors emit structured sanitized logs (and Sentry events if configured).
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Query `/api/health` in preview server with `MONGODB_URI=` and verify `Cache-Control: no-store`.
+
+**Dependencies:** Task 9.4
+
+**Files likely touched:**
+
+- `src/routes/api/health/+server.ts`
+- `src/hooks.server.ts`
+- `src/hooks.client.ts`
+- `src/env.ts`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Task 11.4: Per-Game Runtime Kill-Switch & Privacy-Safe Game Telemetry (`P1-OPS-03`, `P1-OPS-04`)
+
+**Description:** Add a `DISABLED_GAMES` env / cached `game_flags` kill-switch checked by `getGameServerPlugin` & `/games/[slug]` (returning `503` maintenance state without redeploying) and wire lightweight cookieless per-game telemetry (`game_load_ms`, `game_start`, `game_crash`).
+
+**Acceptance criteria:**
+
+- [ ] Flagging a game slug disabled immediately blocks its `/games/[slug]` launch and `/api/games/[slug]/*` endpoints without rebuild.
+- [ ] Game load duration and crash events emit cookieless telemetry without PII.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/server/`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Toggle `DISABLED_GAMES=ping-pong` locally and verify `/api/games/ping-pong/scores` returns `503`.
+
+**Dependencies:** Task 11.3
+
+**Files likely touched:**
+
+- `src/lib/server/games/registry.ts`
+- `src/routes/api/games/[slug]/scores/+server.ts`
+- `src/lib/platform/ui/GameShell.svelte`
+- `src/env.ts`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Task 11.5: Dynamic `/sitemap.xml`, Absolute SEO Tags & Asset License Ledger (`P1-LEGAL-02`, `P2-LEGAL-01`)
+
+**Description:** Add `src/routes/sitemap.xml/+server.ts` generated from playable `GAME_CATALOG` routes, update `GameHead.svelte` & `+page.svelte` to emit absolute `og:image`/`og:url`/`canonical` tags, add `noindex` on `/profile`/`/verify-email`/`/reset-password`, update `static/robots.txt`, and create `ASSET_LICENSES.md` auditing `static/audio/` and `static/og/`.
+
+**Acceptance criteria:**
+
+- [ ] `/sitemap.xml` returns valid XML listing `/` and all playable game URLs; auth utility pages emit `noindex, nofollow`.
+- [ ] All kept audio/OG assets are cataloged in `ASSET_LICENSES.md` with commercial license provenance.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Fetch `/sitemap.xml` and inspect OG tags on `/games/kerb-racing`.
+
+**Dependencies:** None
+
+**Files likely touched:**
+
+- `src/routes/sitemap.xml/+server.ts`
+- `src/lib/platform/ui/GameHead.svelte`
+- `src/routes/+page.svelte`
+- `static/robots.txt`
+- `ASSET_LICENSES.md`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+### Checkpoint 11: Legal & Operational Readiness Verified
+
+- [ ] `npm run verify` passes
+- [ ] GDPR export/deletion, COPPA age gate, `/api/health`, kill-switch, and `/sitemap.xml` verified
+
+---
+
+## Phase 12: Engine, Input, Audio, Mobile DPR & GPU Stability
+
+### Task 12.1: Kerb Racing WebGL Context Loss/Restore & Full `InstancedMesh`/Shadow Disposal (`P0-GAME-01`, `audit/#7`)
+
+**Description:** Register `webglcontextlost` (`preventDefault()`, pause session, stop rendering, show recovery notice) and `webglcontextrestored` (rebuild/re-compile track & resume) in `viewport.ts` / `GameCanvas.svelte`, remove listeners in `dispose()`, and add missing `InstancedMesh.dispose()` (`scenery.ts`, `particles.ts`) and directional light shadow target disposal (`viewport.ts`).
+
+**Acceptance criteria:**
+
+- [ ] Dispatching `webglcontextlost` on Kerb canvas pauses simulation, avoids unhandled errors, and cleanly restores on `webglcontextrestored`.
+- [ ] `scenery.ts`, `particles.ts`, and `viewport.ts` explicitly dispose every `InstancedMesh` buffer and `shadow.map`.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:e2e -- tests/e2e/kerb-racing/viewport.spec.ts`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Trigger WebGL context lose/restore in Chromium DevTools/Playwright.
+
+**Dependencies:** Checkpoint 8
+
+**Files likely touched:**
+
+- `src/lib/games/kerb-racing/renderer/viewport.ts`
+- `src/lib/games/kerb-racing/renderer/scenery.ts`
+- `src/lib/games/kerb-racing/renderer/particles.ts`
+- `src/lib/games/kerb-racing/ui/GameCanvas.svelte`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Task 12.2: Suspend Paused RAF Loops & Silence Background Audio When Hidden (`P1-GAME-01`, `audit/#3`)
+
+**Description:** Stop scheduling `requestAnimationFrame` while paused (`phase === 'paused'`, `!playing`, `!running`) across all 3 games (painting one paused frame and resetting `lastTimeMs` + `FixedStepAccumulator` on resume), and mute/silence both BGM and SFX via shared hidden-tab state when `document.hidden === true` without mutating user mute preferences.
+
+**Acceptance criteria:**
+
+- [ ] Zero `requestAnimationFrame` callbacks run while paused or hidden across Kerb Racing, Ping Pong, and Neon Dash.
+- [ ] Hiding tab silences BGM and SFX immediately while preserving foreground pause ducking and saved `muted` preference on return.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/platform/audio-engine.test.ts`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Pause and hide tab with held input; verify 0 RAF ticks, silence, and clean resume without timing spike.
+
+**Dependencies:** Task 8.3
+
+**Files likely touched:**
+
+- `src/lib/platform/audio/audio-engine.ts`
+- `src/lib/games/kerb-racing/ui/GameCanvas.svelte`
+- `src/lib/games/ping-pong/ui/Court.svelte`
+- `src/lib/games/neon-dash/ui/Playfield.svelte`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Task 12.3: Unify Kerb Audio Onto Single `platformAudio` Context & WebKit Interruption Recovery (`P1-GAME-03`, `P2-GAME-02`, `audit/#3`)
+
+**Description:** Route `kerb-racing/audio/sound-engine.ts` through a shared `connectSynthBus()`/`getSfxOutputNode()` on `platformAudio` (single `AudioContext` honoring `masterVolume`/`sfxVolume`), sync `GameShell` mute state reactively, recover Safari/WebKit `'interrupted'` `AudioContext` state on next real gesture, and defer `playBgm`/`playLoop` until context is `'running'`.
+
+**Acceptance criteria:**
+
+- [ ] Only **1** `AudioContext` exists across the platform; profile `sfxVolume` and mute control Kerb synth sounds.
+- [ ] `unlock()` handles `'suspended'` and `'interrupted'` WebKit states and starts deferred BGM cleanly after gesture.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/platform/audio-engine.test.ts`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Adjust Profile SFX volume, play Kerb Racing, and verify mute label syncs in `GameShell`.
+
+**Dependencies:** Task 12.2
+
+**Files likely touched:**
+
+- `src/lib/platform/audio/audio-engine.ts`
+- `src/lib/games/kerb-racing/audio/sound-engine.ts`
+- `src/lib/games/kerb-racing/ui/GameCanvas.svelte`
+- `src/lib/platform/ui/GameShell.svelte`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Task 12.4: Standardize Play-Surface Input, `P` Pause Policy, Real Touch Detection & Mobile `1.5` DPR (`audit/#4`, `P2-GAME-01`, `P2-GAME-03`)
+
+**Description:** Cancel non-passive `wheel` & `contextmenu` events with `touch-action: none` + `user-select: none` on all 3 play surfaces; unify pause shortcut on `P` (leaving `Escape` for fullscreen/modals per `.agent/rules/08`); reveal Kerb touch controls on actual `pointerType === 'touch'`; guard `setPointerCapture`; clear queued edge flags on `blur`; and cap mobile DPR at `<= 1.5` (desktop `<= 2`) across `canvas-viewport.ts`, `Playfield.svelte` (migrating onto `observeCanvasViewport`), and `viewport.ts`.
+
+**Acceptance criteria:**
+
+- [ ] Wheel and contextmenu events on play surfaces do not scroll or open browser menus; `P` pauses consistently and `Escape` stays free for fullscreen/modals.
+- [ ] Automatic touch controls reveal on fine-pointer desktop after receiving a `pointerType === 'touch'` event.
+- [ ] Under DPR 3 mobile emulation (portrait `390x844` and landscape `844x390`), backing canvas DPR stays `<= 1.5`.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit && npm run test:e2e`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Verify DPR 3 portrait/landscape canvas dimensions and `wheel`/`contextmenu` cancellation in Playwright.
+
+**Dependencies:** Checkpoint 8 + User Pause Key Decision
+
+**Files likely touched:**
+
+- `src/lib/platform/display/canvas-viewport.ts`
+- `src/lib/platform/input/controller.ts`
+- `src/lib/platform/ui/GameShell.svelte`
+- `src/lib/games/kerb-racing/renderer/viewport.ts`
+- `src/lib/games/neon-dash/ui/Playfield.svelte`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+### Task 12.5: Merge Kerb Car Meshes, Add Mobile Quality Tier & Shader Warm-Up (`P1-GAME-04`)
+
+**Description:** Merge static chassis geometries by material in `car-mesh.ts` (`BufferGeometryUtils.mergeGeometries`) to slash ~29 draw calls/car, add a Low/Medium/High quality preset disabling directional shadow maps on coarse/low-core devices (relying on radial contact shadow), and call `renderer.compile(scene, camera)` in `mountTrack()`.
+
+**Acceptance criteria:**
+
+- [ ] Car draw calls per 8-car grid drop by >= 50% in `?perf=1`.
+- [ ] `renderer.compile()` executes on track load and low/mobile quality skips directional shadow pass cleanly.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit && npm run test:e2e -- tests/e2e/kerb-racing/`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Inspect `?perf=1` `DC:` readout before/after merge.
+
+**Dependencies:** Task 12.1
+
+**Files likely touched:**
+
+- `src/lib/games/kerb-racing/renderer/car-mesh.ts`
+- `src/lib/games/kerb-racing/renderer/viewport.ts`
+- `src/lib/games/kerb-racing/renderer/materials.ts`
+
+**Estimated scope:** Medium (3 files)
+
+---
+
+### Task 12.6: Version Local Saves/Replays, Add IndexedDB Fallbacks & Migrate Ping Pong Sync (`audit/#8`, `P1-DB-01`, `P2-TEST-04`)
+
+**Description:** Embed explicit schema versions & legacy migrations inside `ping-pong`, `neon-dash`, and `replay-db.ts` payloads; add IndexedDB `onblocked`/`onabort` & owner-scoped in-memory fallbacks; cap `PongSave.winIds` (`recentWinIds` ring buffer + `soloWins` counter) with post-merge `MAX_STATE_BYTES` check; and migrate `PongGame.svelte` onto `createAccountStateController`.
+
+**Acceptance criteria:**
+
+- [ ] Legacy unversioned local saves migrate cleanly, and IndexedDB aborts/blocks fall back cleanly in-tab without crashing.
+- [ ] `PongSave` stays bounded (`<= 64 KB` enforced post-merge) and uses `createAccountStateController` instead of custom `fetch` sync.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/ping-pong/ tests/unit/neon-dash/ tests/unit/server/game-sync.test.ts`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Load legacy save fixtures and test IndexedDB blocked/aborted mocks.
+
+**Dependencies:** Task 8.2
+
+**Files likely touched:**
+
+- `src/lib/platform/storage/replay-db.ts`
+- `src/lib/games/ping-pong/progression/state.ts`
+- `src/lib/games/ping-pong/ui/PongGame.svelte`
+- `src/lib/games/neon-dash/progression/save.ts`
+- `src/lib/server/services/game-sync-service.ts`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+### Task 12.7: Polish UX, Accessibility, Night FOUC & Contrast (`P2-ARCH-03`, `P2-PERF-03`)
+
+**Description:** Add synchronous Night-theme init script in `src/app.html` (eliminating FOUC) and defer `matchMedia` overrides to `onMount`; create reusable `use:trapFocus` action for all `role="dialog"` modals (plus `Escape` close on `AuthModal`); darken `--ka-ink-muted` to `>= 4.5:1` contrast; and gate `scroll-behavior: smooth` + Kerb orbit spin under `prefers-reduced-motion`.
+
+**Acceptance criteria:**
+
+- [ ] Zero Day-mode flash on hard reload in Night mode and zero hydration warnings.
+- [ ] All modals trap `Tab` focus and restore trigger focus on close; Day/Night muted contrast passes `>= 4.5:1`.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit && npm run test:e2e -- tests/e2e/hub.spec.ts`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Keyboard Tab-cycle `AuthModal` and `PauseModal` in browser.
+
+**Dependencies:** None
+
+**Files likely touched:**
+
+- `src/app.html`
 - `src/routes/layout.css`
-- `src/routes/+layout.svelte`
-- `src/lib/assets/favicon.svg`
-- `src/lib/platform/game-catalog.ts`
+- `src/lib/platform/preferences.svelte.ts`
+- `src/lib/platform/ui/AuthModal.svelte`
+- `src/lib/games/kerb-racing/ui/PauseModal.svelte`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+### Checkpoint 12: Rendering, Input, Audio, Save & Accessibility Stability Verified
+
+- [ ] `npm run verify` and `npm run test:e2e` pass across all 3 games
+- [ ] DPR 3 mobile orientation, `wheel`/`contextmenu`, `pointerType === 'touch'`, WebGL context-loss, and legacy save migrations verified
+
+---
+
+## Phase 13: 40-Game Platform Decoupling, Caching & Scaling Architecture
+
+### Task 13.1: Fix Hub Metrics `ownerId` Bug, Lazy Card Summaries & Card CLS (`audit/README.md`, `P1-PERF-02`, `P2-PERF-02`)
+
+**Description:** Fix `kerb-racing` and `neon-dash` Hub `loadMetrics(ownerId)` ignoring `ownerId` (reading legacy unscoped keys instead of `/guest` or `/<ownerId>`), read lightweight owner-scoped Hub summaries without eagerly importing 40 full game progression/track catalogs on `/` boot, and reserve fixed metrics row height in `GameCard.svelte` (`CLS = 0`).
+
+**Acceptance criteria:**
+
+- [ ] Guest and signed-in progress saved in Kerb Racing, Ping Pong, and Neon Dash immediately match Hub card summaries across reload and account switches.
+- [ ] Loading `/` does not fetch full game progression/track catalogs until a game is launched or scrolled/cached cleanly.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/platform/client-registry.test.ts`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Save guest & signed-in Kerb/Neon progress, return to `/`, and verify card stats + cold network requests.
+
+**Dependencies:** Task 12.6
+
+**Files likely touched:**
+
+- `src/lib/platform/registry/client-registry.ts`
 - `src/lib/platform/ui/GameHub.svelte`
 - `src/lib/platform/ui/GameCard.svelte`
-- `src/lib/games/kerb-racing/ui/*.svelte`
+- `tests/unit/platform/client-registry.test.ts`
+
+**Estimated scope:** Medium (4 files)
 
 ---
 
-### Task R5: Platform Day/Night Mode, 3D Track Atmosphere & Per-Game Color Variation
+### Task 13.2: Decouple `src/lib/platform/` From Games & Make Catalog/Thumbnails Data-Driven (`P1-ARCH-01`, `P1-ARCH-02`, `audit/#6`)
 
-**Description:** Add global Day/Night theme switching across the `/` landing screen and game UIs (`src/lib/platform/theme.svelte.ts` + `layout.css`), add per-game accent palette variation (`GameThemeTokens` in `game-catalog.ts` & `GameCard.svelte`) so different games never share identical color styling, and add selectable `Auto / Day / Night` 3D track lighting in Kerb Racing (`viewport.ts`, `LevelSelect.svelte`, `MainMenu.svelte`, `PauseModal.svelte`).
+**Description:** Remove `kerb-racing` / `neon-dash` static imports from `client-auth.svelte.ts`, `LeaderboardSection.svelte` (lazy-mount via `IntersectionObserver`), and `leaderboard/types.ts`; extend `GameManifest` with `version`, `engine`, `enabled`, `thumbnailSrc`, `audioPack`, and `leaderboards` specs; replace `GameThumbnail.svelte` `if/else` slug switch with `<img>`; and block disabled/`coming-soon` games in `/games/[slug]` & APIs.
 
 **Acceptance criteria:**
 
-- [x] Day / Night toggle switches `/` and Kerb Racing UI cleanly between Warm Alabaster and Neutral Matte Carbon and persists across reloads.
-- [x] `GameManifest` defines structured per-game `theme` tokens (`accent`, `accentHover`, etc.) with curated non-neon variations so each game has distinct visual identity.
-- [x] Kerb Racing supports `Auto / Day / Night` 3D track atmosphere across all 4 circuits with clean resource management.
-- [x] Unit tests and Playwright E2E tests verify theme persistence, Day/Night toggle, and zero console errors.
+- [ ] `grep` across `src/lib/platform/` returns `0` static imports from `src/lib/games/*` (aside from dynamic `() => import()` in `client-registry.ts`).
+- [ ] `+layout.svelte` chunk contains `0` `kerb-racing` bytes; adding Game #41 needs zero edits to `client-auth`, `LeaderboardSection`, or `GameThumbnail`.
 
 **Verification:**
 
-- [x] Tests pass: `npm run test:unit && npm run test:e2e`
-- [x] Build succeeds: `npm run verify`
+- [ ] Tests pass: `npm run test:unit -- tests/unit/platform/`
+- [ ] Build succeeds: `npm run verify` (inspect build output chunk breakdown)
+- [ ] Manual check: Visit `/games/pacman` (`coming-soon`) and verify gated 404/disabled state.
 
----
-
-### Checkpoint 4.5: Multi-Game Platform Ready (After Tasks R1–R5)
-
-- [x] `npm run verify` passes with platform & Kerb Racing unit tests
-- [x] `npm run test:e2e` passes all hub and Kerb Racing E2E suites
-
----
-
-## Phase 5: AI Opponents, Grid Starts & Race Standings _(Kerb Racing)_
-
-### Task 15: AI Racing Line Curvature Profiler & Driver Controller
-
-**Description:** Generate lookahead curvature speed profiles per circuit and implement an AI driver controller emitting `InputFrame` commands for the shared deterministic `stepVehicle` physics, including skill variance, lateral overtaking offsets, and stuck-recovery logic.
-
-**Acceptance criteria:**
-
-- [x] AI racers brake smoothly before corners, target apexes, and accelerate cleanly on exits.
-- [x] Headless Vitest simulation confirms AI completes 3 full laps on all 4 circuits without getting stuck on barriers.
-- [x] Zero Three.js or DOM imports in `src/lib/ai/`.
-
-**Verification:**
-
-- [x] Tests pass: `npm run test:unit -- tests/unit/ai-driver.test.ts`
-- [x] Build succeeds: `npm run check && npm run lint`
-- [x] Manual check: Watch AI pack lap Club Circuit and Stelvio Park cleanly.
-
-**Dependencies:** Task 6, Task 12
+**Dependencies:** Task 13.1
 
 **Files likely touched:**
 
-- `src/lib/games/kerb-racing/ai/racing-line.ts`
-- `src/lib/games/kerb-racing/ai/driver.ts`
-- `tests/unit/kerb-racing/ai-driver.test.ts`
+- `src/lib/platform/game-catalog.ts`
+- `src/lib/platform/auth/client-auth.svelte.ts`
+- `src/lib/platform/ui/LeaderboardSection.svelte`
+- `src/lib/platform/ui/GameThumbnail.svelte`
+- `src/lib/platform/leaderboard/types.ts`
 
-**Estimated scope:** Medium (3 files)
-
----
-
-### Task 16: Car-to-Car Soft Collisions, Slipstream & Race Standings
-
-**Description:** Implement car-to-car bounding-circle impulse/separation physics, straight-line slipstream drag reduction behind leading cars, and live race standings sorting (`finished`, `finishTime`, `lap`, `s`).
-
-**Acceptance criteria:**
-
-- [x] Colliding cars separate cleanly with realistic velocity exchange and zero infinite overlap or extreme launch spikes.
-- [x] Trailing closely behind another car grants measurable slipstream acceleration bonus.
-- [x] Standings sort accurately during overtakes and lock final order once each car crosses the finish line.
-
-**Verification:**
-
-- [x] Tests pass: `npm run test:unit -- tests/unit/standings-and-collisions.test.ts`
-- [x] Build succeeds: `npm run check && npm run lint`
-- [x] Manual check: Verify position HUD flips cleanly during side-by-side overtakes.
-
-**Dependencies:** Task 15
-
-**Files likely touched:**
-
-- `src/lib/games/kerb-racing/physics/collisions.ts`
-- `src/lib/games/kerb-racing/game/standings.ts`
-- `tests/unit/kerb-racing/standings-and-collisions.test.ts`
-
-**Estimated scope:** Medium (3 files)
+**Estimated scope:** Medium (5 files)
 
 ---
 
-### Task 17: F1 Launch-Control Countdown, AI Rendering & Race Mode Integration
+### Task 13.3: Remove Redundant Static Game Routes, Purify Server Plugins & Hydrate Auth SSR (`P1-ARCH-03`, `P2-ARCH-02`, `P2-ARCH-04`)
 
-**Description:** Integrate staggered starting grids (4/6/8 cars per level), F1-style 5-red-light `LIGHTS OUT` countdown with throttle RPM launch window (`PERFECT LAUNCH` / `GOOD LAUNCH` / `WHEELSPIN` from `dummy.html` reference), distinct AI car liveries in Three.js, live Position (`P1 / 6`) + Gap HUD, and Race vs Time Trial mode selection.
+**Description:** Delete redundant `src/routes/games/{kerb-racing,ping-pong,neon-dash}/+page.svelte` routes in favor of `src/routes/games/[slug]/+page.svelte` (+ `+page.ts` 404 guard); extract `timing.ts` out of `hud-state.svelte.ts` for `kerb-racing-plugin.ts`; switch `server/games/registry.ts` to lazy `() => import(...)`; and add `+layout.server.ts` passing initial `{ user, dbOnline, googleEnabled }` so `GameAccessGate` does not stall on an `/api/auth/me` RTT.
 
 **Acceptance criteria:**
 
-- [x] Cars hold grid position until lights out; revving inside the green launch RPM band grants a clean launch boost without wheelspin.
-- [x] Player can race 4–8 AI opponents across all 4 levels, finish the race, and unlock next levels by finishing position or medal time.
-- [x] All AI car meshes are disposed cleanly on exit/restart.
+- [ ] All 3 games serve cleanly via `/games/[slug]`; unknown/disabled slugs return HTTP `404`.
+- [ ] `src/lib/server/` has `0` `.svelte.ts` imports; direct `/games/<slug>` entry does not block behind an extra `/api/auth/me` waterfall.
 
 **Verification:**
 
-- [x] Tests pass: `npm run test:unit`
-- [x] Build succeeds: `npm run check && npm run lint && npm run build`
-- [x] Manual check: Complete a full 4-car race on Level 1 and 6-car race on Level 2.
+- [ ] Tests pass: `npm run test:unit && npm run test:e2e -- tests/e2e/hub.spec.ts`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Verify `GameAccessGate` instant guest/auth continuation and 0–1 click play flow (`audit/#8`).
 
-**Dependencies:** Task 14, Task 16
+**Dependencies:** Task 9.4, Task 13.2
 
 **Files likely touched:**
 
+- `src/routes/+layout.server.ts`
+- `src/routes/games/[slug]/+page.ts`
+- `src/lib/platform/ui/GameAccessGate.svelte`
+- `src/lib/server/games/registry.ts`
+- `src/lib/server/games/kerb-racing-plugin.ts`
+
+**Estimated scope:** Medium (5 files + deleting 3 redundant `+page.svelte` files)
+
+---
+
+### Task 13.4: Fix `GameShell` Imperative Cancellation Race, Add `<svelte:boundary>` & `+error.svelte` (`audit/#5`, `P2-ARCH-01`, `P2-ARCH-05`, `P2-PERF-01`)
+
+**Description:** Scope imperative `PlayableGame` ownership, `ResizeObserver`, and partial-init cleanup strictly per `$effect` mount in `GameShell.svelte` so out-of-order `init()` resolves cannot destroy replacements; wrap `<GameComponent>` in `<svelte:boundary>` with Retry/Hub recovery; create themed `src/routes/+error.svelte`; show preload progress UI; and replace `SvelteMap`/`SvelteSet` in `Court.svelte` with plain `Map`/`Set`.
+
+**Acceptance criteria:**
+
+- [ ] Out-of-order `PlayableGame` mount A -> B destroys A cleanly without touching B; rejected `init()` disposes partial resources immediately.
+- [ ] Throwing inside a game renders a contained Retry/Hub fallback without breaking portal navigation or `+error.svelte`.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Exercise mock `PlayableGame` cancellation race & error boundary in unit/E2E test.
+
+**Dependencies:** Task 8.3
+
+**Files likely touched:**
+
+- `src/lib/platform/ui/GameShell.svelte`
+- `src/routes/+error.svelte`
+- `src/lib/games/ping-pong/ui/Court.svelte`
+- `src/lib/platform/engine/types.ts`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Task 13.5: Static Prerendering, CDN `Cache-Control` & Lean Audio Asset Footprint (`P1-ARCH-06`, `P1-PERF-03`, `P1-PERF-04`)
+
+**Description:** Add `export const prerender = true` on `/privacy`, `/terms`, `/support` (and edge cache on `/`); emit `Cache-Control: public, s-maxage=15, stale-while-revalidate=60` on leaderboard `GET` APIs + long-lived caching headers for `/audio/*` & `/og/*` in `vercel.json`/`_headers`; split `audio_manifest.json` per pack; and remove unimplemented game audio packs from active `static/audio/` deploy artifacts (archiving unused source packs cleanly until built).
+
+**Acceptance criteria:**
+
+- [ ] Active `static/audio/` ships only `shared`, `pingpong`, and `neon-dash` (with `audio-manifest.test.ts` passing); `audio_manifest` splits per pack.
+- [ ] Leaderboard `GET`s and static routes emit explicit `Cache-Control` headers.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/platform/audio-manifest.test.ts`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Inspect build output prerendered HTML files and preview response headers.
+
+**Dependencies:** Task 9.1, Task 13.2
+
+**Files likely touched:**
+
+- `src/routes/{privacy,terms,support}/+page.ts`
+- `src/routes/api/leaderboards/global/+server.ts`
+- `src/routes/api/games/[slug]/scores/+server.ts`
+- `src/lib/platform/audio/manifest.ts`
+- `static/audio/audio_manifest.json`
+
+**Estimated scope:** Medium (5 files + archiving unused audio folders)
+
+---
+
+### Task 13.6: MongoDB Projections, Daily/Weekly Leaderboards, Cursor Pagination & Migrations (`P1-DB-03`, `P1-DB-05`, `P2-DB-04`)
+
+**Description:** Persist extracted `metrics` on `GameStateDoc` and add `{ state: 0 }` projection on `listUserGameStates`; add daily/weekly leaderboard period buckets with TTL + "player's own rank" query + Zod service-boundary validation; and add `scripts/migrate.ts` to backfill `GLOBAL_RANKING_VERSION`.
+
+**Acceptance criteria:**
+
+- [ ] `fetchAccountOverview` never fetches full `state` blobs across 40+ games.
+- [ ] Leaderboards support `all-time`, `daily`, and `weekly` periods and player rank lookup; `scripts/migrate.ts` upgrades v1 docs cleanly.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/server/`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Verify `listUserGameStates` projection in repository unit/integration tests.
+
+**Dependencies:** Task 9.3, Task 10.3
+
+**Files likely touched:**
+
+- `src/lib/server/repositories/types.ts`
+- `src/lib/server/repositories/mongo-game-repository.ts`
+- `src/lib/server/repositories/mongo-global-repository.ts`
+- `src/lib/server/services/game-sync-service.ts`
+- `scripts/migrate.ts`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+### Checkpoint 13: 40-Game Isolation, Hub Transfer & Caching Verified
+
+- [ ] `npm run verify` passes with zero game imports in `src/lib/platform/`
+- [ ] Re-measure Hub and game cold-load transfer sizes in Chromium vs `audit/` baseline (`98.3 kB` Hub, `< 0.32 MB` games)
+- [ ] Confirm Hub card metrics match guest and signed-in game saves identically
+
+---
+
+## Phase 14: Integration/E2E Suite & Game #4 Readiness Gate
+
+### Task 14.1: Real MongoDB & 18-Route API Integration Tests + Coverage Gates (`P1-TEST-01`, `P1-TEST-02`, `P1-TEST-04`)
+
+**Description:** Add `tests/integration/mongo-repositories.test.ts` (running against `TEST_MONGODB_URI` / disposable MongoDB) verifying indexes, `E11000`, OCC retries, and atomic `runToken`/`authToken` consumption; add `tests/integration/api-routes.test.ts` testing all API `+server.ts` endpoints; and enable `@vitest/coverage-v8` thresholds in `vitest.config.ts`.
+
+**Acceptance criteria:**
+
+- [ ] Real MongoDB repository suite passes all constraints, TTLs, and OCC races.
+- [ ] Every `+server.ts` endpoint passes HTTP status (`400`/`401`/`403`/`413`/`429`/`503`) and cookie flag assertions.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit && npm run test:integration`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Review coverage output on `src/lib/server/` and `src/lib/platform/`.
+
+**Dependencies:** Phase 10, Task 9.3
+
+**Files likely touched:**
+
+- `tests/integration/mongo-repositories.test.ts`
+- `tests/integration/api-routes.test.ts`
+- `vitest.config.ts`
+- `package.json`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Task 14.2: Unmocked Auth E2E, Shared Lifecycle Adapter, WebKit/Mobile & Real Leak Assertions (`P1-TEST-03`, `P2-TEST-01..03`, `audit`)
+
+**Description:** Add `tests/e2e/authenticated-sync.spec.ts` against test MongoDB; create a reusable `GameShell` lifecycle E2E suite testing launch -> input -> hide/pause (`P`) -> resume -> restart -> exit across all 3 games; enable `webkit` and mobile-device projects in `playwright.config.ts`; assert zero net `G:`/`T:`/heap growth across 5× `?perf=1` cycles in `hub.spec.ts`; and move `clear-replays.ts` to `tests/fixtures/`.
+
+**Acceptance criteria:**
+
+- [ ] Chromium + WebKit + mobile (`390x844`) Playwright suites pass, including unmocked register/login/score-submit persistence.
+- [ ] 5× enter/exit `?perf=1` test asserts `G:` and `T:` return to cycle-1 baseline (`delta <= 0`).
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:e2e`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Inspect Playwright report across Chromium, WebKit, and mobile touch emulation.
+
+**Dependencies:** Phase 12, Phase 13, Task 14.1
+
+**Files likely touched:**
+
+- `playwright.config.ts`
+- `tests/e2e/hub.spec.ts`
+- `tests/e2e/authenticated-sync.spec.ts`
+- `tests/e2e/shared-shell-lifecycle.spec.ts`
+- `tests/fixtures/neon-dash-replays.ts`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+### Task 14.3: Repo Hygiene, Split Oversized Modules & Standardize Naming (`P2-AGENT-07`, `P2-TEST-05`, `P3-ARCH-01`, `P3-TEST-01`, `P3-AGENT-09`)
+
+**Description:** Delete empty `src/routes/api/games/kerb-racing/{career,records}` directories; fix `--ka-surface-subtle` -> `--ka-subtle` in `[slug]/+page.svelte`; split `kerb-racing/game/session.ts` (`663` lines), `GameCanvas.svelte` (`633` lines), and `audio-engine.ts` (`509` lines) cleanly `<= 450` lines; and fix audio/module naming parity (`tresure`, entrypoint conventions).
+
+**Acceptance criteria:**
+
+- [ ] Every `.ts`/`.svelte` file under `src/lib/` is `<= 450–500` lines; zero empty legacy API route folders remain.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit && npm run test:e2e`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Verify `wc -l src/lib/**/*.{ts,svelte}` line counts.
+
+**Dependencies:** Phase 12, Phase 13
+
+**Files likely touched:**
+
+- `src/routes/games/[slug]/+page.svelte`
 - `src/lib/games/kerb-racing/game/session.ts`
-- `src/lib/games/kerb-racing/ui/CountdownOverlay.svelte`
-- `src/lib/games/kerb-racing/ui/RaceHud.svelte`
-- `src/lib/games/kerb-racing/ui/LevelSelect.svelte`
+- `src/lib/games/kerb-racing/ui/GameCanvas.svelte`
+- `src/lib/platform/audio/audio-engine.ts`
 
-**Estimated scope:** Medium (4 files)
-
----
-
-### Checkpoint 5: Full Racing Game Complete (After Tasks 15–17)
-
-- [x] `npm run verify` passes with AI, collision, and standings tests
-- [x] Full 4–8 car grid races work across all 4 levels with competitive overtaking and career unlocks
-- [x] Review race pacing and AI difficulty with user before starting Phase 6
+**Estimated scope:** Medium (5 files)
 
 ---
 
-## Phase 6: Ghost Car, Camera Modes, Touch Controls & E2E Polish
+### Task 14.4: Game #4 Onboarding & Engine Expansion Gate (`multi_game_web_platform_architecture.md`, `P3-GAME-01`)
 
-### Task 18: Time Trial Ghost Car Playback & 3-Second Rewind Ring Buffer
-
-**Description:** Record compact sampled lap transforms (`s`, `x`, `y`, `z`, `yaw`) during Time Trial for translucent cyan 3D ghost playback, plus a fixed-capacity 3-second Rewind ring buffer (`Backspace`, ~30 Hz snapshots) in Time Trial / Free Practice per `dummy.html` reference.
+**Description:** Run `/add-dependency` evaluation with explicit user approval for Game #4's required engine(s) (e.g., `pixi.js` v8 + `@dimforge/rapier2d-compat` + optional `gsap`), configure Vite Rolldown chunk splitting + WASM handling so `/` and other games download `0` bytes of unused engines, build shared `src/lib/platform/assets/` loader (`WebP`/Draco-ready with progress bar) when needed, and validate Game #4 against all 7 items in the "Full Playable Game" production gate (`<= 5–10 MB` payload, 60 FPS, juice, 5× leak check, multi-input, server sync).
 
 **Acceptance criteria:**
 
-- [x] Setting a new personal best updates the saved ghost; subsequent Time Trial runs replay it smoothly via linear/angle interpolation.
-- [x] Holding Rewind (`Backspace`) smoothly steps back along the ring buffer without heap allocations or timer corruption.
-- [x] Ghost recorder, interpolator, and rewind ring buffer pass unit tests.
+- [ ] New engine dependencies (if approved) isolate cleanly into dedicated lazy Vite chunks (`< 500 kB`) with zero bundle bloat on `/` or existing 3 games.
+- [ ] Game #4 onboards with **zero edits** to `GameShell.svelte`, `GameHub.svelte`, `hooks.server.ts`, or `/api/games/[slug]/*` and clears all 7 production gate checks.
 
 **Verification:**
 
-- [x] Tests pass: `npm run test:unit -- tests/unit/ghost.test.ts`
-- [x] Build succeeds: `npm run check && npm run lint && npm run build`
-- [x] Manual check: Complete 2 Time Trial laps against ghost and test Rewind recovery after an off-track excursion.
+- [ ] Tests pass: `npm run test:unit && npm run test:e2e`
+- [ ] Build succeeds: `npm run verify`
+- [ ] Manual check: Verify `audit/README.md` 7-point gate and cold-load `< 5–10 MB` payload in Chromium.
 
-**Dependencies:** Task 13, Task 17
-
-**Files likely touched:**
-
-- `src/lib/games/kerb-racing/game/ghost.ts`
-- `src/lib/games/kerb-racing/renderer/car-mesh.ts`
-- `tests/unit/kerb-racing/ghost.test.ts`
-
-**Estimated scope:** Small (3 files)
-
----
-
-### Task 19: Camera Angles, Render Alpha Interpolation & Instanced Particles/Skids
-
-**Description:** Add `prevState` -> `currState` render interpolation by `alpha` for jitter-free 60/120/144+ Hz motion, camera angle cycling (`C` key / HUD toggle: Chase, Hood, Elevated) with impact micro-shake, radial car contact shadows (`dummy2.html`), GPU-composited `scaleX` RPM/redline & speed-line HUD polish, pre-allocated `InstancedMesh` ring buffers for tyre smoke, kerb dust, sparks, and road skid marks (`PARTICLE_CAP = 80`, `SKID_CAP = 160`), and car headlights on dusk/night Level 4.
-
-**Acceptance criteria:**
-
-- [x] Camera modes (`Chase`, `Hood`, `Elevated`) switch smoothly without car mesh clipping or NaN transforms.
-- [x] Render interpolation eliminates visible sub-frame step stutter while particle and skid pools stay strictly zero-allocation.
-
-**Verification:**
-
-- [x] Tests pass: `npm run test:unit`
-- [x] Build succeeds: `npm run check && npm run lint && npm run build`
-- [x] Manual check: Cycle all 3 camera views and drift across kerbs to verify skid marks, dust particles, and night headlights.
-
-**Dependencies:** Task 17
+**Dependencies:** Phase 13, Task 14.2 + User Game #4 / Dependency Approval
 
 **Files likely touched:**
 
-- `src/lib/games/kerb-racing/renderer/camera.ts`
-- `src/lib/games/kerb-racing/renderer/particles.ts`
-- `src/lib/games/kerb-racing/renderer/car-mesh.ts`
+- `package.json` (only upon explicit `/add-dependency` approval)
+- `vite.config.ts`
+- `src/lib/platform/assets/` (if texture/model loader needed)
+- `src/lib/games/<game-4>/`
 
-**Estimated scope:** Medium (3 files)
-
----
-
-### Task 20: Mobile Touch Controls, Accessibility & Full E2E Suite
-
-**Description:** Add responsive mobile touch overlay (`TouchControls.svelte` with left/right steer + brake/throttle pedals auto-detected on coarse pointers or toggleable), verify keyboard accessibility/ARIA labels across menus, and implement the comprehensive Playwright E2E suite.
-
-**Acceptance criteria:**
-
-- [x] Touch controls respond to multi-touch (steering while holding throttle/brake simultaneously) with zero viewport overflow at `390x844`.
-- [x] Playwright E2E tests verify Menu -> Level Select -> Grid Countdown -> Driving Inputs -> Pause -> Restart -> Persistence across all core flows.
-- [x] Full `npm run verify` and `npm run test:e2e` pass with zero errors.
-
-**Verification:**
-
-- [x] Tests pass: `npm run test:unit && npm run test:e2e`
-- [x] Build succeeds: `npm run verify`
-- [x] Manual check: Test mobile viewport emulation (`390x844`) and keyboard-only menu navigation.
-
-**Dependencies:** Task 18, Task 19
-
-**Files likely touched:**
-
-- `src/lib/games/kerb-racing/ui/TouchControls.svelte`
-- `src/lib/platform/input/controller.ts`
-- `src/lib/games/kerb-racing/ui/RaceHud.svelte`
-- `tests/e2e/kerb-racing/kerb-racing.spec.ts`
-
-**Estimated scope:** Medium (4 files)
+**Estimated scope:** Medium (4+ files scoped cleanly in sub-tasks once Game #4 is chosen)
 
 ---
 
-### Checkpoint 6: Release Ready (After Tasks 18–20)
+### Checkpoint 14: Full Production & 40-Game Scale Release Gate
 
-- [x] `npm run check`, `npm run lint`, `npm run test:unit`, `npm run test:e2e`, and `npm run build` all pass cleanly
-- [x] Create final `walkthrough.md` summary and confirm release readiness with user
-
-## Platform Persistence Follow-up
-
-- [x] Inventory the configured MongoDB collections for legacy Kerb Racing data.
-- [x] Retire the empty legacy persistence path and derive public standings from accepted score records.
-- [x] Make progress restore and personal-best writes safe under concurrent requests.
-- [x] Verify the revised writes against a disposable MongoDB database.
-- [x] Verify the account-scoped score outbox and reconnection retries.
-- [ ] Add durable account-scoped offline career saves and decide how guest progress is kept.
-- [ ] Add server-verifiable runs for competitive leaderboards.
-- [ ] Choose the deployment adapter, validate production secrets, and move index setup to deployment.
-- [x] Onboard Ping Pong through the shared platform and verify account restore, guest play, and arcade controls.
-
-## Neon Dash
-
-- [x] Port both rhythm stages and verify full clears at 60 and 144 Hz display rates.
-- [x] Add the accessible stage picker, playfield, controls, and hub entry.
-- [x] Verify account progress, public stage rankings, and retry-safe personal bests with disposable MongoDB.
-- [x] Pass the verification gate and full browser suite.
+- [ ] `npm run format && npm run verify` passes with zero errors/warnings and zero `>500 kB` shared chunks
+- [ ] `tests/integration/*` (real MongoDB + all 18 HTTP endpoints) passes
+- [ ] `npm run test:e2e` passes across Chromium, WebKit, and mobile (`390x844`), including 5× `?perf=1` leak checks (`G:`/`T:` delta `<= 0`)
+- [ ] `.agent/memory/decisions.md` and `.agent/memory/known-issues.md` updated with all architectural resolutions

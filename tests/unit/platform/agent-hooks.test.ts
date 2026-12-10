@@ -6,9 +6,27 @@ import { describe, expect, it } from 'vitest';
 const ROOT = process.cwd();
 const AGENT_DIR = join(ROOT, '.agent');
 
-function runHook(scriptRelative: string, payload: unknown): Record<string, unknown> {
-	const raw = execFileSync('node', [scriptRelative], {
-		cwd: AGENT_DIR,
+interface HookEntryConfig {
+	readonly hooks?: ReadonlyArray<{ readonly command?: string }>;
+}
+
+interface HooksFileConfig {
+	readonly 'sidequest-pre-tool-guard'?: { readonly PreToolUse?: readonly HookEntryConfig[] };
+	readonly 'sidequest-post-tool-audit'?: { readonly PostToolUse?: readonly HookEntryConfig[] };
+}
+
+function readHooksConfig(): HooksFileConfig {
+	return JSON.parse(readFileSync(join(AGENT_DIR, 'hooks.json'), 'utf8')) as HooksFileConfig;
+}
+
+function runConfiguredHook(command: string, payload: unknown): Record<string, unknown> {
+	const parts = command.trim().split(/\s+/);
+	const [bin, ...args] = parts;
+	if (!bin || args.length === 0) {
+		throw new Error(`Invalid hook command: ${command}`);
+	}
+	const raw = execFileSync(bin, args, {
+		cwd: ROOT,
 		input: JSON.stringify(payload),
 		encoding: 'utf8'
 	});
@@ -16,17 +34,17 @@ function runHook(scriptRelative: string, payload: unknown): Record<string, unkno
 }
 
 describe('.agent PreToolUse and PostToolUse hooks', () => {
-	it('parses hooks.json cleanly and enforces Side Quest pre-tool safety invariants', () => {
-		const hooksConfig = JSON.parse(readFileSync(join(AGENT_DIR, 'hooks.json'), 'utf8')) as Record<
-			string,
-			unknown
-		>;
-		expect(hooksConfig['sidequest-pre-tool-guard']).toBeDefined();
-		expect(hooksConfig['sidequest-post-tool-audit']).toBeDefined();
+	it('parses hooks.json cleanly and enforces Side Quest pre-tool safety invariants from repo root', () => {
+		const hooksConfig = readHooksConfig();
+		const preCmd = hooksConfig['sidequest-pre-tool-guard']?.PreToolUse?.[0]?.hooks?.[0]?.command;
+		const postCmd = hooksConfig['sidequest-post-tool-audit']?.PostToolUse?.[0]?.hooks?.[0]?.command;
+		expect(preCmd).toBe('node .agent/scripts/pre-tool-guard.mjs');
+		expect(postCmd).toBe('node .agent/scripts/post-tool-audit.mjs');
+		if (!preCmd || !postCmd) throw new Error('Expected pre and post hook commands');
 
 		const phaserStmt = ['import Phaser', 'from "phaser";'].join(' ');
 		expect(
-			runHook('./scripts/pre-tool-guard.mjs', {
+			runConfiguredHook(preCmd, {
 				cwd: ROOT,
 				toolCall: {
 					name: 'write_file',
@@ -36,7 +54,7 @@ describe('.agent PreToolUse and PostToolUse hooks', () => {
 		).toBe('deny');
 
 		expect(
-			runHook('./scripts/pre-tool-guard.mjs', {
+			runConfiguredHook(preCmd, {
 				cwd: ROOT,
 				toolCall: {
 					name: 'edit_file',
@@ -50,14 +68,14 @@ describe('.agent PreToolUse and PostToolUse hooks', () => {
 
 		const installCmd = ['npm', 'install', 'phaser'].join(' ');
 		expect(
-			runHook('./scripts/pre-tool-guard.mjs', {
+			runConfiguredHook(preCmd, {
 				cwd: ROOT,
 				toolCall: { name: 'run_command', args: { CommandLine: installCmd } }
 			}).decision
 		).toBe('ask');
 
 		expect(
-			runHook('./scripts/pre-tool-guard.mjs', {
+			runConfiguredHook(preCmd, {
 				cwd: ROOT,
 				toolCall: {
 					name: 'write_file',
@@ -71,14 +89,14 @@ describe('.agent PreToolUse and PostToolUse hooks', () => {
 
 		const gitStageDev = ['git', 'add', 'dev/'].join(' ');
 		expect(
-			runHook('./scripts/pre-tool-guard.mjs', {
+			runConfiguredHook(preCmd, {
 				cwd: ROOT,
 				toolCall: { name: 'run_command', args: { CommandLine: gitStageDev } }
 			}).decision
 		).toBe('deny');
 
 		expect(
-			runHook('./scripts/pre-tool-guard.mjs', {
+			runConfiguredHook(preCmd, {
 				cwd: ROOT,
 				toolCall: {
 					name: 'write_file',
@@ -89,10 +107,66 @@ describe('.agent PreToolUse and PostToolUse hooks', () => {
 				}
 			}).decision
 		).toBe('allow');
+
+		expect(
+			runConfiguredHook(preCmd, {
+				cwd: ROOT,
+				toolCall: {
+					name: 'write_file',
+					args: {
+						Path: 'src/routes/api/demo/+server.ts',
+						Content: 'export function GET(x: any) { return x; }'
+					}
+				}
+			}).decision
+		).toBe('deny');
+
+		expect(
+			runConfiguredHook(preCmd, {
+				cwd: ROOT,
+				toolCall: {
+					name: 'write_file',
+					args: {
+						Path: 'tests/unit/demo.test.ts',
+						Content: 'const y = {} as any;'
+					}
+				}
+			}).decision
+		).toBe('deny');
+
+		expect(
+			runConfiguredHook(preCmd, {
+				cwd: ROOT,
+				toolCall: {
+					name: 'write_file',
+					args: {
+						Path: 'src/lib/games/pacman/levels/stage1.ts',
+						Content: 'import RAPIER from "@dimforge/rapier2d-compat"; void RAPIER;'
+					}
+				}
+			}).decision
+		).toBe('deny');
+
+		expect(
+			runConfiguredHook(preCmd, {
+				cwd: ROOT,
+				toolCall: {
+					name: 'write_file',
+					args: {
+						Path: 'src/lib/games/pacman/game/sim.ts',
+						Content: 'export function tick() { void fetch("/api/cheat"); }'
+					}
+				}
+			}).decision
+		).toBe('deny');
 	});
 
 	it('runs PostToolUse audit cleanly without warnings on compliant src/ modules', () => {
-		const res = runHook('./scripts/post-tool-audit.mjs', {
+		const postCmd =
+			readHooksConfig()['sidequest-post-tool-audit']?.PostToolUse?.[0]?.hooks?.[0]?.command;
+		expect(postCmd).toBe('node .agent/scripts/post-tool-audit.mjs');
+		if (!postCmd) throw new Error('Expected post hook command');
+		const res = runConfiguredHook(postCmd, {
 			cwd: ROOT,
 			toolCall: {
 				name: 'edit_file',
@@ -119,6 +193,8 @@ describe('.agent PreToolUse and PostToolUse hooks', () => {
 			'rules/10-security-and-scores.md',
 			'rules/11-assets.md',
 			'rules/12-testing-and-release.md',
+			'rules/13-database-serverless.md',
+			'rules/14-security-and-secrets.md',
 			'skills/add-sidequest-game/SKILL.md',
 			'skills/integrate-game-audio/SKILL.md',
 			'skills/performance-audit/SKILL.md',

@@ -5,7 +5,7 @@
 	import type { GameShellControlsBridge } from '#lib/platform/engine/types.js';
 	import NextGameActions from '#lib/platform/ui/NextGameActions.svelte';
 	import {
-		getBrowserSessionStorage,
+		getResilientSessionStorage,
 		readRawStorage,
 		writeRawStorage
 	} from '#lib/platform/storage/json-storage.js';
@@ -57,7 +57,7 @@
 		alive = true,
 		pending: Promise<void> = Promise.resolve(),
 		syncMessage = $state('');
-	const storage = getBrowserSessionStorage();
+	const storage = getResilientSessionStorage();
 	function key() {
 		return 'sq_game_v1_ping-pong/' + (owner ?? 'guest');
 	}

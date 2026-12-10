@@ -8,6 +8,8 @@ export interface StorageLike {
 
 export const GAME_SESSION_KEY_PREFIX = 'sq_game_v1_';
 
+const tabSessionMemory = new Map<string, string>();
+
 export function isPlainRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -21,7 +23,101 @@ export function getBrowserLocalStorage(): StorageLike | null {
 }
 
 export function getBrowserSessionStorage(): StorageLike | null {
-	return typeof window !== 'undefined' ? window.sessionStorage : null;
+	try {
+		return typeof window !== 'undefined' ? window.sessionStorage : null;
+	} catch {
+		return null;
+	}
+}
+
+function collectStorageKeys(
+	primary: StorageLike | null,
+	fallback: ReadonlyMap<string, string>
+): string[] {
+	const seen = new Set<string>(fallback.keys());
+	if (primary && typeof primary.key === 'function' && typeof primary.length === 'number') {
+		try {
+			const len = primary.length;
+			for (let i = 0; i < len; i += 1) {
+				const k = primary.key(i);
+				if (k) seen.add(k);
+			}
+		} catch {
+			// Ignore primary storage enumeration errors gracefully
+		}
+	}
+	return Array.from(seen);
+}
+
+function safeGetPrimary(getPrimary: () => StorageLike | null): StorageLike | null {
+	try {
+		return getPrimary();
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Wraps a primary StorageLike with an in-memory fallback Map so blocked getters
+ * or quota errors keep tab-scoped state alive across remounts without throwing.
+ */
+export function createResilientStorage(
+	getPrimary: () => StorageLike | null,
+	fallback: Map<string, string> = tabSessionMemory
+): StorageLike {
+	return {
+		getItem: (key: string): string | null => {
+			if (fallback.has(key)) return fallback.get(key) ?? null;
+			try {
+				const primary = getPrimary();
+				return primary ? primary.getItem(key) : null;
+			} catch {
+				return null;
+			}
+		},
+		setItem: (key: string, value: string): void => {
+			try {
+				const primary = getPrimary();
+				if (primary) {
+					primary.setItem(key, value);
+					fallback.delete(key);
+					return;
+				}
+			} catch {
+				// Fall back to in-memory tab storage on SecurityError or QuotaExceededError
+			}
+			fallback.set(key, value);
+		},
+		removeItem: (key: string): void => {
+			fallback.delete(key);
+			try {
+				const primary = getPrimary();
+				if (primary && typeof primary.removeItem === 'function') {
+					primary.removeItem(key);
+				}
+			} catch {
+				// Ignore primary storage removal errors gracefully
+			}
+		},
+		key: (index: number): string | null =>
+			collectStorageKeys(safeGetPrimary(getPrimary), fallback)[index] ?? null,
+		get length(): number {
+			return collectStorageKeys(safeGetPrimary(getPrimary), fallback).length;
+		}
+	};
+}
+
+const resilientBrowserSessionStorage = createResilientStorage(getBrowserSessionStorage);
+
+/**
+ * Returns browser sessionStorage backed by tab-scoped memory when sessionStorage is blocked or full.
+ */
+export function getResilientSessionStorage(): StorageLike | null {
+	return typeof window !== 'undefined' ? resilientBrowserSessionStorage : null;
+}
+
+export function clearTabSessionMemoryForTest(): void {
+	tabSessionMemory.clear();
 }
 
 export function readRawStorage(
@@ -51,7 +147,7 @@ export function writeRawStorage(
 
 export function removeStorageKey(
 	key: string,
-	storage: StorageLike | null = getBrowserSessionStorage()
+	storage: StorageLike | null = getResilientSessionStorage()
 ): void {
 	if (!storage || typeof storage.removeItem !== 'function') return;
 	try {
@@ -63,7 +159,7 @@ export function removeStorageKey(
 
 export function clearPrefixedStorage(
 	prefix: string,
-	storage: StorageLike | null = getBrowserSessionStorage()
+	storage: StorageLike | null = getResilientSessionStorage()
 ): void {
 	if (!storage || typeof storage.removeItem !== 'function') return;
 	try {

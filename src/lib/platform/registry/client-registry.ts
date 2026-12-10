@@ -1,6 +1,6 @@
 import type { ClientGameRuntimeEntry } from '#lib/platform/engine/types.js';
 import { createGameProgressClient } from '#lib/platform/progression/game-storage.js';
-import { getBrowserSessionStorage, readRawStorage } from '#lib/platform/storage/json-storage.js';
+import { getResilientSessionStorage, readRawStorage } from '#lib/platform/storage/json-storage.js';
 
 /**
  * Lazy-loaded client runtime map mirroring server/games/registry.ts.
@@ -28,7 +28,7 @@ const CLIENT_RUNTIME_REGISTRY: Readonly<Record<string, ClientGameRuntimeEntry>> 
 				await import('#lib/games/ping-pong/progression/state.js');
 			const raw = readRawStorage(
 				'sq_game_v1_ping-pong/' + (ownerId ?? 'guest'),
-				getBrowserSessionStorage()
+				getResilientSessionStorage()
 			);
 			if (!raw) return extractPongMetrics(parseSave({}));
 			try {

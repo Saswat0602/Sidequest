@@ -37,7 +37,7 @@ export default defineConfig(
 		}
 	},
 	{
-		files: ['.agent/scripts/*.mjs', '.agent/templates/*.ts'],
+		files: ['.agent/scripts/*.mjs'],
 		...ts.configs.disableTypeChecked
 	},
 	{

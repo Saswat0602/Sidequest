@@ -1,13 +1,25 @@
 import type { GameProgressEnvelope, GameSaveDescriptor } from '#lib/platform/progression/types.js';
 import {
+	createResilientStorage,
 	GAME_SESSION_KEY_PREFIX,
-	getBrowserSessionStorage,
+	getResilientSessionStorage,
 	isPlainRecord,
 	readRawStorage,
 	removeStorageKey,
 	type StorageLike,
 	writeRawStorage
 } from '#lib/platform/storage/json-storage.js';
+
+const explicitStorageFallbacks = new WeakMap<StorageLike, Map<string, string>>();
+
+function getExplicitFallbackMap(storage: StorageLike): Map<string, string> {
+	let map = explicitStorageFallbacks.get(storage);
+	if (!map) {
+		map = new Map<string, string>();
+		explicitStorageFallbacks.set(storage, map);
+	}
+	return map;
+}
 
 interface SyncAccount {
 	readonly userId: string;
@@ -39,7 +51,7 @@ export function createGameProgressClient<TState>(
 ): GameProgressClient<TState> {
 	const storageKey = `${GAME_SESSION_KEY_PREFIX}${descriptor.slug}`;
 
-	const loadLocal = (storage: StorageLike | null = getBrowserSessionStorage()): TState => {
+	const loadLocal = (storage: StorageLike | null = getResilientSessionStorage()): TState => {
 		const raw = readRawStorage(storageKey, storage);
 		if (!raw) return descriptor.createDefault();
 		try {
@@ -52,12 +64,12 @@ export function createGameProgressClient<TState>(
 
 	const saveLocal = (
 		state: TState,
-		storage: StorageLike | null = getBrowserSessionStorage()
+		storage: StorageLike | null = getResilientSessionStorage()
 	): void => {
 		writeRawStorage(storageKey, state, storage);
 	};
 
-	const clearLocal = (storage: StorageLike | null = getBrowserSessionStorage()): void => {
+	const clearLocal = (storage: StorageLike | null = getResilientSessionStorage()): void => {
 		removeStorageKey(storageKey, storage);
 	};
 
@@ -65,7 +77,7 @@ export function createGameProgressClient<TState>(
 		localState: TState | null,
 		isAuthenticated: boolean,
 		online: boolean,
-		storage: StorageLike | null = getBrowserSessionStorage(),
+		storage: StorageLike | null = getResilientSessionStorage(),
 		account?: SyncAccount
 	): Promise<TState | null> => {
 		if (!isAuthenticated || !online || typeof fetch === 'undefined') return null;
@@ -128,7 +140,9 @@ export function createAccountStateController<TState>(
 	}
 ): AccountStateController<TState> {
 	const base = createGameProgressClient(descriptor);
-	const rawStorage = options?.storage ?? getBrowserSessionStorage();
+	const rawStorage = options?.storage
+		? createResilientStorage(() => options.storage ?? null, getExplicitFallbackMap(options.storage))
+		: getResilientSessionStorage();
 	const isOnline = options?.online ?? (() => true);
 	const suffix = owner ? `/${encodeURIComponent(owner)}` : '/guest';
 	const dirtyKey = `${base.storageKey}${suffix}/dirty`;

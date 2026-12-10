@@ -4,23 +4,25 @@ Shared workspace intelligence for **Antigravity**, **Codex**, and **Claude Code*
 
 ## 1. Rules (`.agent/rules/`)
 
-`00-core-behavior.md` uses `trigger: always_on`; rules `01`–`12` use `trigger: model_decision` so agents load only what the current task touches:
+`00-core-behavior.md` uses `trigger: always_on`; rules `01`–`14` use `trigger: model_decision` so agents load only what the current task touches:
 
-| Rule File                                                                      | Scope / When to Read                                                                   |
-| :----------------------------------------------------------------------------- | :------------------------------------------------------------------------------------- |
-| [00-core-behavior.md](./rules/00-core-behavior.md)                             | **Always read**: Approved engines, behavior rules, zero `any`, Day/Night restraint     |
-| [01-tech-stack-and-architecture.md](./rules/01-tech-stack-and-architecture.md) | Game isolation, pure simulation boundary, `GameShell`, `PlayableGame`, registry parity |
-| [02-game-loop-and-lifecycle.md](./rules/02-game-loop-and-lifecycle.md)         | `FIXED_DT = 1/60`, RAF only, `visibilitychange` blur pause, input poll, `destroy()`    |
-| [03-performance-and-memory.md](./rules/03-performance-and-memory.md)           | `16.6 ms` frame budget, zero-GC hot paths, object pooling, DOM avoidance, leak checks  |
-| [04-canvas2d.md](./rules/04-canvas2d.md)                                       | Desktop and mobile DPR caps, resize, path batching, offscreen surfaces                 |
-| [05-pixi-rapier2d.md](./rules/05-pixi-rapier2d.md)                             | PixiJS v8 + Rapier2D WASM lifecycle, fixed step, `world.free()` & `app.destroy()`      |
-| [06-threejs.md](./rules/06-threejs.md)                                         | Three.js resizing, shader warm-up, instancing, chunking, GPU ownership                 |
-| [07-svelte-ui.md](./rules/07-svelte-ui.md)                                     | Svelte 5 Runes, ~20 Hz HUD bridge, CSS tokens, `blur()`, WebGL error alert             |
-| [08-input-audio-mobile.md](./rules/08-input-audio-mobile.md)                   | Play-surface defaults, actual touch, background audio, first play, accessibility       |
-| [09-code-quality-typescript.md](./rules/09-code-quality-typescript.md)         | Zero `any`, SvelteKit 3 API rules, complexity caps, `#lib/` aliases                    |
-| [10-security-and-scores.md](./rules/10-security-and-scores.md)                 | Guest isolation, storage fallback, schema versions, score integrity                    |
-| [11-assets.md](./rules/11-assets.md)                                           | `static/audio/` runtime manifest, WebP/AVIF & Draco `.glb` budgets, untracked `dev/`   |
-| [12-testing-and-release.md](./rules/12-testing-and-release.md)                 | Mandatory `verify` + Playwright + `?perf=1` leak checks + memory logging               |
+| Rule File                                                                      | Scope / When to Read                                                                      |
+| :----------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------- |
+| [00-core-behavior.md](./rules/00-core-behavior.md)                             | **Always read**: Approved engines, behavior rules, zero `any`, Day/Night restraint        |
+| [01-tech-stack-and-architecture.md](./rules/01-tech-stack-and-architecture.md) | Game isolation, pure simulation boundary, `GameShell`, `PlayableGame`, registry parity    |
+| [02-game-loop-and-lifecycle.md](./rules/02-game-loop-and-lifecycle.md)         | `FIXED_DT = 1/60`, RAF only, `visibilitychange` blur pause, input poll, `destroy()`       |
+| [03-performance-and-memory.md](./rules/03-performance-and-memory.md)           | `16.6 ms` frame budget, zero-GC hot paths, object pooling, DOM avoidance, leak checks     |
+| [04-canvas2d.md](./rules/04-canvas2d.md)                                       | Desktop and mobile DPR caps, resize, path batching, offscreen surfaces                    |
+| [05-pixi-rapier2d.md](./rules/05-pixi-rapier2d.md)                             | _[PLANNED — NOT INSTALLED]_ PixiJS v8 + Rapier2D WASM lifecycle, `world.free()`, disposal |
+| [06-threejs.md](./rules/06-threejs.md)                                         | Three.js resizing, shader warm-up, instancing, chunking, GPU ownership                    |
+| [07-svelte-ui.md](./rules/07-svelte-ui.md)                                     | Svelte 5 Runes, ~20 Hz HUD bridge, CSS tokens, `blur()`, WebGL error alert                |
+| [08-input-audio-mobile.md](./rules/08-input-audio-mobile.md)                   | Play-surface defaults, actual touch, background audio, first play, accessibility          |
+| [09-code-quality-typescript.md](./rules/09-code-quality-typescript.md)         | Zero `any`, SvelteKit 3 API rules, complexity caps, `#lib/` aliases                       |
+| [10-security-and-scores.md](./rules/10-security-and-scores.md)                 | Guest isolation, storage fallback, schema versions, score integrity                       |
+| [11-assets.md](./rules/11-assets.md)                                           | `static/audio/` runtime manifest, WebP/AVIF & Draco `.glb` budgets, untracked `dev/`      |
+| [12-testing-and-release.md](./rules/12-testing-and-release.md)                 | Mandatory `verify` + Playwright + `?perf=1` leak checks + memory logging                  |
+| [13-database-serverless.md](./rules/13-database-serverless.md)                 | Serverless MongoDB pooling, zero runtime DDL, 40-game schemas, OCC, TTL & retention       |
+| [14-security-and-secrets.md](./rules/14-security-and-secrets.md)               | Fail-closed prod secrets, distributed anti-cheat, OAuth guards, CSP, rate limiting        |
 
 ## 2. Skills & Slash Workflows (`.agent/skills/`)
 
@@ -49,5 +51,5 @@ _(Note: Antigravity 2.0 unifies legacy `workflows/*.md` and `skills/*/SKILL.md` 
 
 ## 5. Lifecycle Hooks (`.agent/hooks.json`)
 
-- `PreToolUse` (`scripts/pre-tool-guard.mjs`) — Blocks `any`/`@ts-ignore`/`eslint-disable`, blocks React/R3F/Phaser imports, blocks `setInterval` gameplay loops, blocks `localStorage` guest leaks, blocks rendering/DOM inside pure sim, blocks `git add dev/`, and prompts on dependency installs or `.env` edits.
-- `PostToolUse` (`scripts/post-tool-audit.mjs`) — Flags suspicious paths, RAF and listener cleanup, literal DPR limits, capability-only touch UI, and missing renderer disposal. These source checks are advisory. Use the release workflow to verify real browser behavior.
+- `PreToolUse` (`.agent/scripts/pre-tool-guard.mjs`) — Blocks `any`/`@ts-ignore`/`eslint-disable`, blocks React/R3F/Phaser imports, blocks `setInterval` gameplay loops, blocks `localStorage` guest leaks, blocks rendering/DOM/network inside pure sim, blocks `git add dev/`, and prompts on dependency installs or `.env` edits.
+- `PostToolUse` (`.agent/scripts/post-tool-audit.mjs`) — Flags suspicious paths, RAF and listener cleanup, literal DPR limits, capability-only touch UI, and missing renderer disposal. These source checks are advisory. Use the release workflow to verify real browser behavior.

@@ -3,9 +3,11 @@ trigger: model_decision
 description: PixiJS v8 rendering and Rapier2D WASM physics rules for physics-heavy 2D games.
 ---
 
-# 05 — PixiJS + Rapier2D Standards
+# 05 — PixiJS + Rapier2D Standards _([PLANNED — NOT INSTALLED])_
 
-Use PixiJS v8 + Rapier2D (`@dimforge/rapier2d-compat`) for physics-driven 2D games (Angry Birds, Ragdoll Archer, Devil Door, Neon Blade, Shooter, Skyhook 2D).
+> **Status:** Neither `pixi.js` nor `@dimforge/rapier2d-compat` is currently installed in `package.json`. Do not import them without explicit `/add-dependency` approval, Vite Rolldown `codeSplitting` chunks, and WASM bundling verification.
+
+Use PixiJS v8 + Rapier2D (`@dimforge/rapier2d-compat`) when approved for physics-driven 2D games (Angry Birds, Ragdoll Archer, Devil Door, Neon Blade, Shooter, Skyhook 2D).
 
 - **Singleton WASM Initialization**: Load Rapier2D WASM once per session asynchronously inside `init()` with a visible loading indicator; never block initial Hub load.
 - **Fixed-Step Synchronization**: Step `world.step()` strictly at `FIXED_DT = 1 / 60` inside `FixedStepAccumulator`, keep entity transforms in pure TS structures for interpolation, and copy poses to Pixi sprites/containers during `render(alpha)`.

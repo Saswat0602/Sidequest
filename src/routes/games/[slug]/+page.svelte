@@ -12,7 +12,9 @@
 <GameHead {game} />
 
 {#if game}
-	<GameShell {game} />
+	{#key game.slug}
+		<GameShell {game} />
+	{/key}
 {:else}
 	<main
 		data-testid="unknown-game-route"

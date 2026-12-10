@@ -77,22 +77,24 @@ if (
 	);
 }
 
-if (/\bnew\s+THREE\.WebGLRenderer\s*\(/.test(contents) && !/\.dispose\s*\(\)/.test(contents)) {
-	warnings.push('THREE.WebGLRenderer detected without dispose() cleanup.');
+if (/\bnew\s+(?:THREE\.)?WebGLRenderer\s*\(/.test(contents) && !/\.dispose\s*\(\)/.test(contents)) {
+	warnings.push('WebGLRenderer detected without dispose() cleanup.');
 }
 
 if (
 	/window\.addEventListener\s*\(/.test(contents) &&
-	!/window\.removeEventListener\s*\(/.test(contents)
+	!/window\.removeEventListener\s*\(/.test(contents) &&
+	!/\.abort\s*\(/.test(contents)
 ) {
 	warnings.push('window.addEventListener detected without matching removeEventListener cleanup.');
 }
 
 if (
-	/document\.addEventListener\s*\(\s*['"]visibilitychange['"]/.test(contents) &&
-	!/document\.removeEventListener\s*\(\s*['"]visibilitychange['"]/.test(contents)
+	/document\.addEventListener\s*\(/.test(contents) &&
+	!/document\.removeEventListener\s*\(/.test(contents) &&
+	!/\.abort\s*\(/.test(contents)
 ) {
-	warnings.push('Check visibilitychange listener cleanup on route exit or effect teardown.');
+	warnings.push('document.addEventListener detected without matching removeEventListener cleanup.');
 }
 
 if (warnings.length === 0) {

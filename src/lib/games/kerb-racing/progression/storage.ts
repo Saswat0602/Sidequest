@@ -25,7 +25,7 @@ import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
 import { createGameProgressClient } from '#lib/platform/progression/game-storage.js';
 import type { GameSaveDescriptor, UnifiedGameMetrics } from '#lib/platform/progression/types.js';
 import {
-	getBrowserSessionStorage,
+	getResilientSessionStorage,
 	isPlainRecord,
 	readRawStorage,
 	type StorageLike,
@@ -174,7 +174,7 @@ export const kerbSaveDescriptor: GameSaveDescriptor<CareerSaveData> = {
 export const kerbProgressClient = createGameProgressClient(kerbSaveDescriptor);
 
 export function loadCareerSave(
-	storage: StorageLike | null = getBrowserSessionStorage(),
+	storage: StorageLike | null = getResilientSessionStorage(),
 	catalog: readonly TrackDefinition[] = TRACK_CATALOG
 ): CareerSaveData {
 	return parseCareerSave(readRawStorage(CAREER_STORAGE_KEY, storage), catalog);
@@ -182,7 +182,7 @@ export function loadCareerSave(
 
 export function saveCareerSave(
 	save: CareerSaveData,
-	storage: StorageLike | null = getBrowserSessionStorage()
+	storage: StorageLike | null = getResilientSessionStorage()
 ): void {
 	writeRawStorage(CAREER_STORAGE_KEY, save, storage);
 }

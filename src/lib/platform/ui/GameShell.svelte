@@ -139,9 +139,10 @@
 	}
 
 	onMount(() => {
+		const slug = game.slug;
 		showPerf = new URLSearchParams(window.location.search).get('perf') === '1';
 		audioMutedFallback = platformAudio.muted;
-		void platformAudio.preloadForGame(game.slug);
+		void platformAudio.preloadForGame(slug);
 
 		const handleUnlock = (): void => {
 			platformAudio.unlock();
@@ -160,6 +161,7 @@
 			window.removeEventListener('keydown', handleUnlock);
 			window.removeEventListener('keydown', handleShellKeyDown);
 			document.removeEventListener('fullscreenchange', handleFullscreenChange);
+			platformAudio.releaseGame(slug);
 		};
 	});
 
@@ -224,7 +226,6 @@
 
 	onDestroy(() => {
 		cleanupImperative();
-		platformAudio.releaseGame(game.slug);
 	});
 </script>
 

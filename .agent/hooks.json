@@ -6,7 +6,7 @@
 				"hooks": [
 					{
 						"type": "command",
-						"command": "node ./scripts/pre-tool-guard.mjs",
+						"command": "node .agent/scripts/pre-tool-guard.mjs",
 						"timeout": 10
 					}
 				]
@@ -20,7 +20,7 @@
 				"hooks": [
 					{
 						"type": "command",
-						"command": "node ./scripts/post-tool-audit.mjs",
+						"command": "node .agent/scripts/post-tool-audit.mjs",
 						"timeout": 10
 					}
 				]

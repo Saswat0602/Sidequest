@@ -392,4 +392,145 @@ test.describe('Multi-game Hub launcher', () => {
 		expect(consoleErrors).toEqual([]);
 		expect(pageErrors).toEqual([]);
 	});
+
+	test('allows guest launch, SPA Hub return, and game re-entry when window.sessionStorage getter throws', async ({
+		page
+	}) => {
+		const consoleErrors: string[] = [];
+		const pageErrors: string[] = [];
+		page.on('console', (msg) => {
+			if (msg.type() === 'error') consoleErrors.push(msg.text());
+		});
+		page.on('pageerror', (error) => {
+			pageErrors.push(error.message);
+		});
+
+		await page.addInitScript(() => {
+			Object.defineProperty(window, 'sessionStorage', {
+				configurable: true,
+				get() {
+					throw new DOMException('Blocked sessionStorage', 'SecurityError');
+				}
+			});
+		});
+
+		await page.goto('/games/ping-pong');
+		await expect(page.getByTestId('game-access-gate')).toBeVisible();
+		await expect(page.getByTestId('guest-continue-btn')).toBeVisible();
+		await page.getByTestId('guest-continue-btn').click();
+
+		await expect(page.getByRole('button', { name: 'Start match' })).toBeVisible();
+		await page.getByRole('button', { name: 'Start match' }).click();
+		await expect(page.getByLabel('Ping Pong court')).toBeVisible();
+
+		// Return to Hub and re-enter via SPA navigation; guest session survives in tab memory
+		await page.getByTestId('shell-hub-link').click();
+		await expect(page.getByTestId('game-hub')).toBeVisible();
+		await page.getByTestId('play-game-ping-pong').click();
+		await expect(page).toHaveURL(/\/games\/ping-pong$/);
+		await expect(page.getByTestId('game-access-gate')).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Start match' })).toBeVisible();
+
+		expect(consoleErrors).toEqual([]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test('cancels delayed game music and cache refills when exiting back to Hub mid-load', async ({
+		page
+	}) => {
+		const consoleErrors: string[] = [];
+		const pageErrors: string[] = [];
+		page.on('console', (msg) => {
+			if (msg.type() === 'error') consoleErrors.push(msg.text());
+		});
+		page.on('pageerror', (error) => {
+			pageErrors.push(error.message);
+		});
+
+		await page.addInitScript(() => {
+			const w = window as unknown as {
+				__sqTrackAfterExit?: boolean;
+				__sqStartedAfterExit?: number;
+				__sqDecodedAfterExit?: number;
+			};
+			w.__sqTrackAfterExit = false;
+			w.__sqStartedAfterExit = 0;
+			w.__sqDecodedAfterExit = 0;
+			const origCreateSource = Object.getOwnPropertyDescriptor(
+				AudioContext.prototype,
+				'createBufferSource'
+			)?.value as ((this: AudioContext) => AudioBufferSourceNode) | undefined;
+			if (origCreateSource) {
+				AudioContext.prototype.createBufferSource = function (this: AudioContext) {
+					const src = origCreateSource.call(this);
+					const origStart = src.start.bind(src);
+					src.start = function (...args: Parameters<AudioBufferSourceNode['start']>) {
+						if (w.__sqTrackAfterExit && src.loop) {
+							w.__sqStartedAfterExit = (w.__sqStartedAfterExit ?? 0) + 1;
+						}
+						return origStart(...args);
+					};
+					return src;
+				};
+			}
+			const origDecode = Object.getOwnPropertyDescriptor(AudioContext.prototype, 'decodeAudioData')
+				?.value as AudioContext['decodeAudioData'] | undefined;
+			if (origDecode) {
+				AudioContext.prototype.decodeAudioData = function (
+					this: AudioContext,
+					...args: Parameters<AudioContext['decodeAudioData']>
+				) {
+					if (w.__sqTrackAfterExit) {
+						w.__sqDecodedAfterExit = (w.__sqDecodedAfterExit ?? 0) + 1;
+					}
+					return origDecode.apply(this, args);
+				};
+			}
+		});
+
+		let releaseMusic!: () => void;
+		let musicRequested = false;
+		const musicGate = new Promise<void>((resolve) => {
+			releaseMusic = resolve;
+		});
+
+		await page.route('**/audio/pingpong/bgm_lofi.*', async (route) => {
+			musicRequested = true;
+			await musicGate;
+			await route.continue();
+		});
+
+		await page.goto('/games/ping-pong');
+		await page.getByTestId('guest-continue-btn').click();
+		await page.getByRole('button', { name: 'Start match' }).click();
+		await expect(page.getByLabel('Ping Pong court')).toBeVisible();
+		await expect.poll(() => musicRequested).toBe(true);
+
+		// Exit back to Hub while bgm_lofi is still pending, mark exit boundary, then release network response
+		await page.getByTestId('shell-hub-link').click();
+		await expect(page.getByTestId('game-hub')).toBeVisible();
+		await page.evaluate(() => {
+			const w = window as unknown as { __sqTrackAfterExit?: boolean };
+			w.__sqTrackAfterExit = true;
+		});
+
+		releaseMusic();
+		await page.waitForTimeout(350);
+
+		const postExitStats = await page.evaluate(() => {
+			const w = window as unknown as {
+				__sqStartedAfterExit?: number;
+				__sqDecodedAfterExit?: number;
+			};
+			return {
+				startedAfterExit: w.__sqStartedAfterExit ?? 0,
+				decodedAfterExit: w.__sqDecodedAfterExit ?? 0
+			};
+		});
+		expect(postExitStats.startedAfterExit).toBe(0);
+		expect(postExitStats.decodedAfterExit).toBe(0);
+
+		expect(consoleErrors).toEqual([]);
+		expect(pageErrors).toEqual([]);
+	});
 });

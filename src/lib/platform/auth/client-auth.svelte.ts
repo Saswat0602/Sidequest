@@ -19,7 +19,7 @@ import type {
 import {
 	clearPrefixedStorage,
 	GAME_SESSION_KEY_PREFIX,
-	getBrowserSessionStorage,
+	getResilientSessionStorage,
 	isPlainRecord,
 	readRawStorage,
 	removeStorageKey
@@ -54,7 +54,7 @@ class ClientAuthStore {
 	pendingLaunchRoute = $state<string | null>(null);
 
 	private readGuestFlag(): boolean {
-		const session = getBrowserSessionStorage();
+		const session = getResilientSessionStorage();
 		if (!session) return false;
 		try {
 			return session.getItem(GUEST_SESSION_KEY) === '1';
@@ -64,7 +64,7 @@ class ClientAuthStore {
 	}
 
 	private writeGuestFlag(active: boolean): void {
-		const session = getBrowserSessionStorage();
+		const session = getResilientSessionStorage();
 		if (!session) return;
 		try {
 			if (active) {
@@ -228,7 +228,7 @@ class ClientAuthStore {
 			this.user = null;
 			this.guestActive = false;
 			this.writeGuestFlag(false);
-			clearPrefixedStorage(GAME_SESSION_KEY_PREFIX, getBrowserSessionStorage());
+			clearPrefixedStorage(GAME_SESSION_KEY_PREFIX, getResilientSessionStorage());
 			if (prevUserId) {
 				void clearAccountReplays(prevUserId);
 			}
@@ -246,7 +246,7 @@ class ClientAuthStore {
 
 		this.careerSync = this.careerSync.then(async () => {
 			if (!this.online || this.user?.id !== userId) return null;
-			const storage = getBrowserSessionStorage();
+			const storage = getResilientSessionStorage();
 			const guestKey = `${kerbProgressClient.storageKey}/guest`;
 			const rawGuest = readRawStorage(guestKey, storage);
 			let localSave: CareerSaveData | null = null;

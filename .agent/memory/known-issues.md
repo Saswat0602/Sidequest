@@ -4,12 +4,19 @@ Log non-obvious bugs and exact root causes/fixes here so future sessions never r
 
 ## Open findings from the platform audit
 
-- **Guest launch can stall when storage is blocked.** A throwing `sessionStorage` getter escaped the helper before auth initialization and left Ping Pong on its preparing screen. The regression check should deny the getter and confirm guest start and remount still work.
-- **A pending audio request can outlive its game.** Delaying Ping Pong's music request until after returning to the Hub started a looping source on the Hub. The regression check should delay a cue across route exit and verify that playback and the game cache stay released.
-
-See [the platform audit](../../game-engine/game-platform-audit.md) for the remaining findings and verification limits.
+See [the platform audit](../../audit/game-platform-audit.md) and [tasks/plan.md](../../tasks/plan.md) for remaining Phases 9–14 items and hardware verification limits.
 
 ## Resolved pitfalls
+
+- **Guest Launch Stalled When `window.sessionStorage` Getter Threw or Quota Exceeded**:
+  - **Symptom**: Throwing `SecurityError` from `window.sessionStorage` escaped `getBrowserSessionStorage()` before `authState.refresh()` entered its error handler, freezing `<GameAccessGate>` on `"Preparing..."`, and `setItem` quota failures reset `guestActive` on remount.
+  - **Root Cause**: `getBrowserSessionStorage()` lacked `try/catch` and `client-auth.svelte.ts` / `createAccountStateController` had no tab-scoped fallback storage across remounts.
+  - **Fix**: Guarded `getBrowserSessionStorage()` and added `createResilientStorage()` + `getResilientSessionStorage()` (`src/lib/platform/storage/json-storage.ts`) backing blocked/full storage with a tab-scoped `Map` cleared on `logout()` and tested in `game-storage.test.ts` + `hub.spec.ts`.
+
+- **Pending Audio Fetch/Decode Outlived Route Exit & `setSlowMo` Filter Leaked**:
+  - **Symptom**: Delayed `bgm_lofi.ogg` responses started looping on `/` after exiting Ping Pong, and exiting while paused left `bgmFilter` attenuated at `650 Hz`.
+  - **Root Cause**: `SideQuestAudioEngine` did not track pack epochs/abort signals across async awaits, `GameShell.svelte` only called `releaseGame()` in `onDestroy` without `{#key game.slug}`, and `stopBgm()`/`releasePack()` did not reset `setSlowMo(false)`.
+  - **Fix**: Added per-pack epochs, `AbortController` cancellation, and `bgmSequence`/`loopRequests` checks in `audio-engine.ts`, keyed `<GameShell {game} />` in `/games/[slug]/+page.svelte`, and reset `setSlowMo(false)` in `stopBgm()` and `releasePack()`.
 
 - **Shared Interpolation Scratch Object Hijacked Chase Camera (Kerb Racing)**:
   - **Symptom**: In Grand Prix Race mode, `Cam: Chase` tracked the brown AI car while the player's red car sat behind or steered blindly off track into grass (`0 KM/H`).

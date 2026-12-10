@@ -181,4 +181,86 @@ describe('Side Quest Platform AudioEngine', () => {
 		engine.releasePack('skyhook');
 		expect(engine.getCachedBufferCount()).toBe(1); // shared/ui_click stays warm
 	});
+
+	it('cancels pending playBgm, playLoop, and preloadForGame when released mid-flight and resets slowMo on stop/release', async () => {
+		const { sources, filterFreq, fetchedUrls } = createFakeAudioEnv();
+		let releaseDelayedFetch!: () => void;
+		const delayedBgmPromise = new Promise<Response>((resolve) => {
+			releaseDelayedFetch = () => resolve(new Response(new Uint8Array([1, 2, 3, 4]).buffer));
+		});
+		let releaseSharedFetch!: () => void;
+		const delayedSharedPromise = new Promise<Response>((resolve) => {
+			releaseSharedFetch = () => resolve(new Response(new Uint8Array([1, 2, 3, 4]).buffer));
+		});
+
+		const baseFetch = globalThis.fetch;
+		vi.stubGlobal(
+			'fetch',
+			vi.fn((url: string | URL | Request, init?: RequestInit) => {
+				const u = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+				if (u.includes('/audio/neon-dash/bgm_dash')) {
+					fetchedUrls.push(u);
+					return delayedBgmPromise;
+				}
+				if (u.includes('/audio/shared/ui_click')) {
+					fetchedUrls.push(u);
+					return delayedSharedPromise;
+				}
+				return baseFetch(url, init);
+			})
+		);
+
+		const engine = new SideQuestAudioEngine();
+		engine.unlock();
+
+		// 1. Start playBgm and playLoop while bgm_dash fetch is pending, then exit via releaseGame
+		const pendingBgm = engine.playBgm('neon-dash', 'bgm_dash', 0.4);
+		const pendingLoop = engine.playLoop('skyhook', 'wind_loop');
+		engine.setSlowMo(true);
+		expect(filterFreq.value).toBe(650);
+
+		engine.releaseGame('neon-dash');
+		expect(filterFreq.value).toBe(20_000); // releasePack resets leaked slowMo filter
+		engine.stopLoop('skyhook', 'wind_loop');
+
+		releaseDelayedFetch();
+		releaseSharedFetch();
+		expect(await pendingBgm).toBe(false);
+		await pendingLoop;
+
+		// Delayed decode must NOT start any AudioBufferSourceNode or refill neon-dash cache
+		expect(sources.length).toBe(0);
+		expect(engine.getCachedBufferCount()).toBe(0);
+
+		// 2. Re-entering and releasing during preloadForGame('neon-dash') aborts pack preload after shared
+		let releaseSecondShared!: () => void;
+		const secondSharedPromise = new Promise<Response>((resolve) => {
+			releaseSecondShared = () => resolve(new Response(new Uint8Array([5, 6, 7, 8]).buffer));
+		});
+		const engine2 = new SideQuestAudioEngine();
+		engine2.unlock();
+		const preloadCalls: string[] = [];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn((url: string | URL | Request, init?: RequestInit) => {
+				const u = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+				preloadCalls.push(u);
+				if (u.includes('/audio/shared/ui_click')) return secondSharedPromise;
+				return baseFetch(url, init);
+			})
+		);
+
+		const preloadPromise = engine2.preloadForGame('neon-dash');
+		engine2.releaseGame('neon-dash');
+		releaseSecondShared();
+		await preloadPromise;
+		expect(preloadCalls.some((u) => u.includes('/audio/neon-dash/'))).toBe(false);
+
+		// 3. stopBgm alone resets slowMo filter even if called directly
+		await engine2.playBgm('neon-dash', 'bgm_dash', 0.1);
+		engine2.setSlowMo(true);
+		expect(filterFreq.value).toBe(650);
+		engine2.stopBgm(0.1);
+		expect(filterFreq.value).toBe(20_000);
+	});
 });

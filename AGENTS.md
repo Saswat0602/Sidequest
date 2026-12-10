@@ -1,17 +1,17 @@
 # AGENTS.md — Side Quest (Multi-Game Platform & Kerb Racing)
 
 > **Modular Rules, Skills, Templates, Memory & Hooks (Antigravity / Codex / Claude Code):**
-> All project rules (`00`–`12`), slash workflows & skills, templates, memory logs, and automated `PreToolUse`/`PostToolUse` hooks live in [`.agent/`](./.agent/README.md) (see also [CLAUDE.md](./CLAUDE.md)). Before any task:
+> All project rules (`00`–`14`), slash workflows & skills, templates, memory logs, and automated `PreToolUse`/`PostToolUse` hooks live in [`.agent/`](./.agent/README.md) (see also [CLAUDE.md](./CLAUDE.md)). Before any task:
 >
 > 1. Read [`.agent/rules/00-core-behavior.md`](./.agent/rules/00-core-behavior.md) (always) and [`.agent/README.md`](./.agent/README.md) to pick matching rules.
-> 2. Read [`.agent/rules/01-tech-stack-and-architecture.md`](./.agent/rules/01-tech-stack-and-architecture.md) and [`.agent/rules/02-game-loop-and-lifecycle.md`](./.agent/rules/02-game-loop-and-lifecycle.md) for any game/loop/state work.
+> 2. Read [`.agent/rules/01-tech-stack-and-architecture.md`](./.agent/rules/01-tech-stack-and-architecture.md) and [`.agent/rules/02-game-loop-and-lifecycle.md`](./.agent/rules/02-game-loop-and-lifecycle.md) for any game/loop/state work (and [`13-database-serverless.md`](./.agent/rules/13-database-serverless.md) / [`14-security-and-secrets.md`](./.agent/rules/14-security-and-secrets.md) for DB, auth, or API changes).
 > 3. Follow matching skills/workflows in `.agent/skills/` (`new-game`, `fix-bug`, `release`, `add-sidequest-game`, `integrate-game-audio`, `performance-audit`, `fix-jitter-lag`) and reuse `.agent/templates/`.
 > 4. Check and update `.agent/memory/decisions.md` and `.agent/memory/known-issues.md` when resolving pitfalls or making architectural changes.
 > 5. Never mark work done until all gates in [`.agent/rules/12-testing-and-release.md`](./.agent/rules/12-testing-and-release.md) pass.
 
 ## Project Overview
 
-**Side Quest** is a multi-game browser gaming platform built with **SvelteKit 3**, **Svelte 5 (runes mode)**, **TypeScript (strict)**, **Tailwind CSS v4**, **Canvas 2D / PixiJS + Rapier2D / Three.js**, and **MongoDB**. The root route (`/`) presents the **Game Hub** launcher where players choose a game, and each game lives in its own isolated domain module (`src/lib/games/<slug>/`) mounted through `<GameShell>` (`/games/<slug>` custom or dynamic `/games/[slug]`).
+**Side Quest** is a multi-game browser gaming platform built with **SvelteKit 3** (configured in `vite.config.ts`; no `svelte.config.js`), **Svelte 5 (runes mode)**, **TypeScript (strict)**, **Tailwind CSS v4**, **Canvas 2D / Vanilla Three.js** (with **PixiJS + Rapier2D** planned via `/add-dependency`), and **MongoDB**. The root route (`/`) presents the **Game Hub** launcher where players choose a game, and each game lives in its own isolated domain module (`src/lib/games/<slug>/`) mounted through `<GameShell>` on `/games/[slug]`.
 
 ## Commands
 
@@ -32,40 +32,48 @@ Keep shared platform infrastructure, individual games, simulation, rendering, au
 
 ```text
 src/
+├── env.ts                             # Typed $app/env/private env var schema (defineEnvVars)
+├── hooks.server.ts                    # Request auth/DB locals & security headers
 ├── routes/
 │   ├── +layout.svelte                 # App shell, favicon, default title, global CSS
-│   ├── layout.css                     # Shared design tokens and clean neutral palette
+│   ├── layout.css                     # Shared Day/Night (--ka-*) design tokens
 │   ├── +page.svelte                   # Clean initial landing screen & Game Hub launcher
+│   ├── profile/, verify-email/, reset-password/, privacy/, terms/, support/
+│   ├── api/                           # auth/*, account/*, games/[slug]/*, leaderboards/*, support
 │   └── games/
-│       └── kerb-racing/+page.svelte   # Isolated route per game (/games/<slug>)
+│       └── [slug]/+page.svelte        # Canonical dynamic game route (<GameHead> + <GameShell>)
 ├── lib/
 │   ├── platform/                      # Shared multi-game engine & portal infrastructure
 │   │   ├── audio/                     # Typed static AudioEngine (static/audio/audio_manifest.json)
-│   │   ├── engine/                    # PlayableGame contract & ClientGameRuntimeEntry
-│   │   ├── game-catalog.ts            # GameManifest & per-game color palette registry
+│   │   ├── auth/                      # Client auth store & score-outbox orchestration
+│   │   ├── display/                   # HiDPI 2D canvas viewport helpers (desktop<=2, mobile<=1.5)
+│   │   ├── engine/                    # PlayableGame contract, GameShellControlsBridge, ClientGameRuntimeEntry
+│   │   ├── game-catalog.ts            # GameManifest & per-game non-neon palette registry
 │   │   ├── theme.svelte.ts            # Shared Day / Night theme state & persistence
-│   │   ├── loop.ts                    # Shared deterministic FixedStepAccumulator
+│   │   ├── loop.ts                    # Shared deterministic FixedStepAccumulator (MAX_FRAME_DT = 0.05)
 │   │   ├── input/                     # Shared Keyboard + Gamepad polling -> InputFrame
+│   │   ├── juice/                     # Hitstop & screen shake utilities
 │   │   ├── progression/               # createAccountStateController + durable score-outbox
 │   │   ├── registry/                  # Lazy client-registry () => import(...) map
-│   │   ├── storage/                   # sessionStorage isolation + replay-db (IndexedDB ghosts)
-│   │   └── ui/                        # GameHub, GameAccessGate, GameShell, PerfMonitor
+│   │   ├── storage/                   # Resilient sessionStorage fallback + replay-db (IndexedDB)
+│   │   └── ui/                        # GameHub, GameAccessGate, GameShell, GameCard, PerfMonitor
 │   ├── server/                        # Auth, MongoDB repos, anti-cheat runTokens, game plugins
 │   └── games/
-│       ├── kerb-racing/               # Flagship 3D circuit racer
+│       ├── kerb-racing/               # Flagship 3D circuit racer (Three.js)
 │       ├── ping-pong/                 # Canvas 2D arcade table tennis
 │       └── neon-dash/                 # Canvas 2D rhythm platformer
 ```
 
 ### Hard Architectural Rules
 
-1. **Multi-Game Isolation**: Each game lives under `src/lib/games/<slug>/` and `src/routes/games/<slug>/`. Never cross-import between two different games; shared primitives belong strictly in `src/lib/platform/`.
-2. **Pure Simulation Isolation**: Pure simulation modules (`src/lib/platform/loop.ts`, and per-game `track/`, `physics/`, `ai/`, `game/` except `.svelte.ts` UI bridges, and `progression/` except `storage.ts`) MUST NOT import `three`, DOM/browser globals (`window`, `document`), or Svelte APIs. They must run deterministically in Node/Vitest.
-3. **Fixed-Timestep Determinism**: Simulation steps run at `FIXED_DT = 1 / 60` seconds with frame-delta clamping so results do not vary with monitor refresh rate.
-4. **Renderer Ownership & Disposal**: All Three.js scene objects, procedural meshes, materials, and cameras live in each game's `renderer/` folder. Every created `BufferGeometry`, `Material`, `Texture`, and `WebGLRenderer` must be explicitly disposed on track change or route unmount (e.g., when returning to `/`).
-5. **Svelte 5 Runes Mode**: `vite.config.ts` enforces runes mode across the project. Use `$state`, `$derived`, `$effect`, and `$props`. Keep high-frequency 60 Hz simulation data in plain TypeScript objects and sync throttled/display snapshots into reactive `.svelte.ts` state for the HUD.
-6. **No Dumping-Ground Files**: Never create `utils.ts`, `helpers.ts`, `common/`, or `misc/`. Place every file in its specific domain folder above.
-7. **Path Aliases**: Use `#lib/...` (configured in `package.json`) for cross-module imports inside `src/lib/`.
+1. **Multi-Game Isolation**: Each game lives under `src/lib/games/<slug>/` and mounts through `src/routes/games/[slug]/+page.svelte` + `<GameShell>`. Never cross-import between two different games; shared primitives belong strictly in `src/lib/platform/`.
+2. **Client Runtime Contracts**: Register games lazily in `client-registry.ts` using either `kind: 'svelte'` (a Svelte 5 wrapper registering `GameShellControlsBridge`) or `kind: 'imperative'` (`PlayableGame`). Keep Hub summaries lightweight and independent of game internals.
+3. **Pure Simulation Isolation**: Pure simulation modules (`src/lib/platform/loop.ts`, and per-game `track/`, `physics/`, `ai/`, `game/` except `.svelte.ts` UI bridges, and `progression/` except `storage.ts`) MUST NOT import `three`, `pixi.js`, `@dimforge/rapier2d-compat`, DOM/browser globals (`window`, `document`), or Svelte APIs. They must run deterministically in Node/Vitest.
+4. **Fixed-Timestep Determinism**: Simulation steps run at `FIXED_DT = 1 / 60` seconds with `MAX_FRAME_DT = 0.05` clamping so results do not vary with monitor refresh rate.
+5. **Renderer Ownership & Disposal**: All Three.js / Canvas / Pixi scene objects, procedural meshes, materials, and cameras live in each game's `renderer/` folder. Every created `BufferGeometry`, `Material`, `Texture`, `InstancedMesh`, shadow target, and `WebGLRenderer` must be explicitly disposed on track change or route unmount (e.g., when returning to `/`).
+6. **Svelte 5 Runes Mode**: `vite.config.ts` enforces runes mode across the project. Use `$state`, `$derived`, `$effect`, and `$props`. Keep high-frequency 60 Hz simulation data in plain TypeScript objects and sync throttled/display snapshots into reactive `.svelte.ts` state for the HUD.
+7. **No Dumping-Ground Files**: Never create `utils.ts`, `helpers.ts`, `common/`, or `misc/`. Place every file in its specific domain folder above.
+8. **Path Aliases**: Use `#lib/...` (configured in `package.json`) for cross-module imports inside `src/lib/`.
 
 ## Visual Design, Landing Screen & Clean Color System
 
@@ -84,9 +92,9 @@ UI across `/` and every `/games/<slug>` game must feel intentionally crafted, re
 Smooth, lag-free, low-latency driving feel is a first-class requirement on every change:
 
 - **Fast Input Response**: Poll keyboard, gamepad, and touch inputs at the start of every frame with zero artificial delay on throttle/brake/steer; blur clicked HUD buttons immediately so `Space` (handbrake) never triggers UI focus actions.
-- **Jitter-Free Frame Pacing**: Run physics at `FIXED_DT = 1 / 60` (`MAX_FRAME_DT = 0.1`), and drive camera tracking with frame-rate-independent exponential smoothing (`1 - Math.exp(-k * dt)`) and shortest-angle yaw wrapping so motion stays silky across 60/120/144+ Hz displays.
+- **Jitter-Free Frame Pacing**: Run physics at `FIXED_DT = 1 / 60` (`MAX_FRAME_DT = 0.05` from `#lib/platform/loop.js`), and drive camera tracking with frame-rate-independent exponential smoothing (`1 - Math.exp(-k * dt)`) and shortest-angle yaw wrapping so motion stays silky across 60/120/144+ Hz displays.
 - **Zero Per-Frame GC / Lag Spikes**: Never allocate objects, arrays, `THREE.Vector3`s, or run `JSON.parse`/`localStorage` inside 60 Hz physics, AI, audio, or render hot paths; reuse pre-allocated scratch buffers and `Float64Array` tables.
-- **Lean GPU & DOM Budget**: Cap `devicePixelRatio` at `<= 2`, keep shadow maps `<= 1024x1024`, merge or instance static/particle geometry to minimize draw calls, throttle reactive Svelte HUD snapshots (`~20 Hz`), and avoid forced DOM layout reflows during animation frames.
+- **Lean GPU & DOM Budget**: Cap `devicePixelRatio` at `<= 2` on desktop and `<= 1.5` on mobile, keep shadow maps `<= 1024x1024`, merge or instance static/particle geometry to minimize draw calls, throttle reactive Svelte HUD snapshots (`~20 Hz`), and avoid forced DOM layout reflows during animation frames.
 
 ## Code Quality & Type Safety
 

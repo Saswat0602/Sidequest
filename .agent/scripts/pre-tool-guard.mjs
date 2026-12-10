@@ -87,7 +87,10 @@ if (toolName === 'write_file' || toolName === 'edit_file') {
 		}
 	}
 
-	if (relPath.startsWith('src/lib/') && (relPath.endsWith('.ts') || relPath.endsWith('.svelte'))) {
+	if (
+		(relPath.startsWith('src/') || relPath.startsWith('tests/')) &&
+		(relPath.endsWith('.ts') || relPath.endsWith('.svelte'))
+	) {
 		const text = collectWrittenSnippets(args).join('\n');
 
 		if (/@ts-ignore\b|@ts-nocheck\b|\beslint-disable\b|:\s*any\b|\bas\s+any\b|<any>/.test(text)) {
@@ -97,6 +100,10 @@ if (toolName === 'write_file' || toolName === 'edit_file') {
 			);
 			process.exit(0);
 		}
+	}
+
+	if (relPath.startsWith('src/lib/') && (relPath.endsWith('.ts') || relPath.endsWith('.svelte'))) {
+		const text = collectWrittenSnippets(args).join('\n');
 
 		if (
 			/^src\/lib\/games\/[^/]+\/(progression|game|ui)\//.test(relPath) &&
@@ -121,13 +128,16 @@ if (toolName === 'write_file' || toolName === 'edit_file') {
 		}
 
 		if (
-			/^src\/lib\/games\/[^/]+\/(track|physics|ai|game)\//.test(relPath) &&
+			/^src\/lib\/games\/[^/]+\/(track|physics|ai|game|levels)\//.test(relPath) &&
 			!relPath.endsWith('.svelte.ts') &&
-			(/from\s+['"](three|pixi\.js|svelte)['"]/.test(text) || /\b(window|document)\./.test(text))
+			(/from\s+['"](three|pixi\.js|@dimforge\/rapier[^'"]+|svelte)['"]/.test(text) ||
+				/\b(window|document|localStorage|sessionStorage)\b|\b(fetch|requestAnimationFrame)\s*\(/.test(
+					text
+				))
 		) {
 			respond(
 				'deny',
-				`Blocked by Side Quest pure-simulation hook on ${relPath}: simulation modules cannot import three/pixi/svelte or access window/document.`
+				`Blocked by Side Quest pure-simulation hook on ${relPath}: simulation modules cannot import three/pixi/rapier/svelte or access window/document/storage/fetch/RAF.`
 			);
 			process.exit(0);
 		}
