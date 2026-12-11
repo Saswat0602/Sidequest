@@ -49,7 +49,7 @@ describe('error sanitization and observability reporting', () => {
 				sentryDsn: 'https://pub@o1.ingest.sentry.io/42',
 				appVersion: '1.2.3'
 			},
-			fetchImpl: fetchMock as unknown as typeof fetch
+			fetchImpl: fetchMock
 		});
 
 		expect(errSpy).toHaveBeenCalledOnce();
@@ -66,30 +66,30 @@ describe('error sanitization and observability reporting', () => {
 		expect(fetchMock).toHaveBeenCalledOnce();
 		const [endpoint, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
 		expect(endpoint).toBe('https://o1.ingest.sentry.io/api/42/envelope/');
-		expect(String(init.body)).toContain('"release":"1.2.3"');
+		expect(typeof init.body === 'string' ? init.body : '').toContain('"release":"1.2.3"');
 		errSpy.mockRestore();
 	});
 
-	it('sanitizes unexpected errors in hooks.client.ts and keeps 404 navigation quiet', () => {
+	it('sanitizes unexpected errors in hooks.client.ts and keeps framework 404 navigation quiet', () => {
 		const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const mockEvent = {
+			params: {},
+			route: { id: null },
 			url: new URL('https://sidequest.example/verify-email?token=raw-token')
 		} as unknown as Parameters<typeof handleClientError>[0]['event'];
 
 		const notFound = handleClientError({
-			error: new Error('Not found'),
-			event: mockEvent,
-			status: 404,
-			message: 'Not found'
+			kind: 'framework',
+			error: { status: 404, message: 'Not found' },
+			event: mockEvent
 		});
 		expect(notFound).toEqual({ message: 'Page not found.' });
 		expect(errSpy).not.toHaveBeenCalled();
 
 		const crash = handleClientError({
+			kind: 'unknown',
 			error: new Error('Boom for player@example.com'),
-			event: mockEvent,
-			status: 500,
-			message: 'Internal Error'
+			event: mockEvent
 		});
 		expect(crash).toEqual({
 			message: 'Something went wrong. Please reload or return to the Hub.'

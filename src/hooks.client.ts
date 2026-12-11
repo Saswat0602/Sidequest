@@ -4,9 +4,9 @@ import {
 	summarizeSafeError
 } from '#lib/platform/observability/error-sanitizer.js';
 
-export const handleError: HandleClientError = ({ error, event, status }) => {
-	if (status === 404) {
-		return { message: 'Page not found.' };
+export const handleError: HandleClientError = ({ kind, error, event }) => {
+	if (kind === 'framework') {
+		return { message: error.status === 404 ? 'Page not found.' : 'Request failed.' };
 	}
 
 	const summary = summarizeSafeError(error);
@@ -20,7 +20,7 @@ export const handleError: HandleClientError = ({ error, event, status }) => {
 			level: 'error',
 			source: 'client',
 			errorId,
-			status,
+			kind,
 			path: scrubSensitiveText(event.url.pathname),
 			errorType: summary.errorType,
 			message: summary.message
