@@ -297,6 +297,13 @@ test.describe('Multi-game Hub launcher', () => {
 		await page.getByTestId('support-submit-btn').click();
 		await expect(page.getByTestId('support-success')).toContainText('#ticket12');
 
+		// Verify honest 503 error alert when both DB & SMTP fail on /support
+		await page.unroute('**/api/support');
+		await page.getByLabel('Subject').fill('Offline Check');
+		await page.getByLabel('Details').fill('Testing offline 503 handling when DB is unconfigured.');
+		await page.getByTestId('support-submit-btn').click();
+		await expect(page.getByRole('alert')).toContainText('temporarily unavailable');
+
 		// Forgot password mode inside AuthModal
 		await page.route('**/api/auth/forgot-password', (route) =>
 			route.fulfill({

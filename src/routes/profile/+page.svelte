@@ -43,6 +43,11 @@
 	let profileError = $state<string | null>(null);
 	let passwordNotice = $state<string | null>(null);
 	let passwordError = $state<string | null>(null);
+	let exportingData = $state(false);
+	let deleteConfirmOpen = $state(false);
+	let deleteHandleInput = $state('');
+	let deleteError = $state<string | null>(null);
+	let deletingAccount = $state(false);
 
 	function hydrateForm(loaded: AccountProfile): void {
 		profile = loaded;
@@ -174,6 +179,48 @@
 		signOutOpen = false;
 		profile = null;
 		void goto(resolve('/'));
+	}
+
+	async function handleExportData(): Promise<void> {
+		exportingData = true;
+		profileError = null;
+		try {
+			const res = await fetch('/api/account/export');
+			if (!res.ok) {
+				profileError = 'Unable to export account data right now.';
+				return;
+			}
+			const blob = await res.blob();
+			const url = URL.createObjectURL(blob);
+			const link = document.createElement('a');
+			link.href = url;
+			link.download = `sidequest-${profile?.handle ?? 'account'}-export.json`;
+			document.body.append(link);
+			link.click();
+			link.remove();
+			URL.revokeObjectURL(url);
+		} catch {
+			profileError = 'Network error while exporting account data.';
+		} finally {
+			exportingData = false;
+		}
+	}
+
+	async function handleDeleteAccount(event: SubmitEvent): Promise<void> {
+		event.preventDefault();
+		deletingAccount = true;
+		deleteError = null;
+		try {
+			const deleted = await authState.deleteAccount(deleteHandleInput);
+			if (!deleted) {
+				deleteError = authState.error ?? 'Unable to delete account.';
+				return;
+			}
+			profile = null;
+			void goto(resolve('/'));
+		} finally {
+			deletingAccount = false;
+		}
 	}
 </script>
 
@@ -640,6 +687,79 @@
 						</li>
 					{/each}
 				</ul>
+			</section>
+
+			<!-- Section 5: Data Portability & Account Deletion -->
+			<section
+				class="border-t border-[var(--ka-border)] py-8"
+				aria-labelledby="profile-privacy-heading"
+			>
+				<h2 id="profile-privacy-heading" class="text-base font-bold">Data &amp; Privacy</h2>
+				<p class="mt-1 text-xs text-[var(--ka-ink-secondary)]">
+					Download a complete JSON copy of your account records or permanently delete your account
+					and saved cloud progress.
+				</p>
+
+				<div class="mt-4 flex flex-wrap items-center gap-3">
+					<button
+						type="button"
+						data-testid="export-account-btn"
+						disabled={exportingData}
+						onclick={() => void handleExportData()}
+						class="min-h-10 cursor-pointer rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-4 py-2 text-xs font-semibold hover:border-[var(--ka-border-strong)] disabled:opacity-50"
+					>
+						{exportingData ? 'Preparing Export...' : 'Download My Data (JSON)'}
+					</button>
+					<button
+						type="button"
+						data-testid="open-delete-account-btn"
+						onclick={() => {
+							deleteConfirmOpen = !deleteConfirmOpen;
+							deleteError = null;
+							deleteHandleInput = '';
+						}}
+						class="min-h-10 cursor-pointer rounded-lg border border-[#b92b27]/40 bg-[var(--ka-surface)] px-4 py-2 text-xs font-semibold text-[#b92b27] hover:border-[#b92b27]"
+					>
+						{deleteConfirmOpen ? 'Cancel Deletion' : 'Delete Account'}
+					</button>
+				</div>
+
+				{#if deleteConfirmOpen}
+					<form
+						class="mt-4 max-w-md space-y-3 border-l-2 border-[#b92b27] pl-4"
+						onsubmit={handleDeleteAccount}
+					>
+						<p class="text-xs leading-relaxed text-[var(--ka-ink-secondary)]">
+							This permanently removes your profile, leaderboard scores, saves, and support history.
+							Type your handle <strong class="text-[var(--ka-ink)]">
+								{profile?.handle ?? authState.user.handle}
+							</strong> to confirm.
+						</p>
+						{#if deleteError}
+							<p role="alert" class="text-xs font-medium text-[var(--ka-warn-ink)]">
+								{deleteError}
+							</p>
+						{/if}
+						<div class="flex flex-wrap gap-2">
+							<input
+								type="text"
+								required
+								data-testid="delete-handle-input"
+								bind:value={deleteHandleInput}
+								placeholder="Confirm player handle"
+								class="min-w-44 flex-1 rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-3 py-2 text-sm focus:border-[#b92b27] focus:outline-none"
+							/>
+							<button
+								type="submit"
+								data-testid="confirm-delete-account-btn"
+								disabled={deletingAccount}
+								class="min-h-10 cursor-pointer rounded-lg bg-[#b92b27] px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+							>
+								{deletingAccount ? 'Deleting...' : 'Permanently Delete'}
+							</button>
+						</div>
+					</form>
+				{/if}
 			</section>
 		{/if}
 	</main>

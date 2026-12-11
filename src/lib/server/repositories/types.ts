@@ -190,10 +190,20 @@ export interface ProfileUpdatePatch {
 	readonly emailVerified?: boolean;
 }
 
+export interface AccountRawExportSnapshot {
+	readonly user: UserDoc;
+	readonly globalRanking: GlobalRankingDoc | null;
+	readonly gameStates: readonly GameStateDoc[];
+	readonly gameScores: readonly GameScoreDoc[];
+	readonly supportTickets: readonly SupportTicketDoc[];
+}
+
 export interface AccountProfileRepository {
 	updateProfile: (userId: string, patch: ProfileUpdatePatch) => Promise<UserDoc | null>;
 	updatePasswordHash: (userId: string, passwordHash: string) => Promise<void>;
 	cascadeHandleUpdate: (userId: string, handle: string) => Promise<void>;
+	exportAccountData?: (userId: string) => Promise<AccountRawExportSnapshot | null>;
+	deleteAccountCascade?: (userId: string, emailHash: string | null) => Promise<void>;
 }
 
 export interface AuthTokenRepository {

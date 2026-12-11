@@ -21,6 +21,8 @@ import {
 	resolveUserBySessionToken
 } from '#lib/server/services/auth-service.js';
 import {
+	deleteUserAccount,
+	exportUserAccountData,
 	loadAccountProfile,
 	updateAccountPassword,
 	updateAccountProfileDetails
@@ -104,6 +106,35 @@ function createTestRepos() {
 		},
 		cascadeHandleUpdate: (_userId, handle) => {
 			cascadedHandles.push(handle);
+			return Promise.resolve();
+		},
+		exportAccountData: (userId) => {
+			const user = userMap.get(userId);
+			if (!user) return Promise.resolve(null);
+			const supportTickets = Array.from(ticketMap.values()).filter(
+				(t) => t.userId === userId || (user.emailHash && t.replyEmailHash === user.emailHash)
+			);
+			return Promise.resolve({
+				user,
+				globalRanking: null,
+				gameStates: [],
+				gameScores: [],
+				supportTickets
+			});
+		},
+		deleteAccountCascade: (userId, emailHash) => {
+			userMap.delete(userId);
+			for (const [k, s] of sessionMap.entries()) {
+				if (s.userId === userId) sessionMap.delete(k);
+			}
+			for (let i = tokenList.length - 1; i >= 0; i -= 1) {
+				if (tokenList[i].userId === userId) tokenList.splice(i, 1);
+			}
+			for (const [id, t] of ticketMap.entries()) {
+				if (t.userId === userId || (emailHash && t.replyEmailHash === emailHash)) {
+					ticketMap.delete(id);
+				}
+			}
 			return Promise.resolve();
 		}
 	};
@@ -327,5 +358,52 @@ describe('Account profile, email verification, password reset & support service'
 			expect(stored?.mailSent).toBe(true);
 			expect(stored?.replyEmailEncrypted.startsWith('v1:')).toBe(true);
 		}
+
+		// GDPR account export returns decrypted email/ticket details without password hashes
+		const exported = await exportUserAccountData({
+			profileRepo: env.profiles,
+			config: TEST_CONFIG,
+			userId: reg.user.id
+		});
+		expect(exported).not.toBeNull();
+		expect(exported?.account.handle).toBe('racer_new');
+		expect(exported?.supportTickets).toHaveLength(1);
+		expect(exported?.supportTickets[0]?.replyEmail).toBe('helpme@example.com');
+		expect(JSON.stringify(exported)).not.toContain('passwordHash');
+
+		// Account deletion validates handle confirmation and cascades across all stores
+		const badDelete = await deleteUserAccount({
+			userRepo: env.users,
+			profileRepo: env.profiles,
+			userId: reg.user.id,
+			confirmHandle: 'wrong_handle'
+		});
+		expect(badDelete).toMatchObject({ ok: false, status: 400 });
+
+		const deleted = await deleteUserAccount({
+			userRepo: env.users,
+			profileRepo: env.profiles,
+			userId: reg.user.id,
+			confirmHandle: 'racer_new'
+		});
+		expect(deleted).toEqual({ ok: true });
+		expect(await env.users.findById(reg.user.id)).toBeNull();
+		expect(env.sessionMap.size).toBe(0);
+		expect(env.ticketMap.size).toBe(0);
+
+		// Support returns honest 503 when both database persistence and SMTP delivery fail
+		const offlineSupport = await submitSupportTicket({
+			supportRepo: null,
+			mailer: { send: () => Promise.resolve({ sent: false }) },
+			config: TEST_CONFIG,
+			user: null,
+			body: {
+				category: 'Bug Report',
+				replyEmail: 'guest@example.com',
+				subject: 'Offline test',
+				message: 'Checking honest 503 when both persistence and email are unavailable.'
+			}
+		});
+		expect(offlineSupport).toMatchObject({ ok: false, status: 503 });
 	});
 });

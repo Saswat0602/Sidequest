@@ -1,6 +1,7 @@
 import type { SideQuestCollections } from '#lib/server/db/mongo.js';
 import type {
 	AccountProfileRepository,
+	AccountRawExportSnapshot,
 	AuthTokenDoc,
 	AuthTokenKind,
 	AuthTokenRepository,
@@ -30,6 +31,35 @@ export function createMongoProfileRepository(cols: SideQuestCollections): Accoun
 			await Promise.all([
 				cols.globalRankings.updateMany({ userId }, { $set: { handle, updatedAt: new Date() } }),
 				cols.gameScores.updateMany({ userId }, { $set: { handle, updatedAt: new Date() } })
+			]);
+		},
+		exportAccountData: async (userId: string): Promise<AccountRawExportSnapshot | null> => {
+			const user = await cols.users.findOne({ _id: userId });
+			if (!user) return null;
+			const ticketFilter = user.emailHash
+				? { $or: [{ userId }, { replyEmailHash: user.emailHash }] }
+				: { userId };
+			const [globalRanking, gameStates, gameScores, supportTickets] = await Promise.all([
+				cols.globalRankings.findOne({ userId }),
+				cols.gameStates.find({ userId }).toArray(),
+				cols.gameScores.find({ userId }).toArray(),
+				cols.supportTickets.find(ticketFilter).sort({ createdAt: -1 }).limit(100).toArray()
+			]);
+			return { user, globalRanking, gameStates, gameScores, supportTickets };
+		},
+		deleteAccountCascade: async (userId: string, emailHash: string | null): Promise<void> => {
+			const ticketFilter = emailHash
+				? { $or: [{ userId }, { replyEmailHash: emailHash }] }
+				: { userId };
+			await Promise.all([
+				cols.users.deleteOne({ _id: userId }),
+				cols.sessions.deleteMany({ userId }),
+				cols.authTokens.deleteMany({ userId }),
+				cols.supportTickets.deleteMany(ticketFilter),
+				cols.globalRankings.deleteMany({ userId }),
+				cols.gameStates.deleteMany({ userId }),
+				cols.gameScores.deleteMany({ userId }),
+				cols.runTokens.deleteMany({ userId })
 			]);
 		}
 	};

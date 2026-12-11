@@ -9,14 +9,19 @@ import type { SupportTicketRepository } from '#lib/server/repositories/types.js'
 import { validateEmailAddress } from '#lib/server/services/auth-service.js';
 
 export async function submitSupportTicket(input: {
-	readonly supportRepo: SupportTicketRepository;
+	readonly supportRepo: SupportTicketRepository | null;
 	readonly mailer: MailSender;
 	readonly config: ServerAuthConfig;
 	readonly user: PublicUser | null;
 	readonly body: Record<string, unknown> | null;
 }): Promise<
-	| { readonly ok: true; readonly ticketId: string; readonly mailSent: boolean }
-	| { readonly ok: false; readonly status: 400; readonly error: string }
+	| {
+			readonly ok: true;
+			readonly ticketId: string;
+			readonly mailSent: boolean;
+			readonly persisted: boolean;
+	  }
+	| { readonly ok: false; readonly status: 400 | 503; readonly error: string }
 > {
 	if (!input.body) {
 		return { ok: false, status: 400, error: 'Invalid support request payload.' };
@@ -48,17 +53,20 @@ export async function submitSupportTicket(input: {
 
 	const ticketId = randomUUID();
 	const now = new Date();
-	await input.supportRepo.createTicket({
-		_id: ticketId,
-		userId: input.user?.id ?? null,
-		category,
-		subject,
-		replyEmailEncrypted: encryptSensitiveText(email, input.config.encryptionKey),
-		replyEmailHash: hmacBlindIndex(email, input.config.encryptionKey),
-		message,
-		mailSent: false,
-		createdAt: now
-	});
+	const persisted = input.supportRepo !== null;
+	if (input.supportRepo) {
+		await input.supportRepo.createTicket({
+			_id: ticketId,
+			userId: input.user?.id ?? null,
+			category,
+			subject,
+			replyEmailEncrypted: encryptSensitiveText(email, input.config.encryptionKey),
+			replyEmailHash: hmacBlindIndex(email, input.config.encryptionKey),
+			message,
+			mailSent: false,
+			createdAt: now
+		});
+	}
 
 	const { adminEmail, receiptEmail } = buildSupportEmails({
 		ticketId,
@@ -76,6 +84,16 @@ export async function submitSupportTicket(input: {
 	const receiptResult = await input.mailer.send({ to: email, ...receiptEmail });
 	const mailSent = adminResult.sent || receiptResult.sent;
 
-	await input.supportRepo.markTicketMailSent(ticketId, mailSent);
-	return { ok: true, ticketId, mailSent };
+	if (!persisted && !mailSent) {
+		return {
+			ok: false,
+			status: 503,
+			error: 'Support service is temporarily unavailable. Please try again shortly.'
+		};
+	}
+
+	if (input.supportRepo) {
+		await input.supportRepo.markTicketMailSent(ticketId, mailSent);
+	}
+	return { ok: true, ticketId, mailSent, persisted };
 }

@@ -518,14 +518,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Authenticated users can export all stored account/game/support data as JSON and delete their account across all collections.
-- [ ] `POST /api/support` never claims `"Request recorded"` (`201`) when both DB and SMTP fail; `logout()` clears user outbox entries.
+- [x] Authenticated users can export all stored account/game/support data as JSON and delete their account across all collections.
+- [x] `POST /api/support` never claims `"Request recorded"` (`201`) when both DB and SMTP fail; `logout()` clears user outbox entries.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/server/profile-and-recovery.test.ts`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Test offline `/support` submit UI displays honest error on `503`.
+- [x] Tests pass: `npm run test:unit -- tests/unit/server/profile-and-recovery.test.ts`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Test offline `/support` submit UI displays honest error on `503`.
 
 **Dependencies:** Task 9.3, Task 10.1
 
@@ -663,7 +663,7 @@
 
 ## Phase 12: Engine, Input, Audio, Mobile DPR & GPU Stability
 
-### Task 12.1: Kerb Racing WebGL Context Loss/Restore & Full `InstancedMesh`/Shadow Disposal (`P0-GAME-01`, `audit/#7`)
+### Task 12.1: Kerb Racing WebGL Context Loss/Restore & Full `InstancedMesh`/Shadow Disposal (`P0-GAME-01`, and `audit/#7`)
 
 **Description:** Register `webglcontextlost` (`preventDefault()`, pause session, stop rendering, show recovery notice) and `webglcontextrestored` (rebuild/re-compile track & resume) in `viewport.ts` / `GameCanvas.svelte`, remove listeners in `dispose()`, and add missing `InstancedMesh.dispose()` (`scenery.ts`, `particles.ts`) and directional light shadow target disposal (`viewport.ts`).
 

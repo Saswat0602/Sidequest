@@ -86,3 +86,16 @@ export function flushGameScores(
 		if (activeFlushes.get(userId) === current) activeFlushes.delete(userId);
 	});
 }
+
+/** Removes all pending score submissions queued for a specific user account. */
+export function clearQueuedScoresForUser(
+	userId: string,
+	storage: StorageLike | null = getBrowserLocalStorage()
+): void {
+	if (!userId) return;
+	const prefix = accountPrefix(userId);
+	for (const key of listKeys(prefix, storage)) {
+		fallback.delete(key);
+		removeStorageKey(key, storage);
+	}
+}

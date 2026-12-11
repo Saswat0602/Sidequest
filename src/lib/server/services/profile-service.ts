@@ -247,3 +247,149 @@ export async function updateAccountPassword(input: {
 	});
 	return { ok: true, sessionToken };
 }
+
+export interface ExportedAccountArchive {
+	readonly exportedAt: string;
+	readonly account: {
+		readonly id: string;
+		readonly handle: string;
+		readonly authProvider: 'local' | 'google';
+		readonly email: string | null;
+		readonly emailVerified: boolean;
+		readonly bio: string;
+		readonly avatarEmblem: string;
+		readonly accentPreset: string;
+		readonly preferences: AccountProfile['preferences'];
+		readonly createdAt: string;
+		readonly updatedAt: string;
+	};
+	readonly globalRanking: {
+		readonly arcadePoints: number;
+		readonly goldMedals: number;
+		readonly silverMedals: number;
+		readonly bronzeMedals: number;
+		readonly raceWins: number;
+		readonly gamesPlayed: number;
+	} | null;
+	readonly gameStates: ReadonlyArray<{
+		readonly gameSlug: string;
+		readonly schemaVersion: number;
+		readonly resumeSummary: string;
+		readonly updatedAt: string;
+		readonly state: Readonly<Record<string, unknown>>;
+	}>;
+	readonly gameScores: ReadonlyArray<{
+		readonly gameSlug: string;
+		readonly boardKey: string;
+		readonly direction: 'asc' | 'desc';
+		readonly value: number;
+		readonly formattedValue: string;
+		readonly pointsEarned: number;
+		readonly meta: Readonly<Record<string, string | number | boolean>>;
+		readonly updatedAt: string;
+	}>;
+	readonly supportTickets: ReadonlyArray<{
+		readonly id: string;
+		readonly category: string;
+		readonly subject: string;
+		readonly replyEmail: string | null;
+		readonly message: string;
+		readonly createdAt: string;
+	}>;
+}
+
+export async function exportUserAccountData(input: {
+	readonly profileRepo: AccountProfileRepository;
+	readonly config: ServerAuthConfig;
+	readonly userId: string;
+}): Promise<ExportedAccountArchive | null> {
+	const raw = await input.profileRepo.exportAccountData?.(input.userId);
+	if (!raw) return null;
+
+	const { user, globalRanking, gameStates, gameScores, supportTickets } = raw;
+	const email = user.emailEncrypted
+		? decryptSensitiveText(user.emailEncrypted, input.config.encryptionKey)
+		: null;
+
+	return {
+		exportedAt: new Date().toISOString(),
+		account: {
+			id: user._id,
+			handle: user.handle,
+			authProvider: user.authProvider,
+			email,
+			emailVerified: Boolean(user.emailVerified),
+			bio: user.bio ?? '',
+			avatarEmblem: user.avatarEmblem ?? 'apex',
+			accentPreset: user.accentPreset ?? 'crimson',
+			preferences: user.preferences ?? DEFAULT_ACCOUNT_PREFERENCES,
+			createdAt: user.createdAt.toISOString(),
+			updatedAt: user.updatedAt.toISOString()
+		},
+		globalRanking: globalRanking
+			? {
+					arcadePoints: globalRanking.arcadePoints,
+					goldMedals: globalRanking.goldMedals,
+					silverMedals: globalRanking.silverMedals,
+					bronzeMedals: globalRanking.bronzeMedals,
+					raceWins: globalRanking.raceWins,
+					gamesPlayed: globalRanking.gamesPlayed ?? 0
+				}
+			: null,
+		gameStates: gameStates.map((st) => ({
+			gameSlug: st.gameSlug,
+			schemaVersion: st.schemaVersion,
+			resumeSummary: st.resumeSummary,
+			updatedAt: st.updatedAt.toISOString(),
+			state: st.state
+		})),
+		gameScores: gameScores.map((sc) => ({
+			gameSlug: sc.gameSlug,
+			boardKey: sc.boardKey,
+			direction: sc.direction,
+			value: sc.value,
+			formattedValue: sc.formattedValue,
+			pointsEarned: sc.pointsEarned,
+			meta: sc.meta,
+			updatedAt: sc.updatedAt.toISOString()
+		})),
+		supportTickets: supportTickets.map((t) => ({
+			id: t._id,
+			category: t.category,
+			subject: t.subject,
+			replyEmail: decryptSensitiveText(t.replyEmailEncrypted, input.config.encryptionKey),
+			message: t.message,
+			createdAt: t.createdAt.toISOString()
+		}))
+	};
+}
+
+export async function deleteUserAccount(input: {
+	readonly userRepo: UserRepository;
+	readonly profileRepo: AccountProfileRepository;
+	readonly userId: string;
+	readonly confirmHandle?: string;
+}): Promise<
+	{ readonly ok: true } | { readonly ok: false; readonly status: 400 | 404; readonly error: string }
+> {
+	const user = await input.userRepo.findById(input.userId);
+	if (!user) return { ok: false, status: 404, error: 'Account not found.' };
+
+	if (input.confirmHandle !== undefined) {
+		const trimmed = input.confirmHandle.trim().toLowerCase();
+		if (!trimmed || trimmed !== user.handleLower) {
+			return {
+				ok: false,
+				status: 400,
+				error: 'Enter your exact player handle to confirm account deletion.'
+			};
+		}
+	}
+
+	if (input.profileRepo.deleteAccountCascade) {
+		await input.profileRepo.deleteAccountCascade(user._id, user.emailHash);
+	} else {
+		await input.userRepo.deleteSessionsForUser?.(user._id);
+	}
+	return { ok: true };
+}

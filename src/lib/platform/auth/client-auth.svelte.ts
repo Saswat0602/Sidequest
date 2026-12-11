@@ -4,7 +4,11 @@ import { syncAccountDisplayPreferences } from '#lib/platform/preferences.svelte.
 import type { AccountPreferences, AccountProfile } from '#lib/platform/profile/types.js';
 import { setThemeMode } from '#lib/platform/theme.svelte.js';
 import { clearAccountReplays } from '#lib/platform/storage/replay-db.js';
-import { flushGameScores, queueGameScore } from '#lib/platform/progression/score-outbox.js';
+import {
+	clearQueuedScoresForUser,
+	flushGameScores,
+	queueGameScore
+} from '#lib/platform/progression/score-outbox.js';
 import { kerbProgressClient } from '#lib/games/kerb-racing/progression/storage.js';
 import type { CareerSaveData } from '#lib/games/kerb-racing/progression/types.js';
 import type {
@@ -230,11 +234,46 @@ class ClientAuthStore {
 			this.writeGuestFlag(false);
 			clearPrefixedStorage(GAME_SESSION_KEY_PREFIX, getResilientSessionStorage());
 			if (prevUserId) {
+				clearQueuedScoresForUser(prevUserId);
 				void clearAccountReplays(prevUserId);
 			}
 			this.summaries = {};
 			this.globalPoints = 0;
 			this.error = null;
+		} finally {
+			this.loading = false;
+		}
+	}
+
+	async deleteAccount(confirmHandle?: string): Promise<boolean> {
+		const prevUserId = this.user?.id ?? null;
+		this.loading = true;
+		this.error = null;
+		try {
+			const res = await fetch('/api/account', {
+				method: 'DELETE',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(confirmHandle !== undefined ? { confirmHandle } : {})
+			});
+			const body: unknown = await res.json().catch(() => null);
+			if (!res.ok) {
+				this.error = parseErrorMessage(body, 'Unable to delete account.');
+				return false;
+			}
+			this.user = null;
+			this.guestActive = false;
+			this.writeGuestFlag(false);
+			clearPrefixedStorage(GAME_SESSION_KEY_PREFIX, getResilientSessionStorage());
+			if (prevUserId) {
+				clearQueuedScoresForUser(prevUserId);
+				void clearAccountReplays(prevUserId);
+			}
+			this.summaries = {};
+			this.globalPoints = 0;
+			return true;
+		} catch {
+			this.error = 'Network error while deleting account.';
+			return false;
 		} finally {
 			this.loading = false;
 		}

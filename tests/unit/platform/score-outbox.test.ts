@@ -1,5 +1,9 @@
 import { expect, it, vi } from 'vitest';
-import { flushGameScores, queueGameScore } from '#lib/platform/progression/score-outbox.js';
+import {
+	clearQueuedScoresForUser,
+	flushGameScores,
+	queueGameScore
+} from '#lib/platform/progression/score-outbox.js';
 import type { StorageLike } from '#lib/platform/storage/json-storage.js';
 
 it('retains transient failures and retries only for the same account', async () => {
@@ -53,4 +57,12 @@ it('retains transient failures and retries only for the same account', async () 
 	} finally {
 		fetch.mockRestore();
 	}
+
+	// Clearing driver-a outbox wipes only driver-a queued records
+	queueGameScore('driver-a', 'kerb-racing', score, storage);
+	queueGameScore('driver-b', 'kerb-racing', score, storage);
+	expect(entries.size).toBe(2);
+	clearQueuedScoresForUser('driver-a', storage);
+	expect(entries.size).toBe(1);
+	expect([...entries.keys()][0]).toContain('driver-b');
 });
