@@ -3,8 +3,10 @@ import { getServerConfig, isRuntimeIndexSyncEnabled } from '#lib/server/config/e
 import { ensureSideQuestIndexes } from '#lib/server/db/index-specs.js';
 import type {
 	AuthTokenDoc,
+	GameFlagDoc,
 	GameScoreDoc,
 	GameStateDoc,
+	GameTelemetryDailyDoc,
 	GlobalRankingDoc,
 	RateLimitDoc,
 	RunTokenDoc,
@@ -24,6 +26,8 @@ export interface SideQuestCollections {
 	readonly gameScores: Collection<GameScoreDoc>;
 	readonly runTokens: Collection<RunTokenDoc>;
 	readonly rateLimits: Collection<RateLimitDoc>;
+	readonly gameFlags: Collection<GameFlagDoc>;
+	readonly gameTelemetryDaily: Collection<GameTelemetryDailyDoc>;
 }
 
 const CLIENT_SYM = Symbol.for('side_quest_mongo_client');
@@ -103,7 +107,9 @@ export async function getMongoCollections(): Promise<SideQuestCollections | null
 		gameStates: db.collection<GameStateDoc>('game_states'),
 		gameScores: db.collection<GameScoreDoc>('game_scores'),
 		runTokens: db.collection<RunTokenDoc>('run_tokens'),
-		rateLimits: db.collection<RateLimitDoc>('rate_limits')
+		rateLimits: db.collection<RateLimitDoc>('rate_limits'),
+		gameFlags: db.collection<GameFlagDoc>('game_flags'),
+		gameTelemetryDaily: db.collection<GameTelemetryDailyDoc>('game_telemetry_daily')
 	};
 }
 

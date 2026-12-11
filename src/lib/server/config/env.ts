@@ -4,6 +4,7 @@ import {
 	APP_VERSION,
 	AUTH_ENCRYPTION_KEY,
 	AUTH_SESSION_SECRET,
+	DISABLED_GAMES,
 	ENABLE_RUNTIME_INDEX_SYNC,
 	GOOGLE_CLIENT_ID,
 	GOOGLE_CLIENT_SECRET,
@@ -49,6 +50,7 @@ export interface ServerAuthConfig {
 	readonly turnstileSecretKey?: string;
 	readonly sentryDsn?: string;
 	readonly appVersion?: string;
+	readonly disabledGames?: readonly string[];
 	readonly smtp?: ServerSmtpConfig;
 	readonly legal?: ServerLegalConfig;
 }
@@ -75,6 +77,7 @@ export interface RawServerEnv {
 	readonly legalGoverningLaw?: string;
 	readonly sentryDsn?: string;
 	readonly appVersion?: string;
+	readonly disabledGames?: string;
 }
 
 export const MIN_SECRET_LENGTH = 32;
@@ -168,6 +171,17 @@ function resolveSecrets(raw: RawServerEnv): {
 	return { sessionSecret, encryptionKey };
 }
 
+function parseDisabledGamesList(raw: string | undefined): readonly string[] {
+	return Array.from(
+		new Set(
+			trimEnv(raw)
+				.split(',')
+				.map((slug) => slug.trim().toLowerCase())
+				.filter(Boolean)
+		)
+	);
+}
+
 /**
  * Resolves and validates server runtime configuration from raw environment values.
  * Fails closed in production deployments when session or encryption keys are missing or weak.
@@ -186,6 +200,7 @@ export function resolveServerConfig(raw: RawServerEnv): ServerAuthConfig {
 		turnstileSecretKey: trimEnv(raw.turnstileSecretKey),
 		sentryDsn: trimEnv(raw.sentryDsn),
 		appVersion: trimEnv(raw.appVersion) || '0.0.1',
+		disabledGames: parseDisabledGamesList(raw.disabledGames),
 		smtp: {
 			host: trimEnv(raw.smtpHost),
 			port: parseSmtpPort(raw.smtpPort),
@@ -224,7 +239,8 @@ export function getServerConfig(): ServerAuthConfig {
 		legalContactEmail: LEGAL_CONTACT_EMAIL,
 		legalGoverningLaw: LEGAL_GOVERNING_LAW,
 		sentryDsn: SENTRY_DSN,
-		appVersion: APP_VERSION
+		appVersion: APP_VERSION,
+		disabledGames: DISABLED_GAMES
 	});
 }
 

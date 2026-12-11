@@ -47,7 +47,8 @@ export const SIDEQUEST_INDEX_SPECS = [
 	{ collection: 'run_tokens', key: { runId: 1 }, options: { unique: true } },
 	{ collection: 'run_tokens', key: { expiresAt: 1 }, options: { expireAfterSeconds: 0 } },
 	{ collection: 'run_tokens', key: { userId: 1 }, options: {} },
-	{ collection: 'rate_limits', key: { expiresAt: 1 }, options: { expireAfterSeconds: 0 } }
+	{ collection: 'rate_limits', key: { expiresAt: 1 }, options: { expireAfterSeconds: 0 } },
+	{ collection: 'game_flags', key: { slug: 1 }, options: { unique: true } }
 ];
 
 /**

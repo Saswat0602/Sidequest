@@ -24,7 +24,8 @@ const mockEnv = {
 	LEGAL_CONTACT_EMAIL: '',
 	LEGAL_GOVERNING_LAW: '',
 	SENTRY_DSN: '',
-	APP_VERSION: ''
+	APP_VERSION: '',
+	DISABLED_GAMES: ''
 };
 
 interface RecordedIndexCall {
@@ -143,7 +144,7 @@ describe('serverless MongoDB pooling, cache eviction, and out-of-band index sync
 		const summary = await ensureSideQuestIndexes(fakeDb);
 
 		expect(summary.indexCount).toBe(SIDEQUEST_INDEX_SPECS.length);
-		expect(summary.collectionCount).toBe(9);
+		expect(summary.collectionCount).toBe(10);
 		expect(recordedIndexCalls).toHaveLength(SIDEQUEST_INDEX_SPECS.length);
 
 		const runTokenCalls = recordedIndexCalls.filter((c) => c.collection === 'run_tokens');

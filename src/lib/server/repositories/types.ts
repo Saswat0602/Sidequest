@@ -192,6 +192,25 @@ export interface ProfileUpdatePatch {
 	readonly emailVerified?: boolean;
 }
 
+export interface GameFlagDoc {
+	readonly _id: string;
+	readonly slug: string;
+	readonly enabled: boolean;
+	readonly reason?: string;
+	readonly updatedAt: Date;
+}
+
+export interface GameTelemetryDailyDoc {
+	readonly _id: string;
+	readonly gameSlug: string;
+	readonly day: string;
+	readonly starts?: number;
+	readonly crashes?: number;
+	readonly loadSamples?: number;
+	readonly totalLoadMs?: number;
+	readonly updatedAt: Date;
+}
+
 export interface AccountRawExportSnapshot {
 	readonly user: UserDoc;
 	readonly globalRanking: GlobalRankingDoc | null;
