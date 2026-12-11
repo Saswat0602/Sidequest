@@ -43,6 +43,18 @@ if (/public\/audio\//.test(contents)) {
 	warnings.push('Use /audio/... served from static/audio/ instead of public/audio/.');
 }
 
+if (/from\s+['"]\$env\/dynamic\/private['"]/.test(contents)) {
+	warnings.push(
+		'Import server env from $app/env/private defined in src/env.ts instead of $env/dynamic/private. See .agent/rules/09-code-quality-typescript.md.'
+	);
+}
+
+if (relPath !== 'src/lib/server/db/index-specs.js' && /\.createIndex\s*\(/.test(contents)) {
+	warnings.push(
+		'Runtime createIndex() inside src/ is forbidden; add index specs in src/lib/server/db/index-specs.js only. See .agent/rules/13-database-serverless.md.'
+	);
+}
+
 if (
 	(gameSource || relPath.endsWith('.svelte')) &&
 	/\brequestAnimationFrame\s*\(/.test(contents) &&

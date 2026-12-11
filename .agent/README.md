@@ -51,5 +51,5 @@ _(Note: Antigravity 2.0 unifies legacy `workflows/*.md` and `skills/*/SKILL.md` 
 
 ## 5. Lifecycle Hooks (`.agent/hooks.json`)
 
-- `PreToolUse` (`.agent/scripts/pre-tool-guard.mjs`) — Blocks `any`/`@ts-ignore`/`eslint-disable`, blocks React/R3F/Phaser imports, blocks `setInterval` gameplay loops, blocks `localStorage` guest leaks, blocks rendering/DOM/network inside pure sim, blocks `git add dev/`, and prompts on dependency installs or `.env` edits.
-- `PostToolUse` (`.agent/scripts/post-tool-audit.mjs`) — Flags suspicious paths, RAF and listener cleanup, literal DPR limits, capability-only touch UI, and missing renderer disposal. These source checks are advisory. Use the release workflow to verify real browser behavior.
+- `PreToolUse` (`.agent/scripts/pre-tool-guard.mjs`) — Blocks `any`/`@ts-ignore`/`eslint-disable`, blocks React/R3F/Phaser imports, blocks `setInterval` gameplay loops, blocks `localStorage` guest leaks, blocks rendering/DOM/network inside pure sim and env/DB imports inside static `registry.ts`, blocks `git add dev/`, and prompts on dependency installs, `.env` edits, or reading `.env` secrets.
+- `PostToolUse` (`.agent/scripts/post-tool-audit.mjs`) — Flags suspicious paths, `$env/dynamic/private` imports, runtime `createIndex(` DDL inside `src/`, RAF and listener cleanup, literal DPR limits, capability-only touch UI, and missing renderer disposal. These source checks are advisory. Use the release workflow to verify real browser behavior.

@@ -28,4 +28,10 @@ Applies to `src/env.ts`, `src/hooks.server.ts`, `src/lib/server/**`, `src/routes
 
 - **NoSQL & Payload Discipline**: Parse all JSON payloads through strict allowlists/type guards (never spread raw `request.json()` into Mongo filters or `$set`), strip `$`/`__proto__` keys, and cap request payload sizes.
 - **Rate Limiting & Bot Protection**: Enforce distributed rate limits (and Turnstile/CAPTCHA on public forms) across `/api/auth/*`, `/api/support`, and `/api/games/[slug]/*`.
-- **Security Headers & Error Hygiene**: Emit strict `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, and HTTPS `Strict-Transport-Security` in `hooks.server.ts`. Never expose stack traces or `.env` configuration instructions in client-facing responses.
+- **Security Headers & Error Hygiene**: Emit strict `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, and HTTPS `Strict-Transport-Security` in `hooks.server.ts`, plus `Cache-Control: no-store` on `/api/health`, `/api/account/export`, and `/api/telemetry/game`. Never expose stack traces, `.env` instructions, or un-scrubbed PII/tokens in client-facing responses or logs (`reportServerError` / `SENTRY_DSN`).
+
+## 5. Privacy Compliance, COPPA `13+` & Runtime Kill-Switches
+
+- **COPPA `13+` & Explicit Terms Consent**: Enforce `ageConfirmed === true` and `termsAccepted === true` server-side in `registerLocalUser` and new-user `authenticateGoogleProfile`, recording `ageConfirmedAt`/`termsAcceptedAt` and routing under-13 players strictly to ephemeral Guest mode.
+- **Data Portability & Erasure**: Keep `exportAccountData` and `deleteAccountCascade` (`src/lib/server/repositories/mongo-account-repository.ts`) plus logout score-outbox/replay purge (`client-auth.svelte.ts`) synchronized whenever adding user-owned fields or collections.
+- **Runtime Kill-Switch & Cookieless Telemetry**: Gate game pages (`src/routes/games/+layout.server.ts`) and `/api/games/[slug]/*` endpoints with `resolveAvailableGamePlugin` (`DISABLED_GAMES` / cached `game_flags` returning `503`), and keep `/api/telemetry/game` strictly cookieless without storing user IDs or IP addresses.

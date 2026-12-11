@@ -59,6 +59,14 @@ if (toolName === 'run_command') {
 		);
 		process.exit(0);
 	}
+	if (
+		/\b(cat|head|tail|less|more|bat|sed|awk|grep)\b[^|;&\n]*\s\.env(?:\.local|\.production)?(?:\s|$)/i.test(
+			cmd
+		)
+	) {
+		respond('ask', 'Reading raw .env secret files requires explicit confirmation.');
+		process.exit(0);
+	}
 	if (/\bgit\s+(reset\s+--hard|push\s+(-f|--force)\b)|\brm\s+-rf\s+\/(\s|$)/i.test(cmd)) {
 		respond('ask', 'Destructive git/filesystem operation requires explicit confirmation.');
 		process.exit(0);
@@ -123,6 +131,17 @@ if (toolName === 'write_file' || toolName === 'edit_file') {
 			respond(
 				'deny',
 				`Blocked by Side Quest game-loop hook on ${relPath}: never use setInterval for gameplay timing; use FixedStepAccumulator + requestAnimationFrame.`
+			);
+			process.exit(0);
+		}
+
+		if (
+			relPath === 'src/lib/server/games/registry.ts' &&
+			/\$app\/env\/|#lib\/server\/(?:config|db)\//.test(text)
+		) {
+			respond(
+				'deny',
+				`Blocked by Side Quest registry-isolation hook on ${relPath}: keep registry.ts static/pure; put env or MongoDB checks in availability.ts.`
 			);
 			process.exit(0);
 		}

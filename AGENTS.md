@@ -24,7 +24,9 @@ Run from the repository root:
 - `npm run build` — Build production SvelteKit bundle
 - `npm run test:unit` — Run Vitest unit tests (`tests/unit/`)
 - `npm run test:e2e` — Run Playwright browser tests (`tests/e2e/`)
+- `npm run db:indexes` — Out-of-band MongoDB index sync (`scripts/db-indexes.mjs`)
 - `npm run verify` — Full verification gate (`check`, `lint`, `test:unit`, `build`)
+- `npm run verify:full` — Release gate (`verify`, production/critical `npm audit`, and full `test:e2e`)
 
 ## Architecture & Layer Boundaries
 
@@ -33,14 +35,19 @@ Keep shared platform infrastructure, individual games, simulation, rendering, au
 ```text
 src/
 ├── env.ts                             # Typed $app/env/private env var schema (defineEnvVars)
-├── hooks.server.ts                    # Request auth/DB locals & security headers
+├── hooks.server.ts                    # Request auth/DB locals, security headers & scrubbed HandleServerError
+├── hooks.client.ts                    # Sanitized client HandleClientError logging (PII-scrubbed)
 ├── routes/
 │   ├── +layout.svelte                 # App shell, favicon, default title, global CSS
 │   ├── layout.css                     # Shared Day/Night (--ka-*) design tokens
-│   ├── +page.svelte                   # Clean initial landing screen & Game Hub launcher
-│   ├── profile/, verify-email/, reset-password/, privacy/, terms/, support/
-│   ├── api/                           # auth/*, account/*, games/[slug]/*, leaderboards/*, support
+│   ├── +page.svelte                   # Clean initial landing screen & Game Hub (canonical + absolute OG)
+│   ├── sitemap.xml/+server.ts         # Dynamic XML sitemap from playable GAME_CATALOG routes
+│   ├── profile/, verify-email/, reset-password/ # Account utility routes (noindex, nofollow)
+│   ├── privacy/, terms/, support/     # Configurable operator disclosures & support portal
+│   ├── api/                           # auth/*, account/* (incl. export/delete), games/[slug]/*, leaderboards/*, support, health, telemetry/game
 │   └── games/
+│       ├── +layout.server.ts          # Per-game runtime kill-switch gate (503 maintenance)
+│       ├── +error.svelte              # Styled game route error & 503 maintenance screen
 │       └── [slug]/+page.svelte        # Canonical dynamic game route (<GameHead> + <GameShell>)
 ├── lib/
 │   ├── platform/                      # Shared multi-game engine & portal infrastructure
@@ -49,6 +56,7 @@ src/
 │   │   ├── display/                   # HiDPI 2D canvas viewport helpers (desktop<=2, mobile<=1.5)
 │   │   ├── engine/                    # PlayableGame contract, GameShellControlsBridge, ClientGameRuntimeEntry
 │   │   ├── game-catalog.ts            # GameManifest & per-game non-neon palette registry
+│   │   ├── observability/             # Shared PII-scrubbing error sanitizer
 │   │   ├── theme.svelte.ts            # Shared Day / Night theme state & persistence
 │   │   ├── loop.ts                    # Shared deterministic FixedStepAccumulator (MAX_FRAME_DT = 0.05)
 │   │   ├── input/                     # Shared Keyboard + Gamepad polling -> InputFrame
@@ -56,24 +64,28 @@ src/
 │   │   ├── progression/               # createAccountStateController + durable score-outbox
 │   │   ├── registry/                  # Lazy client-registry () => import(...) map
 │   │   ├── storage/                   # Resilient sessionStorage fallback + replay-db (IndexedDB)
-│   │   └── ui/                        # GameHub, GameAccessGate, GameShell, GameCard, PerfMonitor
-│   ├── server/                        # Auth, MongoDB repos, anti-cheat runTokens, game plugins
+│   │   ├── telemetry/                 # Cookieless game lifecycle & crash beacon helpers
+│   │   └── ui/                        # GameHub, GameAccessGate, GameShell (<svelte:boundary>), GameHead, PerfMonitor
+│   ├── server/                        # Auth, Mongo repos, anti-cheat runTokens, kill-switch availability, observability, game plugins
 │   └── games/
 │       ├── kerb-racing/               # Flagship 3D circuit racer (Three.js)
 │       ├── ping-pong/                 # Canvas 2D arcade table tennis
 │       └── neon-dash/                 # Canvas 2D rhythm platformer
 ```
 
+Root legal & operational ledgers include `ASSET_LICENSES.md` and `static/robots.txt`.
+
 ### Hard Architectural Rules
 
-1. **Multi-Game Isolation**: Each game lives under `src/lib/games/<slug>/` and mounts through `src/routes/games/[slug]/+page.svelte` + `<GameShell>`. Never cross-import between two different games; shared primitives belong strictly in `src/lib/platform/`.
-2. **Client Runtime Contracts**: Register games lazily in `client-registry.ts` using either `kind: 'svelte'` (a Svelte 5 wrapper registering `GameShellControlsBridge`) or `kind: 'imperative'` (`PlayableGame`). Keep Hub summaries lightweight and independent of game internals.
+1. **Multi-Game Isolation**: Each game lives under `src/lib/games/<slug>/` and mounts through `src/routes/games/[slug]/+page.svelte` + `<GameShell>` (with `<svelte:boundary>` crash isolation). Never cross-import between two different games; shared primitives belong strictly in `src/lib/platform/`.
+2. **Client & Server Registry Contracts**: Register games lazily in `client-registry.ts` using either `kind: 'svelte'` (a Svelte 5 wrapper registering `GameShellControlsBridge`) or `kind: 'imperative'` (`PlayableGame`). Keep `src/lib/server/games/registry.ts` purely static (zero `$app/env/private` or MongoDB imports; enforce runtime kill-switches in `availability.ts`), and keep Hub summaries lightweight and independent of game internals.
 3. **Pure Simulation Isolation**: Pure simulation modules (`src/lib/platform/loop.ts`, and per-game `track/`, `physics/`, `ai/`, `game/` except `.svelte.ts` UI bridges, and `progression/` except `storage.ts`) MUST NOT import `three`, `pixi.js`, `@dimforge/rapier2d-compat`, DOM/browser globals (`window`, `document`), or Svelte APIs. They must run deterministically in Node/Vitest.
-4. **Fixed-Timestep Determinism**: Simulation steps run at `FIXED_DT = 1 / 60` seconds with `MAX_FRAME_DT = 0.05` clamping so results do not vary with monitor refresh rate.
-5. **Renderer Ownership & Disposal**: All Three.js / Canvas / Pixi scene objects, procedural meshes, materials, and cameras live in each game's `renderer/` folder. Every created `BufferGeometry`, `Material`, `Texture`, `InstancedMesh`, shadow target, and `WebGLRenderer` must be explicitly disposed on track change or route unmount (e.g., when returning to `/`).
-6. **Svelte 5 Runes Mode**: `vite.config.ts` enforces runes mode across the project. Use `$state`, `$derived`, `$effect`, and `$props`. Keep high-frequency 60 Hz simulation data in plain TypeScript objects and sync throttled/display snapshots into reactive `.svelte.ts` state for the HUD.
-7. **No Dumping-Ground Files**: Never create `utils.ts`, `helpers.ts`, `common/`, or `misc/`. Place every file in its specific domain folder above.
-8. **Path Aliases**: Use `#lib/...` (configured in `package.json`) for cross-module imports inside `src/lib/`.
+4. **SEO & Utility Route Hygiene**: Emit canonical URLs and absolute `og:image`/`og:url` metadata via `GameHead.svelte`, `/`, and `/sitemap.xml`, keep `<meta name="robots" content="noindex, nofollow" />` on `/profile`, `/verify-email`, and `/reset-password`, and record new `static/audio/` or `static/og/` assets in `ASSET_LICENSES.md`.
+5. **Fixed-Timestep Determinism**: Simulation steps run at `FIXED_DT = 1 / 60` seconds with `MAX_FRAME_DT = 0.05` clamping so results do not vary with monitor refresh rate.
+6. **Renderer Ownership & Disposal**: All Three.js / Canvas / Pixi scene objects, procedural meshes, materials, and cameras live in each game's `renderer/` folder. Every created `BufferGeometry`, `Material`, `Texture`, `InstancedMesh`, shadow target, and `WebGLRenderer` must be explicitly disposed on track change or route unmount (e.g., when returning to `/`).
+7. **Svelte 5 Runes Mode**: `vite.config.ts` enforces runes mode across the project. Use `$state`, `$derived`, `$effect`, and `$props`. Keep high-frequency 60 Hz simulation data in plain TypeScript objects and sync throttled/display snapshots into reactive `.svelte.ts` state for the HUD.
+8. **No Dumping-Ground Files**: Never create `utils.ts`, `helpers.ts`, `common/`, or `misc/`. Place every file in its specific domain folder above.
+9. **Path Aliases**: Use `#lib/...` (configured in `package.json`) for cross-module imports inside `src/lib/`.
 
 ## Visual Design, Landing Screen & Clean Color System
 

@@ -159,6 +159,33 @@ describe('.agent PreToolUse and PostToolUse hooks', () => {
 				}
 			}).decision
 		).toBe('deny');
+
+		expect(
+			runConfiguredHook(preCmd, {
+				cwd: ROOT,
+				toolCall: {
+					name: 'edit_file',
+					args: {
+						Path: 'src/lib/server/games/registry.ts',
+						Replacement: "import { getServerConfig } from '#lib/server/config/env.js';"
+					}
+				}
+			}).decision
+		).toBe('deny');
+
+		expect(
+			runConfiguredHook(preCmd, {
+				cwd: ROOT,
+				toolCall: { name: 'run_command', args: { CommandLine: 'cat .env' } }
+			}).decision
+		).toBe('ask');
+
+		expect(
+			runConfiguredHook(preCmd, {
+				cwd: ROOT,
+				toolCall: { name: 'run_command', args: { CommandLine: 'cat .env.example' } }
+			}).decision
+		).toBe('allow');
 	});
 
 	it('runs PostToolUse audit cleanly without warnings on compliant src/ modules', () => {

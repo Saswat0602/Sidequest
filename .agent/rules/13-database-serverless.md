@@ -15,9 +15,9 @@ Applies to `src/lib/server/db/*`, `src/lib/server/repositories/*`, and `src/lib/
 
 ## 2. Index Discipline & Migration Separation (Zero Runtime DDL)
 
-- **Never Run `createIndex()` on Request Paths**: Application request handlers MUST NOT execute `createIndex()` at runtime. Production DB credentials should hold least-privilege read/write roles without DDL permissions.
+- **Never Run `createIndex()` on Request Paths**: Application request handlers MUST NOT execute `createIndex()` at runtime. Readiness probes (`/api/health` via `pingMongoDatabase()`) use MongoDB Node v7 `{ timeoutMS }` and never call `ensureIndexesInDevIfRequested`. Production DB credentials should hold least-privilege read/write roles without DDL permissions.
 - **Explicit Migration / Index Script**: Maintain all collection indexes and schema backfills in out-of-band CLI/deploy scripts (`scripts/db-indexes.mjs`, `scripts/migrate.ts`).
-- **Every Query Must Match an Index**: Verify compound/partial/TTL index coverage before merging any repository query (`users`, `sessions`, `auth_tokens`, `support_tickets`, `game_states`, `game_scores`, `global_rankings`, `run_tokens`, `rate_limits`).
+- **Every Query Must Match an Index**: Verify compound/partial/TTL index coverage before merging any repository query (`users`, `sessions`, `auth_tokens`, `support_tickets`, `game_states`, `game_scores`, `global_rankings`, `run_tokens`, `rate_limits`, `game_flags`, plus `_id`-keyed `game_telemetry_daily`).
 
 ## 3. Schema Design for 40+ Games
 

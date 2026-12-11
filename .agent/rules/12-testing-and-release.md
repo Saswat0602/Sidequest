@@ -8,10 +8,10 @@ description: Mandatory verification gates, ?perf=1 leak checks, mobile/touch E2E
 Never mark a task or game complete until **every** applicable gate passes **after your final edit**:
 
 1. **Full Static & Unit Gate**:
-   - Format changed files and run `npm run verify` (`svelte-check`, `prettier --check`, `eslint` with zero errors and warnings, `vitest run`, and `vite build` with zero >500 kB chunk warnings).
-   - Confirm `.agent/` parity tests (`agent-hooks.test.ts`, `client-registry.test.ts`, `audio-manifest.test.ts`).
-2. **Playwright E2E & Stress Verification**:
-   - Run `npm run test:e2e` for auth/guest entry, ephemeral guest saves, real input, pause with `P`, restart, results, mobile controls, and clean exit to `/`.
+   - Format changed files and run `npm run verify` (`svelte-check`, `prettier --check`, `eslint` with zero errors and warnings, `vitest run`, and `vite build` with zero >500 kB chunk warnings); run `npm run verify:full` for releases (`npm audit --omit=dev --audit-level=high` clean).
+   - Confirm `.agent/`, catalog, SEO, and asset ledger parity tests (`agent-hooks.test.ts`, `client-registry.test.ts`, `audio-manifest.test.ts`, `sitemap-and-seo.test.ts`).
+2. **Playwright E2E & Operational Checks**:
+   - Run `npm run test:e2e` for auth/guest entry, ephemeral guest saves, real input, pause with `P`, restart, results, mobile controls, clean exit to `/`, `/api/health` readiness, and `/sitemap.xml` / absolute OG tags.
    - For a new game or a change to input or rendering, check play-surface default behavior, touch on a fine-pointer device, and effective canvas DPR in portrait (390 × 844) and landscape.
    - For a new game or changes to shared loading or lifecycle, follow [the performance audit](../skills/performance-audit/SKILL.md). Capture cold requests and collect heap and live resource counts through five SPA enter/exit cycles. A console/page-error smoke test alone leaves the memory check open.
    - For audio changes, delay a game cue until after exit and check that it stays silent and uncached. Check explicit pause/resume, background silence, and gesture recovery in WebKit when available.

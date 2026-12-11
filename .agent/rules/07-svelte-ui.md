@@ -12,4 +12,5 @@ description: Svelte 5 Runes mode, reactive HUD throttling, Day/Night CSS tokens,
   - **Night**: Neutral Matte Carbon `#121211` canvas, `#1A1A18` cards, `#F4F4F1` ink.
   - Each game uses its own non-neon accent from `GAME_ACCENT_PRESETS` in `game-catalog.ts`.
 - **Keyboard Focus Safety**: Blur clicked HUD buttons (`event.currentTarget.blur()`) so `Space` (handbrake/jump/smash) never triggers focused UI actions.
-- **Graceful WebGL Failure**: Wrap 3D renderer init in `try/catch` and show an accessible fallback alert (`role="alert"`) rather than crashing the route.
+- **Crash Isolation & Graceful Fallback**: Wrap game viewports in `<svelte:boundary>` (`GameShell.svelte`), wrap 3D renderer init in `try/catch`, and show an accessible fallback alert (`role="alert"`) rather than crashing the platform route.
+- **SEO & Utility Route Indexing**: Emit canonical links and absolute `og:image`/`og:url` metadata via `GameHead.svelte` and `+page.svelte`, and include `<meta name="robots" content="noindex, nofollow" />` on non-public account/auth routes (`/profile`, `/verify-email`, `/reset-password`).
