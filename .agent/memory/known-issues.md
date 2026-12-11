@@ -46,3 +46,7 @@ See [the platform audit](../../audit/game-platform-audit.md) and [tasks/plan.md]
   - **Symptom**: `<GameShell>` `Restart` (`shell-restart-btn` / `KeyR`) failed to restart a run, and Playwright `toBeVisible()` timed out looking for `<span role="status">Retrying…</span>` even though the stage auto-restarted.
   - **Root Cause**: `onMount` declared `const retry = () => void sync()` for the `online` listener, shadowing the component's `retry()` method passed to `onRestart`; separately, `Playfield.svelte` restarts `220 ms` after crash while Playwright's default `toBeVisible()` backoff slows to `1000 ms` polling.
   - **Fix**: Name the online sync listener `retrySync` so `onRestart: retry` invokes stage restart, blur pointer-clicked in-play `Restart` buttons (`detail > 0`), and use `page.waitForFunction` (`raf` polling) for sub-second status assertions.
+
+- **GitHub Secret Scanning False Positive on Synthetic `.mongodb.net` Test Strings**:
+  - **Symptom**: GitHub flags `mongodb_atlas_db_uri_with_credentials` on unit test literals like `mongodb+srv://admin:pass@cluster.mongodb.net/sidequest`.
+  - **Fix**: Always use RFC 2606 synthetic hostnames (`cluster.example.invalid`, `sentry.example`) in unit tests (`pre-tool-guard.mjs` blocks `.mongodb.net` credential URIs in `src/` and `tests/`).

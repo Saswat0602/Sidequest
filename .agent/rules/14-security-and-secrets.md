@@ -9,7 +9,7 @@ Applies to `src/env.ts`, `src/hooks.server.ts`, `src/lib/server/**`, `src/routes
 
 ## 1. Secrets & Environment Hygiene (Fail-Closed)
 
-- **Never Read or Commit Secrets**: Never read, print, or commit `.env` values. Declare all private variables in `src/env.ts` (`defineEnvVars`) and import exclusively from `$app/env/private`.
+- **Never Read or Commit Secrets**: Never read, print, or commit `.env` values. Declare all private variables in `src/env.ts` (`defineEnvVars`) and import exclusively from `$app/env/private`. Synthetic test fixtures MUST use RFC 2606 reserved domains (`cluster.example.invalid`, `sentry.example`) rather than `.mongodb.net` or live provider domains to avoid secret-scanning false positives.
 - **Fail Closed in Production**: Production deployments MUST throw immediately when `AUTH_SESSION_SECRET` or `AUTH_ENCRYPTION_KEY` is missing, `< 32` characters, equal to each other, or uses `.env.example` placeholder strings — never fall back to `ephemeralDevSecret` in production.
 
 ## 2. Distributed Anti-Cheat & Server-Authoritative Scoring

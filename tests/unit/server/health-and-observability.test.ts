@@ -9,11 +9,11 @@ import { handleError as handleClientError } from '../../../src/hooks.client.js';
 describe('error sanitization and observability reporting', () => {
 	it('scrubs DB credentials, Bearer tokens, query secrets, and email PII', () => {
 		const raw =
-			'mongodb+srv://admin:SuperSecret99@cluster.mongodb.net/sidequest Bearer eyJhbGciOi.123 /verify?token=tok_abc driver@example.com';
+			'mongodb+srv://testuser:synthetic-pass-99@cluster.example.invalid/sidequest Bearer synthetic.token.123 /verify?token=tok_abc driver@example.com';
 		const scrubbed = scrubSensitiveText(raw);
 
-		expect(scrubbed).not.toContain('SuperSecret99');
-		expect(scrubbed).not.toContain('eyJhbGciOi');
+		expect(scrubbed).not.toContain('synthetic-pass-99');
+		expect(scrubbed).not.toContain('synthetic.token.123');
 		expect(scrubbed).not.toContain('tok_abc');
 		expect(scrubbed).not.toContain('driver@example.com');
 		expect(scrubbed).toContain('[REDACTED]');
@@ -21,7 +21,7 @@ describe('error sanitization and observability reporting', () => {
 
 		const summary = summarizeSafeError(new TypeError(raw));
 		expect(summary.errorType).toBe('TypeError');
-		expect(summary.message).not.toContain('SuperSecret99');
+		expect(summary.message).not.toContain('synthetic-pass-99');
 	});
 
 	it('parses valid Sentry DSNs into envelope endpoints and rejects invalid inputs', () => {
@@ -29,8 +29,8 @@ describe('error sanitization and observability reporting', () => {
 		expect(parseSentryDsn('not-a-url')).toBeNull();
 		expect(parseSentryDsn('https://public@sentry.example')).toBeNull();
 
-		expect(parseSentryDsn('https://abc123@o45.ingest.sentry.io/9988')).toEqual({
-			endpoint: 'https://o45.ingest.sentry.io/api/9988/envelope/',
+		expect(parseSentryDsn('https://abc123@o45.ingest.sentry.example/9988')).toEqual({
+			endpoint: 'https://o45.ingest.sentry.example/api/9988/envelope/',
 			publicKey: 'abc123'
 		});
 	});
@@ -46,7 +46,7 @@ describe('error sanitization and observability reporting', () => {
 			path: '/api/auth/login?token=secret123',
 			error: new Error('Failed for driver@example.com'),
 			config: {
-				sentryDsn: 'https://pub@o1.ingest.sentry.io/42',
+				sentryDsn: 'https://pub@o1.ingest.sentry.example/42',
 				appVersion: '1.2.3'
 			},
 			fetchImpl: fetchMock
@@ -65,7 +65,7 @@ describe('error sanitization and observability reporting', () => {
 
 		expect(fetchMock).toHaveBeenCalledOnce();
 		const [endpoint, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-		expect(endpoint).toBe('https://o1.ingest.sentry.io/api/42/envelope/');
+		expect(endpoint).toBe('https://o1.ingest.sentry.example/api/42/envelope/');
 		expect(typeof init.body === 'string' ? init.body : '').toContain('"release":"1.2.3"');
 		errSpy.mockRestore();
 	});

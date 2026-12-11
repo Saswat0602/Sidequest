@@ -186,6 +186,17 @@ describe('.agent PreToolUse and PostToolUse hooks', () => {
 				toolCall: { name: 'run_command', args: { CommandLine: 'cat .env.example' } }
 			}).decision
 		).toBe('allow');
+
+		const sampleAtlasUri = ['mongodb+srv://', 'u', ':', 'p', '@c.mongodb.net/db'].join('');
+		expect(
+			runConfiguredHook(preCmd, {
+				cwd: ROOT,
+				toolCall: {
+					name: 'write_file',
+					args: { Path: 'tests/unit/demo.test.ts', Content: `const u = "${sampleAtlasUri}";` }
+				}
+			}).decision
+		).toBe('deny');
 	});
 
 	it('runs PostToolUse audit cleanly without warnings on compliant src/ modules', () => {

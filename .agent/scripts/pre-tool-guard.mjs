@@ -108,6 +108,24 @@ if (toolName === 'write_file' || toolName === 'edit_file') {
 			);
 			process.exit(0);
 		}
+
+		if (
+			/mongodb(?:\+srv)?:\/\/[^/\s<>]+:[^@\s<>]+@[^\s'"]*\.mongodb\.net/i.test(text)
+		) {
+			respond(
+				'deny',
+				`Blocked by Side Quest secret hook on ${relPath}: do not place .mongodb.net credential URIs in source or tests. Use RFC 2606 domains (cluster.example.invalid) in synthetic tests.`
+			);
+			process.exit(0);
+		}
+
+		if (/mongodb(?:\+srv)?:\/\/[^/\s<>]+:[^@\s<>]+@[^\s'"]*\.mongodb\.net/i.test(text)) {
+			respond(
+				'deny',
+				`Blocked by Side Quest secret hook on ${relPath}: do not place .mongodb.net credential URIs in source or tests. Use RFC 2606 domains (cluster.example.invalid) in synthetic tests.`
+			);
+			process.exit(0);
+		}
 	}
 
 	if (relPath.startsWith('src/lib/') && (relPath.endsWith('.ts') || relPath.endsWith('.svelte'))) {
