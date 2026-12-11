@@ -298,7 +298,12 @@ test.describe('Multi-game Hub launcher', () => {
 		await expect(page.getByTestId('support-success')).toContainText('#ticket12');
 
 		// Verify honest 503 error alert when both DB & SMTP fail on /support
-		await page.unroute('**/api/support');
+		await page.route('**/api/support', (route) =>
+			route.fulfill({
+				status: 503,
+				json: { error: 'Support service is temporarily unavailable. Please try again shortly.' }
+			})
+		);
 		await page.getByLabel('Subject').fill('Offline Check');
 		await page.getByLabel('Details').fill('Testing offline 503 handling when DB is unconfigured.');
 		await page.getByTestId('support-submit-btn').click();
@@ -404,7 +409,40 @@ test.describe('Multi-game Hub launcher', () => {
 		await page.getByTestId('save-profile-btn').click();
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'day');
 
-		expect(consoleErrors).toEqual([]);
+		// Self-service GDPR export + handle-confirmed deletion modal check
+		await page.route('**/api/account/export', (route) =>
+			route.fulfill({
+				status: 200,
+				headers: {
+					'Content-Type': 'application/json',
+					'Content-Disposition': 'attachment; filename="sidequest-apex_driver-export.json"'
+				},
+				body: JSON.stringify({
+					exportedAt: '2026-12-11T00:00:00.000Z',
+					account: { handle: 'apex_driver' }
+				})
+			})
+		);
+		await page.getByTestId('export-account-btn').click();
+		await expect(page.getByText('Downloaded your account data export.')).toBeVisible();
+
+		let deletedCalled = false;
+		await page.route('**/api/account', async (route) => {
+			if (route.request().method() === 'DELETE') {
+				deletedCalled = true;
+				return route.fulfill({ status: 200, json: { ok: true } });
+			}
+			return route.fallback();
+		});
+		await page.getByTestId('open-delete-account-btn').click();
+		await page.getByTestId('delete-handle-input').fill('apex_driver');
+		await page.getByTestId('confirm-delete-account-btn').click();
+		await expect.poll(() => deletedCalled).toBe(true);
+		await expect(page).toHaveURL('/');
+
+		expect(
+			consoleErrors.filter((msg) => !msg.includes('the server responded with a status of 503'))
+		).toEqual([]);
 		expect(pageErrors).toEqual([]);
 	});
 

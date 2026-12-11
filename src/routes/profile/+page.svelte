@@ -44,6 +44,8 @@
 	let passwordNotice = $state<string | null>(null);
 	let passwordError = $state<string | null>(null);
 	let exportingData = $state(false);
+	let exportNotice = $state<string | null>(null);
+	let exportError = $state<string | null>(null);
 	let deleteConfirmOpen = $state(false);
 	let deleteHandleInput = $state('');
 	let deleteError = $state<string | null>(null);
@@ -183,11 +185,12 @@
 
 	async function handleExportData(): Promise<void> {
 		exportingData = true;
-		profileError = null;
+		exportNotice = null;
+		exportError = null;
 		try {
 			const res = await fetch('/api/account/export');
 			if (!res.ok) {
-				profileError = 'Unable to export account data right now.';
+				exportError = 'Unable to export account data right now.';
 				return;
 			}
 			const blob = await res.blob();
@@ -199,8 +202,9 @@
 			link.click();
 			link.remove();
 			URL.revokeObjectURL(url);
+			exportNotice = 'Downloaded your account data export.';
 		} catch {
-			profileError = 'Network error while exporting account data.';
+			exportError = 'Network error while exporting account data.';
 		} finally {
 			exportingData = false;
 		}
@@ -699,6 +703,23 @@
 					Download a complete JSON copy of your account records or permanently delete your account
 					and saved cloud progress.
 				</p>
+
+				{#if exportError}
+					<p
+						role="alert"
+						class="mt-3 border-l-2 border-[#b92b27] pl-3 text-xs font-medium text-[var(--ka-warn-ink)]"
+					>
+						{exportError}
+					</p>
+				{/if}
+				{#if exportNotice}
+					<p
+						role="status"
+						class="mt-3 border-l-2 border-[var(--ka-sage-border)] pl-3 text-xs font-medium text-[var(--ka-sage-ink)]"
+					>
+						{exportNotice}
+					</p>
+				{/if}
 
 				<div class="mt-4 flex flex-wrap items-center gap-3">
 					<button

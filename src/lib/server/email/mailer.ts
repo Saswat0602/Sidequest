@@ -41,6 +41,9 @@ function getOrCreateTransport(smtp: ServerSmtpConfig): Transporter {
 		host: smtp.host,
 		port: smtp.port,
 		secure: smtp.port === 465,
+		connectionTimeout: 3_000,
+		greetingTimeout: 3_000,
+		socketTimeout: 5_000,
 		auth: {
 			user: smtp.user,
 			pass: smtp.pass
