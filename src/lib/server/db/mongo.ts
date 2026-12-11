@@ -1,5 +1,6 @@
 import { MongoClient, type Collection, type Db } from 'mongodb';
-import { getServerConfig } from '#lib/server/config/env.js';
+import { getServerConfig, isRuntimeIndexSyncEnabled } from '#lib/server/config/env.js';
+import { ensureSideQuestIndexes } from '#lib/server/db/index-specs.js';
 import type {
 	AuthTokenDoc,
 	GameScoreDoc,
@@ -24,6 +25,14 @@ export interface SideQuestCollections {
 const CLIENT_SYM = Symbol.for('side_quest_mongo_client');
 const INDEXED_SYM = Symbol.for('side_quest_mongo_indexed');
 
+export const SERVERLESS_MONGO_POOL_OPTIONS = {
+	maxPoolSize: 5,
+	minPoolSize: 0,
+	maxIdleTimeMS: 30_000,
+	connectTimeoutMS: 5_000,
+	serverSelectionTimeoutMS: 5_000
+} as const;
+
 interface MongoCacheState {
 	uri: string;
 	promise: Promise<MongoClient>;
@@ -36,56 +45,41 @@ async function getConnectedClient(uri: string): Promise<MongoClient> {
 		return existing.promise;
 	}
 
-	const client = new MongoClient(uri, {
-		maxPoolSize: 10,
-		serverSelectionTimeoutMS: 8000
-	});
-	const promise = client.connect().catch((err: unknown) => {
-		delete g[CLIENT_SYM];
+	const client = new MongoClient(uri, SERVERLESS_MONGO_POOL_OPTIONS);
+	let promise: Promise<MongoClient> | null = null;
+
+	const evictCache = (): void => {
+		const current = g[CLIENT_SYM] as MongoCacheState | undefined;
+		if (promise && current?.promise === promise) {
+			delete g[CLIENT_SYM];
+			delete g[INDEXED_SYM];
+		}
+	};
+
+	client.once('close', evictCache);
+	client.once('topologyClosed', evictCache);
+
+	promise = client.connect().catch((err: unknown) => {
+		evictCache();
 		throw err;
 	});
 	g[CLIENT_SYM] = { uri, promise };
 	return promise;
 }
 
-async function ensureIndexesOnce(collections: SideQuestCollections): Promise<void> {
+async function ensureIndexesInDevIfRequested(db: Db): Promise<void> {
+	if (!isRuntimeIndexSyncEnabled()) return;
+
 	const g = globalThis as Record<symbol, boolean | undefined>;
 	if (g[INDEXED_SYM]) return;
 
-	await Promise.all([
-		collections.users.createIndex({ handleLower: 1 }, { unique: true }),
-		collections.users.createIndex(
-			{ googleSubHash: 1 },
-			{ unique: true, partialFilterExpression: { googleSubHash: { $type: 'string' } } }
-		),
-		collections.users.createIndex(
-			{ emailHash: 1 },
-			{ unique: true, partialFilterExpression: { emailHash: { $type: 'string' } } }
-		),
-		collections.sessions.createIndex({ tokenHash: 1 }, { unique: true }),
-		collections.sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
-		collections.sessions.createIndex({ userId: 1 }),
-		collections.authTokens.createIndex({ tokenHash: 1 }, { unique: true }),
-		collections.authTokens.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
-		collections.authTokens.createIndex({ userId: 1, kind: 1 }),
-		collections.supportTickets.createIndex({ createdAt: -1 }),
-		collections.globalRankings.createIndex({ userId: 1 }, { unique: true }),
-		collections.globalRankings.createIndex({
-			rankingVersion: 1,
-			arcadePoints: -1,
-			raceWins: -1,
-			updatedAt: 1
-		}),
-		collections.gameStates.createIndex({ userId: 1, gameSlug: 1 }, { unique: true }),
-		collections.gameScores.createIndex({ userId: 1, gameSlug: 1, boardKey: 1 }, { unique: true }),
-		collections.gameScores.createIndex({ gameSlug: 1, boardKey: 1, sortKey: 1, updatedAt: 1 })
-	]);
-
+	await ensureSideQuestIndexes(db);
 	g[INDEXED_SYM] = true;
 }
 
 /**
  * Returns typed MongoDB collections or null cleanly when MONGODB_URI is not configured.
+ * Skips runtime DDL index creation unless explicitly enabled outside production.
  */
 export async function getMongoCollections(): Promise<SideQuestCollections | null> {
 	const config = getServerConfig();
@@ -93,7 +87,9 @@ export async function getMongoCollections(): Promise<SideQuestCollections | null
 
 	const client = await getConnectedClient(config.mongoUri);
 	const db = client.db(config.mongoDbName);
-	const collections: SideQuestCollections = {
+	await ensureIndexesInDevIfRequested(db);
+
+	return {
 		db,
 		users: db.collection<UserDoc>('users'),
 		sessions: db.collection<SessionDoc>('sessions'),
@@ -103,6 +99,4 @@ export async function getMongoCollections(): Promise<SideQuestCollections | null
 		gameStates: db.collection<GameStateDoc>('game_states'),
 		gameScores: db.collection<GameScoreDoc>('game_scores')
 	};
-	await ensureIndexesOnce(collections);
-	return collections;
 }

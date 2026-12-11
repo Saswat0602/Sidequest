@@ -37,3 +37,4 @@ vite.config.ts.timestamp-*
 /dummy.html
 /dummy2.html
 /dev/
+/docs/audit

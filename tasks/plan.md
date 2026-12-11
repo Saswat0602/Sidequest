@@ -40,12 +40,12 @@ Side Quest currently ships **3 playable games** (`kerb-racing`, `ping-pong`, `ne
 
 ### Phase 9: Serverless Adapter, Fail-Closed Env, CI/CD & DB Pooling _(`P0` Infra)_
 
-- [ ] **Task 9.1**: Pin serverless adapter, Node `24` `"engines"`, `.nvmrc` & region config (`P0-OPS-02`, `P1-ARCH-05`, `P2-OPS-02`, `tasks/todo.md#L745`)
-- [ ] **Task 9.2**: Fail-closed production env validation & remove `ephemeralDevSecret` fallback (`P0-OPS-03`, `P0-SEC-04`, `tasks/todo.md#L745`)
-- [ ] **Task 9.3**: Harden MongoDB serverless pool (`maxPoolSize <= 5`), drop-cache eviction & `scripts/db-indexes.mjs` (`P0-DB-01`, `P2-DB-03`)
-- [ ] **Task 9.4**: Skip MongoDB connect in `hooks.server.ts` when `sq_session` absent & add `handleError` (`P1-ARCH-04`, `P1-PERF-01`)
-- [ ] **Task 9.5**: Add GitHub Actions CI workflow (`.github/workflows/ci.yml`) (`P0-OPS-01`, `P1-TEST-04`)
-- [ ] **Checkpoint 9**: `npm run verify` (zero adapter warning), prod env fail-closed tests, zero DB hit on guest SSR
+- [x] **Task 9.1**: Pin serverless adapter, Node `24` `"engines"`, `.nvmrc` & region config (`P0-OPS-02`, `P1-ARCH-05`, `P2-OPS-02`, `tasks/todo.md#L745`)
+- [x] **Task 9.2**: Fail-closed production env validation & remove `ephemeralDevSecret` fallback (`P0-OPS-03`, `P0-SEC-04`, `tasks/todo.md#L745`)
+- [x] **Task 9.3**: Harden MongoDB serverless pool (`maxPoolSize <= 5`), drop-cache eviction & `scripts/db-indexes.mjs` (`P0-DB-01`, `P2-DB-03`)
+- [x] **Task 9.4**: Skip MongoDB connect in `hooks.server.ts` when `sq_session` absent & add `handleError` (`P1-ARCH-04`, `P1-PERF-01`)
+- [x] **Task 9.5**: Add GitHub Actions CI workflow (`.github/workflows/ci.yml`) (`P0-OPS-01`, `P1-TEST-04`)
+- [x] **Checkpoint 9**: `npm run verify` (zero adapter warning), prod env fail-closed tests, zero DB hit on guest SSR
 
 ### Phase 10: Security, Auth Hardening & Distributed Anti-Cheat _(`P0` Security)_
 

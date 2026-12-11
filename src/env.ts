@@ -3,6 +3,10 @@ import { defineEnvVars } from '@sveltejs/kit/env';
 const optionalEnv = (value: string | undefined): string => (value ?? '').trim();
 
 export const variables = defineEnvVars({
+	NODE_ENV: { schema: optionalEnv },
+	VERCEL: { schema: optionalEnv },
+	VERCEL_ENV: { schema: optionalEnv },
+	ENABLE_RUNTIME_INDEX_SYNC: { schema: optionalEnv },
 	MONGODB_URI: { schema: optionalEnv },
 	MONGODB_DB_NAME: { schema: optionalEnv },
 	AUTH_SESSION_SECRET: { schema: optionalEnv },

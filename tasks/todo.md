@@ -152,7 +152,7 @@
 - [x] `npm run verify` passes (`check`, `lint`, `test:unit`, `build`)
 - [x] Denied `sessionStorage` guest launch + remount verified in Chromium
 - [x] Delayed-audio exit cancellation verified in Chromium
-- [ ] Confirm Phase 9 serverless deployment target with user before proceeding
+- [x] Confirm Phase 9 serverless deployment target with user before proceeding (`@sveltejs/adapter-vercel`)
 
 ---
 
@@ -164,14 +164,14 @@
 
 **Acceptance criteria:**
 
-- [ ] `npm run build` produces zero `adapter-auto` missing-environment warnings.
-- [ ] Target host runtime supports `mongodb` + `nodemailer` (or documented proxy) and pins region co-located with Atlas.
+- [x] `npm run build` produces zero `adapter-auto` missing-environment warnings.
+- [x] Target host runtime supports `mongodb` + `nodemailer` (or documented proxy) and pins region co-located with Atlas.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Inspect build output adapter step and `package.json` `"engines"`.
+- [x] Tests pass: `npm run test:unit`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Inspect build output adapter step and `package.json` `"engines"`.
 
 **Dependencies:** Checkpoint 8 + User Deployment Target Decision
 
@@ -192,14 +192,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Production config resolution throws immediately when `AUTH_SESSION_SECRET` or distinct `AUTH_ENCRYPTION_KEY` is invalid/missing.
-- [ ] Dev/test ephemeral fallback works cleanly only when `NODE_ENV !== 'production'` and `MONGODB_URI` is not production.
+- [x] Production config resolution throws immediately when `AUTH_SESSION_SECRET` or distinct `AUTH_ENCRYPTION_KEY` is invalid/missing.
+- [x] Dev/test ephemeral fallback works cleanly only when `NODE_ENV !== 'production'` and `MONGODB_URI` is not production.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/server/env.test.ts`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Run `NODE_ENV=production` unit probe asserting startup error on missing secret.
+- [x] Tests pass: `npm run test:unit -- tests/unit/server/env.test.ts`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Run `NODE_ENV=production` unit probe asserting startup error on missing secret.
 
 **Dependencies:** Task 9.1
 
@@ -219,14 +219,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Request paths perform `0` `createIndex` DDL calls in production (`ENABLE_RUNTIME_INDEX_SYNC` unset).
-- [ ] `scripts/db-indexes.mjs` idempotently creates all required indexes across all collections (`support_tickets` included).
+- [x] Request paths perform `0` `createIndex` DDL calls in production (`ENABLE_RUNTIME_INDEX_SYNC` unset).
+- [x] `scripts/db-indexes.mjs` idempotently creates all required indexes across all collections (`support_tickets` included).
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/server/`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Inspect `getMongoCollections()` for zero runtime DDL calls and test `scripts/db-indexes.mjs` against disposable MongoDB.
+- [x] Tests pass: `npm run test:unit -- tests/unit/server/`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Inspect `getMongoCollections()` for zero runtime DDL calls and test `scripts/db-indexes.mjs` against disposable MongoDB.
 
 **Dependencies:** Task 9.1
 
@@ -247,14 +247,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Requests without `sq_session` cookie to `/`, `/privacy`, `/terms`, and `/support` trigger `0` MongoDB connections.
-- [ ] Unhandled exceptions in server hooks emit sanitized structured logs without leaking stack traces to clients.
+- [x] Requests without `sq_session` cookie to `/`, `/privacy`, `/terms`, and `/support` trigger `0` MongoDB connections.
+- [x] Unhandled exceptions in server hooks emit sanitized structured logs without leaking stack traces to clients.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/server/`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Hit `/` without cookie and verify `getServerRepositories()` is not invoked.
+- [x] Tests pass: `npm run test:unit -- tests/unit/server/`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Hit `/` without cookie and verify `getServerRepositories()` is not invoked.
 
 **Dependencies:** Task 9.3
 
@@ -273,13 +273,13 @@
 
 **Acceptance criteria:**
 
-- [ ] Workflow file validates YAML syntax and runs check, lint, unit tests, build, vulnerability audit, and Playwright E2E.
+- [x] Workflow file validates YAML syntax and runs check, lint, unit tests, build, vulnerability audit, and Playwright E2E.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run verify`
-- [ ] Build succeeds: `npm run lint` (Prettier formatting check on `.github/workflows/ci.yml`)
-- [ ] Manual check: Validate workflow steps and action versions against Node 24.
+- [x] Tests pass: `npm run verify`
+- [x] Build succeeds: `npm run lint` (Prettier formatting check on `.github/workflows/ci.yml`)
+- [x] Manual check: Validate workflow steps and action versions against Node 24.
 
 **Dependencies:** Task 8.1, Task 9.1
 
@@ -294,9 +294,9 @@
 
 ### Checkpoint 9: Serverless Runtime, Secrets, Pooling & CI Verified
 
-- [ ] `npm run verify` passes with zero `adapter-auto` warnings
-- [ ] Fail-closed env tests pass for `NODE_ENV=production`
-- [ ] Anonymous SSR requests perform zero MongoDB handshakes/DDL
+- [x] `npm run verify` passes with zero `adapter-auto` warnings
+- [x] Fail-closed env tests pass for `NODE_ENV=production`
+- [x] Anonymous SSR requests perform zero MongoDB handshakes/DDL
 
 ---
 

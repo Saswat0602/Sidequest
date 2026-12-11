@@ -2,15 +2,19 @@ import { randomBytes } from 'node:crypto';
 import {
 	AUTH_ENCRYPTION_KEY,
 	AUTH_SESSION_SECRET,
+	ENABLE_RUNTIME_INDEX_SYNC,
 	GOOGLE_CLIENT_ID,
 	GOOGLE_CLIENT_SECRET,
 	MONGODB_DB_NAME,
 	MONGODB_URI,
+	NODE_ENV,
 	SMTP_FROM,
 	SMTP_HOST,
 	SMTP_PASS,
 	SMTP_PORT,
-	SMTP_USER
+	SMTP_USER,
+	VERCEL,
+	VERCEL_ENV
 } from '$app/env/private';
 
 export interface ServerSmtpConfig {
@@ -31,41 +35,168 @@ export interface ServerAuthConfig {
 	readonly smtp?: ServerSmtpConfig;
 }
 
-const EPHEMERAL_KEY = Symbol.for('side_quest_ephemeral_dev_secret');
+export interface RawServerEnv {
+	readonly nodeEnv?: string;
+	readonly vercel?: string;
+	readonly vercelEnv?: string;
+	readonly mongoUri?: string;
+	readonly mongoDbName?: string;
+	readonly authSessionSecret?: string;
+	readonly authEncryptionKey?: string;
+	readonly googleClientId?: string;
+	readonly googleClientSecret?: string;
+	readonly smtpHost?: string;
+	readonly smtpPort?: string;
+	readonly smtpUser?: string;
+	readonly smtpPass?: string;
+	readonly smtpFrom?: string;
+}
 
-function getEphemeralDevSecret(): string {
+export const MIN_SECRET_LENGTH = 32;
+
+const EPHEMERAL_SESSION_KEY = Symbol.for('side_quest_ephemeral_dev_session_secret');
+const EPHEMERAL_ENCRYPTION_KEY = Symbol.for('side_quest_ephemeral_dev_encryption_key');
+
+const PLACEHOLDER_SECRETS = new Set([
+	'replace-with-32-plus-char-random-secret',
+	'replace-with-32-plus-char-encryption-secret',
+	'changeme',
+	'secret'
+]);
+
+function trimEnv(value: string | undefined): string {
+	return (value ?? '').trim();
+}
+
+function getOrCreateEphemeralSecret(sym: symbol): string {
 	const g = globalThis as Record<symbol, string | undefined>;
-	if (!g[EPHEMERAL_KEY]) {
-		g[EPHEMERAL_KEY] = randomBytes(32).toString('hex');
+	if (!g[sym]) {
+		g[sym] = randomBytes(32).toString('hex');
 	}
-	return g[EPHEMERAL_KEY];
+	return g[sym];
 }
 
 function parseSmtpPort(raw: string | undefined): number {
-	const parsed = Number.parseInt((raw ?? '').trim(), 10);
+	const parsed = Number.parseInt(trimEnv(raw), 10);
 	return Number.isInteger(parsed) && parsed > 0 && parsed <= 65535 ? parsed : 587;
 }
 
-export function getServerConfig(): ServerAuthConfig {
-	const devFallback = getEphemeralDevSecret();
-	const sessionSecret = (AUTH_SESSION_SECRET ?? '').trim() || devFallback;
-	const encryptionKey = (AUTH_ENCRYPTION_KEY ?? '').trim() || sessionSecret;
+function isPlaceholderSecret(value: string): boolean {
+	const normalized = value.toLowerCase();
+	return PLACEHOLDER_SECRETS.has(normalized) || normalized.startsWith('replace-with-');
+}
+
+function isProductionRuntime(raw: RawServerEnv): boolean {
+	const nodeEnv = trimEnv(raw.nodeEnv).toLowerCase();
+	const vercel = trimEnv(raw.vercel);
+	const vercelEnv = trimEnv(raw.vercelEnv).toLowerCase();
+	return (
+		nodeEnv === 'production' ||
+		vercel === '1' ||
+		vercelEnv === 'production' ||
+		vercelEnv === 'preview'
+	);
+}
+
+function validateProductionSecret(name: string, value: string): string {
+	if (!value) {
+		throw new Error(`Missing required production environment variable: ${name}.`);
+	}
+	if (isPlaceholderSecret(value)) {
+		throw new Error(
+			`Production environment variable ${name} must not use an example placeholder value.`
+		);
+	}
+	if (value.length < MIN_SECRET_LENGTH) {
+		throw new Error(
+			`Production environment variable ${name} must be at least ${MIN_SECRET_LENGTH} characters.`
+		);
+	}
+	return value;
+}
+
+function resolveSecrets(raw: RawServerEnv): {
+	readonly sessionSecret: string;
+	readonly encryptionKey: string;
+} {
+	const rawSession = trimEnv(raw.authSessionSecret);
+	const rawEncryption = trimEnv(raw.authEncryptionKey);
+
+	if (rawSession && isPlaceholderSecret(rawSession)) {
+		throw new Error('AUTH_SESSION_SECRET must not use an example placeholder value.');
+	}
+	if (rawEncryption && isPlaceholderSecret(rawEncryption)) {
+		throw new Error('AUTH_ENCRYPTION_KEY must not use an example placeholder value.');
+	}
+
+	if (isProductionRuntime(raw)) {
+		const sessionSecret = validateProductionSecret('AUTH_SESSION_SECRET', rawSession);
+		const encryptionKey = validateProductionSecret('AUTH_ENCRYPTION_KEY', rawEncryption);
+		if (encryptionKey === sessionSecret) {
+			throw new Error('AUTH_ENCRYPTION_KEY must differ from AUTH_SESSION_SECRET in production.');
+		}
+		return { sessionSecret, encryptionKey };
+	}
+
+	const sessionSecret = rawSession || getOrCreateEphemeralSecret(EPHEMERAL_SESSION_KEY);
+	const encryptionKey = rawEncryption || getOrCreateEphemeralSecret(EPHEMERAL_ENCRYPTION_KEY);
+	return { sessionSecret, encryptionKey };
+}
+
+/**
+ * Resolves and validates server runtime configuration from raw environment values.
+ * Fails closed in production deployments when session or encryption keys are missing or weak.
+ */
+export function resolveServerConfig(raw: RawServerEnv): ServerAuthConfig {
+	const { sessionSecret, encryptionKey } = resolveSecrets(raw);
 
 	return {
-		mongoUri: (MONGODB_URI ?? '').trim(),
-		mongoDbName: (MONGODB_DB_NAME ?? '').trim() || 'side_quest',
+		mongoUri: trimEnv(raw.mongoUri),
+		mongoDbName: trimEnv(raw.mongoDbName) || 'side_quest',
 		sessionSecret,
 		encryptionKey,
-		googleClientId: (GOOGLE_CLIENT_ID ?? '').trim(),
-		googleClientSecret: (GOOGLE_CLIENT_SECRET ?? '').trim(),
+		googleClientId: trimEnv(raw.googleClientId),
+		googleClientSecret: trimEnv(raw.googleClientSecret),
 		smtp: {
-			host: (SMTP_HOST ?? '').trim(),
-			port: parseSmtpPort(SMTP_PORT),
-			user: (SMTP_USER ?? '').trim(),
-			pass: (SMTP_PASS ?? '').trim(),
-			from: (SMTP_FROM ?? '').trim()
+			host: trimEnv(raw.smtpHost),
+			port: parseSmtpPort(raw.smtpPort),
+			user: trimEnv(raw.smtpUser),
+			pass: trimEnv(raw.smtpPass),
+			from: trimEnv(raw.smtpFrom)
 		}
 	};
+}
+
+export function getServerConfig(): ServerAuthConfig {
+	return resolveServerConfig({
+		nodeEnv: NODE_ENV,
+		vercel: VERCEL,
+		vercelEnv: VERCEL_ENV,
+		mongoUri: MONGODB_URI,
+		mongoDbName: MONGODB_DB_NAME,
+		authSessionSecret: AUTH_SESSION_SECRET,
+		authEncryptionKey: AUTH_ENCRYPTION_KEY,
+		googleClientId: GOOGLE_CLIENT_ID,
+		googleClientSecret: GOOGLE_CLIENT_SECRET,
+		smtpHost: SMTP_HOST,
+		smtpPort: SMTP_PORT,
+		smtpUser: SMTP_USER,
+		smtpPass: SMTP_PASS,
+		smtpFrom: SMTP_FROM
+	});
+}
+
+export function isRuntimeIndexSyncEnabled(): boolean {
+	if (
+		isProductionRuntime({
+			nodeEnv: NODE_ENV,
+			vercel: VERCEL,
+			vercelEnv: VERCEL_ENV
+		})
+	) {
+		return false;
+	}
+	return trimEnv(ENABLE_RUNTIME_INDEX_SYNC).toLowerCase() === 'true';
 }
 
 export function isMongoConfigured(config: ServerAuthConfig = getServerConfig()): boolean {

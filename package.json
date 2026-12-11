@@ -3,6 +3,9 @@
 	"version": "0.0.1",
 	"private": true,
 	"type": "module",
+	"engines": {
+		"node": ">=24 <25"
+	},
 	"imports": {
 		"#lib": "./src/lib/index.js",
 		"#lib/*": "./src/lib/*"
@@ -18,12 +21,14 @@
 		"format": "prettier --write .",
 		"test:unit": "vitest run",
 		"test:e2e": "playwright test",
-		"verify": "npm run check && npm run lint && npm run test:unit && npm run build"
+		"db:indexes": "node scripts/db-indexes.mjs",
+		"verify": "npm run check && npm run lint && npm run test:unit && npm run build",
+		"verify:full": "npm run verify && npm audit --omit=dev --audit-level=high && npm audit --audit-level=critical && MONGODB_URI= npm run test:e2e"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
 		"@playwright/test": "^1.65.2",
-		"@sveltejs/adapter-auto": "^8.0.1",
+		"@sveltejs/adapter-vercel": "^7.0.5",
 		"@sveltejs/kit": "^3.2.0",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@tailwindcss/vite": "^4.3.5",
