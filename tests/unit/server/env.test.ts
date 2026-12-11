@@ -24,6 +24,8 @@ interface MockEnvValues {
 	LEGAL_OPERATOR_NAME: string;
 	LEGAL_CONTACT_EMAIL: string;
 	LEGAL_GOVERNING_LAW: string;
+	SENTRY_DSN: string;
+	APP_VERSION: string;
 }
 
 const mockEnv: MockEnvValues = {
@@ -46,7 +48,9 @@ const mockEnv: MockEnvValues = {
 	SMTP_FROM: '',
 	LEGAL_OPERATOR_NAME: '',
 	LEGAL_CONTACT_EMAIL: '',
-	LEGAL_GOVERNING_LAW: ''
+	LEGAL_GOVERNING_LAW: '',
+	SENTRY_DSN: '',
+	APP_VERSION: ''
 };
 
 vi.mock('$app/env/private', () => mockEnv);

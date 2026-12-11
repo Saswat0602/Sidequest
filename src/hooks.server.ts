@@ -7,6 +7,7 @@ import {
 	isMongoConfigured
 } from '#lib/server/config/env.js';
 import { getServerRepositories } from '#lib/server/db/container.js';
+import { reportServerError } from '#lib/server/observability/error-reporter.js';
 import { resolveUserBySessionToken } from '#lib/server/services/auth-service.js';
 
 function resolveReferrerPolicy(pathname: string): string {
@@ -65,28 +66,16 @@ export const handle: Handle = async ({ event, resolve }) => {
 	);
 };
 
-function getSafeErrorName(error: unknown): string {
-	if (error instanceof Error) return error.name;
-	if (
-		typeof error === 'object' &&
-		error !== null &&
-		'status' in error &&
-		typeof error.status === 'number'
-	) {
-		return `HttpError(${error.status})`;
-	}
-	return 'UnknownError';
-}
-
 export const handleError: HandleServerError = ({ kind, error, event }) => {
 	const errorId = randomUUID();
 	if (kind !== 'framework') {
-		console.error('[SideQuest ServerError]', {
+		reportServerError({
 			errorId,
 			kind,
 			method: event.request.method,
 			path: event.url.pathname,
-			errorType: getSafeErrorName(error)
+			error,
+			config: getServerConfig()
 		});
 	}
 

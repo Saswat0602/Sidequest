@@ -22,5 +22,7 @@ export const variables = defineEnvVars({
 	TURNSTILE_SECRET_KEY: { schema: optionalEnv },
 	LEGAL_OPERATOR_NAME: { schema: optionalEnv },
 	LEGAL_CONTACT_EMAIL: { schema: optionalEnv },
-	LEGAL_GOVERNING_LAW: { schema: optionalEnv }
+	LEGAL_GOVERNING_LAW: { schema: optionalEnv },
+	SENTRY_DSN: { schema: optionalEnv },
+	APP_VERSION: { schema: optionalEnv }
 });

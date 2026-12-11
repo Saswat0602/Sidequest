@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import {
 	APP_ORIGIN,
+	APP_VERSION,
 	AUTH_ENCRYPTION_KEY,
 	AUTH_SESSION_SECRET,
 	ENABLE_RUNTIME_INDEX_SYNC,
@@ -12,6 +13,7 @@ import {
 	MONGODB_DB_NAME,
 	MONGODB_URI,
 	NODE_ENV,
+	SENTRY_DSN,
 	SMTP_FROM,
 	SMTP_HOST,
 	SMTP_PASS,
@@ -45,6 +47,8 @@ export interface ServerAuthConfig {
 	readonly googleClientSecret: string;
 	readonly appOrigin?: string;
 	readonly turnstileSecretKey?: string;
+	readonly sentryDsn?: string;
+	readonly appVersion?: string;
 	readonly smtp?: ServerSmtpConfig;
 	readonly legal?: ServerLegalConfig;
 }
@@ -69,6 +73,8 @@ export interface RawServerEnv {
 	readonly legalOperatorName?: string;
 	readonly legalContactEmail?: string;
 	readonly legalGoverningLaw?: string;
+	readonly sentryDsn?: string;
+	readonly appVersion?: string;
 }
 
 export const MIN_SECRET_LENGTH = 32;
@@ -178,6 +184,8 @@ export function resolveServerConfig(raw: RawServerEnv): ServerAuthConfig {
 		googleClientSecret: trimEnv(raw.googleClientSecret),
 		appOrigin: trimEnv(raw.appOrigin),
 		turnstileSecretKey: trimEnv(raw.turnstileSecretKey),
+		sentryDsn: trimEnv(raw.sentryDsn),
+		appVersion: trimEnv(raw.appVersion) || '0.0.1',
 		smtp: {
 			host: trimEnv(raw.smtpHost),
 			port: parseSmtpPort(raw.smtpPort),
@@ -214,7 +222,9 @@ export function getServerConfig(): ServerAuthConfig {
 		smtpFrom: SMTP_FROM,
 		legalOperatorName: LEGAL_OPERATOR_NAME,
 		legalContactEmail: LEGAL_CONTACT_EMAIL,
-		legalGoverningLaw: LEGAL_GOVERNING_LAW
+		legalGoverningLaw: LEGAL_GOVERNING_LAW,
+		sentryDsn: SENTRY_DSN,
+		appVersion: APP_VERSION
 	});
 }
 

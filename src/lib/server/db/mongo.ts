@@ -106,3 +106,32 @@ export async function getMongoCollections(): Promise<SideQuestCollections | null
 		rateLimits: db.collection<RateLimitDoc>('rate_limits')
 	};
 }
+
+export type MongoReadinessStatus = 'disabled' | 'connected' | 'unreachable';
+
+/**
+ * Executes a lightweight MongoDB `ping` without running collection index synchronization.
+ */
+export async function pingMongoDatabase(timeoutMs = 2000): Promise<MongoReadinessStatus> {
+	const config = getServerConfig();
+	if (!config.mongoUri) return 'disabled';
+
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	try {
+		const pingPromise = (async () => {
+			const client = await getConnectedClient(config.mongoUri);
+			await client.db(config.mongoDbName).command({ ping: 1 }, { maxTimeMS: timeoutMs });
+		})();
+		void pingPromise.catch(() => undefined);
+
+		const timeoutPromise = new Promise<never>((_, reject) => {
+			timer = setTimeout(() => reject(new Error('MongoDB readiness ping timed out')), timeoutMs);
+		});
+		await Promise.race([pingPromise, timeoutPromise]);
+		return 'connected';
+	} catch {
+		return 'unreachable';
+	} finally {
+		if (timer !== undefined) clearTimeout(timer);
+	}
+}

@@ -22,7 +22,9 @@ const mockEnv = {
 	SMTP_FROM: '',
 	LEGAL_OPERATOR_NAME: '',
 	LEGAL_CONTACT_EMAIL: '',
-	LEGAL_GOVERNING_LAW: ''
+	LEGAL_GOVERNING_LAW: '',
+	SENTRY_DSN: '',
+	APP_VERSION: ''
 };
 
 interface RecordedIndexCall {
