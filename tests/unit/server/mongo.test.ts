@@ -19,7 +19,10 @@ const mockEnv = {
 	SMTP_PORT: '587',
 	SMTP_USER: '',
 	SMTP_PASS: '',
-	SMTP_FROM: ''
+	SMTP_FROM: '',
+	LEGAL_OPERATOR_NAME: '',
+	LEGAL_CONTACT_EMAIL: '',
+	LEGAL_GOVERNING_LAW: ''
 };
 
 interface RecordedIndexCall {

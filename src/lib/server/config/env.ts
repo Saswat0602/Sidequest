@@ -6,6 +6,9 @@ import {
 	ENABLE_RUNTIME_INDEX_SYNC,
 	GOOGLE_CLIENT_ID,
 	GOOGLE_CLIENT_SECRET,
+	LEGAL_CONTACT_EMAIL,
+	LEGAL_GOVERNING_LAW,
+	LEGAL_OPERATOR_NAME,
 	MONGODB_DB_NAME,
 	MONGODB_URI,
 	NODE_ENV,
@@ -27,6 +30,12 @@ export interface ServerSmtpConfig {
 	readonly from: string;
 }
 
+export interface ServerLegalConfig {
+	readonly operatorName: string;
+	readonly contactEmail: string;
+	readonly governingLaw: string;
+}
+
 export interface ServerAuthConfig {
 	readonly mongoUri: string;
 	readonly mongoDbName: string;
@@ -37,6 +46,7 @@ export interface ServerAuthConfig {
 	readonly appOrigin?: string;
 	readonly turnstileSecretKey?: string;
 	readonly smtp?: ServerSmtpConfig;
+	readonly legal?: ServerLegalConfig;
 }
 
 export interface RawServerEnv {
@@ -56,6 +66,9 @@ export interface RawServerEnv {
 	readonly smtpUser?: string;
 	readonly smtpPass?: string;
 	readonly smtpFrom?: string;
+	readonly legalOperatorName?: string;
+	readonly legalContactEmail?: string;
+	readonly legalGoverningLaw?: string;
 }
 
 export const MIN_SECRET_LENGTH = 32;
@@ -171,6 +184,12 @@ export function resolveServerConfig(raw: RawServerEnv): ServerAuthConfig {
 			user: trimEnv(raw.smtpUser),
 			pass: trimEnv(raw.smtpPass),
 			from: trimEnv(raw.smtpFrom)
+		},
+		legal: {
+			operatorName: trimEnv(raw.legalOperatorName) || 'Side Quest',
+			contactEmail: trimEnv(raw.legalContactEmail),
+			governingLaw:
+				trimEnv(raw.legalGoverningLaw) || 'United States (jurisdiction of platform operator)'
 		}
 	};
 }
@@ -192,8 +211,19 @@ export function getServerConfig(): ServerAuthConfig {
 		smtpPort: SMTP_PORT,
 		smtpUser: SMTP_USER,
 		smtpPass: SMTP_PASS,
-		smtpFrom: SMTP_FROM
+		smtpFrom: SMTP_FROM,
+		legalOperatorName: LEGAL_OPERATOR_NAME,
+		legalContactEmail: LEGAL_CONTACT_EMAIL,
+		legalGoverningLaw: LEGAL_GOVERNING_LAW
 	});
+}
+
+export function getLegalConfig(config: ServerAuthConfig = getServerConfig()): ServerLegalConfig {
+	return {
+		operatorName: config.legal?.operatorName || 'Side Quest',
+		contactEmail: config.legal?.contactEmail ?? '',
+		governingLaw: config.legal?.governingLaw || 'United States (jurisdiction of platform operator)'
+	};
 }
 
 export function isRuntimeIndexSyncEnabled(): boolean {

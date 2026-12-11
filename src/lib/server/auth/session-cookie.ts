@@ -9,6 +9,7 @@ export interface OAuthStatePayload {
 	readonly state: string;
 	readonly verifier: string;
 	readonly next: string;
+	readonly consentAccepted?: boolean;
 }
 
 export function setSessionCookie(
@@ -86,7 +87,13 @@ export function readAndClearOAuthStateCookie(
 			typeof parsed.verifier === 'string' &&
 			typeof parsed.next === 'string'
 		) {
-			return { state: parsed.state, verifier: parsed.verifier, next: parsed.next };
+			const consentAccepted = 'consentAccepted' in parsed && parsed.consentAccepted === true;
+			return {
+				state: parsed.state,
+				verifier: parsed.verifier,
+				next: parsed.next,
+				...(consentAccepted ? { consentAccepted: true } : {})
+			};
 		}
 		return null;
 	} catch {

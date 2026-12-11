@@ -19,5 +19,8 @@ export const variables = defineEnvVars({
 	SMTP_USER: { schema: optionalEnv },
 	SMTP_PASS: { schema: optionalEnv },
 	SMTP_FROM: { schema: optionalEnv },
-	TURNSTILE_SECRET_KEY: { schema: optionalEnv }
+	TURNSTILE_SECRET_KEY: { schema: optionalEnv },
+	LEGAL_OPERATOR_NAME: { schema: optionalEnv },
+	LEGAL_CONTACT_EMAIL: { schema: optionalEnv },
+	LEGAL_GOVERNING_LAW: { schema: optionalEnv }
 });

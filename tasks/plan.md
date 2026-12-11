@@ -61,7 +61,7 @@ Side Quest currently ships **3 playable games** (`kerb-racing`, `ping-pong`, `ne
 ### Phase 11: Legal, Privacy Compliance & Operations Readiness _(`P0` Legal + `P1` Ops)_
 
 - [x] **Task 11.1**: Implement `GET /api/account/export`, `DELETE /api/account`, outbox wipe on logout & honest `503` on `/api/support` (`P0-LEGAL-01`, `P2-SEC-03`)
-- [ ] **Task 11.2**: Add operator legal identity, sub-processors, COPPA 13+ age gate & explicit Terms consent (`P0-LEGAL-02`, `P1-LEGAL-01`, `P1-LEGAL-03`, `P2-LEGAL-02`)
+- [x] **Task 11.2**: Add operator legal identity, sub-processors, COPPA 13+ age gate & explicit Terms consent (`P0-LEGAL-02`, `P1-LEGAL-01`, `P1-LEGAL-03`, `P2-LEGAL-02`)
 - [ ] **Task 11.3**: Add `GET /api/health` readiness endpoint, structured logging & `hooks.client.ts` Sentry hooks (`P1-OPS-01`, `P1-OPS-02`)
 - [ ] **Task 11.4**: Add per-game runtime kill-switch (`DISABLED_GAMES`/`game_flags`) & cookieless game telemetry (`P1-OPS-03`, `P1-OPS-04`)
 - [ ] **Task 11.5**: Add dynamic `/sitemap.xml`, absolute OG/canonical URLs, `noindex` on auth routes & `ASSET_LICENSES.md` (`P1-LEGAL-02`, `P2-LEGAL-01`)

@@ -21,6 +21,9 @@ interface MockEnvValues {
 	SMTP_USER: string;
 	SMTP_PASS: string;
 	SMTP_FROM: string;
+	LEGAL_OPERATOR_NAME: string;
+	LEGAL_CONTACT_EMAIL: string;
+	LEGAL_GOVERNING_LAW: string;
 }
 
 const mockEnv: MockEnvValues = {
@@ -40,7 +43,10 @@ const mockEnv: MockEnvValues = {
 	SMTP_PORT: '587',
 	SMTP_USER: '',
 	SMTP_PASS: '',
-	SMTP_FROM: ''
+	SMTP_FROM: '',
+	LEGAL_OPERATOR_NAME: '',
+	LEGAL_CONTACT_EMAIL: '',
+	LEGAL_GOVERNING_LAW: ''
 };
 
 vi.mock('$app/env/private', () => mockEnv);
@@ -149,5 +155,27 @@ describe('server config fail-closed secret validation', () => {
 		expect(mod.resolveTrustedAppOrigin(config, 'https://evil-host.example')).toBe(
 			'https://sidequest.example'
 		);
+	});
+
+	it('resolves legal operator disclosures with neutral defaults and configured overrides', async () => {
+		const mod = await loadEnvModule();
+		const defaultConfig = mod.resolveServerConfig({ nodeEnv: 'development' });
+		expect(mod.getLegalConfig(defaultConfig)).toEqual({
+			operatorName: 'Side Quest',
+			contactEmail: '',
+			governingLaw: 'United States (jurisdiction of platform operator)'
+		});
+
+		const customConfig = mod.resolveServerConfig({
+			nodeEnv: 'development',
+			legalOperatorName: 'Apex Studio LLC',
+			legalContactEmail: 'legal@apexstudio.example',
+			legalGoverningLaw: 'California, USA'
+		});
+		expect(mod.getLegalConfig(customConfig)).toEqual({
+			operatorName: 'Apex Studio LLC',
+			contactEmail: 'legal@apexstudio.example',
+			governingLaw: 'California, USA'
+		});
 	});
 });

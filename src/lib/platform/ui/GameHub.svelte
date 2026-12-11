@@ -243,7 +243,10 @@
 		<div
 			class="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs text-[var(--ka-ink-muted)] sm:px-6 lg:px-10"
 		>
-			<span class="font-semibold text-[var(--ka-ink)]">Side Quest</span>
+			<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+				<span class="font-semibold text-[var(--ka-ink)]">Side Quest</span>
+				<span>· Necessary session cookie for accounts; local storage for guest play.</span>
+			</div>
 			<nav class="flex flex-wrap items-center gap-4" aria-label="Footer Navigation">
 				{#if authState.user}
 					<a href={resolve('/profile')} class="hover:text-[var(--ka-ink)]">Profile</a>

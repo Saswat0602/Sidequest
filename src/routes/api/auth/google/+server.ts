@@ -20,12 +20,13 @@ export const GET: RequestHandler = ({ cookies, url }) => {
 	}
 
 	const safeNext = sanitizeRedirectPath(url.searchParams.get('next'));
+	const consentAccepted = url.searchParams.get('consent') === '1';
 	const state = generateOpaqueToken();
 	const pkce = generatePkcePair();
 
 	setOAuthStateCookie(
 		cookies,
-		{ state, verifier: pkce.verifier, next: safeNext },
+		{ state, verifier: pkce.verifier, next: safeNext, consentAccepted },
 		config.sessionSecret,
 		url.protocol === 'https:'
 	);

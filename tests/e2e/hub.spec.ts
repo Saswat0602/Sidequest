@@ -280,8 +280,10 @@ test.describe('Multi-game Hub launcher', () => {
 
 		await page.goto('/privacy');
 		await expect(page.getByRole('heading', { name: 'Privacy Policy' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: /Children's Privacy/i })).toBeVisible();
 		await page.goto('/terms');
 		await expect(page.getByRole('heading', { name: 'Terms & Conditions' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: /Account Eligibility/i })).toBeVisible();
 
 		await page.route('**/api/support', (route) =>
 			route.fulfill({
@@ -430,6 +432,10 @@ test.describe('Multi-game Hub launcher', () => {
 		await page.route('**/api/account', async (route) => {
 			if (route.request().method() === 'DELETE') {
 				deletedCalled = true;
+				await page.unroute('**/api/auth/me');
+				await page.route('**/api/auth/me', (meRoute) =>
+					meRoute.fulfill({ json: { online: true, googleEnabled: false, user: null } })
+				);
 				return route.fulfill({ status: 200, json: { ok: true } });
 			}
 			return route.fallback();
@@ -439,6 +445,39 @@ test.describe('Multi-game Hub launcher', () => {
 		await page.getByTestId('confirm-delete-account-btn').click();
 		await expect.poll(() => deletedCalled).toBe(true);
 		await expect(page).toHaveURL('/');
+		await expect(page.getByTestId('auth-button')).toContainText('Sign In');
+
+		// Verify COPPA 13+ gate, under-13 guest redirect, and explicit Terms registration payload
+		await page.route('**/api/auth/register', async (route) => {
+			const body = route.request().postDataJSON() as Record<string, unknown>;
+			expect(body.ageConfirmed).toBe(true);
+			expect(body.termsAccepted).toBe(true);
+			return route.fulfill({
+				status: 201,
+				json: {
+					user: {
+						id: 'u-reg-13',
+						handle: typeof body.handle === 'string' ? body.handle : 'pilot_13',
+						authProvider: 'local',
+						hasEmail: false,
+						emailVerified: false
+					}
+				}
+			});
+		});
+		await page.getByTestId('auth-button').click();
+		await page.getByTestId('auth-tab-register').click();
+		await expect(page.getByTestId('auth-consent-checkbox')).toBeVisible();
+		await page.getByTestId('under-13-guest-btn').click();
+		await expect(page.getByTestId('auth-modal')).toBeHidden();
+
+		await page.getByTestId('auth-button').click();
+		await page.getByTestId('auth-tab-register').click();
+		await page.getByLabel('Player Handle').fill('pilot_13');
+		await page.getByLabel('Password').fill('SafeDriver13!');
+		await page.getByTestId('auth-consent-checkbox').check();
+		await page.getByTestId('auth-submit-btn').click();
+		await expect(page.getByTestId('auth-modal')).toBeHidden();
 
 		expect(
 			consoleErrors.filter((msg) => !msg.includes('the server responded with a status of 503'))

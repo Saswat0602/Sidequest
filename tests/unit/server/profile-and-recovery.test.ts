@@ -205,6 +205,8 @@ describe('Account profile, email verification, password reset & support service'
 		const env = createTestRepos();
 		const reg = await registerLocalUser(env.users, 'driver_x', 'Password123!', {
 			emailInput: 'Player.One@Example.com',
+			ageConfirmed: true,
+			termsAccepted: true,
 			config: TEST_CONFIG,
 			tokenRepo: env.authTokens,
 			mailer: env.mailer,
@@ -269,6 +271,8 @@ describe('Account profile, email verification, password reset & support service'
 	it('updates handle cascade, clamps preferences, changes password cleanly, and logs encrypted support tickets', async () => {
 		const env = createTestRepos();
 		const reg = await registerLocalUser(env.users, 'racer_old', 'Password123!', {
+			ageConfirmed: true,
+			termsAccepted: true,
 			config: TEST_CONFIG
 		});
 		expect(reg.ok).toBe(true);

@@ -37,11 +37,16 @@ export type AuthActionResult =
 
 export interface RegisterLocalOptions {
 	readonly emailInput?: string;
+	readonly ageConfirmed?: boolean;
+	readonly termsAccepted?: boolean;
 	readonly config?: ServerAuthConfig;
 	readonly tokenRepo?: AuthTokenRepository;
 	readonly mailer?: MailSender;
 	readonly origin?: string;
 }
+
+const CONSENT_REQUIRED_ERROR =
+	'Confirm you are at least 13 years old and accept the Terms & Privacy Policy.';
 
 export function toPublicUser(doc: UserDoc): PublicUser {
 	return {
@@ -129,12 +134,46 @@ export async function issueExpiringAuthToken(input: {
 	return rawToken;
 }
 
+async function dispatchRegistrationEmails(input: {
+	readonly user: UserDoc;
+	readonly normalizedEmail: string;
+	readonly emailEncrypted: string;
+	readonly emailHash: string;
+	readonly options: RegisterLocalOptions;
+}): Promise<void> {
+	const { options } = input;
+	if (!options.mailer || !options.origin) return;
+
+	const welcome = buildWelcomeEmail({ handle: input.user.handle, hubUrl: `${options.origin}/` });
+	void options.mailer.send({ to: input.normalizedEmail, ...welcome });
+
+	if (!options.tokenRepo) return;
+	const rawToken = await issueExpiringAuthToken({
+		tokenRepo: options.tokenRepo,
+		userId: input.user._id,
+		kind: 'verify_email',
+		targetEmailEncrypted: input.emailEncrypted,
+		targetEmailHash: input.emailHash
+	});
+	const verifyUrl = `${options.origin}/verify-email?token=${encodeURIComponent(rawToken)}`;
+	const verifyMail = buildVerificationEmail({
+		handle: input.user.handle,
+		verifyUrl,
+		expiresMinutes: TOKEN_EXPIRY_MINUTES
+	});
+	void options.mailer.send({ to: input.normalizedEmail, ...verifyMail });
+}
+
 export async function registerLocalUser(
 	repo: UserRepository,
 	handleInput: string,
 	passwordInput: string,
 	options: RegisterLocalOptions = {}
 ): Promise<AuthActionResult> {
+	if (options.ageConfirmed !== true || options.termsAccepted !== true) {
+		return { ok: false, status: 400, error: CONSENT_REQUIRED_ERROR };
+	}
+
 	const handle = validateHandle(handleInput);
 	if (!handle) {
 		return {
@@ -149,12 +188,9 @@ export async function registerLocalUser(
 	}
 
 	const rawEmail = (options.emailInput ?? '').trim();
-	let normalizedEmail: string | null = null;
-	if (rawEmail.length > 0) {
-		normalizedEmail = validateEmailAddress(rawEmail);
-		if (!normalizedEmail) {
-			return { ok: false, status: 400, error: 'Enter a valid email address.' };
-		}
+	const normalizedEmail = rawEmail.length > 0 ? validateEmailAddress(rawEmail) : null;
+	if (rawEmail.length > 0 && !normalizedEmail) {
+		return { ok: false, status: 400, error: 'Enter a valid email address.' };
 	}
 
 	const handleLower = handle.toLowerCase();
@@ -187,6 +223,8 @@ export async function registerLocalUser(
 		emailHash,
 		emailVerified: false,
 		googleSubHash: null,
+		ageConfirmedAt: now,
+		termsAcceptedAt: now,
 		createdAt: now,
 		updatedAt: now
 	};
@@ -205,31 +243,11 @@ export async function registerLocalUser(
 		}
 		throw err;
 	}
+
 	const issued = await issueSessionForUser(repo, user);
-
-	if (normalizedEmail && emailEncrypted && emailHash && options.mailer && options.origin) {
-		const hubUrl = `${options.origin}/`;
-		const welcome = buildWelcomeEmail({ handle: user.handle, hubUrl });
-		void options.mailer.send({ to: normalizedEmail, ...welcome });
-
-		if (options.tokenRepo) {
-			const rawToken = await issueExpiringAuthToken({
-				tokenRepo: options.tokenRepo,
-				userId: user._id,
-				kind: 'verify_email',
-				targetEmailEncrypted: emailEncrypted,
-				targetEmailHash: emailHash
-			});
-			const verifyUrl = `${options.origin}/verify-email?token=${encodeURIComponent(rawToken)}`;
-			const verifyMail = buildVerificationEmail({
-				handle: user.handle,
-				verifyUrl,
-				expiresMinutes: TOKEN_EXPIRY_MINUTES
-			});
-			void options.mailer.send({ to: normalizedEmail, ...verifyMail });
-		}
+	if (normalizedEmail && emailEncrypted && emailHash) {
+		await dispatchRegistrationEmails({ user, normalizedEmail, emailEncrypted, emailHash, options });
 	}
-
 	return { ok: true, ...issued };
 }
 
@@ -286,6 +304,8 @@ async function createGoogleUserWithRetry(input: {
 			emailHash: input.emailHash,
 			emailVerified: true,
 			googleSubHash: input.googleSubHash,
+			ageConfirmedAt: now,
+			termsAcceptedAt: now,
 			createdAt: now,
 			updatedAt: now
 		};
@@ -309,10 +329,15 @@ async function createGoogleUserWithRetry(input: {
 	};
 }
 
+export interface GoogleAuthOptions {
+	readonly consentAccepted?: boolean;
+}
+
 export async function authenticateGoogleProfile(
 	repo: UserRepository,
 	profile: GoogleUserProfile,
-	config: ServerAuthConfig
+	config: ServerAuthConfig,
+	options: GoogleAuthOptions = {}
 ): Promise<AuthActionResult> {
 	if (!profile.emailVerified) {
 		return { ok: false, status: 401, error: 'Google account email must be verified.' };
@@ -347,6 +372,9 @@ export async function authenticateGoogleProfile(
 	}
 
 	if (!user) {
+		if (options.consentAccepted !== true) {
+			return { ok: false, status: 400, error: CONSENT_REQUIRED_ERROR };
+		}
 		const created = await createGoogleUserWithRetry({
 			repo,
 			profile,

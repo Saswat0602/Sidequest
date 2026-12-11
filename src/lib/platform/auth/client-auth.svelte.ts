@@ -187,15 +187,20 @@ class ClientAuthStore {
 		mode: 'login' | 'register',
 		handle: string,
 		password: string,
-		email = ''
+		email = '',
+		consent: { readonly ageConfirmed?: boolean; readonly termsAccepted?: boolean } = {}
 	): Promise<boolean> {
 		this.loading = true;
 		this.error = null;
 		try {
-			const payload =
-				mode === 'register' && email.trim().length > 0
-					? { handle, password, email: email.trim() }
-					: { handle, password };
+			const payload: Record<string, unknown> = { handle, password };
+			if (mode === 'register') {
+				if (email.trim().length > 0) {
+					payload.email = email.trim();
+				}
+				payload.ageConfirmed = consent.ageConfirmed === true;
+				payload.termsAccepted = consent.termsAccepted === true;
+			}
 			const res = await fetch(`/api/auth/${mode}`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },

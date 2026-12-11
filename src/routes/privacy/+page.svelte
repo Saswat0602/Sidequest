@@ -1,84 +1,147 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import PortalHeader from '#lib/platform/ui/PortalHeader.svelte';
+	import type { PageData } from './$types';
+
+	let { data }: { data: PageData } = $props();
 </script>
 
 <svelte:head>
 	<title>Privacy Policy — Side Quest</title>
 	<meta
 		name="description"
-		content="How Side Quest handles guest sessions, cloud saves, and player privacy."
+		content="How Side Quest handles guest sessions, encrypted accounts, browser storage, third-party processors, and data export/deletion."
 	/>
 </svelte:head>
 
 <div class="flex min-h-dvh w-full flex-col bg-[var(--ka-canvas)] text-[var(--ka-ink)]">
 	<PortalHeader currentPath="/privacy" />
 
-	<main class="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-8 sm:py-14">
-		<p class="text-xs font-semibold tracking-[0.16em] text-[var(--ka-ink-muted)] uppercase">
-			Legal &amp; Privacy
-		</p>
-		<h1 class="mt-2 text-3xl font-bold tracking-tight">Privacy Policy</h1>
-		<p class="mt-2 text-sm text-[var(--ka-ink-secondary)]">Last updated: December 9, 2026</p>
+	<main class="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-8 sm:py-12">
+		<a
+			href={resolve('/')}
+			class="text-xs font-semibold text-[var(--ka-ink-secondary)] hover:text-[var(--ka-ink)]"
+		>
+			← Back to Games
+		</a>
 
-		<div class="mt-8 divide-y divide-[var(--ka-border)] border-t border-[var(--ka-border)]">
-			<section class="py-6">
-				<h2 class="text-base font-bold">1. Guest Sessions vs. Signed-In Accounts</h2>
-				<p class="mt-2 text-sm leading-relaxed text-[var(--ka-ink-secondary)]">
-					When you play as a Guest, active progress is held strictly inside your browser tab’s
-					<code class="font-mono text-xs text-[var(--ka-ink)]">sessionStorage</code> and is cleared automatically
-					when the session closes. Guest runs are not uploaded to public leaderboards.
-				</p>
-			</section>
+		<header class="mt-4 pb-6">
+			<p class="text-[11px] font-semibold tracking-[0.16em] text-[var(--ka-ink-muted)] uppercase">
+				Legal &amp; Privacy
+			</p>
+			<h1 class="mt-2 text-3xl font-bold tracking-tight">Privacy Policy</h1>
+			<p class="mt-2 text-sm text-[var(--ka-ink-secondary)]">
+				Operated by <strong class="text-[var(--ka-ink)]">{data.legal.operatorName}</strong>.
+				Effective December 2026.
+			</p>
+		</header>
 
-			<section class="py-6">
-				<h2 class="text-base font-bold">2. Account Information &amp; Encryption</h2>
-				<p class="mt-2 text-sm leading-relaxed text-[var(--ka-ink-secondary)]">
-					When you register an arcade handle, sign in with Google, or save a recovery email, your
-					passwords are stored using per-user salted <code
-						class="font-mono text-xs text-[var(--ka-ink)]"
+		<section class="border-t border-[var(--ka-border)] py-6" aria-labelledby="priv-guest">
+			<h2 id="priv-guest" class="text-base font-bold">1. Ephemeral Guest Play</h2>
+			<p class="mt-2 text-sm leading-relaxed text-[var(--ka-ink-secondary)]">
+				You can play Side Quest without creating an account or submitting personal information.
+				Guest progression, unlocked circuits, and score summaries remain exclusively in your browser
+				tab's temporary <code class="font-mono text-xs">sessionStorage</code> and erase automatically
+				when you close the tab.
+			</p>
+		</section>
+
+		<section class="border-t border-[var(--ka-border)] py-6" aria-labelledby="priv-accounts">
+			<h2 id="priv-accounts" class="text-base font-bold">
+				2. Cloud Accounts &amp; Encrypted Records
+			</h2>
+			<p class="mt-2 text-sm leading-relaxed text-[var(--ka-ink-secondary)]">
+				Creating an Arcade Handle (or signing in with Google) stores your public player handle,
+				password hash (salted <code class="font-mono text-xs">scrypt</code>), saved game state,
+				verified leaderboard scores, and consent timestamps in MongoDB Atlas. Optional email
+				addresses and support reply emails are encrypted at rest with AES-256-GCM and indexed using
+				HMAC blind indexes; we never display your email address publicly.
+			</p>
+		</section>
+
+		<section class="border-t border-[var(--ka-border)] py-6" aria-labelledby="priv-storage">
+			<h2 id="priv-storage" class="text-base font-bold">
+				3. Cookies, Local Storage &amp; Ghost Replays
+			</h2>
+			<p class="mt-2 text-sm leading-relaxed text-[var(--ka-ink-secondary)]">
+				Side Quest uses zero advertising cookies or behavioral tracking pixels. Client storage is
+				strictly functional:
+			</p>
+			<ul class="mt-3 list-disc space-y-1.5 pl-5 text-sm text-[var(--ka-ink-secondary)]">
+				<li>
+					<strong class="text-[var(--ka-ink)]">HTTP-only Session Cookie</strong> (<code
+						class="font-mono text-xs"
 					>
-						scrypt
-					</code>
-					hashes and linked email addresses are encrypted at rest with
-					<code class="font-mono text-xs text-[var(--ka-ink)]">AES-256-GCM</code>. Only your public
-					player handle, chosen emblem, and validated leaderboard records appear on public
-					standings.
-				</p>
-			</section>
+						sq_session
+					</code>): Signed authentication cookie (<code class="font-mono text-xs">HttpOnly</code>,
+					<code class="font-mono text-xs">SameSite=Lax</code>) used only when you sign in.
+				</li>
+				<li>
+					<strong class="text-[var(--ka-ink)]">sessionStorage</strong>: Temporary guest session
+					state and active tab resume checkpoints.
+				</li>
+				<li>
+					<strong class="text-[var(--ka-ink)]">localStorage</strong>: UI Day/Night preference and
+					durable score-submission outbox items scoped to your signed-in account (cleared cleanly
+					when you sign out).
+				</li>
+				<li>
+					<strong class="text-[var(--ka-ink)]">IndexedDB</strong> (<code class="font-mono text-xs">
+						sidequest_replays
+					</code>): Local ghost lap/run replay recordings (&lt; 512 KB), isolated per signed-in
+					account and purged on sign-out or account deletion.
+				</li>
+			</ul>
+		</section>
 
-			<section class="py-6">
-				<h2 class="text-base font-bold">3. Local Preferences &amp; Ghost Replays</h2>
-				<p class="mt-2 text-sm leading-relaxed text-[var(--ka-ink-secondary)]">
-					Display theme, volume/mute settings, and screen shake preferences stay in local browser
-					storage and optionally sync to your profile when signed in. Personal best time-trial
-					ghosts are stored locally in browser IndexedDB under your active account scope.
-				</p>
-			</section>
+		<section class="border-t border-[var(--ka-border)] py-6" aria-labelledby="priv-processors">
+			<h2 id="priv-processors" class="text-base font-bold">
+				4. Service Providers &amp; Sub-Processors
+			</h2>
+			<p class="mt-2 text-sm leading-relaxed text-[var(--ka-ink-secondary)]">
+				Only the minimum data required for core platform operation is processed by our
+				infrastructure providers: Vercel (web hosting &amp; serverless execution), MongoDB Atlas
+				(encrypted cloud database), Google OAuth (only if you choose Google Sign-In), transactional
+				SMTP email delivery (only for verification, password resets, and support replies), and
+				optional Cloudflare Turnstile bot protection on public authentication and support forms.
+			</p>
+		</section>
 
-			<section class="py-6">
-				<h2 class="text-base font-bold">4. Cookies, Trackers &amp; Emails</h2>
-				<p class="mt-2 text-sm leading-relaxed text-[var(--ka-ink-secondary)]">
-					Side Quest uses strictly essential HTTP-only session cookies for authentication and OAuth
-					PKCE checks. We do not use third-party advertising cookies or behavioral tracking scripts.
-					Transactional emails are sent solely for verification, password resets, or replies to your
-					own support requests.
-				</p>
-			</section>
+		<section class="border-t border-[var(--ka-border)] py-6" aria-labelledby="priv-coppa">
+			<h2 id="priv-coppa" class="text-base font-bold">5. Children's Privacy (COPPA 13+)</h2>
+			<p class="mt-2 text-sm leading-relaxed text-[var(--ka-ink-secondary)]">
+				Persistent cloud accounts, email collection, and leaderboard submissions require players to
+				confirm they are at least 13 years old (or the minimum age of digital consent in their
+				jurisdiction). Players under 13 should not create an account and may use ephemeral local
+				Guest mode without sharing personal data.
+			</p>
+		</section>
 
-			<section class="py-6">
-				<h2 class="text-base font-bold">5. Data Deletion &amp; Requests</h2>
-				<p class="mt-2 text-sm leading-relaxed text-[var(--ka-ink-secondary)]">
-					To export your records or request full account deletion, submit a request through the
+		<section class="border-t border-[var(--ka-border)] py-6" aria-labelledby="priv-rights">
+			<h2 id="priv-rights" class="text-base font-bold">
+				6. Data Portability, Erasure &amp; Contact
+			</h2>
+			<p class="mt-2 text-sm leading-relaxed text-[var(--ka-ink-secondary)]">
+				Signed-in players can export a complete JSON archive of their account records or trigger
+				immediate permanent cascading deletion (profile, sessions, tokens, cloud saves, scores, and
+				linked support tickets) directly from
+				<a href={resolve('/profile')} class="font-semibold text-[var(--ka-ink)] underline">
+					Player Profile → Data &amp; Privacy
+				</a>.
+			</p>
+			<p class="mt-3 text-sm leading-relaxed text-[var(--ka-ink-secondary)]">
+				For privacy inquiries or offline deletion requests, reach out via
+				<a href={resolve('/support')} class="font-semibold text-[var(--ka-ink)] underline">
+					Help &amp; Support
+				</a>{#if data.legal.contactEmail}
+					or email
 					<a
-						href={resolve('/support')}
-						class="font-semibold text-[var(--ka-ink)] underline underline-offset-4"
+						href={`mailto:${data.legal.contactEmail}`}
+						class="font-semibold text-[var(--ka-ink)] underline"
 					>
-						Help &amp; Support
-					</a>
-					page from your verified email or signed-in session.
-				</p>
-			</section>
-		</div>
+						{data.legal.contactEmail}
+					</a>{/if}.
+			</p>
+		</section>
 	</main>
 </div>

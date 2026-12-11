@@ -29,19 +29,40 @@
 	let recoveryError = $state<string | null>(null);
 	let recoveryBusy = $state(false);
 	let googleHint = $state<string | null>(null);
+	let ageAndTermsConfirmed = $state(false);
+
+	function activateUnder13Guest(): void {
+		authState.error = null;
+		googleHint = null;
+		if (onPlayAsGuest) {
+			onPlayAsGuest();
+			return;
+		}
+		authState.activateGuestSession();
+		onClose();
+	}
 
 	async function handleSubmit(event: SubmitEvent): Promise<void> {
 		event.preventDefault();
 		googleHint = null;
+		if (mode === 'register' && !ageAndTermsConfirmed) {
+			authState.error =
+				'Confirm you are at least 13 years old and accept the Terms & Privacy Policy.';
+			return;
+		}
 		const ok = await authState.submitCredentials(
 			mode === 'register' ? 'register' : 'login',
 			handle,
 			password,
-			email
+			email,
+			mode === 'register'
+				? { ageConfirmed: ageAndTermsConfirmed, termsAccepted: ageAndTermsConfirmed }
+				: {}
 		);
 		if (ok) {
 			password = '';
 			email = '';
+			ageAndTermsConfirmed = false;
 			onAuthenticated?.();
 			onClose();
 		}
@@ -73,6 +94,11 @@
 	}
 
 	function handleGoogleClick(): void {
+		if (mode === 'register' && !ageAndTermsConfirmed) {
+			googleHint =
+				'Please check the 13+ age & Terms confirmation above before creating a Google-linked account.';
+			return;
+		}
 		if (!authState.online) {
 			googleHint = 'Cloud sign-in is temporarily unavailable. Continue as Guest for this session.';
 			return;
@@ -82,7 +108,8 @@
 				'Google sign-in is currently unavailable. Sign in with an Arcade Handle or continue as Guest.';
 			return;
 		}
-		window.location.href = `/api/auth/google?next=${encodeURIComponent(nextRoute)}`;
+		const consentQuery = ageAndTermsConfirmed ? '&consent=1' : '';
+		window.location.href = `/api/auth/google?next=${encodeURIComponent(nextRoute)}${consentQuery}`;
 	}
 </script>
 
@@ -307,6 +334,50 @@
 							class="mt-1 w-full rounded-lg border border-[var(--ka-border)] bg-[var(--ka-canvas)] px-3 py-2 text-sm text-[var(--ka-ink)] focus:border-[var(--ka-border-strong)] focus:outline-none"
 						/>
 					</div>
+
+					{#if mode === 'register'}
+						<div class="rounded-lg border border-[var(--ka-border)] bg-[var(--ka-subtle)] p-3">
+							<label class="flex cursor-pointer items-start gap-2.5 text-xs leading-snug">
+								<input
+									id="auth-consent-checkbox"
+									data-testid="auth-consent-checkbox"
+									type="checkbox"
+									bind:checked={ageAndTermsConfirmed}
+									required
+									class="mt-0.5 h-4 w-4 shrink-0 accent-[#141413]"
+								/>
+								<span class="text-[var(--ka-ink-secondary)]">
+									I confirm I am <strong class="text-[var(--ka-ink)]">at least 13 years old</strong>
+									and agree to the
+									<a
+										href={resolve('/terms')}
+										onclick={onClose}
+										class="font-semibold text-[var(--ka-ink)] underline"
+									>
+										Terms &amp; Conditions
+									</a>
+									and
+									<a
+										href={resolve('/privacy')}
+										onclick={onClose}
+										class="font-semibold text-[var(--ka-ink)] underline"
+									>
+										Privacy Policy
+									</a>.
+								</span>
+							</label>
+							<div class="mt-2 pl-6">
+								<button
+									type="button"
+									data-testid="under-13-guest-btn"
+									onclick={activateUnder13Guest}
+									class="cursor-pointer text-[11px] font-medium text-[var(--ka-ink-muted)] underline underline-offset-2 hover:text-[var(--ka-ink)]"
+								>
+									Under 13? Play locally as Guest instead →
+								</button>
+							</div>
+						</div>
+					{/if}
 
 					<button
 						type="submit"

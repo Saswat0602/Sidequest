@@ -20,6 +20,8 @@ export interface UserDoc {
 	readonly avatarEmblem?: AvatarEmblemId;
 	readonly accentPreset?: GameAccentPresetId;
 	readonly preferences?: AccountPreferences;
+	readonly ageConfirmedAt?: Date;
+	readonly termsAcceptedAt?: Date;
 	readonly createdAt: Date;
 	readonly updatedAt: Date;
 }

@@ -547,14 +547,14 @@
 
 **Acceptance criteria:**
 
-- [ ] `/privacy` and `/terms` render operator contact, governing law, sub-processors, and accurate storage tables.
-- [ ] Registration enforces age eligibility confirmation and explicit Terms/Privacy acknowledgment.
+- [x] `/privacy` and `/terms` render operator contact, governing law, sub-processors, and accurate storage tables.
+- [x] Registration enforces age eligibility confirmation and explicit Terms/Privacy acknowledgment.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Walk registration and guest fallback in browser on `/`.
+- [x] Tests pass: `npm run test:unit`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Walk registration and guest fallback in browser on `/`.
 
 **Dependencies:** Task 11.1 + User Legal Operator Details
 

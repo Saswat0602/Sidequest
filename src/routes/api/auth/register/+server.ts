@@ -42,8 +42,12 @@ export const POST: RequestHandler = async ({ request, cookies, url, getClientAdd
 	}
 
 	const emailInput = typeof rawBody?.email === 'string' ? rawBody.email : undefined;
+	const ageConfirmed = rawBody?.ageConfirmed === true;
+	const termsAccepted = rawBody?.termsAccepted === true;
 	const result = await registerLocalUser(repos.users, creds.handle, creds.password, {
 		emailInput,
+		ageConfirmed,
+		termsAccepted,
 		config: repos.config,
 		tokenRepo: repos.authTokens,
 		mailer: createSmtpMailer(repos.config),

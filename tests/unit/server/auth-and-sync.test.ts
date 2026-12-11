@@ -101,11 +101,24 @@ describe('Server crypto, auth, Google OAuth services', () => {
 	it('registers, logs in, authenticates Google OAuth profiles, and resolves sessions', async () => {
 		const users = createMemoryUsers();
 
-		const reg = await registerLocalUser(users, 'Kerb_Ace', 'StrongPass123');
+		const noConsent = await registerLocalUser(users, 'Kerb_Ace', 'StrongPass123');
+		expect(noConsent).toMatchObject({ ok: false, status: 400 });
+
+		const reg = await registerLocalUser(users, 'Kerb_Ace', 'StrongPass123', {
+			ageConfirmed: true,
+			termsAccepted: true
+		});
 		expect(reg.ok).toBe(true);
 		if (!reg.ok) return;
 
-		const dup = await registerLocalUser(users, 'kerb_ace', 'StrongPass123');
+		const createdRecord = await users.findById(reg.user.id);
+		expect(createdRecord?.ageConfirmedAt).toBeInstanceOf(Date);
+		expect(createdRecord?.termsAcceptedAt).toBeInstanceOf(Date);
+
+		const dup = await registerLocalUser(users, 'kerb_ace', 'StrongPass123', {
+			ageConfirmed: true,
+			termsAccepted: true
+		});
 		expect(dup.ok).toBe(false);
 
 		const badLogin = await loginLocalUser(users, 'Kerb_Ace', 'WrongPass');
@@ -125,21 +138,39 @@ describe('Server crypto, auth, Google OAuth services', () => {
 		);
 		expect(unverified.ok).toBe(false);
 
-		const googleOk = await authenticateGoogleProfile(
+		const googleNoConsent = await authenticateGoogleProfile(
 			users,
 			{ sub: 'g-1', email: 'pro@example.com', emailVerified: true, name: 'Pro Driver' },
 			TEST_CONFIG
+		);
+		expect(googleNoConsent).toMatchObject({ ok: false, status: 400 });
+
+		const googleOk = await authenticateGoogleProfile(
+			users,
+			{ sub: 'g-1', email: 'pro@example.com', emailVerified: true, name: 'Pro Driver' },
+			TEST_CONFIG,
+			{ consentAccepted: true }
 		);
 		expect(googleOk.ok).toBe(true);
 		if (!googleOk.ok) return;
 		expect(googleOk.user.authProvider).toBe('google');
 		expect(googleOk.user.hasEmail).toBe(true);
+
+		// Existing Google accounts can sign back in without re-submitting new-account consent
+		const googleReturning = await authenticateGoogleProfile(
+			users,
+			{ sub: 'g-1', email: 'pro@example.com', emailVerified: true, name: 'Pro Driver' },
+			TEST_CONFIG
+		);
+		expect(googleReturning.ok).toBe(true);
 	});
 
 	it('blocks Google OAuth auto-linking onto an unverified local account (pre-hijack guard)', async () => {
 		const users = createMemoryUsers();
 		const reg = await registerLocalUser(users, 'Victim_One', 'StrongPass123', {
 			emailInput: 'victim@example.com',
+			ageConfirmed: true,
+			termsAccepted: true,
 			config: TEST_CONFIG
 		});
 		expect(reg.ok).toBe(true);
@@ -176,7 +207,10 @@ describe('Server crypto, auth, Google OAuth services', () => {
 			}
 		};
 
-		const dupReg = await registerLocalUser(racingRepo, 'Race_Handle', 'StrongPass123');
+		const dupReg = await registerLocalUser(racingRepo, 'Race_Handle', 'StrongPass123', {
+			ageConfirmed: true,
+			termsAccepted: true
+		});
 		expect(dupReg).toMatchObject({ ok: false, status: 409 });
 
 		createCalls = 0;
@@ -188,7 +222,8 @@ describe('Server crypto, auth, Google OAuth services', () => {
 				emailVerified: true,
 				name: 'Retry Driver'
 			},
-			TEST_CONFIG
+			TEST_CONFIG,
+			{ consentAccepted: true }
 		);
 		expect(oauthRetry.ok).toBe(true);
 		expect(createCalls).toBe(2);

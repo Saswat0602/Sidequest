@@ -52,13 +52,17 @@ export const GET: RequestHandler = async ({ cookies, url }) => {
 		return redirectResponse('/?auth_error=google_exchange_failed');
 	}
 
-	const result = await authenticateGoogleProfile(repos.users, profile, config);
+	const result = await authenticateGoogleProfile(repos.users, profile, config, {
+		consentAccepted: oauthCookie.consentAccepted === true
+	});
 	if (!result.ok) {
-		return redirectResponse(
+		const errorCode =
 			result.status === 409
-				? '/?auth_error=email_unverified_conflict'
-				: '/?auth_error=google_unverified'
-		);
+				? 'email_unverified_conflict'
+				: result.status === 400
+					? 'consent_required'
+					: 'google_unverified';
+		return redirectResponse(`/?auth_error=${errorCode}`);
 	}
 
 	setSessionCookie(
