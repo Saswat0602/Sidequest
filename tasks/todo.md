@@ -631,14 +631,14 @@
 
 **Acceptance criteria:**
 
-- [ ] `/sitemap.xml` returns valid XML listing `/` and all playable game URLs; auth utility pages emit `noindex, nofollow`.
-- [ ] All kept audio/OG assets are cataloged in `ASSET_LICENSES.md` with commercial license provenance.
+- [x] `/sitemap.xml` returns valid XML listing `/` and all playable game URLs; auth utility pages emit `noindex, nofollow`.
+- [x] All kept audio/OG assets are cataloged in `ASSET_LICENSES.md` with commercial license provenance.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Fetch `/sitemap.xml` and inspect OG tags on `/games/kerb-racing`.
+- [x] Tests pass: `npm run test:unit`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Fetch `/sitemap.xml` and inspect OG tags on `/games/kerb-racing`.
 
 **Dependencies:** None
 
@@ -656,8 +656,8 @@
 
 ### Checkpoint 11: Legal & Operational Readiness Verified
 
-- [ ] `npm run verify` passes
-- [ ] GDPR export/deletion, COPPA age gate, `/api/health`, kill-switch, and `/sitemap.xml` verified
+- [x] `npm run verify` passes
+- [x] GDPR export/deletion, COPPA age gate, `/api/health`, kill-switch, and `/sitemap.xml` verified
 
 ---
 

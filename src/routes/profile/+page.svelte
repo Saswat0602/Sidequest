@@ -230,6 +230,7 @@
 
 <svelte:head>
 	<title>Player Profile — Side Quest</title>
+	<meta name="robots" content="noindex, nofollow" />
 	<meta
 		name="description"
 		content="Manage your Side Quest handle, emblem, and cloud preferences."

@@ -147,8 +147,16 @@ test.describe('Multi-game Hub launcher', () => {
 		await page.goto('/');
 		await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
 			'content',
-			'/og/hub.png'
+			/^https?:\/\/[^/]+\/og\/hub\.png$/
 		);
+		await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+			'href',
+			/^https?:\/\/[^/]+\/$/
+		);
+		const sitemapRes = await page.request.get('/sitemap.xml');
+		expect(sitemapRes.status()).toBe(200);
+		expect(sitemapRes.headers()['content-type']).toContain('application/xml');
+		expect(await sitemapRes.text()).toContain('/games/kerb-racing');
 		await page.getByTestId('filter-cat-racing').click();
 		await expect(page.getByTestId('game-card-kerb-racing')).toBeVisible();
 		await expect(page.getByTestId('game-card-ping-pong')).toHaveCount(0);
@@ -161,7 +169,11 @@ test.describe('Multi-game Hub launcher', () => {
 		await expect(page).toHaveURL(/\/games\/ping-pong$/);
 		await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
 			'content',
-			'/og/ping-pong.png'
+			/^https?:\/\/[^/]+\/og\/ping-pong\.png$/
+		);
+		await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+			'href',
+			/^https?:\/\/[^/]+\/games\/ping-pong$/
 		);
 		await expect(page.getByTestId('game-shell-bar')).toBeVisible();
 
@@ -198,7 +210,11 @@ test.describe('Multi-game Hub launcher', () => {
 		await page.goto('/games/kerb-racing');
 		await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
 			'content',
-			'/og/kerb-racing.png'
+			/^https?:\/\/[^/]+\/og\/kerb-racing\.png$/
+		);
+		await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+			'href',
+			/^https?:\/\/[^/]+\/games\/kerb-racing$/
 		);
 		await expect(page.getByTestId('shell-mute-btn')).toHaveAttribute('aria-pressed', 'true');
 		await page.getByTestId('shell-mute-btn').click();
@@ -400,6 +416,10 @@ test.describe('Multi-game Hub launcher', () => {
 		});
 
 		await page.goto('/profile');
+		await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+			'content',
+			'noindex, nofollow'
+		);
 		await expect(page.getByRole('heading', { name: 'apex_driver' })).toBeVisible();
 		await page.getByLabel('Short Bio').fill('Clean lap hunter');
 		await page.getByRole('button', { name: 'night', exact: true }).click();

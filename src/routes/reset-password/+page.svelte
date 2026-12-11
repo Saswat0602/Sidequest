@@ -54,6 +54,7 @@
 
 <svelte:head>
 	<title>Reset Password — Side Quest</title>
+	<meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
 <div class="flex min-h-dvh w-full flex-col bg-[var(--ka-canvas)] text-[var(--ka-ink)]">

@@ -64,8 +64,8 @@ Side Quest currently ships **3 playable games** (`kerb-racing`, `ping-pong`, `ne
 - [x] **Task 11.2**: Add operator legal identity, sub-processors, COPPA 13+ age gate & explicit Terms consent (`P0-LEGAL-02`, `P1-LEGAL-01`, `P1-LEGAL-03`, `P2-LEGAL-02`)
 - [x] **Task 11.3**: Add `GET /api/health` readiness endpoint, structured logging & `hooks.client.ts` Sentry hooks (`P1-OPS-01`, `P1-OPS-02`)
 - [x] **Task 11.4**: Add per-game runtime kill-switch (`DISABLED_GAMES`/`game_flags`) & cookieless game telemetry (`P1-OPS-03`, `P1-OPS-04`)
-- [ ] **Task 11.5**: Add dynamic `/sitemap.xml`, absolute OG/canonical URLs, `noindex` on auth routes & `ASSET_LICENSES.md` (`P1-LEGAL-02`, `P2-LEGAL-01`)
-- [ ] **Checkpoint 11**: `npm run verify`, GDPR export/delete & `/api/health` checks, `/sitemap.xml` check
+- [x] **Task 11.5**: Add dynamic `/sitemap.xml`, absolute OG/canonical URLs, `noindex` on auth routes & `ASSET_LICENSES.md` (`P1-LEGAL-02`, `P2-LEGAL-01`)
+- [x] **Checkpoint 11**: `npm run verify`, GDPR export/delete & `/api/health` checks, `/sitemap.xml` check
 
 ### Phase 12: Engine, Input, Audio, Mobile DPR & GPU Stability _(`P0` WebGL + `audit` Runtime)_
 
