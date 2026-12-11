@@ -10,8 +10,10 @@
 		PlayableGame
 	} from '#lib/platform/engine/types.js';
 	import type { GameManifest } from '#lib/platform/game-catalog.js';
+	import { getSafeErrorType } from '#lib/platform/observability/error-sanitizer.js';
 	import { platformPrefs, toggleScreenShake } from '#lib/platform/preferences.svelte.js';
 	import { getClientGameRuntime } from '#lib/platform/registry/client-registry.js';
+	import { reportGameTelemetry } from '#lib/platform/telemetry/game-telemetry.js';
 	import { themeState, toggleThemeMode } from '#lib/platform/theme.svelte.js';
 	import GameAccessGate from '#lib/platform/ui/GameAccessGate.svelte';
 	import KeycapBadges from '#lib/platform/ui/KeycapBadges.svelte';
@@ -34,6 +36,18 @@
 	let showControls = $state(false);
 	let isFullscreen = $state(false);
 	let audioMutedFallback = $state(platformAudio.muted);
+	let mountStartedAtMs = 0;
+	let loadLatencyReported = false;
+
+	function reportLoadLatencyOnce(slug: string): void {
+		if (loadLatencyReported || mountStartedAtMs <= 0) return;
+		loadLatencyReported = true;
+		reportGameTelemetry({
+			gameSlug: slug,
+			event: 'game_load_ms',
+			durationMs: performance.now() - mountStartedAtMs
+		});
+	}
 
 	const canPause = $derived(shellBridge?.canPause?.() ?? false);
 	const isPaused = $derived(shellBridge?.isPaused?.() ?? false);
@@ -47,6 +61,7 @@
 
 	function registerShellBridge(bridge: GameShellControlsBridge): () => void {
 		shellBridge = bridge;
+		reportLoadLatencyOnce(game.slug);
 		return () => {
 			if (shellBridge === bridge) {
 				shellBridge = null;
@@ -140,6 +155,9 @@
 
 	onMount(() => {
 		const slug = game.slug;
+		mountStartedAtMs = performance.now();
+		loadLatencyReported = false;
+		reportGameTelemetry({ gameSlug: slug, event: 'game_start' });
 		showPerf = new URLSearchParams(window.location.search).get('perf') === '1';
 		audioMutedFallback = platformAudio.muted;
 		void platformAudio.preloadForGame(slug);
@@ -207,10 +225,16 @@
 					observer.observe(host);
 				}
 				instance.start();
+				reportLoadLatencyOnce(game.slug);
 			})
 			.catch((err: unknown) => {
 				if (!cancelled) {
 					loadError = err instanceof Error ? err.message : 'Unable to launch game.';
+					reportGameTelemetry({
+						gameSlug: game.slug,
+						event: 'game_crash',
+						errorType: getSafeErrorType(err)
+					});
 				}
 			});
 
@@ -454,7 +478,42 @@
 						</div>
 					{:then loaded}
 						{@const GameComponent = loaded.default}
-						<GameComponent owner={authState.user?.id ?? null} />
+						<svelte:boundary
+							onerror={(err) => {
+								reportGameTelemetry({
+									gameSlug: game.slug,
+									event: 'game_crash',
+									errorType: getSafeErrorType(err)
+								});
+							}}
+						>
+							<GameComponent owner={authState.user?.id ?? null} />
+							{#snippet failed(err, reset)}
+								<div
+									role="alert"
+									class="flex h-full min-h-[60vh] w-full flex-col items-center justify-center gap-3 bg-[var(--ka-canvas)] p-6 text-center text-[var(--ka-ink)]"
+								>
+									<p class="text-sm font-semibold">
+										{game.title} encountered a runtime error ({getSafeErrorType(err)}).
+									</p>
+									<div class="flex flex-wrap justify-center gap-2">
+										<button
+											type="button"
+											onclick={reset}
+											class="min-h-9 cursor-pointer rounded-lg bg-[var(--ka-cta-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--ka-cta-ink)] hover:bg-[var(--ka-cta-hover)]"
+										>
+											Reload Game
+										</button>
+										<a
+											href={resolve('/')}
+											class="inline-flex min-h-9 items-center rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-4 py-1.5 text-xs font-semibold hover:border-[var(--ka-border-strong)]"
+										>
+											Back to Hub
+										</a>
+									</div>
+								</div>
+							{/snippet}
+						</svelte:boundary>
 					{:catch err}
 						<div
 							role="alert"

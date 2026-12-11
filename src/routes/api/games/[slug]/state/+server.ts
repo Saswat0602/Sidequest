@@ -2,12 +2,18 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { MAX_STATE_BODY_BYTES, readBoundedJsonBody } from '#lib/server/auth/request-helpers.js';
 import { getServerRepositories } from '#lib/server/db/container.js';
+import { resolveAvailableGamePlugin } from '#lib/server/games/availability.js';
 import {
 	loadUnifiedGameState,
 	syncUnifiedGameState
 } from '#lib/server/services/game-sync-service.js';
 
 export const GET: RequestHandler = async ({ request, locals, params }) => {
+	const resolved = await resolveAvailableGamePlugin(params.slug);
+	if (!resolved.ok) {
+		return json({ error: resolved.error }, { status: resolved.status });
+	}
+
 	const repos = await getServerRepositories();
 	if (!repos) {
 		return json({ online: false, envelope: null });
@@ -37,6 +43,11 @@ export const GET: RequestHandler = async ({ request, locals, params }) => {
 };
 
 export const PUT: RequestHandler = async ({ request, locals, params }) => {
+	const resolved = await resolveAvailableGamePlugin(params.slug);
+	if (!resolved.ok) {
+		return json({ error: resolved.error }, { status: resolved.status });
+	}
+
 	const repos = await getServerRepositories();
 	if (!repos) {
 		return json({ online: false, error: 'Database offline.' }, { status: 503 });

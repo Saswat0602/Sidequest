@@ -183,5 +183,12 @@ describe('server config fail-closed secret validation', () => {
 			contactEmail: 'legal@apexstudio.example',
 			governingLaw: 'California, USA'
 		});
+		expect(customConfig.disabledGames).toEqual([]);
+
+		const killSwitchConfig = mod.resolveServerConfig({
+			nodeEnv: 'development',
+			disabledGames: ' ping-pong , NEON-DASH , ping-pong '
+		});
+		expect(killSwitchConfig.disabledGames).toEqual(['ping-pong', 'neon-dash']);
 	});
 });

@@ -5,7 +5,7 @@ import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
 import { getServerConfig } from '#lib/server/config/env.js';
 import { getServerRepositories } from '#lib/server/db/container.js';
 import { issueRunToken } from '#lib/server/games/anti-cheat.js';
-import { getGameServerPlugin } from '#lib/server/games/registry.js';
+import { resolveAvailableGamePlugin } from '#lib/server/games/availability.js';
 
 const BOARD_KEY_REGEX = /^[a-zA-Z0-9:_-]{1,80}$/;
 
@@ -36,9 +36,9 @@ async function parseOptionalBoardKey(
 }
 
 export const POST: RequestHandler = async ({ locals, params, request }) => {
-	const plugin = getGameServerPlugin(params.slug);
-	if (!plugin) {
-		return json({ error: 'Unknown game slug.' }, { status: 404 });
+	const resolved = await resolveAvailableGamePlugin(params.slug);
+	if (!resolved.ok) {
+		return json({ error: resolved.error }, { status: resolved.status });
 	}
 
 	const repos = await getServerRepositories();

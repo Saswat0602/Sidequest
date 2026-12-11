@@ -4,13 +4,13 @@ import { enforceRateLimit, RATE_LIMIT_POLICIES } from '#lib/server/auth/rate-lim
 import { MAX_SCORE_BODY_BYTES, readBoundedJsonBody } from '#lib/server/auth/request-helpers.js';
 import { getServerConfig } from '#lib/server/config/env.js';
 import { getServerRepositories } from '#lib/server/db/container.js';
-import { getGameServerPlugin } from '#lib/server/games/registry.js';
+import { resolveAvailableGamePlugin } from '#lib/server/games/availability.js';
 import { submitUnifiedGameScore } from '#lib/server/services/game-sync-service.js';
 
 export const GET: RequestHandler = async ({ params, url }) => {
-	const plugin = getGameServerPlugin(params.slug);
-	if (!plugin) {
-		return json({ error: 'Unknown game slug.' }, { status: 404 });
+	const resolved = await resolveAvailableGamePlugin(params.slug);
+	if (!resolved.ok) {
+		return json({ error: resolved.error }, { status: resolved.status });
 	}
 
 	const repos = await getServerRepositories();
@@ -27,6 +27,11 @@ export const GET: RequestHandler = async ({ params, url }) => {
 };
 
 export const POST: RequestHandler = async ({ request, locals, params }) => {
+	const resolved = await resolveAvailableGamePlugin(params.slug);
+	if (!resolved.ok) {
+		return json({ error: resolved.error }, { status: resolved.status });
+	}
+
 	const repos = await getServerRepositories();
 	if (!repos) {
 		return json({ online: false, error: 'Database offline.' }, { status: 503 });

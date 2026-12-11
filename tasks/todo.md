@@ -603,14 +603,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Flagging a game slug disabled immediately blocks its `/games/[slug]` launch and `/api/games/[slug]/*` endpoints without rebuild.
-- [ ] Game load duration and crash events emit cookieless telemetry without PII.
+- [x] Flagging a game slug disabled immediately blocks its `/games/[slug]` launch and `/api/games/[slug]/*` endpoints without rebuild.
+- [x] Game load duration and crash events emit cookieless telemetry without PII.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/server/`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Toggle `DISABLED_GAMES=ping-pong` locally and verify `/api/games/ping-pong/scores` returns `503`.
+- [x] Tests pass: `npm run test:unit -- tests/unit/server/`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Toggle `DISABLED_GAMES=ping-pong` locally and verify `/api/games/ping-pong/scores` returns `503`.
 
 **Dependencies:** Task 11.3
 

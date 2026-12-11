@@ -1,0 +1,201 @@
+import type { Collection } from 'mongodb';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ServerAuthConfig } from '#lib/server/config/env.js';
+import type { GameFlagDoc, GameTelemetryDailyDoc } from '#lib/server/repositories/types.js';
+
+vi.mock('$app/env/private', () => ({
+	NODE_ENV: 'development',
+	VERCEL: '',
+	VERCEL_ENV: '',
+	ENABLE_RUNTIME_INDEX_SYNC: '',
+	APP_ORIGIN: '',
+	MONGODB_URI: '',
+	MONGODB_DB_NAME: 'side_quest_test',
+	AUTH_SESSION_SECRET: 's'.repeat(32),
+	AUTH_ENCRYPTION_KEY: 'e'.repeat(32),
+	GOOGLE_CLIENT_ID: '',
+	GOOGLE_CLIENT_SECRET: '',
+	TURNSTILE_SECRET_KEY: '',
+	SMTP_HOST: '',
+	SMTP_PORT: '587',
+	SMTP_USER: '',
+	SMTP_PASS: '',
+	SMTP_FROM: '',
+	LEGAL_OPERATOR_NAME: '',
+	LEGAL_CONTACT_EMAIL: '',
+	LEGAL_GOVERNING_LAW: '',
+	SENTRY_DSN: '',
+	APP_VERSION: '0.0.1',
+	DISABLED_GAMES: ''
+}));
+
+const { checkGameAvailability, resetGameFlagsCache, resolveAvailableGamePlugin } =
+	await import('#lib/server/games/availability.js');
+const { recordCookielessGameTelemetry, validateGameTelemetryPayload } =
+	await import('#lib/server/observability/game-telemetry-service.js');
+
+const OFFLINE_CONFIG: ServerAuthConfig = {
+	mongoUri: '',
+	mongoDbName: 'side_quest_test',
+	sessionSecret: 's'.repeat(32),
+	encryptionKey: 'e'.repeat(32),
+	googleClientId: '',
+	googleClientSecret: '',
+	disabledGames: []
+};
+
+const ONLINE_CONFIG: ServerAuthConfig = {
+	...OFFLINE_CONFIG,
+	mongoUri: 'mongodb://127.0.0.1:27017/side_quest_test'
+};
+
+describe('per-game runtime kill-switch (DISABLED_GAMES & cached game_flags)', () => {
+	beforeEach(() => {
+		resetGameFlagsCache();
+	});
+
+	it('returns 404 for unknown slugs and 503 for env-disabled slugs', async () => {
+		const unknownRes = await resolveAvailableGamePlugin('nonexistent-title', {
+			config: OFFLINE_CONFIG
+		});
+		expect(unknownRes).toEqual({ ok: false, status: 404, error: 'Unknown game slug.' });
+
+		const disabledRes = await resolveAvailableGamePlugin('ping-pong', {
+			config: { ...OFFLINE_CONFIG, disabledGames: ['ping-pong'] }
+		});
+		expect(disabledRes).toMatchObject({ ok: false, status: 503 });
+
+		const activeRes = await resolveAvailableGamePlugin('kerb-racing', {
+			config: { ...OFFLINE_CONFIG, disabledGames: ['ping-pong'] }
+		});
+		expect(activeRes.ok).toBe(true);
+	});
+
+	it('caches Mongo game_flags lookups and applies custom maintenance reasons', async () => {
+		const loadDbFlags = vi.fn<() => Promise<readonly GameFlagDoc[]>>().mockResolvedValue([
+			{
+				_id: 'flag-neon',
+				slug: 'neon-dash',
+				enabled: false,
+				reason: 'Scheduled level balance update.',
+				updatedAt: new Date()
+			}
+		]);
+
+		const first = await checkGameAvailability('neon-dash', {
+			config: ONLINE_CONFIG,
+			loadDbFlags
+		});
+		expect(first).toEqual({
+			enabled: false,
+			reason: 'Scheduled level balance update.',
+			source: 'db'
+		});
+
+		const second = await checkGameAvailability('ping-pong', {
+			config: ONLINE_CONFIG,
+			loadDbFlags
+		});
+		expect(second).toEqual({ enabled: true, reason: '', source: 'none' });
+		expect(loadDbFlags).toHaveBeenCalledTimes(1);
+	});
+
+	it('enforces 503 on /api/games/[slug]/scores when DISABLED_GAMES disables a slug', async () => {
+		vi.resetModules();
+		vi.doMock('#lib/server/config/env.js', async (importOriginal) => {
+			const original = await importOriginal<typeof import('#lib/server/config/env.js')>();
+			return {
+				...original,
+				getServerConfig: () => ({ ...OFFLINE_CONFIG, disabledGames: ['ping-pong'] })
+			};
+		});
+
+		const { GET } = await import('../../../src/routes/api/games/[slug]/scores/+server.js');
+		const res = await GET({
+			params: { slug: 'ping-pong' },
+			url: new URL('https://sidequest.example/api/games/ping-pong/scores')
+		} as Parameters<typeof GET>[0]);
+
+		expect(res.status).toBe(503);
+		const resBody = (await res.json()) as { error?: string };
+		expect(resBody.error).toContain('maintenance');
+		vi.doUnmock('#lib/server/config/env.js');
+	});
+});
+
+describe('cookieless game telemetry validation, aggregation & API route', () => {
+	it('validates events, rejects invalid slugs/durations, and scrubs PII from errorType', () => {
+		expect(validateGameTelemetryPayload(null)).toBeNull();
+		expect(validateGameTelemetryPayload({ gameSlug: 'unknown', event: 'game_start' })).toBeNull();
+		expect(
+			validateGameTelemetryPayload({ gameSlug: 'ping-pong', event: 'game_load_ms', durationMs: -5 })
+		).toBeNull();
+		expect(
+			validateGameTelemetryPayload({
+				gameSlug: 'ping-pong',
+				event: 'game_load_ms',
+				durationMs: 250.6
+			})
+		).toEqual({ gameSlug: 'ping-pong', event: 'game_load_ms', durationMs: 251 });
+
+		const crash = validateGameTelemetryPayload({
+			gameSlug: 'kerb-racing',
+			event: 'game_crash',
+			errorType: 'WebGLContextLost for player@example.com'
+		});
+		expect(crash?.errorType).not.toContain('player@example.com');
+		expect(crash?.errorType).toContain('WebGLContextLost');
+	});
+
+	it('aggregates daily counters atomically without storing user identifiers', async () => {
+		const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
+		const updateOne = vi.fn().mockResolvedValue({ acknowledged: true });
+		const mockCollection = { updateOne } as unknown as Collection<GameTelemetryDailyDoc>;
+		const fixedDate = new Date('2026-12-11T15:30:00.000Z');
+
+		await recordCookielessGameTelemetry({
+			telemetry: { gameSlug: 'neon-dash', event: 'game_load_ms', durationMs: 340 },
+			collection: mockCollection,
+			now: fixedDate
+		});
+
+		expect(updateOne).toHaveBeenCalledOnce();
+		const [filter, update, opts] = updateOne.mock.calls[0] as [
+			Record<string, unknown>,
+			Record<string, unknown>,
+			Record<string, unknown>
+		];
+		expect(filter).toEqual({ _id: 'neon-dash:2026-12-11' });
+		expect(update).toEqual({
+			$inc: { loadSamples: 1, totalLoadMs: 340 },
+			$set: { gameSlug: 'neon-dash', day: '2026-12-11', updatedAt: fixedDate }
+		});
+		expect(opts).toEqual({ upsert: true });
+		infoSpy.mockRestore();
+	});
+
+	it('handles POST /api/telemetry/game cleanly offline with 202 and Cache-Control: no-store', async () => {
+		const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
+		const { POST } = await import('../../../src/routes/api/telemetry/game/+server.js');
+
+		const okRes = await POST({
+			request: new Request('https://sidequest.example/api/telemetry/game', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ gameSlug: 'kerb-racing', event: 'game_start' })
+			})
+		} as Parameters<typeof POST>[0]);
+		expect(okRes.status).toBe(202);
+		expect(okRes.headers.get('Cache-Control')).toBe('no-store');
+
+		const badRes = await POST({
+			request: new Request('https://sidequest.example/api/telemetry/game', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ gameSlug: 'kerb-racing', event: 'unknown_event' })
+			})
+		} as Parameters<typeof POST>[0]);
+		expect(badRes.status).toBe(400);
+		infoSpy.mockRestore();
+	});
+});
