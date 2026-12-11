@@ -120,7 +120,7 @@ export async function pingMongoDatabase(timeoutMs = 2000): Promise<MongoReadines
 	try {
 		const pingPromise = (async () => {
 			const client = await getConnectedClient(config.mongoUri);
-			await client.db(config.mongoDbName).command({ ping: 1 }, { maxTimeMS: timeoutMs });
+			await client.db(config.mongoDbName).command({ ping: 1 }, { timeoutMS: timeoutMs });
 		})();
 		void pingPromise.catch(() => undefined);
 

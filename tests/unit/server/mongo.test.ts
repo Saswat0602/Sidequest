@@ -54,6 +54,7 @@ class FakeMongoClient extends EventEmitter {
 	db(name: string): Db {
 		const fakeDb = {
 			databaseName: name,
+			command: () => Promise.resolve({ ok: 1 }),
 			collection: (collectionName: string) => ({
 				createIndex: (key: IndexSpecification, options?: CreateIndexesOptions) => {
 					recordedIndexCalls.push({ collection: collectionName, key, options });
@@ -111,6 +112,14 @@ describe('serverless MongoDB pooling, cache eviction, and out-of-band index sync
 		const { getMongoCollections } = await import('#lib/server/db/mongo.js');
 		await getMongoCollections();
 
+		expect(recordedIndexCalls).toHaveLength(0);
+	});
+
+	it('pings MongoDB cleanly without triggering createIndex DDL even when runtime sync is enabled', async () => {
+		mockEnv.ENABLE_RUNTIME_INDEX_SYNC = 'true';
+		const { pingMongoDatabase } = await import('#lib/server/db/mongo.js');
+
+		expect(await pingMongoDatabase(500)).toBe('connected');
 		expect(recordedIndexCalls).toHaveLength(0);
 	});
 

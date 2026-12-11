@@ -133,7 +133,9 @@ describe('hooks.server.ts lazy DB session resolution and handleError', () => {
 
 		expect(result).toEqual({ message: 'An unexpected server error occurred.' });
 		expect(errorSpy).toHaveBeenCalledOnce();
-		const loggedPayload = JSON.stringify(errorSpy.mock.calls[0]);
+		const parsed = JSON.parse(String(errorSpy.mock.calls[0]?.[0])) as Record<string, unknown>;
+		const loggedPayload = JSON.stringify(parsed);
+		expect(parsed.source).toBe('server');
 		expect(loggedPayload).not.toContain('supersecret');
 		expect(loggedPayload).not.toContain('token=secret123');
 		expect(loggedPayload).toContain('/verify-email');

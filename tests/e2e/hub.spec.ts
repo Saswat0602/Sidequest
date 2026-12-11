@@ -479,6 +479,15 @@ test.describe('Multi-game Hub launcher', () => {
 		await page.getByTestId('auth-submit-btn').click();
 		await expect(page.getByTestId('auth-modal')).toBeHidden();
 
+		const healthRes = await page.request.get('/api/health');
+		expect(healthRes.status()).toBe(200);
+		expect(healthRes.headers()['cache-control']).toBe('no-store');
+		expect(await healthRes.json()).toMatchObject({
+			ok: true,
+			db: 'disabled',
+			version: '0.0.1'
+		});
+
 		expect(
 			consoleErrors.filter((msg) => !msg.includes('the server responded with a status of 503'))
 		).toEqual([]);

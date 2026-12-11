@@ -575,14 +575,14 @@
 
 **Acceptance criteria:**
 
-- [ ] `/api/health` reports `{ ok, db, version }` without triggering runtime `createIndex` DDL.
-- [ ] Unhandled client and server errors emit structured sanitized logs (and Sentry events if configured).
+- [x] `/api/health` reports `{ ok, db, version }` without triggering runtime `createIndex` DDL.
+- [x] Unhandled client and server errors emit structured sanitized logs (and Sentry events if configured).
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Query `/api/health` in preview server with `MONGODB_URI=` and verify `Cache-Control: no-store`.
+- [x] Tests pass: `npm run test:unit`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Query `/api/health` in preview server with `MONGODB_URI=` and verify `Cache-Control: no-store`.
 
 **Dependencies:** Task 9.4
 

@@ -1,13 +1,9 @@
-import type { RequestEvent } from '@sveltejs/kit';
 import { describe, expect, it, vi } from 'vitest';
 import {
 	scrubSensitiveText,
 	summarizeSafeError
 } from '#lib/platform/observability/error-sanitizer.js';
-import {
-	parseSentryDsn,
-	reportServerError
-} from '#lib/server/observability/error-reporter.js';
+import { parseSentryDsn, reportServerError } from '#lib/server/observability/error-reporter.js';
 import { handleError as handleClientError } from '../../../src/hooks.client.js';
 
 describe('error sanitization and observability reporting', () => {
