@@ -19,11 +19,13 @@ export function queueGameScore(
 	score: GameScoreSubmission,
 	storage: StorageLike | null = getBrowserLocalStorage()
 ): void {
-	const id = Array.from(crypto.getRandomValues(new Uint32Array(4)), (part) =>
-		part.toString(16).padStart(8, '0')
-	).join('');
+	const id =
+		score.submissionId ??
+		Array.from(crypto.getRandomValues(new Uint32Array(4)), (part) =>
+			part.toString(16).padStart(8, '0')
+		).join('');
 	const key = `${accountPrefix(userId)}${encodeURIComponent(gameSlug)}/${id}`;
-	const body = JSON.stringify(score);
+	const body = JSON.stringify({ ...score, submissionId: id });
 	try {
 		if (storage) {
 			storage.setItem(key, body);

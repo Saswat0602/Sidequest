@@ -2,6 +2,7 @@
 	import { getContext, onMount } from 'svelte';
 	import { platformAudio } from '#lib/platform/audio/audio-engine.js';
 	import type { GhostSample } from '#lib/games/kerb-racing/game/ghost.js';
+	import { AsyncRequestGuard } from '#lib/games/kerb-racing/game/request-guard.js';
 	import {
 		type AppPhase,
 		type GameCanvasControls,
@@ -66,6 +67,8 @@
 		null;
 	let mounted = false;
 	let activeRunToken: string | null = null;
+	const ghostGuard = new AsyncRequestGuard<string>();
+	const runTokenGuard = new AsyncRequestGuard<string>();
 
 	let resultsSummary = $state<SessionResultSummary | null>(null);
 	let sessionMedal = $state<MedalTier>('none');
@@ -81,26 +84,38 @@
 	}
 
 	async function hydrateSavedGhost(trackId: string, mode: SessionMode): Promise<void> {
-		if (!owner || owner !== authState.user?.id || mode !== 'time-trial') return;
+		const account = owner;
+		const ticket = ghostGuard.begin(`${account ?? ''}:${trackId}:${mode}`);
+		if (!account || account !== authState.user?.id || mode !== 'time-trial') return;
 		const stored = await loadReplayRecord<GhostSample>(
-			owner,
+			account,
 			'kerb-racing',
 			`${trackId}:time-trial`
 		);
-		if (mounted && stored && stored.samples.length > 1) {
+		const currentCtx = `${authState.user?.id ?? ''}:${save.selectedTrackId}:${save.selectedMode}`;
+		if (
+			mounted &&
+			ghostGuard.isCurrent(ticket, currentCtx) &&
+			stored &&
+			stored.samples.length > 1
+		) {
 			canvasControls?.loadGhostSamples?.(stored.samples);
 		}
 	}
 
 	function issueNextRunToken(): void {
-		if (!owner || owner !== authState.user?.id) {
-			activeRunToken = null;
+		const account = owner;
+		const trackId = activeTrack.id;
+		const mode = save.selectedMode;
+		const boardKey = `${trackId}:${mode}`;
+		const ticket = runTokenGuard.begin(`${account ?? ''}:${boardKey}`);
+		activeRunToken = null;
+		if (!account || account !== authState.user?.id) {
 			return;
 		}
-		activeRunToken = null;
-		const account = owner;
-		void authState.requestRunToken('kerb-racing').then((token) => {
-			if (mounted && authState.user?.id === account && token) {
+		void authState.requestRunToken('kerb-racing', boardKey).then((token) => {
+			const currentCtx = `${authState.user?.id ?? ''}:${activeTrack.id}:${save.selectedMode}`;
+			if (mounted && token && runTokenGuard.isCurrent(ticket, currentCtx)) {
 				activeRunToken = token;
 			}
 		});
@@ -150,6 +165,8 @@
 
 		return () => {
 			mounted = false;
+			ghostGuard.invalidate();
+			runTokenGuard.invalidate();
 			unregisterBridge?.();
 			window.removeEventListener('online', handleOnline);
 			window.removeEventListener('blur', autoPauseIfRacing);
@@ -242,6 +259,7 @@
 			if (owner && owner === authState.user?.id && summary.bestLapSeconds !== null) {
 				const token = activeRunToken ?? undefined;
 				activeRunToken = null;
+				runTokenGuard.invalidate();
 				void authState.submitKerbRecord({
 					trackId: activeTrack.id,
 					mode: summary.mode,
@@ -279,6 +297,9 @@
 	}
 
 	function handleSelectTrack(id: string): void {
+		ghostGuard.invalidate();
+		runTokenGuard.invalidate();
+		activeRunToken = null;
 		persistSave({ ...save, selectedTrackId: id });
 	}
 
@@ -299,6 +320,9 @@
 	}
 
 	function handleSelectMode(mode: SessionMode): void {
+		ghostGuard.invalidate();
+		runTokenGuard.invalidate();
+		activeRunToken = null;
 		persistSave({ ...save, selectedMode: mode });
 	}
 

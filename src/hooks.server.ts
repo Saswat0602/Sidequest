@@ -9,6 +9,36 @@ import {
 import { getServerRepositories } from '#lib/server/db/container.js';
 import { resolveUserBySessionToken } from '#lib/server/services/auth-service.js';
 
+function resolveReferrerPolicy(pathname: string): string {
+	if (
+		pathname.startsWith('/reset-password') ||
+		pathname.startsWith('/verify-email') ||
+		pathname.startsWith('/api/auth/google/callback')
+	) {
+		return 'no-referrer';
+	}
+	return 'strict-origin-when-cross-origin';
+}
+
+function applySecurityHeaders(
+	response: Response,
+	pathname: string,
+	urlProtocol: string,
+	forwardedProto: string | null
+): Response {
+	response.headers.set('X-Frame-Options', 'DENY');
+	response.headers.set('X-Content-Type-Options', 'nosniff');
+	response.headers.set('Referrer-Policy', resolveReferrerPolicy(pathname));
+	response.headers.set(
+		'Permissions-Policy',
+		'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()'
+	);
+	if (urlProtocol === 'https:' || forwardedProto === 'https') {
+		response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+	}
+	return response;
+}
+
 export const handle: Handle = async ({ event, resolve }) => {
 	const config = getServerConfig();
 	event.locals.user = null;
@@ -26,7 +56,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 		}
 	}
 
-	return resolve(event);
+	const response = await resolve(event);
+	return applySecurityHeaders(
+		response,
+		event.url.pathname,
+		event.url.protocol,
+		event.request.headers.get('x-forwarded-proto')
+	);
 };
 
 function getSafeErrorName(error: unknown): string {

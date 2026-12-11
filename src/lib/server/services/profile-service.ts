@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
 	DEFAULT_ACCOUNT_PREFERENCES,
 	isAccentPresetId,
@@ -10,10 +11,13 @@ import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
 import {
 	decryptSensitiveText,
 	encryptSensitiveText,
+	generateOpaqueToken,
 	hashPassword,
+	hashSessionToken,
 	hmacBlindIndex,
 	verifyPassword
 } from '#lib/server/auth/crypto.js';
+import { SESSION_TTL_SECONDS } from '#lib/server/auth/session-cookie.js';
 import type { ServerAuthConfig } from '#lib/server/config/env.js';
 import type { MailSender } from '#lib/server/email/mailer.js';
 import { buildVerificationEmail } from '#lib/server/email/templates.js';
@@ -216,19 +220,30 @@ export async function updateAccountPassword(input: {
 	readonly currentPassword: string;
 	readonly newPassword: string;
 }): Promise<
-	| { readonly ok: true }
+	| { readonly ok: true; readonly sessionToken: string }
 	| { readonly ok: false; readonly status: 400 | 401 | 404; readonly error: string }
 > {
 	const user = await input.userRepo.findById(input.userId);
 	if (!user) return { ok: false, status: 404, error: 'Account not found.' };
 
-	if (user.passwordHash && !verifyPassword(input.currentPassword, user.passwordHash)) {
+	if (user.passwordHash && !(await verifyPassword(input.currentPassword, user.passwordHash))) {
 		return { ok: false, status: 401, error: 'Current password is incorrect.' };
 	}
 
 	const pwdError = validatePasswordStrength(input.newPassword);
 	if (pwdError) return { ok: false, status: 400, error: pwdError };
 
-	await input.profileRepo.updatePasswordHash(user._id, hashPassword(input.newPassword));
-	return { ok: true };
+	await input.profileRepo.updatePasswordHash(user._id, await hashPassword(input.newPassword));
+	await input.userRepo.deleteSessionsForUser?.(user._id);
+
+	const sessionToken = generateOpaqueToken();
+	const now = new Date();
+	await input.userRepo.createSession({
+		_id: randomUUID(),
+		tokenHash: hashSessionToken(sessionToken),
+		userId: user._id,
+		expiresAt: new Date(now.getTime() + SESSION_TTL_SECONDS * 1000),
+		createdAt: now
+	});
+	return { ok: true, sessionToken };
 }

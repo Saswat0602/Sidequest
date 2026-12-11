@@ -11,6 +11,9 @@
 
 	onMount(() => {
 		const token = page.url.searchParams.get('token') ?? '';
+		if (token && typeof window !== 'undefined') {
+			window.history.replaceState(window.history.state, '', '/verify-email');
+		}
 		if (!token) {
 			status = 'error';
 			message = 'Verification link token is missing.';

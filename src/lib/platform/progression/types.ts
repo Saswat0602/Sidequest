@@ -16,11 +16,13 @@ export interface GameSaveDescriptor<TState> {
 }
 
 export interface GameScoreSubmission {
+	readonly submissionId?: string;
 	readonly boardKey: string;
 	readonly direction: 'asc' | 'desc';
 	readonly value: number;
 	readonly formattedValue: string;
 	readonly runToken?: string;
+	readonly replay?: readonly number[];
 	readonly meta?: Readonly<Record<string, string | number | boolean>>;
 }
 

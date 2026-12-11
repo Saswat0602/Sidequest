@@ -3,10 +3,35 @@ import type { SideQuestCollections } from '#lib/server/db/mongo.js';
 import type {
 	GameScoreDoc,
 	GameStateDoc,
+	RunTokenRepository,
 	UnifiedGameRepository
 } from '#lib/server/repositories/types.js';
 
-import { tryRevisionWrite } from './mongo-revision-write.js';
+import { isMongoDuplicateKeyError, tryRevisionWrite } from './mongo-revision-write.js';
+
+export function createMongoRunTokenRepository(cols: SideQuestCollections): RunTokenRepository {
+	return {
+		consumeRunIdOnce: async ({ runId, userId, gameSlug, expiresAt }) => {
+			try {
+				await cols.runTokens.insertOne({
+					_id: runId,
+					runId,
+					userId,
+					gameSlug,
+					expiresAt,
+					consumedAt: new Date()
+				});
+				return true;
+			} catch (err: unknown) {
+				if (isMongoDuplicateKeyError(err)) return false;
+				throw err;
+			}
+		},
+		releaseRunId: async (runId: string) => {
+			await cols.runTokens.deleteOne({ _id: runId });
+		}
+	};
+}
 
 export function createMongoGameRepository(cols: SideQuestCollections): UnifiedGameRepository {
 	return {

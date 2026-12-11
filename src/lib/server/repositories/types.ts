@@ -58,6 +58,55 @@ export interface SessionDoc {
 	readonly createdAt: Date;
 }
 
+export interface RunTokenDoc {
+	readonly _id: string;
+	readonly runId: string;
+	readonly userId: string;
+	readonly gameSlug: string;
+	readonly expiresAt: Date;
+	readonly consumedAt: Date;
+}
+
+export interface RunTokenRepository {
+	consumeRunIdOnce: (input: {
+		readonly runId: string;
+		readonly userId: string;
+		readonly gameSlug: string;
+		readonly expiresAt: Date;
+	}) => Promise<boolean>;
+	releaseRunId?: (runId: string) => Promise<void>;
+}
+
+export interface RateLimitDoc {
+	readonly _id: string;
+	readonly count: number;
+	readonly windowStartMs: number;
+	readonly expiresAt: Date;
+}
+
+export interface RateLimitResult {
+	readonly allowed: boolean;
+	readonly remaining: number;
+	readonly retryAfterSec: number;
+}
+
+export interface RateLimitRepository {
+	consumeSlot: (input: {
+		readonly bucketKey: string;
+		readonly limit: number;
+		readonly windowMs: number;
+		readonly nowMs: number;
+	}) => Promise<RateLimitResult>;
+}
+
+export interface GlobalRankingBreakdown {
+	readonly arcadePoints: number;
+	readonly goldMedals?: number;
+	readonly silverMedals?: number;
+	readonly bronzeMedals?: number;
+	readonly raceWins?: number;
+}
+
 export const GLOBAL_RANKING_VERSION = 2;
 
 export interface GlobalRankingDoc {
@@ -71,6 +120,7 @@ export interface GlobalRankingDoc {
 	readonly bronzeMedals: number;
 	readonly raceWins: number;
 	readonly perGamePoints?: Readonly<Record<string, number>>;
+	readonly perGameBreakdown?: Readonly<Record<string, GlobalRankingBreakdown>>;
 	readonly gamesPlayed?: number;
 	readonly updatedAt: Date;
 }
@@ -96,8 +146,18 @@ export interface GameScoreDoc {
 	readonly sortKey: number;
 	readonly formattedValue: string;
 	readonly pointsEarned: number;
+	readonly recentSubmissionIds?: readonly string[];
 	readonly meta: Readonly<Record<string, string | number | boolean>>;
 	readonly updatedAt: Date;
+}
+
+export type DuplicateKeyField = 'handle' | 'email' | 'googleSub' | 'unknown';
+
+export class DuplicateKeyError extends Error {
+	constructor(public readonly field: DuplicateKeyField) {
+		super(`Duplicate unique key violation (${field}).`);
+		this.name = 'DuplicateKeyError';
+	}
 }
 
 export interface UserRepository {

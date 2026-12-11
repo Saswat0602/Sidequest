@@ -4,8 +4,9 @@ import {
 	createHash,
 	createHmac,
 	randomBytes,
-	scryptSync,
-	timingSafeEqual
+	scrypt,
+	timingSafeEqual,
+	type ScryptOptions
 } from 'node:crypto';
 
 const SCRYPT_N = 16384;
@@ -25,12 +26,26 @@ function safeEqualUtf8(a: string, b: string): boolean {
 	return timingSafeEqual(bufA, bufB);
 }
 
+function scryptAsync(
+	password: string,
+	salt: Buffer,
+	keylen: number,
+	options: ScryptOptions
+): Promise<Buffer> {
+	return new Promise((resolve, reject) => {
+		scrypt(password, salt, keylen, options, (err, derivedKey) => {
+			if (err) reject(err);
+			else resolve(derivedKey);
+		});
+	});
+}
+
 /**
- * Hashes a user password with a per-user 16-byte CSPRNG salt and scrypt.
+ * Hashes a user password asynchronously with a per-user 16-byte CSPRNG salt and scrypt.
  */
-export function hashPassword(password: string): string {
+export async function hashPassword(password: string): Promise<string> {
 	const salt = randomBytes(16);
-	const derived = scryptSync(password, salt, SCRYPT_KEY_LEN, {
+	const derived = await scryptAsync(password, salt, SCRYPT_KEY_LEN, {
 		N: SCRYPT_N,
 		r: SCRYPT_R,
 		p: SCRYPT_P
@@ -39,9 +54,9 @@ export function hashPassword(password: string): string {
 }
 
 /**
- * Verifies a plaintext password against a stored scrypt hash in constant time.
+ * Verifies a plaintext password asynchronously against a stored scrypt hash in constant time.
  */
-export function verifyPassword(password: string, storedHash: string): boolean {
+export async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
 	const parts = storedHash.split('$');
 	if (parts.length !== 6 || parts[0] !== 'scrypt') return false;
 
@@ -57,7 +72,7 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 		const expected = Buffer.from(parts[5], 'base64url');
 		if (salt.length < 8 || expected.length !== SCRYPT_KEY_LEN) return false;
 
-		const candidate = scryptSync(password, salt, SCRYPT_KEY_LEN, { N: n, r, p });
+		const candidate = await scryptAsync(password, salt, SCRYPT_KEY_LEN, { N: n, r, p });
 		return timingSafeEqual(candidate, expected);
 	} catch {
 		return false;

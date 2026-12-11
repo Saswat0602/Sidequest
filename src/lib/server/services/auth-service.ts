@@ -18,12 +18,13 @@ import {
 	buildVerificationEmail,
 	buildWelcomeEmail
 } from '#lib/server/email/templates.js';
-import type {
-	AccountProfileRepository,
-	AuthTokenKind,
-	AuthTokenRepository,
-	UserDoc,
-	UserRepository
+import {
+	DuplicateKeyError,
+	type AccountProfileRepository,
+	type AuthTokenKind,
+	type AuthTokenRepository,
+	type UserDoc,
+	type UserRepository
 } from '#lib/server/repositories/types.js';
 
 const HANDLE_REGEX = /^[a-zA-Z0-9_]{3,20}$/;
@@ -180,7 +181,7 @@ export async function registerLocalUser(
 		_id: randomUUID(),
 		handle,
 		handleLower,
-		passwordHash: hashPassword(passwordInput),
+		passwordHash: await hashPassword(passwordInput),
 		authProvider: 'local',
 		emailEncrypted,
 		emailHash,
@@ -189,7 +190,21 @@ export async function registerLocalUser(
 		createdAt: now,
 		updatedAt: now
 	};
-	await repo.createUser(user);
+	try {
+		await repo.createUser(user);
+	} catch (err: unknown) {
+		if (err instanceof DuplicateKeyError) {
+			return {
+				ok: false,
+				status: 409,
+				error:
+					err.field === 'email'
+						? 'That email address is already linked to an account.'
+						: 'That handle is already taken.'
+			};
+		}
+		throw err;
+	}
 	const issued = await issueSessionForUser(repo, user);
 
 	if (normalizedEmail && emailEncrypted && emailHash && options.mailer && options.origin) {
@@ -229,12 +244,69 @@ export async function loginLocalUser(
 	}
 
 	const user = await repo.findByHandleLower(handle.toLowerCase());
-	if (!user || !user.passwordHash || !verifyPassword(passwordInput, user.passwordHash)) {
+	if (!user || !user.passwordHash || !(await verifyPassword(passwordInput, user.passwordHash))) {
 		return { ok: false, status: 401, error: 'Invalid handle or password.' };
 	}
 
 	const issued = await issueSessionForUser(repo, user);
 	return { ok: true, ...issued };
+}
+
+async function pickAvailableHandle(
+	repo: UserRepository,
+	profile: GoogleUserProfile
+): Promise<string> {
+	let handle = deriveCandidateHandle(profile);
+	for (let probe = 0; probe < 4; probe += 1) {
+		if (!(await repo.findByHandleLower(handle.toLowerCase()))) return handle;
+		handle = deriveCandidateHandle(profile);
+	}
+	return handle;
+}
+
+async function createGoogleUserWithRetry(input: {
+	readonly repo: UserRepository;
+	readonly profile: GoogleUserProfile;
+	readonly googleSubHash: string;
+	readonly emailHash: string;
+	readonly emailEncrypted: string;
+}): Promise<
+	{ readonly ok: true; readonly user: UserDoc } | { readonly ok: false; readonly error: string }
+> {
+	for (let attempt = 0; attempt < 5; attempt += 1) {
+		const handle = await pickAvailableHandle(input.repo, input.profile);
+		const now = new Date();
+		const created: UserDoc = {
+			_id: randomUUID(),
+			handle,
+			handleLower: handle.toLowerCase(),
+			passwordHash: null,
+			authProvider: 'google',
+			emailEncrypted: input.emailEncrypted,
+			emailHash: input.emailHash,
+			emailVerified: true,
+			googleSubHash: input.googleSubHash,
+			createdAt: now,
+			updatedAt: now
+		};
+		try {
+			await input.repo.createUser(created);
+			return { ok: true, user: created };
+		} catch (err: unknown) {
+			if (!(err instanceof DuplicateKeyError)) throw err;
+			if (err.field === 'googleSub') {
+				const concurrent = await input.repo.findByGoogleSubHash(input.googleSubHash);
+				if (concurrent) return { ok: true, user: concurrent };
+			}
+			if (err.field === 'email') {
+				return { ok: false, error: 'That email address is already linked to another account.' };
+			}
+		}
+	}
+	return {
+		ok: false,
+		error: 'Unable to claim a unique handle for your Google profile. Please try again.'
+	};
 }
 
 export async function authenticateGoogleProfile(
@@ -254,6 +326,14 @@ export async function authenticateGoogleProfile(
 	if (!user) {
 		const byEmail = await repo.findByEmailHash(emailHash);
 		if (byEmail) {
+			if (!byEmail.emailVerified) {
+				return {
+					ok: false,
+					status: 409,
+					error:
+						'An unverified account with this email already exists. Verify it or sign in locally first.'
+				};
+			}
 			await repo.linkGoogleAccount(byEmail._id, googleSubHash, emailEncrypted, emailHash);
 			user = {
 				...byEmail,
@@ -267,28 +347,17 @@ export async function authenticateGoogleProfile(
 	}
 
 	if (!user) {
-		let handle = deriveCandidateHandle(profile);
-		for (let attempt = 0; attempt < 4; attempt += 1) {
-			const taken = await repo.findByHandleLower(handle.toLowerCase());
-			if (!taken) break;
-			handle = deriveCandidateHandle(profile);
-		}
-		const now = new Date();
-		const created: UserDoc = {
-			_id: randomUUID(),
-			handle,
-			handleLower: handle.toLowerCase(),
-			passwordHash: null,
-			authProvider: 'google',
-			emailEncrypted,
-			emailHash,
-			emailVerified: true,
+		const created = await createGoogleUserWithRetry({
+			repo,
+			profile,
 			googleSubHash,
-			createdAt: now,
-			updatedAt: now
-		};
-		await repo.createUser(created);
-		user = created;
+			emailHash,
+			emailEncrypted
+		});
+		if (!created.ok) {
+			return { ok: false, status: 409, error: created.error };
+		}
+		user = created.user;
 	}
 
 	const issued = await issueSessionForUser(repo, user);
@@ -447,7 +516,7 @@ export async function confirmPasswordResetToken(input: {
 		};
 	}
 
-	await input.profileRepo.updatePasswordHash(doc.userId, hashPassword(input.newPassword));
+	await input.profileRepo.updatePasswordHash(doc.userId, await hashPassword(input.newPassword));
 	await input.userRepo.deleteSessionsForUser?.(doc.userId);
 	return { ok: true };
 }

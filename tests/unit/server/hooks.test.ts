@@ -98,12 +98,26 @@ describe('hooks.server.ts lazy DB session resolution and handleError', () => {
 		const event = createMockEvent(signedCookie);
 		const resolve = vi.fn(() => Promise.resolve(new Response('ok')));
 
-		await handle({ event, resolve });
+		const response = await handle({ event, resolve });
 
 		expect(getServerRepositoriesMock).toHaveBeenCalledOnce();
 		expect(resolveUserBySessionTokenMock).toHaveBeenCalledWith({}, 'raw-token-123');
 		expect(event.locals.dbOnline).toBe(true);
 		expect(event.locals.user).toEqual(fakeUser);
+		expect(response.headers.get('X-Frame-Options')).toBe('DENY');
+		expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+		expect(response.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
+	});
+
+	it('applies no-referrer on reset-password and HSTS over HTTPS', async () => {
+		const { handle } = await import('../../../src/hooks.server.js');
+		const event = createMockEvent(undefined, 'https://sidequest.example/reset-password?token=abc');
+		const resolve = vi.fn(() => Promise.resolve(new Response('ok')));
+
+		const response = await handle({ event, resolve });
+
+		expect(response.headers.get('Referrer-Policy')).toBe('no-referrer');
+		expect(response.headers.get('Strict-Transport-Security')).toContain('max-age=31536000');
 	});
 
 	it('sanitizes unexpected exceptions in handleError without leaking secrets or stacks', async () => {

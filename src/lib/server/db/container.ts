@@ -5,13 +5,21 @@ import {
 	createMongoProfileRepository,
 	createMongoSupportRepository
 } from '#lib/server/repositories/mongo-account-repository.js';
-import { createMongoGameRepository } from '#lib/server/repositories/mongo-game-repository.js';
+import {
+	createMongoGameRepository,
+	createMongoRunTokenRepository
+} from '#lib/server/repositories/mongo-game-repository.js';
 import { createMongoGlobalRepository } from '#lib/server/repositories/mongo-global-repository.js';
-import { createMongoUserRepository } from '#lib/server/repositories/mongo-user-repository.js';
+import {
+	createMongoRateLimitRepository,
+	createMongoUserRepository
+} from '#lib/server/repositories/mongo-user-repository.js';
 import type {
 	AccountProfileRepository,
 	AuthTokenRepository,
 	GlobalLeaderboardRepository,
+	RateLimitRepository,
+	RunTokenRepository,
 	SupportTicketRepository,
 	UnifiedGameRepository,
 	UserRepository
@@ -25,6 +33,8 @@ export interface ServerRepositories {
 	readonly support: SupportTicketRepository;
 	readonly globalLeaderboard: GlobalLeaderboardRepository;
 	readonly games: UnifiedGameRepository;
+	readonly runTokens: RunTokenRepository;
+	readonly rateLimits: RateLimitRepository;
 }
 
 const COOLDOWN_MS = 15_000;
@@ -57,7 +67,9 @@ export async function getServerRepositories(): Promise<ServerRepositories | null
 			authTokens: createMongoAuthTokenRepository(cols),
 			support: createMongoSupportRepository(cols),
 			globalLeaderboard: createMongoGlobalRepository(cols),
-			games: createMongoGameRepository(cols)
+			games: createMongoGameRepository(cols),
+			runTokens: createMongoRunTokenRepository(cols),
+			rateLimits: createMongoRateLimitRepository(cols)
 		};
 	} catch (err) {
 		g[COOLDOWN_SYM] = { uri: config.mongoUri, failedAtMs: now };

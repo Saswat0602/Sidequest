@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import {
+	APP_ORIGIN,
 	AUTH_ENCRYPTION_KEY,
 	AUTH_SESSION_SECRET,
 	ENABLE_RUNTIME_INDEX_SYNC,
@@ -13,6 +14,7 @@ import {
 	SMTP_PASS,
 	SMTP_PORT,
 	SMTP_USER,
+	TURNSTILE_SECRET_KEY,
 	VERCEL,
 	VERCEL_ENV
 } from '$app/env/private';
@@ -32,6 +34,8 @@ export interface ServerAuthConfig {
 	readonly encryptionKey: string;
 	readonly googleClientId: string;
 	readonly googleClientSecret: string;
+	readonly appOrigin?: string;
+	readonly turnstileSecretKey?: string;
 	readonly smtp?: ServerSmtpConfig;
 }
 
@@ -39,12 +43,14 @@ export interface RawServerEnv {
 	readonly nodeEnv?: string;
 	readonly vercel?: string;
 	readonly vercelEnv?: string;
+	readonly appOrigin?: string;
 	readonly mongoUri?: string;
 	readonly mongoDbName?: string;
 	readonly authSessionSecret?: string;
 	readonly authEncryptionKey?: string;
 	readonly googleClientId?: string;
 	readonly googleClientSecret?: string;
+	readonly turnstileSecretKey?: string;
 	readonly smtpHost?: string;
 	readonly smtpPort?: string;
 	readonly smtpUser?: string;
@@ -157,6 +163,8 @@ export function resolveServerConfig(raw: RawServerEnv): ServerAuthConfig {
 		encryptionKey,
 		googleClientId: trimEnv(raw.googleClientId),
 		googleClientSecret: trimEnv(raw.googleClientSecret),
+		appOrigin: trimEnv(raw.appOrigin),
+		turnstileSecretKey: trimEnv(raw.turnstileSecretKey),
 		smtp: {
 			host: trimEnv(raw.smtpHost),
 			port: parseSmtpPort(raw.smtpPort),
@@ -172,12 +180,14 @@ export function getServerConfig(): ServerAuthConfig {
 		nodeEnv: NODE_ENV,
 		vercel: VERCEL,
 		vercelEnv: VERCEL_ENV,
+		appOrigin: APP_ORIGIN,
 		mongoUri: MONGODB_URI,
 		mongoDbName: MONGODB_DB_NAME,
 		authSessionSecret: AUTH_SESSION_SECRET,
 		authEncryptionKey: AUTH_ENCRYPTION_KEY,
 		googleClientId: GOOGLE_CLIENT_ID,
 		googleClientSecret: GOOGLE_CLIENT_SECRET,
+		turnstileSecretKey: TURNSTILE_SECRET_KEY,
 		smtpHost: SMTP_HOST,
 		smtpPort: SMTP_PORT,
 		smtpUser: SMTP_USER,
@@ -215,4 +225,35 @@ export function isSmtpConfigured(config: ServerAuthConfig = getServerConfig()): 
 		config.smtp.pass.length > 0 &&
 		config.smtp.from.length > 0
 	);
+}
+
+/**
+ * Resolves the canonical origin for outbound verification and password-reset emails
+ * against the configured `APP_ORIGIN` allowlist to guard against Host-header poisoning.
+ */
+export function resolveTrustedAppOrigin(config: ServerAuthConfig, requestOrigin: string): string {
+	const allowed = (config.appOrigin ?? '')
+		.split(',')
+		.map((entry) => entry.trim())
+		.filter(Boolean)
+		.flatMap((entry) => {
+			try {
+				const parsed = new URL(entry);
+				return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? [parsed.origin] : [];
+			} catch {
+				return [];
+			}
+		});
+
+	let normalizedRequest: string;
+	try {
+		normalizedRequest = new URL(requestOrigin).origin;
+	} catch {
+		normalizedRequest = '';
+	}
+
+	if (allowed.length > 0) {
+		return allowed.includes(normalizedRequest) ? normalizedRequest : allowed[0];
+	}
+	return normalizedRequest;
 }

@@ -1,5 +1,15 @@
 import type { SideQuestCollections } from '#lib/server/db/mongo.js';
-import type { SessionDoc, UserDoc, UserRepository } from '#lib/server/repositories/types.js';
+import {
+	isMongoDuplicateKeyError,
+	resolveDuplicateKeyField
+} from '#lib/server/repositories/mongo-revision-write.js';
+import {
+	DuplicateKeyError,
+	type RateLimitRepository,
+	type SessionDoc,
+	type UserDoc,
+	type UserRepository
+} from '#lib/server/repositories/types.js';
 
 export function createMongoUserRepository(cols: SideQuestCollections): UserRepository {
 	return {
@@ -8,20 +18,32 @@ export function createMongoUserRepository(cols: SideQuestCollections): UserRepos
 		findByGoogleSubHash: (googleSubHash) => cols.users.findOne({ googleSubHash }),
 		findByEmailHash: (emailHash) => cols.users.findOne({ emailHash }),
 		createUser: async (user: UserDoc) => {
-			await cols.users.insertOne(user);
+			try {
+				await cols.users.insertOne(user);
+			} catch (err: unknown) {
+				const dup = resolveDuplicateKeyField(err);
+				if (dup) throw new DuplicateKeyError(dup);
+				throw err;
+			}
 		},
 		linkGoogleAccount: async (userId, googleSubHash, emailEncrypted, emailHash) => {
-			await cols.users.updateOne(
-				{ _id: userId },
-				{
-					$set: {
-						googleSubHash,
-						emailEncrypted,
-						emailHash,
-						updatedAt: new Date()
+			try {
+				await cols.users.updateOne(
+					{ _id: userId, emailVerified: true },
+					{
+						$set: {
+							googleSubHash,
+							emailEncrypted,
+							emailHash,
+							updatedAt: new Date()
+						}
 					}
-				}
-			);
+				);
+			} catch (err: unknown) {
+				const dup = resolveDuplicateKeyField(err);
+				if (dup) throw new DuplicateKeyError(dup);
+				throw err;
+			}
 		},
 		createSession: async (session: SessionDoc) => {
 			await cols.sessions.insertOne(session);
@@ -33,6 +55,41 @@ export function createMongoUserRepository(cols: SideQuestCollections): UserRepos
 		},
 		deleteSessionsForUser: async (userId) => {
 			await cols.sessions.deleteMany({ userId });
+		}
+	};
+}
+
+export function createMongoRateLimitRepository(cols: SideQuestCollections): RateLimitRepository {
+	return {
+		consumeSlot: async ({ bucketKey, limit, windowMs, nowMs }) => {
+			const windowStartMs = Math.floor(nowMs / windowMs) * windowMs;
+			const windowKey = `${bucketKey}:${windowStartMs}`;
+			const expiresAt = new Date(windowStartMs + windowMs + 60_000);
+			const retryAfterSec = Math.max(1, Math.ceil((windowStartMs + windowMs - nowMs) / 1000));
+
+			for (let attempt = 0; attempt < 2; attempt += 1) {
+				try {
+					const doc = await cols.rateLimits.findOneAndUpdate(
+						{ _id: windowKey },
+						{
+							$inc: { count: 1 },
+							$setOnInsert: { windowStartMs, expiresAt }
+						},
+						{ upsert: true, returnDocument: 'after' }
+					);
+					const count = doc?.count ?? 1;
+					return {
+						allowed: count <= limit,
+						remaining: Math.max(0, limit - count),
+						retryAfterSec
+					};
+				} catch (err: unknown) {
+					if (attempt === 0 && isMongoDuplicateKeyError(err)) continue;
+					throw err;
+				}
+			}
+
+			return { allowed: false, remaining: 0, retryAfterSec };
 		}
 	};
 }

@@ -49,14 +49,14 @@ Side Quest currently ships **3 playable games** (`kerb-racing`, `ping-pong`, `ne
 
 ### Phase 10: Security, Auth Hardening & Distributed Anti-Cheat _(`P0` Security)_
 
-- [ ] **Task 10.1**: Fix Google OAuth unverified linking, async `scrypt`, OAuth `next` redirect & `E11000` handling (`P0-SEC-03`, `P1-SEC-01`, `P2-SEC-03`, `P2-DB-01`)
-- [ ] **Task 10.2**: Persist single-use `runToken` consumption in MongoDB (`run_tokens` TTL), bind `boardKey` & preserve tokens on OCC retry (`P0-SEC-01`, `P1-DB-04`)
-- [ ] **Task 10.3**: Tighten Kerb/Neon server score bounds, add deterministic competitive replay verification & aggregate cross-game medals (`P0-SEC-02`, `P1-DB-02`, `tasks/todo.md#L744`)
-- [ ] **Task 10.4**: Add idempotent `submissionId` score retries & Kerb client token/ghost generation guards (`audit`, `P1-DB-04`, `P2-SEC-01`)
-- [ ] **Task 10.5**: Implement distributed rate limiting & Turnstile/CAPTCHA hooks on auth, support & score routes (`P0-SEC-05`)
-- [ ] **Task 10.6**: Add strict CSP (`kit.csp`) & HTTP security headers in `hooks.server.ts` (`P1-SEC-02`)
-- [ ] **Task 10.7**: Strip `.env` errors from API/UI, cap score body (`8 KB`), validate `APP_ORIGIN` & revoke sessions on password change (`P2-SEC-02`, `P2-SEC-04`)
-- [ ] **Checkpoint 10**: `npm run verify`, full anti-cheat/OAuth/rate-limit/CSP unit & integration tests
+- [x] **Task 10.1**: Fix Google OAuth unverified linking, async `scrypt`, OAuth `next` redirect & `E11000` handling (`P0-SEC-03`, `P1-SEC-01`, `P2-SEC-03`, `P2-DB-01`)
+- [x] **Task 10.2**: Persist single-use `runToken` consumption in MongoDB (`run_tokens` TTL), bind `boardKey` & preserve tokens on OCC retry (`P0-SEC-01`, `P1-DB-04`)
+- [x] **Task 10.3**: Tighten Kerb/Neon server score bounds, add deterministic competitive replay verification & aggregate cross-game medals (`P0-SEC-02`, `P1-DB-02`, `tasks/todo.md#L744`)
+- [x] **Task 10.4**: Add idempotent `submissionId` score retries & Kerb client token/ghost generation guards (`audit`, `P1-DB-04`, `P2-SEC-01`)
+- [x] **Task 10.5**: Implement distributed rate limiting & Turnstile/CAPTCHA hooks on auth, support & score routes (`P0-SEC-05`)
+- [x] **Task 10.6**: Add strict CSP (`kit.csp`) & HTTP security headers in `hooks.server.ts` (`P1-SEC-02`)
+- [x] **Task 10.7**: Strip `.env` errors from API/UI, cap score body (`8 KB`), validate `APP_ORIGIN` & revoke sessions on password change (`P2-SEC-02`, `P2-SEC-04`)
+- [x] **Checkpoint 10**: `npm run verify`, full anti-cheat/OAuth/rate-limit/CSP unit & integration tests
 
 ### Phase 11: Legal, Privacy Compliance & Operations Readiness _(`P0` Legal + `P1` Ops)_
 

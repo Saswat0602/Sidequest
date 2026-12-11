@@ -1,15 +1,28 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
+import {
+	enforceRateLimit,
+	getHashedClientKey,
+	RATE_LIMIT_POLICIES
+} from '#lib/server/auth/rate-limit.js';
 import { parseAuthCredentials, readJsonRecord } from '#lib/server/auth/request-helpers.js';
 import { setSessionCookie } from '#lib/server/auth/session-cookie.js';
 import { getServerRepositories } from '#lib/server/db/container.js';
 import { loginLocalUser } from '#lib/server/services/auth-service.js';
 
-export const POST: RequestHandler = async ({ request, cookies, url }) => {
+export const POST: RequestHandler = async ({ request, cookies, url, getClientAddress }) => {
 	const repos = await getServerRepositories();
 	if (!repos) {
-		return json({ error: 'Database offline. Configure MONGODB_URI in .env.' }, { status: 503 });
+		return json({ error: 'Database offline.' }, { status: 503 });
 	}
+
+	const clientKey = getHashedClientKey(getClientAddress, repos.config.sessionSecret);
+	const limited = await enforceRateLimit({
+		rateLimiter: repos.rateLimits,
+		policy: RATE_LIMIT_POLICIES.authLogin,
+		subjectKey: clientKey
+	});
+	if (limited) return limited;
 
 	const creds = parseAuthCredentials(await readJsonRecord(request));
 	if (!creds) {

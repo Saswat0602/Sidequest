@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { readJsonRecord } from '#lib/server/auth/request-helpers.js';
+import { resolveTrustedAppOrigin } from '#lib/server/config/env.js';
 import { getServerRepositories } from '#lib/server/db/container.js';
 import { createSmtpMailer } from '#lib/server/email/mailer.js';
 import {
@@ -14,7 +15,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 	}
 	const repos = await getServerRepositories();
 	if (!repos) {
-		return json({ error: 'Database offline. Configure MONGODB_URI in .env.' }, { status: 503 });
+		return json({ error: 'Database service is temporarily unavailable.' }, { status: 503 });
 	}
 
 	const profile = await loadAccountProfile(repos.users, locals.user.id, repos.config);
@@ -30,7 +31,7 @@ export const PUT: RequestHandler = async ({ locals, request, url }) => {
 	}
 	const repos = await getServerRepositories();
 	if (!repos) {
-		return json({ error: 'Database offline. Configure MONGODB_URI in .env.' }, { status: 503 });
+		return json({ error: 'Database service is temporarily unavailable.' }, { status: 503 });
 	}
 
 	const body = await readJsonRecord(request);
@@ -45,7 +46,7 @@ export const PUT: RequestHandler = async ({ locals, request, url }) => {
 		mailer: createSmtpMailer(repos.config),
 		config: repos.config,
 		userId: locals.user.id,
-		origin: url.origin,
+		origin: resolveTrustedAppOrigin(repos.config, url.origin),
 		body
 	});
 	if (!result.ok) {

@@ -1,5 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
+import { enforceRateLimit, RATE_LIMIT_POLICIES } from '#lib/server/auth/rate-limit.js';
+import { MAX_SCORE_BODY_BYTES, readBoundedJsonBody } from '#lib/server/auth/request-helpers.js';
 import { getServerConfig } from '#lib/server/config/env.js';
 import { getServerRepositories } from '#lib/server/db/container.js';
 import { getGameServerPlugin } from '#lib/server/games/registry.js';
@@ -33,16 +35,21 @@ export const POST: RequestHandler = async ({ request, locals, params }) => {
 		return json({ error: 'Sign in to submit scores.' }, { status: 401 });
 	}
 
+	const limited = await enforceRateLimit({
+		rateLimiter: repos.rateLimits,
+		policy: RATE_LIMIT_POLICIES.gameScore,
+		subjectKey: locals.user.id
+	});
+	if (limited) return limited;
+
 	const expectedUserId = request.headers.get('X-Sidequest-Account');
 	if (expectedUserId !== null && expectedUserId !== locals.user.id) {
 		return json({ error: 'Sign in to the original account to sync this score.' }, { status: 403 });
 	}
 
-	let body: unknown;
-	try {
-		body = await request.json();
-	} catch {
-		return json({ error: 'Invalid JSON payload.' }, { status: 400 });
+	const bodyResult = await readBoundedJsonBody(request, MAX_SCORE_BODY_BYTES);
+	if (!bodyResult.ok) {
+		return json({ error: bodyResult.error }, { status: bodyResult.status });
 	}
 
 	const res = await submitUnifiedGameScore(
@@ -50,8 +57,12 @@ export const POST: RequestHandler = async ({ request, locals, params }) => {
 		repos.globalLeaderboard,
 		locals.user,
 		params.slug,
-		body,
-		{ secret: getServerConfig().sessionSecret, requireRunToken: true }
+		bodyResult.parsed,
+		{
+			secret: getServerConfig().sessionSecret,
+			requireRunToken: true,
+			runTokenRepo: repos.runTokens
+		}
 	);
 	if (!res.ok) {
 		return json({ error: res.error }, { status: res.status });

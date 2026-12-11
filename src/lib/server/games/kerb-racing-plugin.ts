@@ -1,31 +1,121 @@
 import { formatLapTime } from '#lib/games/kerb-racing/game/hud-state.svelte.js';
-import { getCarSpec, getLivery } from '#lib/games/kerb-racing/physics/catalog.js';
+import { getCarSpec, getLivery, type CarId } from '#lib/games/kerb-racing/physics/catalog.js';
+import { VEHICLE_CONSTANTS } from '#lib/games/kerb-racing/physics/constants.js';
 import {
 	higherMedal,
+	isTrackUnlocked,
 	mergeCareerData,
 	evaluateMedal,
 	summarizeCareerProgress
 } from '#lib/games/kerb-racing/progression/career.js';
 import { extractKerbMetrics, parseCareerSave } from '#lib/games/kerb-racing/progression/storage.js';
-import type { CareerSaveData, MedalTier } from '#lib/games/kerb-racing/progression/types.js';
+import type {
+	CareerSaveData,
+	MedalTier,
+	TrackRecord
+} from '#lib/games/kerb-racing/progression/types.js';
 import { getTrackById, TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 import { TrackSpatialIndex } from '#lib/games/kerb-racing/track/surface.js';
 import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
 import type { GameServerPlugin, ValidatedScoreInput } from '#lib/server/games/types.js';
 import type { GameScoreDoc } from '#lib/server/repositories/types.js';
 
-const MAX_PLAUSIBLE_SPEED_MPS = 84;
-const trackMinMsCache = new Map<string, number>();
+const AVERAGE_SPEED_FACTOR = 0.92;
+const trackLengthCache = new Map<string, number>();
 
-function getMinLapMs(trackId: string): number {
-	const cached = trackMinMsCache.get(trackId);
+function getTrackLengthMeters(trackId: string): number {
+	const cached = trackLengthCache.get(trackId);
 	if (cached !== undefined) return cached;
-	const track = getTrackById(trackId);
-	const minMs = Math.floor(
-		(new TrackSpatialIndex(track, 256).totalLength / MAX_PLAUSIBLE_SPEED_MPS) * 1000
-	);
-	trackMinMsCache.set(trackId, minMs);
-	return minMs;
+	const length = new TrackSpatialIndex(getTrackById(trackId), 256).totalLength;
+	trackLengthCache.set(trackId, length);
+	return length;
+}
+
+function getMinLapMs(trackId: string, carId: CarId = 'v10'): number {
+	const car = getCarSpec(carId);
+	const gearSpeeds = VEHICLE_CONSTANTS.gearTopSpeeds;
+	const topGearSpeed = gearSpeeds[gearSpeeds.length - 1] ?? 66;
+	const maxPlausibleAvgSpeed = topGearSpeed * car.topSpeedScale * AVERAGE_SPEED_FACTOR;
+	return Math.floor((getTrackLengthMeters(trackId) / maxPlausibleAvgSpeed) * 1000);
+}
+
+function deriveVerifiedRecords(
+	existing: CareerSaveData | null,
+	incoming: CareerSaveData,
+	scores: readonly GameScoreDoc[]
+): Record<string, TrackRecord> {
+	const records: Record<string, TrackRecord> = {};
+	for (const track of TRACK_CATALOG) {
+		const prev = existing?.records[track.id] ?? {
+			bestLapSeconds: null,
+			medal: 'none',
+			completedLaps: 0
+		};
+		let bestLapSeconds = prev.bestLapSeconds;
+		let medal: MedalTier = prev.medal;
+
+		for (const score of scores) {
+			if (score.meta.trackId !== track.id) continue;
+			const scoreCar = typeof score.meta.carId === 'string' ? (score.meta.carId as CarId) : 'v10';
+			if (score.value < getMinLapMs(track.id, scoreCar)) continue;
+			const sec = score.value / 1000;
+			bestLapSeconds = bestLapSeconds === null ? sec : Math.min(bestLapSeconds, sec);
+			medal = higherMedal(medal, evaluateMedal(sec, track.parTimes));
+			const pos = score.meta.playerPosition;
+			if (
+				score.meta.mode === 'race' &&
+				(score.meta.hasRaceWin === true || (typeof pos === 'number' && pos >= 1 && pos <= 3))
+			) {
+				medal = higherMedal(medal, 'bronze');
+			}
+		}
+
+		records[track.id] = {
+			bestLapSeconds,
+			medal,
+			completedLaps: prev.completedLaps
+		};
+	}
+
+	for (const track of TRACK_CATALOG) {
+		if (!isTrackUnlocked(track, TRACK_CATALOG, records)) continue;
+		const safeIncomingLaps = Math.min(
+			100_000,
+			Math.max(0, Math.floor(incoming.records[track.id]?.completedLaps ?? 0))
+		);
+		records[track.id] = {
+			...records[track.id],
+			completedLaps: Math.max(records[track.id].completedLaps, safeIncomingLaps)
+		};
+	}
+
+	return records;
+}
+
+function reconcileKerbState(
+	incomingRaw: Record<string, unknown>,
+	existingRaw: Record<string, unknown> | null,
+	scores: readonly GameScoreDoc[]
+): CareerSaveData {
+	const incoming = parseCareerSave(JSON.stringify(incomingRaw), TRACK_CATALOG);
+	const existing = existingRaw ? parseCareerSave(JSON.stringify(existingRaw), TRACK_CATALOG) : null;
+	const records = deriveVerifiedRecords(existing, incoming, scores);
+	const targetTrack = getTrackById(incoming.selectedTrackId);
+	const selectedTrackId = isTrackUnlocked(targetTrack, TRACK_CATALOG, records)
+		? targetTrack.id
+		: TRACK_CATALOG[0].id;
+
+	return {
+		version: 1,
+		selectedTrackId,
+		selectedCarId: incoming.selectedCarId,
+		selectedLiveryId: incoming.selectedLiveryId,
+		selectedHandling: incoming.selectedHandling,
+		atmosphere: incoming.atmosphere,
+		selectedMode: incoming.selectedMode,
+		muted: incoming.muted,
+		records
+	};
 }
 
 export function summarizeKerbCareerState(save: CareerSaveData): string {
@@ -55,6 +145,14 @@ export const kerbRacingServerPlugin: GameServerPlugin = {
 		};
 	},
 
+	reconcileState(incomingRaw, existingRaw, scores) {
+		const reconciled = reconcileKerbState(incomingRaw, existingRaw, scores);
+		return {
+			state: reconciled as unknown as Record<string, unknown>,
+			resumeSummary: summarizeKerbCareerState(reconciled)
+		};
+	},
+
 	extractMetrics(state: Record<string, unknown>) {
 		return extractKerbMetrics(parseCareerSave(JSON.stringify(state), TRACK_CATALOG), TRACK_CATALOG);
 	},
@@ -69,17 +167,18 @@ export const kerbRacingServerPlugin: GameServerPlugin = {
 		const track = getTrackById(rawTrackId);
 		if (track.id !== rawTrackId) return null;
 
-		const mode = meta.mode === 'time-trial' ? 'time-trial' : 'race';
+		if (meta.mode !== 'race' && meta.mode !== 'time-trial') return null;
+		const mode = meta.mode;
 		const expectedBoardKey = `${track.id}:${mode}`;
 		if (raw.boardKey !== expectedBoardKey) return null;
 
+		const car = getCarSpec(typeof meta.carId === 'string' ? meta.carId : 'gt3');
+		const livery = getLivery(typeof meta.liveryId === 'string' ? meta.liveryId : 'crimson');
 		const lapTimeMs = Math.round(raw.value);
-		if (lapTimeMs < getMinLapMs(track.id) || lapTimeMs > 600_000) {
+		if (lapTimeMs < getMinLapMs(track.id, car.id) || lapTimeMs > 600_000) {
 			return null;
 		}
 
-		const car = getCarSpec(typeof meta.carId === 'string' ? meta.carId : 'gt3');
-		const livery = getLivery(typeof meta.liveryId === 'string' ? meta.liveryId : 'crimson');
 		const lapSeconds = lapTimeMs / 1000;
 		const medal = evaluateMedal(lapSeconds, track.parTimes);
 		const playerPos =
@@ -87,7 +186,7 @@ export const kerbRacingServerPlugin: GameServerPlugin = {
 			typeof meta.playerPosition === 'number' &&
 			Number.isInteger(meta.playerPosition) &&
 			meta.playerPosition >= 1 &&
-			meta.playerPosition <= 8
+			meta.playerPosition <= track.gridSize
 				? meta.playerPosition
 				: 0;
 
@@ -115,7 +214,9 @@ export const kerbRacingServerPlugin: GameServerPlugin = {
 
 	getMinRunDurationMs(validated: ValidatedScoreInput): number {
 		const trackId = typeof validated.meta.trackId === 'string' ? validated.meta.trackId : '';
-		return trackId ? getMinLapMs(trackId) : 5_000;
+		const carId =
+			typeof validated.meta.carId === 'string' ? (validated.meta.carId as CarId) : 'v10';
+		return trackId ? getMinLapMs(trackId, carId) : 5_000;
 	},
 
 	mergeScoreMeta(best, submitted, previous) {

@@ -17,7 +17,8 @@ import {
 	confirmPasswordResetToken,
 	loginLocalUser,
 	registerLocalUser,
-	requestPasswordResetForIdentifier
+	requestPasswordResetForIdentifier,
+	resolveUserBySessionToken
 } from '#lib/server/services/auth-service.js';
 import {
 	loadAccountProfile,
@@ -297,6 +298,12 @@ describe('Account profile, email verification, password reset & support service'
 			newPassword: 'BetterPassword88!'
 		});
 		expect(okPwd.ok).toBe(true);
+		if (okPwd.ok) {
+			expect(await resolveUserBySessionToken(env.users, reg.sessionToken)).toBeNull();
+			expect((await resolveUserBySessionToken(env.users, okPwd.sessionToken))?.id).toBe(
+				reg.user.id
+			);
+		}
 
 		const parsedPrefs = parseAccountPreferences({ theme: 'night', bgmVolume: 0.4 });
 		expect(parsedPrefs.theme).toBe('night');

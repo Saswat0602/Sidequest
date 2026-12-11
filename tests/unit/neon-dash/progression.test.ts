@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { dashSaveDescriptor, dashScore } from '#lib/games/neon-dash/progression/save.js';
+import { clearInputs } from './clear-replays.js';
 import { neonDashPlugin } from '#lib/server/games/neon-dash-plugin.js';
 
 it('merges best completion independently and uses the latest preferences', () => {
@@ -39,4 +40,27 @@ it('validates stage scores and derives ranking fields on the server', () => {
 	expect(
 		neonDashPlugin.validateScore({ ...dashScore('neon-pulse', 95), boardKey: 'gravity-shift' })
 	).toBeNull();
+});
+
+it('verifies deterministic clear replays and enforces realistic physical stage durations', () => {
+	const pulseEvents = clearInputs[0].flatMap((tick) => [tick * 2 + 1, tick * 2]);
+	const shiftEvents = clearInputs[1].flatMap((tick) => [tick * 2 + 1, tick * 2]);
+
+	const pulseClear = dashScore('neon-pulse', 100, undefined, pulseEvents);
+	const shiftClear = dashScore('gravity-shift', 100, undefined, shiftEvents);
+
+	const pulseValidated = neonDashPlugin.validateScore(pulseClear);
+	const shiftValidated = neonDashPlugin.validateScore(shiftClear);
+	expect(pulseValidated).not.toBeNull();
+	expect(shiftValidated).not.toBeNull();
+	if (!pulseValidated || !shiftValidated) return;
+
+	expect(neonDashPlugin.verifyReplay?.(pulseClear, pulseValidated)).toBe(true);
+	expect(neonDashPlugin.verifyReplay?.(shiftClear, shiftValidated)).toBe(true);
+
+	expect(neonDashPlugin.getMinRunDurationMs?.(pulseValidated)).toBeGreaterThan(18_500);
+	expect(neonDashPlugin.getMinRunDurationMs?.(shiftValidated)).toBeGreaterThan(20_500);
+
+	expect(neonDashPlugin.validateScore(dashScore('neon-pulse', 100, undefined, [1, 0]))).toBeNull();
+	expect(neonDashPlugin.verifyReplay?.(dashScore('neon-pulse', 100), pulseValidated)).toBe(false);
 });

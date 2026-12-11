@@ -78,13 +78,19 @@ export function extractDashMetrics(
 	};
 }
 
-export function dashScore(stageId: StageId, value: number, runToken?: string): GameScoreSubmission {
+export function dashScore(
+	stageId: StageId,
+	value: number,
+	runToken?: string,
+	replay?: readonly number[]
+): GameScoreSubmission {
 	return {
 		boardKey: stageId,
 		direction: 'desc',
 		value,
 		formattedValue: `${value}%`,
 		...(runToken ? { runToken } : {}),
+		...(replay ? { replay: [...replay] } : {}),
 		meta: { stageId }
 	};
 }

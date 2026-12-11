@@ -8,8 +8,18 @@ import {
 	verifyPassword,
 	verifySignedCookieValue
 } from '#lib/server/auth/crypto.js';
+import {
+	MAX_SCORE_BODY_BYTES,
+	readBoundedJsonBody,
+	sanitizeRedirectPath
+} from '#lib/server/auth/request-helpers.js';
 import type { ServerAuthConfig } from '#lib/server/config/env.js';
-import type { SessionDoc, UserDoc, UserRepository } from '#lib/server/repositories/types.js';
+import {
+	DuplicateKeyError,
+	type SessionDoc,
+	type UserDoc,
+	type UserRepository
+} from '#lib/server/repositories/types.js';
 import {
 	authenticateGoogleProfile,
 	loginLocalUser,
@@ -66,12 +76,12 @@ const TEST_CONFIG: ServerAuthConfig = {
 };
 
 describe('Server crypto, auth, Google OAuth services', () => {
-	it('hashes passwords with salted scrypt and encrypts PII with AES-256-GCM', () => {
-		const h1 = hashPassword('CorrectHorse99!');
-		const h2 = hashPassword('CorrectHorse99!');
+	it('hashes passwords with salted async scrypt and encrypts PII with AES-256-GCM', async () => {
+		const h1 = await hashPassword('CorrectHorse99!');
+		const h2 = await hashPassword('CorrectHorse99!');
 		expect(h1).not.toBe(h2);
-		expect(verifyPassword('CorrectHorse99!', h1)).toBe(true);
-		expect(verifyPassword('WrongPassword!', h1)).toBe(false);
+		expect(await verifyPassword('CorrectHorse99!', h1)).toBe(true);
+		expect(await verifyPassword('WrongPassword!', h1)).toBe(false);
 
 		const cipher = encryptSensitiveText('driver@example.com', TEST_CONFIG.encryptionKey);
 		expect(cipher).not.toContain('driver@example.com');
@@ -124,5 +134,104 @@ describe('Server crypto, auth, Google OAuth services', () => {
 		if (!googleOk.ok) return;
 		expect(googleOk.user.authProvider).toBe('google');
 		expect(googleOk.user.hasEmail).toBe(true);
+	});
+
+	it('blocks Google OAuth auto-linking onto an unverified local account (pre-hijack guard)', async () => {
+		const users = createMemoryUsers();
+		const reg = await registerLocalUser(users, 'Victim_One', 'StrongPass123', {
+			emailInput: 'victim@example.com',
+			config: TEST_CONFIG
+		});
+		expect(reg.ok).toBe(true);
+		if (!reg.ok) return;
+		expect(reg.user.emailVerified).toBe(false);
+
+		const hijackAttempt = await authenticateGoogleProfile(
+			users,
+			{
+				sub: 'attacker-google-sub',
+				email: 'victim@example.com',
+				emailVerified: true,
+				name: 'Attacker'
+			},
+			TEST_CONFIG
+		);
+		expect(hijackAttempt).toMatchObject({ ok: false, status: 409 });
+
+		const victimRecord = await users.findById(reg.user.id);
+		expect(victimRecord?.googleSubHash).toBeNull();
+	});
+
+	it('maps concurrent E11000 registration collisions to 409 and retries Google handle collisions', async () => {
+		const baseRepo = createMemoryUsers();
+		let createCalls = 0;
+		const racingRepo: UserRepository = {
+			...baseRepo,
+			createUser: async (user) => {
+				createCalls += 1;
+				if (createCalls === 1) {
+					throw new DuplicateKeyError('handle');
+				}
+				return baseRepo.createUser(user);
+			}
+		};
+
+		const dupReg = await registerLocalUser(racingRepo, 'Race_Handle', 'StrongPass123');
+		expect(dupReg).toMatchObject({ ok: false, status: 409 });
+
+		createCalls = 0;
+		const oauthRetry = await authenticateGoogleProfile(
+			racingRepo,
+			{
+				sub: 'g-retry-sub',
+				email: 'retry@example.com',
+				emailVerified: true,
+				name: 'Retry Driver'
+			},
+			TEST_CONFIG
+		);
+		expect(oauthRetry.ok).toBe(true);
+		expect(createCalls).toBe(2);
+	});
+
+	it('sanitizes OAuth next redirects against backslash, protocol-relative, and control characters', () => {
+		expect(sanitizeRedirectPath('/games/kerb-racing?mode=tt')).toBe('/games/kerb-racing?mode=tt');
+		expect(sanitizeRedirectPath('/\\evil.com')).toBe('/');
+		expect(sanitizeRedirectPath('//evil.com')).toBe('/');
+		expect(sanitizeRedirectPath('https://evil.com')).toBe('/');
+		expect(sanitizeRedirectPath('/profile\r\nLocation: https://evil.com')).toBe('/');
+		expect(sanitizeRedirectPath(null)).toBe('/');
+	});
+
+	it('enforces application/json Content-Type (415) and 8 KB body limit (413) on score submissions', async () => {
+		const nonJson = new Request('https://sidequest.example/api/games/kerb-racing/scores', {
+			method: 'POST',
+			headers: { 'Content-Type': 'text/plain' },
+			body: '{"value":100}'
+		});
+		expect(await readBoundedJsonBody(nonJson, MAX_SCORE_BODY_BYTES)).toMatchObject({
+			ok: false,
+			status: 415
+		});
+
+		const huge = new Request('https://sidequest.example/api/games/kerb-racing/scores', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ pad: 'a'.repeat(MAX_SCORE_BODY_BYTES + 200) })
+		});
+		expect(await readBoundedJsonBody(huge, MAX_SCORE_BODY_BYTES)).toMatchObject({
+			ok: false,
+			status: 413
+		});
+
+		const valid = new Request('https://sidequest.example/api/games/kerb-racing/scores', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json; charset=utf-8' },
+			body: JSON.stringify({ boardKey: 'club-circuit:race', value: 25000 })
+		});
+		expect(await readBoundedJsonBody(valid, MAX_SCORE_BODY_BYTES)).toMatchObject({
+			ok: true,
+			parsed: { boardKey: 'club-circuit:race', value: 25000 }
+		});
 	});
 });

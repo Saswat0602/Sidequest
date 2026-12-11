@@ -1,5 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
+import { MAX_STATE_BODY_BYTES, readBoundedJsonBody } from '#lib/server/auth/request-helpers.js';
 import { getServerRepositories } from '#lib/server/db/container.js';
 import {
 	loadUnifiedGameState,
@@ -48,14 +49,12 @@ export const PUT: RequestHandler = async ({ request, locals, params }) => {
 		return json({ error: 'Sign in to the original account to sync progress.' }, { status: 403 });
 	}
 
-	let rawJson: string;
-	try {
-		rawJson = await request.text();
-	} catch {
-		return json({ error: 'Invalid request body.' }, { status: 400 });
+	const bodyResult = await readBoundedJsonBody(request, MAX_STATE_BODY_BYTES);
+	if (!bodyResult.ok) {
+		return json({ error: bodyResult.error }, { status: bodyResult.status });
 	}
 
-	const res = await syncUnifiedGameState(repos.games, locals.user, params.slug, rawJson);
+	const res = await syncUnifiedGameState(repos.games, locals.user, params.slug, bodyResult.text);
 	if (!res.ok) {
 		return json({ error: res.error }, { status: res.status });
 	}

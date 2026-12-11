@@ -1,15 +1,22 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
+	import { onMount } from 'svelte';
 	import PortalHeader from '#lib/platform/ui/PortalHeader.svelte';
 
+	let token = $state('');
 	let newPassword = $state('');
 	let confirmPassword = $state('');
 	let submitting = $state(false);
 	let errorText = $state<string | null>(null);
 	let completed = $state(false);
 
-	const token = $derived(page.url.searchParams.get('token') ?? '');
+	onMount(() => {
+		token = page.url.searchParams.get('token') ?? '';
+		if (token && typeof window !== 'undefined') {
+			window.history.replaceState(window.history.state, '', '/reset-password');
+		}
+	});
 
 	async function handleReset(event: SubmitEvent): Promise<void> {
 		event.preventDefault();

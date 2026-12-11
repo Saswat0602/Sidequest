@@ -8,12 +8,14 @@ interface MockEnvValues {
 	VERCEL: string;
 	VERCEL_ENV: string;
 	ENABLE_RUNTIME_INDEX_SYNC: string;
+	APP_ORIGIN: string;
 	MONGODB_URI: string;
 	MONGODB_DB_NAME: string;
 	AUTH_SESSION_SECRET: string;
 	AUTH_ENCRYPTION_KEY: string;
 	GOOGLE_CLIENT_ID: string;
 	GOOGLE_CLIENT_SECRET: string;
+	TURNSTILE_SECRET_KEY: string;
 	SMTP_HOST: string;
 	SMTP_PORT: string;
 	SMTP_USER: string;
@@ -26,12 +28,14 @@ const mockEnv: MockEnvValues = {
 	VERCEL: '',
 	VERCEL_ENV: '',
 	ENABLE_RUNTIME_INDEX_SYNC: '',
+	APP_ORIGIN: '',
 	MONGODB_URI: '',
 	MONGODB_DB_NAME: 'side_quest',
 	AUTH_SESSION_SECRET: '',
 	AUTH_ENCRYPTION_KEY: '',
 	GOOGLE_CLIENT_ID: '',
 	GOOGLE_CLIENT_SECRET: '',
+	TURNSTILE_SECRET_KEY: '',
 	SMTP_HOST: '',
 	SMTP_PORT: '587',
 	SMTP_USER: '',
@@ -128,5 +132,22 @@ describe('server config fail-closed secret validation', () => {
 		expect(config.sessionSecret).toBe(VALID_SESSION_SECRET);
 		expect(config.encryptionKey).toBe(VALID_ENCRYPTION_KEY);
 		expect(mod.isRuntimeIndexSyncEnabled()).toBe(false);
+	});
+
+	it('resolves outbound email origin against configured APP_ORIGIN allowlist', async () => {
+		const mod = await loadEnvModule();
+		const config = mod.resolveServerConfig({
+			nodeEnv: 'production',
+			authSessionSecret: VALID_SESSION_SECRET,
+			authEncryptionKey: VALID_ENCRYPTION_KEY,
+			appOrigin: 'https://sidequest.example, https://preview.sidequest.example'
+		});
+
+		expect(mod.resolveTrustedAppOrigin(config, 'https://preview.sidequest.example/reset')).toBe(
+			'https://preview.sidequest.example'
+		);
+		expect(mod.resolveTrustedAppOrigin(config, 'https://evil-host.example')).toBe(
+			'https://sidequest.example'
+		);
 	});
 });

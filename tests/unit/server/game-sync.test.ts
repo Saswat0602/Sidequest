@@ -13,6 +13,7 @@ import type {
 	GameStateDoc,
 	GlobalLeaderboardRepository,
 	GlobalRankingDoc,
+	RunTokenRepository,
 	UnifiedGameRepository
 } from '#lib/server/repositories/types.js';
 import {
@@ -138,62 +139,72 @@ describe('Unified 20+ Game Server Registry & Sync Service', () => {
 		}
 	});
 
-	it('merges incoming state with cloud state, computes resumeSummary without awarding public points for imported progress', async () => {
+	it('syncs preferences via PUT /state without allowing unverified medal or track unlock elevation', async () => {
 		const { gamesRepo, globalRepo } = createInMemoryUnifiedRepos();
 
 		const base = createDefaultCareerSave(TRACK_CATALOG);
-		const initial = {
+		const forgedUpload = {
 			...base,
+			selectedTrackId: 'kerbstone-gp',
+			selectedCarId: 'v10' as const,
 			records: {
 				...base.records,
 				'club-circuit': {
-					bestLapSeconds: 42.5,
-					medal: 'silver' as const,
+					bestLapSeconds: 18.0,
+					medal: 'gold' as const,
 					completedLaps: 2
+				},
+				'kerbstone-gp': {
+					bestLapSeconds: 20.0,
+					medal: 'gold' as const,
+					completedLaps: 9
 				}
 			}
 		};
-		const firstSync = await syncUnifiedGameState(
+		const forgedSync = await syncUnifiedGameState(
 			gamesRepo,
 			demoUser,
 			'kerb-racing',
-			JSON.stringify(initial)
+			JSON.stringify(forgedUpload)
 		);
-		expect(firstSync.ok).toBe(true);
+		expect(forgedSync.ok).toBe(true);
+		if (forgedSync.ok) {
+			expect(forgedSync.doc.resumeSummary).toBe('0/4 Medals · 2 Laps');
+			expect(forgedSync.doc.state.selectedTrackId).toBe('club-circuit');
+			expect(forgedSync.doc.state.selectedCarId).toBe('v10');
+		}
 
-		const slowerLocal = {
-			...base,
-			records: {
-				...base.records,
-				'club-circuit': {
-					bestLapSeconds: 49.0,
-					medal: 'bronze' as const,
-					completedLaps: 5
-				}
-			}
-		};
-		const mergedSync = await syncUnifiedGameState(
+		// Verified leaderboard score unlocks medal & summary authoritatively.
+		const verifiedRun = await submitUnifiedGameScore(
 			gamesRepo,
+			globalRepo,
 			demoUser,
 			'kerb-racing',
-			JSON.stringify(slowerLocal)
+			{
+				boardKey: 'club-circuit:race',
+				direction: 'asc',
+				value: 23000,
+				formattedValue: '0:23.000',
+				meta: { trackId: 'club-circuit', mode: 'race', carId: 'v10', playerPosition: 2 }
+			}
 		);
-		expect(mergedSync.ok).toBe(true);
-		if (mergedSync.ok) {
-			expect(mergedSync.doc.resumeSummary).toBe('1/4 Medals · 5 Laps');
+		expect(verifiedRun.ok).toBe(true);
+
+		const loadedAfterScore = await loadUnifiedGameState(gamesRepo, demoUser, 'kerb-racing');
+		expect(loadedAfterScore.ok).toBe(true);
+		if (loadedAfterScore.ok) {
+			expect(loadedAfterScore.doc.resumeSummary).toBe('1/4 Medals · 2 Laps');
 		}
 
 		const overview = await fetchAccountOverview(gamesRepo, globalRepo, demoUser);
 		expect(overview.online).toBe(true);
-		expect(overview.globalPoints).toBe(0);
-		expect(overview.summaries['kerb-racing']?.resumeSummary).toBe('1/4 Medals · 5 Laps');
+		expect(overview.summaries['kerb-racing']?.resumeSummary).toBe('1/4 Medals · 2 Laps');
 	});
 
-	it('preserves progress from concurrent saves on different tracks', async () => {
+	it('preserves unlocked lap counters cleanly across concurrent /state saves without forgiving unlocks', async () => {
 		const { gamesRepo } = createInMemoryUnifiedRepos();
 		const base = createDefaultCareerSave(TRACK_CATALOG);
-		const [first, second] = TRACK_CATALOG;
-		const saveTrack = (trackId: string) =>
+		const saveUnlocked = (laps: number) =>
 			syncUnifiedGameState(
 				gamesRepo,
 				demoUser,
@@ -201,13 +212,14 @@ describe('Unified 20+ Game Server Registry & Sync Service', () => {
 				JSON.stringify({
 					...base,
 					records: {
-						[trackId]: { bestLapSeconds: 40, medal: 'bronze', completedLaps: 1 }
+						'club-circuit': { bestLapSeconds: null, medal: 'none', completedLaps: laps },
+						'azure-bay': { bestLapSeconds: 20, medal: 'gold', completedLaps: 5 }
 					}
 				})
 			);
-		await Promise.all([saveTrack(first.id), saveTrack(second.id)]);
+		await Promise.all([saveUnlocked(2), saveUnlocked(4)]);
 		const latest = await loadUnifiedGameState(gamesRepo, demoUser, 'kerb-racing');
-		expect(latest.ok && latest.doc.resumeSummary).toBe('2/4 Medals · 2 Laps');
+		expect(latest.ok && latest.doc.resumeSummary).toBe('0/4 Medals · 4 Laps');
 	});
 
 	it('keeps the fastest lap when two personal bests are submitted concurrently', async () => {
@@ -338,5 +350,251 @@ describe('Unified 20+ Game Server Registry & Sync Service', () => {
 		);
 		expect(validWithToken.ok).toBe(true);
 		clearConsumedRunsForTest();
+	});
+
+	it('persists consumed runTokens in RunTokenRepository across cache clears and preserves unused tokens on pre-commit OCC 409', async () => {
+		const { gamesRepo, globalRepo } = createInMemoryUnifiedRepos();
+		const secret = 'test-run-secret-32-chars-minimum!';
+		const startedAt = 1_700_000_000_000;
+		const seenRunIds = new Set<string>();
+		const runTokenRepo: RunTokenRepository = {
+			consumeRunIdOnce: ({ runId }) => {
+				if (seenRunIds.has(runId)) return Promise.resolve(false);
+				seenRunIds.add(runId);
+				return Promise.resolve(true);
+			},
+			releaseRunId: (runId) => {
+				seenRunIds.delete(runId);
+				return Promise.resolve();
+			}
+		};
+
+		const boundToken = issueRunToken(
+			demoUser.id,
+			'kerb-racing',
+			secret,
+			startedAt,
+			undefined,
+			'club-circuit:time-trial'
+		);
+
+		const wrongBoard = await submitUnifiedGameScore(
+			gamesRepo,
+			globalRepo,
+			demoUser,
+			'kerb-racing',
+			{
+				boardKey: 'kerbstone-gp:time-trial',
+				direction: 'asc',
+				value: 39000,
+				formattedValue: '00:39.000',
+				runToken: boundToken,
+				meta: { trackId: 'kerbstone-gp', mode: 'time-trial' }
+			},
+			{ secret, requireRunToken: true, runTokenRepo, nowMs: startedAt + 40_000 }
+		);
+		expect(wrongBoard).toMatchObject({ ok: false, status: 400 });
+
+		let failScoreWrites = true;
+		const flakyGamesRepo: UnifiedGameRepository = {
+			...gamesRepo,
+			upsertGameScore: (doc, prevRev) =>
+				failScoreWrites ? Promise.resolve(false) : gamesRepo.upsertGameScore(doc, prevRev)
+		};
+
+		const occConflict = await submitUnifiedGameScore(
+			flakyGamesRepo,
+			globalRepo,
+			demoUser,
+			'kerb-racing',
+			{
+				boardKey: 'club-circuit:time-trial',
+				direction: 'asc',
+				value: 39000,
+				formattedValue: '00:39.000',
+				runToken: boundToken,
+				meta: { trackId: 'club-circuit', mode: 'time-trial' }
+			},
+			{ secret, requireRunToken: true, runTokenRepo, nowMs: startedAt + 40_000 }
+		);
+		expect(occConflict).toMatchObject({ ok: false, status: 409 });
+
+		failScoreWrites = false;
+		const retrySuccess = await submitUnifiedGameScore(
+			flakyGamesRepo,
+			globalRepo,
+			demoUser,
+			'kerb-racing',
+			{
+				boardKey: 'club-circuit:time-trial',
+				direction: 'asc',
+				value: 39000,
+				formattedValue: '00:39.000',
+				runToken: boundToken,
+				meta: { trackId: 'club-circuit', mode: 'time-trial' }
+			},
+			{ secret, requireRunToken: true, runTokenRepo, nowMs: startedAt + 42_000 }
+		);
+		expect(retrySuccess.ok).toBe(true);
+
+		clearConsumedRunsForTest();
+		const replayRejected = await submitUnifiedGameScore(
+			flakyGamesRepo,
+			globalRepo,
+			demoUser,
+			'kerb-racing',
+			{
+				boardKey: 'club-circuit:time-trial',
+				direction: 'asc',
+				value: 38500,
+				formattedValue: '00:38.500',
+				runToken: boundToken,
+				meta: { trackId: 'club-circuit', mode: 'time-trial' }
+			},
+			{ secret, requireRunToken: true, runTokenRepo, nowMs: startedAt + 45_000 }
+		);
+		expect(replayRejected).toMatchObject({ ok: false, status: 409 });
+	});
+
+	it('sums gold/silver/bronze medals and wins across games in global rankings and rejects invalid Kerb bounds', () => {
+		const badPos = getGameServerPlugin('kerb-racing')?.validateScore({
+			boardKey: 'club-circuit:race',
+			value: 35000,
+			meta: { trackId: 'club-circuit', mode: 'race', carId: 'gt3', playerPosition: 7 }
+		});
+		expect(badPos?.meta.playerPosition).toBe(0);
+
+		const impossibleGt3 = getGameServerPlugin('kerb-racing')?.validateScore({
+			boardKey: 'club-circuit:time-trial',
+			value: 11_000,
+			meta: { trackId: 'club-circuit', mode: 'time-trial', carId: 'gt3' }
+		});
+		expect(impossibleGt3).toBeNull();
+	});
+
+	it('aggregates cross-game medals via perGameBreakdown without overwriting previous games', async () => {
+		const { gamesRepo, globalRepo } = createInMemoryUnifiedRepos();
+		await globalRepo.upsertRanking(
+			{
+				userId: demoUser.id,
+				handle: demoUser.handle,
+				arcadePoints: 200,
+				goldMedals: 2,
+				silverMedals: 1,
+				bronzeMedals: 0,
+				raceWins: 1,
+				perGamePoints: { 'cyber-circuit': 200 },
+				perGameBreakdown: {
+					'cyber-circuit': {
+						arcadePoints: 200,
+						goldMedals: 2,
+						silverMedals: 1,
+						bronzeMedals: 0,
+						raceWins: 1
+					}
+				},
+				gamesPlayed: 1,
+				updatedAt: new Date()
+			},
+			null
+		);
+
+		const kerbWin = await submitUnifiedGameScore(gamesRepo, globalRepo, demoUser, 'kerb-racing', {
+			boardKey: 'club-circuit:race',
+			direction: 'asc',
+			value: 20500,
+			formattedValue: '0:20.500',
+			meta: { trackId: 'club-circuit', mode: 'race', carId: 'gt3', playerPosition: 1 }
+		});
+		expect(kerbWin.ok).toBe(true);
+
+		const ranking = await globalRepo.getUserRanking(demoUser.id);
+		expect(ranking?.goldMedals).toBe(3);
+		expect(ranking?.silverMedals).toBe(1);
+		expect(ranking?.raceWins).toBe(2);
+		expect(ranking?.arcadePoints).toBe(350);
+	});
+
+	it('retries score submissions idempotently by submissionId after lost acknowledgements or ranking 409', async () => {
+		const { gamesRepo, globalRepo } = createInMemoryUnifiedRepos();
+		const secret = 'idempotent-submission-secret-32chars!';
+		const startedAt = 1_700_000_000_000;
+		const seenRuns = new Set<string>();
+		const runTokenRepo: RunTokenRepository = {
+			consumeRunIdOnce: ({ runId }) => {
+				if (seenRuns.has(runId)) return Promise.resolve(false);
+				seenRuns.add(runId);
+				return Promise.resolve(true);
+			}
+		};
+		let failRanking = true;
+		const flakyGlobalRepo: GlobalLeaderboardRepository = {
+			...globalRepo,
+			upsertRanking: (doc, prevRev) =>
+				failRanking ? Promise.resolve(false) : globalRepo.upsertRanking(doc, prevRev)
+		};
+
+		const runToken = issueRunToken(
+			demoUser.id,
+			'kerb-racing',
+			secret,
+			startedAt,
+			undefined,
+			'club-circuit:race'
+		);
+		const payload = {
+			submissionId: 'sub-attempt-12345',
+			boardKey: 'club-circuit:race',
+			direction: 'asc',
+			value: 20500,
+			formattedValue: '0:20.500',
+			runToken,
+			meta: { trackId: 'club-circuit', mode: 'race', carId: 'gt3', playerPosition: 1 }
+		};
+
+		const firstPartial = await submitUnifiedGameScore(
+			gamesRepo,
+			flakyGlobalRepo,
+			demoUser,
+			'kerb-racing',
+			payload,
+			{ secret, requireRunToken: true, runTokenRepo, nowMs: startedAt + 25_000 }
+		);
+		expect(firstPartial).toMatchObject({ ok: false, status: 409 });
+
+		// Retry after transient ranking conflict recovers cleanly with the SAME submissionId & runToken
+		failRanking = false;
+		const recovered = await submitUnifiedGameScore(
+			gamesRepo,
+			flakyGlobalRepo,
+			demoUser,
+			'kerb-racing',
+			payload,
+			{ secret, requireRunToken: true, runTokenRepo, nowMs: startedAt + 26_000 }
+		);
+		expect(recovered.ok).toBe(true);
+
+		// Lost HTTP ACK retry also returns idempotently without double-counting raceWins
+		const lostAckRetry = await submitUnifiedGameScore(
+			gamesRepo,
+			flakyGlobalRepo,
+			demoUser,
+			'kerb-racing',
+			payload,
+			{ secret, requireRunToken: true, runTokenRepo, nowMs: startedAt + 27_000 }
+		);
+		expect(lostAckRetry.ok).toBe(true);
+		expect((await globalRepo.getUserRanking(demoUser.id))?.raceWins).toBe(1);
+
+		// Reusing the same runToken with a DIFFERENT submissionId must still be rejected as replay
+		const tamperedReplay = await submitUnifiedGameScore(
+			gamesRepo,
+			flakyGlobalRepo,
+			demoUser,
+			'kerb-racing',
+			{ ...payload, submissionId: 'sub-attempt-99999' },
+			{ secret, requireRunToken: true, runTokenRepo, nowMs: startedAt + 28_000 }
+		);
+		expect(tamperedReplay).toMatchObject({ ok: false, status: 409 });
 	});
 });

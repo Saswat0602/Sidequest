@@ -7,12 +7,14 @@ const mockEnv = {
 	VERCEL: '',
 	VERCEL_ENV: '',
 	ENABLE_RUNTIME_INDEX_SYNC: '',
+	APP_ORIGIN: '',
 	MONGODB_URI: 'mongodb://127.0.0.1:27017/side_quest_test',
 	MONGODB_DB_NAME: 'side_quest_test',
 	AUTH_SESSION_SECRET: 's'.repeat(32),
 	AUTH_ENCRYPTION_KEY: 'e'.repeat(32),
 	GOOGLE_CLIENT_ID: '',
 	GOOGLE_CLIENT_SECRET: '',
+	TURNSTILE_SECRET_KEY: '',
 	SMTP_HOST: '',
 	SMTP_PORT: '587',
 	SMTP_USER: '',
@@ -127,8 +129,13 @@ describe('serverless MongoDB pooling, cache eviction, and out-of-band index sync
 		const summary = await ensureSideQuestIndexes(fakeDb);
 
 		expect(summary.indexCount).toBe(SIDEQUEST_INDEX_SPECS.length);
-		expect(summary.collectionCount).toBe(7);
+		expect(summary.collectionCount).toBe(9);
 		expect(recordedIndexCalls).toHaveLength(SIDEQUEST_INDEX_SPECS.length);
+
+		const runTokenCalls = recordedIndexCalls.filter((c) => c.collection === 'run_tokens');
+		expect(runTokenCalls).toHaveLength(3);
+		expect(runTokenCalls.some((c) => c.options?.unique === true)).toBe(true);
+		expect(runTokenCalls.some((c) => c.options?.expireAfterSeconds === 0)).toBe(true);
 
 		const supportCalls = recordedIndexCalls.filter((c) => c.collection === 'support_tickets');
 		expect(supportCalls).toHaveLength(4);

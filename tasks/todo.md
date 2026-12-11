@@ -308,15 +308,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Google OAuth never attaches `googleSubHash` to an unverified local account (`emailVerified === false`).
-- [ ] Password hashing/verification runs asynchronously without blocking the Node event loop.
-- [ ] Concurrent duplicate register/OAuth tests return `409` / clean retry instead of `500`, and `/\evil.com` redirects normalize to `'/'`.
+- [x] Google OAuth never attaches `googleSubHash` to an unverified local account (`emailVerified === false`).
+- [x] Password hashing/verification runs asynchronously without blocking the Node event loop.
+- [x] Concurrent duplicate register/OAuth tests return `409` / clean retry instead of `500`, and `/\evil.com` redirects normalize to `'/'`.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/server/auth-and-sync.test.ts`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Inspect `google.ts` / `auth-service.ts` edge cases.
+- [x] Tests pass: `npm run test:unit -- tests/unit/server/auth-and-sync.test.ts`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Inspect `google.ts` / `auth-service.ts` edge cases.
 
 **Dependencies:** Task 9.3
 
@@ -338,14 +338,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Replaying a `runToken` across separate instances/restarts or across mismatched `boardKey`s fails with `400`/`409`.
-- [ ] Transient OCC `409` write retries do not burn an unused `runToken`.
+- [x] Replaying a `runToken` across separate instances/restarts or across mismatched `boardKey`s fails with `400`/`409`.
+- [x] Transient OCC `409` write retries do not burn an unused `runToken`.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/server/anti-cheat.test.ts tests/unit/server/game-sync.test.ts`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Clear module caches in test and verify Mongo `run_tokens` still rejects replay.
+- [x] Tests pass: `npm run test:unit -- tests/unit/server/anti-cheat.test.ts tests/unit/server/game-sync.test.ts`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Clear module caches in test and verify Mongo `run_tokens` still rejects replay.
 
 **Dependencies:** Task 9.3
 
@@ -367,15 +367,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Impossible Kerb/Neon times and spoofed `playerPosition` / replay-mismatched payloads are rejected server-side.
-- [ ] Submitting scores across 2 medal-awarding games sums `goldMedals`/`silverMedals`/`bronzeMedals`/`raceWins` cleanly.
-- [ ] `PUT /state` cannot elevate server-authoritative medals or ranked unlocks.
+- [x] Impossible Kerb/Neon times and spoofed `playerPosition` / replay-mismatched payloads are rejected server-side.
+- [x] Submitting scores across 2 medal-awarding games sums `goldMedals`/`silverMedals`/`bronzeMedals`/`raceWins` cleanly.
+- [x] `PUT /state` cannot elevate server-authoritative medals or ranked unlocks.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/server/game-sync.test.ts tests/unit/neon-dash/progression.test.ts`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Verify deterministic Neon Dash clear replay runs cleanly in Node plugin.
+- [x] Tests pass: `npm run test:unit -- tests/unit/server/game-sync.test.ts tests/unit/neon-dash/progression.test.ts`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Verify deterministic Neon Dash clear replay runs cleanly in Node plugin.
 
 **Dependencies:** Task 10.2
 
@@ -397,14 +397,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Score retry after lost response or ranking conflict leaves one credited result, consistent global ranking, and an empty outbox.
-- [ ] Resolving an older Kerb token or ghost fetch out of order never overwrites a newer run or switched track.
+- [x] Score retry after lost response or ranking conflict leaves one credited result, consistent global ranking, and an empty outbox.
+- [x] Resolving an older Kerb token or ghost fetch out of order never overwrites a newer run or switched track.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/platform/score-outbox.test.ts tests/unit/server/game-sync.test.ts`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Simulate out-of-order token & ghost promises in unit/component check.
+- [x] Tests pass: `npm run test:unit -- tests/unit/platform/score-outbox.test.ts tests/unit/server/game-sync.test.ts`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Simulate out-of-order token & ghost promises in unit/component check.
 
 **Dependencies:** Task 10.2, Task 10.3
 
@@ -425,14 +425,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Burst traffic exceeding threshold returns HTTP `429` with `Retry-After` header across serverless invocations.
-- [ ] Unauthenticated spam on `/api/support` and `/api/auth/register` / `forgot-password` is throttled and Turnstile-validated when configured.
+- [x] Burst traffic exceeding threshold returns HTTP `429` with `Retry-After` header across serverless invocations.
+- [x] Unauthenticated spam on `/api/support` and `/api/auth/register` / `forgot-password` is throttled and Turnstile-validated when configured.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/server/rate-limit.test.ts`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Verify `429` response and `Retry-After` headers.
+- [x] Tests pass: `npm run test:unit -- tests/unit/server/rate-limit.test.ts`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Verify `429` response and `Retry-After` headers.
 
 **Dependencies:** Task 9.3 + User Rate-Limit Store Decision
 
@@ -454,13 +454,13 @@
 
 **Acceptance criteria:**
 
-- [ ] All HTML/API responses include defensive security headers and strict CSP without blocking Three.js, WebGL, Web Audio, or Google OAuth.
+- [x] All HTML/API responses include defensive security headers and strict CSP without blocking Three.js, WebGL, Web Audio, or Google OAuth.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Inspect response headers on `/`, `/games/kerb-racing`, and `/reset-password` in `vite preview` + Playwright console check.
+- [x] Tests pass: `npm run test:unit`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Inspect response headers on `/`, `/games/kerb-racing`, and `/reset-password` in `vite preview` + Playwright console check.
 
 **Dependencies:** Task 9.4
 
@@ -480,14 +480,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Zero `.env` or `MONGODB_URI` strings appear in API JSON errors or `AuthModal`/`profile` UI.
-- [ ] Score payloads `> 8 KB` or non-JSON `state` bodies return `413`/`415`; password updates revoke sibling sessions.
+- [x] Zero `.env` or `MONGODB_URI` strings appear in API JSON errors or `AuthModal`/`profile` UI.
+- [x] Score payloads `> 8 KB` or non-JSON `state` bodies return `413`/`415`; password updates revoke sibling sessions.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/server/`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Grep `src/` for `MONGODB_URI in .env` returning 0 user-facing occurrences.
+- [x] Tests pass: `npm run test:unit -- tests/unit/server/`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Grep `src/` for `MONGODB_URI in .env` returning 0 user-facing occurrences.
 
 **Dependencies:** Task 10.1
 
@@ -505,8 +505,8 @@
 
 ### Checkpoint 10: Security, Auth & Anti-Cheat Hardened
 
-- [ ] `npm run verify` passes
-- [ ] OAuth pre-hijack, persistent `runToken`, score bounds, `submissionId` idempotency, rate limit `429`, and CSP tests pass
+- [x] `npm run verify` passes
+- [x] OAuth pre-hijack, persistent `runToken`, score bounds, `submissionId` idempotency, rate limit `429`, and CSP tests pass
 
 ---
 

@@ -74,11 +74,12 @@
 
 	function handleGoogleClick(): void {
 		if (!authState.online) {
-			googleHint = 'Connect MONGODB_URI in .env to enable cloud sign-in.';
+			googleHint = 'Cloud sign-in is temporarily unavailable. Continue as Guest for this session.';
 			return;
 		}
 		if (!authState.googleEnabled) {
-			googleHint = 'Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env to enable Google login.';
+			googleHint =
+				'Google sign-in is currently unavailable. Sign in with an Arcade Handle or continue as Guest.';
 			return;
 		}
 		window.location.href = `/api/auth/google?next=${encodeURIComponent(nextRoute)}`;

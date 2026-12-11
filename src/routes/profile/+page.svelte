@@ -135,7 +135,7 @@
 			}
 			profileNotice = data.sent
 				? 'Verification email sent. Check your inbox.'
-				: 'Verification link created (configure SMTP in .env for email delivery).';
+				: 'Verification email delivery is temporarily unavailable. Please try again later.';
 		} catch {
 			profileError = 'Network error while requesting verification.';
 		} finally {

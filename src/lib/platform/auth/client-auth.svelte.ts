@@ -281,11 +281,17 @@ class ClientAuthStore {
 		if (synced && this.user?.id === userId) await this.refreshAccountOverview();
 	}
 
-	async requestRunToken(slug: string): Promise<string | null> {
+	async requestRunToken(slug: string, boardKey?: string): Promise<string | null> {
 		if (!this.user || !this.online || typeof fetch === 'undefined') return null;
 		try {
 			const res = await fetch(`/api/games/${encodeURIComponent(slug)}/session`, {
-				method: 'POST'
+				method: 'POST',
+				...(boardKey
+					? {
+							headers: { 'Content-Type': 'application/json' },
+							body: JSON.stringify({ boardKey })
+						}
+					: {})
 			});
 			if (!res.ok) return null;
 			const data: unknown = await res.json();

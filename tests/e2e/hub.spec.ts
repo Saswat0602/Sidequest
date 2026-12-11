@@ -16,7 +16,15 @@ test.describe('Multi-game Hub launcher', () => {
 			pageErrors.push(error.message);
 		});
 
-		await page.goto('/');
+		const homeResponse = await page.goto('/');
+		const headers = homeResponse?.headers() ?? {};
+		expect(headers['x-frame-options']).toBe('DENY');
+		expect(headers['x-content-type-options']).toBe('nosniff');
+		expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
+		expect(headers['content-security-policy']).toContain("default-src 'self'");
+		expect(headers['content-security-policy']).toContain("object-src 'none'");
+		const resetResponse = await page.request.get('/reset-password');
+		expect(resetResponse.headers()['referrer-policy']).toBe('no-referrer');
 		await expect(page).toHaveTitle(/Side Quest/);
 		await expect(page.getByTestId('game-hub')).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'Games' })).toBeVisible();

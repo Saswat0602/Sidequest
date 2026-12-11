@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { RequestHandler } from './$types';
 import { exchangeGoogleCodeForProfile } from '#lib/server/auth/google.js';
+import { sanitizeRedirectPath } from '#lib/server/auth/request-helpers.js';
 import { readAndClearOAuthStateCookie, setSessionCookie } from '#lib/server/auth/session-cookie.js';
 import { getServerConfig, isGoogleOAuthConfigured } from '#lib/server/config/env.js';
 import { getServerRepositories } from '#lib/server/db/container.js';
@@ -24,10 +25,7 @@ export const GET: RequestHandler = async ({ cookies, url }) => {
 		config.sessionSecret,
 		url.protocol === 'https:'
 	);
-	const safeNext =
-		oauthCookie && oauthCookie.next.startsWith('/') && !oauthCookie.next.startsWith('//')
-			? oauthCookie.next
-			: '/';
+	const safeNext = sanitizeRedirectPath(oauthCookie?.next);
 
 	const code = url.searchParams.get('code');
 	const state = url.searchParams.get('state');
@@ -56,7 +54,11 @@ export const GET: RequestHandler = async ({ cookies, url }) => {
 
 	const result = await authenticateGoogleProfile(repos.users, profile, config);
 	if (!result.ok) {
-		return redirectResponse('/?auth_error=google_unverified');
+		return redirectResponse(
+			result.status === 409
+				? '/?auth_error=email_unverified_conflict'
+				: '/?auth_error=google_unverified'
+		);
 	}
 
 	setSessionCookie(

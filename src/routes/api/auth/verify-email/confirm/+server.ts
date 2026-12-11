@@ -7,7 +7,7 @@ import { confirmEmailVerificationToken } from '#lib/server/services/auth-service
 export const POST: RequestHandler = async ({ request }) => {
 	const repos = await getServerRepositories();
 	if (!repos) {
-		return json({ error: 'Database offline. Configure MONGODB_URI in .env.' }, { status: 503 });
+		return json({ error: 'Database service is temporarily unavailable.' }, { status: 503 });
 	}
 
 	const body = await readJsonRecord(request);

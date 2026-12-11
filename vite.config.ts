@@ -17,7 +17,25 @@ export default defineConfig({
 			adapter: adapter({
 				runtime: 'nodejs24.x',
 				regions: ['iad1']
-			})
+			}),
+
+			csp: {
+				mode: 'auto',
+				directives: {
+					'default-src': ['self'],
+					'script-src': ['self'],
+					'style-src': ['self', 'unsafe-inline'],
+					'img-src': ['self', 'data:', 'blob:'],
+					'media-src': ['self', 'blob:'],
+					'font-src': ['self', 'data:'],
+					'connect-src': ['self'],
+					'worker-src': ['self', 'blob:'],
+					'object-src': ['none'],
+					'base-uri': ['self'],
+					'form-action': ['self', 'https://accounts.google.com'],
+					'frame-ancestors': ['none']
+				}
+			}
 		})
 	],
 	build: {

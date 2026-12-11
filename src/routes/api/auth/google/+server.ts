@@ -1,6 +1,7 @@
 import type { RequestHandler } from './$types';
 import { generateOpaqueToken, generatePkcePair } from '#lib/server/auth/crypto.js';
 import { buildGoogleAuthorizeUrl } from '#lib/server/auth/google.js';
+import { sanitizeRedirectPath } from '#lib/server/auth/request-helpers.js';
 import { setOAuthStateCookie } from '#lib/server/auth/session-cookie.js';
 import {
 	getServerConfig,
@@ -18,8 +19,7 @@ export const GET: RequestHandler = ({ cookies, url }) => {
 		return redirectResponse('/?auth_error=google_unavailable');
 	}
 
-	const rawNext = url.searchParams.get('next') ?? '/';
-	const safeNext = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/';
+	const safeNext = sanitizeRedirectPath(url.searchParams.get('next'));
 	const state = generateOpaqueToken();
 	const pkce = generatePkcePair();
 

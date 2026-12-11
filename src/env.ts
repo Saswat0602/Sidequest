@@ -7,6 +7,7 @@ export const variables = defineEnvVars({
 	VERCEL: { schema: optionalEnv },
 	VERCEL_ENV: { schema: optionalEnv },
 	ENABLE_RUNTIME_INDEX_SYNC: { schema: optionalEnv },
+	APP_ORIGIN: { schema: optionalEnv },
 	MONGODB_URI: { schema: optionalEnv },
 	MONGODB_DB_NAME: { schema: optionalEnv },
 	AUTH_SESSION_SECRET: { schema: optionalEnv },
@@ -17,5 +18,6 @@ export const variables = defineEnvVars({
 	SMTP_PORT: { schema: optionalEnv },
 	SMTP_USER: { schema: optionalEnv },
 	SMTP_PASS: { schema: optionalEnv },
-	SMTP_FROM: { schema: optionalEnv }
+	SMTP_FROM: { schema: optionalEnv },
+	TURNSTILE_SECRET_KEY: { schema: optionalEnv }
 });

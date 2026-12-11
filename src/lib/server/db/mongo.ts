@@ -6,6 +6,8 @@ import type {
 	GameScoreDoc,
 	GameStateDoc,
 	GlobalRankingDoc,
+	RateLimitDoc,
+	RunTokenDoc,
 	SessionDoc,
 	SupportTicketDoc,
 	UserDoc
@@ -20,6 +22,8 @@ export interface SideQuestCollections {
 	readonly globalRankings: Collection<GlobalRankingDoc>;
 	readonly gameStates: Collection<GameStateDoc>;
 	readonly gameScores: Collection<GameScoreDoc>;
+	readonly runTokens: Collection<RunTokenDoc>;
+	readonly rateLimits: Collection<RateLimitDoc>;
 }
 
 const CLIENT_SYM = Symbol.for('side_quest_mongo_client');
@@ -97,6 +101,8 @@ export async function getMongoCollections(): Promise<SideQuestCollections | null
 		supportTickets: db.collection<SupportTicketDoc>('support_tickets'),
 		globalRankings: db.collection<GlobalRankingDoc>('global_rankings'),
 		gameStates: db.collection<GameStateDoc>('game_states'),
-		gameScores: db.collection<GameScoreDoc>('game_scores')
+		gameScores: db.collection<GameScoreDoc>('game_scores'),
+		runTokens: db.collection<RunTokenDoc>('run_tokens'),
+		rateLimits: db.collection<RateLimitDoc>('rate_limits')
 	};
 }

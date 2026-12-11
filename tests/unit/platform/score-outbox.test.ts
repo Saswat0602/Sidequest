@@ -35,8 +35,20 @@ it('retains transient failures and retries only for the same account', async () 
 		fetch.mockResolvedValueOnce(new Response(null, { status: 200 }));
 		await flushGameScores('driver-a', storage);
 		expect(entries.size).toBe(0);
+		expect(fetch).toHaveBeenCalledTimes(2);
+		const [firstUrl, firstInit] = fetch.mock.calls[0] ?? [];
 		const [url, init] = fetch.mock.lastCall ?? [];
+		expect(firstUrl).toBe('/api/games/kerb-racing/scores');
 		expect(url).toBe('/api/games/kerb-racing/scores');
+		const firstBody = JSON.parse(typeof firstInit?.body === 'string' ? firstInit.body : '{}') as {
+			submissionId?: string;
+		};
+		const retryBody = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+			submissionId?: string;
+		};
+		expect(typeof firstBody.submissionId).toBe('string');
+		expect(firstBody.submissionId?.length).toBeGreaterThanOrEqual(8);
+		expect(retryBody.submissionId).toBe(firstBody.submissionId);
 		expect(new Headers(init?.headers).get('X-Sidequest-Account')).toBe('driver-a');
 	} finally {
 		fetch.mockRestore();

@@ -114,7 +114,7 @@
 		phase = 'play';
 		activeRunToken = null;
 		const runRef = run;
-		void authState.requestRunToken('neon-dash').then((token) => {
+		void authState.requestRunToken('neon-dash', stage.id).then((token) => {
 			if (mounted && run === runRef && token) {
 				activeRunToken = token;
 			}
@@ -139,7 +139,7 @@
 		if (owner && owner === authState.user?.id) {
 			const token = activeRunToken ?? undefined;
 			activeRunToken = null;
-			queueGameScore(owner, 'neon-dash', dashScore(stageId, value, token));
+			queueGameScore(owner, 'neon-dash', dashScore(stageId, value, token, run.inputEvents));
 			void authState.retryPendingScores();
 		}
 	}

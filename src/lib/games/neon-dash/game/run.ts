@@ -1,4 +1,5 @@
-import type { Obstacle, Stage } from './stages.js';
+import { FIXED_DT } from '#lib/platform/loop.js';
+import { stages, type Obstacle, type Stage, type StageId } from './stages.js';
 
 export const CEILING = 7;
 const TOP = CEILING - 1;
@@ -41,6 +42,8 @@ export class DashRun {
 	elapsed = 0;
 	status: 'running' | 'crashed' | 'cleared' = 'running';
 	effect: Effect | null = null;
+	tick = 0;
+	readonly inputEvents: number[] = [];
 	readonly used: Uint8Array;
 	readonly speed: number;
 
@@ -56,10 +59,16 @@ export class DashRun {
 	}
 
 	press(): void {
+		if (!this.held) {
+			this.inputEvents.push(this.tick * 2 + 1);
+		}
 		this.held = true;
 		this.buffer = 0.16;
 	}
 	release(): void {
+		if (this.held) {
+			this.inputEvents.push(this.tick * 2);
+		}
 		this.held = false;
 	}
 
@@ -86,6 +95,7 @@ export class DashRun {
 			this.status = 'cleared';
 			this.effect = 'clear';
 		}
+		this.tick += 1;
 	}
 
 	private launch(speed: number, effect: 'jump' | 'bounce'): void {
@@ -164,4 +174,48 @@ export class DashRun {
 		this.grounded = false;
 		this.effect = 'flip';
 	}
+}
+
+export interface DashReplayResult {
+	readonly status: 'running' | 'crashed' | 'cleared';
+	readonly percent: number;
+	readonly tick: number;
+}
+
+const MAX_REPLAY_EVENTS = 2000;
+
+/**
+ * Deterministically simulates encoded `[tick*2+1=press, tick*2=release]` input events on a stage.
+ * Returns null if the event stream is malformed or exceeds safe bounds.
+ */
+export function replayDashRun(
+	stageId: StageId,
+	inputEvents: readonly number[]
+): DashReplayResult | null {
+	const stage = stages.find((s) => s.id === stageId);
+	if (!stage || inputEvents.length > MAX_REPLAY_EVENTS) return null;
+
+	const sim = new DashRun(stage);
+	const maxTicks = Math.ceil(stage.length / sim.speed / FIXED_DT) + 120;
+	let prevTick = -1;
+	for (const ev of inputEvents) {
+		if (!Number.isInteger(ev) || ev < 0) return null;
+		const evTick = Math.floor(ev / 2);
+		if (evTick < prevTick || evTick > maxTicks) return null;
+		prevTick = evTick;
+	}
+
+	let cursor = 0;
+	while (sim.tick <= maxTicks && sim.status === 'running') {
+		while (cursor < inputEvents.length) {
+			const ev = inputEvents[cursor];
+			if (Math.floor(ev / 2) > sim.tick) break;
+			if ((ev & 1) === 1) sim.press();
+			else sim.release();
+			cursor += 1;
+		}
+		sim.step(FIXED_DT);
+	}
+
+	return { status: sim.status, percent: sim.percent, tick: sim.tick };
 }
