@@ -96,7 +96,7 @@ test.describe('Phase 1 WebGL viewport', () => {
 		});
 
 		await expect(page.getByTestId('webgl-context-lost-banner')).toBeHidden();
-		await page.getByRole('button', { name: 'Resume' }).click();
+		await page.getByTestId('resume-button').click();
 		await expect(page.getByTestId('pause-modal')).toBeHidden();
 
 		expect(consoleErrors).toEqual([]);
