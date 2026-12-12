@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import {
 		beginViewportFrame,
 		mapClientToLogical,
@@ -15,6 +14,7 @@
 	import { platformPrefs } from '#lib/platform/preferences.svelte.js';
 	import { themeState } from '#lib/platform/theme.svelte.js';
 	import { CabinetSound } from '../audio/cabinet-sound.js';
+	import { createCourtInputTracker } from '../game/court-input.js';
 	import { COURT_HEIGHT, COURT_WIDTH, type Match } from '../game/match.js';
 	import { drawCourt } from '../renderer/court.js';
 
@@ -42,8 +42,7 @@
 	let syncCourtLoop: (() => void) | null = null;
 	const hitstop = new HitstopTimer();
 	const shake = new DecayShake2D();
-	const pointers = new SvelteMap<number, number>();
-	const keys = new SvelteSet<string>();
+	const { pointers, keys } = createCourtInputTracker();
 	const gameKeys = new Set([
 		'KeyW',
 		'KeyS',

@@ -55,6 +55,11 @@ describe('Side Quest Client/Server Game Registry Parity', () => {
 		for (const slug of ['kerb-racing', 'ping-pong', 'neon-dash']) {
 			expect(existsSync(join(process.cwd(), 'src/routes/games', slug))).toBe(false);
 		}
+		const courtSource = readFileSync(
+			join(process.cwd(), 'src/lib/games/ping-pong/ui/Court.svelte'),
+			'utf8'
+		);
+		expect(courtSource).not.toContain('svelte/reactivity');
 		expect(formatLapTime(65.432)).toBe('01:05.432');
 		expect(formatDelta(-0.25)).toBe('-0.25s');
 	});

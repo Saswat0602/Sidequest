@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { onDestroy, onMount, setContext } from 'svelte';
+	import { onMount, setContext } from 'svelte';
 	import { platformAudio } from '#lib/platform/audio/audio-engine.js';
 	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
+	import { mountImperativeGame } from '#lib/platform/engine/imperative-lifecycle.js';
 	import type {
 		ClientGameRuntimeEntry,
 		GameRenderMetrics,
-		GameShellControlsBridge,
-		PlayableGame
+		GameShellControlsBridge
 	} from '#lib/platform/engine/types.js';
 	import type { GameManifest } from '#lib/platform/game-catalog.js';
 	import { observeTouchPointerPresence } from '#lib/platform/input/touch-presence.svelte.js';
@@ -25,20 +25,24 @@
 		runtime?: ClientGameRuntimeEntry | null;
 	}
 
-	let { game, runtime = getClientGameRuntime(game.slug) }: Props = $props();
+	let { game, runtime = null }: Props = $props();
 
 	let shellRootEl = $state<HTMLElement | null>(null);
 	let metricsProvider = $state<(() => GameRenderMetrics | null) | undefined>(undefined);
 	let shellBridge = $state<GameShellControlsBridge | null>(null);
 	let containerEl = $state<HTMLElement | null>(null);
-	let imperativeInstance: PlayableGame | null = null;
 	let loadError = $state<string | null>(null);
+	let imperativeLoading = $state(false);
+	let imperativeProgressPct = $state<number | null>(null);
+	let reloadNonce = $state(0);
 	let showPerf = $state(false);
 	let showControls = $state(false);
 	let isFullscreen = $state(false);
 	let audioMutedFallback = $state(platformAudio.muted);
 	let mountStartedAtMs = 0;
 	let loadLatencyReported = false;
+
+	const activeRuntime = $derived(runtime ?? getClientGameRuntime(game.slug));
 
 	function reportLoadLatencyOnce(slug: string): void {
 		if (loadLatencyReported || mountStartedAtMs <= 0) return;
@@ -193,73 +197,55 @@
 		};
 	});
 
-	function cleanupImperative(): void {
-		if (imperativeInstance) {
-			imperativeInstance.destroy();
-			imperativeInstance = null;
-		}
-	}
-
 	$effect(() => {
 		const host = containerEl;
-		const entry = runtime;
+		const entry = activeRuntime;
 		const owner = authState.user?.id ?? null;
-		if (!host || !entry || entry.kind !== 'imperative') return;
+		const slug = game.slug;
+		void reloadNonce;
+		if (!host || !entry || entry.kind !== 'imperative') {
+			imperativeLoading = false;
+			imperativeProgressPct = null;
+			return;
+		}
 
-		let cancelled = false;
-		let observer: ResizeObserver | null = null;
 		loadError = null;
+		imperativeLoading = true;
+		imperativeProgressPct = 0;
 
-		void entry
-			.createGame()
-			.then(async (instance) => {
-				if (cancelled) {
-					instance.destroy();
-					return;
-				}
-				imperativeInstance = instance;
-				await instance.init(host, {
-					owner,
-					registerMetricsProvider,
-					registerShellBridge
+		const cleanup = mountImperativeGame({
+			host,
+			owner,
+			createGame: entry.createGame,
+			registerMetricsProvider,
+			registerShellBridge,
+			onProgress: (pct) => {
+				imperativeProgressPct = pct;
+			},
+			onReady: () => {
+				imperativeProgressPct = 100;
+				imperativeLoading = false;
+				reportLoadLatencyOnce(slug);
+			},
+			onError: (err) => {
+				imperativeLoading = false;
+				imperativeProgressPct = null;
+				loadError = err instanceof Error ? err.message : 'Unable to launch game.';
+				reportGameTelemetry({
+					gameSlug: slug,
+					event: 'game_crash',
+					errorType: getSafeErrorType(err)
 				});
-				if (cancelled) {
-					cleanupImperative();
-					return;
-				}
-				if (typeof ResizeObserver !== 'undefined') {
-					observer = new ResizeObserver((entries) => {
-						const rect = entries[0]?.contentRect;
-						if (rect) instance.resize(rect.width, rect.height);
-					});
-					observer.observe(host);
-				}
-				instance.start();
-				reportLoadLatencyOnce(game.slug);
-			})
-			.catch((err: unknown) => {
-				if (!cancelled) {
-					loadError = err instanceof Error ? err.message : 'Unable to launch game.';
-					reportGameTelemetry({
-						gameSlug: game.slug,
-						event: 'game_crash',
-						errorType: getSafeErrorType(err)
-					});
-				}
-			});
+			}
+		});
 
 		return () => {
-			cancelled = true;
-			observer?.disconnect();
-			observer = null;
-			cleanupImperative();
+			cleanup();
+			imperativeLoading = false;
+			imperativeProgressPct = null;
 			metricsProvider = undefined;
 			shellBridge = null;
 		};
-	});
-
-	onDestroy(() => {
-		cleanupImperative();
 	});
 </script>
 
@@ -478,13 +464,23 @@
 				? 'relative min-h-0 w-full flex-1 overflow-hidden'
 				: 'relative w-full flex-1'}
 		>
-			{#key authState.user?.id}
-				{#if runtime?.kind === 'svelte'}
-					{#await runtime.loadComponent()}
+			{#key `${authState.user?.id ?? 'guest'}:${reloadNonce}`}
+				{#if activeRuntime?.kind === 'svelte'}
+					{#await activeRuntime.loadComponent()}
 						<div
-							class="flex h-full min-h-[60vh] w-full items-center justify-center bg-[var(--ka-canvas)] text-xs font-semibold tracking-wider text-[var(--ka-ink-secondary)] uppercase"
+							data-testid="game-loading-state"
+							class="flex h-full min-h-[60vh] w-full flex-col items-center justify-center gap-3 bg-[var(--ka-canvas)] text-xs font-semibold tracking-wider text-[var(--ka-ink-secondary)] uppercase"
 						>
-							Loading {game.title}...
+							<span>Loading {game.title}...</span>
+							<div
+								aria-hidden="true"
+								class="h-1 w-40 overflow-hidden rounded-full bg-[var(--ka-subtle)]"
+							>
+								<div
+									class="h-full w-1/2 animate-pulse rounded-full"
+									style={`background-color: ${game.theme.accent};`}
+								></div>
+							</div>
 						</div>
 					{:then loaded}
 						{@const GameComponent = loaded.default}
@@ -501,6 +497,7 @@
 							{#snippet failed(err, reset)}
 								<div
 									role="alert"
+									data-testid="game-crash-fallback"
 									class="flex h-full min-h-[60vh] w-full flex-col items-center justify-center gap-3 bg-[var(--ka-canvas)] p-6 text-center text-[var(--ka-ink)]"
 								>
 									<p class="text-sm font-semibold">
@@ -509,6 +506,7 @@
 									<div class="flex flex-wrap justify-center gap-2">
 										<button
 											type="button"
+											data-testid="game-crash-retry"
 											onclick={reset}
 											class="min-h-9 cursor-pointer rounded-lg bg-[var(--ka-cta-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--ka-cta-ink)] hover:bg-[var(--ka-cta-hover)]"
 										>
@@ -516,6 +514,7 @@
 										</button>
 										<a
 											href={resolve('/')}
+											data-testid="game-crash-hub"
 											class="inline-flex min-h-9 items-center rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-4 py-1.5 text-xs font-semibold hover:border-[var(--ka-border-strong)]"
 										>
 											Back to Hub
@@ -527,28 +526,102 @@
 					{:catch err}
 						<div
 							role="alert"
-							class="flex h-full min-h-[60vh] w-full items-center justify-center bg-[var(--ka-canvas)] p-6 text-center text-sm text-[var(--ka-ink)]"
+							data-testid="game-crash-fallback"
+							class="flex h-full min-h-[60vh] w-full flex-col items-center justify-center gap-3 bg-[var(--ka-canvas)] p-6 text-center text-[var(--ka-ink)]"
 						>
-							{err instanceof Error ? err.message : 'Unable to load game module.'}
+							<p class="text-sm font-semibold">
+								{err instanceof Error ? err.message : 'Unable to load game module.'}
+							</p>
+							<div class="flex flex-wrap justify-center gap-2">
+								<button
+									type="button"
+									data-testid="game-crash-retry"
+									onclick={() => {
+										reloadNonce += 1;
+									}}
+									class="min-h-9 cursor-pointer rounded-lg bg-[var(--ka-cta-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--ka-cta-ink)] hover:bg-[var(--ka-cta-hover)]"
+								>
+									Retry Launch
+								</button>
+								<a
+									href={resolve('/')}
+									data-testid="game-crash-hub"
+									class="inline-flex min-h-9 items-center rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-4 py-1.5 text-xs font-semibold hover:border-[var(--ka-border-strong)]"
+								>
+									Back to Hub
+								</a>
+							</div>
 						</div>
 					{/await}
-				{:else if runtime?.kind === 'imperative'}
-					<div class="relative h-full w-full overflow-hidden">
+				{:else if activeRuntime?.kind === 'imperative'}
+					<div class="relative h-full min-h-[60vh] w-full overflow-hidden">
 						<div bind:this={containerEl} class="h-full w-full"></div>
-						{#if loadError}
+						{#if imperativeLoading}
+							<div
+								data-testid="game-preload-progress"
+								class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[var(--ka-canvas)]/95 p-6 text-center text-[var(--ka-ink)]"
+							>
+								<p
+									class="text-xs font-semibold tracking-wider text-[var(--ka-ink-secondary)] uppercase"
+								>
+									Loading {game.title}{imperativeProgressPct !== null
+										? ` · ${imperativeProgressPct}%`
+										: '...'}
+								</p>
+								<div
+									role="progressbar"
+									aria-label={`Loading ${game.title}`}
+									aria-valuemin={0}
+									aria-valuemax={100}
+									aria-valuenow={imperativeProgressPct ?? 0}
+									class="h-1.5 w-48 overflow-hidden rounded-full bg-[var(--ka-subtle)]"
+								>
+									<div
+										class="h-full transition-[width] duration-150"
+										style={`width: ${imperativeProgressPct ?? 0}%; background-color: ${game.theme.accent};`}
+									></div>
+								</div>
+							</div>
+						{:else if loadError}
 							<div
 								role="alert"
-								class="absolute inset-0 flex items-center justify-center bg-[var(--ka-canvas)]/90 p-6 text-sm text-[var(--ka-ink)]"
+								data-testid="game-crash-fallback"
+								class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[var(--ka-canvas)]/95 p-6 text-center text-[var(--ka-ink)]"
 							>
-								{loadError}
+								<p class="text-sm font-semibold">{loadError}</p>
+								<div class="flex flex-wrap justify-center gap-2">
+									<button
+										type="button"
+										data-testid="game-crash-retry"
+										onclick={() => {
+											reloadNonce += 1;
+										}}
+										class="min-h-9 cursor-pointer rounded-lg bg-[var(--ka-cta-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--ka-cta-ink)] hover:bg-[var(--ka-cta-hover)]"
+									>
+										Retry Launch
+									</button>
+									<a
+										href={resolve('/')}
+										data-testid="game-crash-hub"
+										class="inline-flex min-h-9 items-center rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-4 py-1.5 text-xs font-semibold hover:border-[var(--ka-border-strong)]"
+									>
+										Back to Hub
+									</a>
+								</div>
 							</div>
 						{/if}
 					</div>
 				{:else}
 					<div
-						class="flex h-full min-h-[60vh] w-full items-center justify-center bg-[var(--ka-canvas)] p-6 text-sm text-[var(--ka-ink-secondary)]"
+						class="flex h-full min-h-[60vh] w-full flex-col items-center justify-center gap-3 bg-[var(--ka-canvas)] p-6 text-center text-sm text-[var(--ka-ink-secondary)]"
 					>
-						Game runtime "{game.slug}" is not registered yet.
+						<p>Game runtime "{game.slug}" is not registered yet.</p>
+						<a
+							href={resolve('/')}
+							class="inline-flex min-h-9 items-center rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-4 py-1.5 text-xs font-semibold text-[var(--ka-ink)] hover:border-[var(--ka-border-strong)]"
+						>
+							Back to Hub
+						</a>
 					</div>
 				{/if}
 				<PerfMonitor enabled={showPerf} getMetrics={metricsProvider} />

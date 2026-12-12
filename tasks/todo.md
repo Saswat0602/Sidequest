@@ -963,14 +963,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Out-of-order `PlayableGame` mount A -> B destroys A cleanly without touching B; rejected `init()` disposes partial resources immediately.
-- [ ] Throwing inside a game renders a contained Retry/Hub fallback without breaking portal navigation or `+error.svelte`.
+- [x] Out-of-order `PlayableGame` mount A -> B destroys A cleanly without touching B; rejected `init()` disposes partial resources immediately.
+- [x] Throwing inside a game renders a contained Retry/Hub fallback without breaking portal navigation or `+error.svelte`.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Exercise mock `PlayableGame` cancellation race & error boundary in unit/E2E test.
+- [x] Tests pass: `npm run test:unit`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Exercise mock `PlayableGame` cancellation race & error boundary in unit/E2E test.
 
 **Dependencies:** Task 8.3
 

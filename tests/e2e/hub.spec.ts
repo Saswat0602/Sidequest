@@ -764,5 +764,10 @@ test.describe('Multi-game Hub launcher', () => {
 		expect(disabledRes?.status()).toBe(404);
 		await expect(page.getByTestId('game-route-error')).toBeVisible();
 		await expect(page.getByTestId('game-route-error')).toContainText('HTTP 404');
+
+		const rootMissingRes = await page.goto('/missing-platform-route-check');
+		expect(rootMissingRes?.status()).toBe(404);
+		await expect(page.getByTestId('root-error-page')).toBeVisible();
+		await expect(page.getByTestId('root-error-page')).toContainText('HTTP 404');
 	});
 });
