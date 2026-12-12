@@ -60,6 +60,8 @@ export interface PlatformAudioHandle {
 	stopLoop: <P extends AudioPackId>(packId: P, cue: AudioCueKey<P>, fadeSec?: number) => void;
 	stopLoopsForPack: (packId: AudioPackId, fadeSec?: number) => void;
 	setSlowMo: (active: boolean) => void;
+	setHiddenSilenced: (hidden: boolean) => void;
+	isHiddenSilenced: () => boolean;
 	setMuted: (muted: boolean) => void;
 	toggleMute: () => boolean;
 	setChannelVolumes: (partial: Partial<Omit<AudioPrefs, 'muted'>>) => void;

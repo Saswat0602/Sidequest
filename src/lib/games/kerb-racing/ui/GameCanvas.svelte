@@ -145,6 +145,8 @@
 	let canvasEl = $state<HTMLCanvasElement | null>(null);
 	let initError = $state<string | null>(null);
 	let contextLost = $state(false);
+	let syncKerbLoop: (() => void) | null = null;
+	let renderPausedSnapshot: (() => void) | null = null;
 
 	let viewportRef: ViewportHandle | null = null;
 	let sessionRef: RaceSession | null = null;
@@ -342,6 +344,7 @@
 					if (phase === 'racing') {
 						onPauseToggle?.();
 					}
+					syncKerbLoop?.();
 				},
 				onContextRestored: () => {
 					if (!active || !viewportRef) return;
@@ -350,6 +353,7 @@
 					contextLost = false;
 					syncHudNow(0);
 					viewportRef.render();
+					syncKerbLoop?.();
 				}
 			});
 		} catch (err) {
@@ -409,17 +413,58 @@
 		const handleGestureUnlock = (): void => {
 			soundRef?.unlock();
 		};
+		const handlePausedShortcutKey = (event: KeyboardEvent): void => {
+			if (phase !== 'paused' || event.repeat || event.metaKey || event.ctrlKey || event.altKey) {
+				return;
+			}
+			if (event.code === 'Escape' || event.code === 'KeyP') {
+				event.preventDefault();
+				controls.togglePause();
+			} else if (event.code === 'KeyM') {
+				event.preventDefault();
+				controls.toggleMute();
+			}
+		};
 		window.addEventListener('pointerdown', handleGestureUnlock, { passive: true });
 		window.addEventListener('keydown', handleGestureUnlock, { passive: true });
+		window.addEventListener('keydown', handlePausedShortcutKey);
 
 		let lastTimeMs = performance.now();
 		let hudTimer = 0;
 
+		const isLoopActive = (): boolean =>
+			active &&
+			!contextLost &&
+			Boolean(viewportRef) &&
+			!viewportRef?.isContextLost() &&
+			phase !== 'paused' &&
+			!(typeof document !== 'undefined' && document.hidden);
+
+		const suspendKerbLoop = (paintPausedFrame: boolean): void => {
+			if (rafId !== 0) {
+				cancelAnimationFrame(rafId);
+				rafId = 0;
+			}
+			accumulator.reset();
+			sessionRef?.setPaused(true);
+			audioScratch.paused = true;
+			soundRef?.update(audioScratch);
+			if (
+				paintPausedFrame &&
+				viewportRef &&
+				!contextLost &&
+				!viewportRef.isContextLost() &&
+				!(typeof document !== 'undefined' && document.hidden)
+			) {
+				viewportRef.render();
+				syncHudNow(0);
+			}
+		};
+
 		const frame = (nowMs: number): void => {
 			if (!active || !viewportRef) return;
-			if (contextLost || viewportRef.isContextLost()) {
-				lastTimeMs = nowMs;
-				rafId = requestAnimationFrame(frame);
+			if (!isLoopActive()) {
+				suspendKerbLoop(phase === 'paused');
 				return;
 			}
 			const deltaSeconds = Math.min(MAX_FRAME_DT, Math.max(0, (nowMs - lastTimeMs) / 1000));
@@ -584,16 +629,52 @@
 			}
 
 			viewportRef.render();
-			rafId = requestAnimationFrame(frame);
+			rafId = isLoopActive() ? requestAnimationFrame(frame) : 0;
 		};
 
-		rafId = requestAnimationFrame(frame);
+		syncKerbLoop = () => {
+			if (!active || !viewportRef) return;
+			if (isLoopActive()) {
+				if (rafId === 0) {
+					lastTimeMs = performance.now();
+					accumulator.reset();
+					rafId = requestAnimationFrame(frame);
+				}
+			} else {
+				suspendKerbLoop(phase === 'paused');
+			}
+		};
+
+		renderPausedSnapshot = () => {
+			if (
+				!active ||
+				!viewportRef ||
+				isLoopActive() ||
+				contextLost ||
+				viewportRef.isContextLost() ||
+				(typeof document !== 'undefined' && document.hidden)
+			) {
+				return;
+			}
+			viewportRef.render();
+		};
+
+		const handleVisibility = (): void => {
+			syncKerbLoop?.();
+		};
+		document.addEventListener('visibilitychange', handleVisibility);
+		syncKerbLoop();
 
 		return () => {
 			active = false;
-			cancelAnimationFrame(rafId);
+			syncKerbLoop = null;
+			renderPausedSnapshot = null;
+			if (rafId !== 0) cancelAnimationFrame(rafId);
+			rafId = 0;
+			document.removeEventListener('visibilitychange', handleVisibility);
 			window.removeEventListener('pointerdown', handleGestureUnlock);
 			window.removeEventListener('keydown', handleGestureUnlock);
+			window.removeEventListener('keydown', handlePausedShortcutKey);
 			soundRef?.dispose();
 			soundRef = null;
 			inputController.dispose();
@@ -681,6 +762,7 @@
 			carMeshRef.setNightLights(nightLights);
 		}
 
+		renderPausedSnapshot?.();
 		void inputRef;
 	});
 
@@ -688,6 +770,8 @@
 		soundRef?.setMuted(muted);
 		hud.muted = muted;
 		hud.paused = phase === 'paused';
+		void contextLost;
+		syncKerbLoop?.();
 	});
 </script>
 

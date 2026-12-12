@@ -81,6 +81,18 @@ test('supports mobile tap, pause, retry, and both themes', async ({ browser }) =
 		await page.getByLabel('Neon Dash playfield').tap();
 		await page.getByRole('button', { name: 'Pause', exact: true }).tap();
 		await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
+		const pausedRafCount = await page.evaluate(async () => {
+			const origRaf = window.requestAnimationFrame.bind(window);
+			let count = 0;
+			window.requestAnimationFrame = (cb) => {
+				count += 1;
+				return origRaf(cb);
+			};
+			await new Promise((resolve) => setTimeout(resolve, 160));
+			window.requestAnimationFrame = origRaf;
+			return count;
+		});
+		expect(pausedRafCount).toBe(0);
 		await page.getByRole('button', { name: 'Resume', exact: true }).tap();
 		await page.waitForFunction(
 			() =>

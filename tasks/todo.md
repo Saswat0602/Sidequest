@@ -697,14 +697,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Zero `requestAnimationFrame` callbacks run while paused or hidden across Kerb Racing, Ping Pong, and Neon Dash.
-- [ ] Hiding tab silences BGM and SFX immediately while preserving foreground pause ducking and saved `muted` preference on return.
+- [x] Zero `requestAnimationFrame` callbacks run while paused or hidden across Kerb Racing, Ping Pong, and Neon Dash.
+- [x] Hiding tab silences BGM and SFX immediately while preserving foreground pause ducking and saved `muted` preference on return.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/platform/audio-engine.test.ts`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Pause and hide tab with held input; verify 0 RAF ticks, silence, and clean resume without timing spike.
+- [x] Tests pass: `npm run test:unit -- tests/unit/platform/audio-engine.test.ts`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Pause and hide tab with held input; verify 0 RAF ticks, silence, and clean resume without timing spike.
 
 **Dependencies:** Task 8.3
 

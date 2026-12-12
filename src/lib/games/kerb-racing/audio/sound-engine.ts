@@ -181,6 +181,8 @@ export function createSoundEngine(): SoundEngineHandle {
 		masterGain.gain.setTargetAtTime(muted ? 0 : masterVolume, now, 0.03);
 	};
 
+	const isTabHidden = (): boolean => typeof document !== 'undefined' && document.hidden;
+
 	const playToneBurst = (
 		freqStart: number,
 		freqEnd: number,
@@ -188,7 +190,7 @@ export function createSoundEngine(): SoundEngineHandle {
 		gainPeak: number,
 		delay = 0
 	): void => {
-		if (!ctx || !masterGain || muted || ctx.state !== 'running') return;
+		if (!ctx || !masterGain || muted || isTabHidden() || ctx.state !== 'running') return;
 		const startAt = ctx.currentTime + delay;
 		const osc = ctx.createOscillator();
 		const gain = ctx.createGain();
@@ -245,7 +247,7 @@ export function createSoundEngine(): SoundEngineHandle {
 		if (ctx.state !== 'running') return;
 
 		const now = ctx.currentTime;
-		if (telemetry.paused || muted) {
+		if (telemetry.paused || muted || isTabHidden()) {
 			engineGain.gain.setTargetAtTime(0, now, 0.04);
 			kerbGain.gain.setTargetAtTime(0, now, 0.03);
 			screechGain.gain.setTargetAtTime(0, now, 0.03);

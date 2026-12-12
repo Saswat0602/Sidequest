@@ -53,7 +53,18 @@ test.describe('Phase 3 timing HUD, minimap, and pause modal', () => {
 		await expect(pauseModal).toBeVisible();
 
 		const frozenTimer = await page.getByTestId('lap-timer').textContent();
-		await page.waitForTimeout(250);
+		const pausedRafCount = await page.evaluate(async () => {
+			const origRaf = window.requestAnimationFrame.bind(window);
+			let count = 0;
+			window.requestAnimationFrame = (cb) => {
+				count += 1;
+				return origRaf(cb);
+			};
+			await new Promise((resolve) => setTimeout(resolve, 160));
+			window.requestAnimationFrame = origRaf;
+			return count;
+		});
+		expect(pausedRafCount).toBe(0);
 		await expect(page.getByTestId('lap-timer')).toHaveText(frozenTimer ?? '');
 
 		// Toggle mute from inside PauseModal

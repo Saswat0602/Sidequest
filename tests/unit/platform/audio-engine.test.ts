@@ -263,4 +263,32 @@ describe('Side Quest Platform AudioEngine', () => {
 		engine2.stopBgm(0.1);
 		expect(filterFreq.value).toBe(20_000);
 	});
+
+	it('silences BGM and SFX while hidden without mutating persisted user mute preference or slowMo ducking', async () => {
+		const { fakeCtx, filterFreq } = createFakeAudioEnv();
+		const createdGains = fakeCtx.createGain.mock.results;
+		const engine = new SideQuestAudioEngine();
+		engine.unlock();
+
+		await engine.preloadForGame('neon-dash');
+		await engine.playBgm('neon-dash', 'bgm_dash', 0.1);
+		engine.setSlowMo(true);
+		expect(filterFreq.value).toBe(650);
+		expect(engine.muted).toBe(false);
+
+		const masterGainNode = createdGains[0]?.value as { gain: { value: number } };
+		engine.setHiddenSilenced(true);
+		expect(engine.isHiddenSilenced()).toBe(true);
+		expect(engine.muted).toBe(false);
+		expect(masterGainNode.gain.value).toBe(0);
+		expect(engine.play('shared', 'ui_click')).toBe(false);
+		expect(engine.playSynthTone({ fromFreq: 220, toFreq: 440, durationSec: 0.1 })).toBe(false);
+
+		engine.setHiddenSilenced(false);
+		expect(engine.isHiddenSilenced()).toBe(false);
+		expect(engine.muted).toBe(false);
+		expect(filterFreq.value).toBe(650);
+		expect(engine.play('shared', 'ui_click')).toBe(true);
+		expect(engine.playSynthTone({ fromFreq: 220, toFreq: 440, durationSec: 0.1 })).toBe(true);
+	});
 });

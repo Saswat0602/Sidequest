@@ -118,6 +118,7 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 	private readonly activeLoops = new Map<string, ActiveLoopVoice>();
 	private currentBgm: ActiveLoopVoice | null = null;
 	private bgmSequence = 0;
+	private hiddenSilenced = false;
 
 	muted = false;
 	masterVolume = 1;
@@ -159,7 +160,7 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 		if (!this.ctx) {
 			this.ctx = new Ctor();
 			this.masterGain = this.ctx.createGain();
-			this.masterGain.gain.value = this.muted ? 0 : this.masterVolume;
+			this.masterGain.gain.value = this.muted || this.hiddenSilenced ? 0 : this.masterVolume;
 			this.masterGain.connect(this.ctx.destination);
 
 			this.bgmFilter = this.ctx.createBiquadFilter();
@@ -294,7 +295,7 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 		const ctx = this.ensureContext();
 		const entry = this.getEntry(packId, cue);
 		if (!ctx || !entry || !this.sfxGain) return false;
-		if (this.muted || ctx.state !== 'running') {
+		if (this.muted || this.hiddenSilenced || ctx.state !== 'running') {
 			void this.loadCue(packId, cue);
 			return false;
 		}
@@ -343,7 +344,7 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 	/** Plays a lightweight Web Audio oscillator fallback through the shared SFX bus. */
 	playSynthTone(opts: SynthToneOptions): boolean {
 		const ctx = this.ensureContext();
-		if (!ctx || !this.sfxGain || this.muted || ctx.state !== 'running') {
+		if (!ctx || !this.sfxGain || this.muted || this.hiddenSilenced || ctx.state !== 'running') {
 			return false;
 		}
 		const duration = Math.max(0.01, opts.durationSec);
@@ -507,16 +508,32 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 		this.bgmGain.gain.setTargetAtTime(active ? 0.55 * this.bgmVolume : this.bgmVolume, now, 0.08);
 	}
 
+	private applyEffectiveMasterGain(immediate = false): void {
+		if (!this.masterGain || !this.ctx) return;
+		const target = this.muted || this.hiddenSilenced ? 0 : this.masterVolume;
+		const now = this.ctx.currentTime;
+		if (immediate) {
+			this.masterGain.gain.cancelScheduledValues?.(now);
+			this.masterGain.gain.setValueAtTime?.(target, now);
+			this.masterGain.gain.value = target;
+		} else {
+			this.masterGain.gain.setTargetAtTime(target, now, 0.02);
+		}
+	}
+
+	setHiddenSilenced(hidden: boolean): void {
+		this.hiddenSilenced = hidden;
+		this.applyEffectiveMasterGain(hidden);
+	}
+
+	isHiddenSilenced(): boolean {
+		return this.hiddenSilenced;
+	}
+
 	setMuted(muted: boolean): void {
 		this.muted = muted;
 		this.persistPrefs();
-		if (this.masterGain && this.ctx) {
-			this.masterGain.gain.setTargetAtTime(
-				muted ? 0 : this.masterVolume,
-				this.ctx.currentTime,
-				0.02
-			);
-		}
+		this.applyEffectiveMasterGain();
 	}
 
 	toggleMute(): boolean {
@@ -527,9 +544,7 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 	setChannelVolumes(partial: Partial<Omit<AudioPrefs, 'muted'>>): void {
 		if (partial.masterVolume !== undefined) {
 			this.masterVolume = clamp(partial.masterVolume, 0, 1);
-			if (this.masterGain && this.ctx && !this.muted) {
-				this.masterGain.gain.setTargetAtTime(this.masterVolume, this.ctx.currentTime, 0.02);
-			}
+			this.applyEffectiveMasterGain();
 		}
 		if (partial.bgmVolume !== undefined) {
 			this.bgmVolume = clamp(partial.bgmVolume, 0, 1);

@@ -35,6 +35,7 @@
 		letterbox: true
 	} as const;
 	let viewportHandle: ReturnType<typeof observeCanvasViewport> | null = null;
+	let syncCourtLoop: (() => void) | null = null;
 	const hitstop = new HitstopTimer();
 	const shake = new DecayShake2D();
 	const pointers = new SvelteMap<number, number>();
@@ -130,24 +131,62 @@
 
 	function visibilityChanged() {
 		if (document.hidden) pause();
+		syncCourtLoop?.();
 	}
 
 	$effect(() => {
 		sound.setMuted(muted);
 	});
 
+	$effect(() => {
+		void playing;
+		void themeState.mode;
+		syncCourtLoop?.();
+	});
+
 	onMount(() => {
 		const context = canvas.getContext('2d');
 		if (!context) return;
-		sound.setMuted(muted);
 		viewportHandle = observeCanvasViewport(canvas, context, viewportOptions);
+		sound.setMuted(muted);
 		const loop = new FixedStepAccumulator();
+		let active = true;
 		let frame = 0;
-		let last = 0;
+		let last = performance.now();
 		let hudAt = 0;
 		let wasPlaying = false;
 		const step = (dt: number) => match.step(dt);
-		function render(ctx: CanvasRenderingContext2D, time: number) {
+
+		function paintStaticCourt(): void {
+			if (!active) return;
+			if (viewportHandle) {
+				beginViewportFrame(context!, viewportHandle.metrics, 0, 0);
+			}
+			drawCourt(context!, match, themeState.mode === 'night');
+		}
+
+		function suspendLoop(paintStatic: boolean): void {
+			if (frame !== 0) {
+				cancelAnimationFrame(frame);
+				frame = 0;
+			}
+			if (wasPlaying) {
+				loop.reset();
+				hitstop.reset();
+				shake.reset();
+				clearInput();
+				wasPlaying = false;
+			}
+			if (paintStatic && !(typeof document !== 'undefined' && document.hidden)) {
+				paintStaticCourt();
+			}
+		}
+
+		function render(ctx: CanvasRenderingContext2D, time: number): void {
+			if (!active || !playing || (typeof document !== 'undefined' && document.hidden)) {
+				suspendLoop(true);
+				return;
+			}
 			const frameDt = wasPlaying ? Math.max(0, (time - last) / 1000) : 0;
 			const hits = match.hits;
 			const smashHits = match.smashHits;
@@ -155,15 +194,8 @@
 			const powerHits = match.powerHits;
 			const score = match.pads[0].score + match.pads[1].score;
 			const prevLeftScore = match.pads[0].score;
-			if (playing) {
-				if (!hitstop.consume(frameDt)) {
-					loop.advance(frameDt, step);
-				}
-			} else if (wasPlaying) {
-				loop.reset();
-				hitstop.reset();
-				shake.reset();
-				clearInput();
+			if (!hitstop.consume(frameDt)) {
+				loop.advance(frameDt, step);
 			}
 			const pointScored = score !== match.pads[0].score + match.pads[1].score;
 			if (pointScored) {
@@ -180,7 +212,7 @@
 				else if (smashHits !== match.smashHits) sound.smash();
 				else if (hits !== match.hits) sound.hitPaddle(match.rally);
 			}
-			if (playing && (pointScored || powerHits !== match.powerHits || time >= hudAt)) {
+			if (pointScored || powerHits !== match.powerHits || time >= hudAt) {
 				hudAt = time + 50;
 				onchange();
 			}
@@ -190,17 +222,34 @@
 			}
 			drawCourt(ctx, match, themeState.mode === 'night');
 			last = time;
-			wasPlaying = playing;
-			frame = requestAnimationFrame(tick);
+			wasPlaying = true;
+			frame = active && playing && !document.hidden ? requestAnimationFrame(tick) : 0;
 		}
+
 		const tick = (time: number) => render(context, time);
+		syncCourtLoop = () => {
+			if (!active) return;
+			if (playing && !(typeof document !== 'undefined' && document.hidden)) {
+				if (frame === 0) {
+					last = performance.now();
+					wasPlaying = false;
+					frame = requestAnimationFrame(tick);
+				}
+			} else {
+				suspendLoop(true);
+			}
+		};
+
 		window.addEventListener('keydown', keyboard);
 		window.addEventListener('keyup', keyboard);
 		window.addEventListener('blur', pause);
 		document.addEventListener('visibilitychange', visibilityChanged);
-		frame = requestAnimationFrame(tick);
+		syncCourtLoop();
 		return () => {
-			cancelAnimationFrame(frame);
+			active = false;
+			syncCourtLoop = null;
+			if (frame !== 0) cancelAnimationFrame(frame);
+			frame = 0;
 			viewportHandle?.dispose();
 			viewportHandle = null;
 			window.removeEventListener('keydown', keyboard);

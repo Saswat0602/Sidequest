@@ -70,7 +70,7 @@ Side Quest currently ships **3 playable games** (`kerb-racing`, `ping-pong`, `ne
 ### Phase 12: Engine, Input, Audio, Mobile DPR & GPU Stability _(`P0` WebGL + `audit` Runtime)_
 
 - [x] **Task 12.1**: Add `webglcontextlost`/`restored` recovery + `InstancedMesh.dispose()` & shadow target disposal in Kerb (`P0-GAME-01`, `audit/#7`)
-- [ ] **Task 12.2**: Suspend paused RAF loops across all 3 games & silence audio when `document.hidden` (`P1-GAME-01`, `audit/#3`)
+- [x] **Task 12.2**: Suspend paused RAF loops across all 3 games & silence audio when `document.hidden` (`P1-GAME-01`, `audit/#3`)
 - [ ] **Task 12.3**: Unify Kerb `sound-engine.ts` onto single `platformAudio` context, sync reactive mute & WebKit interruption recovery (`P1-GAME-03`, `P2-GAME-02`, `audit/#3`)
 - [ ] **Task 12.4**: Enforce play-surface `wheel`/`contextmenu` cancellation, `P` pause policy, real `pointerType === 'touch'` & mobile `1.5` DPR cap (`audit/#4`, `P2-GAME-01`, `P2-GAME-03`)
 - [ ] **Task 12.5**: Merge Kerb car sub-meshes, add mobile quality tier & `renderer.compile()` warm-up (`P1-GAME-04`)

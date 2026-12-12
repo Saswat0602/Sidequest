@@ -30,6 +30,7 @@
 	const jumpKeys = ['Space', 'KeyW', 'ArrowUp'];
 	let activeKey: string | null = null;
 	let activePointer: number | null = null;
+	let syncPlayfieldLoop: (() => void) | null = null;
 
 	function clearInput() {
 		activeKey = null;
@@ -77,20 +78,49 @@
 		if (activeKey === null) run.release();
 	}
 
+	$effect(() => {
+		void running;
+		void themeState.mode;
+		syncPlayfieldLoop?.();
+	});
+
 	onMount(() => {
 		const ctx = canvas.getContext('2d');
 		if (!ctx) return;
+		let active = true;
 		let width = 0,
 			height = 0,
 			frame = 0,
-			last = 0,
+			last = performance.now(),
 			hudTime = 0,
 			retryWait = 0;
 		let wasRunning = false;
 		const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 		const loop = new FixedStepAccumulator();
+
+		function drawStaticFrame(): void {
+			if (!active || !width || !height) return;
+			drawField(ctx!, run, width, height, color, themeState.mode === 'night', calm.matches);
+		}
+
+		function suspendLoop(paintStatic: boolean): void {
+			if (frame !== 0) {
+				cancelAnimationFrame(frame);
+				frame = 0;
+			}
+			if (wasRunning) {
+				loop.reset();
+				clearInput();
+				wasRunning = false;
+			}
+			if (paintStatic && !(typeof document !== 'undefined' && document.hidden)) {
+				drawStaticFrame();
+			}
+		}
+
 		const visibility = () => {
 			if (document.hidden) pause();
+			syncPlayfieldLoop?.();
 		};
 		const resize = new ResizeObserver(([entry]) => {
 			width = entry.contentRect.width;
@@ -99,6 +129,7 @@
 			canvas.width = Math.round(width * dpr);
 			canvas.height = Math.round(height * dpr);
 			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			if (!running) drawStaticFrame();
 		});
 		function step(dt: number) {
 			if (run.status === 'crashed') {
@@ -116,12 +147,14 @@
 			}
 		}
 		function paint(context: CanvasRenderingContext2D, time: number) {
-			if (running) loop.advance(wasRunning ? (time - last) / 1000 : 0, step);
-			else if (wasRunning) {
-				loop.reset();
-				clearInput();
+			if (!active || !running || (typeof document !== 'undefined' && document.hidden)) {
+				suspendLoop(true);
+				return;
 			}
+			loop.advance(wasRunning ? (time - last) / 1000 : 0, step);
 			if (retryWait >= 0.22) {
+				retryWait = 0;
+				frame = 0;
 				onretry();
 				return;
 			}
@@ -132,19 +165,34 @@
 				onupdate();
 			}
 			last = time;
-			wasRunning = running;
-			frame = requestAnimationFrame(tick);
+			wasRunning = true;
+			frame = active && running && !document.hidden ? requestAnimationFrame(tick) : 0;
 		}
 		const tick = (time: number) => paint(ctx, time);
+		syncPlayfieldLoop = () => {
+			if (!active) return;
+			if (running && !(typeof document !== 'undefined' && document.hidden)) {
+				if (frame === 0) {
+					last = performance.now();
+					wasRunning = false;
+					frame = requestAnimationFrame(tick);
+				}
+			} else {
+				suspendLoop(true);
+			}
+		};
 		resize.observe(canvas);
 		window.addEventListener('keydown', keyboard);
 		window.addEventListener('keyup', keyboard);
 		window.addEventListener('blur', pause);
 		document.addEventListener('visibilitychange', visibility);
-		frame = requestAnimationFrame(tick);
+		syncPlayfieldLoop();
 		return () => {
+			active = false;
+			syncPlayfieldLoop = null;
 			resize.disconnect();
-			cancelAnimationFrame(frame);
+			if (frame !== 0) cancelAnimationFrame(frame);
+			frame = 0;
 			window.removeEventListener('keydown', keyboard);
 			window.removeEventListener('keyup', keyboard);
 			window.removeEventListener('blur', pause);
