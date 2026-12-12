@@ -2,7 +2,7 @@ import { error } from '@sveltejs/kit';
 import type { LayoutServerLoad } from './$types';
 import { getGameBySlug, isGameAvailableInCatalog } from '#lib/platform/game-catalog.js';
 import { checkGameAvailability } from '#lib/server/games/availability.js';
-import { getGameServerPlugin } from '#lib/server/games/registry.js';
+import { isRegisteredGameSlug } from '#lib/server/games/registry.js';
 
 export const load: LayoutServerLoad = async ({ params, url, setHeaders }) => {
 	const pathSegments = url.pathname.split('/').filter(Boolean);
@@ -22,7 +22,7 @@ export const load: LayoutServerLoad = async ({ params, url, setHeaders }) => {
 		);
 	}
 
-	if (!getGameServerPlugin(slug)) {
+	if (!isRegisteredGameSlug(slug)) {
 		return {};
 	}
 

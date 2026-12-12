@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { onMount, type Snippet } from 'svelte';
 	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
 	import type { GameManifest } from '#lib/platform/game-catalog.js';
+	import type { PublicUser } from '#lib/platform/leaderboard/types.js';
 	import AuthModal from '#lib/platform/ui/AuthModal.svelte';
 
 	interface Props {
@@ -14,11 +16,22 @@
 	let { game, children }: Props = $props();
 
 	onMount(() => {
-		void authState.refresh();
+		authState.syncGuestSessionFlag();
+		void (authState.user ? authState.refreshAccountOverview() : authState.refresh());
 	});
 
-	const canEnter = $derived(authState.canLaunchDirectly());
-	const waiting = $derived(!authState.initialized);
+	const ssrAuth = $derived(
+		page.data.auth as
+			| {
+					readonly user: PublicUser | null;
+					readonly dbOnline: boolean;
+					readonly googleEnabled: boolean;
+			  }
+			| undefined
+	);
+	const activeUser = $derived(authState.initialized ? authState.user : (ssrAuth?.user ?? null));
+	const canEnter = $derived(activeUser !== null || authState.guestActive);
+	const waiting = $derived(!authState.initialized && !ssrAuth);
 
 	function handleBackToHub(): void {
 		void goto(resolve('/'));

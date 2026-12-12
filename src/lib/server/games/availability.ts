@@ -133,7 +133,7 @@ export async function resolveAvailableGamePlugin(
 		return { ok: false, status: 404, error: 'Game is not available yet.' };
 	}
 
-	const plugin = getGameServerPlugin(normalizedSlug);
+	const plugin = await getGameServerPlugin(normalizedSlug);
 	if (!plugin) {
 		return { ok: false, status: 404, error: 'Unknown game slug.' };
 	}

@@ -119,8 +119,8 @@ const demoUser: PublicUser = {
 describe('Unified 20+ Game Server Registry & Sync Service', () => {
 	it('registers kerb-racing plugin and rejects unknown game slugs safely', async () => {
 		expect(listRegisteredGameSlugs()).toContain('kerb-racing');
-		expect(getGameServerPlugin('kerb-racing')).not.toBeNull();
-		expect(getGameServerPlugin('unknown-game')).toBeNull();
+		expect(await getGameServerPlugin('kerb-racing')).not.toBeNull();
+		expect(await getGameServerPlugin('unknown-game')).toBeNull();
 
 		const { gamesRepo } = createInMemoryUnifiedRepos();
 		const res = await loadUnifiedGameState(gamesRepo, demoUser, 'unknown-game');
@@ -457,15 +457,16 @@ describe('Unified 20+ Game Server Registry & Sync Service', () => {
 		expect(replayRejected).toMatchObject({ ok: false, status: 409 });
 	});
 
-	it('sums gold/silver/bronze medals and wins across games in global rankings and rejects invalid Kerb bounds', () => {
-		const badPos = getGameServerPlugin('kerb-racing')?.validateScore({
+	it('sums gold/silver/bronze medals and wins across games in global rankings and rejects invalid Kerb bounds', async () => {
+		const kerbPlugin = await getGameServerPlugin('kerb-racing');
+		const badPos = kerbPlugin?.validateScore({
 			boardKey: 'club-circuit:race',
 			value: 35000,
 			meta: { trackId: 'club-circuit', mode: 'race', carId: 'gt3', playerPosition: 7 }
 		});
 		expect(badPos?.meta.playerPosition).toBe(0);
 
-		const impossibleGt3 = getGameServerPlugin('kerb-racing')?.validateScore({
+		const impossibleGt3 = kerbPlugin?.validateScore({
 			boardKey: 'club-circuit:time-trial',
 			value: 11_000,
 			meta: { trackId: 'club-circuit', mode: 'time-trial', carId: 'gt3' }

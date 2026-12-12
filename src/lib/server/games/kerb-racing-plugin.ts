@@ -1,4 +1,4 @@
-import { formatLapTime } from '#lib/games/kerb-racing/game/hud-state.svelte.js';
+import { formatLapTime } from '#lib/games/kerb-racing/game/timing.js';
 import { getCarSpec, getLivery, type CarId } from '#lib/games/kerb-racing/physics/catalog.js';
 import { VEHICLE_CONSTANTS } from '#lib/games/kerb-racing/physics/constants.js';
 import {

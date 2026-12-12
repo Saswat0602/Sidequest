@@ -138,7 +138,7 @@ export async function loadUnifiedGameState(
 	user: PublicUser,
 	slug: string
 ): Promise<UnifiedStateSyncResult> {
-	const plugin = getGameServerPlugin(slug);
+	const plugin = await getGameServerPlugin(slug);
 	if (!plugin) return { ok: false, status: 404, error: 'Unknown game slug.' };
 
 	const existing = await gamesRepo.getGameState(user.id, slug);
@@ -188,7 +188,7 @@ export async function syncUnifiedGameState(
 	slug: string,
 	rawJson: string
 ): Promise<UnifiedStateSyncResult> {
-	const plugin = getGameServerPlugin(slug);
+	const plugin = await getGameServerPlugin(slug);
 	if (!plugin) return { ok: false, status: 404, error: 'Unknown game slug.' };
 	if (Buffer.byteLength(rawJson, 'utf8') > MAX_STATE_BYTES) {
 		return { ok: false, status: 413, error: 'Save payload exceeds 64 KB limit.' };
@@ -352,7 +352,7 @@ export async function submitUnifiedGameScore(
 	rawScore: unknown,
 	antiCheat?: ScoreAntiCheatOptions
 ): Promise<UnifiedScoreResult> {
-	const plugin = getGameServerPlugin(slug);
+	const plugin = await getGameServerPlugin(slug);
 	if (!plugin) return { ok: false, status: 404, error: 'Unknown game slug.' };
 
 	const validated = plugin.validateScore(rawScore);
@@ -429,10 +429,11 @@ export async function fetchAccountOverview(
 		globalRepo.getUserRanking(user.id)
 	]);
 
+	const plugins = await Promise.all(states.map((st) => getGameServerPlugin(st.gameSlug)));
 	const summaries: Record<string, GameResumeSummaryItem> = {};
-	for (const st of states) {
-		const plugin = getGameServerPlugin(st.gameSlug);
-		const rawMetrics = plugin?.extractMetrics?.(st.state);
+	for (let i = 0; i < states.length; i += 1) {
+		const st = states[i];
+		const rawMetrics = plugins[i]?.extractMetrics?.(st.state);
 		summaries[st.gameSlug] = {
 			gameSlug: st.gameSlug,
 			resumeSummary: st.resumeSummary,

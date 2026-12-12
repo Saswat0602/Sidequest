@@ -934,14 +934,14 @@
 
 **Acceptance criteria:**
 
-- [ ] All 3 games serve cleanly via `/games/[slug]`; unknown/disabled slugs return HTTP `404`.
-- [ ] `src/lib/server/` has `0` `.svelte.ts` imports; direct `/games/<slug>` entry does not block behind an extra `/api/auth/me` waterfall.
+- [x] All 3 games serve cleanly via `/games/[slug]`; unknown/disabled slugs return HTTP `404`.
+- [x] `src/lib/server/` has `0` `.svelte.ts` imports; direct `/games/<slug>` entry does not block behind an extra `/api/auth/me` waterfall.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit && npm run test:e2e -- tests/e2e/hub.spec.ts`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Verify `GameAccessGate` instant guest/auth continuation and 0–1 click play flow (`audit/#8`).
+- [x] Tests pass: `npm run test:unit && npm run test:e2e -- tests/e2e/hub.spec.ts`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Verify `GameAccessGate` instant guest/auth continuation and 0–1 click play flow (`audit/#8`).
 
 **Dependencies:** Task 9.4, Task 13.2
 

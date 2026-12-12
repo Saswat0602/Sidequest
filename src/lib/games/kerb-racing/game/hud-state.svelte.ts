@@ -4,7 +4,11 @@ import type {
 	TelemetrySnapshot
 } from '#lib/games/kerb-racing/game/session.js';
 import type { StandingSummaryRow } from '#lib/games/kerb-racing/game/standings.js';
-import type { SectorNumber } from '#lib/games/kerb-racing/game/timing.js';
+import {
+	formatDelta,
+	formatLapTime,
+	type SectorNumber
+} from '#lib/games/kerb-racing/game/timing.js';
 import type { SessionMode } from '#lib/games/kerb-racing/progression/types.js';
 import type { CameraMode } from '#lib/games/kerb-racing/renderer/camera.js';
 import type { SurfaceType } from '#lib/games/kerb-racing/track/types.js';
@@ -38,27 +42,7 @@ export interface GameCanvasControls {
 	getRenderMetrics?: () => { drawCalls: number; geometries: number; textures: number } | null;
 }
 
-export function formatLapTime(seconds: number | null): string {
-	if (seconds === null || !Number.isFinite(seconds) || seconds < 0) {
-		return '--:--.---';
-	}
-	const totalMs = Math.round(seconds * 1000);
-	const mins = Math.floor(totalMs / 60_000);
-	const secs = Math.floor((totalMs % 60_000) / 1000);
-	const ms = totalMs % 1000;
-	const mm = String(mins).padStart(2, '0');
-	const ss = String(secs).padStart(2, '0');
-	const mmm = String(ms).padStart(3, '0');
-	return `${mm}:${ss}.${mmm}`;
-}
-
-export function formatDelta(seconds: number | null): string {
-	if (seconds === null || !Number.isFinite(seconds)) {
-		return '';
-	}
-	const sign = seconds >= 0 ? '+' : '-';
-	return `${sign}${Math.abs(seconds).toFixed(2)}s`;
-}
+export { formatDelta, formatLapTime };
 
 /**
  * Reactive Svelte 5 runes state bridge synced at HUD cadence from RaceSession.

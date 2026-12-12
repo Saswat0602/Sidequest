@@ -1,21 +1,36 @@
-import { pingPongPlugin } from './ping-pong-plugin.js';
-import { kerbRacingServerPlugin } from '#lib/server/games/kerb-racing-plugin.js';
 import type { GameServerPlugin } from '#lib/server/games/types.js';
 
-import { neonDashPlugin } from './neon-dash-plugin.js';
-
-const REGISTERED_PLUGINS: Readonly<Record<string, GameServerPlugin>> = {
-	'ping-pong': pingPongPlugin,
-	'neon-dash': neonDashPlugin,
-	'kerb-racing': kerbRacingServerPlugin
+const PLUGIN_LOADERS: Readonly<Record<string, () => Promise<GameServerPlugin>>> = {
+	'ping-pong': async () => (await import('./ping-pong-plugin.js')).pingPongPlugin,
+	'neon-dash': async () => (await import('./neon-dash-plugin.js')).neonDashPlugin,
+	'kerb-racing': async () =>
+		(await import('#lib/server/games/kerb-racing-plugin.js')).kerbRacingServerPlugin
 };
 
-export function getGameServerPlugin(slug: string): GameServerPlugin | null {
-	return Object.prototype.hasOwnProperty.call(REGISTERED_PLUGINS, slug)
-		? REGISTERED_PLUGINS[slug]
-		: null;
+const pluginCache = new Map<string, Promise<GameServerPlugin | null>>();
+
+export function isRegisteredGameSlug(slug: string): boolean {
+	return Object.prototype.hasOwnProperty.call(PLUGIN_LOADERS, slug.trim().toLowerCase());
 }
 
 export function listRegisteredGameSlugs(): readonly string[] {
-	return Object.keys(REGISTERED_PLUGINS);
+	return Object.keys(PLUGIN_LOADERS);
+}
+
+export async function getGameServerPlugin(slug: string): Promise<GameServerPlugin | null> {
+	const normalized = slug.trim().toLowerCase();
+	const loader = Object.prototype.hasOwnProperty.call(PLUGIN_LOADERS, normalized)
+		? PLUGIN_LOADERS[normalized]
+		: undefined;
+	if (!loader) return null;
+
+	const cached = pluginCache.get(normalized);
+	if (cached) return cached;
+
+	const pending = loader().catch(() => {
+		pluginCache.delete(normalized);
+		return null;
+	});
+	pluginCache.set(normalized, pending);
+	return pending;
 }

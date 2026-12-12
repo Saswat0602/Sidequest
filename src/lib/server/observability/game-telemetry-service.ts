@@ -1,7 +1,7 @@
 import type { Collection } from 'mongodb';
 import { scrubSensitiveText } from '#lib/platform/observability/error-sanitizer.js';
 import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
-import { getGameServerPlugin } from '#lib/server/games/registry.js';
+import { isRegisteredGameSlug } from '#lib/server/games/registry.js';
 import type { GameTelemetryDailyDoc } from '#lib/server/repositories/types.js';
 
 export type GameTelemetryEventKind = 'game_start' | 'game_load_ms' | 'game_crash';
@@ -23,7 +23,7 @@ export function validateGameTelemetryPayload(raw: unknown): ValidatedGameTelemet
 	if (!isPlainRecord(raw)) return null;
 
 	const slug = typeof raw.gameSlug === 'string' ? raw.gameSlug.trim().toLowerCase() : '';
-	if (!slug || !getGameServerPlugin(slug)) return null;
+	if (!slug || !isRegisteredGameSlug(slug)) return null;
 
 	const rawEvent = typeof raw.event === 'string' ? raw.event.trim() : '';
 	if (!VALID_EVENTS.has(rawEvent as GameTelemetryEventKind)) return null;

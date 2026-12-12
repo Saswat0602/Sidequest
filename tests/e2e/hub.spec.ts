@@ -146,8 +146,10 @@ test.describe('Multi-game Hub launcher', () => {
 			pageErrors.push(error.message);
 		});
 
-		await page.goto('/games/nonexistent-arcade-slug');
-		await expect(page.getByTestId('unknown-game-route')).toBeVisible();
+		const unknownRes = await page.goto('/games/nonexistent-arcade-slug');
+		expect(unknownRes?.status()).toBe(404);
+		await expect(page.getByTestId('game-route-error')).toBeVisible();
+		await expect(page.getByTestId('game-route-error')).toContainText('HTTP 404');
 
 		await page.goto('/games/kerb-racing?perf=1');
 		await page.getByTestId('guest-continue-btn').click();
@@ -162,7 +164,9 @@ test.describe('Multi-game Hub launcher', () => {
 			await expect(page.getByTestId('main-menu')).toBeVisible();
 		}
 
-		expect(consoleErrors).toEqual([]);
+		expect(
+			consoleErrors.filter((msg) => !msg.includes('the server responded with a status of 404'))
+		).toEqual([]);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -756,7 +760,9 @@ test.describe('Multi-game Hub launcher', () => {
 		await page.getByTestId('leaderboard-section').scrollIntoViewIfNeeded();
 		await expect.poll(() => globalBoardRequests).toBeGreaterThanOrEqual(1);
 
-		await page.goto('/games/pacman');
-		await expect(page.getByTestId('unknown-game-route')).toBeVisible();
+		const disabledRes = await page.goto('/games/pacman');
+		expect(disabledRes?.status()).toBe(404);
+		await expect(page.getByTestId('game-route-error')).toBeVisible();
+		await expect(page.getByTestId('game-route-error')).toContainText('HTTP 404');
 	});
 });

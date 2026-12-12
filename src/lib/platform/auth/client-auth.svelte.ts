@@ -84,6 +84,29 @@ class ClientAuthStore {
 		return this.user !== null || this.guestActive;
 	}
 
+	hydrateFromLayout(initial: {
+		readonly user: PublicUser | null;
+		readonly dbOnline: boolean;
+		readonly googleEnabled: boolean;
+	}): void {
+		// Never mutate module-scoped store state inside Node SSR across requests.
+		if (typeof window === 'undefined' || this.initialized) return;
+		this.online = initial.dbOnline;
+		this.googleEnabled = initial.googleEnabled;
+		this.user = initial.user;
+		this.guestActive = false;
+		this.initialized = true;
+		if (initial.user) {
+			this.applyAccountPreferences(initial.user.preferences);
+		}
+	}
+
+	syncGuestSessionFlag(): void {
+		if (!this.user) {
+			this.guestActive = this.readGuestFlag();
+		}
+	}
+
 	openSignInModal(redirectRoute: string | null = null, allowGuest = false): void {
 		this.error = null;
 		this.pendingLaunchRoute = redirectRoute;

@@ -6,7 +6,7 @@ import {
 	type HandlingPresetId,
 	type LiveryId
 } from '#lib/games/kerb-racing/physics/catalog.js';
-import { formatLapTime } from '#lib/games/kerb-racing/game/hud-state.svelte.js';
+import { formatLapTime } from '#lib/games/kerb-racing/game/timing.js';
 import {
 	createDefaultCareerSave,
 	isTrackUnlocked,

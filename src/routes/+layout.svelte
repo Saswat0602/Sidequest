@@ -7,11 +7,16 @@
 	import { initThemeMode } from '#lib/platform/theme.svelte.js';
 	import type { LayoutProps } from './$types';
 
-	let { children }: LayoutProps = $props();
+	let { children, data }: LayoutProps = $props();
+
+	$effect.pre(() => {
+		authState.hydrateFromLayout(data.auth);
+	});
 
 	onMount(() => {
 		initThemeMode();
 		initPlatformPreferences();
+		authState.syncGuestSessionFlag();
 	});
 </script>
 

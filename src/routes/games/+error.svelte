@@ -4,7 +4,13 @@
 	import PortalHeader from '#lib/platform/ui/PortalHeader.svelte';
 
 	const isMaintenance = $derived(page.status === 503);
-	const heading = $derived(isMaintenance ? 'Temporarily Unavailable' : 'Game Error');
+	const heading = $derived(
+		isMaintenance
+			? 'Temporarily Unavailable'
+			: page.status === 404
+				? 'Game Not Found'
+				: 'Game Error'
+	);
 </script>
 
 <svelte:head>

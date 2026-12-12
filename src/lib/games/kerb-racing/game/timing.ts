@@ -210,3 +210,25 @@ export class LapTimer {
 		}
 	}
 }
+
+export function formatLapTime(seconds: number | null): string {
+	if (seconds === null || !Number.isFinite(seconds) || seconds < 0) {
+		return '--:--.---';
+	}
+	const totalMs = Math.round(seconds * 1000);
+	const mins = Math.floor(totalMs / 60_000);
+	const secs = Math.floor((totalMs % 60_000) / 1000);
+	const ms = totalMs % 1000;
+	const mm = String(mins).padStart(2, '0');
+	const ss = String(secs).padStart(2, '0');
+	const mmm = String(ms).padStart(3, '0');
+	return `${mm}:${ss}.${mmm}`;
+}
+
+export function formatDelta(seconds: number | null): string {
+	if (seconds === null || !Number.isFinite(seconds)) {
+		return '';
+	}
+	const sign = seconds >= 0 ? '+' : '-';
+	return `${sign}${Math.abs(seconds).toFixed(2)}s`;
+}

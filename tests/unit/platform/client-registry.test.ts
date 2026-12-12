@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { formatDelta, formatLapTime } from '#lib/games/kerb-racing/game/timing.js';
 import { GAME_CATALOG } from '#lib/platform/game-catalog.js';
 import {
 	getClientGameRuntime,
@@ -22,13 +23,13 @@ function collectPlatformSourceFiles(dir: string): string[] {
 }
 
 describe('Side Quest Client/Server Game Registry Parity', () => {
-	it('registers a client runtime and server plugin for every playable game in GAME_CATALOG', () => {
+	it('registers a client runtime and lazy server plugin for every playable game in GAME_CATALOG', async () => {
 		const playable = GAME_CATALOG.filter((game) => game.status === 'playable' && game.enabled);
 		expect(playable.length).toBeGreaterThanOrEqual(3);
 
 		for (const game of playable) {
 			const clientEntry = getClientGameRuntime(game.slug);
-			const serverPlugin = getGameServerPlugin(game.slug);
+			const serverPlugin = await getGameServerPlugin(game.slug);
 			expect(clientEntry).not.toBeNull();
 			expect(serverPlugin).not.toBeNull();
 			expect(clientEntry?.slug).toBe(game.slug);
@@ -38,6 +39,24 @@ describe('Side Quest Client/Server Game Registry Parity', () => {
 		}
 
 		expect([...listClientRegisteredSlugs()].sort()).toEqual([...listRegisteredGameSlugs()].sort());
+	});
+
+	it('keeps src/lib/server free of .svelte imports and uses dynamic /games/[slug] without static per-game routes', () => {
+		const serverFiles = collectPlatformSourceFiles(join(process.cwd(), 'src/lib/server'));
+		const svelteImports: string[] = [];
+		for (const file of serverFiles) {
+			const source = readFileSync(file, 'utf8');
+			if (/\.svelte(\.ts|\.js)?['"]/.test(source)) {
+				svelteImports.push(file);
+			}
+		}
+		expect(svelteImports).toEqual([]);
+
+		for (const slug of ['kerb-racing', 'ping-pong', 'neon-dash']) {
+			expect(existsSync(join(process.cwd(), 'src/routes/games', slug))).toBe(false);
+		}
+		expect(formatLapTime(65.432)).toBe('01:05.432');
+		expect(formatDelta(-0.25)).toBe('-0.25s');
 	});
 
 	it('keeps src/lib/platform free of static game imports outside client-registry.ts', () => {
