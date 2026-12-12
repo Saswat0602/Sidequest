@@ -7,6 +7,19 @@ export interface StorageLike {
 }
 
 export const GAME_SESSION_KEY_PREFIX = 'sq_game_v1_';
+export const GAME_METRICS_KEY_PREFIX = 'sq_game_metrics_v1_';
+
+export function getAccountStorageSuffix(ownerId: string | null): string {
+	return ownerId ? `/${encodeURIComponent(ownerId)}` : '/guest';
+}
+
+export function getOwnerGameStateKey(slug: string, ownerId: string | null): string {
+	return `${GAME_SESSION_KEY_PREFIX}${slug}${getAccountStorageSuffix(ownerId)}`;
+}
+
+export function getOwnerGameMetricsKey(slug: string, ownerId: string | null): string {
+	return `${GAME_METRICS_KEY_PREFIX}${slug}${getAccountStorageSuffix(ownerId)}`;
+}
 
 const tabSessionMemory = new Map<string, string>();
 

@@ -132,7 +132,8 @@ export const pongSaveDescriptor: GameSaveDescriptor<PongSave> = {
 	createDefault: () => parseSave(null),
 	parse: parseSave,
 	merge: mergeSave,
-	summarize
+	summarize,
+	extractMetrics: (s) => extractPongMetrics(s)
 };
 
 export function extractPongMetrics(

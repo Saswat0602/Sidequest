@@ -1,5 +1,6 @@
 import type { Component } from 'svelte';
 import type { UnifiedGameMetrics } from '#lib/platform/progression/types.js';
+import type { StorageLike } from '#lib/platform/storage/json-storage.js';
 
 export interface GameRenderMetrics {
 	readonly drawCalls: number;
@@ -56,11 +57,17 @@ export type ClientGameRuntimeEntry =
 			readonly slug: string;
 			readonly kind: 'svelte';
 			readonly loadComponent: () => Promise<{ default: Component<{ owner: string | null }> }>;
-			readonly loadMetrics?: (ownerId: string | null) => Promise<UnifiedGameMetrics>;
+			readonly loadMetrics?: (
+				ownerId: string | null,
+				storage?: StorageLike | null
+			) => Promise<UnifiedGameMetrics>;
 	  }
 	| {
 			readonly slug: string;
 			readonly kind: 'imperative';
 			readonly createGame: () => Promise<PlayableGame>;
-			readonly loadMetrics?: (ownerId: string | null) => Promise<UnifiedGameMetrics>;
+			readonly loadMetrics?: (
+				ownerId: string | null,
+				storage?: StorageLike | null
+			) => Promise<UnifiedGameMetrics>;
 	  };

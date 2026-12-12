@@ -40,7 +40,10 @@
 		return GAME_CATALOG.filter((game) => game.categories.includes(category));
 	});
 
+	let metricsRequestId = 0;
+
 	function refreshLocalStatsSummary(): void {
+		const requestId = ++metricsRequestId;
 		const ownerId = authState.user?.id ?? null;
 		const cloudSummary = authState.summaries['kerb-racing']?.resumeSummary;
 		kerbStatsSummary = authState.user && cloudSummary ? cloudSummary : null;
@@ -52,6 +55,7 @@
 				return [game.slug, metrics] as const;
 			})
 		).then((pairs) => {
+			if (requestId !== metricsRequestId) return;
 			const next: Record<string, UnifiedGameMetrics> = {};
 			for (const [slug, metrics] of pairs) {
 				if (metrics) next[slug] = metrics;

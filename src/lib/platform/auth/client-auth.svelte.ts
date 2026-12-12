@@ -22,6 +22,7 @@ import type {
 } from '#lib/platform/leaderboard/types.js';
 import {
 	clearPrefixedStorage,
+	GAME_METRICS_KEY_PREFIX,
 	GAME_SESSION_KEY_PREFIX,
 	getResilientSessionStorage,
 	isPlainRecord,
@@ -238,6 +239,7 @@ class ClientAuthStore {
 			this.guestActive = false;
 			this.writeGuestFlag(false);
 			clearPrefixedStorage(GAME_SESSION_KEY_PREFIX, getResilientSessionStorage());
+			clearPrefixedStorage(GAME_METRICS_KEY_PREFIX, getResilientSessionStorage());
 			if (prevUserId) {
 				clearQueuedScoresForUser(prevUserId);
 				void clearAccountReplays(prevUserId);
@@ -269,6 +271,7 @@ class ClientAuthStore {
 			this.guestActive = false;
 			this.writeGuestFlag(false);
 			clearPrefixedStorage(GAME_SESSION_KEY_PREFIX, getResilientSessionStorage());
+			clearPrefixedStorage(GAME_METRICS_KEY_PREFIX, getResilientSessionStorage());
 			if (prevUserId) {
 				clearQueuedScoresForUser(prevUserId);
 				void clearAccountReplays(prevUserId);

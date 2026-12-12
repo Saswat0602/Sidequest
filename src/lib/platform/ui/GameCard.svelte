@@ -57,7 +57,7 @@
 		{#if hasMetrics && metrics}
 			<div
 				data-testid={`game-metrics-${game.id}`}
-				class="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-[var(--ka-ink-secondary)]"
+				class="flex h-5 items-center gap-x-3 overflow-hidden font-mono text-xs leading-5 whitespace-nowrap text-[var(--ka-ink-secondary)]"
 			>
 				{#if metrics.bestScore}
 					<span class="font-semibold text-[var(--ka-ink)]">Best {metrics.bestScore}</span>
@@ -70,9 +70,15 @@
 				{/if}
 			</div>
 		{:else if statsSummary}
-			<p class="truncate font-mono text-xs text-[var(--ka-ink-secondary)]">
+			<p class="h-5 truncate font-mono text-xs leading-5 text-[var(--ka-ink-secondary)]">
 				{statsSummary}
 			</p>
+		{:else}
+			<div
+				data-testid={`game-metrics-empty-${game.id}`}
+				aria-hidden="true"
+				class="h-5 select-none"
+			></div>
 		{/if}
 
 		{#if game.status === 'playable'}

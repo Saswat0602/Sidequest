@@ -80,7 +80,7 @@ Side Quest currently ships **3 playable games** (`kerb-racing`, `ping-pong`, `ne
 
 ### Phase 13: 40-Game Platform Decoupling, Caching & Scaling Architecture _(`P1` Scaling)_
 
-- [ ] **Task 13.1**: Fix Hub metrics `ownerId` key mismatch, avoid importing full game catalogs on `/` & fix `GameCard` CLS (`audit/README.md`, `P1-PERF-02`, `P2-PERF-02`)
+- [x] **Task 13.1**: Fix Hub metrics `ownerId` key mismatch, avoid importing full game catalogs on `/` & fix `GameCard` CLS (`audit/README.md`, `P1-PERF-02`, `P2-PERF-02`)
 - [ ] **Task 13.2**: Decouple `client-auth` & `LeaderboardSection` from game modules; make `GameManifest`/`GameThumbnail` data-driven (`P1-ARCH-01`, `P1-ARCH-02`, `audit/#6`)
 - [ ] **Task 13.3**: Delete redundant static game routes, extract `timing.ts`, lazy-load server plugins & hydrate auth in `+layout.server.ts` (`P1-ARCH-03`, `P2-ARCH-02`, `P2-ARCH-04`, `audit` 0–1 click UX)
 - [ ] **Task 13.4**: Fix `GameShell` imperative init cancellation race, add `<svelte:boundary>` + `+error.svelte` + preload progress UI (`audit/#5`, `P2-ARCH-01`, `P2-ARCH-05`, `P2-PERF-01`)

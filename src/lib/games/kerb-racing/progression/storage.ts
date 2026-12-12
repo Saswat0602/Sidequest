@@ -168,7 +168,8 @@ export const kerbSaveDescriptor: GameSaveDescriptor<CareerSaveData> = {
 			: createDefaultCareerSave(TRACK_CATALOG),
 	merge: (local: CareerSaveData, cloud: CareerSaveData) =>
 		mergeCareerData(local, cloud, TRACK_CATALOG),
-	summarize: (save: CareerSaveData) => summarizeCareerProgress(save, TRACK_CATALOG)
+	summarize: (save: CareerSaveData) => summarizeCareerProgress(save, TRACK_CATALOG),
+	extractMetrics: (save: CareerSaveData) => extractKerbMetrics(save, TRACK_CATALOG)
 };
 
 export const kerbProgressClient = createGameProgressClient(kerbSaveDescriptor);

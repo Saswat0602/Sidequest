@@ -61,7 +61,8 @@ export const dashSaveDescriptor: GameSaveDescriptor<DashSave> = {
 		}
 	}),
 	summarize: (save) =>
-		`Neon Pulse ${save.records['neon-pulse']}% · Gravity Shift ${save.records['gravity-shift']}%`
+		`Neon Pulse ${save.records['neon-pulse']}% · Gravity Shift ${save.records['gravity-shift']}%`,
+	extractMetrics: (save) => extractDashMetrics(save)
 };
 
 export function extractDashMetrics(

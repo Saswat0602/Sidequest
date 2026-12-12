@@ -688,4 +688,53 @@ test.describe('Multi-game Hub launcher', () => {
 		expect(consoleErrors).toEqual([]);
 		expect(pageErrors).toEqual([]);
 	});
+
+	test('isolates owner-scoped Hub card metrics and preserves zero vertical layout shift across cards', async ({
+		page
+	}) => {
+		await page.setViewportSize({ width: 1280, height: 720 });
+		await page.goto('/');
+		await expect(page.getByTestId('game-hub')).toBeVisible();
+
+		const slugs = ['kerb-racing', 'ping-pong', 'neon-dash'] as const;
+		const beforeHeights: Record<string, number> = {};
+		for (const slug of slugs) {
+			const box = await page.getByTestId(`game-card-${slug}`).boundingBox();
+			expect(box).not.toBeNull();
+			beforeHeights[slug] = box?.height ?? 0;
+		}
+
+		// Seed guest raw saves (without cached metrics key) to verify ownerId isolation & legacy backfill
+		await page.evaluate(() => {
+			sessionStorage.setItem(
+				'sq_game_v1_neon-dash/guest',
+				JSON.stringify({
+					schemaVersion: 1,
+					records: { 'neon-pulse': 85, 'gravity-shift': 0 }
+				})
+			);
+			sessionStorage.setItem(
+				'sq_game_v1_kerb-racing/other-user',
+				JSON.stringify({
+					schemaVersion: 3,
+					selectedCarId: 'apex-gt',
+					selectedTrackId: 'club-circuit',
+					records: {
+						'club-circuit': { bestLapSeconds: 39.5, medal: 'gold', completedLaps: 3 }
+					}
+				})
+			);
+		});
+
+		await page.reload();
+		await expect(page.getByTestId('game-metrics-neon-dash')).toContainText('Best 85%');
+		await expect(page.getByTestId('game-metrics-kerb-racing')).toHaveCount(0);
+		await expect(page.getByTestId('game-metrics-empty-kerb-racing')).toBeAttached();
+
+		for (const slug of slugs) {
+			const afterBox = await page.getByTestId(`game-card-${slug}`).boundingBox();
+			expect(afterBox).not.toBeNull();
+			expect(Math.abs((afterBox?.height ?? 0) - beforeHeights[slug])).toBeLessThanOrEqual(1);
+		}
+	});
 });

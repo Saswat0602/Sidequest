@@ -877,14 +877,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Guest and signed-in progress saved in Kerb Racing, Ping Pong, and Neon Dash immediately match Hub card summaries across reload and account switches.
-- [ ] Loading `/` does not fetch full game progression/track catalogs until a game is launched or scrolled/cached cleanly.
+- [x] Guest and signed-in progress saved in Kerb Racing, Ping Pong, and Neon Dash immediately match Hub card summaries across reload and account switches.
+- [x] Loading `/` does not fetch full game progression/track catalogs until a game is launched or scrolled/cached cleanly.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/platform/client-registry.test.ts`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Save guest & signed-in Kerb/Neon progress, return to `/`, and verify card stats + cold network requests.
+- [x] Tests pass: `npm run test:unit -- tests/unit/platform/client-registry.test.ts`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Save guest & signed-in Kerb/Neon progress, return to `/`, and verify card stats + cold network requests.
 
 **Dependencies:** Task 12.6
 

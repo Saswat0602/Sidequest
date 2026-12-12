@@ -1,7 +1,13 @@
-import type { GameProgressEnvelope, GameSaveDescriptor } from '#lib/platform/progression/types.js';
+import type {
+	GameProgressEnvelope,
+	GameSaveDescriptor,
+	UnifiedGameMetrics
+} from '#lib/platform/progression/types.js';
 import {
 	createResilientStorage,
 	GAME_SESSION_KEY_PREFIX,
+	getAccountStorageSuffix,
+	getOwnerGameMetricsKey,
 	getResilientSessionStorage,
 	isPlainRecord,
 	readRawStorage,
@@ -9,6 +15,73 @@ import {
 	type StorageLike,
 	writeRawStorage
 } from '#lib/platform/storage/json-storage.js';
+
+export function createEmptyUnifiedMetrics(): UnifiedGameMetrics {
+	return {
+		bestScore: null,
+		stars: 0,
+		unlockedLevel: 1,
+		plays: 0,
+		lastPlayed: null
+	};
+}
+
+function parseUnifiedGameMetrics(raw: unknown): UnifiedGameMetrics | null {
+	if (!isPlainRecord(raw)) return null;
+	const bestScore = raw.bestScore;
+	const stars = raw.stars;
+	const unlockedLevel = raw.unlockedLevel;
+	const plays = raw.plays;
+	const lastPlayed = raw.lastPlayed;
+	if (bestScore !== null && typeof bestScore !== 'string') return null;
+	if (lastPlayed !== null && typeof lastPlayed !== 'string') return null;
+	if (typeof stars !== 'number' || !Number.isInteger(stars) || stars < 0) return null;
+	if (typeof unlockedLevel !== 'number' || !Number.isInteger(unlockedLevel) || unlockedLevel < 0) {
+		return null;
+	}
+	if (typeof plays !== 'number' || !Number.isInteger(plays) || plays < 0) return null;
+	return { bestScore, stars, unlockedLevel, plays, lastPlayed };
+}
+
+export function readCachedOwnerGameMetrics(
+	slug: string,
+	ownerId: string | null,
+	storage: StorageLike | null = getResilientSessionStorage()
+): UnifiedGameMetrics | null {
+	const raw = readRawStorage(getOwnerGameMetricsKey(slug, ownerId), storage);
+	if (!raw) return null;
+	try {
+		return parseUnifiedGameMetrics(JSON.parse(raw));
+	} catch {
+		return null;
+	}
+}
+
+export function writeCachedOwnerGameMetrics(
+	slug: string,
+	ownerId: string | null,
+	metrics: UnifiedGameMetrics,
+	storage: StorageLike | null = getResilientSessionStorage()
+): void {
+	writeRawStorage(getOwnerGameMetricsKey(slug, ownerId), metrics, storage);
+}
+
+export function createOwnerScopedStorage(
+	storage: StorageLike | null,
+	ownerId: string | null
+): StorageLike | null {
+	if (!storage) return null;
+	const suffix = getAccountStorageSuffix(ownerId);
+	return {
+		getItem: (key) => readRawStorage(`${key}${suffix}`, storage),
+		setItem: (key, value) => {
+			storage.setItem(`${key}${suffix}`, value);
+		},
+		removeItem: (key) => {
+			removeStorageKey(`${key}${suffix}`, storage);
+		}
+	};
+}
 
 const explicitStorageFallbacks = new WeakMap<StorageLike, Map<string, string>>();
 
@@ -144,26 +217,30 @@ export function createAccountStateController<TState>(
 		? createResilientStorage(() => options.storage ?? null, getExplicitFallbackMap(options.storage))
 		: getResilientSessionStorage();
 	const isOnline = options?.online ?? (() => true);
-	const suffix = owner ? `/${encodeURIComponent(owner)}` : '/guest';
+	const suffix = getAccountStorageSuffix(owner);
 	const dirtyKey = `${base.storageKey}${suffix}/dirty`;
-
-	const scopedStorage: StorageLike | null = rawStorage
-		? {
-				getItem: (key) => readRawStorage(`${key}${suffix}`, rawStorage),
-				setItem: (key, value) => rawStorage.setItem(`${key}${suffix}`, value),
-				removeItem: (key) => removeStorageKey(`${key}${suffix}`, rawStorage)
-			}
-		: null;
+	const scopedStorage = createOwnerScopedStorage(rawStorage, owner);
 
 	let state = base.loadLocal(scopedStorage);
 	let dirty = readRawStorage(dirtyKey, rawStorage) === 'true';
 	let version = 0;
 	let pending: Promise<TState | null> = Promise.resolve(null);
 
+	function cacheMetrics(value: TState): void {
+		if (!descriptor.extractMetrics) return;
+		writeCachedOwnerGameMetrics(
+			descriptor.slug,
+			owner,
+			descriptor.extractMetrics(value),
+			rawStorage
+		);
+	}
+
 	function save(value: TState): void {
 		state = value;
 		version += 1;
 		base.saveLocal(value, scopedStorage);
+		cacheMetrics(value);
 		if (owner) {
 			dirty = true;
 			writeRawStorage(dirtyKey, true, rawStorage);
@@ -180,6 +257,7 @@ export function createAccountStateController<TState>(
 		if (!merged || version !== snapshotVersion || !isCurrent()) return null;
 		dirty = false;
 		state = merged;
+		cacheMetrics(merged);
 		removeStorageKey(dirtyKey, rawStorage);
 		return merged;
 	}

@@ -13,6 +13,7 @@ export interface GameSaveDescriptor<TState> {
 	readonly parse: (raw: unknown) => TState;
 	readonly merge: (local: TState, cloud: TState) => TState;
 	readonly summarize: (state: TState) => string;
+	readonly extractMetrics?: (state: TState) => UnifiedGameMetrics;
 }
 
 export interface GameScoreSubmission {

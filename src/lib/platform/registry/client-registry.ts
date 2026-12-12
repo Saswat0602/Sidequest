@@ -1,6 +1,40 @@
 import type { ClientGameRuntimeEntry } from '#lib/platform/engine/types.js';
-import { createGameProgressClient } from '#lib/platform/progression/game-storage.js';
-import { getResilientSessionStorage, readRawStorage } from '#lib/platform/storage/json-storage.js';
+import {
+	createEmptyUnifiedMetrics,
+	createGameProgressClient,
+	createOwnerScopedStorage,
+	readCachedOwnerGameMetrics,
+	writeCachedOwnerGameMetrics
+} from '#lib/platform/progression/game-storage.js';
+import type { GameSaveDescriptor, UnifiedGameMetrics } from '#lib/platform/progression/types.js';
+import {
+	getOwnerGameStateKey,
+	getResilientSessionStorage,
+	readRawStorage,
+	type StorageLike
+} from '#lib/platform/storage/json-storage.js';
+
+function createDescriptorMetricsLoader<TState>(
+	slug: string,
+	loadDescriptor: () => Promise<GameSaveDescriptor<TState>>
+): (ownerId: string | null, storage?: StorageLike | null) => Promise<UnifiedGameMetrics> {
+	return async (ownerId, storageOverride) => {
+		const storage = storageOverride ?? getResilientSessionStorage();
+		const cached = readCachedOwnerGameMetrics(slug, ownerId, storage);
+		if (cached) return cached;
+		if (!readRawStorage(getOwnerGameStateKey(slug, ownerId), storage)) {
+			return createEmptyUnifiedMetrics();
+		}
+		const descriptor = await loadDescriptor();
+		const scoped = createOwnerScopedStorage(storage, ownerId);
+		const state = createGameProgressClient(descriptor).loadLocal(scoped);
+		const metrics = descriptor.extractMetrics
+			? descriptor.extractMetrics(state)
+			: createEmptyUnifiedMetrics();
+		writeCachedOwnerGameMetrics(slug, ownerId, metrics, storage);
+		return metrics;
+	};
+}
 
 /**
  * Lazy-loaded client runtime map mirroring server/games/registry.ts.
@@ -11,43 +45,28 @@ const CLIENT_RUNTIME_REGISTRY: Readonly<Record<string, ClientGameRuntimeEntry>> 
 		slug: 'kerb-racing',
 		kind: 'svelte',
 		loadComponent: () => import('#lib/games/kerb-racing/ui/KerbRacingApp.svelte'),
-		loadMetrics: async () => {
-			const [{ extractKerbMetrics, kerbProgressClient }, { TRACK_CATALOG }] = await Promise.all([
-				import('#lib/games/kerb-racing/progression/storage.js'),
-				import('#lib/games/kerb-racing/track/catalog.js')
-			]);
-			return extractKerbMetrics(kerbProgressClient.loadLocal(), TRACK_CATALOG);
-		}
+		loadMetrics: createDescriptorMetricsLoader('kerb-racing', async () => {
+			const { kerbSaveDescriptor } = await import('#lib/games/kerb-racing/progression/storage.js');
+			return kerbSaveDescriptor;
+		})
 	},
 	'ping-pong': {
 		slug: 'ping-pong',
 		kind: 'svelte',
 		loadComponent: () => import('#lib/games/ping-pong/ui/PongGame.svelte'),
-		loadMetrics: async (ownerId) => {
-			const { extractPongMetrics, parseSave } =
-				await import('#lib/games/ping-pong/progression/state.js');
-			const raw = readRawStorage(
-				'sq_game_v1_ping-pong/' + (ownerId ?? 'guest'),
-				getResilientSessionStorage()
-			);
-			if (!raw) return extractPongMetrics(parseSave({}));
-			try {
-				return extractPongMetrics(parseSave(JSON.parse(raw)));
-			} catch {
-				return extractPongMetrics(parseSave({}));
-			}
-		}
+		loadMetrics: createDescriptorMetricsLoader('ping-pong', async () => {
+			const { pongSaveDescriptor } = await import('#lib/games/ping-pong/progression/state.js');
+			return pongSaveDescriptor;
+		})
 	},
 	'neon-dash': {
 		slug: 'neon-dash',
 		kind: 'svelte',
 		loadComponent: () => import('#lib/games/neon-dash/ui/NeonDash.svelte'),
-		loadMetrics: async () => {
-			const { dashSaveDescriptor, extractDashMetrics } =
-				await import('#lib/games/neon-dash/progression/save.js');
-			const client = createGameProgressClient(dashSaveDescriptor);
-			return extractDashMetrics(client.loadLocal());
-		}
+		loadMetrics: createDescriptorMetricsLoader('neon-dash', async () => {
+			const { dashSaveDescriptor } = await import('#lib/games/neon-dash/progression/save.js');
+			return dashSaveDescriptor;
+		})
 	}
 };
 
