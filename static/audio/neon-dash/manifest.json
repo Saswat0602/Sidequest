@@ -1,0 +1,58 @@
+{
+  "bgm_dash": {
+    "src": "/audio/neon-dash/bgm_dash.ogg",
+    "loop": true,
+    "volume": 0.5,
+    "jitter": 0,
+    "description": "134 BPM driving synthwave runner loop"
+  },
+  "jump": {
+    "src": "/audio/neon-dash/jump.ogg",
+    "loop": false,
+    "volume": 0.82,
+    "jitter": 0.06,
+    "description": "Punchy synth jump"
+  },
+  "air_dash": {
+    "src": "/audio/neon-dash/air_dash.ogg",
+    "loop": false,
+    "volume": 0.85,
+    "jitter": 0.06,
+    "description": "Air-dash jet burst"
+  },
+  "gravity_flip": {
+    "src": "/audio/neon-dash/gravity_flip.ogg",
+    "loop": false,
+    "volume": 0.84,
+    "jitter": 0.06,
+    "description": "Gravity flip sci-fi sweep"
+  },
+  "speed_pad": {
+    "src": "/audio/neon-dash/speed_pad.ogg",
+    "loop": false,
+    "volume": 0.86,
+    "jitter": 0.06,
+    "description": "Speed pad turbo zoom"
+  },
+  "orb_pickup": {
+    "src": "/audio/neon-dash/orb_pickup.ogg",
+    "loop": false,
+    "volume": 0.8,
+    "jitter": 0.06,
+    "description": "Collectible orb chime (pitch-scale for streaks)"
+  },
+  "near_miss": {
+    "src": "/audio/neon-dash/near_miss.ogg",
+    "loop": false,
+    "volume": 0.78,
+    "jitter": 0.06,
+    "description": "Near-miss whip crack"
+  },
+  "crash_shatter": {
+    "src": "/audio/neon-dash/crash_shatter.ogg",
+    "loop": false,
+    "volume": 0.92,
+    "jitter": 0.06,
+    "description": "Neon glass crash shatter"
+  }
+}

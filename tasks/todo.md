@@ -991,14 +991,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Active `static/audio/` ships only `shared`, `pingpong`, and `neon-dash` (with `audio-manifest.test.ts` passing); `audio_manifest` splits per pack.
-- [ ] Leaderboard `GET`s and static routes emit explicit `Cache-Control` headers.
+- [x] Active `static/audio/` ships only `shared`, `pingpong`, and `neon-dash` (with `audio-manifest.test.ts` passing); `audio_manifest` splits per pack.
+- [x] Leaderboard `GET`s and static routes emit explicit `Cache-Control` headers.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/platform/audio-manifest.test.ts`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Inspect build output prerendered HTML files and preview response headers.
+- [x] Tests pass: `npm run test:unit -- tests/unit/platform/audio-manifest.test.ts`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Inspect build output prerendered HTML files and preview response headers.
 
 **Dependencies:** Task 9.1, Task 13.2
 

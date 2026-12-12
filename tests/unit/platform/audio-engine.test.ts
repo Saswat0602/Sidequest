@@ -352,4 +352,54 @@ describe('Side Quest Platform AudioEngine', () => {
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		expect(sources.length).toBe(beforeExitCount);
 	});
+
+	it('loads per-pack manifest.json files lazily without requesting monolithic audio_manifest.json', async () => {
+		const { fetchedUrls } = createFakeAudioEnv();
+		const baseFetch = globalThis.fetch;
+		vi.stubGlobal(
+			'fetch',
+			vi.fn((url: string | URL | Request, init?: RequestInit) => {
+				const u = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+				if (u === '/audio/shared/manifest.json') {
+					fetchedUrls.push(u);
+					return Promise.resolve(
+						Response.json({
+							ui_click: {
+								src: '/audio/shared/ui_click.wav',
+								loop: false,
+								volume: 0.75,
+								jitter: 0,
+								description: 'click'
+							}
+						})
+					);
+				}
+				if (u === '/audio/neon-dash/manifest.json') {
+					fetchedUrls.push(u);
+					return Promise.resolve(
+						Response.json({
+							jump: {
+								src: '/audio/neon-dash/jump.wav',
+								loop: false,
+								volume: 0.8,
+								jitter: 0,
+								description: 'jump'
+							}
+						})
+					);
+				}
+				return baseFetch(url, init);
+			})
+		);
+
+		const engine = new SideQuestAudioEngine();
+		engine.unlock();
+		await engine.preloadForGame('neon-dash');
+
+		expect(fetchedUrls).toContain('/audio/shared/manifest.json');
+		expect(fetchedUrls).toContain('/audio/neon-dash/manifest.json');
+		expect(fetchedUrls).not.toContain('/audio/audio_manifest.json');
+		expect(fetchedUrls).not.toContain('/audio/pingpong/manifest.json');
+		expect(engine.play('neon-dash', 'jump')).toBe(true);
+	});
 });

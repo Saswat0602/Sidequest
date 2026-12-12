@@ -200,6 +200,9 @@ export const AUDIO_PACK_CUES = {
 export type AudioPackId = keyof typeof AUDIO_PACK_CUES;
 export type AudioCueKey<P extends AudioPackId> = (typeof AUDIO_PACK_CUES)[P][number];
 
+export const ACTIVE_AUDIO_PACKS = ['shared', 'pingpong', 'neon-dash'] as const;
+export type ActiveAudioPackId = (typeof ACTIVE_AUDIO_PACKS)[number];
+
 const SLUG_TO_AUDIO_PACK: Readonly<Record<string, AudioPackId | null>> = {
 	'kerb-racing': null,
 	'ping-pong': 'pingpong',

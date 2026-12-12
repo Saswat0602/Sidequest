@@ -1,0 +1,86 @@
+{
+  "ui_hover": {
+    "src": "/audio/shared/ui_hover.ogg",
+    "loop": false,
+    "volume": 0.45,
+    "jitter": 0.03,
+    "description": "Soft hover tick on buttons"
+  },
+  "ui_click": {
+    "src": "/audio/shared/ui_click.ogg",
+    "loop": false,
+    "volume": 0.75,
+    "jitter": 0.04,
+    "description": "Crisp primary button click"
+  },
+  "ui_back": {
+    "src": "/audio/shared/ui_back.ogg",
+    "loop": false,
+    "volume": 0.7,
+    "jitter": 0.03,
+    "description": "Lower back/cancel click"
+  },
+  "ui_toggle": {
+    "src": "/audio/shared/ui_toggle.ogg",
+    "loop": false,
+    "volume": 0.65,
+    "jitter": 0.02,
+    "description": "Switch toggle snap"
+  },
+  "modal_open": {
+    "src": "/audio/shared/modal_open.ogg",
+    "loop": false,
+    "volume": 0.65,
+    "jitter": 0,
+    "description": "Modal/drawer open swoosh"
+  },
+  "modal_close": {
+    "src": "/audio/shared/modal_close.ogg",
+    "loop": false,
+    "volume": 0.65,
+    "jitter": 0,
+    "description": "Modal/drawer close swoosh"
+  },
+  "countdown_321": {
+    "src": "/audio/shared/countdown_321.ogg",
+    "loop": false,
+    "volume": 0.8,
+    "jitter": 0,
+    "description": "Countdown tick (3, 2, 1)"
+  },
+  "countdown_go": {
+    "src": "/audio/shared/countdown_go.ogg",
+    "loop": false,
+    "volume": 0.85,
+    "jitter": 0,
+    "description": "Countdown GO chime"
+  },
+  "star_1": {
+    "src": "/audio/shared/star_1.ogg",
+    "loop": false,
+    "volume": 0.82,
+    "jitter": 0,
+    "description": "1st star earned"
+  },
+  "star_2": {
+    "src": "/audio/shared/star_2.ogg",
+    "loop": false,
+    "volume": 0.85,
+    "jitter": 0,
+    "description": "2nd star earned"
+  },
+  "star_3": {
+    "src": "/audio/shared/star_3.ogg",
+    "loop": false,
+    "volume": 0.9,
+    "jitter": 0,
+    "description": "3rd star earned sparkle"
+  },
+  "error_buzz": {
+    "src": "/audio/shared/error_buzz.ogg",
+    "loop": false,
+    "volume": 0.7,
+    "jitter": 0,
+    "description": "Invalid action buzz"
+  }
+}

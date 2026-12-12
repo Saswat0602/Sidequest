@@ -142,6 +142,43 @@ describe('per-game runtime kill-switch (DISABLED_GAMES & cached game_flags)', ()
 		expect(blocked).toEqual({ ok: false, status: 404, error: 'Game is not available yet.' });
 		vi.doUnmock('#lib/platform/game-catalog.js');
 	});
+
+	it('emits public CDN Cache-Control on online leaderboard GETs and no-store when offline', async () => {
+		vi.resetModules();
+		const offlineGlobal = await import('../../../src/routes/api/leaderboards/global/+server.js');
+		const offlineRes = await offlineGlobal.GET({
+			url: new URL('https://sidequest.example/api/leaderboards/global')
+		} as Parameters<typeof offlineGlobal.GET>[0]);
+		expect(offlineRes.headers.get('Cache-Control')).toBe('no-store');
+
+		vi.doMock('#lib/server/db/container.js', () => ({
+			getServerRepositories: () =>
+				Promise.resolve({
+					globalLeaderboard: { getTopRankings: () => Promise.resolve([]) },
+					games: { getLeaderboard: () => Promise.resolve([]) }
+				})
+		}));
+
+		vi.resetModules();
+		const onlineGlobal = await import('../../../src/routes/api/leaderboards/global/+server.js');
+		const onlineGlobalRes = await onlineGlobal.GET({
+			url: new URL('https://sidequest.example/api/leaderboards/global?limit=10')
+		} as Parameters<typeof onlineGlobal.GET>[0]);
+		expect(onlineGlobalRes.headers.get('Cache-Control')).toBe(
+			'public, s-maxage=15, stale-while-revalidate=60'
+		);
+
+		const onlineGameScores = await import('../../../src/routes/api/games/[slug]/scores/+server.js');
+		const onlineGameRes = await onlineGameScores.GET({
+			params: { slug: 'ping-pong' },
+			url: new URL('https://sidequest.example/api/games/ping-pong/scores?boardKey=solo')
+		} as Parameters<typeof onlineGameScores.GET>[0]);
+		expect(onlineGameRes.headers.get('Cache-Control')).toBe(
+			'public, s-maxage=15, stale-while-revalidate=60'
+		);
+
+		vi.doUnmock('#lib/server/db/container.js');
+	});
 });
 
 describe('cookieless game telemetry validation, aggregation & API route', () => {

@@ -76,17 +76,22 @@ function parseEntry(raw: unknown): ManifestSoundEntry | null {
 	};
 }
 
+function parsePackEntriesJson(raw: unknown): Record<string, ManifestSoundEntry> | null {
+	if (!isPlainRecord(raw)) return null;
+	const entries: Record<string, ManifestSoundEntry> = {};
+	for (const [cueKey, cueVal] of Object.entries(raw)) {
+		const entry = parseEntry(cueVal);
+		if (entry) entries[cueKey] = entry;
+	}
+	return Object.keys(entries).length > 0 ? entries : null;
+}
+
 function parseManifestJson(raw: unknown): RawAudioManifest | null {
 	if (!isPlainRecord(raw)) return null;
 	const parsed: Record<string, Record<string, ManifestSoundEntry>> = {};
 	for (const [packKey, packVal] of Object.entries(raw)) {
-		if (!isPlainRecord(packVal)) continue;
-		const entries: Record<string, ManifestSoundEntry> = {};
-		for (const [cueKey, cueVal] of Object.entries(packVal)) {
-			const entry = parseEntry(cueVal);
-			if (entry) entries[cueKey] = entry;
-		}
-		parsed[packKey] = entries;
+		const entries = parsePackEntriesJson(packVal);
+		if (entries) parsed[packKey] = entries;
 	}
 	return parsed;
 }
@@ -122,8 +127,10 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 	private bgmFilter: BiquadFilterNode | null = null;
 	private sfxGain: GainNode | null = null;
 
-	private manifest: RawAudioManifest | null = null;
+	private manifest: Record<string, Readonly<Record<string, ManifestSoundEntry>>> | null = null;
 	private manifestPromise: Promise<boolean> | null = null;
+	private explicitManifestUrl: string | null = null;
+	private readonly packManifestPromises = new Map<AudioPackId, Promise<boolean>>();
 	private readonly buffers = new Map<string, AudioBuffer>();
 	private readonly loading = new Map<string, InflightCueLoad>();
 	private readonly packEpochs = new Map<AudioPackId, number>();
@@ -253,14 +260,23 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 	}
 
 	init(manifestUrl = '/audio/audio_manifest.json'): Promise<boolean> {
-		if (this.manifest) return Promise.resolve(true);
+		if (manifestUrl !== '/audio/audio_manifest.json') {
+			this.explicitManifestUrl = manifestUrl;
+		}
+		if (this.manifest && this.manifestPromise === null && !this.explicitManifestUrl) {
+			return Promise.resolve(true);
+		}
+		if (this.explicitManifestUrl && this.manifest && this.manifestUrlLoaded === manifestUrl) {
+			return Promise.resolve(true);
+		}
 		if (typeof fetch === 'undefined') return Promise.resolve(false);
 		this.manifestPromise ??= fetch(manifestUrl)
 			.then((res) => (res.ok ? res.json() : null))
 			.then((raw: unknown) => {
 				const parsed = parseManifestJson(raw);
 				if (!parsed) return false;
-				this.manifest = parsed;
+				this.manifest = { ...(this.manifest ?? {}), ...parsed };
+				this.manifestUrlLoaded = manifestUrl;
 				return true;
 			})
 			.catch(() => false)
@@ -268,6 +284,35 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 				this.manifestPromise = null;
 			});
 		return this.manifestPromise;
+	}
+
+	private manifestUrlLoaded: string | null = null;
+
+	private initPack(packId: AudioPackId): Promise<boolean> {
+		if (this.manifest?.[packId]) return Promise.resolve(true);
+		if (this.explicitManifestUrl) return this.init(this.explicitManifestUrl);
+		if (typeof fetch === 'undefined') return Promise.resolve(false);
+
+		const inflight = this.packManifestPromises.get(packId);
+		if (inflight) return inflight;
+
+		const promise = fetch(`/audio/${packId}/manifest.json`)
+			.then((res) => (res.ok ? res.json() : null))
+			.then((raw: unknown) => {
+				const direct = parsePackEntriesJson(raw);
+				if (direct) {
+					this.manifest = { ...(this.manifest ?? {}), [packId]: direct };
+					return true;
+				}
+				return this.init('/audio/audio_manifest.json');
+			})
+			.catch(() => this.init('/audio/audio_manifest.json'))
+			.finally(() => {
+				this.packManifestPromises.delete(packId);
+			});
+
+		this.packManifestPromises.set(packId, promise);
+		return promise;
 	}
 
 	private getEntry(packId: AudioPackId, cue: string): ManifestSoundEntry | null {
@@ -341,7 +386,7 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 		packId: AudioPackId,
 		expectedEpoch: number = this.getPackEpoch(packId)
 	): Promise<void> {
-		const ok = await this.init();
+		const ok = await this.initPack(packId);
 		if (!ok || this.getPackEpoch(packId) !== expectedEpoch) return;
 		const pack = this.manifest?.[packId];
 		if (!pack) return;
@@ -360,7 +405,13 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 	play<P extends AudioPackId>(packId: P, cue: AudioCueKey<P>, opts?: PlaySfxOptions): boolean {
 		const ctx = this.ensureContext();
 		const entry = this.getEntry(packId, cue);
-		if (!ctx || !entry || !this.sfxGain) return false;
+		if (!ctx || !this.sfxGain) return false;
+		if (!entry) {
+			void this.initPack(packId).then((ok) => {
+				if (ok) void this.loadCue(packId, cue);
+			});
+			return false;
+		}
 		if (this.muted || this.hiddenSilenced || ctx.state !== 'running') {
 			void this.loadCue(packId, cue);
 			return false;
@@ -441,7 +492,7 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 	): Promise<boolean> {
 		const expectedEpoch = this.getPackEpoch(packId);
 		const bgmGen = ++this.bgmSequence;
-		if (!(await this.init())) return false;
+		if (!(await this.initPack(packId))) return false;
 		if (this.getPackEpoch(packId) !== expectedEpoch || this.bgmSequence !== bgmGen) return false;
 		const ctx = this.ensureContext();
 		const entry = this.getEntry(packId, cue);
@@ -520,7 +571,7 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 		const reqGen = (this.loopRequests.get(id) ?? 0) + 1;
 		this.loopRequests.set(id, reqGen);
 
-		if (!(await this.init())) return;
+		if (!(await this.initPack(packId))) return;
 		if (this.getPackEpoch(packId) !== expectedEpoch || this.loopRequests.get(id) !== reqGen) {
 			return;
 		}

@@ -84,7 +84,7 @@ Side Quest currently ships **3 playable games** (`kerb-racing`, `ping-pong`, `ne
 - [x] **Task 13.2**: Decouple `client-auth` & `LeaderboardSection` from game modules; make `GameManifest`/`GameThumbnail` data-driven (`P1-ARCH-01`, `P1-ARCH-02`, `audit/#6`)
 - [x] **Task 13.3**: Delete redundant static game routes, extract `timing.ts`, lazy-load server plugins & hydrate auth in `+layout.server.ts` (`P1-ARCH-03`, `P2-ARCH-02`, `P2-ARCH-04`, `audit` 0–1 click UX)
 - [x] **Task 13.4**: Fix `GameShell` imperative init cancellation race, add `<svelte:boundary>` + `+error.svelte` + preload progress UI (`audit/#5`, `P2-ARCH-01`, `P2-ARCH-05`, `P2-PERF-01`)
-- [ ] **Task 13.5**: Enable static prerendering, CDN `Cache-Control` headers, per-pack audio manifests & trim unbuilt `static/audio/` packs (`P1-ARCH-06`, `P1-PERF-03`, `P1-PERF-04`)
+- [x] **Task 13.5**: Enable static prerendering, CDN `Cache-Control` headers, per-pack audio manifests & trim unbuilt `static/audio/` packs (`P1-ARCH-06`, `P1-PERF-03`, `P1-PERF-04`)
 - [ ] **Task 13.6**: Add MongoDB `metrics` projection on `listUserGameStates`, daily/weekly leaderboards, rank/cursor pagination & `scripts/migrate.ts` (`P1-DB-03`, `P1-DB-05`, `P2-DB-04`)
 - [ ] **Checkpoint 13**: `npm run verify` (`0` game bytes in `+layout` chunk), Hub cold-load transfer re-measurement vs baseline
 

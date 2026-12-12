@@ -29,21 +29,21 @@ Audio assets are served lazily per game via `platformAudio` (`Ogg` primary with 
 | `static/audio/neon-dash/`  | Neon Dash (`src/lib/games/neon-dash/`)                          | `.ogg` + `.mp3`            | Generated/bundled pack — **Verify commercial provenance or swap with documented CC0 pack before paid release** |
 | `Kerb Racing` runtime cues | Kerb Racing (`src/lib/games/kerb-racing/audio/sound-engine.ts`) | Web Audio procedural synth | First-party TypeScript synthesis (`AudioContext` oscillators/noise)                                            | First-party code (Side Quest) |
 
-### Pre-Staged Audio Packs (Unreferenced Until Future Games Launch)
+### Pre-Staged Audio Packs (Archived in Local `dev/audio/` Until Future Games Launch)
 
-These directories live in `static/audio/` for upcoming games and are referenced by `static/audio/audio_manifest.json` (`168` total cues across `14` packs):
+Unimplemented audio packs are archived outside `static/audio/` in gitignored `dev/audio/` (with their backup cue map in `dev/audio/audio_manifest.unshipped.json`) so production deployments ship only the active audio packs (`shared`, `pingpong`, `neon-dash`) and split per-pack manifests (`static/audio/<pack>/manifest.json`).
 
-- `static/audio/angrybird/`
-- `static/audio/arcade1-10/`
-- `static/audio/arcade11-20/`
-- `static/audio/devil/`
-- `static/audio/neon-blade/`
-- `static/audio/pacman/`
-- `static/audio/ragdoll-archer/`
-- `static/audio/shooter/`
-- `static/audio/skyhook/`
-- `static/audio/space-dash/`
-- `static/audio/tresure/`
+- `dev/audio/angrybird/`
+- `dev/audio/arcade1-10/`
+- `dev/audio/arcade11-20/`
+- `dev/audio/devil/`
+- `dev/audio/neon-blade/`
+- `dev/audio/pacman/`
+- `dev/audio/ragdoll-archer/`
+- `dev/audio/shooter/`
+- `dev/audio/skyhook/`
+- `dev/audio/space-dash/`
+- `dev/audio/tresure/`
 
 > **Pre-Release Action Item:** Before shipping any new game that activates a pre-staged pack above, record the exact source URL/receipt (or CC0/in-house synth confirmation) in this ledger, or swap `.ogg`/`.mp3` files in place without code edits per `.agent/skills/integrate-game-audio/SKILL.md`.
 

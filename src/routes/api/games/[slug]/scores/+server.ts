@@ -10,12 +10,15 @@ import { submitUnifiedGameScore } from '#lib/server/services/game-sync-service.j
 export const GET: RequestHandler = async ({ params, url }) => {
 	const resolved = await resolveAvailableGamePlugin(params.slug);
 	if (!resolved.ok) {
-		return json({ error: resolved.error }, { status: resolved.status });
+		return json(
+			{ error: resolved.error },
+			{ status: resolved.status, headers: { 'Cache-Control': 'no-store' } }
+		);
 	}
 
 	const repos = await getServerRepositories();
 	if (!repos) {
-		return json({ online: false, entries: [] });
+		return json({ online: false, entries: [] }, { headers: { 'Cache-Control': 'no-store' } });
 	}
 
 	const boardKey = (url.searchParams.get('boardKey') ?? 'default').trim();
@@ -23,7 +26,10 @@ export const GET: RequestHandler = async ({ params, url }) => {
 	const limit = Number.isFinite(rawLimit) ? Math.min(50, Math.max(1, Math.floor(rawLimit))) : 15;
 
 	const entries = await repos.games.getLeaderboard(params.slug, boardKey, limit);
-	return json({ online: true, gameSlug: params.slug, boardKey, entries });
+	return json(
+		{ online: true, gameSlug: params.slug, boardKey, entries },
+		{ headers: { 'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=60' } }
+	);
 };
 
 export const POST: RequestHandler = async ({ request, locals, params }) => {

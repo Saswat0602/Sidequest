@@ -24,6 +24,8 @@ test.describe('Multi-game Hub launcher', () => {
 		expect(headers['x-frame-options']).toBe('DENY');
 		expect(headers['x-content-type-options']).toBe('nosniff');
 		expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
+		expect(headers['cache-control']).toContain('s-maxage=60');
+		expect(headers['vary']).toContain('Cookie');
 		expect(headers['content-security-policy']).toContain("default-src 'self'");
 		expect(headers['content-security-policy']).toContain("object-src 'none'");
 		const resetResponse = await page.request.get('/reset-password');

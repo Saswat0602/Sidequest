@@ -1,0 +1,65 @@
+{
+  "bgm_lofi": {
+    "src": "/audio/pingpong/bgm_lofi.ogg",
+    "loop": true,
+    "volume": 0.22,
+    "jitter": 0,
+    "description": "Subtle lo-fi lounge groove (keep low)"
+  },
+  "paddle_hit_1": {
+    "src": "/audio/pingpong/paddle_hit_1.ogg",
+    "loop": false,
+    "volume": 0.88,
+    "jitter": 0.06,
+    "description": "Hollow wooden paddle tock A"
+  },
+  "paddle_hit_2": {
+    "src": "/audio/pingpong/paddle_hit_2.ogg",
+    "loop": false,
+    "volume": 0.88,
+    "jitter": 0.06,
+    "description": "Hollow wooden paddle tock B"
+  },
+  "table_bounce": {
+    "src": "/audio/pingpong/table_bounce.ogg",
+    "loop": false,
+    "volume": 0.8,
+    "jitter": 0.06,
+    "description": "Crisp table surface pik"
+  },
+  "power_smash": {
+    "src": "/audio/pingpong/power_smash.ogg",
+    "loop": false,
+    "volume": 0.95,
+    "jitter": 0.06,
+    "description": "Power smash crack + air whip"
+  },
+  "net_cord": {
+    "src": "/audio/pingpong/net_cord.ogg",
+    "loop": false,
+    "volume": 0.75,
+    "jitter": 0.06,
+    "description": "Net cord dull thwip"
+  },
+  "point_win": {
+    "src": "/audio/pingpong/point_win.ogg",
+    "loop": false,
+    "volume": 0.82,
+    "jitter": 0,
+    "description": "Point scored chime"
+  },
+  "point_lose": {
+    "src": "/audio/pingpong/point_lose.ogg",
+    "loop": false,
+    "volume": 0.75,
+    "jitter": 0,
+    "description": "Point lost muted tone"
+  },
+  "match_win": {
+    "src": "/audio/pingpong/match_win.ogg",
+    "loop": false,
+    "volume": 0.9,
+    "jitter": 0,
+    "description": "Match won fanfare"
+  }
+}
