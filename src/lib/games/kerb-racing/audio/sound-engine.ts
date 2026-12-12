@@ -1,4 +1,6 @@
 import type { AudioTelemetry, SoundCue } from '#lib/games/kerb-racing/audio/types.js';
+import { platformAudio } from '#lib/platform/audio/audio-engine.js';
+import type { PlatformAudioHandle, SynthBusConnection } from '#lib/platform/audio/types.js';
 
 export interface SoundEngineHandle {
 	unlock: () => void;
@@ -7,17 +9,6 @@ export interface SoundEngineHandle {
 	setMuted: (muted: boolean) => void;
 	isMuted: () => boolean;
 	dispose: () => void;
-}
-
-type AudioContextCtor = new () => AudioContext;
-
-function resolveAudioContextCtor(): AudioContextCtor | null {
-	if (typeof window === 'undefined') return null;
-	const win = window as unknown as {
-		AudioContext?: AudioContextCtor;
-		webkitAudioContext?: AudioContextCtor;
-	};
-	return win.AudioContext ?? win.webkitAudioContext ?? null;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -72,7 +63,7 @@ function buildEngineChain(
 function buildKerbChain(
 	ctx: AudioContext,
 	masterGain: GainNode
-): { osc: OscillatorNode; gain: GainNode } {
+): { osc: OscillatorNode; filter: BiquadFilterNode; gain: GainNode } {
 	const osc = ctx.createOscillator();
 	osc.type = 'sawtooth';
 	osc.frequency.value = 44;
@@ -88,13 +79,13 @@ function buildKerbChain(
 	filter.connect(gain);
 	gain.connect(masterGain);
 	osc.start();
-	return { osc, gain };
+	return { osc, filter, gain };
 }
 
 function buildScreechChain(
 	ctx: AudioContext,
 	masterGain: GainNode
-): { source: AudioBufferSourceNode; gain: GainNode } {
+): { source: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode } {
 	const source = ctx.createBufferSource();
 	source.buffer = createNoiseBuffer(ctx);
 	source.loop = true;
@@ -111,23 +102,26 @@ function buildScreechChain(
 	filter.connect(gain);
 	gain.connect(masterGain);
 	source.start();
-	return { source, gain };
+	return { source, filter, gain };
 }
 
 /**
  * Procedural Web Audio API synthesizer for engine RPM, kerb rumble,
- * tyre screech, barrier impact thuds, and sector/lap chimes.
+ * tyre screech, barrier impact thuds, and sector/lap chimes, routed
+ * through platformAudio's shared AudioContext & SFX gain bus.
  */
-export function createSoundEngine(): SoundEngineHandle {
+export function createSoundEngine(audio: PlatformAudioHandle = platformAudio): SoundEngineHandle {
 	let ctx: AudioContext | null = null;
-	let masterGain: GainNode | null = null;
+	let synthBus: SynthBusConnection | null = null;
 	let engineOsc1: OscillatorNode | null = null;
 	let engineOsc2: OscillatorNode | null = null;
 	let engineFilter: BiquadFilterNode | null = null;
 	let engineGain: GainNode | null = null;
 	let kerbOsc: OscillatorNode | null = null;
+	let kerbFilter: BiquadFilterNode | null = null;
 	let kerbGain: GainNode | null = null;
 	let screechSource: AudioBufferSourceNode | null = null;
+	let screechFilter: BiquadFilterNode | null = null;
 	let screechGain: GainNode | null = null;
 
 	let muted = false;
@@ -136,52 +130,51 @@ export function createSoundEngine(): SoundEngineHandle {
 
 	const ensureInitialized = (): boolean => {
 		if (disposed) return false;
-		if (ctx) return true;
+		if (ctx && synthBus) return true;
 
-		const Ctor = resolveAudioContextCtor();
-		if (!Ctor) return false;
+		const connection = audio.connectSynthBus(masterVolume);
+		if (!connection) return false;
 
 		try {
-			ctx = new Ctor();
-			masterGain = ctx.createGain();
-			masterGain.gain.value = muted ? 0 : masterVolume;
-			masterGain.connect(ctx.destination);
+			ctx = connection.context;
+			synthBus = connection;
+			synthBus.bus.gain.value = muted ? 0 : masterVolume;
 
-			const engine = buildEngineChain(ctx, masterGain);
+			const engine = buildEngineChain(ctx, synthBus.bus);
 			engineOsc1 = engine.osc1;
 			engineOsc2 = engine.osc2;
 			engineFilter = engine.filter;
 			engineGain = engine.gain;
 
-			const kerb = buildKerbChain(ctx, masterGain);
+			const kerb = buildKerbChain(ctx, synthBus.bus);
 			kerbOsc = kerb.osc;
+			kerbFilter = kerb.filter;
 			kerbGain = kerb.gain;
 
-			const screech = buildScreechChain(ctx, masterGain);
+			const screech = buildScreechChain(ctx, synthBus.bus);
 			screechSource = screech.source;
+			screechFilter = screech.filter;
 			screechGain = screech.gain;
 			return true;
 		} catch {
+			connection.dispose();
+			synthBus = null;
 			ctx = null;
 			return false;
 		}
 	};
 
 	const unlock = (): void => {
-		if (!ensureInitialized() || !ctx) return;
-		if (ctx.state === 'suspended') {
-			void ctx.resume().catch(() => {});
-		}
+		audio.unlock();
+		ensureInitialized();
 	};
 
 	const setMuted = (nextMuted: boolean): void => {
 		muted = nextMuted;
-		if (!ctx || !masterGain) return;
+		if (!ctx || !synthBus) return;
 		const now = ctx.currentTime;
-		masterGain.gain.setTargetAtTime(muted ? 0 : masterVolume, now, 0.03);
+		synthBus.bus.gain.setTargetAtTime(muted ? 0 : masterVolume, now, 0.03);
 	};
-
-	const isTabHidden = (): boolean => typeof document !== 'undefined' && document.hidden;
 
 	const playToneBurst = (
 		freqStart: number,
@@ -190,7 +183,16 @@ export function createSoundEngine(): SoundEngineHandle {
 		gainPeak: number,
 		delay = 0
 	): void => {
-		if (!ctx || !masterGain || muted || isTabHidden() || ctx.state !== 'running') return;
+		if (
+			!ctx ||
+			!synthBus ||
+			muted ||
+			audio.muted ||
+			audio.isHiddenSilenced() ||
+			ctx.state !== 'running'
+		) {
+			return;
+		}
 		const startAt = ctx.currentTime + delay;
 		const osc = ctx.createOscillator();
 		const gain = ctx.createGain();
@@ -203,7 +205,7 @@ export function createSoundEngine(): SoundEngineHandle {
 		gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
 
 		osc.connect(gain);
-		gain.connect(masterGain);
+		gain.connect(synthBus.bus);
 		osc.start(startAt);
 		osc.stop(startAt + duration + 0.02);
 	};
@@ -247,7 +249,7 @@ export function createSoundEngine(): SoundEngineHandle {
 		if (ctx.state !== 'running') return;
 
 		const now = ctx.currentTime;
-		if (telemetry.paused || muted || isTabHidden()) {
+		if (telemetry.paused || muted || audio.muted || audio.isHiddenSilenced()) {
 			engineGain.gain.setTargetAtTime(0, now, 0.04);
 			kerbGain.gain.setTargetAtTime(0, now, 0.03);
 			screechGain.gain.setTargetAtTime(0, now, 0.03);
@@ -302,10 +304,18 @@ export function createSoundEngine(): SoundEngineHandle {
 		} catch {
 			// Ignore already-stopped nodes during teardown
 		}
-		masterGain?.disconnect();
-		if (ctx) {
-			void ctx.close().catch(() => {});
-		}
+		engineOsc1?.disconnect();
+		engineOsc2?.disconnect();
+		engineFilter?.disconnect();
+		engineGain?.disconnect();
+		kerbOsc?.disconnect();
+		kerbFilter?.disconnect();
+		kerbGain?.disconnect();
+		screechSource?.disconnect();
+		screechFilter?.disconnect();
+		screechGain?.disconnect();
+		synthBus?.dispose();
+		synthBus = null;
 		ctx = null;
 	};
 
@@ -314,7 +324,7 @@ export function createSoundEngine(): SoundEngineHandle {
 		update,
 		playCue,
 		setMuted,
-		isMuted: () => muted,
+		isMuted: () => muted || audio.muted,
 		dispose
 	};
 }

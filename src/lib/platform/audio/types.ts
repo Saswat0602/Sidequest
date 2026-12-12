@@ -28,6 +28,17 @@ export interface SynthToneOptions {
 	readonly type?: OscillatorType;
 }
 
+export interface SfxOutputConnection {
+	readonly context: AudioContext;
+	readonly node: GainNode;
+}
+
+export interface SynthBusConnection {
+	readonly context: AudioContext;
+	readonly bus: GainNode;
+	readonly dispose: () => void;
+}
+
 export interface AudioPrefs {
 	readonly muted: boolean;
 	readonly masterVolume: number;
@@ -65,6 +76,10 @@ export interface PlatformAudioHandle {
 	setMuted: (muted: boolean) => void;
 	toggleMute: () => boolean;
 	setChannelVolumes: (partial: Partial<Omit<AudioPrefs, 'muted'>>) => void;
+	getSfxOutputNode: () => SfxOutputConnection | null;
+	connectSynthBus: (gain?: number) => SynthBusConnection | null;
+	isBgmActive: () => boolean;
+	subscribe: (listener: (prefs: AudioPrefs) => void) => () => void;
 	releasePack: (packId: AudioPackId) => void;
 	releaseGame: (slug: string) => void;
 }

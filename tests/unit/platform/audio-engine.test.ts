@@ -121,8 +121,11 @@ function createFakeAudioEnv() {
 		return Promise.resolve(new Response(new Uint8Array([1, 2, 3, 4]).buffer));
 	});
 
+	let contextConstructCount = 0;
+
 	class MockAudioContext {
 		constructor() {
+			contextConstructCount += 1;
 			return fakeCtx;
 		}
 	}
@@ -132,7 +135,13 @@ function createFakeAudioEnv() {
 	});
 	vi.stubGlobal('fetch', fetchSpy);
 
-	return { fakeCtx, sources, filterFreq, fetchedUrls };
+	return {
+		fakeCtx,
+		sources,
+		filterFreq,
+		fetchedUrls,
+		getContextConstructCount: () => contextConstructCount
+	};
 }
 
 describe('Side Quest Platform AudioEngine', () => {
@@ -290,5 +299,57 @@ describe('Side Quest Platform AudioEngine', () => {
 		expect(filterFreq.value).toBe(650);
 		expect(engine.play('shared', 'ui_click')).toBe(true);
 		expect(engine.playSynthTone({ fromFreq: 220, toFreq: 440, durationSec: 0.1 })).toBe(true);
+	});
+
+	it('recovers suspended and WebKit interrupted states on unlock, flushes deferred BGM/loops, and notifies subscribers', async () => {
+		const { fakeCtx, sources, getContextConstructCount } = createFakeAudioEnv();
+		fakeCtx.state = 'suspended';
+		fakeCtx.resume = vi.fn(() => {
+			fakeCtx.state = 'running';
+			return Promise.resolve();
+		});
+
+		const engine = new SideQuestAudioEngine();
+		const observedMuted: boolean[] = [];
+		const unsubscribe = engine.subscribe((prefs) => observedMuted.push(prefs.muted));
+
+		// Defer playBgm and playLoop while suspended
+		const startedBeforeUnlock = await engine.playBgm('neon-dash', 'bgm_dash', 0.2);
+		await engine.playLoop('skyhook', 'wind_loop');
+		expect(startedBeforeUnlock).toBe(false);
+		expect(sources.length).toBe(0);
+		expect(engine.isBgmActive()).toBe(false);
+
+		// Simulate Safari/WebKit interruption prior to user gesture
+		(fakeCtx as { state: string }).state = 'interrupted';
+		engine.unlock();
+		await Promise.resolve();
+		await Promise.resolve();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(fakeCtx.resume).toHaveBeenCalledTimes(1);
+		expect(sources.length).toBe(2);
+		expect(engine.isBgmActive()).toBe(true);
+
+		// Verify connectSynthBus reuses single AudioContext and subscribe tracks mute updates
+		const synthBus = engine.connectSynthBus(0.38);
+		expect(synthBus).not.toBeNull();
+		expect(getContextConstructCount()).toBe(1);
+		engine.setMuted(true);
+		engine.setMuted(false);
+		expect(observedMuted).toEqual([true, false]);
+		unsubscribe();
+		synthBus?.dispose();
+
+		// Releasing pack cancels deferred BGM so unlock does not play stale game music
+		engine.releaseGame('neon-dash');
+		engine.stopLoopsForPack('skyhook');
+		fakeCtx.state = 'suspended';
+		const beforeExitCount = sources.length;
+		await engine.playBgm('neon-dash', 'bgm_dash', 0.2);
+		engine.releaseGame('neon-dash');
+		engine.unlock();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(sources.length).toBe(beforeExitCount);
 	});
 });

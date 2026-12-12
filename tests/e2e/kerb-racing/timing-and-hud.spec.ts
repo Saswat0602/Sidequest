@@ -70,6 +70,8 @@ test.describe('Phase 3 timing HUD, minimap, and pause modal', () => {
 		// Toggle mute from inside PauseModal
 		await pauseModal.getByRole('button', { name: 'Mute Audio' }).click();
 		await expect(muteBtn).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.getByTestId('shell-mute-btn')).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.getByTestId('shell-mute-btn')).toContainText('Muted');
 
 		// Resume hides PauseModal, then pause again and Restart resets cleanly
 		await page.getByTestId('resume-button').click();

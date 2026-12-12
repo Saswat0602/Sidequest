@@ -173,6 +173,9 @@
 		};
 
 		platformAudio.setHiddenSilenced(document.hidden);
+		const unsubscribeAudio = platformAudio.subscribe((prefs) => {
+			audioMutedFallback = prefs.muted;
+		});
 		window.addEventListener('pointerdown', handleUnlock, { passive: true });
 		window.addEventListener('keydown', handleUnlock, { passive: true });
 		window.addEventListener('keydown', handleShellKeyDown);
@@ -180,6 +183,7 @@
 		document.addEventListener('visibilitychange', handleVisibilityChange);
 
 		return () => {
+			unsubscribeAudio();
 			window.removeEventListener('pointerdown', handleUnlock);
 			window.removeEventListener('keydown', handleUnlock);
 			window.removeEventListener('keydown', handleShellKeyDown);

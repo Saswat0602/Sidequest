@@ -33,7 +33,7 @@ export class RhythmAudio {
 		const beat = Math.floor((elapsed * bpm) / 60);
 		if (beat === this.lastBeat) return;
 		this.lastBeat = beat;
-		if (this.bgmStarted) return;
+		if (this.bgmStarted || platformAudio.isBgmActive()) return;
 		const pattern = patterns[Number(advanced)];
 		this.tone(beat % 2 === 0 ? 105 : 77, 42, 0.11, 0.14);
 		this.tone(pattern[beat % pattern.length], pattern[beat % pattern.length], 0.22, 0.09);

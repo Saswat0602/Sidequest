@@ -142,9 +142,13 @@
 				set('muted', next);
 			}
 		});
+		const unsubscribeAudio = platformAudio.subscribe((prefs) => {
+			muted = prefs.muted;
+		});
 		window.addEventListener('online', retry);
 		return () => {
 			alive = false;
+			unsubscribeAudio();
 			unregisterBridge?.();
 			window.removeEventListener('online', retry);
 		};
@@ -170,7 +174,6 @@
 		void platformAudio.playBgm('pingpong', 'bgm_lofi', 0.6);
 	}
 	$effect(() => {
-		platformAudio.setMuted(muted);
 		platformAudio.setSlowMo(phase === 'pause');
 		if (phase === 'setup' || phase === 'result') {
 			platformAudio.stopBgm(0.35);

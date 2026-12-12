@@ -81,9 +81,13 @@
 				commit({ ...save, muted: next });
 			}
 		});
+		const unsubscribeAudio = platformAudio.subscribe((prefs) => {
+			muted = prefs.muted;
+		});
 		window.addEventListener('online', retrySync);
 		return () => {
 			mounted = false;
+			unsubscribeAudio();
 			unregisterBridge?.();
 			window.removeEventListener('online', retrySync);
 			audio.dispose();
@@ -91,7 +95,6 @@
 	});
 
 	$effect(() => {
-		audio.setMuted(muted);
 		audio.setPaused(phase === 'pause');
 		if (phase === 'menu' || phase === 'clear') {
 			audio.stopBgm();

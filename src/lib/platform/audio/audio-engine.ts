@@ -9,6 +9,8 @@ import type {
 	PlatformAudioHandle,
 	PlaySfxOptions,
 	RawAudioManifest,
+	SfxOutputConnection,
+	SynthBusConnection,
 	SynthToneOptions
 } from '#lib/platform/audio/types.js';
 import {
@@ -25,6 +27,18 @@ interface ActiveLoopVoice {
 	readonly packId: AudioPackId;
 	readonly source: AudioBufferSourceNode;
 	readonly gain: GainNode;
+}
+
+interface DeferredBgmRequest {
+	readonly packId: AudioPackId;
+	readonly cue: string;
+	readonly fadeSec: number;
+}
+
+interface DeferredLoopRequest {
+	readonly packId: AudioPackId;
+	readonly cue: string;
+	readonly opts?: PlaySfxOptions;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -119,6 +133,10 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 	private currentBgm: ActiveLoopVoice | null = null;
 	private bgmSequence = 0;
 	private hiddenSilenced = false;
+	private boundStateCtx: AudioContext | null = null;
+	private pendingBgm: DeferredBgmRequest | null = null;
+	private readonly pendingLoops = new Map<string, DeferredLoopRequest>();
+	private readonly listeners = new Set<(prefs: AudioPrefs) => void>();
 
 	muted = false;
 	masterVolume = 1;
@@ -136,16 +154,23 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 	}
 
 	private persistPrefs(): void {
-		writeRawStorage(
-			AUDIO_PREFS_KEY,
-			{
-				muted: this.muted,
-				masterVolume: this.masterVolume,
-				bgmVolume: this.bgmVolume,
-				sfxVolume: this.sfxVolume
-			} satisfies AudioPrefs,
-			getBrowserLocalStorage()
-		);
+		writeRawStorage(AUDIO_PREFS_KEY, this.getPrefsSnapshot(), getBrowserLocalStorage());
+	}
+
+	private getPrefsSnapshot(): AudioPrefs {
+		return {
+			muted: this.muted,
+			masterVolume: this.masterVolume,
+			bgmVolume: this.bgmVolume,
+			sfxVolume: this.sfxVolume
+		};
+	}
+
+	private emitPrefs(): void {
+		const snapshot = this.getPrefsSnapshot();
+		for (const listener of this.listeners) {
+			listener(snapshot);
+		}
 	}
 
 	private ensureContext(): AudioContext | null {
@@ -158,31 +183,72 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 		if (!Ctor) return null;
 
 		if (!this.ctx) {
-			this.ctx = new Ctor();
-			this.masterGain = this.ctx.createGain();
+			const ctx = new Ctor();
+			this.ctx = ctx;
+			this.masterGain = ctx.createGain();
 			this.masterGain.gain.value = this.muted || this.hiddenSilenced ? 0 : this.masterVolume;
-			this.masterGain.connect(this.ctx.destination);
+			this.masterGain.connect(ctx.destination);
 
-			this.bgmFilter = this.ctx.createBiquadFilter();
+			this.bgmFilter = ctx.createBiquadFilter();
 			this.bgmFilter.type = 'lowpass';
 			this.bgmFilter.frequency.value = 20_000;
 
-			this.bgmGain = this.ctx.createGain();
+			this.bgmGain = ctx.createGain();
 			this.bgmGain.gain.value = this.bgmVolume;
 			this.bgmGain.connect(this.bgmFilter);
 			this.bgmFilter.connect(this.masterGain);
 
-			this.sfxGain = this.ctx.createGain();
+			this.sfxGain = ctx.createGain();
 			this.sfxGain.gain.value = this.sfxVolume;
 			this.sfxGain.connect(this.masterGain);
+		}
+
+		if (this.boundStateCtx !== this.ctx) {
+			const targetCtx = this.ctx as AudioContext & {
+				addEventListener?: (type: string, listener: () => void) => void;
+			};
+			this.boundStateCtx = this.ctx;
+			targetCtx.addEventListener?.('statechange', () => {
+				if (this.ctx === targetCtx && targetCtx.state === 'running') {
+					this.flushDeferredAudio();
+				}
+			});
 		}
 		return this.ctx;
 	}
 
+	private flushDeferredAudio(): void {
+		if (!this.ctx || this.ctx.state !== 'running') return;
+		const bgm = this.pendingBgm;
+		if (bgm) {
+			this.pendingBgm = null;
+			void this.playBgm(bgm.packId, bgm.cue as AudioCueKey<typeof bgm.packId>, bgm.fadeSec);
+		}
+		if (this.pendingLoops.size > 0) {
+			const loops = [...this.pendingLoops.values()];
+			this.pendingLoops.clear();
+			for (const loop of loops) {
+				void this.playLoop(loop.packId, loop.cue as AudioCueKey<typeof loop.packId>, loop.opts);
+			}
+		}
+	}
+
 	unlock(): void {
 		const ctx = this.ensureContext();
-		if (ctx && ctx.state === 'suspended') {
-			void ctx.resume().catch(() => undefined);
+		if (!ctx) return;
+		if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+			void ctx
+				.resume()
+				.then(() => {
+					if (this.ctx === ctx && ctx.state === 'running') {
+						this.flushDeferredAudio();
+					}
+				})
+				.catch(() => undefined);
+			return;
+		}
+		if (ctx.state === 'running') {
+			this.flushDeferredAudio();
 		}
 	}
 
@@ -388,7 +454,12 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 		if (!buf || !this.bgmGain) return false;
 		if (this.getPackEpoch(packId) !== expectedEpoch || this.bgmSequence !== bgmGen) return false;
 		if (this.currentBgm?.id === id) return true;
+		if (ctx.state !== 'running') {
+			this.pendingBgm = { packId, cue, fadeSec };
+			return false;
+		}
 
+		this.pendingBgm = null;
 		if (this.currentBgm) {
 			this.stopVoice(this.currentBgm, fadeSec);
 			this.currentBgm = null;
@@ -432,6 +503,7 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 
 	stopBgm(fadeSec = 0.35): void {
 		this.bgmSequence += 1;
+		this.pendingBgm = null;
 		this.setSlowMo(false);
 		if (!this.currentBgm) return;
 		this.stopVoice(this.currentBgm, fadeSec);
@@ -462,7 +534,12 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 		if (this.getPackEpoch(packId) !== expectedEpoch || this.loopRequests.get(id) !== reqGen) {
 			return;
 		}
+		if (ctx.state !== 'running') {
+			this.pendingLoops.set(id, { packId, cue, opts });
+			return;
+		}
 
+		this.pendingLoops.delete(id);
 		const src = ctx.createBufferSource();
 		src.buffer = buf;
 		src.loop = true;
@@ -480,6 +557,7 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 	stopLoop<P extends AudioPackId>(packId: P, cue: AudioCueKey<P>, fadeSec = 0.2): void {
 		const id = `${packId}/${cue}`;
 		this.loopRequests.set(id, (this.loopRequests.get(id) ?? 0) + 1);
+		this.pendingLoops.delete(id);
 		const voice = this.activeLoops.get(id);
 		if (!voice) return;
 		this.activeLoops.delete(id);
@@ -488,6 +566,11 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 
 	stopLoopsForPack(packId: AudioPackId, fadeSec = 0.2): void {
 		const prefix = `${packId}/`;
+		for (const key of this.pendingLoops.keys()) {
+			if (key.startsWith(prefix)) {
+				this.pendingLoops.delete(key);
+			}
+		}
 		for (const key of this.loopRequests.keys()) {
 			if (key.startsWith(prefix)) {
 				this.loopRequests.set(key, (this.loopRequests.get(key) ?? 0) + 1);
@@ -534,6 +617,7 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 		this.muted = muted;
 		this.persistPrefs();
 		this.applyEffectiveMasterGain();
+		this.emitPrefs();
 	}
 
 	toggleMute(): boolean {
@@ -559,10 +643,53 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 			}
 		}
 		this.persistPrefs();
+		this.emitPrefs();
+	}
+
+	getSfxOutputNode(): SfxOutputConnection | null {
+		const ctx = this.ensureContext();
+		if (!ctx || !this.sfxGain) return null;
+		return { context: ctx, node: this.sfxGain };
+	}
+
+	connectSynthBus(gain = 1): SynthBusConnection | null {
+		const output = this.getSfxOutputNode();
+		if (!output) return null;
+		const bus = output.context.createGain();
+		bus.gain.value = clamp(gain, 0, 1);
+		bus.connect(output.node);
+		let disposed = false;
+		return {
+			context: output.context,
+			bus,
+			dispose: () => {
+				if (disposed) return;
+				disposed = true;
+				try {
+					bus.disconnect();
+				} catch {
+					// Ignore already-disconnected synth bus during teardown
+				}
+			}
+		};
+	}
+
+	isBgmActive(): boolean {
+		return this.currentBgm !== null;
+	}
+
+	subscribe(listener: (prefs: AudioPrefs) => void): () => void {
+		this.listeners.add(listener);
+		return () => {
+			this.listeners.delete(listener);
+		};
 	}
 
 	releasePack(packId: AudioPackId): void {
 		this.packEpochs.set(packId, this.getPackEpoch(packId) + 1);
+		if (this.pendingBgm?.packId === packId) {
+			this.pendingBgm = null;
+		}
 		const controller = this.packControllers.get(packId);
 		if (controller) {
 			controller.abort();

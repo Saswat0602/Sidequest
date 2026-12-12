@@ -725,14 +725,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Only **1** `AudioContext` exists across the platform; profile `sfxVolume` and mute control Kerb synth sounds.
-- [ ] `unlock()` handles `'suspended'` and `'interrupted'` WebKit states and starts deferred BGM cleanly after gesture.
+- [x] Only **1** `AudioContext` exists across the platform; profile `sfxVolume` and mute control Kerb synth sounds.
+- [x] `unlock()` handles `'suspended'` and `'interrupted'` WebKit states and starts deferred BGM cleanly after gesture.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/platform/audio-engine.test.ts`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Adjust Profile SFX volume, play Kerb Racing, and verify mute label syncs in `GameShell`.
+- [x] Tests pass: `npm run test:unit -- tests/unit/platform/audio-engine.test.ts`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Adjust Profile SFX volume, play Kerb Racing, and verify mute label syncs in `GameShell`.
 
 **Dependencies:** Task 12.2
 

@@ -159,12 +159,16 @@
 			onRestart: startDrivingSession,
 			onMuteToggle: handleToggleMute
 		});
+		const unsubscribeAudio = platformAudio.subscribe((prefs) => {
+			muted = prefs.muted;
+		});
 		window.addEventListener('online', handleOnline);
 		window.addEventListener('blur', autoPauseIfRacing);
 		document.addEventListener('visibilitychange', handleVisibilityChange);
 
 		return () => {
 			mounted = false;
+			unsubscribeAudio();
 			ghostGuard.invalidate();
 			runTokenGuard.invalidate();
 			unregisterBridge?.();
