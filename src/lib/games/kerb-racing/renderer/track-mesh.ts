@@ -10,6 +10,11 @@ export interface TrackMeshHandle {
 	dispose: () => void;
 }
 
+export interface TrackMeshOptions {
+	readonly anisotropy?: number;
+	readonly receiveShadows?: boolean;
+}
+
 interface RibbonConfig {
 	samples: readonly SplineSample[];
 	leftOffset: number;
@@ -228,12 +233,16 @@ function buildStartGantry(
  */
 export function buildTrackMeshes(
 	index: TrackSpatialIndex,
-	definition: TrackDefinition
+	definition: TrackDefinition,
+	options: TrackMeshOptions = {}
 ): TrackMeshHandle {
+	const receiveShadows = options.receiveShadows ?? true;
 	const group = new THREE.Group();
 	group.name = `track-${definition.id}`;
 
-	const materials = createTrackMaterialSet(definition.palette);
+	const materials = createTrackMaterialSet(definition.palette, {
+		anisotropy: options.anisotropy
+	});
 	const geometries: THREE.BufferGeometry[] = [];
 
 	const ringSegments = 360;
@@ -261,7 +270,7 @@ export function buildTrackMeshes(
 	const groundMesh = new THREE.Mesh(groundGeo, materials.ground);
 	groundMesh.rotation.x = -Math.PI / 2;
 	groundMesh.position.y = -0.18;
-	groundMesh.receiveShadow = true;
+	groundMesh.receiveShadow = receiveShadows;
 	group.add(groundMesh);
 
 	// Left & right runoff aprons
@@ -287,8 +296,8 @@ export function buildTrackMeshes(
 
 	const leftRunoff = new THREE.Mesh(leftRunoffGeo, materials.runoff);
 	const rightRunoff = new THREE.Mesh(rightRunoffGeo, materials.runoff);
-	leftRunoff.receiveShadow = true;
-	rightRunoff.receiveShadow = true;
+	leftRunoff.receiveShadow = receiveShadows;
+	rightRunoff.receiveShadow = receiveShadows;
 	group.add(leftRunoff, rightRunoff);
 
 	// Embankment skirts blending elevated hills into ground plane
@@ -297,8 +306,8 @@ export function buildTrackMeshes(
 	geometries.push(leftSkirtGeo, rightSkirtGeo);
 	const leftSkirt = new THREE.Mesh(leftSkirtGeo, materials.ground);
 	const rightSkirt = new THREE.Mesh(rightSkirtGeo, materials.ground);
-	leftSkirt.receiveShadow = true;
-	rightSkirt.receiveShadow = true;
+	leftSkirt.receiveShadow = receiveShadows;
+	rightSkirt.receiveShadow = receiveShadows;
 	group.add(leftSkirt, rightSkirt);
 
 	// Main asphalt ribbon
@@ -313,7 +322,7 @@ export function buildTrackMeshes(
 	});
 	geometries.push(roadGeo);
 	const roadMesh = new THREE.Mesh(roadGeo, materials.asphalt);
-	roadMesh.receiveShadow = true;
+	roadMesh.receiveShadow = receiveShadows;
 	group.add(roadMesh);
 
 	// Segmented apex/exit kerbs aligned strictly to TrackDefinition.kerbs
@@ -337,7 +346,7 @@ export function buildTrackMeshes(
 		});
 		geometries.push(kerbGeo);
 		const kerbMesh = new THREE.Mesh(kerbGeo, isRumble ? materials.kerbRumble : materials.kerbFlat);
-		kerbMesh.receiveShadow = true;
+		kerbMesh.receiveShadow = receiveShadows;
 		group.add(kerbMesh);
 	}
 
@@ -347,8 +356,8 @@ export function buildTrackMeshes(
 	geometries.push(leftBarrierGeo, rightBarrierGeo);
 	const leftBarrier = new THREE.Mesh(leftBarrierGeo, materials.barrier);
 	const rightBarrier = new THREE.Mesh(rightBarrierGeo, materials.barrier);
-	leftBarrier.castShadow = true;
-	rightBarrier.castShadow = true;
+	leftBarrier.castShadow = receiveShadows;
+	rightBarrier.castShadow = receiveShadows;
 	group.add(leftBarrier, rightBarrier);
 
 	// Start / Finish gantry

@@ -274,10 +274,11 @@
 		viewport.scene.add(ghostMeshRef.group);
 
 		if (session) {
+			const castShadows = viewport.getQualityProfile().directionalShadows;
 			viewport.mountTrack(session.trackIndex, track, atmosphere);
 			for (let i = 0; i < session.aiSlots.length; i += 1) {
 				const slot = session.aiSlots[i];
-				const aiMesh = createCarMesh(slot.entry.liveryHex, { nightLights });
+				const aiMesh = createCarMesh(slot.entry.liveryHex, { nightLights, castShadows });
 				aiMesh.updateFromState(slot.vehicle);
 				viewport.scene.add(aiMesh.group);
 				aiMeshRefs.push(aiMesh);
@@ -286,12 +287,16 @@
 			syncAiMeshes(viewport, session);
 		}
 
-		carMeshRef = createCarMesh(liveryHex, { nightLights });
+		carMeshRef = createCarMesh(liveryHex, {
+			nightLights,
+			castShadows: viewport.getQualityProfile().directionalShadows
+		});
 		if (session) {
 			carMeshRef.updateFromState(session.vehicle);
 			cameraRig.snapToVehicle(viewport.camera, session.vehicle);
 		}
 		viewport.scene.add(carMeshRef.group);
+		viewport.compile();
 
 		if (canvasEl) {
 			viewport.resize(
@@ -717,6 +722,7 @@
 		if (!viewport) return;
 
 		const nightLights = isNightSceneActive(track, atmosphere);
+		const castShadows = viewport.getQualityProfile().directionalShadows;
 
 		if (activeTrackId !== track.id || activeMode !== mode) {
 			const trackChanged = activeTrackId !== track.id;
@@ -735,7 +741,7 @@
 
 			for (let i = 0; i < sessionRef.aiSlots.length; i += 1) {
 				const slot = sessionRef.aiSlots[i];
-				const aiMesh = createCarMesh(slot.entry.liveryHex, { nightLights });
+				const aiMesh = createCarMesh(slot.entry.liveryHex, { nightLights, castShadows });
 				aiMesh.updateFromState(slot.vehicle);
 				viewport.scene.add(aiMesh.group);
 				aiMeshRefs.push(aiMesh);
@@ -760,11 +766,12 @@
 				viewport.scene.remove(carMeshRef.group);
 				carMeshRef.dispose();
 			}
-			carMeshRef = createCarMesh(liveryHex, { nightLights });
+			carMeshRef = createCarMesh(liveryHex, { nightLights, castShadows });
 			if (sessionRef) {
 				carMeshRef.updateFromState(sessionRef.vehicle);
 			}
 			viewport.scene.add(carMeshRef.group);
+			viewport.compile();
 		} else {
 			carMeshRef.setNightLights(nightLights);
 		}

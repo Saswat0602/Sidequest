@@ -783,14 +783,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Car draw calls per 8-car grid drop by >= 50% in `?perf=1`.
-- [ ] `renderer.compile()` executes on track load and low/mobile quality skips directional shadow pass cleanly.
+- [x] Car draw calls per 8-car grid drop by >= 50% in `?perf=1`.
+- [x] `renderer.compile()` executes on track load and low/mobile quality skips directional shadow pass cleanly.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit && npm run test:e2e -- tests/e2e/kerb-racing/`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Inspect `?perf=1` `DC:` readout before/after merge.
+- [x] Tests pass: `npm run test:unit && npm run test:e2e -- tests/e2e/kerb-racing/`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Inspect `?perf=1` `DC:` readout before/after merge.
 
 **Dependencies:** Task 12.1
 

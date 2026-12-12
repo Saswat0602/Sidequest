@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { VehicleState } from '#lib/games/kerb-racing/physics/types.js';
 
 export interface CarMeshOptions {
 	ghost?: boolean;
 	nightLights?: boolean;
+	castShadows?: boolean;
 }
 
 export interface CarMeshHandle {
@@ -16,6 +18,11 @@ export interface CarMeshHandle {
 interface WheelAssembly {
 	steerPivot: THREE.Group;
 	spinPivot: THREE.Group;
+}
+
+interface MaterialGeometryBucket {
+	readonly geos: THREE.BufferGeometry[];
+	castShadow: boolean;
 }
 
 function createContactShadowTexture(): THREE.CanvasTexture | null {
@@ -38,11 +45,47 @@ function createContactShadowTexture(): THREE.CanvasTexture | null {
 	return tex;
 }
 
+function buildColoredCylinder(
+	radius: number,
+	width: number,
+	segments: number,
+	colorHex: string
+): THREE.BufferGeometry {
+	const geo = new THREE.CylinderGeometry(radius, radius, width, segments);
+	geo.rotateZ(Math.PI / 2);
+	const count = geo.attributes.position.count;
+	const colors = new Float32Array(count * 3);
+	const color = new THREE.Color(colorHex);
+	for (let i = 0; i < count; i += 1) {
+		const base = i * 3;
+		colors[base] = color.r;
+		colors[base + 1] = color.g;
+		colors[base + 2] = color.b;
+	}
+	geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+	return geo;
+}
+
+function buildMergedWheelGeometry(
+	tyreRadius: number,
+	tyreWidth: number,
+	rimWidth: number
+): THREE.BufferGeometry {
+	const tyreGeo = buildColoredCylinder(tyreRadius, tyreWidth, 18, '#18181b');
+	const rimGeo = buildColoredCylinder(0.2, rimWidth, 12, '#cbd5e1');
+	const merged = mergeGeometries([tyreGeo, rimGeo], false);
+	if (merged) {
+		tyreGeo.dispose();
+		rimGeo.dispose();
+		return merged;
+	}
+	rimGeo.dispose();
+	return tyreGeo;
+}
+
 function createWheelAssembly(
-	tyreGeo: THREE.BufferGeometry,
-	rimGeo: THREE.BufferGeometry,
-	tyreMat: THREE.Material,
-	rimMat: THREE.Material,
+	wheelGeo: THREE.BufferGeometry,
+	wheelMat: THREE.Material,
 	x: number,
 	y: number,
 	z: number,
@@ -52,28 +95,72 @@ function createWheelAssembly(
 	steerPivot.position.set(x, y, z);
 
 	const spinPivot = new THREE.Group();
-	const tyre = new THREE.Mesh(tyreGeo, tyreMat);
-	tyre.rotation.z = Math.PI / 2;
-	tyre.castShadow = castShadow;
+	const wheelMesh = new THREE.Mesh(wheelGeo, wheelMat);
+	wheelMesh.castShadow = castShadow;
 
-	const rim = new THREE.Mesh(rimGeo, rimMat);
-	rim.rotation.z = Math.PI / 2;
-
-	spinPivot.add(tyre, rim);
+	spinPivot.add(wheelMesh);
 	steerPivot.add(spinPivot);
 	return { steerPivot, spinPivot };
 }
 
+function queueChassisPart(
+	buckets: Map<THREE.Material, MaterialGeometryBucket>,
+	mat: THREE.Material,
+	geo: THREE.BufferGeometry,
+	x: number,
+	y: number,
+	z: number,
+	castShadow = false
+): void {
+	geo.translate(x, y, z);
+	let bucket = buckets.get(mat);
+	if (!bucket) {
+		bucket = { geos: [], castShadow: false };
+		buckets.set(mat, bucket);
+	}
+	bucket.geos.push(geo);
+	if (castShadow) bucket.castShadow = true;
+}
+
+function flushMergedBuckets(
+	buckets: Map<THREE.Material, MaterialGeometryBucket>,
+	bodyGroup: THREE.Group,
+	geometries: THREE.BufferGeometry[],
+	shadowEnabled: boolean
+): void {
+	for (const [mat, bucket] of buckets.entries()) {
+		const finalGeo =
+			bucket.geos.length === 1 ? bucket.geos[0] : mergeGeometries(bucket.geos, false);
+		if (finalGeo && bucket.geos.length > 1) {
+			for (const g of bucket.geos) g.dispose();
+			geometries.push(finalGeo);
+			const mesh = new THREE.Mesh(finalGeo, mat);
+			mesh.castShadow = shadowEnabled && bucket.castShadow;
+			mesh.receiveShadow = shadowEnabled;
+			bodyGroup.add(mesh);
+			continue;
+		}
+		for (const geo of bucket.geos) {
+			geometries.push(geo);
+			const mesh = new THREE.Mesh(geo, mat);
+			mesh.castShadow = shadowEnabled && bucket.castShadow;
+			mesh.receiveShadow = shadowEnabled;
+			bodyGroup.add(mesh);
+		}
+	}
+}
+
 /**
  * Builds a stylized procedural motorsport race car oriented toward -Z,
- * with steering front hubs, spinning tyres, active brake lights, radial contact shadow,
- * dusk/night headlights, and optional translucent Time Trial ghost rendering.
+ * merging static chassis sub-geometries by material and tyres+rims per wheel
+ * so an 8-car grid cuts GPU draw calls by more than half.
  */
 export function createCarMesh(
 	liveryColor = '#ef4444',
 	options: CarMeshOptions = {}
 ): CarMeshHandle {
 	const isGhost = Boolean(options.ghost);
+	const shadowEnabled = !isGhost && (options.castShadows ?? true);
 	const group = new THREE.Group();
 	group.name = isGhost ? 'ghost-car' : 'race-car';
 
@@ -89,6 +176,7 @@ export function createCarMesh(
 			isGhost
 				? {
 						...params,
+						vertexColors: false,
 						color: '#38bdf8',
 						emissive: new THREE.Color('#0284c7'),
 						emissiveIntensity: 0.35,
@@ -106,8 +194,12 @@ export function createCarMesh(
 	const carbonMat = makeMat({ color: '#111827', roughness: 0.6, metalness: 0.25 });
 	const canopyMat = makeMat({ color: '#0f172a', roughness: 0.15, metalness: 0.85 });
 	const accentMat = makeMat({ color: '#f8fafc', roughness: 0.4, metalness: 0.2 });
-	const tyreMat = makeMat({ color: '#18181b', roughness: 0.85, metalness: 0.05 });
-	const rimMat = makeMat({ color: '#cbd5e1', roughness: 0.35, metalness: 0.8 });
+	const wheelMat = makeMat({
+		color: '#ffffff',
+		roughness: 0.65,
+		metalness: 0.3,
+		vertexColors: !isGhost
+	});
 	const brakeLightMat = makeMat({
 		color: '#7f1d1d',
 		emissive: new THREE.Color('#ef4444'),
@@ -130,6 +222,7 @@ export function createCarMesh(
 	});
 	materials.push(beamMat);
 
+	const chassisBuckets = new Map<THREE.Material, MaterialGeometryBucket>();
 	const addPart = (
 		geo: THREE.BufferGeometry,
 		mat: THREE.Material,
@@ -137,64 +230,62 @@ export function createCarMesh(
 		y: number,
 		z: number,
 		castShadow = false
-	): THREE.Mesh => {
-		geometries.push(geo);
-		const mesh = new THREE.Mesh(geo, mat);
-		mesh.position.set(x, y, z);
-		mesh.castShadow = !isGhost && castShadow;
-		mesh.receiveShadow = !isGhost;
-		bodyGroup.add(mesh);
-		return mesh;
+	): void => {
+		queueChassisPart(chassisBuckets, mat, geo, x, y, z, castShadow);
 	};
 
-	// Floor & splitter (primary shadow silhouette caster)
+	// Floor & splitter + chassis monocoque + wings + roll hoop
 	addPart(new THREE.BoxGeometry(1.78, 0.1, 4.25), carbonMat, 0, 0.22, 0, true);
-	// Main sculpted monocoque
 	addPart(new THREE.BoxGeometry(0.98, 0.34, 4.05), primaryMat, 0, 0.44, 0.05, true);
-	// Tapered nose cone
 	addPart(new THREE.BoxGeometry(0.76, 0.22, 1.15), primaryMat, 0, 0.38, -1.65, false);
-	// Sidepods
 	addPart(new THREE.BoxGeometry(0.38, 0.28, 2.05), primaryMat, -0.68, 0.38, 0.22, false);
 	addPart(new THREE.BoxGeometry(0.38, 0.28, 2.05), primaryMat, 0.68, 0.38, 0.22, false);
-	// Racing stripe & engine cover fin
 	addPart(new THREE.BoxGeometry(0.24, 0.04, 2.4), accentMat, 0, 0.63, 0.45, false);
-	// Cockpit canopy & roll hoop
 	addPart(new THREE.BoxGeometry(0.66, 0.24, 1.15), canopyMat, 0, 0.67, 0.05, false);
 	addPart(new THREE.BoxGeometry(0.56, 0.28, 0.22), carbonMat, 0, 0.72, 0.68, false);
-	// Front wing
 	addPart(new THREE.BoxGeometry(1.9, 0.07, 0.46), carbonMat, 0, 0.22, -2.05, false);
-	// Rear wing & endplates
 	addPart(new THREE.BoxGeometry(1.76, 0.08, 0.42), primaryMat, 0, 0.96, 1.92, true);
 	addPart(new THREE.BoxGeometry(0.06, 0.32, 0.48), carbonMat, -0.88, 0.85, 1.92, false);
 	addPart(new THREE.BoxGeometry(0.06, 0.32, 0.48), carbonMat, 0.88, 0.85, 1.92, false);
 	addPart(new THREE.BoxGeometry(0.08, 0.42, 0.22), carbonMat, -0.34, 0.72, 1.88, false);
 	addPart(new THREE.BoxGeometry(0.08, 0.42, 0.22), carbonMat, 0.34, 0.72, 1.88, false);
-	// Active rear brake light bar + rain light
 	addPart(new THREE.BoxGeometry(0.54, 0.09, 0.08), brakeLightMat, -0.45, 0.45, 2.08, false);
 	addPart(new THREE.BoxGeometry(0.54, 0.09, 0.08), brakeLightMat, 0.45, 0.45, 2.08, false);
 	addPart(new THREE.BoxGeometry(0.14, 0.14, 0.08), brakeLightMat, 0, 0.32, 2.12, false);
 
-	// Front headlight lenses + optional projected road beam mesh for dusk/night visibility
 	let headlightBeamGroup: THREE.Group | null = null;
 	if (!isGhost) {
 		addPart(new THREE.BoxGeometry(0.18, 0.07, 0.08), headlightMat, -0.34, 0.36, -2.22, false);
 		addPart(new THREE.BoxGeometry(0.18, 0.07, 0.08), headlightMat, 0.34, 0.36, -2.22, false);
 
 		headlightBeamGroup = new THREE.Group();
-		const beamGeo = new THREE.ConeGeometry(2.6, 15.0, 12, 1, true);
-		beamGeo.translate(0, -7.5, 0);
-		beamGeo.rotateX(Math.PI / 2);
-		geometries.push(beamGeo);
+		const leftBeamGeo = new THREE.ConeGeometry(2.6, 15.0, 12, 1, true);
+		leftBeamGeo.translate(0, -7.5, 0);
+		leftBeamGeo.rotateX(Math.PI / 2);
+		leftBeamGeo.translate(-0.36, 0.28, -2.2);
 
-		const leftBeam = new THREE.Mesh(beamGeo, beamMat);
-		leftBeam.position.set(-0.36, 0.28, -2.2);
-		const rightBeam = new THREE.Mesh(beamGeo, beamMat);
-		rightBeam.position.set(0.36, 0.28, -2.2);
-		headlightBeamGroup.add(leftBeam, rightBeam);
+		const rightBeamGeo = new THREE.ConeGeometry(2.6, 15.0, 12, 1, true);
+		rightBeamGeo.translate(0, -7.5, 0);
+		rightBeamGeo.rotateX(Math.PI / 2);
+		rightBeamGeo.translate(0.36, 0.28, -2.2);
+
+		const mergedBeam = mergeGeometries([leftBeamGeo, rightBeamGeo], false);
+		if (mergedBeam) {
+			leftBeamGeo.dispose();
+			rightBeamGeo.dispose();
+			geometries.push(mergedBeam);
+			headlightBeamGroup.add(new THREE.Mesh(mergedBeam, beamMat));
+		} else {
+			geometries.push(leftBeamGeo, rightBeamGeo);
+			headlightBeamGroup.add(
+				new THREE.Mesh(leftBeamGeo, beamMat),
+				new THREE.Mesh(rightBeamGeo, beamMat)
+			);
+		}
 		headlightBeamGroup.visible = Boolean(options.nightLights);
 		group.add(headlightBeamGroup);
 
-		// Radial ground contact shadow directly beneath chassis
+		// Radial ground contact shadow directly beneath chassis (used on all tiers)
 		const shadowTex = createContactShadowTexture();
 		if (shadowTex) textures.push(shadowTex);
 		const shadowGeo = new THREE.PlaneGeometry(2.4, 4.9);
@@ -213,33 +304,16 @@ export function createCarMesh(
 		group.add(contactShadow);
 	}
 
-	const frontTyreGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.32, 18);
-	const rearTyreGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.38, 18);
-	const rimGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.39, 12);
-	geometries.push(frontTyreGeo, rearTyreGeo, rimGeo);
+	flushMergedBuckets(chassisBuckets, bodyGroup, geometries, shadowEnabled);
 
-	const fl = createWheelAssembly(
-		frontTyreGeo,
-		rimGeo,
-		tyreMat,
-		rimMat,
-		-0.92,
-		0.34,
-		-1.38,
-		!isGhost
-	);
-	const fr = createWheelAssembly(
-		frontTyreGeo,
-		rimGeo,
-		tyreMat,
-		rimMat,
-		0.92,
-		0.34,
-		-1.38,
-		!isGhost
-	);
-	const rl = createWheelAssembly(rearTyreGeo, rimGeo, tyreMat, rimMat, -0.94, 0.35, 1.38, !isGhost);
-	const rr = createWheelAssembly(rearTyreGeo, rimGeo, tyreMat, rimMat, 0.94, 0.35, 1.38, !isGhost);
+	const frontWheelGeo = buildMergedWheelGeometry(0.34, 0.32, 0.39);
+	const rearWheelGeo = buildMergedWheelGeometry(0.35, 0.38, 0.39);
+	geometries.push(frontWheelGeo, rearWheelGeo);
+
+	const fl = createWheelAssembly(frontWheelGeo, wheelMat, -0.92, 0.34, -1.38, shadowEnabled);
+	const fr = createWheelAssembly(frontWheelGeo, wheelMat, 0.92, 0.34, -1.38, shadowEnabled);
+	const rl = createWheelAssembly(rearWheelGeo, wheelMat, -0.94, 0.35, 1.38, shadowEnabled);
+	const rr = createWheelAssembly(rearWheelGeo, wheelMat, 0.94, 0.35, 1.38, shadowEnabled);
 	group.add(fl.steerPivot, fr.steerPivot, rl.steerPivot, rr.steerPivot);
 
 	const updateFromState = (state: VehicleState): void => {

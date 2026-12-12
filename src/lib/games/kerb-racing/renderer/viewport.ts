@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import type { TrackAtmosphereMode } from '#lib/games/kerb-racing/progression/types.js';
 import {
+	getRenderQualityProfile,
+	type RenderQualityProfile,
+	type RenderQualityTier
+} from '#lib/games/kerb-racing/renderer/quality.js';
+import {
 	buildTrackMeshes,
 	type TrackMeshHandle
 } from '#lib/games/kerb-racing/renderer/track-mesh.js';
@@ -15,6 +20,7 @@ export interface ViewportPerfInfo {
 }
 
 export interface ViewportCallbacks {
+	readonly quality?: RenderQualityTier;
 	readonly onContextLost?: () => void;
 	readonly onContextRestored?: () => void;
 }
@@ -30,7 +36,9 @@ export interface ViewportHandle {
 	setAtmosphere: (definition: TrackDefinition, atmosphere: TrackAtmosphereMode) => void;
 	resize: (width: number, height: number) => void;
 	render: () => void;
+	compile: () => void;
 	isContextLost: () => boolean;
+	getQualityProfile: () => RenderQualityProfile;
 	getInfo: () => ViewportPerfInfo;
 	dispose: () => void;
 }
@@ -77,20 +85,23 @@ export function createViewport(
 	canvas: HTMLCanvasElement,
 	callbacks: ViewportCallbacks = {}
 ): ViewportHandle {
+	const quality = getRenderQualityProfile(callbacks.quality);
 	const stageGeometries: THREE.BufferGeometry[] = [];
 	const stageMaterials: THREE.Material[] = [];
 
 	const renderer = new THREE.WebGLRenderer({
 		canvas,
-		antialias: true,
+		antialias: quality.tier !== 'low',
 		powerPreference: 'high-performance'
 	});
-	renderer.setPixelRatio(getCappedDevicePixelRatio());
+	renderer.setPixelRatio(getCappedDevicePixelRatio(quality.maxDpr));
 	renderer.outputColorSpace = THREE.SRGBColorSpace;
 	renderer.toneMapping = THREE.ACESFilmicToneMapping;
 	renderer.toneMappingExposure = 1.05;
-	renderer.shadowMap.enabled = true;
-	renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+	renderer.shadowMap.enabled = quality.directionalShadows;
+	if (quality.directionalShadows) {
+		renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+	}
 
 	const scene = new THREE.Scene();
 	scene.background = new THREE.Color('#141413');
@@ -107,14 +118,16 @@ export function createViewport(
 
 	const sunLight = new THREE.DirectionalLight('#fff7ed', 2.2);
 	sunLight.position.set(55, 90, 40);
-	sunLight.castShadow = true;
-	sunLight.shadow.mapSize.set(1024, 1024);
-	sunLight.shadow.camera.near = 10;
-	sunLight.shadow.camera.far = 360;
-	sunLight.shadow.camera.left = -180;
-	sunLight.shadow.camera.right = 180;
-	sunLight.shadow.camera.top = 180;
-	sunLight.shadow.camera.bottom = -180;
+	sunLight.castShadow = quality.directionalShadows;
+	if (quality.directionalShadows) {
+		sunLight.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
+		sunLight.shadow.camera.near = 10;
+		sunLight.shadow.camera.far = 360;
+		sunLight.shadow.camera.left = -180;
+		sunLight.shadow.camera.right = 180;
+		sunLight.shadow.camera.top = 180;
+		sunLight.shadow.camera.bottom = -180;
+	}
 	scene.add(sunLight);
 
 	let calibrationStage: THREE.Group | null = buildCalibrationStage(stageGeometries, stageMaterials);
@@ -192,8 +205,14 @@ export function createViewport(
 		}
 
 		applyLightingAndSky(definition, atmosphere);
-		activeTrack = buildTrackMeshes(index, definition);
+		activeTrack = buildTrackMeshes(index, definition, {
+			anisotropy: quality.textureAnisotropy,
+			receiveShadows: quality.directionalShadows
+		});
 		scene.add(activeTrack.group);
+		if (!disposed && !contextLost) {
+			renderer.compile(scene, camera);
+		}
 	};
 
 	const setAtmosphere = (definition: TrackDefinition, atmosphere: TrackAtmosphereMode): void => {
@@ -204,7 +223,7 @@ export function createViewport(
 	const resize = (width: number, height: number): void => {
 		const safeWidth = Math.max(1, Math.floor(width));
 		const safeHeight = Math.max(1, Math.floor(height));
-		renderer.setPixelRatio(getCappedDevicePixelRatio());
+		renderer.setPixelRatio(getCappedDevicePixelRatio(quality.maxDpr));
 		renderer.setSize(safeWidth, safeHeight, false);
 		camera.aspect = safeWidth / safeHeight;
 		camera.updateProjectionMatrix();
@@ -256,6 +275,11 @@ export function createViewport(
 		renderer.render(scene, camera);
 	};
 
+	const compile = (): void => {
+		if (disposed || contextLost) return;
+		renderer.compile(scene, camera);
+	};
+
 	const dispose = (): void => {
 		if (disposed) return;
 		disposed = true;
@@ -290,7 +314,9 @@ export function createViewport(
 		setAtmosphere,
 		resize,
 		render,
+		compile,
 		isContextLost: () => contextLost,
+		getQualityProfile: () => quality,
 		getInfo: () => ({
 			drawCalls: renderer.info.render.calls,
 			geometries: renderer.info.memory.geometries,
