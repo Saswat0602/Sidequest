@@ -44,6 +44,21 @@ export const SIDEQUEST_INDEX_SPECS = [
 		key: { gameSlug: 1, boardKey: 1, sortKey: 1, updatedAt: 1 },
 		options: {}
 	},
+	{
+		collection: 'game_period_scores',
+		key: { gameSlug: 1, boardKey: 1, period: 1, bucketKey: 1, userId: 1 },
+		options: { unique: true }
+	},
+	{
+		collection: 'game_period_scores',
+		key: { gameSlug: 1, boardKey: 1, period: 1, bucketKey: 1, sortKey: 1, updatedAt: 1 },
+		options: {}
+	},
+	{
+		collection: 'game_period_scores',
+		key: { expiresAt: 1 },
+		options: { expireAfterSeconds: 0 }
+	},
 	{ collection: 'run_tokens', key: { runId: 1 }, options: { unique: true } },
 	{ collection: 'run_tokens', key: { expiresAt: 1 }, options: { expireAfterSeconds: 0 } },
 	{ collection: 'run_tokens', key: { userId: 1 }, options: {} },

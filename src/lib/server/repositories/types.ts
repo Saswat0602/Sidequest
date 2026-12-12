@@ -1,10 +1,17 @@
 import type { GameAccentPresetId } from '#lib/platform/game-catalog.js';
-import type { GameScoreRow, GlobalRankingRow } from '#lib/platform/leaderboard/types.js';
+import type {
+	GameScoreRow,
+	GlobalPlayerRankSummary,
+	GlobalRankingRow,
+	LeaderboardPeriod,
+	PlayerRankSummary
+} from '#lib/platform/leaderboard/types.js';
 import type {
 	AccountPreferences,
 	AvatarEmblemId,
 	SupportCategory
 } from '#lib/platform/profile/types.js';
+import type { UnifiedGameMetrics } from '#lib/platform/progression/types.js';
 
 export interface UserDoc {
 	readonly _id: string;
@@ -133,8 +140,23 @@ export interface GameStateDoc {
 	readonly gameSlug: string;
 	readonly schemaVersion: number;
 	readonly resumeSummary: string;
+	readonly metrics?: UnifiedGameMetrics;
 	readonly state: Record<string, unknown>;
 	readonly updatedAt: Date;
+}
+
+export type GameStateSummary = Omit<GameStateDoc, 'state'>;
+
+export type LeaderboardPeriodBucket = 'daily' | 'weekly';
+
+export interface LeaderboardQueryOptions {
+	readonly period?: LeaderboardPeriod;
+	readonly bucketKey?: string;
+	readonly cursor?: string | null;
+}
+
+export interface GlobalLeaderboardQueryOptions {
+	readonly cursor?: string | null;
 }
 
 export interface GameScoreDoc {
@@ -151,6 +173,12 @@ export interface GameScoreDoc {
 	readonly recentSubmissionIds?: readonly string[];
 	readonly meta: Readonly<Record<string, string | number | boolean>>;
 	readonly updatedAt: Date;
+}
+
+export interface GamePeriodScoreDoc extends GameScoreDoc {
+	readonly period: LeaderboardPeriodBucket;
+	readonly bucketKey: string;
+	readonly expiresAt: Date;
 }
 
 export type DuplicateKeyField = 'handle' | 'email' | 'googleSub' | 'unknown';
@@ -245,12 +273,16 @@ export interface SupportTicketRepository {
 export interface GlobalLeaderboardRepository {
 	getUserRanking: (userId: string) => Promise<GlobalRankingDoc | null>;
 	upsertRanking: (doc: GlobalRankingDoc, previousRevision: number | null) => Promise<boolean>;
-	getTopRankings: (limit: number) => Promise<GlobalRankingRow[]>;
+	getTopRankings: (
+		limit: number,
+		options?: GlobalLeaderboardQueryOptions
+	) => Promise<GlobalRankingRow[]>;
+	getUserGlobalRank?: (userId: string) => Promise<GlobalPlayerRankSummary | null>;
 }
 
 export interface UnifiedGameRepository {
 	getGameState: (userId: string, gameSlug: string) => Promise<GameStateDoc | null>;
-	listUserGameStates: (userId: string) => Promise<GameStateDoc[]>;
+	listUserGameStates: (userId: string) => Promise<GameStateSummary[]>;
 	saveGameState: (doc: GameStateDoc, previousRevision: number | null) => Promise<boolean>;
 	getUserScore: (
 		userId: string,
@@ -259,5 +291,27 @@ export interface UnifiedGameRepository {
 	) => Promise<GameScoreDoc | null>;
 	listUserGameScores: (userId: string, gameSlug: string) => Promise<GameScoreDoc[]>;
 	upsertGameScore: (doc: GameScoreDoc, previousRevision: number | null) => Promise<boolean>;
-	getLeaderboard: (gameSlug: string, boardKey: string, limit: number) => Promise<GameScoreRow[]>;
+	getUserPeriodScore?: (
+		userId: string,
+		gameSlug: string,
+		boardKey: string,
+		period: LeaderboardPeriodBucket,
+		bucketKey: string
+	) => Promise<GamePeriodScoreDoc | null>;
+	upsertPeriodScore?: (
+		doc: GamePeriodScoreDoc,
+		previousRevision: number | null
+	) => Promise<boolean>;
+	getLeaderboard: (
+		gameSlug: string,
+		boardKey: string,
+		limit: number,
+		options?: LeaderboardQueryOptions
+	) => Promise<GameScoreRow[]>;
+	getPlayerRank?: (
+		userId: string,
+		gameSlug: string,
+		boardKey: string,
+		options?: { readonly period?: LeaderboardPeriod; readonly bucketKey?: string }
+	) => Promise<PlayerRankSummary | null>;
 }

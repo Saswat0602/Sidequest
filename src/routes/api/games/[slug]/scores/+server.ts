@@ -5,9 +5,13 @@ import { MAX_SCORE_BODY_BYTES, readBoundedJsonBody } from '#lib/server/auth/requ
 import { getServerConfig } from '#lib/server/config/env.js';
 import { getServerRepositories } from '#lib/server/db/container.js';
 import { resolveAvailableGamePlugin } from '#lib/server/games/availability.js';
-import { submitUnifiedGameScore } from '#lib/server/services/game-sync-service.js';
+import {
+	queryUnifiedGameLeaderboard,
+	submitUnifiedGameScore
+} from '#lib/server/services/game-sync-service.js';
+import { validateGameLeaderboardQuery } from '#lib/server/services/game-sync-validation.js';
 
-export const GET: RequestHandler = async ({ params, url }) => {
+export const GET: RequestHandler = async ({ params, url, locals }) => {
 	const resolved = await resolveAvailableGamePlugin(params.slug);
 	if (!resolved.ok) {
 		return json(
@@ -16,19 +20,42 @@ export const GET: RequestHandler = async ({ params, url }) => {
 		);
 	}
 
+	const query = validateGameLeaderboardQuery(url.searchParams);
+	if (!query.ok) {
+		return json({ error: query.error }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
+	}
+
 	const repos = await getServerRepositories();
 	if (!repos) {
 		return json({ online: false, entries: [] }, { headers: { 'Cache-Control': 'no-store' } });
 	}
 
-	const boardKey = (url.searchParams.get('boardKey') ?? 'default').trim();
-	const rawLimit = Number(url.searchParams.get('limit') ?? '15');
-	const limit = Number.isFinite(rawLimit) ? Math.min(50, Math.max(1, Math.floor(rawLimit))) : 15;
+	const includePlayer = query.data.includeMe && Boolean(locals?.user);
+	const result = await queryUnifiedGameLeaderboard({
+		gamesRepo: repos.games,
+		gameSlug: params.slug,
+		boardKey: query.data.boardKey,
+		period: query.data.period,
+		limit: query.data.limit,
+		cursor: query.data.cursor,
+		playerUserId: includePlayer ? locals.user?.id : null
+	});
 
-	const entries = await repos.games.getLeaderboard(params.slug, boardKey, limit);
 	return json(
-		{ online: true, gameSlug: params.slug, boardKey, entries },
-		{ headers: { 'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=60' } }
+		{
+			online: true,
+			gameSlug: params.slug,
+			boardKey: query.data.boardKey,
+			period: query.data.period,
+			...result
+		},
+		{
+			headers: {
+				'Cache-Control': includePlayer
+					? 'private, no-store'
+					: 'public, s-maxage=15, stale-while-revalidate=60'
+			}
+		}
 	);
 };
 

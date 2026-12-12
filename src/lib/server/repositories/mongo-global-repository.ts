@@ -1,10 +1,13 @@
-import type { GlobalRankingRow } from '#lib/platform/leaderboard/types.js';
+import type { Filter } from 'mongodb';
+import type { GlobalPlayerRankSummary, GlobalRankingRow } from '#lib/platform/leaderboard/types.js';
 import type { SideQuestCollections } from '#lib/server/db/mongo.js';
 import {
 	GLOBAL_RANKING_VERSION,
+	type GlobalLeaderboardQueryOptions,
 	type GlobalLeaderboardRepository,
 	type GlobalRankingDoc
 } from '#lib/server/repositories/types.js';
+import { decodeGlobalRankingCursor } from '#lib/server/services/game-sync-validation.js';
 
 import { tryRevisionWrite } from './mongo-revision-write.js';
 
@@ -21,10 +24,39 @@ export function createMongoGlobalRepository(
 					{ upsert: previousRevision === null }
 				)
 			),
-		getTopRankings: async (limit: number): Promise<GlobalRankingRow[]> => {
+		getTopRankings: async (
+			limit: number,
+			options: GlobalLeaderboardQueryOptions = {}
+		): Promise<GlobalRankingRow[]> => {
 			const safeLimit = Math.min(100, Math.max(1, Math.floor(limit)));
+			const baseFilter: Filter<GlobalRankingDoc> = {
+				rankingVersion: GLOBAL_RANKING_VERSION,
+				arcadePoints: { $gt: 0 }
+			};
+
+			const decoded = decodeGlobalRankingCursor(options.cursor);
+			const cursor = decoded.ok ? decoded.data : null;
+			const queryFilter: Filter<GlobalRankingDoc> = cursor
+				? {
+						$and: [
+							baseFilter,
+							{
+								$or: [
+									{ arcadePoints: { $lt: cursor.arcadePoints } },
+									{ arcadePoints: cursor.arcadePoints, raceWins: { $lt: cursor.raceWins } },
+									{
+										arcadePoints: cursor.arcadePoints,
+										raceWins: cursor.raceWins,
+										updatedAt: { $gt: new Date(cursor.updatedAtMs) }
+									}
+								]
+							}
+						]
+					}
+				: baseFilter;
+
 			const docs = await cols.globalRankings
-				.find({ rankingVersion: GLOBAL_RANKING_VERSION, arcadePoints: { $gt: 0 } })
+				.find(queryFilter)
 				.sort({ arcadePoints: -1, raceWins: -1, updatedAt: 1 })
 				.limit(safeLimit)
 				.toArray();
@@ -41,6 +73,32 @@ export function createMongoGlobalRepository(
 				gamesPlayed: d.gamesPlayed ?? (d.arcadePoints > 0 ? 1 : 0),
 				updatedAt: d.updatedAt.toISOString()
 			}));
+		},
+		getUserGlobalRank: async (userId: string): Promise<GlobalPlayerRankSummary | null> => {
+			const own = await cols.globalRankings.findOne({
+				userId,
+				rankingVersion: GLOBAL_RANKING_VERSION,
+				arcadePoints: { $gt: 0 }
+			});
+			if (!own) return null;
+
+			const aheadCount = await cols.globalRankings.countDocuments({
+				rankingVersion: GLOBAL_RANKING_VERSION,
+				arcadePoints: { $gt: 0 },
+				$or: [
+					{ arcadePoints: { $gt: own.arcadePoints } },
+					{ arcadePoints: own.arcadePoints, raceWins: { $gt: own.raceWins } },
+					{
+						arcadePoints: own.arcadePoints,
+						raceWins: own.raceWins,
+						updatedAt: { $lt: own.updatedAt }
+					}
+				]
+			});
+			return {
+				rank: aheadCount + 1,
+				arcadePoints: own.arcadePoints
+			};
 		}
 	};
 }

@@ -1020,14 +1020,14 @@
 
 **Acceptance criteria:**
 
-- [ ] `fetchAccountOverview` never fetches full `state` blobs across 40+ games.
-- [ ] Leaderboards support `all-time`, `daily`, and `weekly` periods and player rank lookup; `scripts/migrate.ts` upgrades v1 docs cleanly.
+- [x] `fetchAccountOverview` never fetches full `state` blobs across 40+ games.
+- [x] Leaderboards support `all-time`, `daily`, and `weekly` periods and player rank lookup; `scripts/migrate.ts` upgrades v1 docs cleanly.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/server/`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Verify `listUserGameStates` projection in repository unit/integration tests.
+- [x] Tests pass: `npm run test:unit -- tests/unit/server/`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Verify `listUserGameStates` projection in repository unit/integration tests.
 
 **Dependencies:** Task 9.3, Task 10.3
 
@@ -1045,9 +1045,9 @@
 
 ### Checkpoint 13: 40-Game Isolation, Hub Transfer & Caching Verified
 
-- [ ] `npm run verify` passes with zero game imports in `src/lib/platform/`
-- [ ] Re-measure Hub and game cold-load transfer sizes in Chromium vs `audit/` baseline (`98.3 kB` Hub, `< 0.32 MB` games)
-- [ ] Confirm Hub card metrics match guest and signed-in game saves identically
+- [x] `npm run verify` passes with zero game imports in `src/lib/platform/`
+- [x] Re-measure Hub and game cold-load transfer sizes in Chromium vs `audit/` baseline (`98.3 kB` Hub, `< 0.32 MB` games)
+- [x] Confirm Hub card metrics match guest and signed-in game saves identically
 
 ---
 

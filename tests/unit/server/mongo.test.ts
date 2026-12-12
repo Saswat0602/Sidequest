@@ -144,13 +144,20 @@ describe('serverless MongoDB pooling, cache eviction, and out-of-band index sync
 		const summary = await ensureSideQuestIndexes(fakeDb);
 
 		expect(summary.indexCount).toBe(SIDEQUEST_INDEX_SPECS.length);
-		expect(summary.collectionCount).toBe(10);
+		expect(summary.collectionCount).toBe(11);
 		expect(recordedIndexCalls).toHaveLength(SIDEQUEST_INDEX_SPECS.length);
 
 		const runTokenCalls = recordedIndexCalls.filter((c) => c.collection === 'run_tokens');
 		expect(runTokenCalls).toHaveLength(3);
 		expect(runTokenCalls.some((c) => c.options?.unique === true)).toBe(true);
 		expect(runTokenCalls.some((c) => c.options?.expireAfterSeconds === 0)).toBe(true);
+
+		const periodScoreCalls = recordedIndexCalls.filter(
+			(c) => c.collection === 'game_period_scores'
+		);
+		expect(periodScoreCalls).toHaveLength(3);
+		expect(periodScoreCalls.some((c) => c.options?.unique === true)).toBe(true);
+		expect(periodScoreCalls.some((c) => c.options?.expireAfterSeconds === 0)).toBe(true);
 
 		const supportCalls = recordedIndexCalls.filter((c) => c.collection === 'support_tickets');
 		expect(supportCalls).toHaveLength(4);
@@ -166,5 +173,107 @@ describe('serverless MongoDB pooling, cache eviction, and out-of-band index sync
 					c.options.expireAfterSeconds > 0
 			)
 		).toBe(true);
+	});
+
+	it('projects out large state blobs in listUserGameStates and migrates v1 rankings + legacy metrics', async () => {
+		const { createMongoGameRepository } =
+			await import('#lib/server/repositories/mongo-game-repository.js');
+		const { migrateSideQuestDatabase } = await import('#lib/server/db/migrations.js');
+		const findCalls: Array<{ filter: unknown; options: unknown }> = [];
+		const fakeCols = {
+			gameStates: {
+				find: (filter: unknown, options?: unknown) => {
+					findCalls.push({ filter, options });
+					return {
+						toArray: () =>
+							Promise.resolve([
+								{
+									userId: 'u1',
+									gameSlug: 'ping-pong',
+									schemaVersion: 1,
+									resumeSummary: '1 solo wins',
+									updatedAt: new Date()
+								}
+							])
+					};
+				}
+			}
+		} as unknown as Parameters<typeof createMongoGameRepository>[0];
+
+		const repo = createMongoGameRepository(fakeCols);
+		const summaries = await repo.listUserGameStates('u1');
+		expect(summaries).toHaveLength(1);
+		expect(findCalls[0]).toEqual({
+			filter: { userId: 'u1' },
+			options: { projection: { state: 0 } }
+		});
+
+		const rankingDocs: Array<Record<string, unknown>> = [
+			{
+				userId: 'legacy-u1',
+				handle: 'Legacy',
+				arcadePoints: 120,
+				goldMedals: 1,
+				silverMedals: 0,
+				bronzeMedals: 0,
+				raceWins: 1
+			}
+		];
+		const stateDocs: Array<Record<string, unknown>> = [
+			{
+				userId: 'legacy-u1',
+				gameSlug: 'ping-pong',
+				schemaVersion: 1,
+				resumeSummary: '1 solo wins · Best rally 9',
+				state: { schemaVersion: 1, bestRally: 9, soloWins: 1, recentWinIds: [] },
+				updatedAt: new Date()
+			}
+		];
+
+		const targets = {
+			globalRankings: {
+				find: () => ({ toArray: () => Promise.resolve(rankingDocs) }),
+				updateOne: (filter: { userId: string }, update: { $set: Record<string, unknown> }) => {
+					const target = rankingDocs.find((d) => d.userId === filter.userId);
+					if (target) Object.assign(target, update.$set);
+					return Promise.resolve({ modifiedCount: target ? 1 : 0 });
+				}
+			},
+			gameStates: {
+				find: () => ({ toArray: () => Promise.resolve(stateDocs) }),
+				updateOne: (
+					filter: { userId: string; gameSlug: string },
+					update: { $set: Record<string, unknown> }
+				) => {
+					const target = stateDocs.find(
+						(d) => d.userId === filter.userId && d.gameSlug === filter.gameSlug
+					);
+					if (target) Object.assign(target, update.$set);
+					return Promise.resolve({ modifiedCount: target ? 1 : 0 });
+				}
+			}
+		} as unknown as Parameters<typeof migrateSideQuestDatabase>[0];
+
+		const dryReport = await migrateSideQuestDatabase(targets, { dryRun: true });
+		expect(dryReport).toEqual({
+			dryRun: true,
+			matchedRankings: 1,
+			upgradedRankings: 0,
+			matchedGameStates: 1,
+			backfilledMetrics: 0
+		});
+		expect(rankingDocs[0].rankingVersion).toBeUndefined();
+
+		const liveReport = await migrateSideQuestDatabase(targets, { dryRun: false });
+		expect(liveReport).toEqual({
+			dryRun: false,
+			matchedRankings: 1,
+			upgradedRankings: 1,
+			matchedGameStates: 1,
+			backfilledMetrics: 1
+		});
+		expect(rankingDocs[0].rankingVersion).toBe(2);
+		expect(rankingDocs[0].gamesPlayed).toBe(1);
+		expect(stateDocs[0].metrics).toMatchObject({ bestScore: '9 rally', plays: 1 });
 	});
 });

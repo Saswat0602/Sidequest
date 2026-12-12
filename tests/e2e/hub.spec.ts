@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
 
 test.describe('Multi-game Hub launcher', () => {
@@ -771,5 +772,75 @@ test.describe('Multi-game Hub launcher', () => {
 		expect(rootMissingRes?.status()).toBe(404);
 		await expect(page.getByTestId('root-error-page')).toBeVisible();
 		await expect(page.getByTestId('root-error-page')).toContainText('HTTP 404');
+	});
+
+	test('keeps Hub and game cold-load transfer budgets well under production targets', async ({
+		browser
+	}) => {
+		const measureRouteTransfer = async (
+			path: string,
+			guest = false
+		): Promise<{ rawBytes: number; wireBytes: number }> => {
+			const context = await browser.newContext();
+			const page = await context.newPage();
+			let rawBytes = 0;
+			let wireBytes = 0;
+			const pending: Promise<void>[] = [];
+			page.on('response', (response) => {
+				pending.push(
+					(async () => {
+						try {
+							const headers = response.headers();
+							const encoding = headers['content-encoding'];
+							const contentType = headers['content-type'] ?? '';
+							const lenHeader = Number(headers['content-length']) || 0;
+							if (response.status() >= 300 && response.status() < 400) {
+								return;
+							}
+							const buf = await response.body();
+							rawBytes += buf.byteLength;
+							const isCompressedMedia =
+								contentType.startsWith('audio/') ||
+								contentType.startsWith('image/png') ||
+								contentType.startsWith('image/webp');
+							const estimatedWireBytes = isCompressedMedia
+								? buf.byteLength
+								: gzipSync(buf).byteLength;
+							wireBytes +=
+								encoding && encoding !== 'identity' && lenHeader > 0
+									? lenHeader
+									: estimatedWireBytes;
+						} catch {
+							// Ignore aborted/redirected empty bodies during navigation teardown
+						}
+					})()
+				);
+			});
+			await page.goto(path, { waitUntil: 'networkidle' });
+			if (guest) {
+				await page.getByTestId('guest-continue-btn').click();
+				await page.waitForLoadState('networkidle');
+			}
+			await Promise.all(pending);
+			await context.close();
+			return { rawBytes, wireBytes };
+		};
+
+		const hub = await measureRouteTransfer('/');
+		const kerb = await measureRouteTransfer('/games/kerb-racing', true);
+		const pong = await measureRouteTransfer('/games/ping-pong', true);
+		const dash = await measureRouteTransfer('/games/neon-dash', true);
+
+		console.info(
+			`[Transfer Budget] hub=${(hub.wireBytes / 1024).toFixed(1)} kB gz (${(hub.rawBytes / 1024).toFixed(1)} kB raw), kerb=${(kerb.wireBytes / 1024).toFixed(1)} kB gz (${(kerb.rawBytes / 1024).toFixed(1)} kB raw), ping-pong=${(pong.wireBytes / 1024).toFixed(1)} kB gz (${(pong.rawBytes / 1024).toFixed(1)} kB raw), neon-dash=${(dash.wireBytes / 1024).toFixed(1)} kB gz (${(dash.rawBytes / 1024).toFixed(1)} kB raw)`
+		);
+		expect(hub.wireBytes).toBeLessThan(120 * 1024);
+		expect(kerb.wireBytes).toBeLessThan(360 * 1024);
+		expect(pong.wireBytes).toBeLessThan(260 * 1024);
+		expect(dash.wireBytes).toBeLessThan(260 * 1024);
+		expect(hub.rawBytes).toBeLessThan(320 * 1024);
+		expect(kerb.rawBytes).toBeLessThan(1100 * 1024);
+		expect(pong.rawBytes).toBeLessThan(480 * 1024);
+		expect(dash.rawBytes).toBeLessThan(480 * 1024);
 	});
 });

@@ -2,6 +2,10 @@ import type {
 	AccountOverviewResponse,
 	GameResumeSummaryItem,
 	GameScoreRow,
+	GlobalPlayerRankSummary,
+	GlobalRankingRow,
+	LeaderboardPeriod,
+	PlayerRankSummary,
 	PublicUser
 } from '#lib/platform/leaderboard/types.js';
 import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
@@ -10,14 +14,22 @@ import type { GameServerPlugin } from '#lib/server/games/types.js';
 import { getGameServerPlugin } from '#lib/server/games/registry.js';
 import {
 	GLOBAL_RANKING_VERSION,
+	type GamePeriodScoreDoc,
 	type GameScoreDoc,
 	type GameStateDoc,
 	type GlobalLeaderboardRepository,
 	type GlobalRankingBreakdown,
 	type GlobalRankingDoc,
+	type LeaderboardPeriodBucket,
 	type RunTokenRepository,
 	type UnifiedGameRepository
 } from '#lib/server/repositories/types.js';
+import {
+	encodeGameScoreCursor,
+	encodeGlobalRankingCursor,
+	getLeaderboardBucketKey,
+	getPeriodBucketExpiry
+} from '#lib/server/services/game-sync-validation.js';
 
 const MAX_STATE_BYTES = 64 * 1024;
 const MAX_WRITE_ATTEMPTS = 5;
@@ -116,11 +128,13 @@ async function refreshAuthoritativeGameState(
 		const baseState = existing?.state ?? defaultValidated?.state;
 		if (!baseState) return;
 		const next = plugin.reconcileState(baseState, existing?.state ?? null, scores);
+		const metrics = plugin.extractMetrics?.(next.state);
 		const doc: GameStateDoc = {
 			userId: user.id,
 			gameSlug: slug,
 			schemaVersion: plugin.schemaVersion,
 			resumeSummary: next.resumeSummary,
+			...(metrics ? { metrics } : {}),
 			state: next.state,
 			revision: (existing?.revision ?? 0) + 1,
 			updatedAt: new Date()
@@ -222,11 +236,13 @@ export async function syncUnifiedGameState(
 			return { ok: false, status: 413, error: 'Merged save payload exceeds 64 KB limit.' };
 		}
 
+		const metrics = plugin.extractMetrics?.(merged.state);
 		const nextDoc: GameStateDoc = {
 			userId: user.id,
 			gameSlug: slug,
 			schemaVersion: plugin.schemaVersion,
 			resumeSummary: merged.resumeSummary,
+			...(metrics ? { metrics } : {}),
 			state: merged.state,
 			revision: (existing?.revision ?? 0) + 1,
 			updatedAt: new Date()
@@ -268,6 +284,64 @@ async function finalizeScoreResponse(
 	return { ok: true, isNewBest, rows };
 }
 
+async function upsertSinglePeriodBucket(input: {
+	readonly gamesRepo: UnifiedGameRepository;
+	readonly user: PublicUser;
+	readonly slug: string;
+	readonly plugin: GameServerPlugin;
+	readonly validated: NonNullable<ReturnType<GameServerPlugin['validateScore']>>;
+	readonly sortKey: number;
+	readonly period: LeaderboardPeriodBucket;
+	readonly now: Date;
+}): Promise<void> {
+	const { gamesRepo, user, slug, plugin, validated, sortKey, period, now } = input;
+	if (!gamesRepo.getUserPeriodScore || !gamesRepo.upsertPeriodScore) return;
+	const bucketKey = getLeaderboardBucketKey(period, now);
+	const expiresAt = getPeriodBucketExpiry(period, now);
+
+	for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt += 1) {
+		const prev = await gamesRepo.getUserPeriodScore(
+			user.id,
+			slug,
+			validated.boardKey,
+			period,
+			bucketKey
+		);
+		const isNewPeriodBest = !prev || sortKey < prev.sortKey;
+		const baseDoc: GamePeriodScoreDoc = isNewPeriodBest
+			? {
+					userId: user.id,
+					handle: user.handle,
+					gameSlug: slug,
+					boardKey: validated.boardKey,
+					period,
+					bucketKey,
+					expiresAt,
+					direction: validated.direction,
+					value: validated.value,
+					sortKey,
+					formattedValue: validated.formattedValue,
+					pointsEarned: validated.pointsEarned,
+					meta: validated.meta,
+					revision: (prev?.revision ?? 0) + 1,
+					updatedAt: now
+				}
+			: {
+					...prev,
+					handle: user.handle,
+					expiresAt,
+					pointsEarned: Math.max(prev.pointsEarned, validated.pointsEarned),
+					revision: (prev.revision ?? 0) + 1
+				};
+
+		const nextDoc: GamePeriodScoreDoc = {
+			...baseDoc,
+			meta: plugin.mergeScoreMeta?.(baseDoc.meta, validated.meta, prev?.meta ?? {}) ?? baseDoc.meta
+		};
+		if (await gamesRepo.upsertPeriodScore(nextDoc, prev?.revision ?? null)) return;
+	}
+}
+
 async function persistScoreWithOccRetry(input: {
 	readonly gamesRepo: UnifiedGameRepository;
 	readonly globalRepo: GlobalLeaderboardRepository;
@@ -278,10 +352,12 @@ async function persistScoreWithOccRetry(input: {
 	readonly submissionId: string | null;
 	readonly claimedRunId: string | null;
 	readonly runTokenRepo?: RunTokenRepository;
+	readonly nowMs?: number;
 }): Promise<UnifiedScoreResult> {
 	const { gamesRepo, globalRepo, user, slug, plugin, validated, submissionId, claimedRunId } =
 		input;
 	const sortKey = validated.direction === 'asc' ? validated.value : -validated.value;
+	const now = input.nowMs !== undefined ? new Date(input.nowMs) : new Date();
 
 	for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt += 1) {
 		const prev = await gamesRepo.getUserScore(user.id, slug, validated.boardKey);
@@ -314,7 +390,7 @@ async function persistScoreWithOccRetry(input: {
 					...(nextSubmissionIds ? { recentSubmissionIds: nextSubmissionIds } : {}),
 					meta: validated.meta,
 					revision: (prev?.revision ?? 0) + 1,
-					updatedAt: new Date()
+					updatedAt: now
 				}
 			: {
 					...prev,
@@ -329,6 +405,12 @@ async function persistScoreWithOccRetry(input: {
 			meta: plugin.mergeScoreMeta?.(best.meta, validated.meta, prev?.meta ?? {}) ?? best.meta
 		};
 		if (!(await gamesRepo.upsertGameScore(scoreDoc, prev?.revision ?? null))) continue;
+
+		await Promise.all([
+			upsertSinglePeriodBucket({ ...input, sortKey, period: 'daily', now }),
+			upsertSinglePeriodBucket({ ...input, sortKey, period: 'weekly', now })
+		]);
+
 		return finalizeScoreResponse(
 			gamesRepo,
 			globalRepo,
@@ -415,8 +497,99 @@ export async function submitUnifiedGameScore(
 		validated,
 		submissionId,
 		claimedRunId,
-		runTokenRepo: antiCheat?.runTokenRepo
+		runTokenRepo: antiCheat?.runTokenRepo,
+		nowMs: antiCheat?.nowMs
 	});
+}
+
+export async function queryUnifiedGameLeaderboard(input: {
+	readonly gamesRepo: UnifiedGameRepository;
+	readonly gameSlug: string;
+	readonly boardKey: string;
+	readonly period: LeaderboardPeriod;
+	readonly limit: number;
+	readonly cursor: string | null;
+	readonly playerUserId?: string | null;
+}): Promise<{
+	readonly entries: readonly GameScoreRow[];
+	readonly nextCursor: string | null;
+	readonly playerRank?: PlayerRankSummary | null;
+}> {
+	const bucketKey =
+		input.period === 'daily' || input.period === 'weekly'
+			? getLeaderboardBucketKey(input.period)
+			: undefined;
+
+	const rows = await input.gamesRepo.getLeaderboard(
+		input.gameSlug,
+		input.boardKey,
+		input.limit + 1,
+		{
+			period: input.period,
+			bucketKey,
+			cursor: input.cursor
+		}
+	);
+
+	const hasMore = rows.length > input.limit;
+	const entries = hasMore ? rows.slice(0, input.limit) : rows;
+	const last = entries[entries.length - 1];
+	const nextCursor =
+		hasMore && last
+			? encodeGameScoreCursor({
+					sortKey: last.direction === 'asc' ? last.value : -last.value,
+					updatedAtMs: Date.parse(last.updatedAt)
+				})
+			: null;
+
+	const playerRank =
+		input.playerUserId && input.gamesRepo.getPlayerRank
+			? await input.gamesRepo.getPlayerRank(input.playerUserId, input.gameSlug, input.boardKey, {
+					period: input.period,
+					bucketKey
+				})
+			: undefined;
+
+	return {
+		entries,
+		nextCursor,
+		...(playerRank !== undefined ? { playerRank } : {})
+	};
+}
+
+export async function queryGlobalLeaderboard(input: {
+	readonly globalRepo: GlobalLeaderboardRepository;
+	readonly limit: number;
+	readonly cursor: string | null;
+	readonly playerUserId?: string | null;
+}): Promise<{
+	readonly entries: readonly GlobalRankingRow[];
+	readonly nextCursor: string | null;
+	readonly playerRank?: GlobalPlayerRankSummary | null;
+}> {
+	const rows = await input.globalRepo.getTopRankings(input.limit + 1, { cursor: input.cursor });
+	const hasMore = rows.length > input.limit;
+	const entries = hasMore ? rows.slice(0, input.limit) : rows;
+	const last = entries[entries.length - 1];
+	const nextCursor =
+		hasMore && last
+			? encodeGlobalRankingCursor({
+					arcadePoints: last.arcadePoints,
+					raceWins: last.raceWins,
+					updatedAtMs: Date.parse(last.updatedAt)
+				})
+			: null;
+
+	const playerRank =
+		input.playerUserId && input.globalRepo.getUserGlobalRank
+			? await input.globalRepo.getUserGlobalRank(input.playerUserId)
+			: undefined;
+
+	return {
+		entries,
+		nextCursor,
+		...(playerRank !== undefined ? { playerRank } : {})
+	};
 }
 
 export async function fetchAccountOverview(
@@ -429,19 +602,16 @@ export async function fetchAccountOverview(
 		globalRepo.getUserRanking(user.id)
 	]);
 
-	const plugins = await Promise.all(states.map((st) => getGameServerPlugin(st.gameSlug)));
 	const summaries: Record<string, GameResumeSummaryItem> = {};
-	for (let i = 0; i < states.length; i += 1) {
-		const st = states[i];
-		const rawMetrics = plugins[i]?.extractMetrics?.(st.state);
+	for (const st of states) {
 		summaries[st.gameSlug] = {
 			gameSlug: st.gameSlug,
 			resumeSummary: st.resumeSummary,
 			updatedAt: st.updatedAt.toISOString(),
-			...(rawMetrics
+			...(st.metrics
 				? {
 						metrics: {
-							...rawMetrics,
+							...st.metrics,
 							lastPlayed: st.updatedAt.toISOString()
 						}
 					}

@@ -8,6 +8,7 @@
 		"src",
 		"tests",
 		"scripts/*.mjs",
+		"scripts/*.ts",
 		".agent/templates/*.ts",
 		"vite.config.ts",
 		"vitest.config.ts",

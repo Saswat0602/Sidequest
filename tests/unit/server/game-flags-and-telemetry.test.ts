@@ -177,6 +177,19 @@ describe('per-game runtime kill-switch (DISABLED_GAMES & cached game_flags)', ()
 			'public, s-maxage=15, stale-while-revalidate=60'
 		);
 
+		const badPeriodRes = await onlineGameScores.GET({
+			params: { slug: 'ping-pong' },
+			url: new URL('https://sidequest.example/api/games/ping-pong/scores?period=yearly')
+		} as Parameters<typeof onlineGameScores.GET>[0]);
+		expect(badPeriodRes.status).toBe(400);
+
+		const privateMeRes = await onlineGameScores.GET({
+			params: { slug: 'ping-pong' },
+			url: new URL('https://sidequest.example/api/games/ping-pong/scores?includeMe=1'),
+			locals: { user: { id: 'u1', handle: 'P1', authProvider: 'local', hasEmail: false } }
+		} as Parameters<typeof onlineGameScores.GET>[0]);
+		expect(privateMeRes.headers.get('Cache-Control')).toBe('private, no-store');
+
 		vi.doUnmock('#lib/server/db/container.js');
 	});
 });

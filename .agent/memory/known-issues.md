@@ -59,3 +59,11 @@ See [the platform audit](../../audit/game-platform-audit.md) and [tasks/plan.md]
 - **SvelteKit `csp` `'script-src': ['self']` Blocks Unhashed Inline Scripts in `src/app.html`**:
   - **Symptom**: Inline theme-init scripts added manually in `src/app.html` are rejected by CSP when `vite.config.ts` uses `csp.mode = 'auto'` because SvelteKit only hashes/nonces its own injected scripts.
   - **Fix**: Protect the inline script block with `<!-- prettier-ignore -->` and include its exact `'sha256-...'` digest in `vite.config.ts` `csp.directives['script-src']`, guarded by a hash parity unit test in `tests/unit/platform/platform-polish.test.ts`.
+
+- **Svelte 5 `<img>` With `onerror={...}` or `use:` Triggers Strict CSP Inline Handler Violations**:
+  - **Symptom**: Using `onerror={...}` or a `use:` Svelte action on `<img>` causes Svelte 5's SSR compiler to emit `onload="this.__e=event" onerror="this.__e=event"` inline attributes in HTML, which Chromium blocks under `script-src 'self' 'nonce-...'`.
+  - **Fix**: Bind `<img>` via `bind:this` and attach `addEventListener('error', ...)` cleanly inside `$effect` (checking `el.complete && el.naturalWidth === 0` for pre-hydration errors) instead of `onerror=` or `use:` directives.
+
+- **Mutating Module-Scoped Rune Stores (`authState`) During SSR Leaks User Session Context**:
+  - **Symptom**: Hydrating `authState` synchronously at top-level or unfiltered inside `+layout.svelte` updates a shared Node module singleton during SSR across concurrent visitors.
+  - **Fix**: Guard store hydration against SSR (`typeof window === 'undefined'`) and read per-request `page.data.auth` inside components like `GameAccessGate.svelte` until client hydration runs.

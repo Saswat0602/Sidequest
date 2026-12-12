@@ -7,7 +7,7 @@ description: Static binary audio/model/texture organization, compression budgets
 
 - **Static Asset Serving (`static/`)**: Never put large audio files, textures, or `.glb` models inside `src/` Vite JS bundles; serve them from `static/` (`/audio/...`, `/games/<slug>/...`).
 - **Audio Assets (`static/audio/`)**:
-  - Driven at runtime by `static/audio/audio_manifest.json` (`src`, `loop`, `volume`, `jitter`). Replacing `.wav` files with compressed `.ogg` (`ffmpeg -i file.wav -c:a libvorbis -q:a 4 file.ogg`) or CC0 foley requires updating `audio_manifest.json` only—zero TypeScript edits.
+  - Driven lazily per active pack by split `/audio/<pack>/manifest.json` (`src`, `loop`, `volume`, `jitter`), keeping `static/audio/audio_manifest.json` limited to shipped packs only (`shared`, `pingpong`, `neon-dash`). Replacing `.wav` files with compressed `.ogg` (`ffmpeg -i file.wav -c:a libvorbis -q:a 4 file.ogg`) or CC0 foley requires updating only the pack manifest—zero TypeScript edits. Unimplemented packs stay archived in local `.gitignore`d `dev/audio/`.
 - **Initial transfer budget**:
   - Target under 5 MB and keep each game's initial transfer below 10 MB, including HTML, JS, CSS, and media requested through first playable action. Measure from a fresh browser context against the production build.
   - Check the Hub and direct launch of the selected game for unrelated runtime, rendering engine, and audio transfers. When games share an audio pack, limit preloading to the selected game's cues and the shared platform cues.

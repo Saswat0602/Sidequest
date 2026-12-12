@@ -10,6 +10,7 @@ import { getGameServerPlugin, listRegisteredGameSlugs } from '#lib/server/games/
 import { pingPongPlugin } from '#lib/server/games/ping-pong-plugin.js';
 import { clearConsumedRunsForTest, issueRunToken } from '#lib/server/games/anti-cheat.js';
 import type {
+	GamePeriodScoreDoc,
 	GameScoreDoc,
 	GameStateDoc,
 	GlobalLeaderboardRepository,
@@ -20,13 +21,23 @@ import type {
 import {
 	fetchAccountOverview,
 	loadUnifiedGameState,
+	queryGlobalLeaderboard,
+	queryUnifiedGameLeaderboard,
 	submitUnifiedGameScore,
 	syncUnifiedGameState
 } from '#lib/server/services/game-sync-service.js';
+import {
+	decodeGameScoreCursor,
+	decodeGlobalRankingCursor,
+	getLeaderboardBucketKey,
+	validateGameLeaderboardQuery,
+	validateGlobalLeaderboardQuery
+} from '#lib/server/services/game-sync-validation.js';
 
 function createInMemoryUnifiedRepos() {
 	const states = new Map<string, GameStateDoc>();
 	const scores = new Map<string, GameScoreDoc>();
+	const periodScores = new Map<string, GamePeriodScoreDoc>();
 	const rankings = new Map<string, GlobalRankingDoc>();
 
 	const gamesRepo: UnifiedGameRepository = {
@@ -37,6 +48,15 @@ function createInMemoryUnifiedRepos() {
 				Array.from(states.values())
 					.filter((s) => s.userId === userId)
 					.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+					.map((s) => ({
+						revision: s.revision,
+						userId: s.userId,
+						gameSlug: s.gameSlug,
+						schemaVersion: s.schemaVersion,
+						resumeSummary: s.resumeSummary,
+						...(s.metrics ? { metrics: s.metrics } : {}),
+						updatedAt: s.updatedAt
+					}))
 			),
 		saveGameState: (doc, previousRevision) => {
 			const key = `${doc.userId}:${doc.gameSlug}`;
@@ -56,26 +76,85 @@ function createInMemoryUnifiedRepos() {
 			scores.set(key, doc);
 			return Promise.resolve(true);
 		},
-		getLeaderboard: (gameSlug, boardKey, limit): Promise<GameScoreRow[]> =>
+		getUserPeriodScore: (userId, gameSlug, boardKey, period, bucketKey) =>
 			Promise.resolve(
-				Array.from(scores.values())
-					.filter((s) => s.gameSlug === gameSlug && s.boardKey === boardKey)
-					.sort((a, b) => a.sortKey - b.sortKey)
-					.slice(0, limit)
-					.map((s, idx) => ({
-						rank: idx + 1,
-						userId: s.userId,
-						handle: s.handle,
-						gameSlug: s.gameSlug,
-						boardKey: s.boardKey,
-						direction: s.direction,
-						value: s.value,
-						formattedValue: s.formattedValue,
-						pointsEarned: s.pointsEarned,
-						meta: s.meta,
-						updatedAt: s.updatedAt.toISOString()
-					}))
-			)
+				periodScores.get(`${userId}:${gameSlug}:${boardKey}:${period}:${bucketKey}`) ?? null
+			),
+		upsertPeriodScore: (doc, previousRevision) => {
+			const key = `${doc.userId}:${doc.gameSlug}:${doc.boardKey}:${doc.period}:${doc.bucketKey}`;
+			if ((periodScores.get(key)?.revision ?? null) !== previousRevision)
+				return Promise.resolve(false);
+			periodScores.set(key, doc);
+			return Promise.resolve(true);
+		},
+		getLeaderboard: (gameSlug, boardKey, limit, options = {}): Promise<GameScoreRow[]> => {
+			const period = options.period ?? 'all-time';
+			const source: readonly GameScoreDoc[] =
+				period === 'daily' || period === 'weekly'
+					? Array.from(periodScores.values()).filter(
+							(s) =>
+								s.gameSlug === gameSlug &&
+								s.boardKey === boardKey &&
+								s.period === period &&
+								s.bucketKey === (options.bucketKey ?? getLeaderboardBucketKey(period))
+						)
+					: Array.from(scores.values()).filter(
+							(s) => s.gameSlug === gameSlug && s.boardKey === boardKey
+						);
+			const cursorRes = decodeGameScoreCursor(options.cursor);
+			const cursor = cursorRes.ok ? cursorRes.data : null;
+			const sorted = [...source].sort(
+				(a, b) => a.sortKey - b.sortKey || a.updatedAt.getTime() - b.updatedAt.getTime()
+			);
+			const filtered = cursor
+				? sorted.filter(
+						(s) =>
+							s.sortKey > cursor.sortKey ||
+							(s.sortKey === cursor.sortKey && s.updatedAt.getTime() > cursor.updatedAtMs)
+					)
+				: sorted;
+			return Promise.resolve(
+				filtered.slice(0, limit).map((s, idx) => ({
+					rank: idx + 1,
+					userId: s.userId,
+					handle: s.handle,
+					gameSlug: s.gameSlug,
+					boardKey: s.boardKey,
+					direction: s.direction,
+					value: s.value,
+					formattedValue: s.formattedValue,
+					meta: s.meta,
+					updatedAt: s.updatedAt.toISOString()
+				}))
+			);
+		},
+		getPlayerRank: (userId, gameSlug, boardKey, options = {}) => {
+			const period = options.period ?? 'all-time';
+			const source: readonly GameScoreDoc[] =
+				period === 'daily' || period === 'weekly'
+					? Array.from(periodScores.values()).filter(
+							(s) =>
+								s.gameSlug === gameSlug &&
+								s.boardKey === boardKey &&
+								s.period === period &&
+								s.bucketKey === (options.bucketKey ?? getLeaderboardBucketKey(period))
+						)
+					: Array.from(scores.values()).filter(
+							(s) => s.gameSlug === gameSlug && s.boardKey === boardKey
+						);
+			const sorted = [...source].sort(
+				(a, b) => a.sortKey - b.sortKey || a.updatedAt.getTime() - b.updatedAt.getTime()
+			);
+			const idx = sorted.findIndex((s) => s.userId === userId);
+			if (idx === -1) return Promise.resolve(null);
+			const own = sorted[idx];
+			return Promise.resolve({
+				rank: idx + 1,
+				value: own.value,
+				formattedValue: own.formattedValue,
+				updatedAt: own.updatedAt.toISOString()
+			});
+		}
 	};
 
 	const globalRepo: GlobalLeaderboardRepository = {
@@ -86,27 +165,58 @@ function createInMemoryUnifiedRepos() {
 			rankings.set(doc.userId, doc);
 			return Promise.resolve(true);
 		},
-		getTopRankings: (limit): Promise<GlobalRankingRow[]> =>
-			Promise.resolve(
-				Array.from(rankings.values())
-					.sort((a, b) => b.arcadePoints - a.arcadePoints)
-					.slice(0, limit)
-					.map((d, i) => ({
-						rank: i + 1,
-						userId: d.userId,
-						handle: d.handle,
-						arcadePoints: d.arcadePoints,
-						goldMedals: d.goldMedals,
-						silverMedals: d.silverMedals,
-						bronzeMedals: d.bronzeMedals,
-						raceWins: d.raceWins,
-						gamesPlayed: d.gamesPlayed ?? 0,
-						updatedAt: d.updatedAt.toISOString()
-					}))
-			)
+		getTopRankings: (limit, options = {}): Promise<GlobalRankingRow[]> => {
+			const cursorRes = decodeGlobalRankingCursor(options.cursor);
+			const cursor = cursorRes.ok ? cursorRes.data : null;
+			const sorted = Array.from(rankings.values())
+				.filter((d) => d.arcadePoints > 0)
+				.sort(
+					(a, b) =>
+						b.arcadePoints - a.arcadePoints ||
+						b.raceWins - a.raceWins ||
+						a.updatedAt.getTime() - b.updatedAt.getTime()
+				);
+			const filtered = cursor
+				? sorted.filter(
+						(d) =>
+							d.arcadePoints < cursor.arcadePoints ||
+							(d.arcadePoints === cursor.arcadePoints && d.raceWins < cursor.raceWins) ||
+							(d.arcadePoints === cursor.arcadePoints &&
+								d.raceWins === cursor.raceWins &&
+								d.updatedAt.getTime() > cursor.updatedAtMs)
+					)
+				: sorted;
+			return Promise.resolve(
+				filtered.slice(0, limit).map((d, i) => ({
+					rank: i + 1,
+					userId: d.userId,
+					handle: d.handle,
+					arcadePoints: d.arcadePoints,
+					goldMedals: d.goldMedals,
+					silverMedals: d.silverMedals,
+					bronzeMedals: d.bronzeMedals,
+					raceWins: d.raceWins,
+					gamesPlayed: d.gamesPlayed ?? 0,
+					updatedAt: d.updatedAt.toISOString()
+				}))
+			);
+		},
+		getUserGlobalRank: (userId) => {
+			const sorted = Array.from(rankings.values())
+				.filter((d) => d.arcadePoints > 0)
+				.sort(
+					(a, b) =>
+						b.arcadePoints - a.arcadePoints ||
+						b.raceWins - a.raceWins ||
+						a.updatedAt.getTime() - b.updatedAt.getTime()
+				);
+			const idx = sorted.findIndex((d) => d.userId === userId);
+			if (idx === -1) return Promise.resolve(null);
+			return Promise.resolve({ rank: idx + 1, arcadePoints: sorted[idx].arcadePoints });
+		}
 	};
 
-	return { gamesRepo, globalRepo, rankings };
+	return { gamesRepo, globalRepo, rankings, periodScores };
 }
 
 const demoUser: PublicUser = {
@@ -200,6 +310,10 @@ describe('Unified 20+ Game Server Registry & Sync Service', () => {
 		const overview = await fetchAccountOverview(gamesRepo, globalRepo, demoUser);
 		expect(overview.online).toBe(true);
 		expect(overview.summaries['kerb-racing']?.resumeSummary).toBe('1/4 Medals · 2 Laps');
+		expect(overview.summaries['kerb-racing']?.metrics?.bestScore).toBe('00:23.000');
+		expect(
+			(overview.summaries['kerb-racing'] as unknown as Record<string, unknown>).state
+		).toBeUndefined();
 	});
 
 	it('preserves unlocked lap counters cleanly across concurrent /state saves without forgiving unlocks', async () => {
@@ -635,5 +749,67 @@ describe('Unified 20+ Game Server Registry & Sync Service', () => {
 		} finally {
 			spy.mockRestore();
 		}
+	});
+
+	it('populates daily/weekly TTL buckets, validates leaderboard query inputs, paginates by cursor, and computes player rank', async () => {
+		const { gamesRepo, globalRepo, periodScores } = createInMemoryUnifiedRepos();
+		const players: PublicUser[] = [
+			{ id: 'p1', handle: 'FirstDriver', authProvider: 'local', hasEmail: false },
+			{ id: 'p2', handle: 'SecondDriver', authProvider: 'local', hasEmail: false },
+			{ id: 'p3', handle: 'ThirdDriver', authProvider: 'local', hasEmail: false }
+		];
+		const lapMs = [36_000, 38_500, 41_200];
+		for (let i = 0; i < players.length; i += 1) {
+			const res = await submitUnifiedGameScore(gamesRepo, globalRepo, players[i], 'kerb-racing', {
+				boardKey: 'club-circuit:time-trial',
+				direction: 'asc',
+				value: lapMs[i],
+				meta: { trackId: 'club-circuit', mode: 'time-trial', carId: 'gt3' }
+			});
+			expect(res.ok).toBe(true);
+		}
+
+		expect(periodScores.size).toBe(6); // 3 players * (daily + weekly)
+
+		const badPeriod = validateGameLeaderboardQuery(new URLSearchParams('period=yearly'));
+		expect(badPeriod).toMatchObject({ ok: false });
+		const badCursor = validateGlobalLeaderboardQuery(new URLSearchParams('cursor=%%%not-base64'));
+		expect(badCursor).toMatchObject({ ok: false });
+
+		const page1 = await queryUnifiedGameLeaderboard({
+			gamesRepo,
+			gameSlug: 'kerb-racing',
+			boardKey: 'club-circuit:time-trial',
+			period: 'daily',
+			limit: 2,
+			cursor: null,
+			playerUserId: 'p3'
+		});
+		expect(page1.entries.map((e) => e.userId)).toEqual(['p1', 'p2']);
+		expect(page1.nextCursor).not.toBeNull();
+		expect(page1.playerRank).toMatchObject({ rank: 3, value: 41_200 });
+
+		const page2 = await queryUnifiedGameLeaderboard({
+			gamesRepo,
+			gameSlug: 'kerb-racing',
+			boardKey: 'club-circuit:time-trial',
+			period: 'weekly',
+			limit: 2,
+			cursor: page1.nextCursor,
+			playerUserId: 'p2'
+		});
+		expect(page2.entries.map((e) => e.userId)).toEqual(['p3']);
+		expect(page2.nextCursor).toBeNull();
+		expect(page2.playerRank).toMatchObject({ rank: 2, value: 38_500 });
+
+		const globalPage = await queryGlobalLeaderboard({
+			globalRepo,
+			limit: 2,
+			cursor: null,
+			playerUserId: 'p1'
+		});
+		expect(globalPage.entries).toHaveLength(2);
+		expect(globalPage.nextCursor).not.toBeNull();
+		expect(globalPage.playerRank).toMatchObject({ rank: 1 });
 	});
 });

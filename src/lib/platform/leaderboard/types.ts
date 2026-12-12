@@ -33,6 +33,20 @@ export interface GlobalRankingRow {
 	readonly updatedAt: string;
 }
 
+export type LeaderboardPeriod = 'all-time' | 'daily' | 'weekly';
+
+export interface PlayerRankSummary {
+	readonly rank: number;
+	readonly value: number;
+	readonly formattedValue: string;
+	readonly updatedAt: string;
+}
+
+export interface GlobalPlayerRankSummary {
+	readonly rank: number;
+	readonly arcadePoints: number;
+}
+
 export interface GameScoreRow {
 	readonly rank: number;
 	readonly userId: string;

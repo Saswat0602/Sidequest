@@ -22,6 +22,7 @@
 		"test:unit": "vitest run",
 		"test:e2e": "playwright test",
 		"db:indexes": "node scripts/db-indexes.mjs",
+		"db:migrate": "node scripts/migrate.ts",
 		"verify": "npm run check && npm run lint && npm run test:unit && npm run build",
 		"verify:full": "npm run verify && npm audit --omit=dev --audit-level=high && npm audit --audit-level=critical && MONGODB_URI= npm run test:e2e"
 	},

@@ -30,7 +30,8 @@ export function createMongoProfileRepository(cols: SideQuestCollections): Accoun
 		cascadeHandleUpdate: async (userId: string, handle: string): Promise<void> => {
 			await Promise.all([
 				cols.globalRankings.updateMany({ userId }, { $set: { handle, updatedAt: new Date() } }),
-				cols.gameScores.updateMany({ userId }, { $set: { handle, updatedAt: new Date() } })
+				cols.gameScores.updateMany({ userId }, { $set: { handle, updatedAt: new Date() } }),
+				cols.gamePeriodScores.updateMany({ userId }, { $set: { handle, updatedAt: new Date() } })
 			]);
 		},
 		exportAccountData: async (userId: string): Promise<AccountRawExportSnapshot | null> => {
@@ -59,6 +60,7 @@ export function createMongoProfileRepository(cols: SideQuestCollections): Accoun
 				cols.globalRankings.deleteMany({ userId }),
 				cols.gameStates.deleteMany({ userId }),
 				cols.gameScores.deleteMany({ userId }),
+				cols.gamePeriodScores.deleteMany({ userId }),
 				cols.runTokens.deleteMany({ userId })
 			]);
 		}
