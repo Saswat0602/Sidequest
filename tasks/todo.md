@@ -810,14 +810,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Legacy unversioned local saves migrate cleanly, and IndexedDB aborts/blocks fall back cleanly in-tab without crashing.
-- [ ] `PongSave` stays bounded (`<= 64 KB` enforced post-merge) and uses `createAccountStateController` instead of custom `fetch` sync.
+- [x] Legacy unversioned local saves migrate cleanly, and IndexedDB aborts/blocks fall back cleanly in-tab without crashing.
+- [x] `PongSave` stays bounded (`<= 64 KB` enforced post-merge) and uses `createAccountStateController` instead of custom `fetch` sync.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/ping-pong/ tests/unit/neon-dash/ tests/unit/server/game-sync.test.ts`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Load legacy save fixtures and test IndexedDB blocked/aborted mocks.
+- [x] Tests pass: `npm run test:unit -- tests/unit/ping-pong/ tests/unit/neon-dash/ tests/unit/server/game-sync.test.ts`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Load legacy save fixtures and test IndexedDB blocked/aborted mocks.
 
 **Dependencies:** Task 8.2
 

@@ -65,6 +65,7 @@ function reconcileDashRecords(
 	const scoreShift = scores.find((s) => s.boardKey === 'gravity-shift')?.value ?? 0;
 
 	return {
+		schemaVersion: dashSaveDescriptor.schemaVersion,
 		color: incoming.color,
 		muted: incoming.muted,
 		records: {

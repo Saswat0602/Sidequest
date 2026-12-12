@@ -13,10 +13,12 @@ it('merges best completion independently and uses the latest preferences', () =>
 		records: { 'neon-pulse': 30, 'gravity-shift': 86 }
 	});
 	expect(dashSaveDescriptor.merge(fromDevice, fromCloud)).toEqual({
+		schemaVersion: 1,
 		color: 'mint',
 		muted: true,
 		records: { 'neon-pulse': 99, 'gravity-shift': 86 }
 	});
+	expect(fromCloud.schemaVersion).toBe(1);
 });
 
 it('validates stage scores and derives ranking fields on the server', () => {
@@ -63,4 +65,18 @@ it('verifies deterministic clear replays and enforces realistic physical stage d
 
 	expect(neonDashPlugin.validateScore(dashScore('neon-pulse', 100, undefined, [1, 0]))).toBeNull();
 	expect(neonDashPlugin.verifyReplay?.(dashScore('neon-pulse', 100), pulseValidated)).toBe(false);
+});
+
+it('migrates legacy unversioned Neon Dash saves onto schemaVersion 1 cleanly', () => {
+	const legacy = dashSaveDescriptor.parse({
+		color: 'rose',
+		muted: false,
+		records: { 'neon-pulse': 85, 'gravity-shift': 40 }
+	});
+	expect(legacy).toEqual({
+		schemaVersion: 1,
+		color: 'rose',
+		muted: false,
+		records: { 'neon-pulse': 85, 'gravity-shift': 40 }
+	});
 });

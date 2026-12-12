@@ -3,13 +3,14 @@
 	import { platformAudio } from '#lib/platform/audio/audio-engine.js';
 	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
 	import type { GameShellControlsBridge } from '#lib/platform/engine/types.js';
+	import { createAccountStateController } from '#lib/platform/progression/game-storage.js';
 	import NextGameActions from '#lib/platform/ui/NextGameActions.svelte';
 	import {
-		getResilientSessionStorage,
-		readRawStorage,
-		writeRawStorage
-	} from '#lib/platform/storage/json-storage.js';
-	import { parseSave, type PongSave } from '../progression/state.js';
+		parseSave,
+		pongSaveDescriptor,
+		recordSoloWin,
+		type PongSave
+	} from '../progression/state.js';
 	import './cabinet.css';
 	import {
 		Match,
@@ -55,69 +56,40 @@
 	let id = '',
 		ready = $state(false),
 		alive = true,
-		pending: Promise<void> = Promise.resolve(),
 		syncMessage = $state('');
-	const storage = getResilientSessionStorage();
-	function key() {
-		return 'sq_game_v1_ping-pong/' + (owner ?? 'guest');
-	}
-	function current() {
-		return alive && (authState.user?.id ?? null) === owner;
-	}
-	async function sync(upload: boolean) {
-		if (!owner || authState.user?.id !== owner) return;
-		const snapshot = readRawStorage(key(), storage);
-		const body = JSON.stringify({ ...save, winIds: pendingWins() });
-		try {
-			const res = await fetch('/api/games/ping-pong/state', {
-				method: upload ? 'PUT' : 'GET',
-				headers: { 'Content-Type': 'application/json', 'X-Sidequest-Account': owner },
-				body: upload ? body : undefined,
-				keepalive: upload
-			});
-			if (!res.ok) throw new Error('sync');
-			const data = (await res.json()) as { envelope?: { state: unknown } };
-			if (!data.envelope) throw new Error('offline');
-			if (authState.user?.id !== owner || readRawStorage(key(), storage) !== snapshot) return;
-			save = parseSave(data.envelope.state);
-			writeRawStorage(key(), save, storage);
-			writeRawStorage(key() + '/pending', [], storage);
-			writeRawStorage(key() + '/dirty', false, storage);
+	let saveController: ReturnType<typeof createAccountStateController<PongSave>> | null = null;
+
+	async function syncNow(): Promise<void> {
+		const merged = await saveController?.sync();
+		if (!alive) return;
+		if (merged) {
+			save = merged;
 			syncMessage = '';
 			await authState.refreshAccountOverview();
-		} catch {
-			if (current()) syncMessage = 'Cloud sync pending';
+		} else if (owner && (authState.user?.id ?? null) === owner && !authState.online) {
+			syncMessage = 'Cloud sync pending';
 		}
 	}
-	function pendingWins(): string[] {
-		try {
-			const winIds: unknown = JSON.parse(readRawStorage(key() + '/pending', storage) ?? '[]');
-			return parseSave({ winIds }).winIds;
-		} catch {
-			return [];
-		}
+
+	function commit(next: PongSave): void {
+		save = next;
+		saveController?.save(next);
+		void syncNow();
 	}
-	function persist() {
-		writeRawStorage(key(), save, storage);
-		if (owner) {
-			writeRawStorage(key() + '/dirty', true, storage);
-			pending = pending.then(() => sync(true));
-		}
-	}
-	function restore() {
-		pending = pending.then(() => sync(readRawStorage(key() + '/dirty', storage) === 'true'));
-		return pending;
-	}
+
 	onMount(() => {
-		try {
-			save = parseSave(JSON.parse(readRawStorage(key(), storage) ?? '{}'));
-		} catch {
-			save = parseSave({});
-		}
-		void restore().finally(() => {
+		const account = owner;
+		saveController = createAccountStateController(
+			pongSaveDescriptor,
+			account,
+			() => alive && (authState.user?.id ?? null) === account,
+			{ online: () => authState.online }
+		);
+		save = saveController.load();
+		void syncNow().finally(() => {
 			if (alive) ready = true;
 		});
-		const retry = () => void restore();
+		const retry = () => void syncNow();
 		const unregisterBridge = registerShellBridge?.({
 			canPause: () => phase === 'play' || phase === 'pause',
 			isPaused: () => phase === 'pause',
@@ -201,12 +173,11 @@
 			platformAudio.play('pingpong', 'match_win');
 		}
 		if (match.settings.mode === 'solo') {
-			save.bestRally = Math.max(save.bestRally, best);
-			if (match.winner === 0) {
-				save.winIds = [...save.winIds, id];
-				if (owner) writeRawStorage(key() + '/pending', [...pendingWins(), id], storage);
-			}
-			persist();
+			const nextSave =
+				match.winner === 0
+					? recordSoloWin(save, id, best)
+					: { ...save, bestRally: Math.max(save.bestRally, best) };
+			commit(nextSave);
 		}
 	}
 	function smash(side: number, event: MouseEvent) {
@@ -215,8 +186,7 @@
 		match?.smash(side);
 	}
 	function set<K extends keyof PongSave>(k: K, value: PongSave[K]) {
-		save[k] = value;
-		persist();
+		commit({ ...save, [k]: value });
 	}
 </script>
 
@@ -246,7 +216,7 @@
 				</div>
 				<section class="pong-record" aria-labelledby="pong-record-title">
 					<h2 id="pong-record-title">Personal records</h2>
-					<span><strong>{save.winIds.length}</strong> Solo wins</span>
+					<span><strong>{save.soloWins}</strong> Solo wins</span>
 					<span><strong>{save.bestRally}</strong> Best rally</span>
 				</section>
 			</div>

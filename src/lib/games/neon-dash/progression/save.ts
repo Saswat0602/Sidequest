@@ -19,7 +19,10 @@ function percent(value: unknown): number {
 		: 0;
 }
 
+export const DASH_SAVE_SCHEMA_VERSION = 1;
+
 export type DashSave = {
+	schemaVersion: number;
 	color: keyof typeof runnerColors;
 	muted: boolean;
 	records: Record<StageId, number>;
@@ -29,7 +32,9 @@ export function parseDashSave(value: unknown): DashSave {
 	const data = isPlainRecord(value) ? value : {};
 	const records = isPlainRecord(data.records) ? data.records : {};
 	const color = data.color;
+	// Version 0 (unversioned) and Version 1 saves normalize directly onto DASH_SAVE_SCHEMA_VERSION
 	return {
+		schemaVersion: DASH_SAVE_SCHEMA_VERSION,
 		color: color === 'gold' || color === 'rose' || color === 'mint' ? color : 'sky',
 		muted: data.muted === true,
 		records: {
@@ -41,11 +46,12 @@ export function parseDashSave(value: unknown): DashSave {
 
 export const dashSaveDescriptor: GameSaveDescriptor<DashSave> = {
 	slug: 'neon-dash',
-	schemaVersion: 1,
+	schemaVersion: DASH_SAVE_SCHEMA_VERSION,
 	createDefault: () => parseDashSave(null),
 	parse: parseDashSave,
 	merge: (incoming, existing) => ({
 		...incoming,
+		schemaVersion: DASH_SAVE_SCHEMA_VERSION,
 		records: {
 			'neon-pulse': Math.max(incoming.records['neon-pulse'], existing.records['neon-pulse']),
 			'gravity-shift': Math.max(

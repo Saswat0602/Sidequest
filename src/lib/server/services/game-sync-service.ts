@@ -218,6 +218,10 @@ export async function syncUnifiedGameState(
 				? plugin.mergeStates(validated.state, existing.state)
 				: { state: validated.state, resumeSummary: validated.resumeSummary };
 
+		if (Buffer.byteLength(JSON.stringify(merged.state), 'utf8') > MAX_STATE_BYTES) {
+			return { ok: false, status: 413, error: 'Merged save payload exceeds 64 KB limit.' };
+		}
+
 		const nextDoc: GameStateDoc = {
 			userId: user.id,
 			gameSlug: slug,

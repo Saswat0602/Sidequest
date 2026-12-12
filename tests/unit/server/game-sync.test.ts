@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createDefaultCareerSave } from '#lib/games/kerb-racing/progression/career.js';
 import { TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 import type {
@@ -7,6 +7,7 @@ import type {
 	PublicUser
 } from '#lib/platform/leaderboard/types.js';
 import { getGameServerPlugin, listRegisteredGameSlugs } from '#lib/server/games/registry.js';
+import { pingPongPlugin } from '#lib/server/games/ping-pong-plugin.js';
 import { clearConsumedRunsForTest, issueRunToken } from '#lib/server/games/anti-cheat.js';
 import type {
 	GameScoreDoc,
@@ -596,5 +597,42 @@ describe('Unified 20+ Game Server Registry & Sync Service', () => {
 			{ secret, requireRunToken: true, runTokenRepo, nowMs: startedAt + 28_000 }
 		);
 		expect(tamperedReplay).toMatchObject({ ok: false, status: 409 });
+	});
+
+	it('migrates legacy Ping Pong winIds bounded on sync and enforces post-merge 64 KB limit', async () => {
+		const { gamesRepo } = createInMemoryUnifiedRepos();
+		const legacyWinIds = Array.from({ length: 120 }, (_, idx) =>
+			(idx + 1).toString(16).padStart(32, '0')
+		);
+		const first = await syncUnifiedGameState(
+			gamesRepo,
+			demoUser,
+			'ping-pong',
+			JSON.stringify({ bestRally: 14, winIds: legacyWinIds })
+		);
+		expect(first.ok).toBe(true);
+		if (!first.ok) return;
+		expect(first.doc.state).toMatchObject({
+			schemaVersion: 1,
+			bestRally: 14,
+			soloWins: 120
+		});
+		expect((first.doc.state as { recentWinIds: string[] }).recentWinIds).toHaveLength(64);
+
+		const spy = vi.spyOn(pingPongPlugin, 'mergeStates').mockReturnValueOnce({
+			state: { bloated: 'x'.repeat(66 * 1024) },
+			resumeSummary: 'overflow'
+		});
+		try {
+			const mergedTooBig = await syncUnifiedGameState(
+				gamesRepo,
+				demoUser,
+				'ping-pong',
+				JSON.stringify({ mode: 'solo', bestRally: 15 })
+			);
+			expect(mergedTooBig).toMatchObject({ ok: false, status: 413 });
+		} finally {
+			spy.mockRestore();
+		}
 	});
 });
