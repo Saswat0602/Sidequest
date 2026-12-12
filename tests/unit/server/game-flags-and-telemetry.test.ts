@@ -121,6 +121,27 @@ describe('per-game runtime kill-switch (DISABLED_GAMES & cached game_flags)', ()
 		expect(resBody.error).toContain('maintenance');
 		vi.doUnmock('#lib/server/config/env.js');
 	});
+
+	it('blocks coming-soon and catalog-disabled slugs in resolveAvailableGamePlugin with 404', async () => {
+		vi.resetModules();
+		vi.doMock('#lib/platform/game-catalog.js', async (importOriginal) => {
+			const original = await importOriginal<typeof import('#lib/platform/game-catalog.js')>();
+			const sample = original.GAME_CATALOG[0];
+			return {
+				...original,
+				getGameBySlug: (slug: string) =>
+					slug === 'pacman'
+						? { ...sample, id: 'pacman', slug: 'pacman', status: 'coming-soon', enabled: true }
+						: original.getGameBySlug(slug)
+			};
+		});
+
+		const { resolveAvailableGamePlugin: mockedResolve } =
+			await import('#lib/server/games/availability.js');
+		const blocked = await mockedResolve('pacman', { config: OFFLINE_CONFIG });
+		expect(blocked).toEqual({ ok: false, status: 404, error: 'Game is not available yet.' });
+		vi.doUnmock('#lib/platform/game-catalog.js');
+	});
 });
 
 describe('cookieless game telemetry validation, aggregation & API route', () => {

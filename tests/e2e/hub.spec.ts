@@ -737,4 +737,26 @@ test.describe('Multi-game Hub launcher', () => {
 			expect(Math.abs((afterBox?.height ?? 0) - beforeHeights[slug])).toBeLessThanOrEqual(1);
 		}
 	});
+
+	test('defers leaderboard requests until scrolled into view and gates disabled/coming-soon slugs', async ({
+		page
+	}) => {
+		let globalBoardRequests = 0;
+		await page.route('**/api/leaderboards/global**', async (route) => {
+			globalBoardRequests += 1;
+			await route.continue();
+		});
+
+		await page.setViewportSize({ width: 390, height: 640 });
+		await page.goto('/');
+		await expect(page.getByTestId('game-hub')).toBeVisible();
+		await page.waitForTimeout(200);
+		expect(globalBoardRequests).toBe(0);
+
+		await page.getByTestId('leaderboard-section').scrollIntoViewIfNeeded();
+		await expect.poll(() => globalBoardRequests).toBeGreaterThanOrEqual(1);
+
+		await page.goto('/games/pacman');
+		await expect(page.getByTestId('unknown-game-route')).toBeVisible();
+	});
 });

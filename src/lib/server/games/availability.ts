@@ -1,3 +1,4 @@
+import { getGameBySlug, isGameAvailableInCatalog } from '#lib/platform/game-catalog.js';
 import {
 	getServerConfig,
 	isMongoConfigured,
@@ -20,7 +21,7 @@ interface CachedFlagsEntry {
 export interface GameAvailabilityResult {
 	readonly enabled: boolean;
 	readonly reason: string;
-	readonly source: 'env' | 'db' | 'none';
+	readonly source: 'env' | 'db' | 'catalog' | 'none';
 }
 
 export type ResolvedGamePluginResult =
@@ -79,6 +80,18 @@ export async function checkGameAvailability(
 	} = {}
 ): Promise<GameAvailabilityResult> {
 	const normalizedSlug = slug.trim().toLowerCase();
+	const manifest = getGameBySlug(normalizedSlug);
+	if (manifest && !isGameAvailableInCatalog(manifest)) {
+		return {
+			enabled: false,
+			reason:
+				manifest.status === 'coming-soon'
+					? 'This title is coming soon and is not yet playable.'
+					: DEFAULT_MAINTENANCE_REASON,
+			source: 'catalog'
+		};
+	}
+
 	const config = options.config ?? getServerConfig();
 	if ((config.disabledGames ?? []).includes(normalizedSlug)) {
 		return {
@@ -114,7 +127,13 @@ export async function resolveAvailableGamePlugin(
 		readonly loadDbFlags?: () => Promise<readonly GameFlagDoc[]>;
 	} = {}
 ): Promise<ResolvedGamePluginResult> {
-	const plugin = getGameServerPlugin(slug);
+	const normalizedSlug = slug.trim().toLowerCase();
+	const manifest = getGameBySlug(normalizedSlug);
+	if (manifest && !isGameAvailableInCatalog(manifest)) {
+		return { ok: false, status: 404, error: 'Game is not available yet.' };
+	}
+
+	const plugin = getGameServerPlugin(normalizedSlug);
 	if (!plugin) {
 		return { ok: false, status: 404, error: 'Unknown game slug.' };
 	}

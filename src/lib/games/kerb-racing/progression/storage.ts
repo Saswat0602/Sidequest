@@ -23,7 +23,11 @@ import type {
 import { TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
 import { createGameProgressClient } from '#lib/platform/progression/game-storage.js';
-import type { GameSaveDescriptor, UnifiedGameMetrics } from '#lib/platform/progression/types.js';
+import type {
+	GameSaveDescriptor,
+	GameScoreSubmission,
+	UnifiedGameMetrics
+} from '#lib/platform/progression/types.js';
 import {
 	getResilientSessionStorage,
 	isPlainRecord,
@@ -171,6 +175,35 @@ export const kerbSaveDescriptor: GameSaveDescriptor<CareerSaveData> = {
 	summarize: (save: CareerSaveData) => summarizeCareerProgress(save, TRACK_CATALOG),
 	extractMetrics: (save: CareerSaveData) => extractKerbMetrics(save, TRACK_CATALOG)
 };
+
+export interface KerbScoreSubmissionInput {
+	readonly trackId: string;
+	readonly mode: SessionMode;
+	readonly carId: CarId;
+	readonly liveryId: LiveryId;
+	readonly handling: HandlingPresetId;
+	readonly lapTimeSeconds: number;
+	readonly playerPosition?: number;
+	readonly runToken?: string;
+}
+
+export function createKerbScoreSubmission(payload: KerbScoreSubmissionInput): GameScoreSubmission {
+	return {
+		boardKey: `${payload.trackId}:${payload.mode}`,
+		direction: 'asc',
+		value: Math.round(payload.lapTimeSeconds * 1000),
+		formattedValue: `${payload.lapTimeSeconds.toFixed(3)}s`,
+		...(payload.runToken ? { runToken: payload.runToken } : {}),
+		meta: {
+			trackId: payload.trackId,
+			mode: payload.mode,
+			carId: payload.carId,
+			liveryId: payload.liveryId,
+			handling: payload.handling,
+			playerPosition: payload.playerPosition ?? 0
+		}
+	};
+}
 
 export const kerbProgressClient = createGameProgressClient(kerbSaveDescriptor);
 

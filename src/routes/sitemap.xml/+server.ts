@@ -1,5 +1,5 @@
 import type { RequestHandler } from './$types';
-import { GAME_CATALOG } from '#lib/platform/game-catalog.js';
+import { getPlayableCatalog } from '#lib/platform/game-catalog.js';
 import { getServerConfig, resolveTrustedAppOrigin } from '#lib/server/config/env.js';
 
 interface SitemapEntry {
@@ -19,9 +19,7 @@ function escapeXml(value: string): string {
 
 export const GET: RequestHandler = ({ url }) => {
 	const baseOrigin = resolveTrustedAppOrigin(getServerConfig(), url.origin);
-	const playableEntries: SitemapEntry[] = GAME_CATALOG.filter(
-		(game) => game.status === 'playable'
-	).map((game) => ({
+	const playableEntries: SitemapEntry[] = getPlayableCatalog().map((game) => ({
 		path: game.route,
 		changefreq: 'weekly',
 		priority: '0.9'

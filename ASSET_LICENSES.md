@@ -6,14 +6,15 @@ Tracks license provenance, runtime codec delivery, and audit status for all bina
 
 ## 1. Visual & Brand Assets
 
-| Asset Path                   | Scope                            | Format          | Origin / Provenance                                       | License / Audit Status                           |
-| ---------------------------- | -------------------------------- | --------------- | --------------------------------------------------------- | ------------------------------------------------ |
-| `src/lib/assets/favicon.svg` | Site icon                        | SVG             | First-party project vector                                | Original repository asset (Side Quest)           |
-| `static/og/hub.png`          | Game Hub social preview          | PNG (1200x630)  | First-party project render/artwork                        | Operator-owned; verify final release attribution |
-| `static/og/kerb-racing.png`  | Kerb Racing social preview       | PNG (1200x630)  | First-party project render/artwork                        | Operator-owned; verify final release attribution |
-| `static/og/neon-dash.png`    | Neon Dash social preview         | PNG (1200x630)  | First-party project render/artwork                        | Operator-owned; verify final release attribution |
-| `static/og/ping-pong.png`    | Ping Pong social preview         | PNG (1200x630)  | First-party project render/artwork                        | Operator-owned; verify final release attribution |
-| UI Typography                | System font stack (`layout.css`) | OS native fonts | Platform system stack (zero external webfont CDN fetches) | No third-party webfont license required          |
+| Asset Path                   | Scope                            | Format          | Origin / Provenance                                                              | License / Audit Status                           |
+| ---------------------------- | -------------------------------- | --------------- | -------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `src/lib/assets/favicon.svg` | Site icon                        | SVG             | First-party project vector                                                       | Original repository asset (Side Quest)           |
+| `static/og/hub.png`          | Game Hub social preview          | PNG (1200x630)  | First-party project render/artwork                                               | Operator-owned; verify final release attribution |
+| `static/og/kerb-racing.png`  | Kerb Racing social preview       | PNG (1200x630)  | First-party project render/artwork                                               | Operator-owned; verify final release attribution |
+| `static/og/neon-dash.png`    | Neon Dash social preview         | PNG (1200x630)  | First-party project render/artwork                                               | Operator-owned; verify final release attribution |
+| `static/og/ping-pong.png`    | Ping Pong social preview         | PNG (1200x630)  | First-party project render/artwork                                               | Operator-owned; verify final release attribution |
+| `static/thumbnails/*.svg`    | Data-driven game card thumbnails | SVG (400x180)   | First-party project vectors (`kerb-racing`, `ping-pong`, `neon-dash`, `default`) | Original repository asset (Side Quest)           |
+| UI Typography                | System font stack (`layout.css`) | OS native fonts | Platform system stack (zero external webfont CDN fetches)                        | No third-party webfont license required          |
 
 ## 2. Static Audio Packs (`static/audio/audio_manifest.json`)
 

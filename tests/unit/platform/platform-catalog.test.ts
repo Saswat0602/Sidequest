@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { GAME_ACCENT_PRESETS, GAME_CATALOG, getGameBySlug } from '#lib/platform/game-catalog.js';
+import {
+	GAME_ACCENT_PRESETS,
+	GAME_CATALOG,
+	getGameBySlug,
+	getLeaderboardGames,
+	isGameAvailableInCatalog
+} from '#lib/platform/game-catalog.js';
 import {
 	readRawStorage,
 	writeRawStorage,
@@ -13,9 +19,17 @@ describe('Platform game catalog, theme & storage helpers', () => {
 		const kerb = getGameBySlug('kerb-racing');
 		expect(kerb).not.toBeNull();
 		expect(kerb?.status).toBe('playable');
+		expect(kerb?.enabled).toBe(true);
+		expect(kerb?.version).toMatch(/^\d+\.\d+\.\d+$/);
+		expect(kerb?.engine).toBe('three');
+		expect(kerb?.thumbnailSrc).toBe('/thumbnails/kerb-racing.svg');
 		expect(kerb?.route).toBe('/games/kerb-racing');
 		expect(kerb?.theme.accent).toBe(GAME_ACCENT_PRESETS.crimson.accent);
 		expect(getGameBySlug('unknown-game')).toBeNull();
+		expect(isGameAvailableInCatalog(kerb)).toBe(true);
+		expect(kerb ? isGameAvailableInCatalog({ ...kerb, status: 'coming-soon' }) : false).toBe(false);
+		expect(kerb ? isGameAvailableInCatalog({ ...kerb, enabled: false }) : false).toBe(false);
+		expect(getLeaderboardGames().map((g) => g.slug)).toEqual(['kerb-racing', 'neon-dash']);
 
 		const accents = new Set(Object.values(GAME_ACCENT_PRESETS).map((p) => p.accent));
 		expect(accents.size).toBe(Object.keys(GAME_ACCENT_PRESETS).length);

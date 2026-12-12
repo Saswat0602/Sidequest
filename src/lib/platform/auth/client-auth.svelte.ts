@@ -1,24 +1,23 @@
 import { platformAudio } from '#lib/platform/audio/audio-engine.js';
-import { GAME_ACCENT_PRESETS } from '#lib/platform/game-catalog.js';
+import { GAME_ACCENT_PRESETS, getPlayableCatalog } from '#lib/platform/game-catalog.js';
 import { syncAccountDisplayPreferences } from '#lib/platform/preferences.svelte.js';
 import type { AccountPreferences, AccountProfile } from '#lib/platform/profile/types.js';
 import { setThemeMode } from '#lib/platform/theme.svelte.js';
 import { clearAccountReplays } from '#lib/platform/storage/replay-db.js';
+import { getClientGameRuntime } from '#lib/platform/registry/client-registry.js';
+import type { GameScoreSubmission } from '#lib/platform/progression/types.js';
 import {
 	clearQueuedScoresForUser,
 	flushGameScores,
 	queueGameScore
 } from '#lib/platform/progression/score-outbox.js';
-import { kerbProgressClient } from '#lib/games/kerb-racing/progression/storage.js';
-import type { CareerSaveData } from '#lib/games/kerb-racing/progression/types.js';
 import type {
 	AccountOverviewResponse,
 	AuthSessionResponse,
 	GameResumeSummaryItem,
 	GameScoreRow,
 	GlobalRankingRow,
-	PublicUser,
-	SubmitKerbRecordPayload
+	PublicUser
 } from '#lib/platform/leaderboard/types.js';
 import {
 	clearPrefixedStorage,
@@ -26,7 +25,6 @@ import {
 	GAME_SESSION_KEY_PREFIX,
 	getResilientSessionStorage,
 	isPlainRecord,
-	readRawStorage,
 	removeStorageKey
 } from '#lib/platform/storage/json-storage.js';
 
@@ -41,7 +39,7 @@ function parseErrorMessage(raw: unknown, fallback: string): string {
 
 class ClientAuthStore {
 	private refreshRequest: Promise<void> | null = null;
-	private careerSync: Promise<CareerSaveData | null> = Promise.resolve(null);
+	private guestSync: Promise<boolean> = Promise.resolve(false);
 
 	user = $state<PublicUser | null>(null);
 	online = $state(false);
@@ -218,7 +216,7 @@ class ClientAuthStore {
 				this.writeGuestFlag(false);
 				this.applyAccountPreferences(this.user.preferences);
 			}
-			await this.syncLocalKerbCareer();
+			await this.syncGuestProgress();
 			void this.retryPendingScores();
 			await this.refreshAccountOverview();
 			return true;
@@ -287,38 +285,32 @@ class ClientAuthStore {
 		}
 	}
 
-	syncLocalKerbCareer(): Promise<CareerSaveData | null> {
+	syncGuestProgress(): Promise<boolean> {
 		const userId = this.user?.id;
-		if (!this.online || !userId || typeof window === 'undefined') return Promise.resolve(null);
+		if (!this.online || !userId || typeof window === 'undefined') return Promise.resolve(false);
 
-		this.careerSync = this.careerSync.then(async () => {
-			if (!this.online || this.user?.id !== userId) return null;
+		this.guestSync = this.guestSync.then(async () => {
+			if (!this.online || this.user?.id !== userId) return false;
 			const storage = getResilientSessionStorage();
-			const guestKey = `${kerbProgressClient.storageKey}/guest`;
-			const rawGuest = readRawStorage(guestKey, storage);
-			let localSave: CareerSaveData | null = null;
-			if (rawGuest) {
-				try {
-					localSave = kerbProgressClient.descriptor.parse(JSON.parse(rawGuest));
-				} catch {
-					localSave = null;
-				}
-			} else if (readRawStorage(kerbProgressClient.storageKey, storage)) {
-				localSave = kerbProgressClient.loadLocal(storage);
-			}
-
-			const merged = await kerbProgressClient.syncWithCloud(localSave, true, true, storage, {
-				userId,
-				isCurrent: () => this.user?.id === userId
-			});
-			if (this.user?.id !== userId) return null;
-			if (merged) {
-				removeStorageKey(guestKey, storage);
+			const playable = getPlayableCatalog();
+			const syncedFlags = await Promise.all(
+				playable.map(async (game) => {
+					const runtime = getClientGameRuntime(game.slug);
+					if (!runtime?.syncGuestState) return false;
+					return runtime.syncGuestState(userId, {
+						isCurrent: () => this.user?.id === userId,
+						storage
+					});
+				})
+			);
+			if (this.user?.id !== userId) return false;
+			const anySynced = syncedFlags.some(Boolean);
+			if (anySynced) {
 				await this.refreshAccountOverview();
 			}
-			return merged;
+			return anySynced;
 		});
-		return this.careerSync;
+		return this.guestSync;
 	}
 
 	async retryPendingScores(): Promise<void> {
@@ -348,24 +340,10 @@ class ClientAuthStore {
 		}
 	}
 
-	async submitKerbRecord(payload: SubmitKerbRecordPayload): Promise<void> {
+	async submitGameScore(slug: string, submission: GameScoreSubmission): Promise<void> {
 		const userId = this.user?.id;
 		if (!userId) return;
-		queueGameScore(userId, 'kerb-racing', {
-			boardKey: `${payload.trackId}:${payload.mode}`,
-			direction: 'asc',
-			value: Math.round(payload.lapTimeSeconds * 1000),
-			formattedValue: `${payload.lapTimeSeconds.toFixed(3)}s`,
-			...(payload.runToken ? { runToken: payload.runToken } : {}),
-			meta: {
-				trackId: payload.trackId,
-				mode: payload.mode,
-				carId: payload.carId,
-				liveryId: payload.liveryId,
-				handling: payload.handling,
-				playerPosition: payload.playerPosition ?? 0
-			}
-		});
+		queueGameScore(userId, slug, submission);
 		await this.retryPendingScores();
 	}
 }

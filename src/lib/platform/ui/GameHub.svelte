@@ -4,7 +4,7 @@
 	import { onMount } from 'svelte';
 	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
 	import {
-		GAME_CATALOG,
+		getPlayableCatalog,
 		type GameCategory,
 		type GameManifest
 	} from '#lib/platform/game-catalog.js';
@@ -17,16 +17,17 @@
 	import LeaderboardSection from '#lib/platform/ui/LeaderboardSection.svelte';
 	import SignOutModal from '#lib/platform/ui/SignOutModal.svelte';
 
-	let kerbStatsSummary = $state<string | null>(null);
 	let localMetrics = $state<Readonly<Record<string, UnifiedGameMetrics>>>({});
 	let selectedCategory = $state<'All' | GameCategory>('All');
 	let pendingGame = $state<GameManifest | null>(null);
 	let signOutConfirmOpen = $state(false);
 	let boardRefreshNonce = $state(0);
 
+	const playableGames = getPlayableCatalog();
+
 	const availableCategories = $derived.by((): readonly ('All' | GameCategory)[] => {
 		const cats: ('All' | GameCategory)[] = ['All'];
-		for (const game of GAME_CATALOG) {
+		for (const game of playableGames) {
 			for (const c of game.categories) {
 				if (!cats.includes(c)) cats.push(c);
 			}
@@ -36,8 +37,8 @@
 
 	const filteredGames = $derived.by(() => {
 		const category = selectedCategory;
-		if (category === 'All') return GAME_CATALOG;
-		return GAME_CATALOG.filter((game) => game.categories.includes(category));
+		if (category === 'All') return playableGames;
+		return playableGames.filter((game) => game.categories.includes(category));
 	});
 
 	let metricsRequestId = 0;
@@ -45,11 +46,9 @@
 	function refreshLocalStatsSummary(): void {
 		const requestId = ++metricsRequestId;
 		const ownerId = authState.user?.id ?? null;
-		const cloudSummary = authState.summaries['kerb-racing']?.resumeSummary;
-		kerbStatsSummary = authState.user && cloudSummary ? cloudSummary : null;
 
 		void Promise.all(
-			GAME_CATALOG.map(async (game) => {
+			playableGames.map(async (game) => {
 				const entry = getClientGameRuntime(game.slug);
 				const metrics = entry?.loadMetrics ? await entry.loadMetrics(ownerId) : null;
 				return [game.slug, metrics] as const;
@@ -84,8 +83,8 @@
 		refreshLocalStatsSummary();
 		void authState.refresh().then(async () => {
 			if (authState.user && authState.online) {
-				await authState.syncLocalKerbCareer();
-				boardRefreshNonce += 1;
+				const synced = await authState.syncGuestProgress();
+				if (synced) boardRefreshNonce += 1;
 			}
 			refreshLocalStatsSummary();
 		});
@@ -232,7 +231,7 @@
 					<GameCard
 						{game}
 						metrics={cloudMetrics ?? localMetrics[game.slug] ?? null}
-						statsSummary={game.id === 'kerb-racing' ? kerbStatsSummary : (cloudSummary ?? null)}
+						statsSummary={cloudSummary ?? null}
 						onLaunch={handleLaunchGame}
 					/>
 				{/each}

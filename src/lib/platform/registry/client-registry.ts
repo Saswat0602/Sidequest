@@ -1,4 +1,5 @@
-import type { ClientGameRuntimeEntry } from '#lib/platform/engine/types.js';
+import type { Component } from 'svelte';
+import type { ClientGameRuntimeEntry, ClientGuestSyncOptions } from '#lib/platform/engine/types.js';
 import {
 	createEmptyUnifiedMetrics,
 	createGameProgressClient,
@@ -8,9 +9,12 @@ import {
 } from '#lib/platform/progression/game-storage.js';
 import type { GameSaveDescriptor, UnifiedGameMetrics } from '#lib/platform/progression/types.js';
 import {
+	GAME_SESSION_KEY_PREFIX,
+	getOwnerGameMetricsKey,
 	getOwnerGameStateKey,
 	getResilientSessionStorage,
 	readRawStorage,
+	removeStorageKey,
 	type StorageLike
 } from '#lib/platform/storage/json-storage.js';
 
@@ -36,38 +40,85 @@ function createDescriptorMetricsLoader<TState>(
 	};
 }
 
+function createGuestStateSyncer<TState>(
+	slug: string,
+	loadDescriptor: () => Promise<GameSaveDescriptor<TState>>
+): (userId: string, options: ClientGuestSyncOptions) => Promise<boolean> {
+	return async (userId, { isCurrent, storage: storageOverride }) => {
+		const storage = storageOverride ?? getResilientSessionStorage();
+		const guestKey = getOwnerGameStateKey(slug, null);
+		const legacyKey = `${GAME_SESSION_KEY_PREFIX}${slug}`;
+		const rawGuest = readRawStorage(guestKey, storage);
+		const rawLegacy = readRawStorage(legacyKey, storage);
+		if (!rawGuest && !rawLegacy) {
+			return false;
+		}
+
+		const descriptor = await loadDescriptor();
+		const client = createGameProgressClient(descriptor);
+		let localState: TState | null = null;
+		if (rawGuest) {
+			try {
+				localState = descriptor.parse(JSON.parse(rawGuest));
+			} catch {
+				localState = null;
+			}
+		} else if (rawLegacy) {
+			localState = client.loadLocal(storage);
+		}
+		if (!localState || !isCurrent()) return false;
+
+		const scopedAccountStorage = createOwnerScopedStorage(storage, userId);
+		const merged = await client.syncWithCloud(localState, true, true, scopedAccountStorage, {
+			userId,
+			isCurrent
+		});
+		if (!merged || !isCurrent()) return false;
+
+		removeStorageKey(guestKey, storage);
+		removeStorageKey(legacyKey, storage);
+		removeStorageKey(getOwnerGameMetricsKey(slug, null), storage);
+		if (descriptor.extractMetrics) {
+			writeCachedOwnerGameMetrics(slug, userId, descriptor.extractMetrics(merged), storage);
+		}
+		return true;
+	};
+}
+
+function createSvelteRuntimeEntry<TState>(
+	slug: string,
+	loadComponent: () => Promise<{ default: Component<{ owner: string | null }> }>,
+	loadDescriptor: () => Promise<GameSaveDescriptor<TState>>
+): ClientGameRuntimeEntry {
+	return {
+		slug,
+		kind: 'svelte',
+		loadComponent,
+		loadMetrics: createDescriptorMetricsLoader(slug, loadDescriptor),
+		syncGuestState: createGuestStateSyncer(slug, loadDescriptor)
+	};
+}
+
 /**
  * Lazy-loaded client runtime map mirroring server/games/registry.ts.
  * Adding a new game only requires adding an entry here and in game-catalog.ts.
  */
 const CLIENT_RUNTIME_REGISTRY: Readonly<Record<string, ClientGameRuntimeEntry>> = {
-	'kerb-racing': {
-		slug: 'kerb-racing',
-		kind: 'svelte',
-		loadComponent: () => import('#lib/games/kerb-racing/ui/KerbRacingApp.svelte'),
-		loadMetrics: createDescriptorMetricsLoader('kerb-racing', async () => {
-			const { kerbSaveDescriptor } = await import('#lib/games/kerb-racing/progression/storage.js');
-			return kerbSaveDescriptor;
-		})
-	},
-	'ping-pong': {
-		slug: 'ping-pong',
-		kind: 'svelte',
-		loadComponent: () => import('#lib/games/ping-pong/ui/PongGame.svelte'),
-		loadMetrics: createDescriptorMetricsLoader('ping-pong', async () => {
-			const { pongSaveDescriptor } = await import('#lib/games/ping-pong/progression/state.js');
-			return pongSaveDescriptor;
-		})
-	},
-	'neon-dash': {
-		slug: 'neon-dash',
-		kind: 'svelte',
-		loadComponent: () => import('#lib/games/neon-dash/ui/NeonDash.svelte'),
-		loadMetrics: createDescriptorMetricsLoader('neon-dash', async () => {
-			const { dashSaveDescriptor } = await import('#lib/games/neon-dash/progression/save.js');
-			return dashSaveDescriptor;
-		})
-	}
+	'kerb-racing': createSvelteRuntimeEntry(
+		'kerb-racing',
+		() => import('#lib/games/kerb-racing/ui/KerbRacingApp.svelte'),
+		async () => (await import('#lib/games/kerb-racing/progression/storage.js')).kerbSaveDescriptor
+	),
+	'ping-pong': createSvelteRuntimeEntry(
+		'ping-pong',
+		() => import('#lib/games/ping-pong/ui/PongGame.svelte'),
+		async () => (await import('#lib/games/ping-pong/progression/state.js')).pongSaveDescriptor
+	),
+	'neon-dash': createSvelteRuntimeEntry(
+		'neon-dash',
+		() => import('#lib/games/neon-dash/ui/NeonDash.svelte'),
+		async () => (await import('#lib/games/neon-dash/progression/save.js')).dashSaveDescriptor
+	)
 };
 
 export function getClientGameRuntime(slug: string): ClientGameRuntimeEntry | null {

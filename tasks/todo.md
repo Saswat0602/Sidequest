@@ -905,14 +905,14 @@
 
 **Acceptance criteria:**
 
-- [ ] `grep` across `src/lib/platform/` returns `0` static imports from `src/lib/games/*` (aside from dynamic `() => import()` in `client-registry.ts`).
-- [ ] `+layout.svelte` chunk contains `0` `kerb-racing` bytes; adding Game #41 needs zero edits to `client-auth`, `LeaderboardSection`, or `GameThumbnail`.
+- [x] `grep` across `src/lib/platform/` returns `0` static imports from `src/lib/games/*` (aside from dynamic `() => import()` in `client-registry.ts`).
+- [x] `+layout.svelte` chunk contains `0` `kerb-racing` bytes; adding Game #41 needs zero edits to `client-auth`, `LeaderboardSection`, or `GameThumbnail`.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/platform/`
-- [ ] Build succeeds: `npm run verify` (inspect build output chunk breakdown)
-- [ ] Manual check: Visit `/games/pacman` (`coming-soon`) and verify gated 404/disabled state.
+- [x] Tests pass: `npm run test:unit -- tests/unit/platform/`
+- [x] Build succeeds: `npm run verify` (inspect build output chunk breakdown)
+- [x] Manual check: Visit `/games/pacman` (`coming-soon`) and verify gated 404/disabled state.
 
 **Dependencies:** Task 13.1
 

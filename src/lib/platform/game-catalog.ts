@@ -62,23 +62,56 @@ export const GAME_ACCENT_PRESETS: Readonly<Record<GameAccentPresetId, GameThemeT
 	}
 };
 
+export type GameEngineKind = 'three' | 'canvas2d' | 'svelte' | 'pixi-rapier2d';
+
+export interface GameLeaderboardOption {
+	readonly id: string;
+	readonly label: string;
+}
+
+export interface GameLeaderboardMetaColumn {
+	readonly key: string;
+	readonly label: string;
+	readonly fallback: string;
+}
+
+export interface GameLeaderboardSpec {
+	readonly tabTestId?: string;
+	readonly tabLabel?: string;
+	readonly tableLabel: string;
+	readonly primaryOptions: readonly GameLeaderboardOption[];
+	readonly secondaryOptions?: readonly GameLeaderboardOption[];
+	readonly playerColumnLabel: string;
+	readonly scoreColumnLabel: string;
+	readonly swatchMetaKey?: string;
+	readonly swatchFallback?: string;
+	readonly metaColumns?: readonly GameLeaderboardMetaColumn[];
+	readonly emptyText: string;
+}
+
 export interface GameManifest {
 	readonly id: string;
 	readonly slug: string;
 	readonly title: string;
+	readonly version: string;
+	readonly engine: GameEngineKind;
+	readonly enabled: boolean;
 	readonly tagline: string;
 	readonly genre: string;
 	readonly categories: readonly GameCategory[];
 	readonly viewportMode: 'fill' | 'flow';
 	readonly status: GameAvailability;
 	readonly route: `/games/${string}`;
+	readonly thumbnailSrc: string;
 	readonly ogImage: string;
+	readonly audioPack?: string;
 	readonly accentColor: string;
 	readonly theme: GameThemeTokens;
 	readonly inputSupport: GameInputSupport;
 	readonly highlights: readonly string[];
 	readonly controlsSummary: string;
 	readonly controls: readonly GameControlBinding[];
+	readonly leaderboard?: GameLeaderboardSpec;
 }
 
 export const GAME_CATALOG: readonly GameManifest[] = [
@@ -86,12 +119,16 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		id: 'kerb-racing',
 		slug: 'kerb-racing',
 		title: 'Kerb Racing',
+		version: '1.0.0',
+		engine: 'three',
+		enabled: true,
 		tagline: 'Attack braking zones, clip apex kerbs, and master 4 elevation-mapped circuits.',
 		genre: '3D Sim-Cade Circuit Racer',
 		categories: ['Racing', 'Action'],
 		viewportMode: 'fill',
 		status: 'playable',
 		route: '/games/kerb-racing',
+		thumbnailSrc: '/thumbnails/kerb-racing.svg',
 		ogImage: '/og/kerb-racing.png',
 		accentColor: GAME_ACCENT_PRESETS.crimson.accent,
 		theme: GAME_ACCENT_PRESETS.crimson,
@@ -109,18 +146,46 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			{ keys: ['Space'], action: 'Drift / Handbrake' },
 			{ keys: ['C'], action: 'Camera View' },
 			{ keys: ['R'], action: 'Track Reset' }
-		]
+		],
+		leaderboard: {
+			tabTestId: 'board-tab-kerb',
+			tableLabel: 'Kerb Racing track rankings',
+			primaryOptions: [
+				{ id: 'club-circuit', label: 'Club Circuit' },
+				{ id: 'azure-bay', label: 'Azure Bay' },
+				{ id: 'stelvio-park', label: 'Stelvio Park' },
+				{ id: 'kerbstone-gp', label: 'Kerbstone GP' }
+			],
+			secondaryOptions: [
+				{ id: 'race', label: 'Grand Prix' },
+				{ id: 'time-trial', label: 'Time Trial' }
+			],
+			playerColumnLabel: 'Driver',
+			scoreColumnLabel: 'Best Lap',
+			swatchMetaKey: 'liveryHex',
+			swatchFallback: '#b92b27',
+			metaColumns: [
+				{ key: 'carId', label: 'Car', fallback: 'gt3' },
+				{ key: 'medal', label: 'Medal', fallback: 'none' }
+			],
+			emptyText: 'No records yet for this circuit and mode.'
+		}
 	},
 	{
 		id: 'ping-pong',
 		slug: 'ping-pong',
 		title: 'Ping Pong',
+		version: '1.0.0',
+		engine: 'canvas2d',
+		enabled: true,
 		genre: 'Arcade Table Tennis',
 		categories: ['Arcade', '2-Player', 'Physics'],
 		viewportMode: 'flow',
 		status: 'playable',
 		route: '/games/ping-pong',
+		thumbnailSrc: '/thumbnails/ping-pong.svg',
 		ogImage: '/og/ping-pong.png',
+		audioPack: 'pingpong',
 		tagline: 'Curve a return down the line or challenge a friend across the same table.',
 		theme: GAME_ACCENT_PRESETS.forest,
 		accentColor: GAME_ACCENT_PRESETS.forest.accent,
@@ -143,12 +208,17 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		id: 'neon-dash',
 		slug: 'neon-dash',
 		title: 'Neon Dash',
+		version: '1.0.0',
+		engine: 'canvas2d',
+		enabled: true,
 		genre: 'Rhythm Platformer',
 		categories: ['Platformer', 'Arcade', 'Action'],
 		viewportMode: 'flow',
 		status: 'playable',
 		route: '/games/neon-dash',
+		thumbnailSrc: '/thumbnails/neon-dash.svg',
 		ogImage: '/og/neon-dash.png',
+		audioPack: 'neon-dash',
 		tagline: 'Jump to the beat, chain bounce rings, and flip gravity in two timed stages.',
 		theme: GAME_ACCENT_PRESETS.indigo,
 		accentColor: GAME_ACCENT_PRESETS.indigo.accent,
@@ -164,16 +234,40 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			{ keys: ['Space', 'W', '↑'], action: 'Jump / Hold to Chain' },
 			{ keys: ['Tap'], action: 'Touch Jump' },
 			{ keys: ['R'], action: 'Instant Retry' }
-		]
+		],
+		leaderboard: {
+			tabTestId: 'board-tab-neon-dash',
+			tableLabel: 'Stage completion rankings',
+			primaryOptions: [
+				{ id: 'neon-pulse', label: 'Neon Pulse' },
+				{ id: 'gravity-shift', label: 'Gravity Shift' }
+			],
+			playerColumnLabel: 'Player',
+			scoreColumnLabel: 'Best completion',
+			emptyText: 'No records for this stage yet.'
+		}
 	}
 ];
+
+export function isGameAvailableInCatalog(game: GameManifest | null): boolean {
+	return Boolean(game && game.status === 'playable' && game.enabled);
+}
 
 export function getGameBySlug(slug: string): GameManifest | null {
 	return GAME_CATALOG.find((game) => game.slug === slug) ?? null;
 }
 
+export function getPlayableGameBySlug(slug: string): GameManifest | null {
+	const game = getGameBySlug(slug);
+	return game && isGameAvailableInCatalog(game) ? game : null;
+}
+
 export function getPlayableCatalog(): readonly GameManifest[] {
-	return GAME_CATALOG.filter((game) => game.status === 'playable');
+	return GAME_CATALOG.filter((game) => isGameAvailableInCatalog(game));
+}
+
+export function getLeaderboardGames(): readonly GameManifest[] {
+	return getPlayableCatalog().filter((game) => Boolean(game.leaderboard));
 }
 
 export function getNextPlayableGame(currentSlug: string): GameManifest | null {

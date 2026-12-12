@@ -5,7 +5,7 @@
 	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
 	import {
 		GAME_ACCENT_PRESETS,
-		GAME_CATALOG,
+		getPlayableCatalog,
 		type GameAccentPresetId
 	} from '#lib/platform/game-catalog.js';
 	import {
@@ -674,7 +674,7 @@
 			>
 				<h2 id="profile-games-heading" class="text-base font-bold">Saved Game Progress</h2>
 				<ul class="mt-4 divide-y divide-[var(--ka-border)] border-t border-[var(--ka-border)]">
-					{#each GAME_CATALOG as game (game.slug)}
+					{#each getPlayableCatalog() as game (game.slug)}
 						{@const summary = authState.summaries[game.slug]?.resumeSummary}
 						<li class="flex flex-wrap items-center justify-between gap-3 py-3.5">
 							<div>

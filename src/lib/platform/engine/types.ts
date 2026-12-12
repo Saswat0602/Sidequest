@@ -52,6 +52,11 @@ export interface PlayableGame {
 	destroy(): void;
 }
 
+export interface ClientGuestSyncOptions {
+	readonly isCurrent: () => boolean;
+	readonly storage?: StorageLike | null;
+}
+
 export type ClientGameRuntimeEntry =
 	| {
 			readonly slug: string;
@@ -61,6 +66,10 @@ export type ClientGameRuntimeEntry =
 				ownerId: string | null,
 				storage?: StorageLike | null
 			) => Promise<UnifiedGameMetrics>;
+			readonly syncGuestState?: (
+				userId: string,
+				options: ClientGuestSyncOptions
+			) => Promise<boolean>;
 	  }
 	| {
 			readonly slug: string;
@@ -70,4 +79,8 @@ export type ClientGameRuntimeEntry =
 				ownerId: string | null,
 				storage?: StorageLike | null
 			) => Promise<UnifiedGameMetrics>;
+			readonly syncGuestState?: (
+				userId: string,
+				options: ClientGuestSyncOptions
+			) => Promise<boolean>;
 	  };

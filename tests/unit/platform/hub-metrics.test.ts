@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { kerbSaveDescriptor } from '#lib/games/kerb-racing/progression/storage.js';
 import { TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 import { dashSaveDescriptor } from '#lib/games/neon-dash/progression/save.js';
@@ -185,5 +185,65 @@ describe('Owner-scoped Hub metrics caching & runtime loadMetrics', () => {
 		clearPrefixedStorage(GAME_SESSION_KEY_PREFIX, storage);
 		clearPrefixedStorage(GAME_METRICS_KEY_PREFIX, storage);
 		expect(data.size).toBe(0);
+	});
+
+	it('migrates guest saves lazily via client-registry syncGuestState and skips when no guest save exists', async () => {
+		const { storage, data } = createMemoryStorage();
+		const fetchMock = vi.fn<typeof fetch>();
+		const originalFetch = globalThis.fetch;
+		globalThis.fetch = fetchMock;
+
+		try {
+			const noGuestResult = await getClientGameRuntime('ping-pong')?.syncGuestState?.('alice', {
+				isCurrent: () => true,
+				storage
+			});
+			expect(noGuestResult).toBe(false);
+			expect(fetchMock).not.toHaveBeenCalled();
+
+			const guestSave = pongSaveDescriptor.parse({
+				bestRally: 11,
+				winIds: ['0123456789abcdef0123456789abcdef']
+			});
+			data.set(getOwnerGameStateKey('ping-pong', null), JSON.stringify(guestSave));
+			data.set(
+				getOwnerGameMetricsKey('ping-pong', null),
+				JSON.stringify(pongSaveDescriptor.extractMetrics?.(guestSave))
+			);
+
+			fetchMock.mockResolvedValue(
+				new Response(
+					JSON.stringify({
+						online: true,
+						envelope: {
+							gameSlug: 'ping-pong',
+							schemaVersion: 1,
+							resumeSummary: '1 solo wins · Best rally 11',
+							updatedAt: '2026-01-01T00:00:00.000Z',
+							state: guestSave
+						}
+					}),
+					{ status: 200, headers: { 'Content-Type': 'application/json' } }
+				)
+			);
+
+			const synced = await getClientGameRuntime('ping-pong')?.syncGuestState?.('alice', {
+				isCurrent: () => true,
+				storage
+			});
+			expect(synced).toBe(true);
+			expect(fetchMock).toHaveBeenCalledTimes(1);
+			expect(data.has(getOwnerGameStateKey('ping-pong', null))).toBe(false);
+			expect(data.has(getOwnerGameMetricsKey('ping-pong', null))).toBe(false);
+			expect(readCachedOwnerGameMetrics('ping-pong', 'alice', storage)).toEqual({
+				bestScore: '11 rally',
+				stars: 1,
+				unlockedLevel: 1,
+				plays: 1,
+				lastPlayed: null
+			});
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
 	});
 });

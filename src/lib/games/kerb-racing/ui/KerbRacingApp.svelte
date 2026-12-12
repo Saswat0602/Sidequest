@@ -25,7 +25,10 @@
 		recordLapCompletion,
 		recordRaceFinishUnlock
 	} from '#lib/games/kerb-racing/progression/career.js';
-	import { kerbSaveDescriptor } from '#lib/games/kerb-racing/progression/storage.js';
+	import {
+		createKerbScoreSubmission,
+		kerbSaveDescriptor
+	} from '#lib/games/kerb-racing/progression/storage.js';
 	import type {
 		CareerSaveData,
 		MedalTier,
@@ -220,15 +223,18 @@
 		if (owner && owner === authState.user?.id) {
 			const token = activeRunToken ?? undefined;
 			issueNextRunToken();
-			void authState.submitKerbRecord({
-				trackId: activeTrack.id,
-				mode: save.selectedMode,
-				carId: save.selectedCarId,
-				liveryId: save.selectedLiveryId,
-				handling: save.selectedHandling,
-				lapTimeSeconds,
-				...(token ? { runToken: token } : {})
-			});
+			void authState.submitGameScore(
+				'kerb-racing',
+				createKerbScoreSubmission({
+					trackId: activeTrack.id,
+					mode: save.selectedMode,
+					carId: save.selectedCarId,
+					liveryId: save.selectedLiveryId,
+					handling: save.selectedHandling,
+					lapTimeSeconds,
+					...(token ? { runToken: token } : {})
+				})
+			);
 		}
 	}
 
@@ -264,16 +270,19 @@
 				const token = activeRunToken ?? undefined;
 				activeRunToken = null;
 				runTokenGuard.invalidate();
-				void authState.submitKerbRecord({
-					trackId: activeTrack.id,
-					mode: summary.mode,
-					carId: save.selectedCarId,
-					liveryId: save.selectedLiveryId,
-					handling: save.selectedHandling,
-					lapTimeSeconds: summary.bestLapSeconds,
-					playerPosition: summary.playerPosition,
-					...(token ? { runToken: token } : {})
-				});
+				void authState.submitGameScore(
+					'kerb-racing',
+					createKerbScoreSubmission({
+						trackId: activeTrack.id,
+						mode: summary.mode,
+						carId: save.selectedCarId,
+						liveryId: save.selectedLiveryId,
+						handling: save.selectedHandling,
+						lapTimeSeconds: summary.bestLapSeconds,
+						playerPosition: summary.playerPosition,
+						...(token ? { runToken: token } : {})
+					})
+				);
 			}
 		}
 		appPhase = 'results';

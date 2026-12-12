@@ -1,5 +1,3 @@
-import type { CarId, HandlingPresetId, LiveryId } from '#lib/games/kerb-racing/physics/catalog.js';
-import type { SessionMode } from '#lib/games/kerb-racing/progression/types.js';
 import type { GameAccentPresetId } from '#lib/platform/game-catalog.js';
 import type { AccountPreferences, AvatarEmblemId } from '#lib/platform/profile/types.js';
 import type { UnifiedGameMetrics } from '#lib/platform/progression/types.js';
@@ -60,15 +58,4 @@ export interface AccountOverviewResponse {
 	readonly user: PublicUser | null;
 	readonly summaries: Readonly<Record<string, GameResumeSummaryItem>>;
 	readonly globalPoints: number;
-}
-
-export interface SubmitKerbRecordPayload {
-	readonly trackId: string;
-	readonly mode: SessionMode;
-	readonly carId: CarId;
-	readonly liveryId: LiveryId;
-	readonly handling: HandlingPresetId;
-	readonly lapTimeSeconds: number;
-	readonly playerPosition?: number;
-	readonly runToken?: string;
 }
