@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDefaultCareerSave } from '#lib/games/kerb-racing/progression/career.js';
 import { extractKerbMetrics } from '#lib/games/kerb-racing/progression/storage.js';
 import { TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
@@ -6,7 +6,9 @@ import { dashSaveDescriptor, extractDashMetrics } from '#lib/games/neon-dash/pro
 import { extractPongMetrics, parseSave } from '#lib/games/ping-pong/progression/state.js';
 import {
 	computeCanvasViewport,
-	mapClientToLogical
+	getCappedDevicePixelRatio,
+	mapClientToLogical,
+	resolveMaxCanvasDpr
 } from '#lib/platform/display/canvas-viewport.js';
 import { getNextPlayableGame, getRandomOtherGame } from '#lib/platform/game-catalog.js';
 import { DecayShake2D, HitstopTimer } from '#lib/platform/juice/effects.js';
@@ -112,6 +114,55 @@ describe('Platform viewport scaling, juice, seed & unified metrics', () => {
 			unlockedLevel: 1,
 			plays: 2,
 			lastPlayed: null
+		});
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('caps mobile DPR at <= 1.5 across portrait/landscape vs <= 2 desktop and supports matchCssSize', () => {
+		vi.stubGlobal('window', {
+			innerWidth: 390,
+			innerHeight: 844,
+			devicePixelRatio: 3,
+			matchMedia: (q: string) => ({ matches: q.includes('pointer: coarse') })
+		});
+		expect(resolveMaxCanvasDpr()).toBe(1.5);
+		expect(getCappedDevicePixelRatio()).toBe(1.5);
+
+		vi.stubGlobal('window', {
+			innerWidth: 844,
+			innerHeight: 390,
+			devicePixelRatio: 3,
+			matchMedia: () => ({ matches: false })
+		});
+		expect(resolveMaxCanvasDpr()).toBe(1.5);
+		expect(getCappedDevicePixelRatio()).toBe(1.5);
+
+		vi.stubGlobal('window', {
+			innerWidth: 1280,
+			innerHeight: 720,
+			devicePixelRatio: 3,
+			matchMedia: () => ({ matches: false })
+		});
+		expect(resolveMaxCanvasDpr()).toBe(2);
+		expect(getCappedDevicePixelRatio()).toBe(2);
+
+		const cssView = computeCanvasViewport(
+			780,
+			340,
+			{ logicalWidth: 960, logicalHeight: 540, matchCssSize: true },
+			3
+		);
+		expect(cssView).toEqual({
+			cssWidth: 780,
+			cssHeight: 340,
+			dpr: 2,
+			scaleX: 1,
+			scaleY: 1,
+			offsetX: 0,
+			offsetY: 0
 		});
 	});
 });

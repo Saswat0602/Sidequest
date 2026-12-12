@@ -93,7 +93,7 @@ test.describe('Phase 6 — Full Kerb Racing E2E Polish & Mobile Touch Controls',
 		});
 
 		// Pause -> Quit to Menu -> Return to Side Quest Hub
-		await page.keyboard.press('Escape');
+		await page.keyboard.press('KeyP');
 		await expect(page.getByTestId('pause-modal')).toBeVisible();
 		await page.getByTestId('quit-menu-btn').click();
 		await expect(page.getByTestId('main-menu')).toBeVisible();

@@ -10,6 +10,7 @@
 		PlayableGame
 	} from '#lib/platform/engine/types.js';
 	import type { GameManifest } from '#lib/platform/game-catalog.js';
+	import { observeTouchPointerPresence } from '#lib/platform/input/touch-presence.svelte.js';
 	import { getSafeErrorType } from '#lib/platform/observability/error-sanitizer.js';
 	import { platformPrefs, toggleScreenShake } from '#lib/platform/preferences.svelte.js';
 	import { getClientGameRuntime } from '#lib/platform/registry/client-registry.js';
@@ -144,11 +145,7 @@
 			return;
 		}
 
-		if (
-			(event.code === 'Escape' || event.code === 'KeyP') &&
-			canPause &&
-			!shellBridge?.handlesOwnShortcuts?.pause
-		) {
+		if (event.code === 'KeyP' && canPause && !shellBridge?.handlesOwnShortcuts?.pause) {
 			handlePauseAction();
 		}
 	}
@@ -176,6 +173,7 @@
 		const unsubscribeAudio = platformAudio.subscribe((prefs) => {
 			audioMutedFallback = prefs.muted;
 		});
+		const unsubscribeTouch = observeTouchPointerPresence();
 		window.addEventListener('pointerdown', handleUnlock, { passive: true });
 		window.addEventListener('keydown', handleUnlock, { passive: true });
 		window.addEventListener('keydown', handleShellKeyDown);
@@ -184,6 +182,7 @@
 
 		return () => {
 			unsubscribeAudio();
+			unsubscribeTouch();
 			window.removeEventListener('pointerdown', handleUnlock);
 			window.removeEventListener('keydown', handleUnlock);
 			window.removeEventListener('keydown', handleShellKeyDown);
@@ -329,7 +328,7 @@
 						<button
 							type="button"
 							data-testid="shell-pause-btn"
-							aria-label={isPaused ? 'Resume game (Esc)' : 'Pause game (Esc)'}
+							aria-label={isPaused ? 'Resume game (P)' : 'Pause game (P)'}
 							onclick={(e) => {
 								blurAfterClick(e);
 								handlePauseAction();
@@ -338,7 +337,7 @@
 						>
 							<span>{isPaused ? 'Resume' : 'Pause'}</span>
 							<span class="hidden font-mono text-[10px] text-[var(--ka-ink-muted)] sm:inline">
-								Esc
+								P
 							</span>
 						</button>
 					{/if}
@@ -429,7 +428,7 @@
 							<KeycapBadges
 								compact
 								bindings={[
-									{ keys: ['Esc'], action: 'Pause' },
+									{ keys: ['P'], action: 'Pause' },
 									{ keys: ['R'], action: 'Restart' },
 									{ keys: ['M'], action: 'Mute' },
 									{ keys: ['F'], action: 'Fullscreen' }

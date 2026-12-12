@@ -47,12 +47,15 @@ test.describe('Phase 3 timing HUD, minimap, and pause modal', () => {
 		await muteBtn.click();
 		await expect(muteBtn).toHaveAttribute('aria-pressed', 'false');
 
-		// Pause via Escape and confirm timer stays frozen
+		// Escape stays free for fullscreen/modals; P pauses and freezes the timer
 		await page.keyboard.press('Escape');
 		const pauseModal = page.getByTestId('pause-modal');
+		await expect(pauseModal).toBeHidden();
+		await page.keyboard.press('KeyP');
 		await expect(pauseModal).toBeVisible();
 
 		const frozenTimer = await page.getByTestId('lap-timer').textContent();
+		expect(frozenTimer).not.toBe('00:00.000');
 		const pausedRafCount = await page.evaluate(async () => {
 			const origRaf = window.requestAnimationFrame.bind(window);
 			let count = 0;
@@ -73,10 +76,10 @@ test.describe('Phase 3 timing HUD, minimap, and pause modal', () => {
 		await expect(page.getByTestId('shell-mute-btn')).toHaveAttribute('aria-pressed', 'true');
 		await expect(page.getByTestId('shell-mute-btn')).toContainText('Muted');
 
-		// Resume hides PauseModal, then pause again and Restart resets cleanly
+		// Resume hides PauseModal, then pause again via P and Restart resets cleanly
 		await page.getByTestId('resume-button').click();
 		await expect(pauseModal).toBeHidden();
-		await page.keyboard.press('Escape');
+		await page.keyboard.press('KeyP');
 		await expect(pauseModal).toBeVisible();
 
 		await page.getByTestId('restart-button').click();

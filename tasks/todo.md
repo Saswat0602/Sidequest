@@ -753,15 +753,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Wheel and contextmenu events on play surfaces do not scroll or open browser menus; `P` pauses consistently and `Escape` stays free for fullscreen/modals.
-- [ ] Automatic touch controls reveal on fine-pointer desktop after receiving a `pointerType === 'touch'` event.
-- [ ] Under DPR 3 mobile emulation (portrait `390x844` and landscape `844x390`), backing canvas DPR stays `<= 1.5`.
+- [x] Wheel and contextmenu events on play surfaces do not scroll or open browser menus; `P` pauses consistently and `Escape` stays free for fullscreen/modals.
+- [x] Automatic touch controls reveal on fine-pointer desktop after receiving a `pointerType === 'touch'` event.
+- [x] Under DPR 3 mobile emulation (portrait `390x844` and landscape `844x390`), backing canvas DPR stays `<= 1.5`.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit && npm run test:e2e`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Verify DPR 3 portrait/landscape canvas dimensions and `wheel`/`contextmenu` cancellation in Playwright.
+- [x] Tests pass: `npm run test:unit && npm run test:e2e`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Verify DPR 3 portrait/landscape canvas dimensions and `wheel`/`contextmenu` cancellation in Playwright.
 
 **Dependencies:** Checkpoint 8 + User Pause Key Decision
 

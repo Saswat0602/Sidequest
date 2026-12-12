@@ -2,6 +2,7 @@ export interface CanvasViewportOptions {
 	readonly logicalWidth: number;
 	readonly logicalHeight: number;
 	readonly letterbox?: boolean;
+	readonly matchCssSize?: boolean;
 	readonly maxDpr?: number;
 }
 
@@ -16,6 +17,30 @@ export interface CanvasViewportMetrics {
 }
 
 /**
+ * Resolves the DPR ceiling for desktop (<= 2) vs mobile viewports (<= 1.5).
+ * Treats coarse primary pointers and compact short-edge viewports (both portrait
+ * 390x844 and landscape 844x390 mobile layouts) as mobile resolution budgets.
+ */
+export function resolveMaxCanvasDpr(explicitMaxDpr?: number): number {
+	if (explicitMaxDpr !== undefined) return explicitMaxDpr;
+	if (typeof window === 'undefined') return 2;
+	const isCoarse =
+		typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+	const shortEdge = Math.min(window.innerWidth || 1280, window.innerHeight || 720);
+	return isCoarse || shortEdge <= 600 ? 1.5 : 2;
+}
+
+/**
+ * Returns the clamped devicePixelRatio for active rendering (<= 1.5 mobile, <= 2 desktop).
+ */
+export function getCappedDevicePixelRatio(explicitMaxDpr?: number): number {
+	if (typeof window === 'undefined') return 1;
+	const raw = window.devicePixelRatio || 1;
+	const safeRaw = Math.max(1, Number.isFinite(raw) ? raw : 1);
+	return Math.min(safeRaw, resolveMaxCanvasDpr(explicitMaxDpr));
+}
+
+/**
  * Computes HiDPI transform metrics for a logical 2D canvas without distorting hitboxes.
  * When `letterbox` is true, aspect ratio is preserved cleanly inside the CSS box.
  */
@@ -27,8 +52,20 @@ export function computeCanvasViewport(
 ): CanvasViewportMetrics {
 	const safeW = Math.max(1, cssWidth);
 	const safeH = Math.max(1, cssHeight);
-	const maxDpr = options.maxDpr ?? 2;
+	const maxDpr = resolveMaxCanvasDpr(options.maxDpr);
 	const dpr = Math.min(Math.max(1, Number.isFinite(rawDpr) ? rawDpr : 1), maxDpr);
+
+	if (options.matchCssSize) {
+		return {
+			cssWidth: safeW,
+			cssHeight: safeH,
+			dpr,
+			scaleX: 1,
+			scaleY: 1,
+			offsetX: 0,
+			offsetY: 0
+		};
+	}
 
 	if (options.letterbox === false) {
 		return {
@@ -142,6 +179,10 @@ export function observeCanvasViewport(
 	};
 	if (typeof window !== 'undefined') {
 		window.addEventListener('resize', onWindowResize, { passive: true });
+		window.addEventListener('orientationchange', onWindowResize, { passive: true });
+	}
+	if (canvas.clientWidth > 0 && canvas.clientHeight > 0) {
+		applySize(canvas.clientWidth, canvas.clientHeight);
 	}
 
 	return {
@@ -154,6 +195,7 @@ export function observeCanvasViewport(
 			observer = null;
 			if (typeof window !== 'undefined') {
 				window.removeEventListener('resize', onWindowResize);
+				window.removeEventListener('orientationchange', onWindowResize);
 			}
 		}
 	};

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import {
 		createSoundEngine,
 		type SoundEngineHandle
@@ -34,6 +35,7 @@
 		createInputController,
 		type InputControllerHandle
 	} from '#lib/platform/input/controller.js';
+	import { attachPlaySurfaceGuards } from '#lib/platform/input/surface-guards.js';
 	import { createEmptyInputFrame, type TouchInputOverride } from '#lib/platform/input/types.js';
 	import { FixedStepAccumulator, MAX_FRAME_DT } from '#lib/platform/loop.js';
 	import { platformPrefs } from '#lib/platform/preferences.svelte.js';
@@ -329,379 +331,384 @@
 
 	// Primary WebGL & RAF host lifecycle (created once on canvas mount)
 	$effect(() => {
-		if (!canvasEl) return;
+		const canvas = canvasEl;
+		if (!canvas) return;
 
-		let rafId = 0;
-		let active = true;
+		return untrack(() => {
+			let rafId = 0;
+			let active = true;
 
-		try {
-			viewportRef = createViewport(canvasEl, {
-				onContextLost: () => {
-					contextLost = true;
-					sessionRef?.setPaused(true);
-					audioScratch.paused = true;
-					soundRef?.update(audioScratch);
-					if (phase === 'racing') {
-						onPauseToggle?.();
+			try {
+				viewportRef = createViewport(canvas, {
+					onContextLost: () => {
+						contextLost = true;
+						sessionRef?.setPaused(true);
+						audioScratch.paused = true;
+						soundRef?.update(audioScratch);
+						if (phase === 'racing') {
+							onPauseToggle?.();
+						}
+						syncKerbLoop?.();
+					},
+					onContextRestored: () => {
+						if (!active || !viewportRef) return;
+						rebuildSceneMeshesAfterRestore(viewportRef);
+						lastTimeMs = performance.now();
+						contextLost = false;
+						syncHudNow(0);
+						viewportRef.render();
+						syncKerbLoop?.();
 					}
-					syncKerbLoop?.();
+				});
+			} catch (err) {
+				initError = err instanceof Error ? err.message : 'Unable to initialize WebGL 3D viewport.';
+				return;
+			}
+
+			fxPoolRef = createRaceFxPool(viewportRef.scene);
+			ghostMeshRef = createCarMesh('#38bdf8', { ghost: true });
+			ghostMeshRef.group.visible = false;
+			viewportRef.scene.add(ghostMeshRef.group);
+
+			const inputController = createInputController(window);
+			inputRef = inputController;
+			soundRef = createSoundEngine();
+			soundRef.setMuted(muted);
+
+			const stepInput = createEmptyInputFrame();
+
+			const controls: GameCanvasControls = {
+				togglePause: () => {
+					onPauseToggle?.();
 				},
-				onContextRestored: () => {
-					if (!active || !viewportRef) return;
-					rebuildSceneMeshesAfterRestore(viewportRef);
-					lastTimeMs = performance.now();
-					contextLost = false;
-					syncHudNow(0);
-					viewportRef.render();
-					syncKerbLoop?.();
-				}
-			});
-		} catch (err) {
-			initError = err instanceof Error ? err.message : 'Unable to initialize WebGL 3D viewport.';
-			return;
-		}
-
-		fxPoolRef = createRaceFxPool(viewportRef.scene);
-		ghostMeshRef = createCarMesh('#38bdf8', { ghost: true });
-		ghostMeshRef.group.visible = false;
-		viewportRef.scene.add(ghostMeshRef.group);
-
-		const inputController = createInputController(window);
-		inputRef = inputController;
-		soundRef = createSoundEngine();
-		soundRef.setMuted(muted);
-
-		const stepInput = createEmptyInputFrame();
-
-		const controls: GameCanvasControls = {
-			togglePause: () => {
-				onPauseToggle?.();
-			},
-			restart: () => {
-				if (!sessionRef || !viewportRef || !carMeshRef) return;
-				sessionRef.restart(false);
-				accumulator.reset();
-				syncPoseBuffers(sessionRef);
-				fxPoolRef?.clear();
-				carMeshRef.updateFromState(sessionRef.vehicle);
-				syncAiMeshes(viewportRef, sessionRef);
-				cameraRig.snapToVehicle(viewportRef.camera, sessionRef.vehicle);
-				hud.clearBanner();
-				syncHudNow(0);
-			},
-			toggleMute: () => {
-				soundRef?.unlock();
-				onMuteToggle?.();
-			},
-			finishEarly: () => {
-				if (!sessionRef) return;
-				onSessionFinish?.(buildSummary(sessionRef));
-			},
-			cycleCamera: () => {
-				hud.cameraMode = cameraRig.cycleMode();
-			},
-			setTouchInput: (touch: TouchInputOverride | null) => {
-				inputController.setTouchOverride(touch);
-			},
-			loadGhostSamples: (samples: readonly GhostSample[]) => {
-				sessionRef?.ghostRecorder.loadBestSamples(samples);
-			},
-			getRenderMetrics: () => viewportRef?.getInfo() ?? null
-		};
-		onControlsReady?.(controls);
-
-		const handleGestureUnlock = (): void => {
-			soundRef?.unlock();
-		};
-		const handlePausedShortcutKey = (event: KeyboardEvent): void => {
-			if (phase !== 'paused' || event.repeat || event.metaKey || event.ctrlKey || event.altKey) {
-				return;
-			}
-			if (event.code === 'Escape' || event.code === 'KeyP') {
-				event.preventDefault();
-				controls.togglePause();
-			} else if (event.code === 'KeyM') {
-				event.preventDefault();
-				controls.toggleMute();
-			}
-		};
-		window.addEventListener('pointerdown', handleGestureUnlock, { passive: true });
-		window.addEventListener('keydown', handleGestureUnlock, { passive: true });
-		window.addEventListener('keydown', handlePausedShortcutKey);
-
-		let lastTimeMs = performance.now();
-		let hudTimer = 0;
-
-		const isLoopActive = (): boolean =>
-			active &&
-			!contextLost &&
-			Boolean(viewportRef) &&
-			!viewportRef?.isContextLost() &&
-			phase !== 'paused' &&
-			!(typeof document !== 'undefined' && document.hidden);
-
-		const suspendKerbLoop = (paintPausedFrame: boolean): void => {
-			if (rafId !== 0) {
-				cancelAnimationFrame(rafId);
-				rafId = 0;
-			}
-			accumulator.reset();
-			sessionRef?.setPaused(true);
-			audioScratch.paused = true;
-			soundRef?.update(audioScratch);
-			if (
-				paintPausedFrame &&
-				viewportRef &&
-				!contextLost &&
-				!viewportRef.isContextLost() &&
-				!(typeof document !== 'undefined' && document.hidden)
-			) {
-				viewportRef.render();
-				syncHudNow(0);
-			}
-		};
-
-		const frame = (nowMs: number): void => {
-			if (!active || !viewportRef) return;
-			if (!isLoopActive()) {
-				suspendKerbLoop(phase === 'paused');
-				return;
-			}
-			const deltaSeconds = Math.min(MAX_FRAME_DT, Math.max(0, (nowMs - lastTimeMs) / 1000));
-			lastTimeMs = nowMs;
-			cameraRig.setShakeEnabled(platformPrefs.screenShake);
-
-			const frameInput = inputController.poll(deltaSeconds);
-			if (frameInput.mutePressed) {
-				controls.toggleMute();
-			}
-			if (frameInput.cameraPressed && phase === 'racing') {
-				controls.cycleCamera();
-			}
-			if (frameInput.pausePressed && (phase === 'racing' || phase === 'paused')) {
-				controls.togglePause();
-			}
-
-			const session = sessionRef;
-			const carMesh = carMeshRef;
-
-			if (session && carMesh) {
-				session.setPaused(phase !== 'racing');
-
-				if (phase === 'racing') {
-					stepInput.throttle = frameInput.throttle;
-					stepInput.brake = frameInput.brake;
-					stepInput.steer = frameInput.steer;
-					stepInput.handbrake = frameInput.handbrake;
-					stepInput.rewindHeld = frameInput.rewindHeld;
-					if (frameInput.resetPressed) stepInput.resetPressed = true;
-					stepInput.pausePressed = false;
-					stepInput.cameraPressed = false;
-					stepInput.mutePressed = false;
-
-					let hitBarrierEdge = false;
-					let resetTriggered = false;
-					const stepResult = accumulator.advance(deltaSeconds, (dt) => {
-						for (let i = 0; i < session.vehicles.length && i < MAX_GRID; i += 1) {
-							copyVehicleToPose(session.vehicles[i], prevPoses[i]);
-						}
-						if (stepInput.resetPressed) {
-							resetTriggered = true;
-						}
-
-						const events = session.step(dt, stepInput);
-
-						for (let i = 0; i < session.vehicles.length && i < MAX_GRID; i += 1) {
-							copyVehicleToPose(session.vehicles[i], currPoses[i]);
-						}
-
-						if (events.hitBarrierEdge) {
-							hitBarrierEdge = true;
-							cameraRig.triggerShake(0.35);
-						}
-						if (events.countdownTick) {
-							soundRef?.playCue('countdown_tick');
-							syncHudNow(0);
-						}
-						if (events.lightsOut) {
-							soundRef?.playCue('lights_out');
-							hud.applyStepEvents(events);
-							syncHudNow(0);
-						}
-
-						if (events.completedLapTime !== null) {
-							hud.applyStepEvents(events);
-							soundRef?.playCue(events.isNewBestLap ? 'best_lap' : 'lap');
-							onLapComplete?.(events.completedLapTime);
-							if (
-								events.isNewBestLap &&
-								session.mode === 'time-trial' &&
-								session.ghostRecorder.hasBestGhost()
-							) {
-								onBestGhostUpdated?.(
-									events.completedLapTime,
-									session.ghostRecorder.exportBestSamples()
-								);
-							}
-							syncHudNow(0);
-							if (events.sessionCompleted) {
-								onSessionFinish?.(buildSummary(session));
-							}
-						} else if (events.completedSector !== null) {
-							hud.applyStepEvents(events);
-							soundRef?.playCue('sector');
-						}
-
-						stepInput.resetPressed = false;
-					});
-
-					if (resetTriggered) {
-						copyVehicleToPose(session.vehicle, prevPoses[0]);
-						copyVehicleToPose(session.vehicle, currPoses[0]);
-						cameraRig.snapToVehicle(viewportRef.camera, session.vehicle);
-					}
-
-					const playerInterp = playerInterpScratch ?? { ...session.vehicle };
-					playerInterpScratch = playerInterp;
-					const renderPlayer = interpolatePoseInto(
-						prevPoses[0],
-						currPoses[0],
-						stepResult.alpha,
-						session.vehicle,
-						playerInterp
-					);
-					carMesh.updateFromState(renderPlayer);
-
-					const aiInterp = aiInterpScratch ?? { ...session.vehicle };
-					aiInterpScratch = aiInterp;
-					for (let i = 0; i < aiMeshRefs.length && i < session.aiSlots.length; i += 1) {
-						const renderAi = interpolatePoseInto(
-							prevPoses[i + 1],
-							currPoses[i + 1],
-							stepResult.alpha,
-							session.aiSlots[i].vehicle,
-							aiInterp
-						);
-						aiMeshRefs[i].updateFromState(renderAi);
-					}
-
-					if (ghostMeshRef) {
-						ghostMeshRef.group.visible = session.ghostActive;
-						if (session.ghostActive) {
-							ghostMeshRef.updateFromState(session.ghostVehicle);
-						}
-					}
-
-					cameraRig.update(viewportRef.camera, renderPlayer, deltaSeconds);
-
-					if (!session.countdownActive && !session.rewinding) {
-						fxPoolRef?.emitFromVehicle(session.vehicle, hitBarrierEdge, deltaSeconds);
-					}
-					fxPoolRef?.update(deltaSeconds);
-
-					audioScratch.speedMps = session.vehicle.speed;
-					audioScratch.rpmNormalized = session.countdownActive
-						? session.launchRpmNormalized
-						: Math.max(0, Math.min(1, (session.vehicle.rpm - 2200) / (8800 - 2200)));
-					audioScratch.gear = session.vehicle.gear;
-					audioScratch.throttle = session.vehicle.throttleApplied;
-					audioScratch.slipAngle = session.vehicle.slipAngle;
-					audioScratch.surface = session.vehicle.surface;
-					audioScratch.hitBarrierEdge = hitBarrierEdge;
-					audioScratch.paused = session.rewinding;
-					soundRef?.update(audioScratch);
-				} else {
-					if (ghostMeshRef) {
-						ghostMeshRef.group.visible = false;
-					}
-					if (phase === 'menu' || phase === 'select' || phase === 'results') {
-						cameraRig.updateOrbit(viewportRef.camera, session.vehicle, deltaSeconds);
-					}
-					audioScratch.paused = true;
-					soundRef?.update(audioScratch);
-				}
-
-				hudTimer += deltaSeconds;
-				if (hudTimer >= 0.05) {
-					syncHudNow(hudTimer);
-					hudTimer = 0;
-				}
-			}
-
-			viewportRef.render();
-			rafId = isLoopActive() ? requestAnimationFrame(frame) : 0;
-		};
-
-		syncKerbLoop = () => {
-			if (!active || !viewportRef) return;
-			if (isLoopActive()) {
-				if (rafId === 0) {
-					lastTimeMs = performance.now();
+				restart: () => {
+					if (!sessionRef || !viewportRef || !carMeshRef) return;
+					sessionRef.restart(false);
 					accumulator.reset();
-					rafId = requestAnimationFrame(frame);
+					syncPoseBuffers(sessionRef);
+					fxPoolRef?.clear();
+					carMeshRef.updateFromState(sessionRef.vehicle);
+					syncAiMeshes(viewportRef, sessionRef);
+					cameraRig.snapToVehicle(viewportRef.camera, sessionRef.vehicle);
+					hud.clearBanner();
+					syncHudNow(0);
+				},
+				toggleMute: () => {
+					soundRef?.unlock();
+					onMuteToggle?.();
+				},
+				finishEarly: () => {
+					if (!sessionRef) return;
+					onSessionFinish?.(buildSummary(sessionRef));
+				},
+				cycleCamera: () => {
+					hud.cameraMode = cameraRig.cycleMode();
+				},
+				setTouchInput: (touch: TouchInputOverride | null) => {
+					inputController.setTouchOverride(touch);
+				},
+				loadGhostSamples: (samples: readonly GhostSample[]) => {
+					sessionRef?.ghostRecorder.loadBestSamples(samples);
+				},
+				getRenderMetrics: () => viewportRef?.getInfo() ?? null
+			};
+			onControlsReady?.(controls);
+
+			const handleGestureUnlock = (): void => {
+				soundRef?.unlock();
+			};
+			const handlePausedShortcutKey = (event: KeyboardEvent): void => {
+				if (phase !== 'paused' || event.repeat || event.metaKey || event.ctrlKey || event.altKey) {
+					return;
 				}
-			} else {
-				suspendKerbLoop(phase === 'paused');
-			}
-		};
+				if (event.code === 'KeyP') {
+					event.preventDefault();
+					controls.togglePause();
+				} else if (event.code === 'KeyM') {
+					event.preventDefault();
+					controls.toggleMute();
+				}
+			};
+			const detachSurfaceGuards = attachPlaySurfaceGuards(canvas);
+			window.addEventListener('pointerdown', handleGestureUnlock, { passive: true });
+			window.addEventListener('keydown', handleGestureUnlock, { passive: true });
+			window.addEventListener('keydown', handlePausedShortcutKey);
 
-		renderPausedSnapshot = () => {
-			if (
-				!active ||
-				!viewportRef ||
-				isLoopActive() ||
-				contextLost ||
-				viewportRef.isContextLost() ||
-				(typeof document !== 'undefined' && document.hidden)
-			) {
-				return;
-			}
-			viewportRef.render();
-		};
+			let lastTimeMs = performance.now();
+			let hudTimer = 0;
 
-		const handleVisibility = (): void => {
-			syncKerbLoop?.();
-		};
-		document.addEventListener('visibilitychange', handleVisibility);
-		syncKerbLoop();
+			const isLoopActive = (): boolean =>
+				active &&
+				!contextLost &&
+				Boolean(viewportRef) &&
+				!viewportRef?.isContextLost() &&
+				phase !== 'paused' &&
+				!(typeof document !== 'undefined' && document.hidden);
 
-		return () => {
-			active = false;
-			syncKerbLoop = null;
-			renderPausedSnapshot = null;
-			if (rafId !== 0) cancelAnimationFrame(rafId);
-			rafId = 0;
-			document.removeEventListener('visibilitychange', handleVisibility);
-			window.removeEventListener('pointerdown', handleGestureUnlock);
-			window.removeEventListener('keydown', handleGestureUnlock);
-			window.removeEventListener('keydown', handlePausedShortcutKey);
-			soundRef?.dispose();
-			soundRef = null;
-			inputController.dispose();
-			inputRef = null;
-			if (carMeshRef && viewportRef) {
-				viewportRef.scene.remove(carMeshRef.group);
-				carMeshRef.dispose();
-			}
-			if (ghostMeshRef && viewportRef) {
-				viewportRef.scene.remove(ghostMeshRef.group);
-				ghostMeshRef.dispose();
-			}
-			if (viewportRef) {
-				disposeAiMeshes(viewportRef);
-			}
-			fxPoolRef?.dispose();
-			fxPoolRef = null;
-			carMeshRef = null;
-			ghostMeshRef = null;
-			sessionRef = null;
-			activeTrackId = '';
-			activeMode = '';
-			activeLiveryHex = '';
-			viewportRef?.dispose();
-			viewportRef = null;
-			contextLost = false;
-		};
+			const suspendKerbLoop = (paintPausedFrame: boolean): void => {
+				if (rafId !== 0) {
+					cancelAnimationFrame(rafId);
+					rafId = 0;
+				}
+				accumulator.reset();
+				sessionRef?.setPaused(true);
+				audioScratch.paused = true;
+				soundRef?.update(audioScratch);
+				if (
+					paintPausedFrame &&
+					viewportRef &&
+					!contextLost &&
+					!viewportRef.isContextLost() &&
+					!(typeof document !== 'undefined' && document.hidden)
+				) {
+					viewportRef.render();
+					syncHudNow(0);
+				}
+			};
+
+			const frame = (nowMs: number): void => {
+				if (!active || !viewportRef) return;
+				if (!isLoopActive()) {
+					suspendKerbLoop(phase === 'paused');
+					return;
+				}
+				const deltaSeconds = Math.min(MAX_FRAME_DT, Math.max(0, (nowMs - lastTimeMs) / 1000));
+				lastTimeMs = nowMs;
+				cameraRig.setShakeEnabled(platformPrefs.screenShake);
+
+				const frameInput = inputController.poll(deltaSeconds);
+				if (frameInput.mutePressed) {
+					controls.toggleMute();
+				}
+				if (frameInput.cameraPressed && phase === 'racing') {
+					controls.cycleCamera();
+				}
+				if (frameInput.pausePressed && (phase === 'racing' || phase === 'paused')) {
+					controls.togglePause();
+				}
+
+				const session = sessionRef;
+				const carMesh = carMeshRef;
+
+				if (session && carMesh) {
+					session.setPaused(phase !== 'racing');
+
+					if (phase === 'racing') {
+						stepInput.throttle = frameInput.throttle;
+						stepInput.brake = frameInput.brake;
+						stepInput.steer = frameInput.steer;
+						stepInput.handbrake = frameInput.handbrake;
+						stepInput.rewindHeld = frameInput.rewindHeld;
+						if (frameInput.resetPressed) stepInput.resetPressed = true;
+						stepInput.pausePressed = false;
+						stepInput.cameraPressed = false;
+						stepInput.mutePressed = false;
+
+						let hitBarrierEdge = false;
+						let resetTriggered = false;
+						const stepResult = accumulator.advance(deltaSeconds, (dt) => {
+							for (let i = 0; i < session.vehicles.length && i < MAX_GRID; i += 1) {
+								copyVehicleToPose(session.vehicles[i], prevPoses[i]);
+							}
+							if (stepInput.resetPressed) {
+								resetTriggered = true;
+							}
+
+							const events = session.step(dt, stepInput);
+
+							for (let i = 0; i < session.vehicles.length && i < MAX_GRID; i += 1) {
+								copyVehicleToPose(session.vehicles[i], currPoses[i]);
+							}
+
+							if (events.hitBarrierEdge) {
+								hitBarrierEdge = true;
+								cameraRig.triggerShake(0.35);
+							}
+							if (events.countdownTick) {
+								soundRef?.playCue('countdown_tick');
+								syncHudNow(0);
+							}
+							if (events.lightsOut) {
+								soundRef?.playCue('lights_out');
+								hud.applyStepEvents(events);
+								syncHudNow(0);
+							}
+
+							if (events.completedLapTime !== null) {
+								hud.applyStepEvents(events);
+								soundRef?.playCue(events.isNewBestLap ? 'best_lap' : 'lap');
+								onLapComplete?.(events.completedLapTime);
+								if (
+									events.isNewBestLap &&
+									session.mode === 'time-trial' &&
+									session.ghostRecorder.hasBestGhost()
+								) {
+									onBestGhostUpdated?.(
+										events.completedLapTime,
+										session.ghostRecorder.exportBestSamples()
+									);
+								}
+								syncHudNow(0);
+								if (events.sessionCompleted) {
+									onSessionFinish?.(buildSummary(session));
+								}
+							} else if (events.completedSector !== null) {
+								hud.applyStepEvents(events);
+								soundRef?.playCue('sector');
+							}
+
+							stepInput.resetPressed = false;
+						});
+
+						if (resetTriggered) {
+							copyVehicleToPose(session.vehicle, prevPoses[0]);
+							copyVehicleToPose(session.vehicle, currPoses[0]);
+							cameraRig.snapToVehicle(viewportRef.camera, session.vehicle);
+						}
+
+						const playerInterp = playerInterpScratch ?? { ...session.vehicle };
+						playerInterpScratch = playerInterp;
+						const renderPlayer = interpolatePoseInto(
+							prevPoses[0],
+							currPoses[0],
+							stepResult.alpha,
+							session.vehicle,
+							playerInterp
+						);
+						carMesh.updateFromState(renderPlayer);
+
+						const aiInterp = aiInterpScratch ?? { ...session.vehicle };
+						aiInterpScratch = aiInterp;
+						for (let i = 0; i < aiMeshRefs.length && i < session.aiSlots.length; i += 1) {
+							const renderAi = interpolatePoseInto(
+								prevPoses[i + 1],
+								currPoses[i + 1],
+								stepResult.alpha,
+								session.aiSlots[i].vehicle,
+								aiInterp
+							);
+							aiMeshRefs[i].updateFromState(renderAi);
+						}
+
+						if (ghostMeshRef) {
+							ghostMeshRef.group.visible = session.ghostActive;
+							if (session.ghostActive) {
+								ghostMeshRef.updateFromState(session.ghostVehicle);
+							}
+						}
+
+						cameraRig.update(viewportRef.camera, renderPlayer, deltaSeconds);
+
+						if (!session.countdownActive && !session.rewinding) {
+							fxPoolRef?.emitFromVehicle(session.vehicle, hitBarrierEdge, deltaSeconds);
+						}
+						fxPoolRef?.update(deltaSeconds);
+
+						audioScratch.speedMps = session.vehicle.speed;
+						audioScratch.rpmNormalized = session.countdownActive
+							? session.launchRpmNormalized
+							: Math.max(0, Math.min(1, (session.vehicle.rpm - 2200) / (8800 - 2200)));
+						audioScratch.gear = session.vehicle.gear;
+						audioScratch.throttle = session.vehicle.throttleApplied;
+						audioScratch.slipAngle = session.vehicle.slipAngle;
+						audioScratch.surface = session.vehicle.surface;
+						audioScratch.hitBarrierEdge = hitBarrierEdge;
+						audioScratch.paused = session.rewinding;
+						soundRef?.update(audioScratch);
+					} else {
+						if (ghostMeshRef) {
+							ghostMeshRef.group.visible = false;
+						}
+						if (phase === 'menu' || phase === 'select' || phase === 'results') {
+							cameraRig.updateOrbit(viewportRef.camera, session.vehicle, deltaSeconds);
+						}
+						audioScratch.paused = true;
+						soundRef?.update(audioScratch);
+					}
+
+					hudTimer += deltaSeconds;
+					if (hudTimer >= 0.05) {
+						syncHudNow(hudTimer);
+						hudTimer = 0;
+					}
+				}
+
+				viewportRef.render();
+				rafId = isLoopActive() ? requestAnimationFrame(frame) : 0;
+			};
+
+			syncKerbLoop = () => {
+				if (!active || !viewportRef) return;
+				if (isLoopActive()) {
+					if (rafId === 0) {
+						lastTimeMs = performance.now();
+						accumulator.reset();
+						rafId = requestAnimationFrame(frame);
+					}
+				} else {
+					suspendKerbLoop(phase === 'paused');
+				}
+			};
+
+			renderPausedSnapshot = () => {
+				if (
+					!active ||
+					!viewportRef ||
+					isLoopActive() ||
+					contextLost ||
+					viewportRef.isContextLost() ||
+					(typeof document !== 'undefined' && document.hidden)
+				) {
+					return;
+				}
+				viewportRef.render();
+			};
+
+			const handleVisibility = (): void => {
+				syncKerbLoop?.();
+			};
+			document.addEventListener('visibilitychange', handleVisibility);
+			syncKerbLoop();
+
+			return () => {
+				active = false;
+				syncKerbLoop = null;
+				renderPausedSnapshot = null;
+				detachSurfaceGuards();
+				if (rafId !== 0) cancelAnimationFrame(rafId);
+				rafId = 0;
+				document.removeEventListener('visibilitychange', handleVisibility);
+				window.removeEventListener('pointerdown', handleGestureUnlock);
+				window.removeEventListener('keydown', handleGestureUnlock);
+				window.removeEventListener('keydown', handlePausedShortcutKey);
+				soundRef?.dispose();
+				soundRef = null;
+				inputController.dispose();
+				inputRef = null;
+				if (carMeshRef && viewportRef) {
+					viewportRef.scene.remove(carMeshRef.group);
+					carMeshRef.dispose();
+				}
+				if (ghostMeshRef && viewportRef) {
+					viewportRef.scene.remove(ghostMeshRef.group);
+					ghostMeshRef.dispose();
+				}
+				if (viewportRef) {
+					disposeAiMeshes(viewportRef);
+				}
+				fxPoolRef?.dispose();
+				fxPoolRef = null;
+				carMeshRef = null;
+				ghostMeshRef = null;
+				sessionRef = null;
+				activeTrackId = '';
+				activeMode = '';
+				activeLiveryHex = '';
+				viewportRef?.dispose();
+				viewportRef = null;
+				contextLost = false;
+			};
+		});
 	});
 
 	// Reactively swap track, mode, car livery, atmosphere, and tuning without recreating WebGL context
@@ -775,8 +782,15 @@
 	});
 </script>
 
-<div class="relative h-full w-full overflow-hidden bg-[#141413] select-none">
-	<canvas bind:this={canvasEl} class="block h-full w-full" aria-label="Kerb Racing 3D Viewport"
+<div
+	class="relative h-full w-full overflow-hidden bg-[#141413] select-none"
+	style="touch-action: none;"
+>
+	<canvas
+		bind:this={canvasEl}
+		class="block h-full w-full select-none"
+		style="touch-action: none; user-select: none; -webkit-user-select: none;"
+		aria-label="Kerb Racing 3D Viewport"
 	></canvas>
 
 	{#if initError}
@@ -793,7 +807,7 @@
 		<div
 			role="status"
 			data-testid="webgl-context-lost-banner"
-			class="absolute inset-0 flex items-center justify-center bg-[#141413]/88 p-6 text-center text-[#f4f4f1]"
+			class="absolute inset-0 z-30 flex items-center justify-center bg-[#141413]/88 p-6 text-center text-[#f4f4f1]"
 		>
 			<div class="max-w-md rounded-xl border border-[#2c2c28] bg-[#1c1c1a] p-6 shadow-2xl">
 				<h2 class="text-base font-semibold text-[#f4f4f1]">Restoring 3D Graphics</h2>

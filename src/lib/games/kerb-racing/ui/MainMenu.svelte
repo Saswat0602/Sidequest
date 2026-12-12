@@ -151,7 +151,7 @@
 						{ keys: ['WASD'], action: 'Drive' },
 						{ keys: ['Space'], action: 'Drift' },
 						{ keys: ['R'], action: 'Reset' },
-						{ keys: ['Esc'], action: 'Pause' }
+						{ keys: ['P'], action: 'Pause' }
 					]}
 				/>
 			</div>

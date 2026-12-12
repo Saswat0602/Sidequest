@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { trySetPointerCapture } from '#lib/platform/input/surface-guards.js';
 	import type { TouchInputOverride } from '#lib/platform/input/types.js';
 
 	interface Props {
@@ -45,13 +46,7 @@
 	function handleDown(key: ControlKey, event: PointerEvent): void {
 		event.preventDefault();
 		const target = event.currentTarget as HTMLElement;
-		if (typeof target.setPointerCapture === 'function') {
-			try {
-				target.setPointerCapture(event.pointerId);
-			} catch {
-				// Ignore synthetic pointer events without active hardware capture
-			}
-		}
+		trySetPointerCapture(target, event.pointerId);
 		pointers[key].add(event.pointerId);
 		syncState();
 	}

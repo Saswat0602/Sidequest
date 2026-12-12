@@ -6,6 +6,7 @@ import {
 } from '#lib/games/kerb-racing/renderer/track-mesh.js';
 import type { TrackSpatialIndex } from '#lib/games/kerb-racing/track/surface.js';
 import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
+import { getCappedDevicePixelRatio } from '#lib/platform/display/canvas-viewport.js';
 
 export interface ViewportPerfInfo {
 	readonly drawCalls: number;
@@ -84,7 +85,7 @@ export function createViewport(
 		antialias: true,
 		powerPreference: 'high-performance'
 	});
-	renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+	renderer.setPixelRatio(getCappedDevicePixelRatio());
 	renderer.outputColorSpace = THREE.SRGBColorSpace;
 	renderer.toneMapping = THREE.ACESFilmicToneMapping;
 	renderer.toneMappingExposure = 1.05;
@@ -203,7 +204,7 @@ export function createViewport(
 	const resize = (width: number, height: number): void => {
 		const safeWidth = Math.max(1, Math.floor(width));
 		const safeHeight = Math.max(1, Math.floor(height));
-		renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+		renderer.setPixelRatio(getCappedDevicePixelRatio());
 		renderer.setSize(safeWidth, safeHeight, false);
 		camera.aspect = safeWidth / safeHeight;
 		camera.updateProjectionMatrix();
@@ -221,6 +222,15 @@ export function createViewport(
 		});
 		resizeObserver.observe(observedTarget);
 	}
+
+	const handleWindowResize = (): void => {
+		resize(
+			observedTarget.clientWidth || window.innerWidth || initialWidth,
+			observedTarget.clientHeight || window.innerHeight || initialHeight
+		);
+	};
+	window.addEventListener('resize', handleWindowResize, { passive: true });
+	window.addEventListener('orientationchange', handleWindowResize, { passive: true });
 
 	let disposed = false;
 	let contextLost = false;
@@ -249,6 +259,8 @@ export function createViewport(
 	const dispose = (): void => {
 		if (disposed) return;
 		disposed = true;
+		window.removeEventListener('resize', handleWindowResize);
+		window.removeEventListener('orientationchange', handleWindowResize);
 		canvas.removeEventListener('webglcontextlost', handleContextLost, false);
 		canvas.removeEventListener('webglcontextrestored', handleContextRestored, false);
 		resizeObserver?.disconnect();

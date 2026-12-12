@@ -6,6 +6,10 @@
 		mapClientToLogical,
 		observeCanvasViewport
 	} from '#lib/platform/display/canvas-viewport.js';
+	import {
+		attachPlaySurfaceGuards,
+		trySetPointerCapture
+	} from '#lib/platform/input/surface-guards.js';
 	import { DecayShake2D, HitstopTimer } from '#lib/platform/juice/effects.js';
 	import { FixedStepAccumulator } from '#lib/platform/loop.js';
 	import { platformPrefs } from '#lib/platform/preferences.svelte.js';
@@ -50,7 +54,6 @@
 		'ShiftLeft',
 		'Enter',
 		'ArrowLeft',
-		'Escape',
 		'KeyP'
 	]);
 
@@ -62,7 +65,7 @@
 			const side =
 				match.settings.mode === 'duo' && event.clientX > bounds.left + bounds.width / 2 ? 1 : 0;
 			pointers.set(event.pointerId, side);
-			canvas.setPointerCapture(event.pointerId);
+			trySetPointerCapture(canvas, event.pointerId);
 			if (match.smash(side) && !muted) sound.smash();
 		}
 		const side = pointers.get(event.pointerId);
@@ -113,7 +116,7 @@
 		if (down) keys.add(event.code);
 		if (down && !event.repeat) {
 			if (!muted) sound.enable();
-			if (event.code === 'Escape' || event.code === 'KeyP') {
+			if (event.code === 'KeyP') {
 				pause();
 				return;
 			}
@@ -240,6 +243,7 @@
 			}
 		};
 
+		const detachSurfaceGuards = attachPlaySurfaceGuards(canvas);
 		window.addEventListener('keydown', keyboard);
 		window.addEventListener('keyup', keyboard);
 		window.addEventListener('blur', pause);
@@ -248,6 +252,7 @@
 		return () => {
 			active = false;
 			syncCourtLoop = null;
+			detachSurfaceGuards();
 			if (frame !== 0) cancelAnimationFrame(frame);
 			frame = 0;
 			viewportHandle?.dispose();
@@ -279,5 +284,7 @@
 		width: 100%;
 		height: 100%;
 		touch-action: none;
+		user-select: none;
+		-webkit-user-select: none;
 	}
 </style>

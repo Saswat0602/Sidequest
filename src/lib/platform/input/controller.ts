@@ -58,7 +58,7 @@ export function createInputController(targetWindow: Window = window): InputContr
 
 		if (!event.repeat) {
 			if (event.code === 'KeyR') resetQueued = true;
-			if (event.code === 'Escape' || event.code === 'KeyP') pauseQueued = true;
+			if (event.code === 'KeyP') pauseQueued = true;
 			if (event.code === 'KeyC') cameraQueued = true;
 			if (event.code === 'KeyM') muteQueued = true;
 		}
@@ -72,6 +72,14 @@ export function createInputController(targetWindow: Window = window): InputContr
 	const onBlur = (): void => {
 		heldKeys.clear();
 		keyboardSteer = 0;
+		resetQueued = false;
+		pauseQueued = false;
+		cameraQueued = false;
+		muteQueued = false;
+		prevGamepadReset = false;
+		prevGamepadPause = false;
+		prevGamepadCamera = false;
+		touchOverride = null;
 	};
 
 	targetWindow.addEventListener('keydown', onKeyDown);

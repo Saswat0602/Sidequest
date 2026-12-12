@@ -203,7 +203,7 @@ test.describe('Multi-game Hub launcher', () => {
 		await page.setViewportSize({ width: 1280, height: 720 });
 
 		// Return to Ping Pong setup and verify persistent mute carries across into Kerb Racing
-		await page.keyboard.press('Escape');
+		await page.keyboard.press('KeyP');
 		await page.getByRole('button', { name: 'Match setup' }).click();
 		await expect(page.getByRole('button', { name: 'Start match' })).toBeVisible();
 

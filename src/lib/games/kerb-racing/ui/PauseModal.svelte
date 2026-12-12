@@ -115,7 +115,7 @@
 			<ul class="mt-1.5 space-y-1 text-[11px] text-[var(--ka-hud-secondary)]">
 				<li>WASD / Arrows — Throttle, Brake &amp; Steer</li>
 				<li>Space — Handbrake Drift · R — Reset to Track</li>
-				<li>M — Toggle Audio · Esc / P — Pause</li>
+				<li>M — Toggle Audio · P — Pause</li>
 			</ul>
 		</div>
 	</div>

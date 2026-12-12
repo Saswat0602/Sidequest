@@ -46,7 +46,7 @@ test.describe('Phase 4 menus, garage, multi-level selection, and persistence', (
 		await expect(page.getByTestId('race-position')).toHaveText('P4/4');
 		await expect(page.getByTestId('countdown-overlay')).toBeVisible();
 
-		await page.keyboard.press('Escape');
+		await page.keyboard.press('KeyP');
 		await expect(page.getByTestId('pause-modal')).toBeVisible();
 		await page.getByTestId('quit-menu-btn').click();
 		await expect(page.getByTestId('main-menu')).toBeVisible();

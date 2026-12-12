@@ -9,6 +9,10 @@
 	import CountdownOverlay from '#lib/games/kerb-racing/ui/CountdownOverlay.svelte';
 	import Minimap from '#lib/games/kerb-racing/ui/Minimap.svelte';
 	import TouchControls from '#lib/games/kerb-racing/ui/TouchControls.svelte';
+	import {
+		observeTouchPointerPresence,
+		touchPointerState
+	} from '#lib/platform/input/touch-presence.svelte.js';
 	import type { TouchInputOverride } from '#lib/platform/input/types.js';
 	import { platformPrefs } from '#lib/platform/preferences.svelte.js';
 
@@ -23,17 +27,18 @@
 
 	let { track, hud, onTogglePause, onToggleMute, onCycleCamera, onTouchChange }: Props = $props();
 
-	let touchControlsEnabled = $state(false);
+	let manualTouchOverride = $state<boolean | null>(null);
+	const touchControlsEnabled = $derived(
+		manualTouchOverride !== null
+			? manualTouchOverride
+			: platformPrefs.touchControls === 'always'
+				? true
+				: platformPrefs.touchControls === 'off'
+					? false
+					: touchPointerState.detected
+	);
 
-	onMount(() => {
-		if (platformPrefs.touchControls === 'always') {
-			touchControlsEnabled = true;
-		} else if (platformPrefs.touchControls === 'off') {
-			touchControlsEnabled = false;
-		} else if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-			touchControlsEnabled = window.matchMedia('(pointer: coarse)').matches;
-		}
-	});
+	onMount(() => observeTouchPointerPresence());
 
 	const formattedCurrent = $derived(formatLapTime(hud.currentLapTime));
 	const formattedBest = $derived(formatLapTime(hud.bestLapTime));
@@ -162,7 +167,7 @@
 					aria-pressed={touchControlsEnabled}
 					onclick={(e) =>
 						handleButtonClick(e, () => {
-							touchControlsEnabled = !touchControlsEnabled;
+							manualTouchOverride = !touchControlsEnabled;
 						})}
 					class="rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-panel)] px-2 py-1 text-[11px] font-semibold text-[var(--ka-hud-ink)] backdrop-blur-md transition-colors hover:bg-[var(--ka-hud-elevated)] focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none sm:px-2.5 sm:py-1.5 sm:text-xs"
 				>
@@ -183,7 +188,7 @@
 					onclick={(e) => handleButtonClick(e, onTogglePause)}
 					class="rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-panel)] px-2 py-1 text-[11px] font-semibold text-[var(--ka-hud-ink)] backdrop-blur-md transition-colors hover:bg-[var(--ka-hud-elevated)] focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none sm:px-2.5 sm:py-1.5 sm:text-xs"
 				>
-					Pause (Esc)
+					Pause (P)
 				</button>
 			</div>
 
@@ -226,7 +231,7 @@
 					<span class="font-semibold text-[var(--ka-hud-ink)]">Rewind:</span> Backspace ·
 				{/if}
 				<span class="font-semibold text-[var(--ka-hud-ink)]">Reset:</span> R ·
-				<span class="font-semibold text-[var(--ka-hud-ink)]">Pause:</span> Esc
+				<span class="font-semibold text-[var(--ka-hud-ink)]">Pause:</span> P
 			</footer>
 
 			<aside

@@ -21,6 +21,8 @@ test('launches from the hub and completes a local match with a rematch', async (
 	});
 	await page.getByRole('button', { name: 'Start match' }).click();
 	await page.keyboard.press('Escape');
+	await expect(page.getByRole('heading', { name: 'Paused' })).toHaveCount(0);
+	await page.keyboard.press('KeyP');
 	await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
 	const pausedRafCount = await page.evaluate(async () => {
 		const origRaf = window.requestAnimationFrame.bind(window);

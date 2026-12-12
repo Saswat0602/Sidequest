@@ -1,5 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import {
+		beginViewportFrame,
+		observeCanvasViewport
+	} from '#lib/platform/display/canvas-viewport.js';
+	import {
+		attachPlaySurfaceGuards,
+		trySetPointerCapture
+	} from '#lib/platform/input/surface-guards.js';
 	import { FixedStepAccumulator } from '#lib/platform/loop.js';
 	import { themeState } from '#lib/platform/theme.svelte.js';
 	import type { RhythmAudio } from '../audio/rhythm.js';
@@ -50,7 +58,7 @@
 			if (activePointer === null) run.release();
 		}
 		if (!running || !down || event.repeat) return;
-		if (event.code === 'Escape' || event.code === 'KeyP') {
+		if (event.code === 'KeyP') {
 			pause();
 			return;
 		}
@@ -67,7 +75,7 @@
 	function pointerDown(event: PointerEvent) {
 		if (!running || activePointer !== null || event.button !== 0) return;
 		event.preventDefault();
-		canvas.setPointerCapture(event.pointerId);
+		trySetPointerCapture(canvas, event.pointerId);
 		activePointer = event.pointerId;
 		run.press();
 	}
@@ -88,19 +96,21 @@
 		const ctx = canvas.getContext('2d');
 		if (!ctx) return;
 		let active = true;
-		let width = 0,
-			height = 0,
-			frame = 0,
+		let frame = 0,
 			last = performance.now(),
 			hudTime = 0,
 			retryWait = 0;
 		let wasRunning = false;
 		const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 		const loop = new FixedStepAccumulator();
+		let viewportHandle: ReturnType<typeof observeCanvasViewport> | null = null;
 
 		function drawStaticFrame(): void {
-			if (!active || !width || !height) return;
-			drawField(ctx!, run, width, height, color, themeState.mode === 'night', calm.matches);
+			if (!active || !viewportHandle) return;
+			const { cssWidth, cssHeight } = viewportHandle.metrics;
+			if (!cssWidth || !cssHeight) return;
+			beginViewportFrame(ctx!, viewportHandle.metrics);
+			drawField(ctx!, run, cssWidth, cssHeight, color, themeState.mode === 'night', calm.matches);
 		}
 
 		function suspendLoop(paintStatic: boolean): void {
@@ -122,15 +132,14 @@
 			if (document.hidden) pause();
 			syncPlayfieldLoop?.();
 		};
-		const resize = new ResizeObserver(([entry]) => {
-			width = entry.contentRect.width;
-			height = entry.contentRect.height;
-			const dpr = Math.min(window.devicePixelRatio || 1, 2);
-			canvas.width = Math.round(width * dpr);
-			canvas.height = Math.round(height * dpr);
-			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-			if (!running) drawStaticFrame();
-		});
+		viewportHandle = observeCanvasViewport(
+			canvas,
+			ctx,
+			{ logicalWidth: 960, logicalHeight: 540, matchCssSize: true },
+			() => {
+				if (!running) drawStaticFrame();
+			}
+		);
 		function step(dt: number) {
 			if (run.status === 'crashed') {
 				retryWait += dt;
@@ -158,8 +167,19 @@
 				onretry();
 				return;
 			}
-			if (width && height)
-				drawField(context, run, width, height, color, themeState.mode === 'night', calm.matches);
+			const metrics = viewportHandle?.metrics;
+			if (metrics && metrics.cssWidth && metrics.cssHeight) {
+				beginViewportFrame(context, metrics);
+				drawField(
+					context,
+					run,
+					metrics.cssWidth,
+					metrics.cssHeight,
+					color,
+					themeState.mode === 'night',
+					calm.matches
+				);
+			}
 			if (time - hudTime > 50 && running) {
 				hudTime = time;
 				onupdate();
@@ -181,7 +201,7 @@
 				suspendLoop(true);
 			}
 		};
-		resize.observe(canvas);
+		const detachSurfaceGuards = attachPlaySurfaceGuards(canvas);
 		window.addEventListener('keydown', keyboard);
 		window.addEventListener('keyup', keyboard);
 		window.addEventListener('blur', pause);
@@ -190,7 +210,9 @@
 		return () => {
 			active = false;
 			syncPlayfieldLoop = null;
-			resize.disconnect();
+			detachSurfaceGuards();
+			viewportHandle?.dispose();
+			viewportHandle = null;
 			if (frame !== 0) cancelAnimationFrame(frame);
 			frame = 0;
 			window.removeEventListener('keydown', keyboard);
@@ -216,5 +238,7 @@
 		width: 100%;
 		height: clamp(15rem, 52svh, 36rem);
 		touch-action: none;
+		user-select: none;
+		-webkit-user-select: none;
 	}
 </style>
