@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
+	import { trapFocus } from '#lib/platform/ui/focus-trap.js';
 
 	interface Props {
 		open: boolean;
@@ -115,6 +116,12 @@
 
 {#if open}
 	<div
+		use:trapFocus={{
+			onEscape: () => {
+				if (!authState.loading && !recoveryBusy) onClose();
+			}
+		}}
+		tabindex="-1"
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="auth-modal-title"

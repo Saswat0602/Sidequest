@@ -14,40 +14,51 @@ export interface PlatformPreferences {
 	controlHints: boolean;
 }
 
-function defaultScreenShake(): boolean {
-	if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-		return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-	}
-	return true;
-}
+const DEFAULT_PREFS: PlatformPreferences = {
+	screenShake: true,
+	touchControls: 'auto',
+	controlHints: true
+};
 
-function loadPreferences(): PlatformPreferences {
-	const fallback: PlatformPreferences = {
-		screenShake: defaultScreenShake(),
-		touchControls: 'auto',
-		controlHints: true
-	};
+// Keep initial SSR & first hydration render deterministic; browser matchMedia/localStorage hydrate in onMount.
+export const platformPrefs = $state<PlatformPreferences>({ ...DEFAULT_PREFS });
+
+/** Hydrates saved display preferences and prefers-reduced-motion defaults safely after mount. */
+export function initPlatformPreferences(): PlatformPreferences {
+	if (typeof window === 'undefined') return platformPrefs;
+
+	const reducedMotion =
+		typeof window.matchMedia === 'function' &&
+		window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+	let nextScreenShake = !reducedMotion;
+	let nextTouchControls: TouchControlMode = 'auto';
+	let nextControlHints = true;
+
 	const raw = readRawStorage(PREFS_KEY, getBrowserLocalStorage());
-	if (!raw) return fallback;
-	try {
-		const parsed: unknown = JSON.parse(raw);
-		if (!isPlainRecord(parsed)) return fallback;
-		return {
-			screenShake:
-				typeof parsed.screenShake === 'boolean' ? parsed.screenShake : fallback.screenShake,
-			touchControls:
-				parsed.touchControls === 'always' || parsed.touchControls === 'off'
-					? parsed.touchControls
-					: 'auto',
-			controlHints:
-				typeof parsed.controlHints === 'boolean' ? parsed.controlHints : fallback.controlHints
-		};
-	} catch {
-		return fallback;
+	if (raw) {
+		try {
+			const parsed: unknown = JSON.parse(raw);
+			if (isPlainRecord(parsed)) {
+				if (typeof parsed.screenShake === 'boolean') {
+					nextScreenShake = parsed.screenShake;
+				}
+				if (parsed.touchControls === 'always' || parsed.touchControls === 'off') {
+					nextTouchControls = parsed.touchControls;
+				}
+				if (typeof parsed.controlHints === 'boolean') {
+					nextControlHints = parsed.controlHints;
+				}
+			}
+		} catch {
+			// Fall back safely to defaults when stored JSON is malformed
+		}
 	}
-}
 
-export const platformPrefs = $state<PlatformPreferences>(loadPreferences());
+	platformPrefs.screenShake = nextScreenShake;
+	platformPrefs.touchControls = nextTouchControls;
+	platformPrefs.controlHints = nextControlHints;
+	return platformPrefs;
+}
 
 function savePreferences(): void {
 	writeRawStorage(

@@ -839,14 +839,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Zero Day-mode flash on hard reload in Night mode and zero hydration warnings.
-- [ ] All modals trap `Tab` focus and restore trigger focus on close; Day/Night muted contrast passes `>= 4.5:1`.
+- [x] Zero Day-mode flash on hard reload in Night mode and zero hydration warnings.
+- [x] All modals trap `Tab` focus and restore trigger focus on close; Day/Night muted contrast passes `>= 4.5:1`.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit && npm run test:e2e -- tests/e2e/hub.spec.ts`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Keyboard Tab-cycle `AuthModal` and `PauseModal` in browser.
+- [x] Tests pass: `npm run test:unit && npm run test:e2e -- tests/e2e/hub.spec.ts`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Keyboard Tab-cycle `AuthModal` and `PauseModal` in browser.
 
 **Dependencies:** None
 
@@ -864,8 +864,8 @@
 
 ### Checkpoint 12: Rendering, Input, Audio, Save & Accessibility Stability Verified
 
-- [ ] `npm run verify` and `npm run test:e2e` pass across all 3 games
-- [ ] DPR 3 mobile orientation, `wheel`/`contextmenu`, `pointerType === 'touch'`, WebGL context-loss, and legacy save migrations verified
+- [x] `npm run verify` and `npm run test:e2e` pass across all 3 games
+- [x] DPR 3 mobile orientation, `wheel`/`contextmenu`, `pointerType === 'touch'`, WebGL context-loss, and legacy save migrations verified
 
 ---
 

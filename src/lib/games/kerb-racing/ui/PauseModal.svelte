@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { trapFocus } from '#lib/platform/ui/focus-trap.js';
 	import { themeState, toggleThemeMode } from '#lib/platform/theme.svelte.js';
 
 	interface Props {
@@ -24,6 +25,8 @@
 </script>
 
 <div
+	use:trapFocus={{}}
+	tabindex="-1"
 	role="dialog"
 	aria-modal="true"
 	aria-labelledby="pause-modal-title"

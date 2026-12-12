@@ -672,6 +672,15 @@
 			const handleVisibility = (): void => {
 				syncKerbLoop?.();
 			};
+			const reducedMotionQuery =
+				typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+					? window.matchMedia('(prefers-reduced-motion: reduce)')
+					: null;
+			const syncReducedMotion = (): void => {
+				cameraRig.setReducedMotion(Boolean(reducedMotionQuery?.matches));
+			};
+			syncReducedMotion();
+			reducedMotionQuery?.addEventListener('change', syncReducedMotion);
 			document.addEventListener('visibilitychange', handleVisibility);
 			syncKerbLoop();
 
@@ -679,6 +688,7 @@
 				active = false;
 				syncKerbLoop = null;
 				renderPausedSnapshot = null;
+				reducedMotionQuery?.removeEventListener('change', syncReducedMotion);
 				detachSurfaceGuards();
 				if (rafId !== 0) cancelAnimationFrame(rafId);
 				rafId = 0;

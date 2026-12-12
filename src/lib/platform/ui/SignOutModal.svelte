@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { trapFocus } from '#lib/platform/ui/focus-trap.js';
+
 	interface Props {
 		open: boolean;
 		handle: string;
@@ -8,20 +10,16 @@
 	}
 
 	let { open, handle, loading = false, onCancel, onConfirm }: Props = $props();
-
-	function handleWindowKeyDown(event: KeyboardEvent): void {
-		if (!open || loading) return;
-		if (event.key === 'Escape') {
-			event.preventDefault();
-			onCancel();
-		}
-	}
 </script>
-
-<svelte:window onkeydown={handleWindowKeyDown} />
 
 {#if open}
 	<div
+		use:trapFocus={{
+			onEscape: () => {
+				if (!loading) onCancel();
+			}
+		}}
+		tabindex="-1"
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="signout-modal-title"

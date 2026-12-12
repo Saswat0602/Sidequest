@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDefaultCareerSave } from '#lib/games/kerb-racing/progression/career.js';
 import { extractKerbMetrics } from '#lib/games/kerb-racing/progression/storage.js';
@@ -164,5 +167,39 @@ describe('Platform viewport scaling, juice, seed & unified metrics', () => {
 			offsetX: 0,
 			offsetY: 0
 		});
+	});
+
+	it('keeps Day/Night --ka-ink-muted contrast >= 4.5:1 and aligns app.html CSP script hash with vite.config.ts', () => {
+		const srgb = (c: number): number => {
+			const v = c / 255;
+			return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+		};
+		const luminance = (hex: string): number => {
+			const n = Number.parseInt(hex.slice(1), 16);
+			return (
+				0.2126 * srgb((n >> 16) & 255) + 0.7152 * srgb((n >> 8) & 255) + 0.0722 * srgb(n & 255)
+			);
+		};
+		const contrastRatio = (fg: string, bg: string): number => {
+			const a = luminance(fg);
+			const b = luminance(bg);
+			return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+		};
+
+		const css = readFileSync(resolve(process.cwd(), 'src/routes/layout.css'), 'utf8');
+		const mutedMatches = [...css.matchAll(/--ka-ink-muted:\s*(#[0-9a-f]{6})/gi)].map((m) => m[1]);
+		expect(mutedMatches).toHaveLength(2);
+		const [dayMuted, nightMuted] = mutedMatches;
+		expect(contrastRatio(dayMuted, '#ecece8')).toBeGreaterThanOrEqual(4.5);
+		expect(contrastRatio(dayMuted, '#f5f5f2')).toBeGreaterThanOrEqual(4.5);
+		expect(contrastRatio(nightMuted, '#242421')).toBeGreaterThanOrEqual(4.5);
+		expect(contrastRatio(nightMuted, '#121211')).toBeGreaterThanOrEqual(4.5);
+
+		const html = readFileSync(resolve(process.cwd(), 'src/app.html'), 'utf8');
+		const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
+		expect(scriptMatch).not.toBeNull();
+		const expectedHash = `sha256-${createHash('sha256').update(scriptMatch![1]).digest('base64')}`;
+		const viteCfg = readFileSync(resolve(process.cwd(), 'vite.config.ts'), 'utf8');
+		expect(viteCfg).toContain(expectedHash);
 	});
 });

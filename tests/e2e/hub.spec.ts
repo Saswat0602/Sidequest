@@ -5,11 +5,14 @@ test.describe('Multi-game Hub launcher', () => {
 		page
 	}) => {
 		const consoleErrors: string[] = [];
+		const hydrationWarnings: string[] = [];
 		const pageErrors: string[] = [];
 
 		page.on('console', (msg) => {
 			if (msg.type() === 'error') {
 				consoleErrors.push(msg.text());
+			} else if (msg.type() === 'warning' && msg.text().toLowerCase().includes('hydrat')) {
+				hydrationWarnings.push(msg.text());
 			}
 		});
 		page.on('pageerror', (error) => {
@@ -30,11 +33,12 @@ test.describe('Multi-game Hub launcher', () => {
 		await expect(page.getByRole('heading', { name: 'Games' })).toBeVisible();
 		await expect(page.getByTestId('game-card-kerb-racing')).toBeVisible();
 
-		// Verify Day -> Night theme switch and reload persistence
+		// Verify Day -> Night theme switch and FOUC-free reload persistence
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'day');
 		await page.getByTestId('theme-toggle').click();
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
-		await page.reload();
+		await page.reload({ waitUntil: 'domcontentloaded' });
+		expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('night');
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
 		await page.getByTestId('theme-toggle').click();
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'day');
@@ -52,11 +56,40 @@ test.describe('Multi-game Hub launcher', () => {
 		await page.getByTestId('board-tab-kerb').click();
 		await page.getByTestId('board-tab-global').click();
 
-		await page.getByTestId('auth-button').click();
-		await expect(page.getByTestId('auth-modal')).toBeVisible();
+		const authTrigger = page.getByTestId('auth-button');
+		await authTrigger.click();
+		const authModal = page.getByTestId('auth-modal');
+		await expect(authModal).toBeVisible();
 		await expect(page.getByTestId('google-login-btn')).toBeVisible();
-		await page.getByTestId('auth-close-btn').click();
-		await expect(page.getByTestId('auth-modal')).toBeHidden();
+		await expect
+			.poll(() =>
+				page.evaluate(
+					() =>
+						document
+							.querySelector('[data-testid="auth-modal"]')
+							?.contains(document.activeElement) ?? false
+				)
+			)
+			.toBe(true);
+		await page.keyboard.press('Shift+Tab');
+		expect(
+			await page.evaluate(
+				() =>
+					document.querySelector('[data-testid="auth-modal"]')?.contains(document.activeElement) ??
+					false
+			)
+		).toBe(true);
+		await page.keyboard.press('Tab');
+		expect(
+			await page.evaluate(
+				() =>
+					document.querySelector('[data-testid="auth-modal"]')?.contains(document.activeElement) ??
+					false
+			)
+		).toBe(true);
+		await page.keyboard.press('Escape');
+		await expect(authModal).toBeHidden();
+		await expect(authTrigger).toBeFocused();
 
 		await page.getByTestId('play-game-kerb-racing').click();
 		await expect(page.getByTestId('auth-modal')).toBeVisible();
@@ -97,6 +130,7 @@ test.describe('Multi-game Hub launcher', () => {
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
 
 		expect(consoleErrors).toEqual([]);
+		expect(hydrationWarnings).toEqual([]);
 		expect(pageErrors).toEqual([]);
 	});
 

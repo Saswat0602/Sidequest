@@ -75,8 +75,8 @@ Side Quest currently ships **3 playable games** (`kerb-racing`, `ping-pong`, `ne
 - [x] **Task 12.4**: Enforce play-surface `wheel`/`contextmenu` cancellation, `P` pause policy, real `pointerType === 'touch'` & mobile `1.5` DPR cap (`audit/#4`, `P2-GAME-01`, `P2-GAME-03`)
 - [x] **Task 12.5**: Merge Kerb car sub-meshes, add mobile quality tier & `renderer.compile()` warm-up (`P1-GAME-04`)
 - [x] **Task 12.6**: Version local saves/replays, add IndexedDB abort/memory fallbacks, cap `PongSave.winIds` & migrate Ping Pong onto `createAccountStateController` (`audit/#8`, `P1-DB-01`, `P2-TEST-04`)
-- [ ] **Task 12.7**: Fix Night FOUC, add modal `use:trapFocus`, WCAG AA `--ka-ink-muted` contrast & `prefers-reduced-motion` (`P2-ARCH-03`, `P2-PERF-03`)
-- [ ] **Checkpoint 12**: `npm run verify`, DPR 3 mobile portrait/landscape E2E, wheel/contextmenu/touch & WebGL context-loss tests
+- [x] **Task 12.7**: Fix Night FOUC, add modal `use:trapFocus`, WCAG AA `--ka-ink-muted` contrast & `prefers-reduced-motion` (`P2-ARCH-03`, `P2-PERF-03`)
+- [x] **Checkpoint 12**: `npm run verify`, DPR 3 mobile portrait/landscape E2E, wheel/contextmenu/touch & WebGL context-loss tests
 
 ### Phase 13: 40-Game Platform Decoupling, Caching & Scaling Architecture _(`P1` Scaling)_
 

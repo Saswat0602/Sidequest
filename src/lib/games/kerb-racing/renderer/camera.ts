@@ -25,6 +25,7 @@ export class ChaseCameraRig {
 	private shakeAmplitude = 0;
 	private shakePhase = 0;
 	private shakeEnabled = true;
+	private reducedMotion = false;
 	private initialized = false;
 	private readonly desiredPosition = new THREE.Vector3();
 	private readonly lookTarget = new THREE.Vector3();
@@ -50,6 +51,10 @@ export class ChaseCameraRig {
 		}
 	}
 
+	setReducedMotion(reduced: boolean): void {
+		this.reducedMotion = reduced;
+	}
+
 	triggerShake(intensity = 0.35): void {
 		if (!this.shakeEnabled) return;
 		this.shakeAmplitude = Math.min(0.65, Math.max(this.shakeAmplitude, intensity));
@@ -64,7 +69,9 @@ export class ChaseCameraRig {
 
 	updateOrbit(camera: THREE.PerspectiveCamera, state: VehicleState, frameDt: number): void {
 		const dt = clamp(frameDt, 0, 0.1);
-		this.orbitAngle += dt * 0.28;
+		if (!this.reducedMotion) {
+			this.orbitAngle += dt * 0.28;
+		}
 		const radius = 10.6;
 		const ox = state.x + Math.cos(this.orbitAngle) * radius;
 		const oz = state.z + Math.sin(this.orbitAngle) * radius;

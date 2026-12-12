@@ -5,6 +5,7 @@
 	} from '#lib/games/kerb-racing/game/hud-state.svelte.js';
 	import type { MedalTier } from '#lib/games/kerb-racing/progression/types.js';
 	import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
+	import { trapFocus } from '#lib/platform/ui/focus-trap.js';
 	import NextGameActions from '#lib/platform/ui/NextGameActions.svelte';
 
 	interface Props {
@@ -33,6 +34,8 @@
 </script>
 
 <div
+	use:trapFocus={{}}
+	tabindex="-1"
 	role="dialog"
 	aria-modal="true"
 	aria-labelledby="results-title"

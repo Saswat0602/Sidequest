@@ -9,7 +9,7 @@
 	--ka-border-strong: #b8b8b0;
 	--ka-ink: #141413;
 	--ka-ink-secondary: #575753;
-	--ka-ink-muted: #72726c;
+	--ka-ink-muted: #5f5f59;
 	--ka-cta-bg: #141413;
 	--ka-cta-hover: #2b2b28;
 	--ka-cta-ink: #ffffff;
@@ -21,7 +21,7 @@
 	--ka-hud-border: rgba(20, 20, 19, 0.14);
 	--ka-hud-ink: #141413;
 	--ka-hud-secondary: #575753;
-	--ka-hud-muted: #72726c;
+	--ka-hud-muted: #5f5f59;
 	--ka-hud-track: #dcdcd6;
 
 	--ka-sage-bg: #eaf3ee;
@@ -50,7 +50,7 @@
 	--ka-border-strong: #44443e;
 	--ka-ink: #f4f4f1;
 	--ka-ink-secondary: #b5b5ae;
-	--ka-ink-muted: #8a8a83;
+	--ka-ink-muted: #9b9b93;
 	--ka-cta-bg: #f4f4f1;
 	--ka-cta-hover: #ffffff;
 	--ka-cta-ink: #141413;
@@ -62,7 +62,7 @@
 	--ka-hud-border: rgba(255, 255, 255, 0.13);
 	--ka-hud-ink: #f4f4f1;
 	--ka-hud-secondary: #b5b5ae;
-	--ka-hud-muted: #8a8a83;
+	--ka-hud-muted: #9b9b93;
 	--ka-hud-track: #2c2c28;
 
 	--ka-sage-bg: #16261e;
@@ -84,7 +84,12 @@
 }
 
 html {
-	scroll-behavior: smooth;
 	background-color: var(--ka-canvas);
 	color: var(--ka-ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	html {
+		scroll-behavior: smooth;
+	}
 }

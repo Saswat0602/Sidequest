@@ -50,3 +50,12 @@ See [the platform audit](../../audit/game-platform-audit.md) and [tasks/plan.md]
 - **GitHub Secret Scanning False Positive on Synthetic `.mongodb.net` Test Strings**:
   - **Symptom**: GitHub flags `mongodb_atlas_db_uri_with_credentials` on unit test literals like `mongodb+srv://admin:pass@cluster.mongodb.net/sidequest`.
   - **Fix**: Always use RFC 2606 synthetic hostnames (`cluster.example.invalid`, `sentry.example`) in unit tests (`pre-tool-guard.mjs` blocks `.mongodb.net` credential URIs in `src/` and `tests/`).
+
+- **Svelte 5 Mount `$effect` Accidentally Tracking Reactive Props via Helper Calls (`GameCanvas.svelte`)**:
+  - **Symptom**: Pausing (`phase === 'paused'`) or firing `webglcontextlost` (`contextLost = true`) caused Kerb Racing's primary mount `$effect` to tear down and recreate the entire `WebGLRenderer` and reset the lap timer (`webgl-context-lost-banner` disappeared immediately).
+  - **Root Cause**: Calling `syncKerbLoop()` synchronously inside the primary WebGL mount `$effect` read `$props`/`$state` (`phase`, `contextLost`), subscribing the renderer creation/disposal lifecycle to pause and context-loss state changes.
+  - **Fix**: Wrap mount `$effect` initialization bodies that read initial reactive props or invoke loop helpers in `untrack(() => { ... })` so teardown runs only when the canvas element unmounts or changes.
+
+- **SvelteKit `csp` `'script-src': ['self']` Blocks Unhashed Inline Scripts in `src/app.html`**:
+  - **Symptom**: Inline theme-init scripts added manually in `src/app.html` are rejected by CSP when `vite.config.ts` uses `csp.mode = 'auto'` because SvelteKit only hashes/nonces its own injected scripts.
+  - **Fix**: Protect the inline script block with `<!-- prettier-ignore -->` and include its exact `'sha256-...'` digest in `vite.config.ts` `csp.directives['script-src']`, guarded by a hash parity unit test in `tests/unit/platform/platform-polish.test.ts`.

@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import favicon from '#lib/assets/favicon.svg';
 	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
+	import { initPlatformPreferences } from '#lib/platform/preferences.svelte.js';
 	import { initThemeMode } from '#lib/platform/theme.svelte.js';
 	import type { LayoutProps } from './$types';
 
@@ -10,6 +11,7 @@
 
 	onMount(() => {
 		initThemeMode();
+		initPlatformPreferences();
 	});
 </script>
 
