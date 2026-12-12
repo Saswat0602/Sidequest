@@ -54,4 +54,52 @@ test.describe('Phase 1 WebGL viewport', () => {
 		expect(consoleErrors).toEqual([]);
 		expect(pageErrors).toEqual([]);
 	});
+
+	test('pauses cleanly on webglcontextlost and restores scene on webglcontextrestored without console errors', async ({
+		page
+	}) => {
+		const consoleErrors: string[] = [];
+		const pageErrors: string[] = [];
+		page.on('console', (msg) => {
+			if (msg.type() === 'error') consoleErrors.push(msg.text());
+		});
+		page.on('pageerror', (error) => {
+			pageErrors.push(error.message);
+		});
+
+		await page.goto('/games/kerb-racing');
+		await page.getByTestId('guest-continue-btn').click();
+		await page.getByTestId('drive-now-btn').click();
+		await expect(page.getByLabel('Club Circuit minimap')).toBeVisible();
+
+		await page.evaluate(() => {
+			const canvas = document.querySelector<HTMLCanvasElement>(
+				'canvas[aria-label="Kerb Racing 3D Viewport"]'
+			);
+			if (!canvas) throw new Error('Kerb Racing canvas missing');
+			const event = new Event('webglcontextlost', { cancelable: true });
+			const notCanceled = canvas.dispatchEvent(event);
+			if (notCanceled) {
+				throw new Error('webglcontextlost listener did not call preventDefault()');
+			}
+		});
+
+		await expect(page.getByTestId('webgl-context-lost-banner')).toBeVisible();
+		await expect(page.getByTestId('pause-modal')).toBeVisible();
+
+		await page.evaluate(() => {
+			const canvas = document.querySelector<HTMLCanvasElement>(
+				'canvas[aria-label="Kerb Racing 3D Viewport"]'
+			);
+			if (!canvas) throw new Error('Kerb Racing canvas missing');
+			canvas.dispatchEvent(new Event('webglcontextrestored'));
+		});
+
+		await expect(page.getByTestId('webgl-context-lost-banner')).toBeHidden();
+		await page.getByRole('button', { name: 'Resume' }).click();
+		await expect(page.getByTestId('pause-modal')).toBeHidden();
+
+		expect(consoleErrors).toEqual([]);
+		expect(pageErrors).toEqual([]);
+	});
 });

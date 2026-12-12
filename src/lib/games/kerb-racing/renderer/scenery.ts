@@ -15,6 +15,7 @@ interface SceneryBuilderContext {
 	group: THREE.Group;
 	geometries: THREE.BufferGeometry[];
 	materials: THREE.Material[];
+	instancedMeshes: THREE.InstancedMesh[];
 }
 
 function isClearOfTrack(
@@ -62,6 +63,7 @@ function addCornerChevrons(ctx: SceneryBuilderContext, dummy: THREE.Object3D): v
 	for (let i = 0; i < transforms.length; i += 1) {
 		inst.setMatrixAt(i, transforms[i]);
 	}
+	ctx.instancedMeshes.push(inst);
 	ctx.group.add(inst);
 }
 
@@ -129,6 +131,7 @@ function addTreeBiome(
 
 	const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, spots.length);
 	const crowns = new THREE.InstancedMesh(crownGeo, crownMat, spots.length);
+	ctx.instancedMeshes.push(trunks, crowns);
 
 	for (let i = 0; i < spots.length; i += 1) {
 		const spot = spots[i];
@@ -203,6 +206,7 @@ function addMidnightScenery(ctx: SceneryBuilderContext, dummy: THREE.Object3D): 
 			arches.setColorAt(idx, col);
 			idx += 1;
 		}
+		ctx.instancedMeshes.push(arches);
 		ctx.group.add(arches);
 	}
 
@@ -243,6 +247,7 @@ function addMidnightScenery(ctx: SceneryBuilderContext, dummy: THREE.Object3D): 
 			crownInst.setMatrixAt(i, dummy.matrix);
 			crownInst.setColorAt(i, t.col);
 		}
+		ctx.instancedMeshes.push(towerInst, crownInst);
 		ctx.group.add(towerInst, crownInst);
 	}
 }
@@ -256,6 +261,7 @@ export function buildTrackScenery(
 	group.name = `scenery-${definition.id}`;
 	const geometries: THREE.BufferGeometry[] = [];
 	const materials: THREE.Material[] = [];
+	const instancedMeshes: THREE.InstancedMesh[] = [];
 	const dummy = new THREE.Object3D();
 
 	const ctx: SceneryBuilderContext = {
@@ -265,7 +271,8 @@ export function buildTrackScenery(
 		definition,
 		group,
 		geometries,
-		materials
+		materials,
+		instancedMeshes
 	};
 
 	addCornerChevrons(ctx, dummy);
@@ -284,6 +291,7 @@ export function buildTrackScenery(
 	return {
 		group,
 		dispose: () => {
+			for (const mesh of instancedMeshes) mesh.dispose();
 			for (const geo of geometries) geo.dispose();
 			for (const mat of materials) mat.dispose();
 		}

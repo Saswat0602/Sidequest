@@ -669,14 +669,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Dispatching `webglcontextlost` on Kerb canvas pauses simulation, avoids unhandled errors, and cleanly restores on `webglcontextrestored`.
-- [ ] `scenery.ts`, `particles.ts`, and `viewport.ts` explicitly dispose every `InstancedMesh` buffer and `shadow.map`.
+- [x] Dispatching `webglcontextlost` on Kerb canvas pauses simulation, avoids unhandled errors, and cleanly restores on `webglcontextrestored`.
+- [x] `scenery.ts`, `particles.ts`, and `viewport.ts` explicitly dispose every `InstancedMesh` buffer and `shadow.map`.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:e2e -- tests/e2e/kerb-racing/viewport.spec.ts`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Trigger WebGL context lose/restore in Chromium DevTools/Playwright.
+- [x] Tests pass: `npm run test:e2e -- tests/e2e/kerb-racing/viewport.spec.ts`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Trigger WebGL context lose/restore in Chromium DevTools/Playwright.
 
 **Dependencies:** Checkpoint 8
 

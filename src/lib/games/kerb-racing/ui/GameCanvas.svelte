@@ -144,6 +144,7 @@
 
 	let canvasEl = $state<HTMLCanvasElement | null>(null);
 	let initError = $state<string | null>(null);
+	let contextLost = $state(false);
 
 	let viewportRef: ViewportHandle | null = null;
 	let sessionRef: RaceSession | null = null;
@@ -246,6 +247,57 @@
 		void viewport;
 	}
 
+	function rebuildSceneMeshesAfterRestore(viewport: ViewportHandle): void {
+		const session = sessionRef;
+		const nightLights = isNightSceneActive(track, atmosphere);
+
+		disposeAiMeshes(viewport);
+		if (carMeshRef) {
+			viewport.scene.remove(carMeshRef.group);
+			carMeshRef.dispose();
+			carMeshRef = null;
+		}
+		if (ghostMeshRef) {
+			viewport.scene.remove(ghostMeshRef.group);
+			ghostMeshRef.dispose();
+			ghostMeshRef = null;
+		}
+		fxPoolRef?.dispose();
+		fxPoolRef = createRaceFxPool(viewport.scene);
+
+		ghostMeshRef = createCarMesh('#38bdf8', { ghost: true });
+		ghostMeshRef.group.visible = Boolean(session?.ghostActive);
+		viewport.scene.add(ghostMeshRef.group);
+
+		if (session) {
+			viewport.mountTrack(session.trackIndex, track, atmosphere);
+			for (let i = 0; i < session.aiSlots.length; i += 1) {
+				const slot = session.aiSlots[i];
+				const aiMesh = createCarMesh(slot.entry.liveryHex, { nightLights });
+				aiMesh.updateFromState(slot.vehicle);
+				viewport.scene.add(aiMesh.group);
+				aiMeshRefs.push(aiMesh);
+			}
+			syncPoseBuffers(session);
+			syncAiMeshes(viewport, session);
+		}
+
+		carMeshRef = createCarMesh(liveryHex, { nightLights });
+		if (session) {
+			carMeshRef.updateFromState(session.vehicle);
+			cameraRig.snapToVehicle(viewport.camera, session.vehicle);
+		}
+		viewport.scene.add(carMeshRef.group);
+
+		if (canvasEl) {
+			viewport.resize(
+				canvasEl.clientWidth || window.innerWidth || 1280,
+				canvasEl.clientHeight || window.innerHeight || 720
+			);
+		}
+		accumulator.reset();
+	}
+
 	function syncHudNow(dt = 0): void {
 		if (!sessionRef) return;
 		hud.syncFromTelemetry(sessionRef.readTelemetry(telemetryScratch), dt);
@@ -281,7 +333,25 @@
 		let active = true;
 
 		try {
-			viewportRef = createViewport(canvasEl);
+			viewportRef = createViewport(canvasEl, {
+				onContextLost: () => {
+					contextLost = true;
+					sessionRef?.setPaused(true);
+					audioScratch.paused = true;
+					soundRef?.update(audioScratch);
+					if (phase === 'racing') {
+						onPauseToggle?.();
+					}
+				},
+				onContextRestored: () => {
+					if (!active || !viewportRef) return;
+					rebuildSceneMeshesAfterRestore(viewportRef);
+					lastTimeMs = performance.now();
+					contextLost = false;
+					syncHudNow(0);
+					viewportRef.render();
+				}
+			});
 		} catch (err) {
 			initError = err instanceof Error ? err.message : 'Unable to initialize WebGL 3D viewport.';
 			return;
@@ -347,6 +417,11 @@
 
 		const frame = (nowMs: number): void => {
 			if (!active || !viewportRef) return;
+			if (contextLost || viewportRef.isContextLost()) {
+				lastTimeMs = nowMs;
+				rafId = requestAnimationFrame(frame);
+				return;
+			}
 			const deltaSeconds = Math.min(MAX_FRAME_DT, Math.max(0, (nowMs - lastTimeMs) / 1000));
 			lastTimeMs = nowMs;
 			cameraRig.setShakeEnabled(platformPrefs.screenShake);
@@ -544,6 +619,7 @@
 			activeLiveryHex = '';
 			viewportRef?.dispose();
 			viewportRef = null;
+			contextLost = false;
 		};
 	});
 
@@ -627,6 +703,19 @@
 			<div class="max-w-md rounded-xl border border-[#b92b27]/45 bg-[#1c1c1a] p-6 shadow-2xl">
 				<h2 class="text-lg font-semibold text-[#e05a55]">WebGL Unavailable</h2>
 				<p class="mt-2 text-sm text-[#d6d6d0]">{initError}</p>
+			</div>
+		</div>
+	{:else if contextLost}
+		<div
+			role="status"
+			data-testid="webgl-context-lost-banner"
+			class="absolute inset-0 flex items-center justify-center bg-[#141413]/88 p-6 text-center text-[#f4f4f1]"
+		>
+			<div class="max-w-md rounded-xl border border-[#2c2c28] bg-[#1c1c1a] p-6 shadow-2xl">
+				<h2 class="text-base font-semibold text-[#f4f4f1]">Restoring 3D Graphics</h2>
+				<p class="mt-2 text-sm text-[#b5b5ae]">
+					Graphics context was interrupted by the browser. Waiting for automatic recovery...
+				</p>
 			</div>
 		</div>
 	{/if}

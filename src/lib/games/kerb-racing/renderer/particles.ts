@@ -234,6 +234,8 @@ export function createRaceFxPool(scene: THREE.Scene): RaceFxPoolHandle {
 
 	const dispose = (): void => {
 		scene.remove(particleMesh, skidMesh);
+		particleMesh.dispose();
+		skidMesh.dispose();
 		particleGeo.dispose();
 		particleMat.dispose();
 		skidGeo.dispose();

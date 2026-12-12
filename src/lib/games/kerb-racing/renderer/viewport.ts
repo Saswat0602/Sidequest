@@ -13,6 +13,11 @@ export interface ViewportPerfInfo {
 	readonly textures: number;
 }
 
+export interface ViewportCallbacks {
+	readonly onContextLost?: () => void;
+	readonly onContextRestored?: () => void;
+}
+
 export interface ViewportHandle {
 	readonly scene: THREE.Scene;
 	readonly camera: THREE.PerspectiveCamera;
@@ -24,6 +29,7 @@ export interface ViewportHandle {
 	setAtmosphere: (definition: TrackDefinition, atmosphere: TrackAtmosphereMode) => void;
 	resize: (width: number, height: number) => void;
 	render: () => void;
+	isContextLost: () => boolean;
 	getInfo: () => ViewportPerfInfo;
 	dispose: () => void;
 }
@@ -66,7 +72,10 @@ function buildCalibrationStage(
  * Creates and manages the Three.js WebGLRenderer, scene, lighting, camera,
  * ResizeObserver, track scene mounting, and explicit GPU resource disposal.
  */
-export function createViewport(canvas: HTMLCanvasElement): ViewportHandle {
+export function createViewport(
+	canvas: HTMLCanvasElement,
+	callbacks: ViewportCallbacks = {}
+): ViewportHandle {
 	const stageGeometries: THREE.BufferGeometry[] = [];
 	const stageMaterials: THREE.Material[] = [];
 
@@ -176,6 +185,10 @@ export function createViewport(canvas: HTMLCanvasElement): ViewportHandle {
 			activeTrack.dispose();
 			activeTrack = null;
 		}
+		if (sunLight.shadow.map) {
+			sunLight.shadow.map.dispose();
+			sunLight.shadow.map = null;
+		}
 
 		applyLightingAndSky(definition, atmosphere);
 		activeTrack = buildTrackMeshes(index, definition);
@@ -210,15 +223,34 @@ export function createViewport(canvas: HTMLCanvasElement): ViewportHandle {
 	}
 
 	let disposed = false;
+	let contextLost = false;
+
+	const handleContextLost = (event: Event): void => {
+		event.preventDefault();
+		if (disposed || contextLost) return;
+		contextLost = true;
+		callbacks.onContextLost?.();
+	};
+
+	const handleContextRestored = (): void => {
+		if (disposed) return;
+		contextLost = false;
+		callbacks.onContextRestored?.();
+	};
+
+	canvas.addEventListener('webglcontextlost', handleContextLost, false);
+	canvas.addEventListener('webglcontextrestored', handleContextRestored, false);
 
 	const render = (): void => {
-		if (disposed) return;
+		if (disposed || contextLost) return;
 		renderer.render(scene, camera);
 	};
 
 	const dispose = (): void => {
 		if (disposed) return;
 		disposed = true;
+		canvas.removeEventListener('webglcontextlost', handleContextLost, false);
+		canvas.removeEventListener('webglcontextrestored', handleContextRestored, false);
 		resizeObserver?.disconnect();
 		resizeObserver = null;
 
@@ -228,7 +260,14 @@ export function createViewport(canvas: HTMLCanvasElement): ViewportHandle {
 			activeTrack.dispose();
 			activeTrack = null;
 		}
+		if (sunLight.shadow.map) {
+			sunLight.shadow.map.dispose();
+			sunLight.shadow.map = null;
+		}
+		sunLight.dispose();
+		hemiLight.dispose();
 		scene.clear();
+		renderer.renderLists.dispose();
 		renderer.dispose();
 	};
 
@@ -239,6 +278,7 @@ export function createViewport(canvas: HTMLCanvasElement): ViewportHandle {
 		setAtmosphere,
 		resize,
 		render,
+		isContextLost: () => contextLost,
 		getInfo: () => ({
 			drawCalls: renderer.info.render.calls,
 			geometries: renderer.info.memory.geometries,
