@@ -29,7 +29,11 @@ describe('Platform game catalog, theme & storage helpers', () => {
 		expect(isGameAvailableInCatalog(kerb)).toBe(true);
 		expect(kerb ? isGameAvailableInCatalog({ ...kerb, status: 'coming-soon' }) : false).toBe(false);
 		expect(kerb ? isGameAvailableInCatalog({ ...kerb, enabled: false }) : false).toBe(false);
-		expect(getLeaderboardGames().map((g) => g.slug)).toEqual(['kerb-racing', 'neon-dash']);
+		expect(getLeaderboardGames().map((g) => g.slug)).toEqual([
+			'kerb-racing',
+			'neon-dash',
+			'skyhook'
+		]);
 
 		const accents = new Set(Object.values(GAME_ACCENT_PRESETS).map((p) => p.accent));
 		expect(accents.size).toBe(Object.keys(GAME_ACCENT_PRESETS).length);

@@ -1,5 +1,9 @@
 import type { Component } from 'svelte';
-import type { ClientGameRuntimeEntry, ClientGuestSyncOptions } from '#lib/platform/engine/types.js';
+import type {
+	ClientGameRuntimeEntry,
+	ClientGuestSyncOptions,
+	PlayableGame
+} from '#lib/platform/engine/types.js';
 import {
 	createEmptyUnifiedMetrics,
 	createGameProgressClient,
@@ -99,6 +103,20 @@ function createSvelteRuntimeEntry<TState>(
 	};
 }
 
+function createImperativeRuntimeEntry<TState>(
+	slug: string,
+	createGame: () => Promise<PlayableGame>,
+	loadDescriptor: () => Promise<GameSaveDescriptor<TState>>
+): ClientGameRuntimeEntry {
+	return {
+		slug,
+		kind: 'imperative',
+		createGame,
+		loadMetrics: createDescriptorMetricsLoader(slug, loadDescriptor),
+		syncGuestState: createGuestStateSyncer(slug, loadDescriptor)
+	};
+}
+
 /**
  * Lazy-loaded client runtime map mirroring server/games/registry.ts.
  * Adding a new game only requires adding an entry here and in game-catalog.ts.
@@ -118,6 +136,11 @@ const CLIENT_RUNTIME_REGISTRY: Readonly<Record<string, ClientGameRuntimeEntry>> 
 		'neon-dash',
 		() => import('#lib/games/neon-dash/ui/NeonDash.svelte'),
 		async () => (await import('#lib/games/neon-dash/progression/save.js')).dashSaveDescriptor
+	),
+	skyhook: createImperativeRuntimeEntry(
+		'skyhook',
+		async () => (await import('#lib/games/skyhook/renderer/skyhook-game.js')).createSkyhookGame(),
+		async () => (await import('#lib/games/skyhook/progression/save.js')).skyhookSaveDescriptor
 	)
 };
 

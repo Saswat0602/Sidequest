@@ -814,13 +814,15 @@ test.describe('Multi-game Hub launcher', () => {
 		const measureRouteTransfer = async (
 			path: string,
 			waitReady?: (p: Page) => Promise<void>
-		): Promise<{ rawBytes: number; wireBytes: number }> => {
+		): Promise<{ rawBytes: number; wireBytes: number; urls: string[] }> => {
 			const context = await browser.newContext();
 			const routePage = await context.newPage();
 			let rawBytes = 0;
 			let wireBytes = 0;
+			const urls: string[] = [];
 			const pending: Promise<void>[] = [];
 			routePage.on('response', (response) => {
+				urls.push(response.url());
 				pending.push(
 					(async () => {
 						try {
@@ -858,7 +860,7 @@ test.describe('Multi-game Hub launcher', () => {
 			}
 			await Promise.all(pending);
 			await context.close();
-			return { rawBytes, wireBytes };
+			return { rawBytes, wireBytes, urls };
 		};
 
 		const hub = await measureRouteTransfer('/');
@@ -871,17 +873,26 @@ test.describe('Multi-game Hub launcher', () => {
 		const dash = await measureRouteTransfer('/games/neon-dash', async (p) => {
 			await expect(p.getByRole('heading', { name: 'Choose a stage' })).toBeVisible();
 		});
+		const skyhook = await measureRouteTransfer('/games/skyhook', async (p) => {
+			await expect(p.getByTestId('skyhook-menu')).toBeVisible({ timeout: 15_000 });
+		});
 
 		console.info(
-			`[Transfer Budget] hub=${(hub.wireBytes / 1024).toFixed(1)} kB gz (${(hub.rawBytes / 1024).toFixed(1)} kB raw), kerb=${(kerb.wireBytes / 1024).toFixed(1)} kB gz (${(kerb.rawBytes / 1024).toFixed(1)} kB raw), ping-pong=${(pong.wireBytes / 1024).toFixed(1)} kB gz (${(pong.rawBytes / 1024).toFixed(1)} kB raw), neon-dash=${(dash.wireBytes / 1024).toFixed(1)} kB gz (${(dash.rawBytes / 1024).toFixed(1)} kB raw)`
+			`[Transfer Budget] hub=${(hub.wireBytes / 1024).toFixed(1)} kB gz (${(hub.rawBytes / 1024).toFixed(1)} kB raw), kerb=${(kerb.wireBytes / 1024).toFixed(1)} kB gz (${(kerb.rawBytes / 1024).toFixed(1)} kB raw), ping-pong=${(pong.wireBytes / 1024).toFixed(1)} kB gz (${(pong.rawBytes / 1024).toFixed(1)} kB raw), neon-dash=${(dash.wireBytes / 1024).toFixed(1)} kB gz (${(dash.rawBytes / 1024).toFixed(1)} kB raw), skyhook=${(skyhook.wireBytes / 1024).toFixed(1)} kB gz (${(skyhook.rawBytes / 1024).toFixed(1)} kB raw)`
 		);
+		expect(hub.urls.some((u) => /pixi|rapier/i.test(u))).toBe(false);
+		expect(kerb.urls.some((u) => /pixi|rapier/i.test(u))).toBe(false);
+		expect(pong.urls.some((u) => /pixi|rapier|three/i.test(u))).toBe(false);
+		expect(dash.urls.some((u) => /pixi|rapier|three/i.test(u))).toBe(false);
 		expect(hub.wireBytes).toBeLessThan(120 * 1024);
 		expect(kerb.wireBytes).toBeLessThan(360 * 1024);
 		expect(pong.wireBytes).toBeLessThan(260 * 1024);
 		expect(dash.wireBytes).toBeLessThan(260 * 1024);
+		expect(skyhook.wireBytes).toBeLessThan(2200 * 1024);
 		expect(hub.rawBytes).toBeLessThan(320 * 1024);
 		expect(kerb.rawBytes).toBeLessThan(1100 * 1024);
 		expect(pong.rawBytes).toBeLessThan(480 * 1024);
 		expect(dash.rawBytes).toBeLessThan(480 * 1024);
+		expect(skyhook.rawBytes).toBeLessThan(5500 * 1024);
 	});
 });

@@ -10,6 +10,7 @@ export interface ImperativeMountOptions {
 	readonly createGame: () => Promise<PlayableGame>;
 	readonly registerMetricsProvider?: (provider: () => GameRenderMetrics | null) => void;
 	readonly registerShellBridge?: (bridge: GameShellControlsBridge) => () => void;
+	readonly notifyStateChange?: () => void;
 	readonly onProgress?: (pct: number) => void;
 	readonly onReady?: () => void;
 	readonly onError?: (err: unknown) => void;
@@ -49,7 +50,8 @@ export function mountImperativeGame(options: ImperativeMountOptions): () => void
 				{
 					owner: options.owner,
 					registerMetricsProvider: options.registerMetricsProvider,
-					registerShellBridge: options.registerShellBridge
+					registerShellBridge: options.registerShellBridge,
+					notifyStateChange: options.notifyStateChange
 				},
 				(pct) => {
 					if (!cancelled && Number.isFinite(pct)) {

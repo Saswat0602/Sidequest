@@ -246,6 +246,51 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			scoreColumnLabel: 'Best completion',
 			emptyText: 'No records for this stage yet.'
 		}
+	},
+	{
+		id: 'skyhook',
+		slug: 'skyhook',
+		title: 'Skyhook',
+		version: '1.0.0',
+		engine: 'pixi-rapier2d',
+		enabled: true,
+		genre: 'Pendulum Grapple Arcade',
+		categories: ['Physics', 'Action', 'Arcade'],
+		viewportMode: 'fill',
+		status: 'playable',
+		route: '/games/skyhook',
+		thumbnailSrc: '/thumbnails/skyhook.svg',
+		ogImage: '/og/skyhook.png',
+		audioPack: 'skyhook',
+		tagline: 'Swing between aerial pylons, slingshot through boost rings, and beat the par clock.',
+		theme: GAME_ACCENT_PRESETS.ochre,
+		accentColor: GAME_ACCENT_PRESETS.ochre.accent,
+		inputSupport: {
+			badge: 'Touch & Keyboard',
+			keyboard: true,
+			touch: true,
+			gamepad: false
+		},
+		highlights: ['Rapier2D rope physics', '3 timed courses', 'One-tap momentum'],
+		controlsSummary: 'Hold Space / W / ↑ or Tap & Hold to grapple',
+		controls: [
+			{ keys: ['Space', 'W', '↑'], action: 'Hold to Grapple' },
+			{ keys: ['Tap & Hold'], action: 'Touch Grapple' },
+			{ keys: ['R'], action: 'Quick Restart' }
+		],
+		leaderboard: {
+			tabTestId: 'board-tab-skyhook',
+			tableLabel: 'Skyhook fastest course clears',
+			primaryOptions: [
+				{ id: 'windmill-span', label: 'Windmill Span' },
+				{ id: 'clockwork-viaduct', label: 'Clockwork Viaduct' },
+				{ id: 'summit-relay', label: 'Summit Relay' }
+			],
+			playerColumnLabel: 'Runner',
+			scoreColumnLabel: 'Best time',
+			metaColumns: [{ key: 'medal', label: 'Medal', fallback: 'none' }],
+			emptyText: 'No course clears recorded yet.'
+		}
 	}
 ];
 

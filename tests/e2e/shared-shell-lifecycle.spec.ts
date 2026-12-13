@@ -75,6 +75,31 @@ const SHELL_GAMES: readonly ShellGameFixture[] = [
 			await expect(page.getByRole('heading', { name: 'Paused' })).toHaveCount(0);
 			await expect(page.getByLabel('Neon Dash playfield')).toBeVisible();
 		}
+	},
+	{
+		slug: 'skyhook',
+		startPlay: async (page) => {
+			await page.getByTestId('skyhook-start-btn').click();
+			await expect(page.getByTestId('skyhook-menu')).toHaveCount(0);
+			await expect(page.getByLabel('Skyhook Physics Arena')).toBeVisible();
+		},
+		sendActiveInput: async (page) => {
+			await page.keyboard.down('Space');
+			await page.waitForTimeout(180);
+			await page.keyboard.up('Space');
+		},
+		assertPaused: async (page) => {
+			await expect(page.getByTestId('skyhook-pause-modal')).toBeVisible();
+			await expect(page.getByTestId('shell-pause-btn')).toContainText('Resume');
+		},
+		assertResumed: async (page) => {
+			await expect(page.getByTestId('skyhook-pause-modal')).toHaveCount(0);
+			await expect(page.getByTestId('shell-pause-btn')).toContainText('Pause');
+		},
+		assertRestarted: async (page) => {
+			await expect(page.getByTestId('skyhook-pause-modal')).toHaveCount(0);
+			await expect(page.getByTestId('skyhook-arena')).toBeVisible();
+		}
 	}
 ];
 

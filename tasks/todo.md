@@ -1143,14 +1143,14 @@
 
 **Acceptance criteria:**
 
-- [ ] New engine dependencies (if approved) isolate cleanly into dedicated lazy Vite chunks (`< 500 kB`) with zero bundle bloat on `/` or existing 3 games.
-- [ ] Game #4 onboards with **zero edits** to `GameShell.svelte`, `GameHub.svelte`, `hooks.server.ts`, or `/api/games/[slug]/*` and clears all 7 production gate checks.
+- [x] New engine dependencies (if approved) isolate cleanly into dedicated lazy Vite chunks (`< 500 kB`) with zero bundle bloat on `/` or existing 3 games.
+- [x] Game #4 onboards with **zero edits** to `GameShell.svelte`, `GameHub.svelte`, `hooks.server.ts`, or `/api/games/[slug]/*` and clears all 7 production gate checks.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit && npm run test:e2e`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Verify `audit/README.md` 7-point gate and cold-load `< 5–10 MB` payload in Chromium.
+- [x] Tests pass: `npm run test:unit && npm run test:e2e`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Verify `audit/README.md` 7-point gate and cold-load `< 5–10 MB` payload in Chromium.
 
 **Dependencies:** Phase 13, Task 14.2 + User Game #4 / Dependency Approval
 

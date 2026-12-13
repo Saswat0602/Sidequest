@@ -63,7 +63,7 @@ describe('Platform Audio Manifest & Static Assets Parity', () => {
 			}
 		}
 
-		expect(totalFiles).toBe(29);
+		expect(totalFiles).toBe(38);
 		expect(oggBytes).toBeLessThanOrEqual(600_000);
 	});
 

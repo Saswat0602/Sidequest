@@ -23,7 +23,11 @@ export default defineConfig({
 				mode: 'auto',
 				directives: {
 					'default-src': ['self'],
-					'script-src': ['self', 'sha256-I8JMe9wH/3e7YSLdQB3IFfx/4j/16uC7l3XC9SbZngM='],
+					'script-src': [
+						'self',
+						'wasm-unsafe-eval',
+						'sha256-I8JMe9wH/3e7YSLdQB3IFfx/4j/16uC7l3XC9SbZngM='
+					],
 					'style-src': ['self', 'unsafe-inline'],
 					'img-src': ['self', 'data:', 'blob:'],
 					'media-src': ['self', 'blob:'],
@@ -54,6 +58,11 @@ export default defineConfig({
 							test: /[\\/]node_modules[\\/]three[\\/]/,
 							maxSize: 380_000,
 							priority: 10
+						},
+						{
+							name: 'vendor-rapier2d',
+							test: /[\\/]node_modules[\\/]@dimforge[\\/]rapier2d-compat[\\/]/,
+							priority: 25
 						}
 					]
 				}

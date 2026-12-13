@@ -35,6 +35,7 @@
 	let shellRootEl = $state<HTMLElement | null>(null);
 	let metricsProvider = $state<(() => GameRenderMetrics | null) | undefined>(undefined);
 	let shellBridge = $state<GameShellControlsBridge | null>(null);
+	let bridgeVersion = $state(0);
 	let containerEl = $state<HTMLElement | null>(null);
 	let loadError = $state<string | null>(null);
 	let imperativeLoading = $state(false);
@@ -59,11 +60,27 @@
 		});
 	}
 
-	const canPause = $derived(shellBridge?.canPause?.() ?? false);
-	const isPaused = $derived(shellBridge?.isPaused?.() ?? false);
-	const canRestart = $derived(shellBridge?.canRestart?.() ?? false);
-	const isMuted = $derived(shellBridge?.isMuted ? shellBridge.isMuted() : audioMutedFallback);
+	const canPause = $derived.by(() => {
+		void bridgeVersion;
+		return shellBridge?.canPause?.() ?? false;
+	});
+	const isPaused = $derived.by(() => {
+		void bridgeVersion;
+		return shellBridge?.isPaused?.() ?? false;
+	});
+	const canRestart = $derived.by(() => {
+		void bridgeVersion;
+		return shellBridge?.canRestart?.() ?? false;
+	});
+	const isMuted = $derived.by(() => {
+		void bridgeVersion;
+		return shellBridge?.isMuted ? shellBridge.isMuted() : audioMutedFallback;
+	});
 	const isFillLayout = $derived(game.viewportMode === 'fill');
+
+	function notifyShellChange(): void {
+		bridgeVersion += 1;
+	}
 
 	function registerMetricsProvider(provider: () => GameRenderMetrics | null): void {
 		metricsProvider = provider;
@@ -71,10 +88,12 @@
 
 	function registerShellBridge(bridge: GameShellControlsBridge): () => void {
 		shellBridge = bridge;
+		bridgeVersion += 1;
 		reportLoadLatencyOnce(game.slug);
 		return () => {
 			if (shellBridge === bridge) {
 				shellBridge = null;
+				bridgeVersion += 1;
 			}
 		};
 	}
@@ -91,17 +110,20 @@
 			platformAudio.setMuted(!platformAudio.muted);
 			audioMutedFallback = platformAudio.muted;
 		}
+		bridgeVersion += 1;
 	}
 
 	function handlePauseAction(): void {
-		if (!canPause || !shellBridge?.onPauseToggle) return;
+		if (!(shellBridge?.canPause?.() ?? false) || !shellBridge?.onPauseToggle) return;
 		shellBridge.onPauseToggle();
+		bridgeVersion += 1;
 	}
 
 	function handleRestartAction(): void {
-		if (!canRestart || !shellBridge?.onRestart) return;
+		if (!(shellBridge?.canRestart?.() ?? false) || !shellBridge?.onRestart) return;
 		showControls = false;
 		shellBridge.onRestart();
+		bridgeVersion += 1;
 	}
 
 	async function handleFullscreenAction(): Promise<void> {
@@ -143,12 +165,12 @@
 			return;
 		}
 
-		if (event.code === 'KeyR' && canRestart && !shellBridge?.handlesOwnShortcuts?.restart) {
+		if (event.code === 'KeyR' && !shellBridge?.handlesOwnShortcuts?.restart) {
 			handleRestartAction();
 			return;
 		}
 
-		if (event.code === 'KeyP' && canPause && !shellBridge?.handlesOwnShortcuts?.pause) {
+		if (event.code === 'KeyP' && !shellBridge?.handlesOwnShortcuts?.pause) {
 			handlePauseAction();
 		}
 	}
@@ -221,6 +243,7 @@
 			createGame: entry.createGame,
 			registerMetricsProvider,
 			registerShellBridge,
+			notifyStateChange: notifyShellChange,
 			onProgress: (pct) => {
 				imperativeProgressPct = pct;
 			},

@@ -32,6 +32,7 @@ export interface GameShellContext {
 	readonly owner: string | null;
 	readonly registerMetricsProvider?: (provider: () => GameRenderMetrics | null) => void;
 	readonly registerShellBridge?: (bridge: GameShellControlsBridge) => () => void;
+	readonly notifyStateChange?: () => void;
 }
 
 /**
