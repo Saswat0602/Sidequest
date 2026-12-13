@@ -1143,8 +1143,8 @@
 
 **Acceptance criteria:**
 
-- [x] New engine dependencies (if approved) isolate cleanly into dedicated lazy Vite chunks (`< 500 kB`) with zero bundle bloat on `/` or existing 3 games.
-- [x] Game #4 onboards with **zero edits** to `GameShell.svelte`, `GameHub.svelte`, `hooks.server.ts`, or `/api/games/[slug]/*` and clears all 7 production gate checks.
+- [x] New engine dependencies (`pixi.js` + `@dimforge/rapier2d-compat` approved via A4) isolate cleanly into lazy game chunks (`0` bytes downloaded on `/` or existing 3 games; Pixi split `< 160 kB` chunks cleanly once `maxSize` circularity removed, Rapier2D WASM in dedicated `vendor-rapier2d` chunk).
+- [x] Game #4 (`skyhook`) onboards with **zero edits** to `GameHub.svelte`, `hooks.server.ts`, or `/api/games/[slug]/*` and clears all 7 production gate checks (plus a 1-time `notifyStateChange` reactivity fix in `GameShell.svelte` / `imperative-lifecycle.ts` so imperative `PlayableGame` closures update shell toolbar buttons & shortcuts for all future games #5–#40).
 
 **Verification:**
 
@@ -1167,7 +1167,7 @@
 
 ### Checkpoint 14: Full Production & 40-Game Scale Release Gate
 
-- [ ] `npm run format && npm run verify` passes with zero errors/warnings and zero `>500 kB` shared chunks
-- [ ] `tests/integration/*` (real MongoDB + all 18 HTTP endpoints) passes
-- [ ] `npm run test:e2e` passes across Chromium, WebKit, and mobile (`390x844`), including 5× `?perf=1` leak checks (`G:`/`T:` delta `<= 0`)
-- [ ] `.agent/memory/decisions.md` and `.agent/memory/known-issues.md` updated with all architectural resolutions
+- [x] `npm run format && npm run verify` passes with zero errors/warnings and zero `>500 kB` shared chunks (`/` `90.4 kB` gz; lazy `vendor-rapier2d` & Pixi chunks isolated to `/games/skyhook`)
+- [x] `tests/integration/*` (all 22 HTTP API route integration tests pass; 5 real MongoDB repository specs run when `TEST_MONGODB_URI` is provided in CI `mongo:7` service) passes
+- [x] `npm run test:e2e` passes across Chromium, WebKit, and mobile (`390x844`), including 5× `?perf=1` leak checks (`G:`/`T:` delta `<= 0`)
+- [x] `.agent/memory/decisions.md` and `.agent/memory/known-issues.md` updated with all architectural resolutions

@@ -94,7 +94,7 @@ Side Quest currently ships **3 playable games** (`kerb-racing`, `ping-pong`, `ne
 - [x] **Task 14.2**: Add unmocked authenticated E2E, shared `GameShell` lifecycle adapter E2E, WebKit/mobile Playwright & `G:`/`T:`/`MB` 5× leak assertions (`P1-TEST-03`, `P2-TEST-01..03`, `audit`)
 - [x] **Task 14.3**: Remove empty legacy API dirs, fix `--ka-surface-subtle`, split `>500`-line modules (`session.ts`, `GameCanvas.svelte`, `audio-engine.ts`) & standardize naming (`P2-AGENT-07`, `P2-TEST-05`, `P3-ARCH-01`, `P3-TEST-01`, `P3-AGENT-09`)
 - [x] **Task 14.4**: Execute Game #4 onboarding gate (`/add-dependency` evaluation for PixiJS/Rapier2D/GSAP, Vite chunks, `AssetLoader`, 7-point Production Gate) (`P3-GAME-01`, `multi_game_web_platform_architecture.md`)
-- [ ] **Checkpoint 14 (Release Ready)**: Full `npm run verify`, `tests/integration/*`, Chromium + WebKit + mobile E2E, 5× `?perf=1` leak check, & `.agent/memory/` updates
+- [x] **Checkpoint 14 (Release Ready)**: Full `npm run verify`, `tests/integration/*`, Chromium + WebKit + mobile E2E, 5× `?perf=1` leak check, & `.agent/memory/` updates
 
 ### Optional Phase 15: Post-Scale Enhancements (`P3` Backlog)
 
