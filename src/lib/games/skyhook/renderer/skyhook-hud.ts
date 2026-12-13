@@ -47,13 +47,13 @@ export class SkyhookHudOverlay {
 
 		const leftPill = document.createElement('div');
 		leftPill.className =
-			'rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)]/92 px-3 py-1.5 text-xs font-semibold text-[var(--ka-ink)] backdrop-blur-sm';
+			'rounded-lg border border-(--ka-border) bg-(--ka-surface)/92 px-3 py-1.5 text-xs font-semibold text-(--ka-ink) backdrop-blur-sm';
 		this.courseTitleEl = document.createElement('span');
 		leftPill.appendChild(this.courseTitleEl);
 
 		const statsPill = document.createElement('div');
 		statsPill.className =
-			'flex items-center gap-3 rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)]/92 px-3 py-1.5 font-mono text-xs text-[var(--ka-ink)] backdrop-blur-sm';
+			'flex items-center gap-3 rounded-lg border border-(--ka-border) bg-(--ka-surface)/92 px-3 py-1.5 font-mono text-xs text-(--ka-ink) backdrop-blur-sm';
 		this.timerEl = document.createElement('span');
 		this.timerEl.setAttribute('data-testid', 'skyhook-timer');
 		this.speedEl = document.createElement('span');
@@ -114,8 +114,8 @@ export class SkyhookHudOverlay {
 		btn.textContent = label;
 		btn.setAttribute('data-testid', testId);
 		btn.className = primary
-			? 'min-h-10 cursor-pointer rounded-lg bg-[var(--ka-cta-bg)] px-4 py-2 text-xs font-semibold tracking-wider text-[var(--ka-cta-ink)] uppercase hover:bg-[var(--ka-cta-hover)]'
-			: 'min-h-10 cursor-pointer rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-4 py-2 text-xs font-semibold text-[var(--ka-ink)] hover:border-[var(--ka-border-strong)]';
+			? 'min-h-10 cursor-pointer rounded-lg bg-(--ka-cta-bg) px-4 py-2 text-xs font-semibold tracking-wider text-(--ka-cta-ink) uppercase hover:bg-(--ka-cta-hover)'
+			: 'min-h-10 cursor-pointer rounded-lg border border-(--ka-border) bg-(--ka-surface) px-4 py-2 text-xs font-semibold text-(--ka-ink) hover:border-(--ka-border-strong)';
 		btn.addEventListener('click', () => {
 			btn.blur();
 			onClick();
@@ -127,11 +127,11 @@ export class SkyhookHudOverlay {
 		const card = document.createElement('div');
 		card.setAttribute('data-testid', 'skyhook-menu');
 		card.className =
-			'pointer-events-auto w-full max-w-lg rounded-xl border border-[var(--ka-border)] bg-[var(--ka-surface)] p-5 text-[var(--ka-ink)] shadow-xl';
+			'pointer-events-auto w-full max-w-lg rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5 text-(--ka-ink) shadow-xl';
 
 		const eyebrow = document.createElement('p');
 		eyebrow.className =
-			'text-[11px] font-semibold tracking-[0.16em] text-[var(--ka-ink-muted)] uppercase';
+			'text-[11px] font-semibold tracking-[0.16em] text-(--ka-ink-muted) uppercase';
 		eyebrow.textContent = 'Rapier2D Pendulum Arcade · Hold Space or Tap to Grapple';
 
 		const heading = document.createElement('h1');
@@ -147,19 +147,19 @@ export class SkyhookHudOverlay {
 			btn.type = 'button';
 			btn.setAttribute('data-testid', `skyhook-course-${course.id}`);
 			btn.className = selected
-				? 'flex cursor-pointer items-center justify-between rounded-lg border-2 border-[#a95826] bg-[var(--ka-subtle)] px-3 py-2.5 text-left'
-				: 'flex cursor-pointer items-center justify-between rounded-lg border border-[var(--ka-border)] bg-[var(--ka-canvas)] px-3 py-2.5 text-left hover:border-[var(--ka-border-strong)]';
+				? 'flex cursor-pointer items-center justify-between rounded-lg border-2 border-[#a95826] bg-(--ka-subtle) px-3 py-2.5 text-left'
+				: 'flex cursor-pointer items-center justify-between rounded-lg border border-(--ka-border) bg-(--ka-canvas) px-3 py-2.5 text-left hover:border-(--ka-border-strong)';
 			const metaWrap = document.createElement('span');
 			const title = document.createElement('strong');
 			title.className = 'block text-sm font-semibold';
 			title.textContent = `${course.levelNumber}. ${course.name}`;
 			const desc = document.createElement('span');
-			desc.className = 'block text-xs text-[var(--ka-ink-secondary)]';
+			desc.className = 'block text-xs text-(--ka-ink-secondary)';
 			desc.textContent = course.tagline;
 			metaWrap.append(title, desc);
 
 			const bestBadge = document.createElement('span');
-			bestBadge.className = 'font-mono text-xs text-[var(--ka-ink-secondary)]';
+			bestBadge.className = 'font-mono text-xs text-(--ka-ink-secondary)';
 			bestBadge.textContent = rec.bestTimeSeconds
 				? formatSkyhookTime(rec.bestTimeSeconds)
 				: `Gold ${course.parTimes.gold}s`;
@@ -174,7 +174,7 @@ export class SkyhookHudOverlay {
 		const actions = document.createElement('div');
 		actions.className = 'mt-4 flex flex-wrap items-center justify-between gap-2';
 		const hint = document.createElement('p');
-		hint.className = 'text-xs text-[var(--ka-ink-secondary)]';
+		hint.className = 'text-xs text-(--ka-ink-secondary)';
 		hint.textContent = 'Release at bottom of swing to slingshot forward.';
 		actions.append(
 			hint,
@@ -189,7 +189,7 @@ export class SkyhookHudOverlay {
 		card.setAttribute('data-testid', 'skyhook-pause-modal');
 		card.setAttribute('role', 'dialog');
 		card.className =
-			'pointer-events-auto w-full max-w-sm rounded-xl border border-[var(--ka-border)] bg-[var(--ka-surface)] p-5 text-center text-[var(--ka-ink)] shadow-xl';
+			'pointer-events-auto w-full max-w-sm rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5 text-center text-(--ka-ink) shadow-xl';
 		const h = document.createElement('h2');
 		h.className = 'text-lg font-bold';
 		h.textContent = 'Paused';
@@ -221,12 +221,12 @@ export class SkyhookHudOverlay {
 		const card = document.createElement('div');
 		card.setAttribute('data-testid', 'skyhook-results-modal');
 		card.className =
-			'pointer-events-auto w-full max-w-sm rounded-xl border border-[var(--ka-border)] bg-[var(--ka-surface)] p-5 text-center text-[var(--ka-ink)] shadow-xl';
+			'pointer-events-auto w-full max-w-sm rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5 text-center text-(--ka-ink) shadow-xl';
 		const h = document.createElement('h2');
 		h.className = 'text-lg font-bold';
 		h.textContent = cleared ? 'Course Cleared' : 'Off Course';
 		const stats = document.createElement('p');
-		stats.className = 'mt-2 text-sm text-[var(--ka-ink-secondary)]';
+		stats.className = 'mt-2 text-sm text-(--ka-ink-secondary)';
 		stats.textContent = cleared
 			? `Time ${formatSkyhookTime(input.runTime)} · Medal ${input.medal.toUpperCase()} · ${input.hookChains} hooks${input.isNewBest ? ' (New Best)' : ''}`
 			: 'Hold Space or tap to grapple before reaching floor or barrier hazards.';

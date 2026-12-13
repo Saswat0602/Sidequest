@@ -99,19 +99,17 @@
 		aria-modal="true"
 		aria-labelledby="auth-modal-title"
 		data-testid="auth-modal"
-		class="fixed inset-0 z-50 flex items-center justify-center bg-[var(--ka-hud-scrim)] p-4 backdrop-blur-sm"
+		class="fixed inset-0 z-50 flex items-center justify-center bg-(--ka-hud-scrim) p-4 backdrop-blur-sm"
 	>
 		<div
-			class="w-full max-w-md rounded-xl border border-[var(--ka-border)] bg-[var(--ka-surface)] p-6 text-[var(--ka-ink)] shadow-2xl"
+			class="w-full max-w-md rounded-xl border border-(--ka-border) bg-(--ka-surface) p-6 text-(--ka-ink) shadow-2xl"
 		>
 			<div class="flex items-start justify-between gap-3">
 				<div>
-					<p
-						class="text-[11px] font-semibold tracking-[0.16em] text-[var(--ka-ink-muted)] uppercase"
-					>
+					<p class="text-[11px] font-semibold tracking-[0.16em] text-(--ka-ink-muted) uppercase">
 						Side Quest Account
 					</p>
-					<h2 id="auth-modal-title" class="mt-1 text-xl font-bold text-[var(--ka-ink)]">
+					<h2 id="auth-modal-title" class="mt-1 text-xl font-bold text-(--ka-ink)">
 						{#if mode === 'register'}
 							Create Arcade Handle
 						{:else if mode === 'forgot'}
@@ -126,14 +124,14 @@
 					data-testid="auth-close-btn"
 					aria-label="Close sign in dialog"
 					onclick={onClose}
-					class="rounded-lg border border-[var(--ka-border)] bg-[var(--ka-subtle)] px-2.5 py-1 text-xs font-semibold text-[var(--ka-ink-secondary)] hover:text-[var(--ka-ink)]"
+					class="rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-2.5 py-1 text-xs font-semibold text-(--ka-ink-secondary) hover:text-(--ka-ink)"
 				>
 					Close
 				</button>
 			</div>
 
 			<div
-				class="mt-4 grid grid-cols-2 gap-2 rounded-lg border border-[var(--ka-border)] bg-[var(--ka-subtle)] p-1"
+				class="mt-4 grid grid-cols-2 gap-2 rounded-lg border border-(--ka-border) bg-(--ka-subtle) p-1"
 			>
 				<button
 					type="button"
@@ -144,8 +142,8 @@
 					}}
 					class={`rounded-md py-1.5 text-xs font-semibold transition-colors ${
 						mode === 'login' || mode === 'forgot'
-							? 'bg-[var(--ka-surface)] text-[var(--ka-ink)] shadow-xs'
-							: 'text-[var(--ka-ink-secondary)] hover:text-[var(--ka-ink)]'
+							? 'bg-(--ka-surface) text-(--ka-ink) shadow-xs'
+							: 'text-(--ka-ink-secondary) hover:text-(--ka-ink)'
 					}`}
 				>
 					Sign In
@@ -159,8 +157,8 @@
 					}}
 					class={`rounded-md py-1.5 text-xs font-semibold transition-colors ${
 						mode === 'register'
-							? 'bg-[var(--ka-surface)] text-[var(--ka-ink)] shadow-xs'
-							: 'text-[var(--ka-ink-secondary)] hover:text-[var(--ka-ink)]'
+							? 'bg-(--ka-surface) text-(--ka-ink) shadow-xs'
+							: 'text-(--ka-ink-secondary) hover:text-(--ka-ink)'
 					}`}
 				>
 					Create Account
@@ -168,23 +166,20 @@
 			</div>
 
 			{#if !authState.online}
-				<p class="mt-3 border-l-2 border-[#b92b27] pl-3 text-xs text-[var(--ka-warn-ink)]">
+				<p class="mt-3 border-l-2 border-[#b92b27] pl-3 text-xs text-(--ka-warn-ink)">
 					Cloud database is currently offline — local guest saves remain active.
 				</p>
 			{/if}
 
 			{#if authState.error}
-				<p
-					role="alert"
-					class="mt-3 border-l-2 border-[#b92b27] pl-3 text-xs text-[var(--ka-warn-ink)]"
-				>
+				<p role="alert" class="mt-3 border-l-2 border-[#b92b27] pl-3 text-xs text-(--ka-warn-ink)">
 					{authState.error}
 				</p>
 			{/if}
 
 			{#if googleHint}
 				<p
-					class="mt-3 border-l-2 border-[var(--ka-border-strong)] pl-3 text-xs text-[var(--ka-ink-secondary)]"
+					class="mt-3 border-l-2 border-(--ka-border-strong) pl-3 text-xs text-(--ka-ink-secondary)"
 				>
 					{googleHint}
 				</p>
@@ -200,7 +195,7 @@
 			{:else}
 				<form class="mt-4 space-y-3" onsubmit={handleSubmit}>
 					<div>
-						<label for="auth-handle" class="block text-xs font-semibold text-[var(--ka-ink)]">
+						<label for="auth-handle" class="block text-xs font-semibold text-(--ka-ink)">
 							Player Handle
 						</label>
 						<input
@@ -212,14 +207,14 @@
 							required
 							minlength={3}
 							maxlength={20}
-							class="mt-1 w-full rounded-lg border border-[var(--ka-border)] bg-[var(--ka-canvas)] px-3 py-2 text-sm text-[var(--ka-ink)] focus:border-[var(--ka-border-strong)] focus:outline-none"
+							class="mt-1 w-full rounded-lg border border-(--ka-border) bg-(--ka-canvas) px-3 py-2 text-sm text-(--ka-ink) focus:border-(--ka-border-strong) focus:outline-none"
 						/>
 					</div>
 
 					{#if mode === 'register'}
 						<div>
-							<label for="auth-email" class="block text-xs font-semibold text-[var(--ka-ink)]">
-								Email <span class="font-normal text-[var(--ka-ink-muted)]">
+							<label for="auth-email" class="block text-xs font-semibold text-(--ka-ink)">
+								Email <span class="font-normal text-(--ka-ink-muted)">
 									(optional, for recovery)
 								</span>
 							</label>
@@ -229,14 +224,14 @@
 								bind:value={email}
 								placeholder="you@example.com"
 								autocomplete="email"
-								class="mt-1 w-full rounded-lg border border-[var(--ka-border)] bg-[var(--ka-canvas)] px-3 py-2 text-sm text-[var(--ka-ink)] focus:border-[var(--ka-border-strong)] focus:outline-none"
+								class="mt-1 w-full rounded-lg border border-(--ka-border) bg-(--ka-canvas) px-3 py-2 text-sm text-(--ka-ink) focus:border-(--ka-border-strong) focus:outline-none"
 							/>
 						</div>
 					{/if}
 
 					<div>
 						<div class="flex items-center justify-between">
-							<label for="auth-password" class="block text-xs font-semibold text-[var(--ka-ink)]">
+							<label for="auth-password" class="block text-xs font-semibold text-(--ka-ink)">
 								Password
 							</label>
 							{#if mode === 'login'}
@@ -247,7 +242,7 @@
 										mode = 'forgot';
 										authState.error = null;
 									}}
-									class="cursor-pointer text-[11px] font-medium text-[var(--ka-ink-secondary)] hover:text-[var(--ka-ink)]"
+									class="cursor-pointer text-[11px] font-medium text-(--ka-ink-secondary) hover:text-(--ka-ink)"
 								>
 									Forgot password?
 								</button>
@@ -261,12 +256,12 @@
 							autocomplete={mode === 'login' ? 'current-password' : 'new-password'}
 							required
 							minlength={8}
-							class="mt-1 w-full rounded-lg border border-[var(--ka-border)] bg-[var(--ka-canvas)] px-3 py-2 text-sm text-[var(--ka-ink)] focus:border-[var(--ka-border-strong)] focus:outline-none"
+							class="mt-1 w-full rounded-lg border border-(--ka-border) bg-(--ka-canvas) px-3 py-2 text-sm text-(--ka-ink) focus:border-(--ka-border-strong) focus:outline-none"
 						/>
 					</div>
 
 					{#if mode === 'register'}
-						<div class="rounded-lg border border-[var(--ka-border)] bg-[var(--ka-subtle)] p-3">
+						<div class="rounded-lg border border-(--ka-border) bg-(--ka-subtle) p-3">
 							<label class="flex cursor-pointer items-start gap-2.5 text-xs leading-snug">
 								<input
 									id="auth-consent-checkbox"
@@ -276,13 +271,13 @@
 									required
 									class="mt-0.5 h-4 w-4 shrink-0 accent-[#141413]"
 								/>
-								<span class="text-[var(--ka-ink-secondary)]">
-									I confirm I am <strong class="text-[var(--ka-ink)]">at least 13 years old</strong>
+								<span class="text-(--ka-ink-secondary)">
+									I confirm I am <strong class="text-(--ka-ink)">at least 13 years old</strong>
 									and agree to the
 									<a
 										href={resolve('/terms')}
 										onclick={onClose}
-										class="font-semibold text-[var(--ka-ink)] underline"
+										class="font-semibold text-(--ka-ink) underline"
 									>
 										Terms &amp; Conditions
 									</a>
@@ -290,7 +285,7 @@
 									<a
 										href={resolve('/privacy')}
 										onclick={onClose}
-										class="font-semibold text-[var(--ka-ink)] underline"
+										class="font-semibold text-(--ka-ink) underline"
 									>
 										Privacy Policy
 									</a>.
@@ -301,7 +296,7 @@
 									type="button"
 									data-testid="under-13-guest-btn"
 									onclick={activateUnder13Guest}
-									class="cursor-pointer text-[11px] font-medium text-[var(--ka-ink-muted)] underline underline-offset-2 hover:text-[var(--ka-ink)]"
+									class="cursor-pointer text-[11px] font-medium text-(--ka-ink-muted) underline underline-offset-2 hover:text-(--ka-ink)"
 								>
 									Under 13? Play locally as Guest instead →
 								</button>
@@ -313,23 +308,23 @@
 						type="submit"
 						data-testid="auth-submit-btn"
 						disabled={authState.loading}
-						class="w-full rounded-lg bg-[var(--ka-cta-bg)] px-4 py-2.5 text-xs font-semibold tracking-wider text-[var(--ka-cta-ink)] uppercase transition-colors hover:bg-[var(--ka-cta-hover)] disabled:opacity-50"
+						class="w-full rounded-lg bg-(--ka-cta-bg) px-4 py-2.5 text-xs font-semibold tracking-wider text-(--ka-cta-ink) uppercase transition-colors hover:bg-(--ka-cta-hover) disabled:opacity-50"
 					>
 						{authState.loading ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Create Account'}
 					</button>
 				</form>
 
-				<div class="my-4 flex items-center gap-3 text-[11px] text-[var(--ka-ink-muted)]">
-					<span class="h-px flex-1 bg-[var(--ka-border)]"></span>
+				<div class="my-4 flex items-center gap-3 text-[11px] text-(--ka-ink-muted)">
+					<span class="h-px flex-1 bg-(--ka-border)"></span>
 					<span class="uppercase">or</span>
-					<span class="h-px flex-1 bg-[var(--ka-border)]"></span>
+					<span class="h-px flex-1 bg-(--ka-border)"></span>
 				</div>
 
 				<button
 					type="button"
 					data-testid="google-login-btn"
 					onclick={handleGoogleClick}
-					class="flex w-full items-center justify-center gap-2 rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-4 py-2.5 text-xs font-semibold text-[var(--ka-ink)] transition-colors hover:border-[var(--ka-border-strong)] hover:bg-[var(--ka-subtle)]"
+					class="flex w-full items-center justify-center gap-2 rounded-lg border border-(--ka-border) bg-(--ka-surface) px-4 py-2.5 text-xs font-semibold text-(--ka-ink) transition-colors hover:border-(--ka-border-strong) hover:bg-(--ka-subtle)"
 				>
 					<svg viewBox="0 0 24 24" class="h-4 w-4" aria-hidden="true">
 						<path
@@ -354,33 +349,29 @@
 			{/if}
 
 			{#if launchGateMode && onPlayAsGuest}
-				<div class="mt-4 border-t border-[var(--ka-border)] pt-4">
+				<div class="mt-4 border-t border-(--ka-border) pt-4">
 					<button
 						type="button"
 						data-testid="guest-continue-btn"
 						onclick={onPlayAsGuest}
-						class="w-full rounded-lg border border-[var(--ka-border)] bg-[var(--ka-subtle)] px-4 py-2.5 text-xs font-semibold tracking-wider text-[var(--ka-ink)] uppercase transition-colors hover:border-[var(--ka-border-strong)]"
+						class="w-full rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-4 py-2.5 text-xs font-semibold tracking-wider text-(--ka-ink) uppercase transition-colors hover:border-(--ka-border-strong)"
 					>
 						Play Directly as Guest
 					</button>
-					<p class="mt-1.5 text-center text-[11px] text-[var(--ka-ink-muted)]">
+					<p class="mt-1.5 text-center text-[11px] text-(--ka-ink-muted)">
 						Guest progress and scores erase automatically when this tab closes.
 					</p>
 				</div>
 			{/if}
 
 			<p
-				class="mt-4 border-t border-[var(--ka-border)] pt-3 text-center text-[11px] text-[var(--ka-ink-muted)]"
+				class="mt-4 border-t border-(--ka-border) pt-3 text-center text-[11px] text-(--ka-ink-muted)"
 			>
-				<a href={resolve('/privacy')} onclick={onClose} class="hover:text-[var(--ka-ink)]">
-					Privacy
-				</a>
+				<a href={resolve('/privacy')} onclick={onClose} class="hover:text-(--ka-ink)"> Privacy </a>
 				<span class="mx-1.5">·</span>
-				<a href={resolve('/terms')} onclick={onClose} class="hover:text-[var(--ka-ink)]">Terms</a>
+				<a href={resolve('/terms')} onclick={onClose} class="hover:text-(--ka-ink)">Terms</a>
 				<span class="mx-1.5">·</span>
-				<a href={resolve('/support')} onclick={onClose} class="hover:text-[var(--ka-ink)]">
-					Support
-				</a>
+				<a href={resolve('/support')} onclick={onClose} class="hover:text-(--ka-ink)"> Support </a>
 			</p>
 		</div>
 	</div>

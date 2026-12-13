@@ -48,11 +48,11 @@
 	<meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
-<div class="flex min-h-dvh w-full flex-col bg-[var(--ka-canvas)] text-[var(--ka-ink)]">
+<div class="flex min-h-dvh w-full flex-col bg-(--ka-canvas) text-(--ka-ink)">
 	<PortalHeader currentPath="/auth" />
 
 	<main class="mx-auto w-full max-w-xl flex-1 px-4 py-16 sm:px-8">
-		<p class="text-xs font-semibold tracking-[0.16em] text-[var(--ka-ink-muted)] uppercase">
+		<p class="text-xs font-semibold tracking-[0.16em] text-(--ka-ink-muted) uppercase">
 			Account Security
 		</p>
 		<h1 class="mt-2 text-2xl font-bold tracking-tight">
@@ -64,21 +64,21 @@
 				Verifying Email
 			{/if}
 		</h1>
-		<p class="mt-3 text-sm leading-relaxed text-[var(--ka-ink-secondary)]">
-			{#if handle}<strong class="text-[var(--ka-ink)]">{handle}</strong> —
+		<p class="mt-3 text-sm leading-relaxed text-(--ka-ink-secondary)">
+			{#if handle}<strong class="text-(--ka-ink)">{handle}</strong> —
 			{/if}{message}
 		</p>
 
-		<div class="mt-8 flex flex-wrap gap-3 border-t border-[var(--ka-border)] pt-6">
+		<div class="mt-8 flex flex-wrap gap-3 border-t border-(--ka-border) pt-6">
 			<a
 				href={resolve('/profile')}
-				class="rounded-lg bg-[var(--ka-cta-bg)] px-5 py-2.5 text-xs font-semibold tracking-wider text-[var(--ka-cta-ink)] uppercase hover:bg-[var(--ka-cta-hover)]"
+				class="rounded-lg bg-(--ka-cta-bg) px-5 py-2.5 text-xs font-semibold tracking-wider text-(--ka-cta-ink) uppercase hover:bg-(--ka-cta-hover)"
 			>
 				Open Profile →
 			</a>
 			<a
 				href={resolve('/')}
-				class="rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-5 py-2.5 text-xs font-semibold text-[var(--ka-ink)] hover:border-[var(--ka-border-strong)]"
+				class="rounded-lg border border-(--ka-border) bg-(--ka-surface) px-5 py-2.5 text-xs font-semibold text-(--ka-ink) hover:border-(--ka-border-strong)"
 			>
 				Back to Hub
 			</a>

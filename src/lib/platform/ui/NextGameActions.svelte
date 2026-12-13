@@ -29,13 +29,13 @@
 {#if nextGame}
 	<div
 		data-testid="next-game-actions"
-		class="mt-3 grid grid-cols-1 gap-2 border-t border-[var(--ka-border)] pt-3 sm:grid-cols-2"
+		class="mt-3 grid grid-cols-1 gap-2 border-t border-(--ka-border) pt-3 sm:grid-cols-2"
 	>
 		<button
 			type="button"
 			data-testid="play-next-game-btn"
 			onclick={launchNext}
-			class="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-lg border border-[var(--ka-border)] bg-[var(--ka-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--ka-ink)] transition-colors hover:border-[var(--ka-border-strong)]"
+			class="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-3 py-1.5 text-xs font-semibold text-(--ka-ink) transition-colors hover:border-(--ka-border-strong)"
 		>
 			Play Next: {nextGame.title} →
 		</button>
@@ -43,7 +43,7 @@
 			type="button"
 			data-testid="random-game-btn"
 			onclick={launchRandom}
-			class="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--ka-ink-secondary)] transition-colors hover:border-[var(--ka-border-strong)] hover:text-[var(--ka-ink)]"
+			class="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-lg border border-(--ka-border) bg-(--ka-surface) px-3 py-1.5 text-xs font-semibold text-(--ka-ink-secondary) transition-colors hover:border-(--ka-border-strong) hover:text-(--ka-ink)"
 		>
 			Random Game ↻
 		</button>

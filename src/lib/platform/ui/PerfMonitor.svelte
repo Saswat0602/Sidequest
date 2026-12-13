@@ -58,16 +58,16 @@
 	<aside
 		data-testid="perf-monitor"
 		aria-label="Runtime performance telemetry"
-		class="pointer-events-none fixed bottom-3 left-3 z-40 rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-panel)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--ka-hud-ink)] shadow backdrop-blur-md"
+		class="pointer-events-none fixed bottom-3 left-3 z-40 rounded-lg border border-(--ka-hud-border) bg-(--ka-hud-panel) px-2.5 py-1.5 font-mono text-[11px] text-(--ka-hud-ink) shadow backdrop-blur-md"
 	>
 		<div class="flex items-center gap-2.5">
 			<span>{fps} FPS</span>
-			<span class="text-[var(--ka-hud-secondary)]">{frameMs.toFixed(1)} ms</span>
+			<span class="text-(--ka-hud-secondary)">{frameMs.toFixed(1)} ms</span>
 			{#if heapMb !== null}
 				<span>{heapMb} MB</span>
 			{/if}
 			{#if renderStats}
-				<span class="text-[var(--ka-hud-secondary)]">
+				<span class="text-(--ka-hud-secondary)">
 					DC:{renderStats.drawCalls} G:{renderStats.geometries} T:{renderStats.textures}
 				</span>
 			{/if}

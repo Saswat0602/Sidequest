@@ -42,35 +42,33 @@
 	{@render children()}
 {:else if waiting}
 	<div
-		class="flex min-h-dvh w-full items-center justify-center bg-[var(--ka-canvas)] text-xs font-semibold tracking-wider text-[var(--ka-ink-secondary)] uppercase"
+		class="flex min-h-dvh w-full items-center justify-center bg-(--ka-canvas) text-xs font-semibold tracking-wider text-(--ka-ink-secondary) uppercase"
 	>
 		Preparing {game.title}...
 	</div>
 {:else}
 	<div
 		data-testid="game-access-gate"
-		class="flex min-h-dvh w-full items-center justify-center bg-[var(--ka-canvas)] p-4 text-[var(--ka-ink)]"
+		class="flex min-h-dvh w-full items-center justify-center bg-(--ka-canvas) p-4 text-(--ka-ink)"
 	>
 		<div
-			class="w-full max-w-md rounded-xl border border-[var(--ka-border)] bg-[var(--ka-surface)] p-6 shadow-xl"
+			class="w-full max-w-md rounded-xl border border-(--ka-border) bg-(--ka-surface) p-6 shadow-xl"
 		>
 			<div class="flex items-center justify-between gap-2">
-				<span
-					class="text-[11px] font-semibold tracking-[0.16em] text-[var(--ka-ink-muted)] uppercase"
-				>
+				<span class="text-[11px] font-semibold tracking-[0.16em] text-(--ka-ink-muted) uppercase">
 					Side Quest · {game.genre}
 				</span>
 				<button
 					type="button"
 					onclick={handleBackToHub}
-					class="text-xs font-medium text-[var(--ka-ink-secondary)] hover:text-[var(--ka-ink)]"
+					class="text-xs font-medium text-(--ka-ink-secondary) hover:text-(--ka-ink)"
 				>
 					← Back to Hub
 				</button>
 			</div>
 
-			<h1 class="mt-2 text-2xl font-bold text-[var(--ka-ink)]">{game.title}</h1>
-			<p class="mt-1 text-xs leading-relaxed text-[var(--ka-ink-secondary)]">
+			<h1 class="mt-2 text-2xl font-bold text-(--ka-ink)">{game.title}</h1>
+			<p class="mt-1 text-xs leading-relaxed text-(--ka-ink-secondary)">
 				Sign in to save your progress, medals, and leaderboard scores across devices — or play
 				directly as a session guest (progress erases automatically when you close this tab).
 			</p>
@@ -80,7 +78,7 @@
 					type="button"
 					data-testid="gate-signin-btn"
 					onclick={() => authState.openSignInModal(game.route, true)}
-					class="w-full rounded-lg bg-[var(--ka-cta-bg)] px-4 py-2.5 text-xs font-semibold tracking-wider text-[var(--ka-cta-ink)] uppercase transition-colors hover:bg-[var(--ka-cta-hover)]"
+					class="w-full rounded-lg bg-(--ka-cta-bg) px-4 py-2.5 text-xs font-semibold tracking-wider text-(--ka-cta-ink) uppercase transition-colors hover:bg-(--ka-cta-hover)"
 				>
 					Sign In / Google / Create Account
 				</button>
@@ -91,7 +89,7 @@
 					onclick={() => {
 						authState.activateGuestSession();
 					}}
-					class="w-full rounded-lg border border-[var(--ka-border)] bg-[var(--ka-subtle)] px-4 py-2.5 text-xs font-semibold tracking-wider text-[var(--ka-ink)] uppercase transition-colors hover:border-[var(--ka-border-strong)]"
+					class="w-full rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-4 py-2.5 text-xs font-semibold tracking-wider text-(--ka-ink) uppercase transition-colors hover:border-(--ka-border-strong)"
 				>
 					Play Directly as Guest
 				</button>

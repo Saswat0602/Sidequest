@@ -37,24 +37,21 @@
 </script>
 
 <form class="mt-4 space-y-3" onsubmit={handleForgotSubmit}>
-	<p class="text-xs leading-relaxed text-[var(--ka-ink-secondary)]">
+	<p class="text-xs leading-relaxed text-(--ka-ink-secondary)">
 		Enter your player handle or linked email address to receive a password reset link.
 	</p>
 	{#if recoveryError}
-		<p role="alert" class="border-l-2 border-[#b92b27] pl-3 text-xs text-[var(--ka-warn-ink)]">
+		<p role="alert" class="border-l-2 border-[#b92b27] pl-3 text-xs text-(--ka-warn-ink)">
 			{recoveryError}
 		</p>
 	{/if}
 	{#if recoveryNotice}
-		<p
-			role="status"
-			class="border-l-2 border-[var(--ka-sage-border)] pl-3 text-xs text-[var(--ka-sage-ink)]"
-		>
+		<p role="status" class="border-l-2 border-(--ka-sage-border) pl-3 text-xs text-(--ka-sage-ink)">
 			{recoveryNotice}
 		</p>
 	{/if}
 	<div>
-		<label for="recovery-identifier" class="block text-xs font-semibold text-[var(--ka-ink)]">
+		<label for="recovery-identifier" class="block text-xs font-semibold text-(--ka-ink)">
 			Handle or Email
 		</label>
 		<input
@@ -63,14 +60,14 @@
 			required
 			bind:value={recoveryIdentifier}
 			placeholder="apex_driver or you@example.com"
-			class="mt-1 w-full rounded-lg border border-[var(--ka-border)] bg-[var(--ka-canvas)] px-3 py-2 text-sm text-[var(--ka-ink)] focus:border-[var(--ka-border-strong)] focus:outline-none"
+			class="mt-1 w-full rounded-lg border border-(--ka-border) bg-(--ka-canvas) px-3 py-2 text-sm text-(--ka-ink) focus:border-(--ka-border-strong) focus:outline-none"
 		/>
 	</div>
 	<button
 		type="submit"
 		data-testid="forgot-submit-btn"
 		disabled={busy}
-		class="w-full rounded-lg bg-[var(--ka-cta-bg)] px-4 py-2.5 text-xs font-semibold tracking-wider text-[var(--ka-cta-ink)] uppercase transition-colors hover:bg-[var(--ka-cta-hover)] disabled:opacity-50"
+		class="w-full rounded-lg bg-(--ka-cta-bg) px-4 py-2.5 text-xs font-semibold tracking-wider text-(--ka-cta-ink) uppercase transition-colors hover:bg-(--ka-cta-hover) disabled:opacity-50"
 	>
 		{busy ? 'Sending...' : 'Send Reset Link'}
 	</button>
@@ -81,7 +78,7 @@
 			recoveryNotice = null;
 			onBackToLogin();
 		}}
-		class="w-full cursor-pointer text-center text-xs font-medium text-[var(--ka-ink-secondary)] hover:text-[var(--ka-ink)]"
+		class="w-full cursor-pointer text-center text-xs font-medium text-(--ka-ink-secondary) hover:text-(--ka-ink)"
 	>
 		← Back to Sign In
 	</button>

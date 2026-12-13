@@ -83,7 +83,7 @@
 			class={`flex h-14 w-14 items-center justify-center rounded-xl border text-lg font-bold backdrop-blur-md transition-colors ${
 				leftActive
 					? 'border-[#b92b27] bg-[#b92b27] text-white'
-					: 'border-[var(--ka-hud-border)] bg-[var(--ka-hud-panel)] text-[var(--ka-hud-ink)]'
+					: 'border-(--ka-hud-border) bg-(--ka-hud-panel) text-(--ka-hud-ink)'
 			}`}
 		>
 			◀
@@ -100,7 +100,7 @@
 			class={`flex h-14 w-14 items-center justify-center rounded-xl border text-lg font-bold backdrop-blur-md transition-colors ${
 				rightActive
 					? 'border-[#b92b27] bg-[#b92b27] text-white'
-					: 'border-[var(--ka-hud-border)] bg-[var(--ka-hud-panel)] text-[var(--ka-hud-ink)]'
+					: 'border-(--ka-hud-border) bg-(--ka-hud-panel) text-(--ka-hud-ink)'
 			}`}
 		>
 			▶
@@ -121,7 +121,7 @@
 			class={`flex h-12 w-12 items-center justify-center rounded-xl border text-[10px] font-bold tracking-wider uppercase backdrop-blur-md transition-colors ${
 				driftActive
 					? 'border-[#b92b27] bg-[#b92b27] text-white'
-					: 'border-[var(--ka-hud-border)] bg-[var(--ka-hud-panel)] text-[var(--ka-hud-secondary)]'
+					: 'border-(--ka-hud-border) bg-(--ka-hud-panel) text-(--ka-hud-secondary)'
 			}`}
 		>
 			Drift
@@ -138,7 +138,7 @@
 			class={`flex h-14 w-14 items-center justify-center rounded-xl border text-xs font-bold tracking-wider uppercase backdrop-blur-md transition-colors ${
 				brakeActive
 					? 'border-[#b92b27] bg-[#b92b27] text-white'
-					: 'border-[var(--ka-hud-border)] bg-[var(--ka-hud-panel)] text-[var(--ka-hud-ink)]'
+					: 'border-(--ka-hud-border) bg-(--ka-hud-panel) text-(--ka-hud-ink)'
 			}`}
 		>
 			Brk
@@ -155,7 +155,7 @@
 			class={`flex h-14 w-16 items-center justify-center rounded-xl border text-xs font-bold tracking-wider uppercase backdrop-blur-md transition-colors ${
 				throttleActive
 					? 'border-[#2e7d52] bg-[#2e7d52] text-white'
-					: 'border-[var(--ka-hud-border)] bg-[var(--ka-hud-panel)] text-[var(--ka-hud-ink)]'
+					: 'border-(--ka-hud-border) bg-(--ka-hud-panel) text-(--ka-hud-ink)'
 			}`}
 		>
 			Gas

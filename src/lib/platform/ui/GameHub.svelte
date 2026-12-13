@@ -97,12 +97,12 @@
 
 <div
 	data-testid="game-hub"
-	class="flex min-h-dvh w-full flex-col overflow-x-hidden bg-[var(--ka-canvas)] text-[var(--ka-ink)] antialiased transition-colors duration-200"
+	class="flex min-h-dvh w-full flex-col overflow-x-hidden bg-(--ka-canvas) text-(--ka-ink) antialiased transition-colors duration-200"
 >
 	<!-- Top Navigation Bar -->
-	<header class="border-b border-[var(--ka-border)] bg-[var(--ka-canvas)]">
+	<header class="border-b border-(--ka-border) bg-(--ka-canvas)">
 		<div
-			class="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-10"
+			class="mx-auto flex w-full max-w-360 items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-10"
 		>
 			<div class="flex items-center gap-2.5">
 				<span
@@ -114,7 +114,7 @@
 						<path d="M12 18 L16.5 10.5 L20 10.5 L15.5 18 Z" fill="#b92b27" />
 					</svg>
 				</span>
-				<span class="text-sm font-bold tracking-[0.14em] text-[var(--ka-ink)] uppercase">
+				<span class="text-sm font-bold tracking-[0.14em] text-(--ka-ink) uppercase">
 					Side Quest
 				</span>
 			</div>
@@ -123,7 +123,7 @@
 				<button
 					type="button"
 					onclick={() => scrollToSection('leaderboards')}
-					class="hidden cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium text-[var(--ka-ink-secondary)] transition-colors hover:text-[var(--ka-ink)] focus-visible:ring-2 focus-visible:ring-[var(--ka-border-strong)] focus-visible:outline-none sm:inline-flex"
+					class="hidden cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium text-(--ka-ink-secondary) transition-colors hover:text-(--ka-ink) focus-visible:ring-2 focus-visible:ring-(--ka-border-strong) focus-visible:outline-none sm:inline-flex"
 				>
 					Leaderboards
 				</button>
@@ -132,7 +132,7 @@
 					<a
 						href={resolve('/profile')}
 						data-testid="profile-link"
-						class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--ka-ink)] transition-colors hover:border-[var(--ka-border-strong)]"
+						class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-(--ka-border) bg-(--ka-surface) px-2.5 py-1 text-xs font-semibold text-(--ka-ink) transition-colors hover:border-(--ka-border-strong)"
 						title="Player profile & preferences"
 					>
 						<AvatarEmblem
@@ -149,11 +149,11 @@
 							if (e.currentTarget instanceof HTMLElement) e.currentTarget.focus();
 							signOutConfirmOpen = true;
 						}}
-						class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--ka-ink)] transition-colors hover:border-[var(--ka-border-strong)]"
+						class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-(--ka-border) bg-(--ka-surface) px-3 py-1.5 text-xs font-semibold text-(--ka-ink) transition-colors hover:border-(--ka-border-strong)"
 						title="Sign out"
 					>
 						<span>{authState.user.handle}</span>
-						<span class="text-[var(--ka-ink-muted)]">· Sign Out</span>
+						<span class="text-(--ka-ink-muted)">· Sign Out</span>
 					</button>
 				{:else}
 					<button
@@ -164,7 +164,7 @@
 							pendingGame = null;
 							authState.openSignInModal(null, false);
 						}}
-						class="inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--ka-ink)] transition-colors hover:border-[var(--ka-border-strong)]"
+						class="inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-(--ka-border) bg-(--ka-surface) px-3 py-1.5 text-xs font-semibold text-(--ka-ink) transition-colors hover:border-(--ka-border-strong)"
 					>
 						Sign In
 					</button>
@@ -176,7 +176,7 @@
 					aria-label={themeState.mode === 'night' ? 'Switch to Day mode' : 'Switch to Night mode'}
 					aria-pressed={themeState.mode === 'night'}
 					onclick={toggleThemeMode}
-					class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--ka-ink)] transition-colors hover:border-[var(--ka-border-strong)] focus-visible:ring-2 focus-visible:ring-[var(--ka-border-strong)] focus-visible:outline-none"
+					class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-(--ka-border) bg-(--ka-surface) px-3 py-1.5 text-xs font-semibold text-(--ka-ink) transition-colors hover:border-(--ka-border-strong) focus-visible:ring-2 focus-visible:ring-(--ka-border-strong) focus-visible:outline-none"
 				>
 					{#if themeState.mode === 'night'}
 						<svg viewBox="0 0 20 20" class="h-3.5 w-3.5 fill-current" aria-hidden="true">
@@ -198,11 +198,11 @@
 		</div>
 	</header>
 
-	<main class="mx-auto w-full max-w-[1440px] flex-1 px-4 sm:px-6 lg:px-10">
+	<main class="mx-auto w-full max-w-360 flex-1 px-4 sm:px-6 lg:px-10">
 		<!-- Game Selection Library -->
 		<section id="games" class="py-6 sm:py-8" aria-label="Available Games">
 			<div class="flex flex-wrap items-center justify-between gap-3">
-				<h1 class="text-2xl font-bold tracking-tight text-[var(--ka-ink)] sm:text-3xl">Games</h1>
+				<h1 class="text-2xl font-bold tracking-tight text-(--ka-ink) sm:text-3xl">Games</h1>
 				<div
 					class="flex flex-wrap items-center gap-1.5"
 					role="group"
@@ -216,8 +216,8 @@
 							onclick={() => (selectedCategory = category)}
 							class={`min-h-8 cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
 								selectedCategory === category
-									? 'border-[var(--ka-ink)] bg-[var(--ka-ink)] text-[var(--ka-canvas)]'
-									: 'border-[var(--ka-border)] bg-[var(--ka-surface)] text-[var(--ka-ink-secondary)] hover:border-[var(--ka-border-strong)] hover:text-[var(--ka-ink)]'
+									? 'border-(--ka-ink) bg-(--ka-ink) text-(--ka-canvas)'
+									: 'border-(--ka-border) bg-(--ka-surface) text-(--ka-ink-secondary) hover:border-(--ka-border-strong) hover:text-(--ka-ink)'
 							}`}
 						>
 							{category}
@@ -244,21 +244,21 @@
 		<LeaderboardSection refreshNonce={boardRefreshNonce} />
 	</main>
 
-	<footer class="border-t border-[var(--ka-border)] bg-[var(--ka-canvas)]">
+	<footer class="border-t border-(--ka-border) bg-(--ka-canvas)">
 		<div
-			class="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs text-[var(--ka-ink-muted)] sm:px-6 lg:px-10"
+			class="mx-auto flex w-full max-w-360 flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs text-(--ka-ink-muted) sm:px-6 lg:px-10"
 		>
 			<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-				<span class="font-semibold text-[var(--ka-ink)]">Side Quest</span>
+				<span class="font-semibold text-(--ka-ink)">Side Quest</span>
 				<span>· Necessary session cookie for accounts; local storage for guest play.</span>
 			</div>
 			<nav class="flex flex-wrap items-center gap-4" aria-label="Footer Navigation">
 				{#if authState.user}
-					<a href={resolve('/profile')} class="hover:text-[var(--ka-ink)]">Profile</a>
+					<a href={resolve('/profile')} class="hover:text-(--ka-ink)">Profile</a>
 				{/if}
-				<a href={resolve('/support')} class="hover:text-[var(--ka-ink)]">Help &amp; Support</a>
-				<a href={resolve('/privacy')} class="hover:text-[var(--ka-ink)]">Privacy</a>
-				<a href={resolve('/terms')} class="hover:text-[var(--ka-ink)]">Terms</a>
+				<a href={resolve('/support')} class="hover:text-(--ka-ink)">Help &amp; Support</a>
+				<a href={resolve('/privacy')} class="hover:text-(--ka-ink)">Privacy</a>
+				<a href={resolve('/terms')} class="hover:text-(--ka-ink)">Terms</a>
 			</nav>
 		</div>
 	</footer>

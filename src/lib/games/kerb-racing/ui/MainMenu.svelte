@@ -44,14 +44,12 @@
 	class="absolute inset-0 z-10 flex items-center justify-center p-4 sm:justify-start sm:p-10"
 >
 	<div
-		class="w-full max-w-md rounded-xl border border-[var(--ka-hud-border)] bg-[var(--ka-hud-panel)] p-6 text-[var(--ka-hud-ink)] shadow-2xl backdrop-blur-md sm:p-7"
+		class="w-full max-w-md rounded-xl border border-(--ka-hud-border) bg-(--ka-hud-panel) p-6 text-(--ka-hud-ink) shadow-2xl backdrop-blur-md sm:p-7"
 	>
 		<div class="flex items-center justify-between gap-2">
 			<div class="flex items-center gap-2">
 				<span class="h-3 w-1 rounded-xs bg-[#b92b27]"></span>
-				<span
-					class="text-xs font-semibold tracking-[0.2em] text-[var(--ka-hud-secondary)] uppercase"
-				>
+				<span class="text-xs font-semibold tracking-[0.2em] text-(--ka-hud-secondary) uppercase">
 					Sim-Cade Circuit
 				</span>
 			</div>
@@ -61,7 +59,7 @@
 					data-testid="menu-theme-toggle"
 					aria-pressed={themeState.mode === 'night'}
 					onclick={toggleThemeMode}
-					class="rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-card)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ka-hud-ink)] transition-colors hover:bg-[var(--ka-hud-elevated)] focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
+					class="rounded-lg border border-(--ka-hud-border) bg-(--ka-hud-card) px-2.5 py-1 text-[11px] font-semibold text-(--ka-hud-ink) transition-colors hover:bg-(--ka-hud-elevated) focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
 				>
 					{themeState.mode === 'night' ? 'Night UI' : 'Day UI'}
 				</button>
@@ -69,45 +67,43 @@
 					type="button"
 					onclick={onToggleMute}
 					aria-pressed={muted}
-					class="rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-card)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ka-hud-ink)] transition-colors hover:bg-[var(--ka-hud-elevated)] focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
+					class="rounded-lg border border-(--ka-hud-border) bg-(--ka-hud-card) px-2.5 py-1 text-[11px] font-semibold text-(--ka-hud-ink) transition-colors hover:bg-(--ka-hud-elevated) focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
 				>
 					{muted ? 'Audio Off' : 'Audio On'}
 				</button>
 			</div>
 		</div>
 
-		<h1
-			class="mt-3 text-3xl font-bold tracking-tight text-[var(--ka-hud-ink)] uppercase sm:text-4xl"
-		>
+		<h1 class="mt-3 text-3xl font-bold tracking-tight text-(--ka-hud-ink) uppercase sm:text-4xl">
 			Kerb Racing
 		</h1>
-		<p class="mt-1 text-xs leading-relaxed text-[var(--ka-hud-secondary)]">
+		<p class="mt-1 text-xs leading-relaxed text-(--ka-hud-secondary)">
 			Attack braking zones, overtake rival grids, and beat par lap times across 4 circuits.
 		</p>
 
-		<div class="mt-5 rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-card)] p-4">
+		<div class="mt-5 rounded-lg border border-(--ka-hud-border) bg-(--ka-hud-card) p-4">
 			<div
-				class="flex items-center justify-between text-[11px] text-[var(--ka-hud-secondary)] uppercase"
+				class="flex items-center justify-between text-[11px] text-(--ka-hud-secondary) uppercase"
 			>
 				<span>Level {track.levelNumber} · {track.biome}</span>
-				<span class="font-semibold text-[var(--ka-hud-ink)]">
+				<span class="font-semibold text-(--ka-hud-ink)">
 					{record.medal.toUpperCase()} MEDAL
 				</span>
 			</div>
-			<div class="mt-1 text-lg font-bold text-[var(--ka-hud-ink)]">{track.name}</div>
-			<div class="mt-0.5 text-xs text-[var(--ka-hud-secondary)]">{track.subtitle}</div>
+			<div class="mt-1 text-lg font-bold text-(--ka-hud-ink)">{track.name}</div>
+			<div class="mt-0.5 text-xs text-(--ka-hud-secondary)">{track.subtitle}</div>
 
 			<div
-				class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ka-hud-border)] pt-2.5 text-xs"
+				class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-(--ka-hud-border) pt-2.5 text-xs"
 			>
-				<span class="flex items-center gap-2 text-[var(--ka-hud-ink)]">
+				<span class="flex items-center gap-2 text-(--ka-hud-ink)">
 					<span
-						class="inline-block h-3 w-3 rounded-full border border-[var(--ka-hud-border)]"
+						class="inline-block h-3 w-3 rounded-full border border-(--ka-hud-border)"
 						style={`background-color: ${livery.hex}`}
 					></span>
 					{car.name} · {handling.name}
 				</span>
-				<span class="font-mono text-[var(--ka-hud-secondary)] tabular-nums">
+				<span class="font-mono text-(--ka-hud-secondary) tabular-nums">
 					PB: {formatLapTime(record.bestLapSeconds)}
 				</span>
 			</div>
@@ -129,7 +125,7 @@
 				type="button"
 				data-testid="open-select-btn"
 				onclick={onOpenSelect}
-				class="w-full rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-card)] px-5 py-2.5 text-sm font-semibold text-[var(--ka-hud-ink)] transition-colors hover:bg-[var(--ka-hud-elevated)] focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
+				class="w-full rounded-lg border border-(--ka-hud-border) bg-(--ka-hud-card) px-5 py-2.5 text-sm font-semibold text-(--ka-hud-ink) transition-colors hover:bg-(--ka-hud-elevated) focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
 			>
 				Circuits, Mode &amp; Garage
 			</button>
@@ -137,7 +133,7 @@
 			<a
 				href={resolve('/')}
 				data-testid="back-to-hub-link"
-				class="block w-full rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-elevated)] px-5 py-2 text-center text-xs font-medium text-[var(--ka-hud-secondary)] transition-colors hover:text-[var(--ka-hud-ink)] focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
+				class="block w-full rounded-lg border border-(--ka-hud-border) bg-(--ka-hud-elevated) px-5 py-2 text-center text-xs font-medium text-(--ka-hud-secondary) transition-colors hover:text-(--ka-hud-ink) focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
 			>
 				← All Games Hub
 			</a>

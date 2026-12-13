@@ -279,8 +279,8 @@
 		bind:this={shellRootEl}
 		data-testid="game-shell"
 		class={isFillLayout
-			? 'flex h-dvh w-dvw flex-col overflow-hidden bg-[var(--ka-canvas)] text-[var(--ka-ink)]'
-			: 'flex min-h-dvh w-full flex-col overflow-x-hidden bg-[var(--ka-canvas)] text-[var(--ka-ink)]'}
+			? 'flex h-dvh w-dvw flex-col overflow-hidden bg-(--ka-canvas) text-(--ka-ink)'
+			: 'flex min-h-dvh w-full flex-col overflow-x-hidden bg-(--ka-canvas) text-(--ka-ink)'}
 	>
 		<!-- Unified Multi-Game Shell Top Bar -->
 		<GameShellHeader
@@ -320,12 +320,12 @@
 					{#await activeRuntime.loadComponent()}
 						<div
 							data-testid="game-loading-state"
-							class="flex h-full min-h-[60vh] w-full flex-col items-center justify-center gap-3 bg-[var(--ka-canvas)] text-xs font-semibold tracking-wider text-[var(--ka-ink-secondary)] uppercase"
+							class="flex h-full min-h-[60vh] w-full flex-col items-center justify-center gap-3 bg-(--ka-canvas) text-xs font-semibold tracking-wider text-(--ka-ink-secondary) uppercase"
 						>
 							<span>Loading {game.title}...</span>
 							<div
 								aria-hidden="true"
-								class="h-1 w-40 overflow-hidden rounded-full bg-[var(--ka-subtle)]"
+								class="h-1 w-40 overflow-hidden rounded-full bg-(--ka-subtle)"
 							>
 								<div
 									class="h-full w-1/2 animate-pulse rounded-full"
@@ -368,11 +368,9 @@
 						{#if imperativeLoading}
 							<div
 								data-testid="game-preload-progress"
-								class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[var(--ka-canvas)]/95 p-6 text-center text-[var(--ka-ink)]"
+								class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-(--ka-canvas)/95 p-6 text-center text-(--ka-ink)"
 							>
-								<p
-									class="text-xs font-semibold tracking-wider text-[var(--ka-ink-secondary)] uppercase"
-								>
+								<p class="text-xs font-semibold tracking-wider text-(--ka-ink-secondary) uppercase">
 									Loading {game.title}{imperativeProgressPct !== null
 										? ` · ${imperativeProgressPct}%`
 										: '...'}
@@ -383,7 +381,7 @@
 									aria-valuemin={0}
 									aria-valuemax={100}
 									aria-valuenow={imperativeProgressPct ?? 0}
-									class="h-1.5 w-48 overflow-hidden rounded-full bg-[var(--ka-subtle)]"
+									class="h-1.5 w-48 overflow-hidden rounded-full bg-(--ka-subtle)"
 								>
 									<div
 										class="h-full transition-[width] duration-150"
@@ -404,12 +402,12 @@
 					</div>
 				{:else}
 					<div
-						class="flex h-full min-h-[60vh] w-full flex-col items-center justify-center gap-3 bg-[var(--ka-canvas)] p-6 text-center text-sm text-[var(--ka-ink-secondary)]"
+						class="flex h-full min-h-[60vh] w-full flex-col items-center justify-center gap-3 bg-(--ka-canvas) p-6 text-center text-sm text-(--ka-ink-secondary)"
 					>
 						<p>Game runtime "{game.slug}" is not registered yet.</p>
 						<a
 							href={resolve('/')}
-							class="inline-flex min-h-9 items-center rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-4 py-1.5 text-xs font-semibold text-[var(--ka-ink)] hover:border-[var(--ka-border-strong)]"
+							class="inline-flex min-h-9 items-center rounded-lg border border-(--ka-border) bg-(--ka-surface) px-4 py-1.5 text-xs font-semibold text-(--ka-ink) hover:border-(--ka-border-strong)"
 						>
 							Back to Hub
 						</a>

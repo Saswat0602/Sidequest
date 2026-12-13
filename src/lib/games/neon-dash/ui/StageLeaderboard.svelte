@@ -26,12 +26,12 @@
 	});
 </script>
 
-<div class="flex flex-wrap gap-2 border-b border-[var(--ka-border)] px-4 py-2.5">
+<div class="flex flex-wrap gap-2 border-b border-(--ka-border) px-4 py-2.5">
 	{#each stages as item (item.id)}
 		<button
 			type="button"
 			aria-pressed={stage === item.id}
-			class="rounded-md border border-[var(--ka-border)] px-3 py-1.5 text-xs font-semibold aria-pressed:border-[#3f4b75] aria-pressed:bg-[#3f4b75] aria-pressed:text-white"
+			class="rounded-md border border-(--ka-border) px-3 py-1.5 text-xs font-semibold aria-pressed:border-[#3f4b75] aria-pressed:bg-[#3f4b75] aria-pressed:text-white"
 			onclick={() => (stage = item.id)}
 		>
 			{item.name}
@@ -39,7 +39,7 @@
 	{/each}
 </div>
 {#if loading || !online || rows.length === 0}
-	<p class="px-5 py-8 text-center text-xs text-[var(--ka-ink-muted)]" role="status">
+	<p class="px-5 py-8 text-center text-xs text-(--ka-ink-muted)" role="status">
 		{loading
 			? 'Loading stage records…'
 			: !online
@@ -48,7 +48,7 @@
 	</p>
 {:else}
 	<table class="w-full text-left text-xs" aria-label="Stage completion rankings">
-		<thead class="border-b border-[var(--ka-border)] bg-[var(--ka-subtle)]">
+		<thead class="border-b border-(--ka-border) bg-(--ka-subtle)">
 			<tr>
 				<th class="px-4 py-2.5">Rank</th><th class="px-4 py-2.5">Player</th><th
 					class="px-4 py-2.5 text-right"
@@ -57,7 +57,7 @@
 				</th>
 			</tr>
 		</thead>
-		<tbody class="divide-y divide-[var(--ka-border)]">
+		<tbody class="divide-y divide-(--ka-border)">
 			{#each rows as row (row.userId)}
 				<tr>
 					<td class="px-4 py-2.5">#{row.rank}</td><td class="px-4 py-2.5">{row.handle}</td><td

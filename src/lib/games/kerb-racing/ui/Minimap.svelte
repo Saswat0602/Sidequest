@@ -69,7 +69,7 @@
 </script>
 
 <div
-	class="pointer-events-none rounded-xl border border-[var(--ka-hud-border)] bg-[var(--ka-hud-panel)] p-2 backdrop-blur-md"
+	class="pointer-events-none rounded-xl border border-(--ka-hud-border) bg-(--ka-hud-panel) p-2 backdrop-blur-md"
 	aria-label="Circuit Minimap"
 >
 	<svg

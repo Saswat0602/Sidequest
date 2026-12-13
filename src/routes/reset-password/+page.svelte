@@ -57,24 +57,24 @@
 	<meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
-<div class="flex min-h-dvh w-full flex-col bg-[var(--ka-canvas)] text-[var(--ka-ink)]">
+<div class="flex min-h-dvh w-full flex-col bg-(--ka-canvas) text-(--ka-ink)">
 	<PortalHeader currentPath="/auth" />
 
 	<main class="mx-auto w-full max-w-md flex-1 px-4 py-16 sm:px-8">
-		<p class="text-xs font-semibold tracking-[0.16em] text-[var(--ka-ink-muted)] uppercase">
+		<p class="text-xs font-semibold tracking-[0.16em] text-(--ka-ink-muted) uppercase">
 			Account Recovery
 		</p>
 		<h1 class="mt-2 text-2xl font-bold tracking-tight">Choose a New Password</h1>
 
 		{#if completed}
-			<p class="mt-3 text-sm leading-relaxed text-[var(--ka-sage-ink)]">
+			<p class="mt-3 text-sm leading-relaxed text-(--ka-sage-ink)">
 				Your password has been updated cleanly and active sessions were refreshed. You can sign in
 				from the hub now.
 			</p>
 			<div class="mt-6">
 				<a
 					href={resolve('/')}
-					class="inline-flex rounded-lg bg-[var(--ka-cta-bg)] px-5 py-2.5 text-xs font-semibold tracking-wider text-[var(--ka-cta-ink)] uppercase hover:bg-[var(--ka-cta-hover)]"
+					class="inline-flex rounded-lg bg-(--ka-cta-bg) px-5 py-2.5 text-xs font-semibold tracking-wider text-(--ka-cta-ink) uppercase hover:bg-(--ka-cta-hover)"
 				>
 					Return to Hub →
 				</a>
@@ -83,7 +83,7 @@
 			{#if errorText}
 				<p
 					role="alert"
-					class="mt-4 border-l-2 border-[#b92b27] pl-3 text-xs font-medium text-[var(--ka-warn-ink)]"
+					class="mt-4 border-l-2 border-[#b92b27] pl-3 text-xs font-medium text-(--ka-warn-ink)"
 				>
 					{errorText}
 				</p>
@@ -99,7 +99,7 @@
 						minlength={8}
 						maxlength={128}
 						bind:value={newPassword}
-						class="mt-1.5 w-full rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-3 py-2 text-sm focus:border-[var(--ka-border-strong)] focus:outline-none"
+						class="mt-1.5 w-full rounded-lg border border-(--ka-border) bg-(--ka-surface) px-3 py-2 text-sm focus:border-(--ka-border-strong) focus:outline-none"
 					/>
 				</div>
 
@@ -112,14 +112,14 @@
 						minlength={8}
 						maxlength={128}
 						bind:value={confirmPassword}
-						class="mt-1.5 w-full rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-3 py-2 text-sm focus:border-[var(--ka-border-strong)] focus:outline-none"
+						class="mt-1.5 w-full rounded-lg border border-(--ka-border) bg-(--ka-surface) px-3 py-2 text-sm focus:border-(--ka-border-strong) focus:outline-none"
 					/>
 				</div>
 
 				<button
 					type="submit"
 					disabled={submitting}
-					class="w-full cursor-pointer rounded-lg bg-[var(--ka-cta-bg)] px-5 py-2.5 text-xs font-semibold tracking-wider text-[var(--ka-cta-ink)] uppercase hover:bg-[var(--ka-cta-hover)] disabled:opacity-50"
+					class="w-full cursor-pointer rounded-lg bg-(--ka-cta-bg) px-5 py-2.5 text-xs font-semibold tracking-wider text-(--ka-cta-ink) uppercase hover:bg-(--ka-cta-hover) disabled:opacity-50"
 				>
 					{submitting ? 'Updating...' : 'Set New Password'}
 				</button>

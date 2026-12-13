@@ -21,11 +21,11 @@
 		aria-live="polite"
 	>
 		<div
-			class="flex w-72 flex-col gap-2.5 rounded-xl border border-[var(--ka-hud-border)] bg-[var(--ka-hud-panel)] px-4 py-3 text-[var(--ka-hud-ink)] shadow-xl backdrop-blur-md"
+			class="flex w-72 flex-col gap-2.5 rounded-xl border border-(--ka-hud-border) bg-(--ka-hud-panel) px-4 py-3 text-(--ka-hud-ink) shadow-xl backdrop-blur-md"
 		>
 			<div class="flex items-center justify-between gap-2">
 				<span
-					class="text-[11px] font-semibold tracking-[0.16em] text-[var(--ka-hud-secondary)] uppercase"
+					class="text-[11px] font-semibold tracking-[0.16em] text-(--ka-hud-secondary) uppercase"
 				>
 					{lightsOutActive ? 'Lights Out' : 'Starting Grid'}
 				</span>
@@ -39,7 +39,7 @@
 			</div>
 
 			<div
-				class="flex items-center justify-between gap-2 rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-elevated)] px-3 py-2"
+				class="flex items-center justify-between gap-2 rounded-lg border border-(--ka-hud-border) bg-(--ka-hud-elevated) px-3 py-2"
 			>
 				{#each [1, 2, 3, 4, 5] as lamp (lamp)}
 					{@const lit = !lightsOutActive && lamp <= lightsLit}
@@ -58,10 +58,10 @@
 			{#if countdownActive}
 				<div class="flex flex-col gap-1">
 					<div class="flex items-center justify-between font-mono text-[10px]">
-						<span class="text-[var(--ka-hud-secondary)] uppercase">Hold Throttle</span>
+						<span class="text-(--ka-hud-secondary) uppercase">Hold Throttle</span>
 						<span class="font-semibold tabular-nums">{rpm} RPM</span>
 					</div>
-					<div class="relative h-2 w-full overflow-hidden rounded-full bg-[var(--ka-hud-track)]">
+					<div class="relative h-2 w-full overflow-hidden rounded-full bg-(--ka-hud-track)">
 						<div
 							class="absolute top-0 bottom-0 opacity-30"
 							style="left: 60%; width: 22%; background-color: #2e7d52;"

@@ -11,14 +11,14 @@
 	let { currentPath = '/support' }: Props = $props();
 </script>
 
-<header class="border-b border-[var(--ka-border)] bg-[var(--ka-canvas)]">
+<header class="border-b border-(--ka-border) bg-(--ka-canvas)">
 	<div
 		class="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-8"
 	>
 		<div class="flex items-center gap-3">
 			<a
 				href={resolve('/')}
-				class="inline-flex items-center gap-2 text-sm font-bold tracking-[0.12em] text-[var(--ka-ink)] uppercase hover:opacity-80"
+				class="inline-flex items-center gap-2 text-sm font-bold tracking-[0.12em] text-(--ka-ink) uppercase hover:opacity-80"
 			>
 				<span
 					class="flex h-7 w-7 items-center justify-center rounded-md bg-[#141413] text-white"
@@ -31,10 +31,10 @@
 				</span>
 				<span>Side Quest</span>
 			</a>
-			<span class="text-[var(--ka-border-strong)]" aria-hidden="true">/</span>
+			<span class="text-(--ka-border-strong)" aria-hidden="true">/</span>
 			<a
 				href={resolve('/')}
-				class="text-xs font-medium text-[var(--ka-ink-secondary)] hover:text-[var(--ka-ink)]"
+				class="text-xs font-medium text-(--ka-ink-secondary) hover:text-(--ka-ink)"
 			>
 				← Game Hub
 			</a>
@@ -47,24 +47,24 @@
 			<a
 				href={resolve('/support')}
 				class={currentPath === '/support'
-					? 'font-semibold text-[var(--ka-ink)]'
-					: 'text-[var(--ka-ink-secondary)] hover:text-[var(--ka-ink)]'}
+					? 'font-semibold text-(--ka-ink)'
+					: 'text-(--ka-ink-secondary) hover:text-(--ka-ink)'}
 			>
 				Support
 			</a>
 			<a
 				href={resolve('/privacy')}
 				class={currentPath === '/privacy'
-					? 'font-semibold text-[var(--ka-ink)]'
-					: 'text-[var(--ka-ink-secondary)] hover:text-[var(--ka-ink)]'}
+					? 'font-semibold text-(--ka-ink)'
+					: 'text-(--ka-ink-secondary) hover:text-(--ka-ink)'}
 			>
 				Privacy
 			</a>
 			<a
 				href={resolve('/terms')}
 				class={currentPath === '/terms'
-					? 'font-semibold text-[var(--ka-ink)]'
-					: 'text-[var(--ka-ink-secondary)] hover:text-[var(--ka-ink)]'}
+					? 'font-semibold text-(--ka-ink)'
+					: 'text-(--ka-ink-secondary) hover:text-(--ka-ink)'}
 			>
 				Terms
 			</a>
@@ -74,8 +74,8 @@
 					href={resolve('/profile')}
 					class={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 ${
 						currentPath === '/profile'
-							? 'bg-[var(--ka-subtle)] font-semibold text-[var(--ka-ink)]'
-							: 'text-[var(--ka-ink-secondary)] hover:text-[var(--ka-ink)]'
+							? 'bg-(--ka-subtle) font-semibold text-(--ka-ink)'
+							: 'text-(--ka-ink-secondary) hover:text-(--ka-ink)'
 					}`}
 				>
 					<AvatarEmblem
@@ -91,7 +91,7 @@
 				type="button"
 				onclick={toggleThemeMode}
 				aria-label={themeState.mode === 'night' ? 'Switch to Day mode' : 'Switch to Night mode'}
-				class="cursor-pointer rounded-md border border-[var(--ka-border)] bg-[var(--ka-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--ka-ink)] hover:border-[var(--ka-border-strong)]"
+				class="cursor-pointer rounded-md border border-(--ka-border) bg-(--ka-surface) px-2.5 py-1 text-xs font-semibold text-(--ka-ink) hover:border-(--ka-border-strong)"
 			>
 				{themeState.mode === 'night' ? 'Day' : 'Night'}
 			</button>

@@ -142,14 +142,14 @@
 	bind:this={sectionEl}
 	id="leaderboards"
 	data-testid="leaderboard-section"
-	class="border-t border-[var(--ka-border)] py-8 sm:py-10"
+	class="border-t border-(--ka-border) py-8 sm:py-10"
 	aria-label="Global and Game Leaderboards"
 >
 	<div class="flex flex-wrap items-center justify-between gap-3">
-		<h2 class="text-xl font-bold tracking-tight text-[var(--ka-ink)]">Leaderboards</h2>
+		<h2 class="text-xl font-bold tracking-tight text-(--ka-ink)">Leaderboards</h2>
 
 		<div
-			class="flex flex-wrap items-center gap-1.5 rounded-lg border border-[var(--ka-border)] bg-[var(--ka-subtle)] p-1"
+			class="flex flex-wrap items-center gap-1.5 rounded-lg border border-(--ka-border) bg-(--ka-subtle) p-1"
 		>
 			<button
 				type="button"
@@ -157,8 +157,8 @@
 				onclick={() => selectTab('global')}
 				class={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
 					tab === 'global'
-						? 'bg-[var(--ka-surface)] text-[var(--ka-ink)] shadow-xs'
-						: 'text-[var(--ka-ink-secondary)] hover:text-[var(--ka-ink)]'
+						? 'bg-(--ka-surface) text-(--ka-ink) shadow-xs'
+						: 'text-(--ka-ink-secondary) hover:text-(--ka-ink)'
 				}`}
 			>
 				Global Arcade
@@ -171,8 +171,8 @@
 					onclick={() => selectTab(game.slug)}
 					class={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
 						tab === game.slug
-							? 'bg-[var(--ka-surface)] text-[var(--ka-ink)] shadow-xs'
-							: 'text-[var(--ka-ink-secondary)] hover:text-[var(--ka-ink)]'
+							? 'bg-(--ka-surface) text-(--ka-ink) shadow-xs'
+							: 'text-(--ka-ink-secondary) hover:text-(--ka-ink)'
 					}`}
 				>
 					{spec?.tabLabel ?? game.title}
@@ -182,12 +182,12 @@
 	</div>
 
 	<div
-		class="mt-5 min-h-[160px] overflow-hidden rounded-xl border border-[var(--ka-border)] bg-[var(--ka-surface)]"
+		class="mt-5 min-h-40 overflow-hidden rounded-xl border border-(--ka-border) bg-(--ka-surface)"
 	>
 		{#if activeGame && activeSpec}
 			{@const selection = filterBySlug[activeGame.slug]}
 			<div
-				class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ka-border)] bg-[var(--ka-subtle)] px-4 py-2.5"
+				class="flex flex-wrap items-center justify-between gap-2 border-b border-(--ka-border) bg-(--ka-subtle) px-4 py-2.5"
 			>
 				<div class="flex flex-wrap gap-1.5">
 					{#each activeSpec.primaryOptions as opt (opt.id)}
@@ -202,7 +202,7 @@
 							class={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
 								isSelected
 									? ''
-									: 'border-[var(--ka-border)] bg-[var(--ka-surface)] text-[var(--ka-ink-secondary)] hover:text-[var(--ka-ink)]'
+									: 'border-(--ka-border) bg-(--ka-surface) text-(--ka-ink-secondary) hover:text-(--ka-ink)'
 							}`}
 						>
 							{opt.label}
@@ -219,8 +219,8 @@
 								onclick={() => setSecondaryFilter(activeGame.slug, opt.id)}
 								class={`rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
 									isSelected
-										? 'border-[var(--ka-border-strong)] bg-[var(--ka-surface)] text-[var(--ka-ink)]'
-										: 'border-transparent text-[var(--ka-ink-secondary)]'
+										? 'border-(--ka-border-strong) bg-(--ka-surface) text-(--ka-ink)'
+										: 'border-transparent text-(--ka-ink-secondary)'
 								}`}
 							>
 								{opt.label}
@@ -232,29 +232,29 @@
 		{/if}
 
 		{#if !activated || loading || !hasFetched}
-			<div class="px-5 py-8 text-center text-xs text-[var(--ka-ink-muted)]" role="status">
+			<div class="px-5 py-8 text-center text-xs text-(--ka-ink-muted)" role="status">
 				{activated
 					? 'Loading leaderboard...'
 					: 'Scroll into view or select a board to load rankings.'}
 			</div>
 		{:else if !dbOnline}
 			<div class="px-5 py-8 text-center">
-				<p class="text-sm font-semibold text-[var(--ka-ink)]">Offline Guest Mode Active</p>
-				<p class="mt-1 text-xs text-[var(--ka-ink-secondary)]">
+				<p class="text-sm font-semibold text-(--ka-ink)">Offline Guest Mode Active</p>
+				<p class="mt-1 text-xs text-(--ka-ink-secondary)">
 					Guest session progress clears when your browser closes. Sign in when MongoDB is online to
 					post and view global rankings.
 				</p>
 			</div>
 		{:else if tab === 'global'}
 			{#if globalRows.length === 0}
-				<div class="px-5 py-8 text-center text-xs text-[var(--ka-ink-muted)]">
+				<div class="px-5 py-8 text-center text-xs text-(--ka-ink-muted)">
 					No global scores posted yet. Sign in and set a ranked record to claim #1.
 				</div>
 			{:else}
 				<div class="overflow-x-auto">
 					<table class="w-full text-left text-xs">
 						<thead
-							class="border-b border-[var(--ka-border)] bg-[var(--ka-subtle)] text-[11px] text-[var(--ka-ink-muted)] uppercase"
+							class="border-b border-(--ka-border) bg-(--ka-subtle) text-[11px] text-(--ka-ink-muted) uppercase"
 						>
 							<tr>
 								<th class="px-4 py-2.5">Rank</th>
@@ -264,21 +264,21 @@
 								<th class="px-4 py-2.5 text-right">Race Wins</th>
 							</tr>
 						</thead>
-						<tbody class="divide-y divide-[var(--ka-border)]">
+						<tbody class="divide-y divide-(--ka-border)">
 							{#each globalRows as row (row.userId)}
-								<tr class="hover:bg-[var(--ka-subtle)]">
-									<td class="px-4 py-2.5 font-mono font-bold text-[var(--ka-ink)]">#{row.rank}</td>
-									<td class="px-4 py-2.5 font-semibold text-[var(--ka-ink)]">{row.handle}</td>
+								<tr class="hover:bg-(--ka-subtle)">
+									<td class="px-4 py-2.5 font-mono font-bold text-(--ka-ink)">#{row.rank}</td>
+									<td class="px-4 py-2.5 font-semibold text-(--ka-ink)">{row.handle}</td>
 									<td class="px-4 py-2.5 text-right font-mono font-bold tabular-nums">
 										{row.arcadePoints}
 									</td>
 									<td
-										class="px-4 py-2.5 text-right font-mono text-[var(--ka-ink-secondary)] tabular-nums"
+										class="px-4 py-2.5 text-right font-mono text-(--ka-ink-secondary) tabular-nums"
 									>
 										{row.goldMedals} / {row.silverMedals} / {row.bronzeMedals}
 									</td>
 									<td
-										class="px-4 py-2.5 text-right font-mono text-[var(--ka-ink-secondary)] tabular-nums"
+										class="px-4 py-2.5 text-right font-mono text-(--ka-ink-secondary) tabular-nums"
 									>
 										{row.raceWins}
 									</td>
@@ -289,14 +289,14 @@
 				</div>
 			{/if}
 		{:else if activeSpec && gameRows.length === 0}
-			<div class="px-5 py-8 text-center text-xs text-[var(--ka-ink-muted)]" role="status">
+			<div class="px-5 py-8 text-center text-xs text-(--ka-ink-muted)" role="status">
 				{activeSpec.emptyText}
 			</div>
 		{:else if activeSpec}
 			<div class="overflow-x-auto">
 				<table class="w-full text-left text-xs" aria-label={activeSpec.tableLabel}>
 					<thead
-						class="border-b border-[var(--ka-border)] bg-[var(--ka-subtle)] text-[11px] text-[var(--ka-ink-muted)] uppercase"
+						class="border-b border-(--ka-border) bg-(--ka-subtle) text-[11px] text-(--ka-ink-muted) uppercase"
 					>
 						<tr>
 							<th class="px-4 py-2.5">Rank</th>
@@ -309,19 +309,19 @@
 							<th class="px-4 py-2.5 text-right">{activeSpec.scoreColumnLabel}</th>
 						</tr>
 					</thead>
-					<tbody class="divide-y divide-[var(--ka-border)]">
+					<tbody class="divide-y divide-(--ka-border)">
 						{#each gameRows as row (row.userId)}
 							{@const swatchHex =
 								activeSpec.swatchMetaKey && typeof row.meta[activeSpec.swatchMetaKey] === 'string'
 									? String(row.meta[activeSpec.swatchMetaKey])
 									: null}
-							<tr class="hover:bg-[var(--ka-subtle)]">
-								<td class="px-4 py-2.5 font-mono font-bold text-[var(--ka-ink)]">#{row.rank}</td>
+							<tr class="hover:bg-(--ka-subtle)">
+								<td class="px-4 py-2.5 font-mono font-bold text-(--ka-ink)">#{row.rank}</td>
 								<td class="px-4 py-2.5">
-									<span class="inline-flex items-center gap-2 font-semibold text-[var(--ka-ink)]">
+									<span class="inline-flex items-center gap-2 font-semibold text-(--ka-ink)">
 										{#if activeSpec.swatchMetaKey}
 											<span
-												class="inline-block h-2.5 w-2.5 rounded-full border border-[var(--ka-border)]"
+												class="inline-block h-2.5 w-2.5 rounded-full border border-(--ka-border)"
 												style={`background-color: ${swatchHex ?? activeSpec.swatchFallback ?? '#b92b27'}`}
 											></span>
 										{/if}
@@ -331,16 +331,14 @@
 								{#if activeSpec.metaColumns}
 									{#each activeSpec.metaColumns as col (col.key)}
 										{@const rawMeta = row.meta[col.key]}
-										<td class="px-4 py-2.5 text-[var(--ka-ink-secondary)] uppercase">
+										<td class="px-4 py-2.5 text-(--ka-ink-secondary) uppercase">
 											{typeof rawMeta === 'string' || typeof rawMeta === 'number'
 												? rawMeta
 												: col.fallback}
 										</td>
 									{/each}
 								{/if}
-								<td
-									class="px-4 py-2.5 text-right font-mono font-bold text-[var(--ka-ink)] tabular-nums"
-								>
+								<td class="px-4 py-2.5 text-right font-mono font-bold text-(--ka-ink) tabular-nums">
 									{row.formattedValue}
 								</td>
 							</tr>

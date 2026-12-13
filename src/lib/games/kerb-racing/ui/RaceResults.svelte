@@ -40,10 +40,10 @@
 	aria-modal="true"
 	aria-labelledby="results-title"
 	data-testid="race-results"
-	class="absolute inset-0 z-20 flex items-center justify-center bg-[var(--ka-hud-scrim)] p-4 backdrop-blur-md"
+	class="absolute inset-0 z-20 flex items-center justify-center bg-(--ka-hud-scrim) p-4 backdrop-blur-md"
 >
 	<div
-		class="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-xl border border-[var(--ka-hud-border)] bg-[var(--ka-hud-card)] p-6 text-[var(--ka-hud-ink)] shadow-2xl"
+		class="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-xl border border-(--ka-hud-border) bg-(--ka-hud-card) p-6 text-(--ka-hud-ink) shadow-2xl"
 	>
 		<div class="flex items-center justify-between gap-2">
 			<span
@@ -62,20 +62,20 @@
 					</span>
 				{/if}
 				<span
-					class="rounded border border-[var(--ka-hud-border)] bg-[var(--ka-hud-elevated)] px-2 py-0.5 text-xs font-semibold text-[var(--ka-hud-ink)] uppercase"
+					class="rounded border border-(--ka-hud-border) bg-(--ka-hud-elevated) px-2 py-0.5 text-xs font-semibold text-(--ka-hud-ink) uppercase"
 				>
 					{medalEarned === 'none' ? 'Finished' : `${medalEarned} Medal`}
 				</span>
 			</div>
 		</div>
 
-		<h2 id="results-title" class="mt-1 text-2xl font-bold text-[var(--ka-hud-ink)] uppercase">
+		<h2 id="results-title" class="mt-1 text-2xl font-bold text-(--ka-hud-ink) uppercase">
 			{track.name}
 		</h2>
 
 		{#if isNewBest}
 			<div
-				class="mt-3 rounded-lg border border-[var(--ka-sage-border)] bg-[var(--ka-sage-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--ka-sage-ink)]"
+				class="mt-3 rounded-lg border border-(--ka-sage-border) bg-(--ka-sage-bg) px-3 py-1.5 text-xs font-semibold text-(--ka-sage-ink)"
 			>
 				NEW PERSONAL BEST LAP
 			</div>
@@ -83,24 +83,24 @@
 
 		{#if unlockedTrackName}
 			<div
-				class="mt-2 rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--ka-hud-ink)]"
+				class="mt-2 rounded-lg border border-(--ka-hud-border) bg-(--ka-hud-elevated) px-3 py-1.5 text-xs font-semibold text-(--ka-hud-ink)"
 			>
 				UNLOCKED NEXT CIRCUIT: {unlockedTrackName.toUpperCase()}
 			</div>
 		{/if}
 
 		<div
-			class="mt-4 grid grid-cols-2 gap-3 rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-elevated)] p-3.5"
+			class="mt-4 grid grid-cols-2 gap-3 rounded-lg border border-(--ka-hud-border) bg-(--ka-hud-elevated) p-3.5"
 		>
 			<div>
-				<div class="text-[11px] text-[var(--ka-hud-secondary)] uppercase">Best Lap</div>
-				<div class="mt-0.5 font-mono text-lg font-bold text-[var(--ka-hud-ink)] tabular-nums">
+				<div class="text-[11px] text-(--ka-hud-secondary) uppercase">Best Lap</div>
+				<div class="mt-0.5 font-mono text-lg font-bold text-(--ka-hud-ink) tabular-nums">
 					{formatLapTime(summary.bestLapSeconds)}
 				</div>
 			</div>
 			<div>
-				<div class="text-[11px] text-[var(--ka-hud-secondary)] uppercase">Total Time</div>
-				<div class="mt-0.5 font-mono text-lg font-bold text-[var(--ka-hud-secondary)] tabular-nums">
+				<div class="text-[11px] text-(--ka-hud-secondary) uppercase">Total Time</div>
+				<div class="mt-0.5 font-mono text-lg font-bold text-(--ka-hud-secondary) tabular-nums">
 					{formatLapTime(summary.totalTimeSeconds)}
 				</div>
 			</div>
@@ -109,25 +109,25 @@
 		{#if summary.mode === 'race' && summary.standings.length > 1}
 			<div class="mt-3">
 				<div
-					class="mb-1.5 text-[11px] font-semibold tracking-wider text-[var(--ka-hud-secondary)] uppercase"
+					class="mb-1.5 text-[11px] font-semibold tracking-wider text-(--ka-hud-secondary) uppercase"
 				>
 					Grid Classification
 				</div>
 				<ul
-					class="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-elevated)] p-2 text-xs"
+					class="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-(--ka-hud-border) bg-(--ka-hud-elevated) p-2 text-xs"
 				>
 					{#each summary.standings as row (row.id)}
 						<li
 							class={`flex items-center justify-between rounded px-2 py-1 font-mono tabular-nums ${
 								row.isPlayer
-									? 'bg-[#b92b27]/12 font-bold text-[var(--ka-hud-ink)]'
-									: 'text-[var(--ka-hud-secondary)]'
+									? 'bg-[#b92b27]/12 font-bold text-(--ka-hud-ink)'
+									: 'text-(--ka-hud-secondary)'
 							}`}
 						>
 							<span class="flex items-center gap-2 font-sans">
-								<span class="w-5 font-mono text-[var(--ka-hud-ink)]">P{row.position}</span>
+								<span class="w-5 font-mono text-(--ka-hud-ink)">P{row.position}</span>
 								<span
-									class="inline-block h-2.5 w-2.5 rounded-full border border-[var(--ka-hud-border)]"
+									class="inline-block h-2.5 w-2.5 rounded-full border border-(--ka-hud-border)"
 									style={`background-color: ${row.liveryHex}`}
 								></span>
 								<span>{row.name}</span>
@@ -145,10 +145,10 @@
 			</div>
 		{:else if summary.lapTimes.length > 0}
 			<ul
-				class="mt-3 max-h-32 space-y-1 overflow-y-auto rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-elevated)] p-2.5 text-xs"
+				class="mt-3 max-h-32 space-y-1 overflow-y-auto rounded-lg border border-(--ka-hud-border) bg-(--ka-hud-elevated) p-2.5 text-xs"
 			>
 				{#each summary.lapTimes as lapTime, idx (idx)}
-					<li class="flex justify-between font-mono text-[var(--ka-hud-ink)] tabular-nums">
+					<li class="flex justify-between font-mono text-(--ka-hud-ink) tabular-nums">
 						<span>Lap {idx + 1}</span>
 						<span>{formatLapTime(lapTime)}</span>
 					</li>
@@ -162,7 +162,7 @@
 					type="button"
 					data-testid="next-level-btn"
 					onclick={onNextLevel}
-					class="w-full rounded-lg bg-[var(--ka-cta-bg)] px-4 py-2.5 text-sm font-bold text-[var(--ka-cta-ink)] transition-colors hover:bg-[var(--ka-cta-hover)] focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
+					class="w-full rounded-lg bg-(--ka-cta-bg) px-4 py-2.5 text-sm font-bold text-(--ka-cta-ink) transition-colors hover:bg-(--ka-cta-hover) focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
 				>
 					Next Circuit
 				</button>
@@ -181,7 +181,7 @@
 				type="button"
 				data-testid="results-menu-btn"
 				onclick={onBackToMenu}
-				class="w-full rounded-lg border border-[var(--ka-hud-border)] bg-[var(--ka-hud-card)] px-4 py-2 text-sm font-semibold text-[var(--ka-hud-ink)] transition-colors hover:bg-[var(--ka-hud-elevated)] focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
+				class="w-full rounded-lg border border-(--ka-hud-border) bg-(--ka-hud-card) px-4 py-2 text-sm font-semibold text-(--ka-hud-ink) transition-colors hover:bg-(--ka-hud-elevated) focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
 			>
 				Back to Menu
 			</button>

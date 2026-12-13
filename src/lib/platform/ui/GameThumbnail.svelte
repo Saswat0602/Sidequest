@@ -28,7 +28,7 @@
 </script>
 
 <div
-	class="relative aspect-[20/9] w-full overflow-hidden rounded-lg border border-[var(--ka-border)] bg-[var(--ka-subtle)]"
+	class="relative aspect-[20/9] w-full overflow-hidden rounded-lg border border-(--ka-border) bg-(--ka-subtle)"
 	style={`--thumb-accent: ${game.theme.accent};`}
 	aria-hidden="true"
 >
