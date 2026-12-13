@@ -64,7 +64,7 @@ export const AUDIO_PACK_CUES = {
 		'extra_life',
 		'death'
 	],
-	tresure: [
+	treasure: [
 		'bgm_island',
 		'bgm_ruins',
 		'step_sand',
@@ -212,8 +212,9 @@ const SLUG_TO_AUDIO_PACK: Readonly<Record<string, AudioPackId | null>> = {
 	devil: 'devil',
 	'devil-door': 'devil',
 	pacman: 'pacman',
-	tresure: 'tresure',
-	'treasure-hunt': 'tresure',
+	treasure: 'treasure',
+	tresure: 'treasure',
+	'treasure-hunt': 'treasure',
 	'ragdoll-archer': 'ragdoll-archer',
 	skyhook: 'skyhook',
 	'neon-blade': 'neon-blade',

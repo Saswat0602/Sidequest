@@ -1116,13 +1116,13 @@
 
 **Acceptance criteria:**
 
-- [ ] Every `.ts`/`.svelte` file under `src/lib/` is `<= 450–500` lines; zero empty legacy API route folders remain.
+- [x] Every `.ts`/`.svelte` file under `src/lib/` is `<= 450–500` lines; zero empty legacy API route folders remain.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit && npm run test:e2e`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Verify `wc -l src/lib/**/*.{ts,svelte}` line counts.
+- [x] Tests pass: `npm run test:unit && npm run test:e2e`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Verify `wc -l src/lib/**/*.{ts,svelte}` line counts.
 
 **Dependencies:** Phase 12, Phase 13
 

@@ -26,9 +26,11 @@
 		recordRaceFinishUnlock
 	} from '#lib/games/kerb-racing/progression/career.js';
 	import {
-		createKerbScoreSubmission,
-		kerbSaveDescriptor
-	} from '#lib/games/kerb-racing/progression/storage.js';
+		fetchOwnerTimeTrialGhost,
+		saveOwnerTimeTrialGhost,
+		submitVerifiedKerbScore
+	} from '#lib/games/kerb-racing/progression/session-sync.js';
+	import { kerbSaveDescriptor } from '#lib/games/kerb-racing/progression/storage.js';
 	import type {
 		CareerSaveData,
 		MedalTier,
@@ -46,7 +48,6 @@
 	import type { GameRenderMetrics, GameShellControlsBridge } from '#lib/platform/engine/types.js';
 	import type { TouchInputOverride } from '#lib/platform/input/types.js';
 	import { createAccountStateController } from '#lib/platform/progression/game-storage.js';
-	import { loadReplayRecord, saveReplayRecord } from '#lib/platform/storage/replay-db.js';
 
 	interface Props {
 		owner?: string | null;
@@ -89,20 +90,10 @@
 	async function hydrateSavedGhost(trackId: string, mode: SessionMode): Promise<void> {
 		const account = owner;
 		const ticket = ghostGuard.begin(`${account ?? ''}:${trackId}:${mode}`);
-		if (!account || account !== authState.user?.id || mode !== 'time-trial') return;
-		const stored = await loadReplayRecord<GhostSample>(
-			account,
-			'kerb-racing',
-			`${trackId}:time-trial`
-		);
+		const samples = await fetchOwnerTimeTrialGhost(account, trackId, mode);
 		const currentCtx = `${authState.user?.id ?? ''}:${save.selectedTrackId}:${save.selectedMode}`;
-		if (
-			mounted &&
-			ghostGuard.isCurrent(ticket, currentCtx) &&
-			stored &&
-			stored.samples.length > 1
-		) {
-			canvasControls?.loadGhostSamples?.(stored.samples);
+		if (mounted && ghostGuard.isCurrent(ticket, currentCtx) && samples) {
+			canvasControls?.loadGhostSamples?.(samples);
 		}
 	}
 
@@ -221,32 +212,23 @@
 			sessionUnlockedTrackName = getTrackById(outcome.unlockedTrackId).name;
 		}
 		if (owner && owner === authState.user?.id) {
-			const token = activeRunToken ?? undefined;
+			const token = activeRunToken;
 			issueNextRunToken();
-			void authState.submitGameScore(
-				'kerb-racing',
-				createKerbScoreSubmission({
-					trackId: activeTrack.id,
-					mode: save.selectedMode,
-					carId: save.selectedCarId,
-					liveryId: save.selectedLiveryId,
-					handling: save.selectedHandling,
-					lapTimeSeconds,
-					...(token ? { runToken: token } : {})
-				})
-			);
+			submitVerifiedKerbScore({
+				owner,
+				trackId: activeTrack.id,
+				mode: save.selectedMode,
+				carId: save.selectedCarId,
+				liveryId: save.selectedLiveryId,
+				handling: save.selectedHandling,
+				lapTimeSeconds,
+				runToken: token
+			});
 		}
 	}
 
 	function handleBestGhostUpdated(lapTimeSeconds: number, samples: readonly GhostSample[]): void {
-		if (!owner || owner !== authState.user?.id || save.selectedMode !== 'time-trial') return;
-		void saveReplayRecord({
-			ownerId: owner,
-			gameSlug: 'kerb-racing',
-			boardKey: `${activeTrack.id}:time-trial`,
-			lapTimeSeconds,
-			samples
-		});
+		saveOwnerTimeTrialGhost(owner, activeTrack.id, save.selectedMode, lapTimeSeconds, samples);
 	}
 
 	function handleSessionFinish(summary: SessionResultSummary): void {
@@ -267,22 +249,20 @@
 				sessionUnlockedTrackName = getTrackById(unlockOutcome.unlockedTrackId).name;
 			}
 			if (owner && owner === authState.user?.id && summary.bestLapSeconds !== null) {
-				const token = activeRunToken ?? undefined;
+				const token = activeRunToken;
 				activeRunToken = null;
 				runTokenGuard.invalidate();
-				void authState.submitGameScore(
-					'kerb-racing',
-					createKerbScoreSubmission({
-						trackId: activeTrack.id,
-						mode: summary.mode,
-						carId: save.selectedCarId,
-						liveryId: save.selectedLiveryId,
-						handling: save.selectedHandling,
-						lapTimeSeconds: summary.bestLapSeconds,
-						playerPosition: summary.playerPosition,
-						...(token ? { runToken: token } : {})
-					})
-				);
+				submitVerifiedKerbScore({
+					owner,
+					trackId: activeTrack.id,
+					mode: summary.mode,
+					carId: save.selectedCarId,
+					liveryId: save.selectedLiveryId,
+					handling: save.selectedHandling,
+					lapTimeSeconds: summary.bestLapSeconds,
+					playerPosition: summary.playerPosition,
+					runToken: token
+				});
 			}
 		}
 		appPhase = 'results';

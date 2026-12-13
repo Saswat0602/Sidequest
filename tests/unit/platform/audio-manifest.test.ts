@@ -70,6 +70,8 @@ describe('Platform Audio Manifest & Static Assets Parity', () => {
 	it('maps catalog slugs cleanly onto audio packs without cross-contamination', () => {
 		expect(resolveAudioPack('ping-pong')).toBe('pingpong');
 		expect(resolveAudioPack('neon-dash')).toBe('neon-dash');
+		expect(resolveAudioPack('treasure-hunt')).toBe('treasure');
+		expect(resolveAudioPack('tresure')).toBe('treasure');
 		expect(resolveAudioPack('tetris')).toBe('arcade1-10');
 		expect(resolveAudioPack('2048')).toBe('arcade11-20');
 		expect(resolveAudioPack('kerb-racing')).toBeNull();
