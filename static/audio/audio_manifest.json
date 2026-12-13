@@ -207,5 +207,70 @@
       "jitter": 0,
       "description": "Match won fanfare"
     }
+  },
+  "skyhook": {
+    "bgm_skyhook": {
+      "src": "/audio/skyhook/bgm_skyhook.ogg",
+      "loop": true,
+      "volume": 0.45,
+      "jitter": 0,
+      "description": "High-momentum kinetic synth loop"
+    },
+    "hook_fire": {
+      "src": "/audio/skyhook/hook_fire.ogg",
+      "loop": false,
+      "volume": 0.82,
+      "jitter": 0.06,
+      "description": "Pneumatic grapple launch"
+    },
+    "hook_latch": {
+      "src": "/audio/skyhook/hook_latch.ogg",
+      "loop": false,
+      "volume": 0.9,
+      "jitter": 0.06,
+      "description": "Crisp metallic anchor latch"
+    },
+    "hook_release": {
+      "src": "/audio/skyhook/hook_release.ogg",
+      "loop": false,
+      "volume": 0.78,
+      "jitter": 0.06,
+      "description": "Grapple release air whoosh"
+    },
+    "wind_loop": {
+      "src": "/audio/skyhook/wind_loop.ogg",
+      "loop": true,
+      "volume": 0.35,
+      "jitter": 0,
+      "description": "Continuous high-speed wind bed"
+    },
+    "boost_ring": {
+      "src": "/audio/skyhook/boost_ring.ogg",
+      "loop": false,
+      "volume": 0.88,
+      "jitter": 0.06,
+      "description": "Boost ring momentum chime"
+    },
+    "bounce_pad": {
+      "src": "/audio/skyhook/bounce_pad.ogg",
+      "loop": false,
+      "volume": 0.85,
+      "jitter": 0.06,
+      "description": "Bounce pad thump"
+    },
+    "hazard_zap": {
+      "src": "/audio/skyhook/hazard_zap.ogg",
+      "loop": false,
+      "volume": 0.88,
+      "jitter": 0.06,
+      "description": "Hazard collision zap"
+    },
+    "finish_portal": {
+      "src": "/audio/skyhook/finish_portal.ogg",
+      "loop": false,
+      "volume": 0.9,
+      "jitter": 0,
+      "description": "Course finish chime"
+    }
   }
 }
