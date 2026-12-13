@@ -1059,14 +1059,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Real MongoDB repository suite passes all constraints, TTLs, and OCC races.
-- [ ] Every `+server.ts` endpoint passes HTTP status (`400`/`401`/`403`/`413`/`429`/`503`) and cookie flag assertions.
+- [x] Real MongoDB repository suite passes all constraints, TTLs, and OCC races (live via `TEST_MONGODB_URI` / CI `mongo:7` service container; skipped cleanly offline when unset).
+- [x] Every `+server.ts` endpoint passes HTTP status (`400`/`401`/`403`/`413`/`429`/`503`) and cookie flag assertions.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit && npm run test:integration`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Review coverage output on `src/lib/server/` and `src/lib/platform/`.
+- [x] Tests pass: `npm run test:unit && npm run test:integration && npm run test:coverage`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Review coverage output on `src/lib/server/` and `src/lib/platform/`.
 
 **Dependencies:** Phase 10, Task 9.3
 

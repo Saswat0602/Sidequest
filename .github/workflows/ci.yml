@@ -15,9 +15,20 @@ concurrency:
 
 jobs:
   verify:
-    name: Verify, Audit & E2E
+    name: Verify, Integration, Audit & E2E
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -33,6 +44,15 @@ jobs:
 
       - name: Typecheck, Lint, Unit Tests & Production Build
         run: npm run verify
+
+      - name: Enforce Vitest V8 coverage thresholds
+        run: npm run test:coverage
+
+      - name: Run Integration Suite (22 API routes + live MongoDB 7 constraints)
+        env:
+          TEST_MONGODB_URI: mongodb://127.0.0.1:27017
+          REQUIRE_MONGO_INTEGRATION: '1'
+        run: npm run test:integration
 
       - name: Audit production dependencies (high+) and all packages (critical)
         run: |
