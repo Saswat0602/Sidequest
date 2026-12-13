@@ -41,6 +41,7 @@ function createContactShadowTexture(): THREE.CanvasTexture | null {
 	ctx.fillRect(0, 0, 64, 128);
 
 	const tex = new THREE.CanvasTexture(canvas);
+	tex.flipY = false;
 	tex.colorSpace = THREE.SRGBColorSpace;
 	return tex;
 }

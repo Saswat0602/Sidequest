@@ -67,3 +67,7 @@ See [the platform audit](../../audit/game-platform-audit.md) and [tasks/plan.md]
 - **Mutating Module-Scoped Rune Stores (`authState`) During SSR Leaks User Session Context**:
   - **Symptom**: Hydrating `authState` synchronously at top-level or unfiltered inside `+layout.svelte` updates a shared Node module singleton during SSR across concurrent visitors.
   - **Fix**: Guard store hydration against SSR (`typeof window === 'undefined'`) and read per-request `page.data.auth` inside components like `GameAccessGate.svelte` until client hydration runs.
+
+- **`PerfMonitor` `onMount` Misses `showPerf` Flip & Pre-Mount `G:0 T:0` Snapshot Race**:
+  - **Symptom**: Enabling `?perf=1` inside `GameShell.onMount` left `PerfMonitor` frozen at `0 FPS 0.0 ms` because its own `onMount` exited while `enabled` was still `false`; additionally, WebKit pointer clicks on `<button>` triggers left `document.activeElement` on `body` so closing `AuthModal` via `Escape` failed trigger focus return, and `CanvasTexture` default `flipY = true` tripped WebKit `texImage3D` `INVALID_OPERATION` on `webglcontextrestored`.
+  - **Fix**: Drive `PerfMonitor`'s `requestAnimationFrame` loop with `$effect` inside `{#if showPerf}`, keep a module SPA `?perf=1` session flag in `GameShell`, call `e.currentTarget.focus()` on dialog trigger clicks in `GameHub`, and set `flipY = false` on symmetric procedural `CanvasTexture` instances (`materials.ts`, `car-mesh.ts`).

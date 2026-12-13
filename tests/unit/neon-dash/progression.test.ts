@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { dashSaveDescriptor, dashScore } from '#lib/games/neon-dash/progression/save.js';
-import { clearInputs } from './clear-replays.js';
+import { clearInputs } from '../../fixtures/neon-dash-replays.js';
 import { neonDashPlugin } from '#lib/server/games/neon-dash-plugin.js';
 
 it('merges best completion independently and uses the latest preferences', () => {

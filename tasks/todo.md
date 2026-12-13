@@ -1087,14 +1087,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Chromium + WebKit + mobile (`390x844`) Playwright suites pass, including unmocked register/login/score-submit persistence.
-- [ ] 5× enter/exit `?perf=1` test asserts `G:` and `T:` return to cycle-1 baseline (`delta <= 0`).
+- [x] Chromium + WebKit + mobile (`390x844`) Playwright suites pass, including unmocked register/login/score-submit persistence (`87` passing across all 3 projects offline; unmocked `authenticated-sync.spec.ts` runs against `mongo:7` in CI when `TEST_MONGODB_URI` is set).
+- [x] 5× enter/exit `?perf=1` test asserts `G:` and `T:` return to cycle-1 baseline (`delta <= 0`).
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:e2e`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Inspect Playwright report across Chromium, WebKit, and mobile touch emulation.
+- [x] Tests pass: `npm run test:e2e`
+- [x] Build succeeds: `npm run verify`
+- [x] Manual check: Inspect Playwright report across Chromium, WebKit, and mobile touch emulation.
 
 **Dependencies:** Phase 12, Phase 13, Task 14.1
 

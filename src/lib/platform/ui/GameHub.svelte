@@ -145,7 +145,8 @@
 					<button
 						type="button"
 						data-testid="auth-button"
-						onclick={() => {
+						onclick={(e) => {
+							if (e.currentTarget instanceof HTMLElement) e.currentTarget.focus();
 							signOutConfirmOpen = true;
 						}}
 						class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--ka-border)] bg-[var(--ka-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--ka-ink)] transition-colors hover:border-[var(--ka-border-strong)]"
@@ -158,7 +159,8 @@
 					<button
 						type="button"
 						data-testid="auth-button"
-						onclick={() => {
+						onclick={(e) => {
+							if (e.currentTarget instanceof HTMLElement) e.currentTarget.focus();
 							pendingGame = null;
 							authState.openSignInModal(null, false);
 						}}

@@ -1,4 +1,4 @@
-import { clearInputs } from './clear-replays.js';
+import { clearInputs } from '../../fixtures/neon-dash-replays.js';
 import { describe, expect, it } from 'vitest';
 import { DashRun } from '#lib/games/neon-dash/game/run.js';
 import { stages, type Obstacle } from '#lib/games/neon-dash/game/stages.js';

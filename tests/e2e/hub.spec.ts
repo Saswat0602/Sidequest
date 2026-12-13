@@ -1,5 +1,5 @@
 import { gzipSync } from 'node:zlib';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 test.describe('Multi-game Hub launcher', () => {
 	test('renders Game Hub at /, toggles Day/Night mode, launches Kerb Racing, and returns cleanly', async ({
@@ -154,17 +154,51 @@ test.describe('Multi-game Hub launcher', () => {
 		await expect(page.getByTestId('game-route-error')).toBeVisible();
 		await expect(page.getByTestId('game-route-error')).toContainText('HTTP 404');
 
+		const readPerfSnapshot = async (): Promise<{
+			geometries: number;
+			textures: number;
+			heapMb: number | null;
+		}> => {
+			const monitor = page.getByTestId('perf-monitor');
+			await expect(monitor).toBeVisible();
+			await expect(monitor).toHaveText(/[1-9]\d*\s+FPS[\s\S]*G:[1-9]\d*\s+T:[1-9]\d*/, {
+				timeout: 8_000
+			});
+			const text = (await monitor.textContent()) ?? '';
+			const gMatch = /G:(\d+)/.exec(text);
+			const tMatch = /T:(\d+)/.exec(text);
+			const mbMatch = /([\d.]+)\s+MB/.exec(text);
+			if (!gMatch || !tMatch) {
+				throw new Error(`PerfMonitor missing geometry/texture counters: "${text}"`);
+			}
+			return {
+				geometries: Number(gMatch[1]),
+				textures: Number(tMatch[1]),
+				heapMb: mbMatch ? Number(mbMatch[1]) : null
+			};
+		};
+
 		await page.goto('/games/kerb-racing?perf=1');
 		await page.getByTestId('guest-continue-btn').click();
-		await expect(page.getByTestId('perf-monitor')).toBeVisible();
 		await expect(page.getByTestId('main-menu')).toBeVisible();
+		const baselinePerf = await readPerfSnapshot();
 
 		for (let i = 0; i < 4; i += 1) {
-			await page.getByTestId('back-to-hub-link').click();
+			await page.getByTestId('shell-hub-link').click();
 			await expect(page.getByTestId('game-hub')).toBeVisible();
 			await page.getByTestId('play-game-kerb-racing').click();
 			await expect(page.getByLabel('Kerb Racing 3D Viewport')).toBeVisible();
 			await expect(page.getByTestId('main-menu')).toBeVisible();
+		}
+
+		const finalPerf = await readPerfSnapshot();
+		console.info(
+			`[Perf Leak 5x] baseline(G=${baselinePerf.geometries}, T=${baselinePerf.textures}, MB=${baselinePerf.heapMb ?? 'n/a'}) -> final(G=${finalPerf.geometries}, T=${finalPerf.textures}, MB=${finalPerf.heapMb ?? 'n/a'})`
+		);
+		expect(finalPerf.geometries).toBeLessThanOrEqual(baselinePerf.geometries);
+		expect(finalPerf.textures).toBeLessThanOrEqual(baselinePerf.textures);
+		if (baselinePerf.heapMb !== null && finalPerf.heapMb !== null) {
+			expect(finalPerf.heapMb).toBeLessThanOrEqual(baselinePerf.heapMb + 25);
 		}
 
 		expect(
@@ -779,14 +813,14 @@ test.describe('Multi-game Hub launcher', () => {
 	}) => {
 		const measureRouteTransfer = async (
 			path: string,
-			guest = false
+			waitReady?: (p: Page) => Promise<void>
 		): Promise<{ rawBytes: number; wireBytes: number }> => {
 			const context = await browser.newContext();
-			const page = await context.newPage();
+			const routePage = await context.newPage();
 			let rawBytes = 0;
 			let wireBytes = 0;
 			const pending: Promise<void>[] = [];
-			page.on('response', (response) => {
+			routePage.on('response', (response) => {
 				pending.push(
 					(async () => {
 						try {
@@ -816,10 +850,11 @@ test.describe('Multi-game Hub launcher', () => {
 					})()
 				);
 			});
-			await page.goto(path, { waitUntil: 'networkidle' });
-			if (guest) {
-				await page.getByTestId('guest-continue-btn').click();
-				await page.waitForLoadState('networkidle');
+			await routePage.goto(path, { waitUntil: 'networkidle' });
+			if (waitReady) {
+				await routePage.getByTestId('guest-continue-btn').click();
+				await waitReady(routePage);
+				await routePage.waitForLoadState('networkidle');
 			}
 			await Promise.all(pending);
 			await context.close();
@@ -827,9 +862,15 @@ test.describe('Multi-game Hub launcher', () => {
 		};
 
 		const hub = await measureRouteTransfer('/');
-		const kerb = await measureRouteTransfer('/games/kerb-racing', true);
-		const pong = await measureRouteTransfer('/games/ping-pong', true);
-		const dash = await measureRouteTransfer('/games/neon-dash', true);
+		const kerb = await measureRouteTransfer('/games/kerb-racing', async (p) => {
+			await expect(p.getByTestId('main-menu')).toBeVisible();
+		});
+		const pong = await measureRouteTransfer('/games/ping-pong', async (p) => {
+			await expect(p.getByRole('button', { name: 'Start match' })).toBeVisible();
+		});
+		const dash = await measureRouteTransfer('/games/neon-dash', async (p) => {
+			await expect(p.getByRole('heading', { name: 'Choose a stage' })).toBeVisible();
+		});
 
 		console.info(
 			`[Transfer Budget] hub=${(hub.wireBytes / 1024).toFixed(1)} kB gz (${(hub.rawBytes / 1024).toFixed(1)} kB raw), kerb=${(kerb.wireBytes / 1024).toFixed(1)} kB gz (${(kerb.rawBytes / 1024).toFixed(1)} kB raw), ping-pong=${(pong.wireBytes / 1024).toFixed(1)} kB gz (${(pong.rawBytes / 1024).toFixed(1)} kB raw), neon-dash=${(dash.wireBytes / 1024).toFixed(1)} kB gz (${(dash.rawBytes / 1024).toFixed(1)} kB raw)`

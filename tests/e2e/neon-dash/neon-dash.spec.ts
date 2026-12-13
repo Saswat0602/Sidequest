@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { clearInputs } from '../../unit/neon-dash/clear-replays.js';
+import { clearInputs } from '../../fixtures/neon-dash-replays.js';
 
 test('clears a stage through real keyboard events and offers the next stage', async ({ page }) => {
 	await page.goto('/');

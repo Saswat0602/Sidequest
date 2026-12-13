@@ -1,3 +1,7 @@
+<script module lang="ts">
+	let perfSessionEnabled = false;
+</script>
+
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { onMount, setContext } from 'svelte';
@@ -159,7 +163,10 @@
 		mountStartedAtMs = performance.now();
 		loadLatencyReported = false;
 		reportGameTelemetry({ gameSlug: slug, event: 'game_start' });
-		showPerf = new URLSearchParams(window.location.search).get('perf') === '1';
+		if (new URLSearchParams(window.location.search).get('perf') === '1') {
+			perfSessionEnabled = true;
+		}
+		showPerf = perfSessionEnabled;
 		audioMutedFallback = platformAudio.muted;
 		void platformAudio.preloadForGame(slug);
 
@@ -624,7 +631,9 @@
 						</a>
 					</div>
 				{/if}
-				<PerfMonitor enabled={showPerf} getMetrics={metricsProvider} />
+				{#if showPerf}
+					<PerfMonitor enabled={showPerf} getMetrics={metricsProvider} />
+				{/if}
 			{/key}
 		</div>
 	</div>

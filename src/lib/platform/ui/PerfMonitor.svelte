@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import type { GameRenderMetrics } from '#lib/platform/engine/types.js';
 
 	interface Props {
@@ -14,13 +13,15 @@
 	let heapMb = $state<number | null>(null);
 	let renderStats = $state<GameRenderMetrics | null>(null);
 
-	onMount(() => {
+	$effect(() => {
 		if (!enabled) return;
+		const readMetrics = getMetrics;
 		let active = true;
 		let rafId = 0;
 		let frames = 0;
 		let lastSample = performance.now();
 		let lastFrame = lastSample;
+		renderStats = readMetrics?.() ?? null;
 
 		const tick = (now: number): void => {
 			if (!active) return;
@@ -38,7 +39,7 @@
 				heapMb = perfWithMem.memory
 					? Math.round((perfWithMem.memory.usedJSHeapSize / (1024 * 1024)) * 10) / 10
 					: null;
-				renderStats = getMetrics?.() ?? null;
+				renderStats = readMetrics?.() ?? null;
 				frames = 0;
 				lastSample = now;
 			}

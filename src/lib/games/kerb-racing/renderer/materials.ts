@@ -33,6 +33,7 @@ function createCanvasTexture(
 		draw(ctx, width, height);
 	}
 	const texture = new THREE.CanvasTexture(canvas);
+	texture.flipY = false;
 	texture.colorSpace = THREE.SRGBColorSpace;
 	texture.wrapS = repeatX > 1 ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
 	texture.wrapT = THREE.RepeatWrapping;
