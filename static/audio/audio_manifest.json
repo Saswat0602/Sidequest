@@ -272,5 +272,91 @@
       "jitter": 0,
       "description": "Course finish chime"
     }
+  },
+  "pacman": {
+    "intro_jingle": {
+      "src": "/audio/pacman/intro_jingle.ogg",
+      "loop": false,
+      "volume": 0.82,
+      "jitter": 0,
+      "description": "Classic opening arcade jingle"
+    },
+    "waka_1": {
+      "src": "/audio/pacman/waka_1.ogg",
+      "loop": false,
+      "volume": 0.72,
+      "jitter": 0.04,
+      "description": "Pellet eat tone A"
+    },
+    "waka_2": {
+      "src": "/audio/pacman/waka_2.ogg",
+      "loop": false,
+      "volume": 0.72,
+      "jitter": 0.04,
+      "description": "Pellet eat tone B"
+    },
+    "siren_tier1": {
+      "src": "/audio/pacman/siren_tier1.ogg",
+      "loop": true,
+      "volume": 0.34,
+      "jitter": 0,
+      "description": "Ghost siren loop (Tier 1)"
+    },
+    "siren_tier2": {
+      "src": "/audio/pacman/siren_tier2.ogg",
+      "loop": true,
+      "volume": 0.38,
+      "jitter": 0,
+      "description": "Ghost siren loop (Tier 2 faster)"
+    },
+    "siren_fright": {
+      "src": "/audio/pacman/siren_fright.ogg",
+      "loop": true,
+      "volume": 0.36,
+      "jitter": 0,
+      "description": "Frightened ghosts blue mode loop"
+    },
+    "siren_eyes": {
+      "src": "/audio/pacman/siren_eyes.ogg",
+      "loop": true,
+      "volume": 0.34,
+      "jitter": 0,
+      "description": "Eaten ghost eyes returning loop"
+    },
+    "power_pellet": {
+      "src": "/audio/pacman/power_pellet.ogg",
+      "loop": false,
+      "volume": 0.85,
+      "jitter": 0,
+      "description": "Power pellet pickup"
+    },
+    "ghost_eaten": {
+      "src": "/audio/pacman/ghost_eaten.ogg",
+      "loop": false,
+      "volume": 0.88,
+      "jitter": 0.03,
+      "description": "Ghost chomp crunch"
+    },
+    "fruit_bonus": {
+      "src": "/audio/pacman/fruit_bonus.ogg",
+      "loop": false,
+      "volume": 0.84,
+      "jitter": 0,
+      "description": "Bonus fruit collected"
+    },
+    "extra_life": {
+      "src": "/audio/pacman/extra_life.ogg",
+      "loop": false,
+      "volume": 0.86,
+      "jitter": 0,
+      "description": "1-UP extra life chime"
+    },
+    "death": {
+      "src": "/audio/pacman/death.ogg",
+      "loop": false,
+      "volume": 0.86,
+      "jitter": 0,
+      "description": "Classic descending death"
+    }
   }
 }
