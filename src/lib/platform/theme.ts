@@ -10,9 +10,9 @@ export type ThemeMode = 'day' | 'night';
 export const THEME_STORAGE_KEY = 'side_quest_theme_v1';
 
 export function parseThemeMode(raw: string | null): ThemeMode {
-	if (!raw) return 'day';
+	if (!raw) return 'night';
 	const cleaned = raw.trim().replace(/^"|"$/g, '');
-	return cleaned === 'night' ? 'night' : 'day';
+	return cleaned === 'day' ? 'day' : 'night';
 }
 
 export function loadThemeMode(storage: StorageLike | null = getBrowserLocalStorage()): ThemeMode {

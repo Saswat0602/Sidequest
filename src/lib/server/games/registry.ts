@@ -5,7 +5,8 @@ const PLUGIN_LOADERS: Readonly<Record<string, () => Promise<GameServerPlugin>>> 
 	'neon-dash': async () => (await import('./neon-dash-plugin.js')).neonDashPlugin,
 	'kerb-racing': async () =>
 		(await import('#lib/server/games/kerb-racing-plugin.js')).kerbRacingServerPlugin,
-	skyhook: async () => (await import('./skyhook-plugin.js')).skyhookServerPlugin
+	skyhook: async () => (await import('./skyhook-plugin.js')).skyhookServerPlugin,
+	pacman: async () => (await import('./pacman-plugin.js')).pacmanServerPlugin
 };
 
 const pluginCache = new Map<string, Promise<GameServerPlugin | null>>();

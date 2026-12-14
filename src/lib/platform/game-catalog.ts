@@ -291,6 +291,56 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			metaColumns: [{ key: 'medal', label: 'Medal', fallback: 'none' }],
 			emptyText: 'No course clears recorded yet.'
 		}
+	},
+	{
+		id: 'pacman',
+		slug: 'pacman',
+		title: 'Pac-Man',
+		version: '1.0.0',
+		engine: 'canvas2d',
+		enabled: true,
+		genre: '1980 Maze Arcade',
+		categories: ['Arcade', 'Action'],
+		viewportMode: 'fill',
+		status: 'playable',
+		route: '/games/pacman',
+		thumbnailSrc: '/thumbnails/pacman.svg',
+		ogImage: '/og/pacman.png',
+		audioPack: 'pacman',
+		tagline: 'Outsmart Blinky, Pinky, Inky, and Clyde across the canonical 28×31 maze.',
+		theme: GAME_ACCENT_PRESETS.cobalt,
+		accentColor: GAME_ACCENT_PRESETS.cobalt.accent,
+		inputSupport: {
+			badge: 'Touch & Keyboard',
+			keyboard: true,
+			touch: true,
+			gamepad: true
+		},
+		highlights: [
+			'Authentic 1980 Ghost AI',
+			'Live AI Target Visualizer',
+			'60 Hz Deterministic Loop'
+		],
+		controlsSummary: 'WASD / Arrows / Swipe / D-Pad · T AI Debug · P Pause',
+		controls: [
+			{ keys: ['W', 'A', 'S', 'D'], action: 'Move & Corner Buffer' },
+			{ keys: ['↑', '←', '↓', '→'], action: 'Alternate Steer' },
+			{ keys: ['T'], action: 'Toggle AI Telemetry' },
+			{ keys: ['P'], action: 'Pause / Resume' },
+			{ keys: ['R'], action: 'Restart Run' }
+		],
+		leaderboard: {
+			tabTestId: 'board-tab-pacman',
+			tableLabel: 'Pac-Man 1980 Classic high scores',
+			primaryOptions: [{ id: 'classic', label: '1980 Classic' }],
+			playerColumnLabel: 'Player',
+			scoreColumnLabel: 'High Score',
+			metaColumns: [
+				{ key: 'level', label: 'Level', fallback: '1' },
+				{ key: 'medal', label: 'Medal', fallback: 'none' }
+			],
+			emptyText: 'No arcade high scores posted yet.'
+		}
 	}
 ];
 

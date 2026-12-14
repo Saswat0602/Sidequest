@@ -6,16 +6,17 @@ Tracks license provenance, runtime codec delivery, and audit status for all bina
 
 ## 1. Visual & Brand Assets
 
-| Asset Path                   | Scope                            | Format          | Origin / Provenance                                                                         | License / Audit Status                           |
-| ---------------------------- | -------------------------------- | --------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `src/lib/assets/favicon.svg` | Site icon                        | SVG             | First-party project vector                                                                  | Original repository asset (Side Quest)           |
-| `static/og/hub.png`          | Game Hub social preview          | PNG (1200x630)  | First-party project render/artwork                                                          | Operator-owned; verify final release attribution |
-| `static/og/kerb-racing.png`  | Kerb Racing social preview       | PNG (1200x630)  | First-party project render/artwork                                                          | Operator-owned; verify final release attribution |
-| `static/og/neon-dash.png`    | Neon Dash social preview         | PNG (1200x630)  | First-party project render/artwork                                                          | Operator-owned; verify final release attribution |
-| `static/og/ping-pong.png`    | Ping Pong social preview         | PNG (1200x630)  | First-party project render/artwork                                                          | Operator-owned; verify final release attribution |
-| `static/og/skyhook.png`      | Skyhook social preview           | PNG (1200x630)  | First-party project render/artwork                                                          | Operator-owned; verify final release attribution |
-| `static/thumbnails/*.svg`    | Data-driven game card thumbnails | SVG (400x180)   | First-party project vectors (`kerb-racing`, `ping-pong`, `neon-dash`, `skyhook`, `default`) | Original repository asset (Side Quest)           |
-| UI Typography                | System font stack (`layout.css`) | OS native fonts | Platform system stack (zero external webfont CDN fetches)                                   | No third-party webfont license required          |
+| Asset Path                   | Scope                            | Format          | Origin / Provenance                                                                                   | License / Audit Status                           |
+| ---------------------------- | -------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `src/lib/assets/favicon.svg` | Site icon                        | SVG             | First-party project vector                                                                            | Original repository asset (Side Quest)           |
+| `static/og/hub.png`          | Game Hub social preview          | PNG (1200x630)  | First-party project render/artwork                                                                    | Operator-owned; verify final release attribution |
+| `static/og/kerb-racing.png`  | Kerb Racing social preview       | PNG (1200x630)  | First-party project render/artwork                                                                    | Operator-owned; verify final release attribution |
+| `static/og/neon-dash.png`    | Neon Dash social preview         | PNG (1200x630)  | First-party project render/artwork                                                                    | Operator-owned; verify final release attribution |
+| `static/og/ping-pong.png`    | Ping Pong social preview         | PNG (1200x630)  | First-party project render/artwork                                                                    | Operator-owned; verify final release attribution |
+| `static/og/skyhook.png`      | Skyhook social preview           | PNG (1200x630)  | First-party project render/artwork                                                                    | Operator-owned; verify final release attribution |
+| `static/og/pacman.png`       | Pac-Man social preview           | PNG (1200x630)  | First-party project render/artwork                                                                    | Operator-owned; verify final release attribution |
+| `static/thumbnails/*.svg`    | Data-driven game card thumbnails | SVG (400x180)   | First-party project vectors (`kerb-racing`, `ping-pong`, `neon-dash`, `skyhook`, `pacman`, `default`) | Original repository asset (Side Quest)           |
+| UI Typography                | System font stack (`layout.css`) | OS native fonts | Platform system stack (zero external webfont CDN fetches)                                             | No third-party webfont license required          |
 
 ## 2. Static Audio Packs (`static/audio/audio_manifest.json`)
 
@@ -29,6 +30,7 @@ Audio assets are served lazily per game via `platformAudio` (`Ogg` primary with 
 | `static/audio/pingpong/`   | Ping Pong (`src/lib/games/ping-pong/`)                          | `.ogg` + `.mp3`            | Generated/bundled pack — **Verify commercial provenance or swap with documented CC0 pack before paid release** |
 | `static/audio/neon-dash/`  | Neon Dash (`src/lib/games/neon-dash/`)                          | `.ogg` + `.mp3`            | Generated/bundled pack — **Verify commercial provenance or swap with documented CC0 pack before paid release** |
 | `static/audio/skyhook/`    | Skyhook (`src/lib/games/skyhook/`)                              | `.ogg` + `.mp3`            | Generated/bundled pack — **Verify commercial provenance or swap with documented CC0 pack before paid release** |
+| `static/audio/pacman/`     | Pac-Man (`src/lib/games/pacman/`)                               | `.ogg` + `.mp3`            | Generated/bundled pack — **Verify commercial provenance or swap with documented CC0 pack before paid release** |
 | `Kerb Racing` runtime cues | Kerb Racing (`src/lib/games/kerb-racing/audio/sound-engine.ts`) | Web Audio procedural synth | First-party TypeScript synthesis (`AudioContext` oscillators/noise)                                            | First-party code (Side Quest) |
 
 ### Pre-Staged Audio Packs (Archived in Local `dev/audio/` Until Future Games Launch)
@@ -40,7 +42,6 @@ Unimplemented audio packs are archived outside `static/audio/` in gitignored `de
 - `dev/audio/arcade11-20/`
 - `dev/audio/devil/`
 - `dev/audio/neon-blade/`
-- `dev/audio/pacman/`
 - `dev/audio/ragdoll-archer/`
 - `dev/audio/shooter/`
 - `dev/audio/space-dash/`

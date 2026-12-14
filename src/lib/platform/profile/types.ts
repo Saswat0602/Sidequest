@@ -50,7 +50,7 @@ export interface AccountPreferences {
 }
 
 export const DEFAULT_ACCOUNT_PREFERENCES: AccountPreferences = {
-	theme: 'day',
+	theme: 'night',
 	screenShake: true,
 	audioMuted: false,
 	bgmVolume: 1,

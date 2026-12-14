@@ -26,7 +26,7 @@ export default defineConfig({
 					'script-src': [
 						'self',
 						'wasm-unsafe-eval',
-						'sha256-I8JMe9wH/3e7YSLdQB3IFfx/4j/16uC7l3XC9SbZngM='
+						'sha256-lxY1VcMLP8jX0qeckh6OnYO3uV3LEtVx+99ITyhlskI='
 					],
 					'style-src': ['self', 'unsafe-inline'],
 					'img-src': ['self', 'data:', 'blob:'],

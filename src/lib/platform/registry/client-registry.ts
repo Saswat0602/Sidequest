@@ -141,6 +141,11 @@ const CLIENT_RUNTIME_REGISTRY: Readonly<Record<string, ClientGameRuntimeEntry>> 
 		'skyhook',
 		async () => (await import('#lib/games/skyhook/renderer/skyhook-game.js')).createSkyhookGame(),
 		async () => (await import('#lib/games/skyhook/progression/save.js')).skyhookSaveDescriptor
+	),
+	pacman: createSvelteRuntimeEntry(
+		'pacman',
+		() => import('#lib/games/pacman/ui/PacmanGame.svelte'),
+		async () => (await import('#lib/games/pacman/progression/save.js')).pacmanSaveDescriptor
 	)
 };
 

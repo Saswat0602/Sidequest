@@ -1,6 +1,5 @@
 @import 'tailwindcss';
 
-:root,
 :root[data-theme='day'] {
 	--ka-canvas: #f5f5f2;
 	--ka-surface: #ffffff;
@@ -42,6 +41,7 @@
 	--ka-medal-bronze-border: #d6b298;
 }
 
+:root,
 :root[data-theme='night'] {
 	--ka-canvas: #121211;
 	--ka-surface: #1a1a18;

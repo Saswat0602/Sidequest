@@ -8,7 +8,7 @@ import {
 export type { ThemeMode };
 
 export const themeState = $state<{ mode: ThemeMode }>({
-	mode: 'day'
+	mode: 'night'
 });
 
 export function initThemeMode(): ThemeMode {
