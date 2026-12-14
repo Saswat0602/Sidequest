@@ -61,9 +61,18 @@
 				<button
 					type="button"
 					onclick={handleBackToHub}
-					class="text-xs font-medium text-(--ka-ink-secondary) hover:text-(--ka-ink)"
+					class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-(--ka-ink-secondary) transition-colors hover:bg-(--ka-subtle) hover:text-(--ka-ink)"
 				>
-					← Back to Hub
+					<svg viewBox="0 0 20 20" class="h-3.5 w-3.5" fill="none" aria-hidden="true">
+						<path
+							d="M12.5 5 7.5 10l5 5"
+							stroke="currentColor"
+							stroke-width="1.8"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+						/>
+					</svg>
+					<span>Games</span>
 				</button>
 			</div>
 

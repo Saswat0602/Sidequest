@@ -88,6 +88,10 @@ html {
 	color: var(--ka-ink);
 }
 
+body {
+	overflow-x: clip;
+}
+
 @media (prefers-reduced-motion: no-preference) {
 	html {
 		scroll-behavior: smooth;

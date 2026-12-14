@@ -102,7 +102,7 @@
 	<!-- Top Navigation Bar -->
 	<header class="border-b border-(--ka-border) bg-(--ka-canvas)">
 		<div
-			class="mx-auto flex w-full max-w-360 items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-10"
+			class="mx-auto flex w-full max-w-[1760px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8"
 		>
 			<div class="flex items-center gap-2.5">
 				<span
@@ -198,11 +198,11 @@
 		</div>
 	</header>
 
-	<main class="mx-auto w-full max-w-360 flex-1 px-4 sm:px-6 lg:px-10">
+	<main class="mx-auto w-full max-w-[1760px] flex-1 px-4 sm:px-6 lg:px-8">
 		<!-- Game Selection Library -->
-		<section id="games" class="py-6 sm:py-8" aria-label="Available Games">
+		<section id="games" class="py-5 sm:py-6" aria-label="Available Games">
 			<div class="flex flex-wrap items-center justify-between gap-3">
-				<h1 class="text-2xl font-bold tracking-tight text-(--ka-ink) sm:text-3xl">Games</h1>
+				<h1 class="text-xl font-bold tracking-tight text-(--ka-ink) sm:text-2xl">Games</h1>
 				<div
 					class="flex flex-wrap items-center gap-1.5"
 					role="group"
@@ -226,7 +226,7 @@
 				</div>
 			</div>
 
-			<div class="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+			<div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
 				{#each filteredGames as game (game.id)}
 					{@const cloudSummary = authState.summaries[game.slug]?.resumeSummary}
 					{@const cloudMetrics = authState.summaries[game.slug]?.metrics}
@@ -246,7 +246,7 @@
 
 	<footer class="border-t border-(--ka-border) bg-(--ka-canvas)">
 		<div
-			class="mx-auto flex w-full max-w-360 flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs text-(--ka-ink-muted) sm:px-6 lg:px-10"
+			class="mx-auto flex w-full max-w-[1760px] flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs text-(--ka-ink-muted) sm:px-6 lg:px-8"
 		>
 			<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 				<span class="font-semibold text-(--ka-ink)">Side Quest</span>

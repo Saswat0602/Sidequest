@@ -133,9 +133,18 @@
 			<a
 				href={resolve('/')}
 				data-testid="back-to-hub-link"
-				class="block w-full rounded-lg border border-(--ka-hud-border) bg-(--ka-hud-elevated) px-5 py-2 text-center text-xs font-medium text-(--ka-hud-secondary) transition-colors hover:text-(--ka-hud-ink) focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
+				class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-(--ka-hud-border) bg-(--ka-hud-elevated) px-5 py-2 text-xs font-medium text-(--ka-hud-secondary) transition-colors hover:text-(--ka-hud-ink) focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
 			>
-				← All Games Hub
+				<svg viewBox="0 0 20 20" class="h-3.5 w-3.5" fill="none" aria-hidden="true">
+					<path
+						d="M12.5 5 7.5 10l5 5"
+						stroke="currentColor"
+						stroke-width="1.8"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					/>
+				</svg>
+				<span>Game Library</span>
 			</a>
 		</div>
 

@@ -21,9 +21,6 @@
 	const isNight = $derived(themeState.mode === 'night');
 	const cobaltInk = $derived(isNight ? '#7caae0' : '#1d4675');
 	const blinkyInk = $derived(isNight ? '#e05a55' : '#9f221f');
-	const pinkyInk = $derived(isNight ? '#e594d4' : '#8c3179');
-	const inkyInk = $derived(isNight ? '#7cd7ef' : '#1b657a');
-	const clydeInk = $derived(isNight ? '#db8c5a' : '#8a4419');
 
 	function clickAction(event: MouseEvent, fn: () => void): void {
 		if (event.currentTarget instanceof HTMLButtonElement) {
@@ -36,45 +33,40 @@
 {#if phase === 'MENU'}
 	<div
 		data-testid="pacman-menu"
-		class="absolute inset-0 z-20 flex items-center justify-center bg-black/75 p-4"
+		class="absolute inset-0 z-30 flex items-center justify-center bg-black/35 p-4"
 	>
 		<div
-			class="w-full max-w-xs rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5 text-center text-(--ka-ink) shadow-xl"
+			class="w-full max-w-72 rounded-xl border border-(--ka-border-strong) bg-(--ka-surface)/94 p-5 text-center text-(--ka-ink) shadow-2xl backdrop-blur-md"
 		>
+			<div class="mx-auto flex items-center justify-center gap-2.5" aria-hidden="true">
+				<svg viewBox="0 0 24 24" class="h-6 w-6">
+					<path d="M12 12 L21 7 A10 10 0 1 0 21 17 Z" fill="#f5c948" />
+				</svg>
+				<span class="h-1.5 w-1.5 rounded-full bg-[#f4cca8]"></span>
+				<span class="h-1.5 w-1.5 rounded-full bg-[#f4cca8]"></span>
+				<svg viewBox="0 0 24 24" class="h-5 w-5">
+					<path
+						d="M4 20 V11 A8 8 0 0 1 20 11 V20 L17 17.5 L14.5 20 L12 17.5 L9.5 20 L7 17.5 Z"
+						fill="#d94440"
+					/>
+					<circle cx="9.5" cy="10.5" r="1.6" fill="#ffffff" />
+					<circle cx="14.5" cy="10.5" r="1.6" fill="#ffffff" />
+					<circle cx="10.2" cy="10.5" r="0.8" fill="#182235" />
+					<circle cx="15.2" cy="10.5" r="0.8" fill="#182235" />
+				</svg>
+			</div>
+
 			<p
-				class="text-[11px] font-semibold tracking-[0.16em] uppercase"
+				class="mt-3 text-[10px] font-bold tracking-[0.16em] uppercase"
 				style={`color: ${cobaltInk};`}
 			>
-				1980 Arcade Edition
+				1980 Maze Arcade
 			</p>
-			<h1 class="mt-1 text-2xl font-bold tracking-tight">Pac-Man</h1>
-			<ul
-				class="mt-3.5 space-y-1.5 rounded-lg border border-(--ka-border) bg-(--ka-subtle) p-3 text-left text-xs"
-			>
-				<li class="flex items-center gap-2">
-					<span class="h-2.5 w-2.5 rounded-full bg-[#d94440]"></span>
-					<strong style={`color: ${blinkyInk};`}>BLINKY</strong>
-					<span class="text-(--ka-ink-secondary)">Direct + Elroy</span>
-				</li>
-				<li class="flex items-center gap-2">
-					<span class="h-2.5 w-2.5 rounded-full bg-[#e594d4]"></span>
-					<strong style={`color: ${pinkyInk};`}>PINKY</strong>
-					<span class="text-(--ka-ink-secondary)">4 Ahead (UP Bug)</span>
-				</li>
-				<li class="flex items-center gap-2">
-					<span class="h-2.5 w-2.5 rounded-full bg-[#4eaec9]"></span>
-					<strong style={`color: ${inkyInk};`}>INKY</strong>
-					<span class="text-(--ka-ink-secondary)">Vector Doubling</span>
-				</li>
-				<li class="flex items-center gap-2">
-					<span class="h-2.5 w-2.5 rounded-full bg-[#d9843b]"></span>
-					<strong style={`color: ${clydeInk};`}>CLYDE</strong>
-					<span class="text-(--ka-ink-secondary)">8-Tile Shy Radius</span>
-				</li>
-			</ul>
-			<p class="mt-3 text-[11px] text-(--ka-ink-secondary)">
-				WASD / Arrows / Swipe · T AI Debug · P Pause
+			<h1 class="mt-0.5 text-2xl font-bold tracking-tight">Pac-Man</h1>
+			<p class="mt-1.5 text-xs leading-relaxed text-(--ka-ink-secondary)">
+				Clear all 244 pellets across the canonical maze with authentic ghost pursuit.
 			</p>
+
 			<button
 				type="button"
 				data-testid="pacman-start-btn"
@@ -84,6 +76,10 @@
 			>
 				{ready ? 'Start Game' : 'Loading...'}
 			</button>
+
+			<p class="mt-3 text-[11px] text-(--ka-ink-muted)">
+				WASD / Arrows / Swipe · T AI View · P Pause
+			</p>
 		</div>
 	</div>
 {:else if phase === 'PAUSED'}
@@ -91,10 +87,10 @@
 		data-testid="pacman-pause-modal"
 		role="dialog"
 		aria-label="Game Paused"
-		class="absolute inset-0 z-20 flex items-center justify-center bg-black/70 p-4"
+		class="absolute inset-0 z-30 flex items-center justify-center bg-black/45 p-4"
 	>
 		<div
-			class="w-full max-w-xs rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5 text-center text-(--ka-ink) shadow-xl"
+			class="w-full max-w-xs rounded-xl border border-(--ka-border-strong) bg-(--ka-surface)/96 p-5 text-center text-(--ka-ink) shadow-2xl backdrop-blur-md"
 		>
 			<h2 class="text-lg font-bold">Paused</h2>
 			<p class="mt-1 text-xs text-(--ka-ink-secondary)">
@@ -126,10 +122,10 @@
 		data-testid="pacman-gameover-modal"
 		role="dialog"
 		aria-label="Game Over"
-		class="absolute inset-0 z-20 flex items-center justify-center bg-black/78 p-4"
+		class="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-4"
 	>
 		<div
-			class="w-full max-w-xs rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5 text-center text-(--ka-ink) shadow-xl"
+			class="w-full max-w-xs rounded-xl border border-(--ka-border-strong) bg-(--ka-surface)/96 p-5 text-center text-(--ka-ink) shadow-2xl backdrop-blur-md"
 		>
 			<h2 class="text-xl font-bold" style={`color: ${blinkyInk};`}>Game Over</h2>
 			<p class="mt-1.5 text-xs text-(--ka-ink-secondary)">

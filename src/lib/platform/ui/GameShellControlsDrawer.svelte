@@ -17,9 +17,9 @@
 	data-testid="shell-controls-overlay"
 	role="region"
 	aria-label={`${game.title} controls`}
-	class="border-t border-(--ka-border) bg-(--ka-surface) px-3 py-3 sm:px-5"
+	class="border-t border-(--ka-border) bg-(--ka-surface) px-3 py-3 sm:px-6 lg:px-8"
 >
-	<div class="mx-auto flex w-full max-w-360 flex-wrap items-center justify-between gap-4">
+	<div class="mx-auto flex w-full max-w-[1760px] flex-wrap items-center justify-between gap-4">
 		<div class="space-y-1.5">
 			<p class="text-[11px] font-semibold tracking-[0.14em] text-(--ka-ink-muted) uppercase">
 				{game.title} Controls

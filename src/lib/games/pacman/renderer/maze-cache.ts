@@ -65,11 +65,26 @@ export class PacmanCanvasRenderer {
 
 		const wCtx = this.wallCtx;
 		wCtx.setTransform(safeDpr, 0, 0, safeDpr, 0, 0);
-		wCtx.fillStyle = night ? '#101319' : '#171c26';
+		wCtx.fillStyle = night ? '#0b0e16' : '#121824';
 		wCtx.fillRect(0, 0, PACMAN_WIDTH, PACMAN_HEIGHT);
 
-		wCtx.strokeStyle = flashWhite ? '#f4f4f1' : night ? '#2d5aa0' : '#3869b8';
-		wCtx.lineWidth = 2;
+		wCtx.fillStyle = flashWhite
+			? 'rgba(244, 244, 241, 0.28)'
+			: night
+				? 'rgba(37, 83, 135, 0.24)'
+				: 'rgba(56, 105, 184, 0.22)';
+		for (let r = 0; r < PACMAN_ROWS; r += 1) {
+			for (let c = 0; c < PACMAN_COLS; c += 1) {
+				if (getMazeCell(sim.grid, c, r) === CELL_WALL) {
+					wCtx.fillRect(c * PACMAN_TILE, r * PACMAN_TILE, PACMAN_TILE, PACMAN_TILE);
+				}
+			}
+		}
+
+		wCtx.strokeStyle = flashWhite ? '#f4f4f1' : night ? '#4380e3' : '#3568bd';
+		wCtx.lineWidth = 2.2;
+		wCtx.lineCap = 'round';
+		wCtx.lineJoin = 'round';
 		wCtx.beginPath();
 		for (let r = 0; r < PACMAN_ROWS; r += 1) {
 			for (let c = 0; c < PACMAN_COLS; c += 1) {
@@ -78,20 +93,20 @@ export class PacmanCanvasRenderer {
 				const x = c * PACMAN_TILE;
 				const y = r * PACMAN_TILE;
 				if (getMazeCell(sim.grid, c, r - 1) !== CELL_WALL) {
-					wCtx.moveTo(x + 2, y + 3);
-					wCtx.lineTo(x + PACMAN_TILE - 2, y + 3);
+					wCtx.moveTo(x, y + 2.5);
+					wCtx.lineTo(x + PACMAN_TILE, y + 2.5);
 				}
 				if (getMazeCell(sim.grid, c, r + 1) !== CELL_WALL) {
-					wCtx.moveTo(x + 2, y + PACMAN_TILE - 3);
-					wCtx.lineTo(x + PACMAN_TILE - 2, y + PACMAN_TILE - 3);
+					wCtx.moveTo(x, y + PACMAN_TILE - 2.5);
+					wCtx.lineTo(x + PACMAN_TILE, y + PACMAN_TILE - 2.5);
 				}
 				if (getMazeCell(sim.grid, c - 1, r) !== CELL_WALL) {
-					wCtx.moveTo(x + 3, y + 2);
-					wCtx.lineTo(x + 3, y + PACMAN_TILE - 2);
+					wCtx.moveTo(x + 2.5, y);
+					wCtx.lineTo(x + 2.5, y + PACMAN_TILE);
 				}
 				if (getMazeCell(sim.grid, c + 1, r) !== CELL_WALL) {
-					wCtx.moveTo(x + PACMAN_TILE - 3, y + 2);
-					wCtx.lineTo(x + PACMAN_TILE - 3, y + PACMAN_TILE - 2);
+					wCtx.moveTo(x + PACMAN_TILE - 2.5, y);
+					wCtx.lineTo(x + PACMAN_TILE - 2.5, y + PACMAN_TILE);
 				}
 			}
 		}

@@ -56,45 +56,59 @@
 	class="relative z-30 shrink-0 border-b border-(--ka-border) bg-(--ka-surface)/95 backdrop-blur-md"
 >
 	<div
-		class="mx-auto flex w-full max-w-360 flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-6"
+		class="mx-auto flex w-full max-w-[1760px] flex-wrap items-center justify-between gap-2 px-3 py-1.5 sm:px-6 lg:px-8"
 	>
-		<div class="flex min-w-0 items-center gap-2 sm:gap-3">
+		<div class="flex min-w-0 items-center gap-2.5">
 			<a
 				href={resolve('/')}
 				data-testid="shell-hub-link"
 				aria-label="Game Library"
-				class="inline-flex min-h-8 items-center gap-1 rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-2.5 py-1 text-xs font-semibold text-(--ka-ink) transition-colors hover:border-(--ka-border-strong)"
+				class="inline-flex min-h-8 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-(--ka-ink-secondary) transition-colors hover:bg-(--ka-subtle) hover:text-(--ka-ink)"
 			>
-				<span aria-hidden="true">←</span>
-				<span class="hidden sm:inline">Game Library</span>
+				<svg viewBox="0 0 20 20" class="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
+					<path
+						d="M12.5 5 7.5 10l5 5"
+						stroke="currentColor"
+						stroke-width="1.8"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					/>
+				</svg>
+				<span class="hidden sm:inline">Library</span>
 				<span class="sm:hidden">Hub</span>
 			</a>
 
+			<span class="h-4 w-px shrink-0 bg-(--ka-border)" aria-hidden="true"></span>
+
 			<div class="flex min-w-0 items-center gap-2">
 				<span
-					class="h-2.5 w-1 shrink-0 rounded-xs"
+					class="h-3 w-1 shrink-0 rounded-full"
 					style={`background-color: ${game.theme.accent};`}
 					aria-hidden="true"
 				></span>
-				<span class="truncate text-xs font-bold tracking-wide text-(--ka-ink) sm:text-sm">
+				<span class="truncate text-sm font-bold tracking-tight text-(--ka-ink)">
 					{game.title}
 				</span>
-				<span
-					class="hidden rounded border border-(--ka-border) bg-(--ka-subtle) px-2 py-0.5 text-[10px] font-semibold tracking-wider text-(--ka-ink-muted) uppercase md:inline-block"
-				>
-					{game.inputSupport.badge}
+				<span class="hidden truncate text-xs text-(--ka-ink-muted) md:inline">
+					· {game.genre}
 				</span>
 			</div>
 		</div>
 
-		<div class="flex flex-wrap items-center gap-1.5">
+		<div
+			class="flex flex-wrap items-center gap-1 rounded-lg border border-(--ka-border) bg-(--ka-subtle)/70 p-0.5"
+		>
 			<button
 				type="button"
 				data-testid="shell-controls-btn"
 				aria-expanded={showControls}
 				aria-label="Controls and display options"
 				onclick={(e) => handleBtnClick(e, onToggleControls)}
-				class="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-(--ka-border) bg-(--ka-surface) px-2.5 py-1 text-xs font-semibold text-(--ka-ink) transition-colors hover:border-(--ka-border-strong)"
+				class={`inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+					showControls
+						? 'bg-(--ka-surface) text-(--ka-ink) shadow-xs'
+						: 'text-(--ka-ink-secondary) hover:bg-(--ka-surface)/70 hover:text-(--ka-ink)'
+				}`}
 			>
 				<span>Controls</span>
 				<span class="hidden font-mono text-[10px] text-(--ka-ink-muted) sm:inline">?</span>
@@ -106,7 +120,7 @@
 					data-testid="shell-pause-btn"
 					aria-label={isPaused ? 'Resume game (P)' : 'Pause game (P)'}
 					onclick={(e) => handleBtnClick(e, onPause)}
-					class="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-(--ka-border) bg-(--ka-surface) px-2.5 py-1 text-xs font-semibold text-(--ka-ink) transition-colors hover:border-(--ka-border-strong)"
+					class="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-(--ka-ink-secondary) transition-colors hover:bg-(--ka-surface)/70 hover:text-(--ka-ink)"
 				>
 					<span>{isPaused ? 'Resume' : 'Pause'}</span>
 					<span class="hidden font-mono text-[10px] text-(--ka-ink-muted) sm:inline">P</span>
@@ -119,7 +133,7 @@
 					data-testid="shell-restart-btn"
 					aria-label="Restart session (R)"
 					onclick={(e) => handleBtnClick(e, onRestart)}
-					class="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-(--ka-border) bg-(--ka-surface) px-2.5 py-1 text-xs font-semibold text-(--ka-ink) transition-colors hover:border-(--ka-border-strong)"
+					class="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-(--ka-ink-secondary) transition-colors hover:bg-(--ka-surface)/70 hover:text-(--ka-ink)"
 				>
 					<span>Restart</span>
 					<span class="hidden font-mono text-[10px] text-(--ka-ink-muted) sm:inline">R</span>
@@ -132,7 +146,7 @@
 				aria-pressed={isMuted}
 				aria-label={isMuted ? 'Unmute audio (M)' : 'Mute audio (M)'}
 				onclick={(e) => handleBtnClick(e, onMute)}
-				class="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-(--ka-border) bg-(--ka-surface) px-2.5 py-1 text-xs font-semibold text-(--ka-ink) transition-colors hover:border-(--ka-border-strong)"
+				class="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-(--ka-ink-secondary) transition-colors hover:bg-(--ka-surface)/70 hover:text-(--ka-ink)"
 			>
 				<span>{isMuted ? 'Muted' : 'Audio'}</span>
 				<span class="hidden font-mono text-[10px] text-(--ka-ink-muted) sm:inline">M</span>
@@ -143,7 +157,7 @@
 				data-testid="shell-theme-toggle"
 				aria-pressed={themeMode === 'night'}
 				onclick={(e) => handleBtnClick(e, onToggleTheme)}
-				class="inline-flex min-h-8 cursor-pointer items-center rounded-lg border border-(--ka-border) bg-(--ka-surface) px-2.5 py-1 text-xs font-semibold text-(--ka-ink) transition-colors hover:border-(--ka-border-strong)"
+				class="inline-flex min-h-7 cursor-pointer items-center rounded-md px-2.5 py-1 text-xs font-medium text-(--ka-ink-secondary) transition-colors hover:bg-(--ka-surface)/70 hover:text-(--ka-ink)"
 			>
 				{themeMode === 'day' ? 'Night mode' : 'Day mode'}
 			</button>
@@ -154,7 +168,7 @@
 				aria-pressed={isFullscreen}
 				aria-label={isFullscreen ? 'Exit fullscreen (F)' : 'Enter fullscreen (F)'}
 				onclick={(e) => handleBtnClick(e, onFullscreen)}
-				class="hidden min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-(--ka-border) bg-(--ka-surface) px-2.5 py-1 text-xs font-semibold text-(--ka-ink) transition-colors hover:border-(--ka-border-strong) sm:inline-flex"
+				class="hidden min-h-7 cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-(--ka-ink-secondary) transition-colors hover:bg-(--ka-surface)/70 hover:text-(--ka-ink) sm:inline-flex"
 			>
 				<span>{isFullscreen ? 'Exit FS' : 'Full'}</span>
 				<span class="font-mono text-[10px] text-(--ka-ink-muted)">F</span>

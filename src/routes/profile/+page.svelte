@@ -240,16 +240,18 @@
 <div class="flex min-h-dvh w-full flex-col bg-(--ka-canvas) text-(--ka-ink)">
 	<PortalHeader currentPath="/profile" />
 
-	<main class="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-8 sm:py-12">
+	<main class="mx-auto w-full max-w-[1760px] flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
 		{#if loading}
 			<p class="text-sm text-(--ka-ink-secondary)">Loading player profile...</p>
 		{:else if !authState.user}
-			<section class="py-12">
+			<section
+				class="mx-auto max-w-lg rounded-xl border border-(--ka-border) bg-(--ka-surface) p-6 sm:p-8"
+			>
 				<p class="text-xs font-semibold tracking-[0.16em] text-(--ka-ink-muted) uppercase">
 					Account Required
 				</p>
 				<h1 class="mt-2 text-2xl font-bold tracking-tight">Sign in to view your profile</h1>
-				<p class="mt-2 max-w-md text-sm text-(--ka-ink-secondary)">
+				<p class="mt-2 text-sm leading-relaxed text-(--ka-ink-secondary)">
 					Guest runs stay in the current tab only. Sign in with your handle or Google to save game
 					progress and preferences across sessions.
 				</p>
@@ -263,514 +265,576 @@
 					</button>
 					<a
 						href={resolve('/')}
-						class="rounded-lg border border-(--ka-border) bg-(--ka-surface) px-5 py-2.5 text-xs font-semibold text-(--ka-ink) hover:border-(--ka-border-strong)"
+						class="inline-flex items-center gap-1.5 rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-4 py-2.5 text-xs font-semibold text-(--ka-ink) hover:border-(--ka-border-strong)"
 					>
-						Back to Hub
+						<svg viewBox="0 0 20 20" class="h-3.5 w-3.5" fill="none" aria-hidden="true">
+							<path
+								d="M12.5 5 7.5 10l5 5"
+								stroke="currentColor"
+								stroke-width="1.8"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+							/>
+						</svg>
+						<span>Games</span>
 					</a>
 				</div>
 			</section>
 		{:else}
-			<!-- Flat Identity Summary Header -->
-			<section class="flex flex-wrap items-center justify-between gap-4 pb-8">
-				<div class="flex items-center gap-4">
-					<AvatarEmblem emblem={avatarEmblem} accent={accentPreset} size="lg" />
-					<div>
-						<p class="text-[11px] font-semibold tracking-[0.16em] text-(--ka-ink-muted) uppercase">
-							{profile?.authProvider === 'google' ? 'Google Linked' : 'Local Account'}
-							{#if profile?.emailVerified}
-								· Verified Email
-							{/if}
-						</p>
-						<h1 class="mt-0.5 text-2xl font-bold tracking-tight sm:text-3xl">
-							{profile?.handle ?? authState.user.handle}
-						</h1>
-						{#if profile?.bio}
-							<p class="mt-1 text-sm text-(--ka-ink-secondary)">{profile.bio}</p>
-						{/if}
-					</div>
-				</div>
-
-				<div class="flex items-center gap-4 text-right">
-					<div>
-						<p class="text-[11px] font-semibold tracking-wider text-(--ka-ink-muted) uppercase">
-							Arcade Points
-						</p>
-						<p class="font-mono text-xl font-bold tabular-nums">{authState.globalPoints}</p>
-					</div>
-					<button
-						type="button"
-						data-testid="profile-signout-btn"
-						onclick={() => (signOutOpen = true)}
-						class="cursor-pointer rounded-lg border border-(--ka-border) bg-(--ka-surface) px-3.5 py-2 text-xs font-semibold text-(--ka-ink) hover:border-(--ka-border-strong)"
+			<div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+				<!-- Left Column: Account Summary, Career Saves & Password -->
+				<aside class="space-y-5 lg:col-span-4">
+					<section
+						class="rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5 sm:p-6"
+						aria-label="Account Overview"
 					>
-						Sign Out
-					</button>
-				</div>
-			</section>
-
-			{#if profileError}
-				<p
-					role="alert"
-					class="mb-6 border-l-2 border-[#b92b27] pl-3 text-xs font-medium text-(--ka-warn-ink)"
-				>
-					{profileError}
-				</p>
-			{/if}
-			{#if profileNotice}
-				<p
-					role="status"
-					class="mb-6 border-l-2 border-(--ka-sage-border) pl-3 text-xs font-medium text-(--ka-sage-ink)"
-				>
-					{profileNotice}
-				</p>
-			{/if}
-
-			<form
-				class="divide-y divide-(--ka-border) border-t border-(--ka-border)"
-				onsubmit={handleSaveProfile}
-			>
-				<!-- Section 1: Identity & Recovery Email -->
-				<section class="space-y-5 py-8" aria-labelledby="profile-identity-heading">
-					<h2 id="profile-identity-heading" class="text-base font-bold">Identity &amp; Contact</h2>
-
-					<div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-						<div>
-							<label for="profile-handle" class="block text-xs font-semibold">Player Handle</label>
-							<input
-								id="profile-handle"
-								type="text"
-								required
-								minlength={3}
-								maxlength={20}
-								bind:value={handleInput}
-								class="mt-1.5 w-full rounded-lg border border-(--ka-border) bg-(--ka-surface) px-3 py-2 text-sm focus:border-(--ka-border-strong) focus:outline-none"
-							/>
-						</div>
-
-						<div>
-							<div class="flex items-center justify-between">
-								<label for="profile-email" class="block text-xs font-semibold">
-									Recovery Email
-								</label>
-								{#if profile?.hasEmail}
-									<span class="text-[11px] font-medium text-(--ka-ink-muted)">
-										{profile.maskedEmail ?? 'Linked'} ·
-										{profile.emailVerified ? 'Verified' : 'Unverified'}
-									</span>
-								{/if}
-							</div>
-							<div class="mt-1.5 flex gap-2">
-								<input
-									id="profile-email"
-									type="email"
-									bind:value={emailInput}
-									placeholder={profile?.hasEmail
-										? 'Enter new email to replace'
-										: 'Add recovery email'}
-									class="w-full rounded-lg border border-(--ka-border) bg-(--ka-surface) px-3 py-2 text-sm focus:border-(--ka-border-strong) focus:outline-none"
-								/>
-								{#if profile?.hasEmail && !profile.emailVerified}
-									<button
-										type="button"
-										disabled={verifying}
-										onclick={() => void handleResendVerification()}
-										class="shrink-0 cursor-pointer rounded-lg border border-(--ka-border) bg-(--ka-surface) px-3 py-2 text-xs font-semibold hover:border-(--ka-border-strong) disabled:opacity-50"
+						<div class="flex items-start justify-between gap-3">
+							<div class="flex min-w-0 items-center gap-3.5">
+								<AvatarEmblem emblem={avatarEmblem} accent={accentPreset} size="lg" />
+								<div class="min-w-0">
+									<p
+										class="text-[10px] font-semibold tracking-[0.14em] text-(--ka-ink-muted) uppercase"
 									>
-										{verifying ? 'Sending...' : 'Verify'}
-									</button>
-								{/if}
-							</div>
-						</div>
-					</div>
-
-					<div>
-						<label for="profile-bio" class="block text-xs font-semibold">Short Bio</label>
-						<textarea
-							id="profile-bio"
-							rows={2}
-							maxlength={160}
-							bind:value={bioInput}
-							placeholder="Favorite circuit, lap goal, or arcade motto..."
-							class="mt-1.5 w-full rounded-lg border border-(--ka-border) bg-(--ka-surface) px-3 py-2 text-sm focus:border-(--ka-border-strong) focus:outline-none"
-						></textarea>
-					</div>
-
-					<div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-						<div>
-							<p class="text-xs font-semibold">Emblem</p>
-							<div class="mt-2 flex flex-wrap gap-2">
-								{#each AVATAR_EMBLEM_OPTIONS as item (item.id)}
-									<button
-										type="button"
-										aria-pressed={avatarEmblem === item.id}
-										onclick={() => (avatarEmblem = item.id)}
-										class={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
-											avatarEmblem === item.id
-												? 'border-(--ka-ink) bg-(--ka-subtle) text-(--ka-ink)'
-												: 'border-(--ka-border) bg-(--ka-surface) text-(--ka-ink-secondary) hover:border-(--ka-border-strong)'
-										}`}
-									>
-										<span>{item.label}</span>
-									</button>
-								{/each}
-							</div>
-						</div>
-
-						<div>
-							<p class="text-xs font-semibold">Badge Color</p>
-							<div class="mt-2 flex flex-wrap gap-2.5">
-								{#each ACCENT_PRESET_OPTIONS as opt (opt.id)}
-									<button
-										type="button"
-										aria-label={opt.label}
-										aria-pressed={accentPreset === opt.id}
-										onclick={() => (accentPreset = opt.id)}
-										class={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 transition-transform ${
-											accentPreset === opt.id
-												? 'scale-110 border-(--ka-ink)'
-												: 'border-transparent opacity-80 hover:opacity-100'
-										}`}
-										style={`background-color: ${GAME_ACCENT_PRESETS[opt.id].accent};`}
-									></button>
-								{/each}
-							</div>
-						</div>
-					</div>
-				</section>
-
-				<!-- Section 2: Synced Gameplay, Audio & Display Preferences -->
-				<section class="py-8" aria-labelledby="profile-prefs-heading">
-					<h2 id="profile-prefs-heading" class="text-base font-bold">
-						Display, Audio &amp; Control Preferences
-					</h2>
-					<p class="mt-1 text-xs text-(--ka-ink-secondary)">
-						Synced automatically whenever you sign in across devices.
-					</p>
-
-					<div class="mt-5 divide-y divide-(--ka-border) border-t border-(--ka-border)">
-						<div class="flex flex-wrap items-center justify-between gap-3 py-3.5">
-							<div>
-								<p class="text-sm font-semibold">Appearance Theme</p>
-								<p class="text-xs text-(--ka-ink-secondary)">Default hub and HUD contrast.</p>
-							</div>
-							<div class="flex gap-1.5">
-								{#each ['day', 'night'] as mode (mode)}
-									<button
-										type="button"
-										aria-pressed={prefs.theme === mode}
-										onclick={() => (prefs = { ...prefs, theme: mode as 'day' | 'night' })}
-										class={`cursor-pointer rounded-md border px-3 py-1 text-xs font-semibold capitalize ${
-											prefs.theme === mode
-												? 'border-(--ka-ink) bg-(--ka-ink) text-(--ka-canvas)'
-												: 'border-(--ka-border) bg-(--ka-surface) text-(--ka-ink-secondary)'
-										}`}
-									>
-										{mode}
-									</button>
-								{/each}
-							</div>
-						</div>
-
-						<div class="flex items-center justify-between gap-3 py-3.5">
-							<div>
-								<p class="text-sm font-semibold">Screen Shake</p>
-								<p class="text-xs text-(--ka-ink-secondary)">
-									Impact micro-shake during crashes and smashes.
-								</p>
-							</div>
-							<button
-								type="button"
-								aria-pressed={prefs.screenShake}
-								onclick={() => (prefs = { ...prefs, screenShake: !prefs.screenShake })}
-								class="cursor-pointer rounded-md border border-(--ka-border) bg-(--ka-surface) px-3 py-1 text-xs font-semibold hover:border-(--ka-border-strong)"
-							>
-								{prefs.screenShake ? 'Enabled' : 'Disabled'}
-							</button>
-						</div>
-
-						<div class="flex items-center justify-between gap-3 py-3.5">
-							<div>
-								<p class="text-sm font-semibold">Control Hints</p>
-								<p class="text-xs text-(--ka-ink-secondary)">
-									Show keycap prompts on game start screens.
-								</p>
-							</div>
-							<button
-								type="button"
-								aria-pressed={prefs.controlHints}
-								onclick={() => (prefs = { ...prefs, controlHints: !prefs.controlHints })}
-								class="cursor-pointer rounded-md border border-(--ka-border) bg-(--ka-surface) px-3 py-1 text-xs font-semibold hover:border-(--ka-border-strong)"
-							>
-								{prefs.controlHints ? 'Shown' : 'Hidden'}
-							</button>
-						</div>
-
-						<div class="flex flex-wrap items-center justify-between gap-3 py-3.5">
-							<div>
-								<p class="text-sm font-semibold">On-Screen Touch Controls</p>
-								<p class="text-xs text-(--ka-ink-secondary)">
-									Auto-detect mobile devices or force display.
-								</p>
-							</div>
-							<div class="flex gap-1.5">
-								{#each ['auto', 'always', 'off'] as tc (tc)}
-									<button
-										type="button"
-										aria-pressed={prefs.touchControls === tc}
-										onclick={() => (prefs = { ...prefs, touchControls: tc as TouchControlMode })}
-										class={`cursor-pointer rounded-md border px-3 py-1 text-xs font-semibold capitalize ${
-											prefs.touchControls === tc
-												? 'border-(--ka-ink) bg-(--ka-ink) text-(--ka-canvas)'
-												: 'border-(--ka-border) bg-(--ka-surface) text-(--ka-ink-secondary)'
-										}`}
-									>
-										{tc}
-									</button>
-								{/each}
-							</div>
-						</div>
-
-						<div class="space-y-3 py-3.5">
-							<div class="flex items-center justify-between">
-								<div>
-									<p class="text-sm font-semibold">Audio &amp; Mix</p>
-									<p class="text-xs text-(--ka-ink-secondary)">Master mute and channel gain.</p>
+										{profile?.authProvider === 'google' ? 'Google Linked' : 'Local Account'}
+										{#if profile?.emailVerified}
+											· Verified
+										{/if}
+									</p>
+									<h1 class="mt-0.5 truncate text-xl font-bold tracking-tight sm:text-2xl">
+										{profile?.handle ?? authState.user.handle}
+									</h1>
 								</div>
-								<button
-									type="button"
-									aria-pressed={prefs.audioMuted}
-									onclick={() => (prefs = { ...prefs, audioMuted: !prefs.audioMuted })}
-									class="cursor-pointer rounded-md border border-(--ka-border) bg-(--ka-surface) px-3 py-1 text-xs font-semibold hover:border-(--ka-border-strong)"
-								>
-									{prefs.audioMuted ? 'Muted' : 'Audio On'}
-								</button>
 							</div>
 
-							<div class="grid grid-cols-1 gap-4 pt-1 sm:grid-cols-2">
-								<label class="block text-xs text-(--ka-ink-secondary)">
-									<span class="flex justify-between font-semibold text-(--ka-ink)">
-										<span>Music (BGM)</span>
-										<span class="font-mono">{Math.round(prefs.bgmVolume * 100)}%</span>
-									</span>
-									<input
-										type="range"
-										min="0"
-										max="1"
-										step="0.05"
-										bind:value={prefs.bgmVolume}
-										class="mt-1.5 w-full accent-[#141413]"
-									/>
-								</label>
-
-								<label class="block text-xs text-(--ka-ink-secondary)">
-									<span class="flex justify-between font-semibold text-(--ka-ink)">
-										<span>Sound Effects</span>
-										<span class="font-mono">{Math.round(prefs.sfxVolume * 100)}%</span>
-									</span>
-									<input
-										type="range"
-										min="0"
-										max="1"
-										step="0.05"
-										bind:value={prefs.sfxVolume}
-										class="mt-1.5 w-full accent-[#141413]"
-									/>
-								</label>
-							</div>
-						</div>
-					</div>
-
-					<div class="pt-5">
-						<button
-							type="submit"
-							data-testid="save-profile-btn"
-							disabled={saving}
-							class="inline-flex min-h-10 cursor-pointer items-center justify-center rounded-lg bg-(--ka-cta-bg) px-5 py-2 text-xs font-semibold tracking-wider text-(--ka-cta-ink) uppercase hover:bg-(--ka-cta-hover) disabled:opacity-50"
-						>
-							{saving ? 'Saving...' : 'Save Profile & Preferences'}
-						</button>
-					</div>
-				</section>
-			</form>
-
-			<!-- Section 3: Password Security -->
-			<section
-				class="border-t border-(--ka-border) py-8"
-				aria-labelledby="profile-security-heading"
-			>
-				<h2 id="profile-security-heading" class="text-base font-bold">Password &amp; Security</h2>
-				<p class="mt-1 text-xs text-(--ka-ink-secondary)">
-					{profile?.authProvider === 'google'
-						? 'You signed in with Google. You may also set a handle password below.'
-						: 'Update your sign-in password (minimum 8 characters).'}
-				</p>
-
-				{#if passwordError}
-					<p
-						role="alert"
-						class="mt-3 border-l-2 border-[#b92b27] pl-3 text-xs font-medium text-(--ka-warn-ink)"
-					>
-						{passwordError}
-					</p>
-				{/if}
-				{#if passwordNotice}
-					<p
-						role="status"
-						class="mt-3 border-l-2 border-(--ka-sage-border) pl-3 text-xs font-medium text-(--ka-sage-ink)"
-					>
-						{passwordNotice}
-					</p>
-				{/if}
-
-				<form
-					class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
-					onsubmit={handleSavePassword}
-				>
-					{#if profile?.authProvider === 'local'}
-						<div class="flex-1">
-							<label for="current-password" class="block text-xs font-semibold">
-								Current Password
-							</label>
-							<input
-								id="current-password"
-								type="password"
-								required
-								bind:value={currentPassword}
-								class="mt-1 w-full rounded-lg border border-(--ka-border) bg-(--ka-surface) px-3 py-2 text-sm focus:border-(--ka-border-strong) focus:outline-none"
-							/>
-						</div>
-					{/if}
-					<div class="flex-1">
-						<label for="new-password" class="block text-xs font-semibold">New Password</label>
-						<input
-							id="new-password"
-							type="password"
-							required
-							minlength={8}
-							bind:value={newPassword}
-							class="mt-1 w-full rounded-lg border border-(--ka-border) bg-(--ka-surface) px-3 py-2 text-sm focus:border-(--ka-border-strong) focus:outline-none"
-						/>
-					</div>
-					<button
-						type="submit"
-						disabled={savingPassword}
-						class="min-h-10 shrink-0 cursor-pointer rounded-lg border border-(--ka-border) bg-(--ka-surface) px-4 py-2 text-xs font-semibold hover:border-(--ka-border-strong) disabled:opacity-50"
-					>
-						{savingPassword ? 'Updating...' : 'Update Password'}
-					</button>
-				</form>
-			</section>
-
-			<!-- Section 4: Career Progress Summary -->
-			<section class="border-t border-(--ka-border) py-8" aria-labelledby="profile-games-heading">
-				<h2 id="profile-games-heading" class="text-base font-bold">Saved Game Progress</h2>
-				<ul class="mt-4 divide-y divide-(--ka-border) border-t border-(--ka-border)">
-					{#each getPlayableCatalog() as game (game.slug)}
-						{@const summary = authState.summaries[game.slug]?.resumeSummary}
-						<li class="flex flex-wrap items-center justify-between gap-3 py-3.5">
-							<div>
-								<p class="text-sm font-semibold">{game.title}</p>
-								<p class="font-mono text-xs text-(--ka-ink-secondary)">
-									{summary ?? 'No cloud save synced yet'}
-								</p>
-							</div>
-							<a
-								href={resolve('/games/[slug]', { slug: game.slug })}
-								class="text-xs font-semibold text-(--ka-ink) underline underline-offset-4 hover:opacity-75"
+							<button
+								type="button"
+								data-testid="profile-signout-btn"
+								onclick={() => (signOutOpen = true)}
+								class="shrink-0 cursor-pointer rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-3 py-1.5 text-xs font-semibold text-(--ka-ink) transition-colors hover:border-(--ka-border-strong)"
 							>
-								Play {game.title} →
-							</a>
-						</li>
-					{/each}
-				</ul>
-			</section>
+								Sign Out
+							</button>
+						</div>
 
-			<!-- Section 5: Data Portability & Account Deletion -->
-			<section class="border-t border-(--ka-border) py-8" aria-labelledby="profile-privacy-heading">
-				<h2 id="profile-privacy-heading" class="text-base font-bold">Data &amp; Privacy</h2>
-				<p class="mt-1 text-xs text-(--ka-ink-secondary)">
-					Download a complete JSON copy of your account records or permanently delete your account
-					and saved cloud progress.
-				</p>
+						{#if profile?.bio}
+							<p class="mt-3 text-xs leading-relaxed text-(--ka-ink-secondary)">{profile.bio}</p>
+						{/if}
 
-				{#if exportError}
-					<p
-						role="alert"
-						class="mt-3 border-l-2 border-[#b92b27] pl-3 text-xs font-medium text-(--ka-warn-ink)"
-					>
-						{exportError}
-					</p>
-				{/if}
-				{#if exportNotice}
-					<p
-						role="status"
-						class="mt-3 border-l-2 border-(--ka-sage-border) pl-3 text-xs font-medium text-(--ka-sage-ink)"
-					>
-						{exportNotice}
-					</p>
-				{/if}
+						<div
+							class="mt-4 flex items-center justify-between rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-3.5 py-2.5"
+						>
+							<span
+								class="text-[11px] font-semibold tracking-wider text-(--ka-ink-muted) uppercase"
+							>
+								Arcade Points
+							</span>
+							<span class="font-mono text-lg font-bold tabular-nums">
+								{authState.globalPoints}
+							</span>
+						</div>
+					</section>
 
-				<div class="mt-4 flex flex-wrap items-center gap-3">
-					<button
-						type="button"
-						data-testid="export-account-btn"
-						disabled={exportingData}
-						onclick={() => void handleExportData()}
-						class="min-h-10 cursor-pointer rounded-lg border border-(--ka-border) bg-(--ka-surface) px-4 py-2 text-xs font-semibold hover:border-(--ka-border-strong) disabled:opacity-50"
+					<!-- Saved Game Progress -->
+					<section
+						class="rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5"
+						aria-labelledby="profile-games-heading"
 					>
-						{exportingData ? 'Preparing Export...' : 'Download My Data (JSON)'}
-					</button>
-					<button
-						type="button"
-						data-testid="open-delete-account-btn"
-						onclick={() => {
-							deleteConfirmOpen = !deleteConfirmOpen;
-							deleteError = null;
-							deleteHandleInput = '';
-						}}
-						class="min-h-10 cursor-pointer rounded-lg border border-[#b92b27]/40 bg-(--ka-surface) px-4 py-2 text-xs font-semibold text-[#b92b27] hover:border-[#b92b27]"
-					>
-						{deleteConfirmOpen ? 'Cancel Deletion' : 'Delete Account'}
-					</button>
-				</div>
+						<h2 id="profile-games-heading" class="text-sm font-bold">Saved Game Progress</h2>
+						<ul class="mt-3 divide-y divide-(--ka-border)">
+							{#each getPlayableCatalog() as game (game.slug)}
+								{@const summary = authState.summaries[game.slug]?.resumeSummary}
+								<li class="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+									<div class="min-w-0">
+										<p class="text-xs font-semibold text-(--ka-ink)">{game.title}</p>
+										<p class="truncate font-mono text-[11px] text-(--ka-ink-secondary)">
+											{summary ?? 'No cloud save synced'}
+										</p>
+									</div>
+									<a
+										href={resolve('/games/[slug]', { slug: game.slug })}
+										class="inline-flex shrink-0 items-center gap-1 rounded-md border border-(--ka-border) bg-(--ka-subtle) px-2.5 py-1 text-[11px] font-semibold text-(--ka-ink) hover:border-(--ka-border-strong)"
+									>
+										<span>Play</span>
+										<svg viewBox="0 0 20 20" class="h-3 w-3" fill="none" aria-hidden="true">
+											<path
+												d="M5 10h10m0 0-3.5-3.5M15 10l-3.5 3.5"
+												stroke="currentColor"
+												stroke-width="1.8"
+												stroke-linecap="round"
+												stroke-linejoin="round"
+											/>
+										</svg>
+									</a>
+								</li>
+							{/each}
+						</ul>
+					</section>
 
-				{#if deleteConfirmOpen}
-					<form
-						class="mt-4 max-w-md space-y-3 border-l-2 border-[#b92b27] pl-4"
-						onsubmit={handleDeleteAccount}
+					<!-- Password & Security -->
+					<section
+						class="rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5"
+						aria-labelledby="profile-security-heading"
 					>
-						<p class="text-xs leading-relaxed text-(--ka-ink-secondary)">
-							This permanently removes your profile, leaderboard scores, saves, and support history.
-							Type your handle <strong class="text-(--ka-ink)">
-								{profile?.handle ?? authState.user.handle}
-							</strong> to confirm.
+						<h2 id="profile-security-heading" class="text-sm font-bold">Password &amp; Security</h2>
+						<p class="mt-1 text-xs text-(--ka-ink-secondary)">
+							{profile?.authProvider === 'google'
+								? 'Signed in with Google. Optional handle password below.'
+								: 'Update your sign-in password (minimum 8 characters).'}
 						</p>
-						{#if deleteError}
-							<p role="alert" class="text-xs font-medium text-(--ka-warn-ink)">
-								{deleteError}
+
+						{#if passwordError}
+							<p
+								role="alert"
+								class="mt-3 border-l-2 border-[#b92b27] pl-3 text-xs font-medium text-(--ka-warn-ink)"
+							>
+								{passwordError}
 							</p>
 						{/if}
-						<div class="flex flex-wrap gap-2">
-							<input
-								type="text"
-								required
-								data-testid="delete-handle-input"
-								bind:value={deleteHandleInput}
-								placeholder="Confirm player handle"
-								class="min-w-44 flex-1 rounded-lg border border-(--ka-border) bg-(--ka-surface) px-3 py-2 text-sm focus:border-[#b92b27] focus:outline-none"
-							/>
+						{#if passwordNotice}
+							<p
+								role="status"
+								class="mt-3 border-l-2 border-(--ka-sage-border) pl-3 text-xs font-medium text-(--ka-sage-ink)"
+							>
+								{passwordNotice}
+							</p>
+						{/if}
+
+						<form class="mt-3.5 space-y-3" onsubmit={handleSavePassword}>
+							{#if profile?.authProvider === 'local'}
+								<div>
+									<label for="current-password" class="block text-xs font-semibold">
+										Current Password
+									</label>
+									<input
+										id="current-password"
+										type="password"
+										required
+										bind:value={currentPassword}
+										class="mt-1 w-full rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-3 py-2 text-sm focus:border-(--ka-border-strong) focus:outline-none"
+									/>
+								</div>
+							{/if}
+							<div>
+								<label for="new-password" class="block text-xs font-semibold">New Password</label>
+								<input
+									id="new-password"
+									type="password"
+									required
+									minlength={8}
+									bind:value={newPassword}
+									class="mt-1 w-full rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-3 py-2 text-sm focus:border-(--ka-border-strong) focus:outline-none"
+								/>
+							</div>
 							<button
 								type="submit"
-								data-testid="confirm-delete-account-btn"
-								disabled={deletingAccount}
-								class="min-h-10 cursor-pointer rounded-lg bg-[#b92b27] px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+								disabled={savingPassword}
+								class="min-h-9 w-full cursor-pointer rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-4 py-2 text-xs font-semibold hover:border-(--ka-border-strong) disabled:opacity-50"
 							>
-								{deletingAccount ? 'Deleting...' : 'Permanently Delete'}
+								{savingPassword ? 'Updating...' : 'Update Password'}
 							</button>
-						</div>
+						</form>
+					</section>
+				</aside>
+
+				<!-- Right Main Workspace: Profile Form, Preferences, & Privacy -->
+				<div class="space-y-5 lg:col-span-8">
+					{#if profileError}
+						<p
+							role="alert"
+							class="rounded-lg border border-[#b92b27]/40 bg-(--ka-warn-bg) px-4 py-2.5 text-xs font-medium text-(--ka-warn-ink)"
+						>
+							{profileError}
+						</p>
+					{/if}
+					{#if profileNotice}
+						<p
+							role="status"
+							class="rounded-lg border border-(--ka-sage-border) bg-(--ka-sage-bg) px-4 py-2.5 text-xs font-medium text-(--ka-sage-ink)"
+						>
+							{profileNotice}
+						</p>
+					{/if}
+
+					<form class="space-y-5" onsubmit={handleSaveProfile}>
+						<!-- Section 1: Identity & Customization -->
+						<section
+							class="rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5 sm:p-6"
+							aria-labelledby="profile-identity-heading"
+						>
+							<h2 id="profile-identity-heading" class="text-base font-bold">
+								Identity &amp; Customization
+							</h2>
+							<p class="mt-0.5 text-xs text-(--ka-ink-secondary)">
+								Public handle, optional recovery email, and arcade badge style.
+							</p>
+
+							<div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+								<div>
+									<label for="profile-handle" class="block text-xs font-semibold">
+										Player Handle
+									</label>
+									<input
+										id="profile-handle"
+										type="text"
+										required
+										minlength={3}
+										maxlength={20}
+										bind:value={handleInput}
+										class="mt-1.5 w-full rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-3 py-2 text-sm focus:border-(--ka-border-strong) focus:outline-none"
+									/>
+								</div>
+
+								<div>
+									<div class="flex items-center justify-between gap-2">
+										<label for="profile-email" class="block text-xs font-semibold">
+											Recovery Email
+										</label>
+										{#if profile?.hasEmail}
+											<span class="truncate text-[11px] font-medium text-(--ka-ink-muted)">
+												{profile.maskedEmail ?? 'Linked'} ·
+												{profile.emailVerified ? 'Verified' : 'Unverified'}
+											</span>
+										{/if}
+									</div>
+									<div class="mt-1.5 flex gap-2">
+										<input
+											id="profile-email"
+											type="email"
+											bind:value={emailInput}
+											placeholder={profile?.hasEmail
+												? 'Enter new email to replace'
+												: 'Add recovery email'}
+											class="min-w-0 flex-1 rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-3 py-2 text-sm focus:border-(--ka-border-strong) focus:outline-none"
+										/>
+										{#if profile?.hasEmail && !profile.emailVerified}
+											<button
+												type="button"
+												disabled={verifying}
+												onclick={() => void handleResendVerification()}
+												class="shrink-0 cursor-pointer rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-3 py-2 text-xs font-semibold hover:border-(--ka-border-strong) disabled:opacity-50"
+											>
+												{verifying ? 'Sending...' : 'Verify'}
+											</button>
+										{/if}
+									</div>
+								</div>
+							</div>
+
+							<div class="mt-4">
+								<label for="profile-bio" class="block text-xs font-semibold">Short Bio</label>
+								<textarea
+									id="profile-bio"
+									rows={2}
+									maxlength={160}
+									bind:value={bioInput}
+									placeholder="Favorite circuit, lap goal, or arcade motto..."
+									class="mt-1.5 w-full rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-3 py-2 text-sm focus:border-(--ka-border-strong) focus:outline-none"
+								></textarea>
+							</div>
+
+							<div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+								<div>
+									<p class="text-xs font-semibold">Emblem</p>
+									<div class="mt-2 flex flex-wrap gap-1.5">
+										{#each AVATAR_EMBLEM_OPTIONS as item (item.id)}
+											<button
+												type="button"
+												aria-pressed={avatarEmblem === item.id}
+												onclick={() => (avatarEmblem = item.id)}
+												class={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+													avatarEmblem === item.id
+														? 'border-(--ka-ink) bg-(--ka-ink) text-(--ka-canvas)'
+														: 'border-(--ka-border) bg-(--ka-subtle) text-(--ka-ink-secondary) hover:border-(--ka-border-strong)'
+												}`}
+											>
+												<span>{item.label}</span>
+											</button>
+										{/each}
+									</div>
+								</div>
+
+								<div>
+									<p class="text-xs font-semibold">Badge Color</p>
+									<div class="mt-2 flex flex-wrap gap-2.5">
+										{#each ACCENT_PRESET_OPTIONS as opt (opt.id)}
+											<button
+												type="button"
+												aria-label={opt.label}
+												aria-pressed={accentPreset === opt.id}
+												onclick={() => (accentPreset = opt.id)}
+												class={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 transition-transform ${
+													accentPreset === opt.id
+														? 'scale-110 border-(--ka-ink)'
+														: 'border-transparent opacity-80 hover:opacity-100'
+												}`}
+												style={`background-color: ${GAME_ACCENT_PRESETS[opt.id].accent};`}
+											></button>
+										{/each}
+									</div>
+								</div>
+							</div>
+						</section>
+
+						<!-- Section 2: Synced Gameplay, Audio & Display Preferences -->
+						<section
+							class="rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5 sm:p-6"
+							aria-labelledby="profile-prefs-heading"
+						>
+							<div>
+								<h2 id="profile-prefs-heading" class="text-base font-bold">
+									Display, Audio &amp; Control Preferences
+								</h2>
+								<p class="mt-0.5 text-xs text-(--ka-ink-secondary)">
+									Synced automatically whenever you sign in across devices.
+								</p>
+							</div>
+
+							<div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+								<div
+									class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-(--ka-border) bg-(--ka-subtle) p-3.5"
+								>
+									<div>
+										<p class="text-xs font-semibold">Appearance Theme</p>
+										<p class="text-[11px] text-(--ka-ink-secondary)">Default hub and HUD mode.</p>
+									</div>
+									<div class="flex gap-1">
+										{#each ['day', 'night'] as mode (mode)}
+											<button
+												type="button"
+												aria-pressed={prefs.theme === mode}
+												onclick={() => (prefs = { ...prefs, theme: mode as 'day' | 'night' })}
+												class={`cursor-pointer rounded-md border px-2.5 py-1 text-xs font-semibold capitalize ${
+													prefs.theme === mode
+														? 'border-(--ka-ink) bg-(--ka-ink) text-(--ka-canvas)'
+														: 'border-(--ka-border) bg-(--ka-surface) text-(--ka-ink-secondary)'
+												}`}
+											>
+												{mode}
+											</button>
+										{/each}
+									</div>
+								</div>
+
+								<div
+									class="flex items-center justify-between gap-2 rounded-lg border border-(--ka-border) bg-(--ka-subtle) p-3.5"
+								>
+									<div>
+										<p class="text-xs font-semibold">Screen Shake</p>
+										<p class="text-[11px] text-(--ka-ink-secondary)">Impact feedback on crashes.</p>
+									</div>
+									<button
+										type="button"
+										aria-pressed={prefs.screenShake}
+										onclick={() => (prefs = { ...prefs, screenShake: !prefs.screenShake })}
+										class="cursor-pointer rounded-md border border-(--ka-border) bg-(--ka-surface) px-3 py-1 text-xs font-semibold hover:border-(--ka-border-strong)"
+									>
+										{prefs.screenShake ? 'Enabled' : 'Disabled'}
+									</button>
+								</div>
+
+								<div
+									class="flex items-center justify-between gap-2 rounded-lg border border-(--ka-border) bg-(--ka-subtle) p-3.5"
+								>
+									<div>
+										<p class="text-xs font-semibold">Control Hints</p>
+										<p class="text-[11px] text-(--ka-ink-secondary)">Keycaps on start overlays.</p>
+									</div>
+									<button
+										type="button"
+										aria-pressed={prefs.controlHints}
+										onclick={() => (prefs = { ...prefs, controlHints: !prefs.controlHints })}
+										class="cursor-pointer rounded-md border border-(--ka-border) bg-(--ka-surface) px-3 py-1 text-xs font-semibold hover:border-(--ka-border-strong)"
+									>
+										{prefs.controlHints ? 'Shown' : 'Hidden'}
+									</button>
+								</div>
+
+								<div
+									class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-(--ka-border) bg-(--ka-subtle) p-3.5"
+								>
+									<div>
+										<p class="text-xs font-semibold">Touch Controls</p>
+										<p class="text-[11px] text-(--ka-ink-secondary)">On-screen pad behavior.</p>
+									</div>
+									<div class="flex gap-1">
+										{#each ['auto', 'always', 'off'] as tc (tc)}
+											<button
+												type="button"
+												aria-pressed={prefs.touchControls === tc}
+												onclick={() =>
+													(prefs = { ...prefs, touchControls: tc as TouchControlMode })}
+												class={`cursor-pointer rounded-md border px-2 py-1 text-xs font-semibold capitalize ${
+													prefs.touchControls === tc
+														? 'border-(--ka-ink) bg-(--ka-ink) text-(--ka-canvas)'
+														: 'border-(--ka-border) bg-(--ka-surface) text-(--ka-ink-secondary)'
+												}`}
+											>
+												{tc}
+											</button>
+										{/each}
+									</div>
+								</div>
+
+								<div
+									class="space-y-3 rounded-lg border border-(--ka-border) bg-(--ka-subtle) p-3.5 sm:col-span-2"
+								>
+									<div class="flex items-center justify-between">
+										<div>
+											<p class="text-xs font-semibold">Audio &amp; Mix</p>
+											<p class="text-[11px] text-(--ka-ink-secondary)">
+												Master mute and channel volume levels.
+											</p>
+										</div>
+										<button
+											type="button"
+											aria-pressed={prefs.audioMuted}
+											onclick={() => (prefs = { ...prefs, audioMuted: !prefs.audioMuted })}
+											class="cursor-pointer rounded-md border border-(--ka-border) bg-(--ka-surface) px-3 py-1 text-xs font-semibold hover:border-(--ka-border-strong)"
+										>
+											{prefs.audioMuted ? 'Muted' : 'Audio On'}
+										</button>
+									</div>
+
+									<div class="grid grid-cols-1 gap-4 pt-1 sm:grid-cols-2">
+										<label class="block text-xs text-(--ka-ink-secondary)">
+											<span class="flex justify-between font-semibold text-(--ka-ink)">
+												<span>Music (BGM)</span>
+												<span class="font-mono">{Math.round(prefs.bgmVolume * 100)}%</span>
+											</span>
+											<input
+												type="range"
+												min="0"
+												max="1"
+												step="0.05"
+												bind:value={prefs.bgmVolume}
+												class="mt-1.5 w-full accent-[#255387]"
+											/>
+										</label>
+
+										<label class="block text-xs text-(--ka-ink-secondary)">
+											<span class="flex justify-between font-semibold text-(--ka-ink)">
+												<span>Sound Effects</span>
+												<span class="font-mono">{Math.round(prefs.sfxVolume * 100)}%</span>
+											</span>
+											<input
+												type="range"
+												min="0"
+												max="1"
+												step="0.05"
+												bind:value={prefs.sfxVolume}
+												class="mt-1.5 w-full accent-[#255387]"
+											/>
+										</label>
+									</div>
+								</div>
+							</div>
+
+							<div class="mt-5 flex justify-end border-t border-(--ka-border) pt-4">
+								<button
+									type="submit"
+									data-testid="save-profile-btn"
+									disabled={saving}
+									class="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-lg bg-(--ka-cta-bg) px-5 py-2 text-xs font-semibold tracking-wider text-(--ka-cta-ink) uppercase hover:bg-(--ka-cta-hover) disabled:opacity-50"
+								>
+									{saving ? 'Saving...' : 'Save Changes'}
+								</button>
+							</div>
+						</section>
 					</form>
-				{/if}
-			</section>
+
+					<!-- Section 3: Data Portability & Account Deletion -->
+					<section
+						class="rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5 sm:p-6"
+						aria-labelledby="profile-privacy-heading"
+					>
+						<div class="flex flex-wrap items-center justify-between gap-4">
+							<div>
+								<h2 id="profile-privacy-heading" class="text-base font-bold">Data &amp; Privacy</h2>
+								<p class="mt-0.5 text-xs text-(--ka-ink-secondary)">
+									Export a JSON copy of your records or permanently delete your account.
+								</p>
+							</div>
+							<div class="flex flex-wrap items-center gap-2.5">
+								<button
+									type="button"
+									data-testid="export-account-btn"
+									disabled={exportingData}
+									onclick={() => void handleExportData()}
+									class="min-h-9 cursor-pointer rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-3.5 py-2 text-xs font-semibold hover:border-(--ka-border-strong) disabled:opacity-50"
+								>
+									{exportingData ? 'Preparing Export...' : 'Download My Data (JSON)'}
+								</button>
+								<button
+									type="button"
+									data-testid="open-delete-account-btn"
+									onclick={() => {
+										deleteConfirmOpen = !deleteConfirmOpen;
+										deleteError = null;
+										deleteHandleInput = '';
+									}}
+									class="min-h-9 cursor-pointer rounded-lg border border-[#b92b27]/40 bg-(--ka-subtle) px-3.5 py-2 text-xs font-semibold text-(--ka-warn-ink) hover:border-[#b92b27]"
+								>
+									{deleteConfirmOpen ? 'Cancel Deletion' : 'Delete Account'}
+								</button>
+							</div>
+						</div>
+
+						{#if exportError}
+							<p
+								role="alert"
+								class="mt-3 border-l-2 border-[#b92b27] pl-3 text-xs font-medium text-(--ka-warn-ink)"
+							>
+								{exportError}
+							</p>
+						{/if}
+						{#if exportNotice}
+							<p
+								role="status"
+								class="mt-3 border-l-2 border-(--ka-sage-border) pl-3 text-xs font-medium text-(--ka-sage-ink)"
+							>
+								{exportNotice}
+							</p>
+						{/if}
+
+						{#if deleteConfirmOpen}
+							<form
+								class="mt-4 max-w-lg space-y-3 border-l-2 border-[#b92b27] pl-4"
+								onsubmit={handleDeleteAccount}
+							>
+								<p class="text-xs leading-relaxed text-(--ka-ink-secondary)">
+									This permanently removes your profile, leaderboard scores, saves, and support
+									history. Type your handle <strong class="text-(--ka-ink)">
+										{profile?.handle ?? authState.user.handle}
+									</strong> to confirm.
+								</p>
+								{#if deleteError}
+									<p role="alert" class="text-xs font-medium text-(--ka-warn-ink)">
+										{deleteError}
+									</p>
+								{/if}
+								<div class="flex flex-wrap gap-2">
+									<input
+										type="text"
+										required
+										data-testid="delete-handle-input"
+										bind:value={deleteHandleInput}
+										placeholder="Confirm player handle"
+										class="min-w-44 flex-1 rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-3 py-2 text-sm focus:border-[#b92b27] focus:outline-none"
+									/>
+									<button
+										type="submit"
+										data-testid="confirm-delete-account-btn"
+										disabled={deletingAccount}
+										class="min-h-10 cursor-pointer rounded-lg bg-[#b92b27] px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+									>
+										{deletingAccount ? 'Deleting...' : 'Permanently Delete'}
+									</button>
+								</div>
+							</form>
+						{/if}
+					</section>
+				</div>
+			</div>
 		{/if}
 	</main>
 

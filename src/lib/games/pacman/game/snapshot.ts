@@ -1,12 +1,24 @@
 import { PACMAN_TILE } from '#lib/games/pacman/game/maze.js';
 import type {
 	FreezeInfoState,
+	FruitId,
 	GamePhase,
 	GhostEntity,
 	PacmanHudSnapshot,
 	PacmanStepEvents,
 	SirenTier
 } from '#lib/games/pacman/game/types.js';
+
+export const PACMAN_FRUIT_COLORS: Readonly<Record<FruitId, string>> = {
+	cherry: '#d94440',
+	strawberry: '#d94466',
+	orange: '#d9843b',
+	apple: '#c93430',
+	melon: '#2ea86a',
+	galaxian: '#ecc94b',
+	bell: '#ecc94b',
+	key: '#4eaec9'
+};
 
 export function createHudSnapshotBuffer(
 	ghosts: readonly [GhostEntity, GhostEntity, GhostEntity, GhostEntity]

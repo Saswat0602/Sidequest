@@ -34,9 +34,18 @@
 		<div class="mt-6 flex flex-wrap justify-center gap-3">
 			<a
 				href={resolve('/')}
-				class="inline-flex min-h-10 items-center justify-center rounded-lg bg-(--ka-cta-bg) px-5 py-2 text-xs font-semibold tracking-wider text-(--ka-cta-ink) uppercase hover:bg-(--ka-cta-hover)"
+				class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-(--ka-cta-bg) px-5 py-2 text-xs font-semibold tracking-wider text-(--ka-cta-ink) uppercase hover:bg-(--ka-cta-hover)"
 			>
-				← Back to Game Library
+				<svg viewBox="0 0 20 20" class="h-3.5 w-3.5" fill="none" aria-hidden="true">
+					<path
+						d="M12.5 5 7.5 10l5 5"
+						stroke="currentColor"
+						stroke-width="1.8"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					/>
+				</svg>
+				<span>Game Library</span>
 			</a>
 			<a
 				href={resolve('/support')}

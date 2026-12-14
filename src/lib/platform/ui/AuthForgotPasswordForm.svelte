@@ -78,8 +78,17 @@
 			recoveryNotice = null;
 			onBackToLogin();
 		}}
-		class="w-full cursor-pointer text-center text-xs font-medium text-(--ka-ink-secondary) hover:text-(--ka-ink)"
+		class="inline-flex w-full cursor-pointer items-center justify-center gap-1 text-xs font-medium text-(--ka-ink-secondary) hover:text-(--ka-ink)"
 	>
-		← Back to Sign In
+		<svg viewBox="0 0 20 20" class="h-3.5 w-3.5" fill="none" aria-hidden="true">
+			<path
+				d="M12.5 5 7.5 10l5 5"
+				stroke="currentColor"
+				stroke-width="1.8"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+			/>
+		</svg>
+		<span>Back to Sign In</span>
 	</button>
 </form>

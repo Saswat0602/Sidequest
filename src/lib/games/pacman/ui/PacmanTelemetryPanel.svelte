@@ -25,7 +25,7 @@
 <aside
 	data-testid="pacman-telemetry-panel"
 	aria-label="1980 Ghost AI Telemetry"
-	class="absolute top-2 right-2 z-15 flex max-h-[calc(100%-1rem)] w-56 shrink-0 flex-col overflow-y-auto rounded-xl border border-(--ka-border) bg-(--ka-surface)/95 p-3 text-xs text-(--ka-ink) shadow-lg backdrop-blur-sm lg:static lg:z-auto lg:h-full lg:max-h-none lg:w-64 lg:bg-(--ka-surface) lg:shadow-none"
+	class="flex max-h-[calc(100%-5rem)] w-56 shrink-0 flex-col gap-3 overflow-y-auto rounded-xl border border-(--ka-border) bg-(--ka-surface)/95 p-3 text-xs text-(--ka-ink) shadow-lg backdrop-blur-sm max-lg:absolute max-lg:top-16 max-lg:right-3 max-lg:z-15 lg:max-h-[calc(100dvh-16rem)] lg:w-full lg:bg-(--ka-surface) lg:p-4 lg:shadow-none"
 >
 	<div
 		class="border-b border-(--ka-border) pb-2 text-[11px] font-bold tracking-[0.14em] text-(--ka-ink-muted) uppercase"

@@ -2,6 +2,7 @@
 	import { getContext, onMount } from 'svelte';
 	import { PacmanAudio } from '#lib/games/pacman/audio/arcade-sound.js';
 	import { PacmanSimulation } from '#lib/games/pacman/game/engine.js';
+	import { PACMAN_FRUIT_COLORS } from '#lib/games/pacman/game/snapshot.js';
 	import type { Direction, FruitId, PacmanHudSnapshot } from '#lib/games/pacman/game/types.js';
 	import {
 		createPacmanScoreSubmission,
@@ -10,6 +11,7 @@
 		type PacmanSave
 	} from '#lib/games/pacman/progression/save.js';
 	import PacmanCanvas from '#lib/games/pacman/ui/PacmanCanvas.svelte';
+	import PacmanGuideCard from '#lib/games/pacman/ui/PacmanGuideCard.svelte';
 	import PacmanOverlays from '#lib/games/pacman/ui/PacmanOverlays.svelte';
 	import PacmanTelemetryPanel from '#lib/games/pacman/ui/PacmanTelemetryPanel.svelte';
 	import PacmanTouchPad from '#lib/games/pacman/ui/PacmanTouchPad.svelte';
@@ -72,17 +74,6 @@
 				? false
 				: touchPointerState.detected
 	);
-
-	const fruitColorMap: Readonly<Record<FruitId, string>> = {
-		cherry: '#d94440',
-		strawberry: '#d94466',
-		orange: '#d9843b',
-		apple: '#c93430',
-		melon: '#2ea86a',
-		galaxian: '#ecc94b',
-		bell: '#ecc94b',
-		key: '#4eaec9'
-	};
 
 	const modeBadgeText = $derived(snapshot.frightTimer > 0 ? 'FRIGHT' : snapshot.globalMode);
 
@@ -290,105 +281,14 @@
 
 <div
 	data-testid="pacman-cabinet"
-	class="flex h-full w-full flex-col overflow-hidden bg-(--ka-canvas) text-(--ka-ink) select-none"
+	class="relative flex h-full w-full flex-col overflow-hidden bg-(--ka-canvas) text-(--ka-ink) select-none"
 >
-	<!-- Compact Arcade Telemetry Header -->
 	<div
-		data-testid="pacman-hud"
-		class="shrink-0 border-b border-(--ka-border) bg-(--ka-surface) px-3 py-1.5 sm:px-5"
+		class="mx-auto flex h-full min-h-0 w-full max-w-[1440px] flex-1 flex-col gap-2 overflow-hidden p-2 sm:p-3 lg:flex-row lg:items-stretch lg:justify-center lg:gap-6 lg:px-8 lg:py-4"
 	>
-		<div class="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2">
-			<div class="flex items-center gap-4 sm:gap-6">
-				<div>
-					<div class="text-[10px] font-bold tracking-wider text-(--ka-warn-ink) uppercase">1UP</div>
-					<div data-testid="pacman-score" class="font-mono text-sm font-bold tabular-nums">
-						{String(snapshot.score).padStart(2, '0')}
-					</div>
-				</div>
-				<div>
-					<div
-						class="text-[10px] font-bold tracking-wider uppercase"
-						style={`color: ${cobaltInk};`}
-					>
-						High Score
-					</div>
-					<div data-testid="pacman-high" class="font-mono text-sm font-bold tabular-nums">
-						{String(displayHigh).padStart(2, '0')}
-					</div>
-				</div>
-				<div>
-					<div class="text-[10px] font-bold tracking-wider text-(--ka-ink-muted) uppercase">
-						Level
-					</div>
-					<div data-testid="pacman-level" class="font-mono text-sm font-bold tabular-nums">
-						{String(snapshot.level).padStart(2, '0')}
-					</div>
-				</div>
-				<div class="hidden sm:block">
-					<div class="text-[10px] font-bold tracking-wider text-(--ka-ink-muted) uppercase">
-						Mode
-					</div>
-					<div
-						data-testid="pacman-mode"
-						class="font-mono text-xs font-bold"
-						style={`color: ${cobaltInk};`}
-					>
-						{modeBadgeText}
-					</div>
-				</div>
-			</div>
-
-			<div class="flex items-center gap-3">
-				<div
-					data-testid="pacman-lives"
-					aria-label={`Lives remaining: ${snapshot.lives}`}
-					class="flex items-center gap-1"
-				>
-					{#each Array.from({ length: Math.max(0, snapshot.lives - 1) }, (_, idx) => idx) as idx (idx)}
-						<svg viewBox="0 0 20 20" class="h-4 w-4" aria-hidden="true">
-							<path d="M10 10 L18 5 A9 9 0 1 0 18 15 Z" fill="#f5c948" />
-						</svg>
-					{/each}
-				</div>
-
-				<div
-					data-testid="pacman-fruits"
-					class="hidden items-center gap-1 sm:flex"
-					aria-hidden="true"
-				>
-					{#each fruitHistory as fruitId, idx (`${fruitId}-${idx}`)}
-						<span
-							class="inline-block h-2.5 w-2.5 rounded-full border border-(--ka-border)"
-							style={`background-color:${fruitColorMap[fruitId]};`}
-							title={fruitId}
-						></span>
-					{/each}
-				</div>
-
-				<button
-					type="button"
-					data-testid="pacman-ai-toggle"
-					aria-pressed={aiDebug}
-					onclick={(e) => handleButtonClick(e, toggleAi)}
-					class={`inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
-						aiDebug
-							? 'border-[#255387] bg-[#255387] text-white'
-							: 'border-(--ka-border) bg-(--ka-subtle) text-(--ka-ink) hover:border-(--ka-border-strong)'
-					}`}
-				>
-					<span>AI Debug</span>
-					<span class="hidden font-mono text-[10px] opacity-80 sm:inline">T</span>
-				</button>
-			</div>
-		</div>
-	</div>
-
-	<!-- Center Stage + Optional AI Panel + Touch D-Pad -->
-	<div
-		class="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col items-stretch justify-center gap-2 p-2 sm:p-3 landscape:flex-row"
-	>
+		<!-- Maze Stage + Optional Touch D-Pad -->
 		<div
-			class="relative flex min-h-0 min-w-0 flex-1 items-stretch justify-center gap-3 overflow-hidden"
+			class="order-2 flex min-h-0 min-w-0 flex-1 flex-col items-stretch justify-center gap-2 lg:order-1 landscape:flex-row lg:landscape:flex-col"
 		>
 			<div
 				bind:this={stageSlotEl}
@@ -396,7 +296,7 @@
 			>
 				<div
 					data-testid="pacman-stage"
-					class="relative overflow-hidden rounded-xl border-2 border-[#255387] bg-[#101319] shadow-sm"
+					class="relative overflow-hidden rounded-xl border border-(--ka-border-strong) bg-[#0b0e16] shadow-lg"
 					style={stageBoxStyle}
 				>
 					<PacmanCanvas
@@ -423,13 +323,125 @@
 				</div>
 			</div>
 
-			{#if aiDebug}
-				<PacmanTelemetryPanel {snapshot} />
+			{#if touchControlsEnabled && phase !== 'MENU'}
+				<PacmanTouchPad onPress={handleDpadPress} />
 			{/if}
 		</div>
 
-		{#if touchControlsEnabled && phase !== 'MENU'}
-			<PacmanTouchPad onPress={handleDpadPress} />
-		{/if}
+		<!-- Mobile Slim Scoreboard / Desktop Companion Arcade Console -->
+		<aside
+			class="order-1 flex shrink-0 flex-col gap-3 lg:order-2 lg:w-80 lg:justify-center xl:w-88"
+			aria-label="Scoreboard and Ghost AI Console"
+		>
+			<div
+				data-testid="pacman-hud"
+				class="rounded-xl border border-(--ka-border) bg-(--ka-surface) px-3 py-1.5 lg:p-4"
+			>
+				<div
+					class="flex flex-wrap items-center justify-between gap-2 lg:grid lg:grid-cols-2 lg:gap-3"
+				>
+					<div class="lg:rounded-lg lg:border lg:border-(--ka-border) lg:bg-(--ka-subtle) lg:p-2.5">
+						<div class="text-[10px] font-bold tracking-wider text-(--ka-warn-ink) uppercase">
+							1UP
+						</div>
+						<div
+							data-testid="pacman-score"
+							class="font-mono text-sm font-bold tabular-nums lg:text-lg"
+						>
+							{String(snapshot.score).padStart(2, '0')}
+						</div>
+					</div>
+					<div class="lg:rounded-lg lg:border lg:border-(--ka-border) lg:bg-(--ka-subtle) lg:p-2.5">
+						<div
+							class="text-[10px] font-bold tracking-wider uppercase"
+							style={`color: ${cobaltInk};`}
+						>
+							High Score
+						</div>
+						<div
+							data-testid="pacman-high"
+							class="font-mono text-sm font-bold tabular-nums lg:text-lg"
+						>
+							{String(displayHigh).padStart(2, '0')}
+						</div>
+					</div>
+					<div class="lg:rounded-lg lg:border lg:border-(--ka-border) lg:bg-(--ka-subtle) lg:p-2.5">
+						<div class="text-[10px] font-bold tracking-wider text-(--ka-ink-muted) uppercase">
+							Level
+						</div>
+						<div data-testid="pacman-level" class="font-mono text-sm font-bold tabular-nums">
+							{String(snapshot.level).padStart(2, '0')}
+						</div>
+					</div>
+					<div
+						class="hidden sm:block lg:rounded-lg lg:border lg:border-(--ka-border) lg:bg-(--ka-subtle) lg:p-2.5"
+					>
+						<div class="text-[10px] font-bold tracking-wider text-(--ka-ink-muted) uppercase">
+							Mode
+						</div>
+						<div
+							data-testid="pacman-mode"
+							class="font-mono text-xs font-bold lg:text-sm"
+							style={`color: ${cobaltInk};`}
+						>
+							{modeBadgeText}
+						</div>
+					</div>
+
+					<div
+						class="flex items-center gap-3 lg:col-span-2 lg:justify-between lg:border-t lg:border-(--ka-border) lg:pt-2.5"
+					>
+						<div class="flex items-center gap-2.5">
+							<div
+								data-testid="pacman-lives"
+								aria-label={`Lives remaining: ${snapshot.lives}`}
+								class="flex items-center gap-1"
+							>
+								{#each Array.from({ length: Math.max(0, snapshot.lives - 1) }, (_, idx) => idx) as idx (idx)}
+									<svg viewBox="0 0 20 20" class="h-4 w-4" aria-hidden="true">
+										<path d="M10 10 L18 5 A9 9 0 1 0 18 15 Z" fill="#f5c948" />
+									</svg>
+								{/each}
+							</div>
+
+							<div
+								data-testid="pacman-fruits"
+								class="hidden items-center gap-1 sm:flex"
+								aria-hidden="true"
+							>
+								{#each fruitHistory as fruitId, idx (`${fruitId}-${idx}`)}
+									<span
+										class="inline-block h-2.5 w-2.5 rounded-full border border-(--ka-border)"
+										style={`background-color:${PACMAN_FRUIT_COLORS[fruitId]};`}
+										title={fruitId}
+									></span>
+								{/each}
+							</div>
+						</div>
+
+						<button
+							type="button"
+							data-testid="pacman-ai-toggle"
+							aria-pressed={aiDebug}
+							onclick={(e) => handleButtonClick(e, toggleAi)}
+							class={`inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+								aiDebug
+									? 'border-[#255387] bg-[#255387] text-white'
+									: 'border-(--ka-border) bg-(--ka-subtle) text-(--ka-ink) hover:border-(--ka-border-strong)'
+							}`}
+						>
+							<span>AI Debug</span>
+							<span class="hidden font-mono text-[10px] opacity-80 sm:inline">T</span>
+						</button>
+					</div>
+				</div>
+			</div>
+
+			{#if aiDebug}
+				<PacmanTelemetryPanel {snapshot} />
+			{:else}
+				<PacmanGuideCard />
+			{/if}
+		</aside>
 	</div>
 </div>
