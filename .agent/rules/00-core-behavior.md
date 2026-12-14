@@ -21,4 +21,4 @@ description: Core behavior, approved engine stack, dependency rules, strict Type
 - **Zero `any` Policy**: Never use `any`, `@ts-ignore`, `@ts-nocheck`, or `eslint-disable`.
 - **Server-Side Security & Persistence**: Follow [rule 13](./13-database-serverless.md) and [rule 14](./14-security-and-secrets.md); never trust `localStorage` or process-local serverless memory for leaderboards or anti-cheat.
 - **Institutional Memory**: Check `.agent/memory/decisions.md` and `.agent/memory/known-issues.md` before debugging tricky subsystems, and append newly discovered pitfalls/decisions afterward.
-- **Visual Restraint**: Respect `--ka-*` Day (`#F5F5F2`) / Night (`#121211`) tokens and non-neon `GameManifest.theme` accents.
+- **Visual Restraint**: Default to **Night** (`#121211`), respect `--ka-*` Night/Day tokens and non-neon `GameManifest.theme` accents, and keep UI hierarchy flat with open canvas + 1px hairline dividers (`border-t`, `divide-y`, `lg:border-l`) instead of nested bordered card boxes (see [rule 07](./07-svelte-ui.md)).

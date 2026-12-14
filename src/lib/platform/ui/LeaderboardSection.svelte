@@ -142,22 +142,20 @@
 	bind:this={sectionEl}
 	id="leaderboards"
 	data-testid="leaderboard-section"
-	class="border-t border-(--ka-border) py-8 sm:py-10"
+	class="border-t border-(--ka-border) py-7 sm:py-8"
 	aria-label="Global and Game Leaderboards"
 >
-	<div class="flex flex-wrap items-center justify-between gap-3">
-		<h2 class="text-xl font-bold tracking-tight text-(--ka-ink)">Leaderboards</h2>
+	<div class="flex flex-wrap items-end justify-between gap-3 border-b border-(--ka-border) pb-3">
+		<h2 class="text-lg font-bold tracking-tight text-(--ka-ink)">Leaderboards</h2>
 
-		<div
-			class="flex flex-wrap items-center gap-1.5 rounded-lg border border-(--ka-border) bg-(--ka-subtle) p-1"
-		>
+		<div class="flex flex-wrap items-center gap-1">
 			<button
 				type="button"
 				data-testid="board-tab-global"
 				onclick={() => selectTab('global')}
-				class={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+				class={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
 					tab === 'global'
-						? 'bg-(--ka-surface) text-(--ka-ink) shadow-xs'
+						? 'bg-(--ka-subtle) text-(--ka-ink)'
 						: 'text-(--ka-ink-secondary) hover:text-(--ka-ink)'
 				}`}
 			>
@@ -169,9 +167,9 @@
 					type="button"
 					data-testid={spec?.tabTestId ?? `board-tab-${game.slug}`}
 					onclick={() => selectTab(game.slug)}
-					class={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+					class={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
 						tab === game.slug
-							? 'bg-(--ka-surface) text-(--ka-ink) shadow-xs'
+							? 'bg-(--ka-subtle) text-(--ka-ink)'
 							: 'text-(--ka-ink-secondary) hover:text-(--ka-ink)'
 					}`}
 				>
@@ -181,14 +179,10 @@
 		</div>
 	</div>
 
-	<div
-		class="mt-5 min-h-40 overflow-hidden rounded-xl border border-(--ka-border) bg-(--ka-surface)"
-	>
+	<div class="mt-3 min-h-36 overflow-hidden">
 		{#if activeGame && activeSpec}
 			{@const selection = filterBySlug[activeGame.slug]}
-			<div
-				class="flex flex-wrap items-center justify-between gap-2 border-b border-(--ka-border) bg-(--ka-subtle) px-4 py-2.5"
-			>
+			<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
 				<div class="flex flex-wrap gap-1.5">
 					{#each activeSpec.primaryOptions as opt (opt.id)}
 						{@const isSelected = selection?.primary === opt.id}
@@ -197,12 +191,12 @@
 							aria-pressed={isSelected}
 							onclick={() => setPrimaryFilter(activeGame.slug, opt.id)}
 							style={isSelected
-								? `border-color: ${activeGame.theme.accent}; background-color: ${activeGame.theme.accent}; color: #ffffff;`
+								? `background-color: ${activeGame.theme.accent}; color: #ffffff;`
 								: ''}
-							class={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+							class={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
 								isSelected
 									? ''
-									: 'border-(--ka-border) bg-(--ka-surface) text-(--ka-ink-secondary) hover:text-(--ka-ink)'
+									: 'text-(--ka-ink-secondary) hover:bg-(--ka-subtle) hover:text-(--ka-ink)'
 							}`}
 						>
 							{opt.label}
@@ -210,17 +204,17 @@
 					{/each}
 				</div>
 				{#if activeSpec.secondaryOptions && activeSpec.secondaryOptions.length > 0}
-					<div class="flex gap-1.5">
+					<div class="flex gap-1">
 						{#each activeSpec.secondaryOptions as opt (opt.id)}
 							{@const isSelected = selection?.secondary === opt.id}
 							<button
 								type="button"
 								aria-pressed={isSelected}
 								onclick={() => setSecondaryFilter(activeGame.slug, opt.id)}
-								class={`rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
+								class={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold ${
 									isSelected
-										? 'border-(--ka-border-strong) bg-(--ka-surface) text-(--ka-ink)'
-										: 'border-transparent text-(--ka-ink-secondary)'
+										? 'bg-(--ka-subtle) text-(--ka-ink)'
+										: 'text-(--ka-ink-secondary) hover:text-(--ka-ink)'
 								}`}
 							>
 								{opt.label}
@@ -254,7 +248,7 @@
 				<div class="overflow-x-auto">
 					<table class="w-full text-left text-xs">
 						<thead
-							class="border-b border-(--ka-border) bg-(--ka-subtle) text-[11px] text-(--ka-ink-muted) uppercase"
+							class="border-b border-(--ka-border) text-[11px] text-(--ka-ink-muted) uppercase"
 						>
 							<tr>
 								<th class="px-4 py-2.5">Rank</th>
@@ -295,9 +289,7 @@
 		{:else if activeSpec}
 			<div class="overflow-x-auto">
 				<table class="w-full text-left text-xs" aria-label={activeSpec.tableLabel}>
-					<thead
-						class="border-b border-(--ka-border) bg-(--ka-subtle) text-[11px] text-(--ka-ink-muted) uppercase"
-					>
+					<thead class="border-b border-(--ka-border) text-[11px] text-(--ka-ink-muted) uppercase">
 						<tr>
 							<th class="px-4 py-2.5">Rank</th>
 							<th class="px-4 py-2.5">{activeSpec.playerColumnLabel}</th>

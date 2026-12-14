@@ -88,7 +88,7 @@
 				</p>
 
 				<section
-					class="mt-6 divide-y divide-(--ka-border) rounded-xl border border-(--ka-border) bg-(--ka-surface) px-5"
+					class="mt-6 divide-y divide-(--ka-border) border-t border-(--ka-border)"
 					aria-label="Frequently Asked Questions"
 				>
 					{#each FAQS as item (item.q)}
@@ -108,9 +108,9 @@
 				</section>
 			</div>
 
-			<!-- Right Column: Support Ticket Card -->
+			<!-- Right Column: Flat Support Form -->
 			<section
-				class="rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5 sm:p-6 lg:col-span-6"
+				class="lg:col-span-6 lg:border-l lg:border-(--ka-border) lg:pl-10"
 				aria-labelledby="support-form-heading"
 			>
 				<h2 id="support-form-heading" class="text-lg font-bold">Contact Support</h2>

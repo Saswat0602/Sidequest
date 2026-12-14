@@ -25,11 +25,9 @@
 <aside
 	data-testid="pacman-telemetry-panel"
 	aria-label="1980 Ghost AI Telemetry"
-	class="flex max-h-[calc(100%-5rem)] w-56 shrink-0 flex-col gap-3 overflow-y-auto rounded-xl border border-(--ka-border) bg-(--ka-surface)/95 p-3 text-xs text-(--ka-ink) shadow-lg backdrop-blur-sm max-lg:absolute max-lg:top-16 max-lg:right-3 max-lg:z-15 lg:max-h-[calc(100dvh-16rem)] lg:w-full lg:bg-(--ka-surface) lg:p-4 lg:shadow-none"
+	class="flex max-h-[calc(100%-5rem)] w-56 shrink-0 flex-col gap-3 overflow-y-auto text-xs text-(--ka-ink) max-lg:absolute max-lg:top-16 max-lg:right-3 max-lg:z-15 max-lg:rounded-xl max-lg:border max-lg:border-(--ka-border) max-lg:bg-(--ka-surface)/95 max-lg:p-3 max-lg:shadow-lg max-lg:backdrop-blur-sm lg:max-h-[calc(100dvh-16rem)] lg:w-full lg:border-t lg:border-(--ka-border) lg:pt-5"
 >
-	<div
-		class="border-b border-(--ka-border) pb-2 text-[11px] font-bold tracking-[0.14em] text-(--ka-ink-muted) uppercase"
-	>
+	<div class="text-[10px] font-bold tracking-[0.14em] text-(--ka-ink-muted) uppercase">
 		1980 AI Telemetry
 	</div>
 
@@ -69,9 +67,9 @@
 	>
 		Ghost Targets
 	</div>
-	<div class="space-y-1.5">
+	<div class="divide-y divide-(--ka-border)">
 		{#each snapshot.ghosts as ghost (ghost.id)}
-			<div class="rounded-lg border border-(--ka-border) bg-(--ka-subtle) p-2">
+			<div class="py-1.5 first:pt-0 last:pb-0">
 				<div class="flex items-center justify-between font-bold">
 					<span class="inline-flex items-center gap-1.5">
 						<span

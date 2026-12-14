@@ -31,18 +31,16 @@
 </script>
 
 <section
-	class="hidden flex-col gap-3.5 rounded-xl border border-(--ka-border) bg-(--ka-surface) p-4 text-xs text-(--ka-ink) lg:flex"
+	class="hidden flex-col gap-4 border-t border-(--ka-border) pt-5 text-xs text-(--ka-ink) lg:flex"
 	aria-label="Ghost Cast and Arcade Scoring"
 >
 	<div>
 		<p class="text-[10px] font-bold tracking-[0.14em] text-(--ka-ink-muted) uppercase">
 			1980 Ghost Roster
 		</p>
-		<ul class="mt-2.5 space-y-2">
+		<ul class="mt-2.5 divide-y divide-(--ka-border)">
 			{#each ghostRows as ghost (ghost.name)}
-				<li
-					class="flex items-start gap-2.5 rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-3 py-2"
-				>
+				<li class="flex items-start gap-2.5 py-2 first:pt-0 last:pb-0">
 					<span
 						class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-full"
 						style={`background-color:${ghost.color};`}
@@ -56,7 +54,9 @@
 		</ul>
 	</div>
 
-	<div class="space-y-2 border-t border-(--ka-border) pt-3 text-[11px] text-(--ka-ink-secondary)">
+	<div
+		class="space-y-1.5 border-t border-(--ka-border) pt-3.5 text-[11px] text-(--ka-ink-secondary)"
+	>
 		<div class="flex items-center justify-between">
 			<span>Dots / Power Pellets</span>
 			<span class="font-mono font-semibold text-(--ka-ink)">10 / 50 pts</span>

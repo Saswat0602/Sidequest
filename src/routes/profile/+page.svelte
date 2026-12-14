@@ -281,13 +281,10 @@
 				</div>
 			</section>
 		{:else}
-			<div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+			<div class="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start lg:gap-0">
 				<!-- Left Column: Account Summary, Career Saves & Password -->
-				<aside class="space-y-5 lg:col-span-4">
-					<section
-						class="rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5 sm:p-6"
-						aria-label="Account Overview"
-					>
+				<aside class="lg:col-span-4 lg:pr-10">
+					<section aria-label="Account Overview">
 						<div class="flex items-start justify-between gap-3">
 							<div class="flex min-w-0 items-center gap-3.5">
 								<AvatarEmblem emblem={avatarEmblem} accent={accentPreset} size="lg" />
@@ -310,7 +307,7 @@
 								type="button"
 								data-testid="profile-signout-btn"
 								onclick={() => (signOutOpen = true)}
-								class="shrink-0 cursor-pointer rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-3 py-1.5 text-xs font-semibold text-(--ka-ink) transition-colors hover:border-(--ka-border-strong)"
+								class="shrink-0 cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium text-(--ka-ink-secondary) transition-colors hover:bg-(--ka-subtle) hover:text-(--ka-ink)"
 							>
 								Sign Out
 							</button>
@@ -321,14 +318,14 @@
 						{/if}
 
 						<div
-							class="mt-4 flex items-center justify-between rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-3.5 py-2.5"
+							class="mt-5 flex items-baseline justify-between border-t border-(--ka-border) pt-3.5"
 						>
 							<span
 								class="text-[11px] font-semibold tracking-wider text-(--ka-ink-muted) uppercase"
 							>
 								Arcade Points
 							</span>
-							<span class="font-mono text-lg font-bold tabular-nums">
+							<span class="font-mono text-xl font-bold tracking-tight tabular-nums">
 								{authState.globalPoints}
 							</span>
 						</div>
@@ -336,7 +333,7 @@
 
 					<!-- Saved Game Progress -->
 					<section
-						class="rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5"
+						class="mt-7 border-t border-(--ka-border) pt-6"
 						aria-labelledby="profile-games-heading"
 					>
 						<h2 id="profile-games-heading" class="text-sm font-bold">Saved Game Progress</h2>
@@ -352,14 +349,14 @@
 									</div>
 									<a
 										href={resolve('/games/[slug]', { slug: game.slug })}
-										class="inline-flex shrink-0 items-center gap-1 rounded-md border border-(--ka-border) bg-(--ka-subtle) px-2.5 py-1 text-[11px] font-semibold text-(--ka-ink) hover:border-(--ka-border-strong)"
+										class="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-(--ka-ink-secondary) transition-colors hover:bg-(--ka-subtle) hover:text-(--ka-ink)"
 									>
 										<span>Play</span>
-										<svg viewBox="0 0 20 20" class="h-3 w-3" fill="none" aria-hidden="true">
+										<svg viewBox="0 0 16 16" class="h-3 w-3" fill="none" aria-hidden="true">
 											<path
-												d="M5 10h10m0 0-3.5-3.5M15 10l-3.5 3.5"
+												d="M6 3.75 10.25 8 6 12.25"
 												stroke="currentColor"
-												stroke-width="1.8"
+												stroke-width="1.6"
 												stroke-linecap="round"
 												stroke-linejoin="round"
 											/>
@@ -372,7 +369,7 @@
 
 					<!-- Password & Security -->
 					<section
-						class="rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5"
+						class="mt-7 border-t border-(--ka-border) pt-6"
 						aria-labelledby="profile-security-heading"
 					>
 						<h2 id="profile-security-heading" class="text-sm font-bold">Password &amp; Security</h2>
@@ -428,7 +425,7 @@
 							<button
 								type="submit"
 								disabled={savingPassword}
-								class="min-h-9 w-full cursor-pointer rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-4 py-2 text-xs font-semibold hover:border-(--ka-border-strong) disabled:opacity-50"
+								class="min-h-9 w-full cursor-pointer rounded-lg border border-(--ka-border) px-4 py-2 text-xs font-semibold transition-colors hover:border-(--ka-border-strong) hover:bg-(--ka-subtle) disabled:opacity-50"
 							>
 								{savingPassword ? 'Updating...' : 'Update Password'}
 							</button>
@@ -437,11 +434,11 @@
 				</aside>
 
 				<!-- Right Main Workspace: Profile Form, Preferences, & Privacy -->
-				<div class="space-y-5 lg:col-span-8">
+				<div class="space-y-9 lg:col-span-8 lg:border-l lg:border-(--ka-border) lg:pl-10">
 					{#if profileError}
 						<p
 							role="alert"
-							class="rounded-lg border border-[#b92b27]/40 bg-(--ka-warn-bg) px-4 py-2.5 text-xs font-medium text-(--ka-warn-ink)"
+							class="border-l-2 border-[#b92b27] pl-3 text-xs font-medium text-(--ka-warn-ink)"
 						>
 							{profileError}
 						</p>
@@ -449,26 +446,23 @@
 					{#if profileNotice}
 						<p
 							role="status"
-							class="rounded-lg border border-(--ka-sage-border) bg-(--ka-sage-bg) px-4 py-2.5 text-xs font-medium text-(--ka-sage-ink)"
+							class="border-l-2 border-(--ka-sage-border) pl-3 text-xs font-medium text-(--ka-sage-ink)"
 						>
 							{profileNotice}
 						</p>
 					{/if}
 
-					<form class="space-y-5" onsubmit={handleSaveProfile}>
+					<form class="space-y-9" onsubmit={handleSaveProfile}>
 						<!-- Section 1: Identity & Customization -->
-						<section
-							class="rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5 sm:p-6"
-							aria-labelledby="profile-identity-heading"
-						>
-							<h2 id="profile-identity-heading" class="text-base font-bold">
+						<section aria-labelledby="profile-identity-heading">
+							<h2 id="profile-identity-heading" class="text-base font-bold tracking-tight">
 								Identity &amp; Customization
 							</h2>
 							<p class="mt-0.5 text-xs text-(--ka-ink-secondary)">
 								Public handle, optional recovery email, and arcade badge style.
 							</p>
 
-							<div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+							<div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
 								<div>
 									<label for="profile-handle" class="block text-xs font-semibold">
 										Player Handle
@@ -511,7 +505,7 @@
 												type="button"
 												disabled={verifying}
 												onclick={() => void handleResendVerification()}
-												class="shrink-0 cursor-pointer rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-3 py-2 text-xs font-semibold hover:border-(--ka-border-strong) disabled:opacity-50"
+												class="shrink-0 cursor-pointer rounded-lg border border-(--ka-border) px-3 py-2 text-xs font-semibold hover:border-(--ka-border-strong) hover:bg-(--ka-subtle) disabled:opacity-50"
 											>
 												{verifying ? 'Sending...' : 'Verify'}
 											</button>
@@ -532,7 +526,7 @@
 								></textarea>
 							</div>
 
-							<div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+							<div class="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
 								<div>
 									<p class="text-xs font-semibold">Emblem</p>
 									<div class="mt-2 flex flex-wrap gap-1.5">
@@ -541,10 +535,10 @@
 												type="button"
 												aria-pressed={avatarEmblem === item.id}
 												onclick={() => (avatarEmblem = item.id)}
-												class={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+												class={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
 													avatarEmblem === item.id
-														? 'border-(--ka-ink) bg-(--ka-ink) text-(--ka-canvas)'
-														: 'border-(--ka-border) bg-(--ka-subtle) text-(--ka-ink-secondary) hover:border-(--ka-border-strong)'
+														? 'bg-(--ka-ink) text-(--ka-canvas)'
+														: 'bg-(--ka-subtle) text-(--ka-ink-secondary) hover:text-(--ka-ink)'
 												}`}
 											>
 												<span>{item.label}</span>
@@ -577,11 +571,11 @@
 
 						<!-- Section 2: Synced Gameplay, Audio & Display Preferences -->
 						<section
-							class="rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5 sm:p-6"
+							class="border-t border-(--ka-border) pt-8"
 							aria-labelledby="profile-prefs-heading"
 						>
 							<div>
-								<h2 id="profile-prefs-heading" class="text-base font-bold">
+								<h2 id="profile-prefs-heading" class="text-base font-bold tracking-tight">
 									Display, Audio &amp; Control Preferences
 								</h2>
 								<p class="mt-0.5 text-xs text-(--ka-ink-secondary)">
@@ -589,24 +583,22 @@
 								</p>
 							</div>
 
-							<div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-								<div
-									class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-(--ka-border) bg-(--ka-subtle) p-3.5"
-								>
+							<div class="mt-5 divide-y divide-(--ka-border) border-y border-(--ka-border)">
+								<div class="flex flex-wrap items-center justify-between gap-3 py-3.5">
 									<div>
 										<p class="text-xs font-semibold">Appearance Theme</p>
 										<p class="text-[11px] text-(--ka-ink-secondary)">Default hub and HUD mode.</p>
 									</div>
-									<div class="flex gap-1">
+									<div class="inline-flex rounded-lg bg-(--ka-subtle) p-0.5">
 										{#each ['day', 'night'] as mode (mode)}
 											<button
 												type="button"
 												aria-pressed={prefs.theme === mode}
 												onclick={() => (prefs = { ...prefs, theme: mode as 'day' | 'night' })}
-												class={`cursor-pointer rounded-md border px-2.5 py-1 text-xs font-semibold capitalize ${
+												class={`cursor-pointer rounded-md px-3 py-1 text-xs font-semibold capitalize transition-colors ${
 													prefs.theme === mode
-														? 'border-(--ka-ink) bg-(--ka-ink) text-(--ka-canvas)'
-														: 'border-(--ka-border) bg-(--ka-surface) text-(--ka-ink-secondary)'
+														? 'bg-(--ka-ink) text-(--ka-canvas)'
+														: 'text-(--ka-ink-secondary) hover:text-(--ka-ink)'
 												}`}
 											>
 												{mode}
@@ -615,9 +607,7 @@
 									</div>
 								</div>
 
-								<div
-									class="flex items-center justify-between gap-2 rounded-lg border border-(--ka-border) bg-(--ka-subtle) p-3.5"
-								>
+								<div class="flex items-center justify-between gap-3 py-3.5">
 									<div>
 										<p class="text-xs font-semibold">Screen Shake</p>
 										<p class="text-[11px] text-(--ka-ink-secondary)">Impact feedback on crashes.</p>
@@ -626,15 +616,17 @@
 										type="button"
 										aria-pressed={prefs.screenShake}
 										onclick={() => (prefs = { ...prefs, screenShake: !prefs.screenShake })}
-										class="cursor-pointer rounded-md border border-(--ka-border) bg-(--ka-surface) px-3 py-1 text-xs font-semibold hover:border-(--ka-border-strong)"
+										class={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+											prefs.screenShake
+												? 'bg-(--ka-ink) text-(--ka-canvas)'
+												: 'bg-(--ka-subtle) text-(--ka-ink-secondary) hover:text-(--ka-ink)'
+										}`}
 									>
 										{prefs.screenShake ? 'Enabled' : 'Disabled'}
 									</button>
 								</div>
 
-								<div
-									class="flex items-center justify-between gap-2 rounded-lg border border-(--ka-border) bg-(--ka-subtle) p-3.5"
-								>
+								<div class="flex items-center justify-between gap-3 py-3.5">
 									<div>
 										<p class="text-xs font-semibold">Control Hints</p>
 										<p class="text-[11px] text-(--ka-ink-secondary)">Keycaps on start overlays.</p>
@@ -643,30 +635,32 @@
 										type="button"
 										aria-pressed={prefs.controlHints}
 										onclick={() => (prefs = { ...prefs, controlHints: !prefs.controlHints })}
-										class="cursor-pointer rounded-md border border-(--ka-border) bg-(--ka-surface) px-3 py-1 text-xs font-semibold hover:border-(--ka-border-strong)"
+										class={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+											prefs.controlHints
+												? 'bg-(--ka-ink) text-(--ka-canvas)'
+												: 'bg-(--ka-subtle) text-(--ka-ink-secondary) hover:text-(--ka-ink)'
+										}`}
 									>
 										{prefs.controlHints ? 'Shown' : 'Hidden'}
 									</button>
 								</div>
 
-								<div
-									class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-(--ka-border) bg-(--ka-subtle) p-3.5"
-								>
+								<div class="flex flex-wrap items-center justify-between gap-3 py-3.5">
 									<div>
 										<p class="text-xs font-semibold">Touch Controls</p>
 										<p class="text-[11px] text-(--ka-ink-secondary)">On-screen pad behavior.</p>
 									</div>
-									<div class="flex gap-1">
+									<div class="inline-flex rounded-lg bg-(--ka-subtle) p-0.5">
 										{#each ['auto', 'always', 'off'] as tc (tc)}
 											<button
 												type="button"
 												aria-pressed={prefs.touchControls === tc}
 												onclick={() =>
 													(prefs = { ...prefs, touchControls: tc as TouchControlMode })}
-												class={`cursor-pointer rounded-md border px-2 py-1 text-xs font-semibold capitalize ${
+												class={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold capitalize transition-colors ${
 													prefs.touchControls === tc
-														? 'border-(--ka-ink) bg-(--ka-ink) text-(--ka-canvas)'
-														: 'border-(--ka-border) bg-(--ka-surface) text-(--ka-ink-secondary)'
+														? 'bg-(--ka-ink) text-(--ka-canvas)'
+														: 'text-(--ka-ink-secondary) hover:text-(--ka-ink)'
 												}`}
 											>
 												{tc}
@@ -675,10 +669,8 @@
 									</div>
 								</div>
 
-								<div
-									class="space-y-3 rounded-lg border border-(--ka-border) bg-(--ka-subtle) p-3.5 sm:col-span-2"
-								>
-									<div class="flex items-center justify-between">
+								<div class="space-y-3 py-3.5">
+									<div class="flex items-center justify-between gap-3">
 										<div>
 											<p class="text-xs font-semibold">Audio &amp; Mix</p>
 											<p class="text-[11px] text-(--ka-ink-secondary)">
@@ -689,7 +681,11 @@
 											type="button"
 											aria-pressed={prefs.audioMuted}
 											onclick={() => (prefs = { ...prefs, audioMuted: !prefs.audioMuted })}
-											class="cursor-pointer rounded-md border border-(--ka-border) bg-(--ka-surface) px-3 py-1 text-xs font-semibold hover:border-(--ka-border-strong)"
+											class={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+												!prefs.audioMuted
+													? 'bg-(--ka-ink) text-(--ka-canvas)'
+													: 'bg-(--ka-subtle) text-(--ka-ink-secondary) hover:text-(--ka-ink)'
+											}`}
 										>
 											{prefs.audioMuted ? 'Muted' : 'Audio On'}
 										</button>
@@ -729,7 +725,7 @@
 								</div>
 							</div>
 
-							<div class="mt-5 flex justify-end border-t border-(--ka-border) pt-4">
+							<div class="mt-5 flex justify-end">
 								<button
 									type="submit"
 									data-testid="save-profile-btn"
@@ -744,23 +740,25 @@
 
 					<!-- Section 3: Data Portability & Account Deletion -->
 					<section
-						class="rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5 sm:p-6"
+						class="border-t border-(--ka-border) pt-8"
 						aria-labelledby="profile-privacy-heading"
 					>
 						<div class="flex flex-wrap items-center justify-between gap-4">
 							<div>
-								<h2 id="profile-privacy-heading" class="text-base font-bold">Data &amp; Privacy</h2>
+								<h2 id="profile-privacy-heading" class="text-base font-bold tracking-tight">
+									Data &amp; Privacy
+								</h2>
 								<p class="mt-0.5 text-xs text-(--ka-ink-secondary)">
 									Export a JSON copy of your records or permanently delete your account.
 								</p>
 							</div>
-							<div class="flex flex-wrap items-center gap-2.5">
+							<div class="flex flex-wrap items-center gap-2">
 								<button
 									type="button"
 									data-testid="export-account-btn"
 									disabled={exportingData}
 									onclick={() => void handleExportData()}
-									class="min-h-9 cursor-pointer rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-3.5 py-2 text-xs font-semibold hover:border-(--ka-border-strong) disabled:opacity-50"
+									class="min-h-9 cursor-pointer rounded-lg border border-(--ka-border) px-3.5 py-2 text-xs font-semibold transition-colors hover:border-(--ka-border-strong) hover:bg-(--ka-subtle) disabled:opacity-50"
 								>
 									{exportingData ? 'Preparing Export...' : 'Download My Data (JSON)'}
 								</button>
@@ -772,7 +770,7 @@
 										deleteError = null;
 										deleteHandleInput = '';
 									}}
-									class="min-h-9 cursor-pointer rounded-lg border border-[#b92b27]/40 bg-(--ka-subtle) px-3.5 py-2 text-xs font-semibold text-(--ka-warn-ink) hover:border-[#b92b27]"
+									class="min-h-9 cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold text-(--ka-warn-ink) transition-colors hover:bg-(--ka-warn-bg)"
 								>
 									{deleteConfirmOpen ? 'Cancel Deletion' : 'Delete Account'}
 								</button>

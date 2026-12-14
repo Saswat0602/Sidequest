@@ -31,7 +31,7 @@
 			</header>
 
 			<div
-				class="divide-y divide-(--ka-border) rounded-xl border border-(--ka-border) bg-(--ka-surface) px-6 lg:col-span-8"
+				class="divide-y divide-(--ka-border) lg:col-span-8 lg:border-l lg:border-(--ka-border) lg:pl-10"
 			>
 				<section class="py-6" aria-labelledby="terms-eligibility">
 					<h2 id="terms-eligibility" class="text-base font-bold">1. Account Eligibility (13+)</h2>

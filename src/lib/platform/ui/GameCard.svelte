@@ -52,7 +52,7 @@
 		</p>
 	</div>
 
-	<div class="mt-3 space-y-2.5 border-t border-(--ka-border) pt-2.5">
+	<div class="mt-3 space-y-2.5">
 		{#if hasMetrics && metrics}
 			<div
 				data-testid={`game-metrics-${game.id}`}

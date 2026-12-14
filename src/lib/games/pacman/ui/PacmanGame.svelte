@@ -292,7 +292,7 @@
 		>
 			<div
 				bind:this={stageSlotEl}
-				class="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden"
+				class="flex min-h-0 min-w-0 flex-1 items-start justify-center overflow-hidden pt-2 lg:items-center lg:pt-0 landscape:items-center landscape:pt-0"
 			>
 				<div
 					data-testid="pacman-stage"
@@ -328,30 +328,30 @@
 			{/if}
 		</div>
 
-		<!-- Mobile Slim Scoreboard / Desktop Companion Arcade Console -->
+		<!-- Mobile Slim Scoreboard / Desktop Flat Editorial Arcade Console -->
 		<aside
-			class="order-1 flex shrink-0 flex-col gap-3 lg:order-2 lg:w-80 lg:justify-center xl:w-88"
+			class="order-1 flex shrink-0 flex-col gap-5 lg:order-2 lg:w-76 lg:justify-center lg:border-l lg:border-(--ka-border) lg:pl-7 xl:w-84"
 			aria-label="Scoreboard and Ghost AI Console"
 		>
 			<div
 				data-testid="pacman-hud"
-				class="rounded-xl border border-(--ka-border) bg-(--ka-surface) px-3 py-1.5 lg:p-4"
+				class="max-lg:border-b max-lg:border-(--ka-border) max-lg:px-1 max-lg:pb-2"
 			>
 				<div
-					class="flex flex-wrap items-center justify-between gap-2 lg:grid lg:grid-cols-2 lg:gap-3"
+					class="flex flex-wrap items-center justify-between gap-2 lg:grid lg:grid-cols-2 lg:gap-x-6 lg:gap-y-4"
 				>
-					<div class="lg:rounded-lg lg:border lg:border-(--ka-border) lg:bg-(--ka-subtle) lg:p-2.5">
+					<div>
 						<div class="text-[10px] font-bold tracking-wider text-(--ka-warn-ink) uppercase">
 							1UP
 						</div>
 						<div
 							data-testid="pacman-score"
-							class="font-mono text-sm font-bold tabular-nums lg:text-lg"
+							class="font-mono text-sm font-bold tabular-nums lg:text-xl"
 						>
 							{String(snapshot.score).padStart(2, '0')}
 						</div>
 					</div>
-					<div class="lg:rounded-lg lg:border lg:border-(--ka-border) lg:bg-(--ka-subtle) lg:p-2.5">
+					<div>
 						<div
 							class="text-[10px] font-bold tracking-wider uppercase"
 							style={`color: ${cobaltInk};`}
@@ -360,22 +360,23 @@
 						</div>
 						<div
 							data-testid="pacman-high"
-							class="font-mono text-sm font-bold tabular-nums lg:text-lg"
+							class="font-mono text-sm font-bold tabular-nums lg:text-xl"
 						>
 							{String(displayHigh).padStart(2, '0')}
 						</div>
 					</div>
-					<div class="lg:rounded-lg lg:border lg:border-(--ka-border) lg:bg-(--ka-subtle) lg:p-2.5">
+					<div>
 						<div class="text-[10px] font-bold tracking-wider text-(--ka-ink-muted) uppercase">
 							Level
 						</div>
-						<div data-testid="pacman-level" class="font-mono text-sm font-bold tabular-nums">
+						<div
+							data-testid="pacman-level"
+							class="font-mono text-sm font-bold tabular-nums lg:text-base"
+						>
 							{String(snapshot.level).padStart(2, '0')}
 						</div>
 					</div>
-					<div
-						class="hidden sm:block lg:rounded-lg lg:border lg:border-(--ka-border) lg:bg-(--ka-subtle) lg:p-2.5"
-					>
+					<div class="hidden sm:block">
 						<div class="text-[10px] font-bold tracking-wider text-(--ka-ink-muted) uppercase">
 							Mode
 						</div>
@@ -389,7 +390,7 @@
 					</div>
 
 					<div
-						class="flex items-center gap-3 lg:col-span-2 lg:justify-between lg:border-t lg:border-(--ka-border) lg:pt-2.5"
+						class="flex items-center gap-3 lg:col-span-2 lg:justify-between lg:border-t lg:border-(--ka-border) lg:pt-3"
 					>
 						<div class="flex items-center gap-2.5">
 							<div
@@ -411,7 +412,7 @@
 							>
 								{#each fruitHistory as fruitId, idx (`${fruitId}-${idx}`)}
 									<span
-										class="inline-block h-2.5 w-2.5 rounded-full border border-(--ka-border)"
+										class="inline-block h-2.5 w-2.5 rounded-full"
 										style={`background-color:${PACMAN_FRUIT_COLORS[fruitId]};`}
 										title={fruitId}
 									></span>
@@ -424,10 +425,10 @@
 							data-testid="pacman-ai-toggle"
 							aria-pressed={aiDebug}
 							onclick={(e) => handleButtonClick(e, toggleAi)}
-							class={`inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+							class={`inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
 								aiDebug
-									? 'border-[#255387] bg-[#255387] text-white'
-									: 'border-(--ka-border) bg-(--ka-subtle) text-(--ka-ink) hover:border-(--ka-border-strong)'
+									? 'bg-[#255387] text-white'
+									: 'bg-(--ka-subtle) text-(--ka-ink-secondary) hover:text-(--ka-ink)'
 							}`}
 						>
 							<span>AI Debug</span>

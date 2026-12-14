@@ -204,7 +204,7 @@
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<h1 class="text-xl font-bold tracking-tight text-(--ka-ink) sm:text-2xl">Games</h1>
 				<div
-					class="flex flex-wrap items-center gap-1.5"
+					class="flex flex-wrap items-center gap-1"
 					role="group"
 					aria-label="Filter games by category"
 				>
@@ -214,10 +214,10 @@
 							data-testid={`filter-cat-${category.toLowerCase()}`}
 							aria-pressed={selectedCategory === category}
 							onclick={() => (selectedCategory = category)}
-							class={`min-h-8 cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+							class={`min-h-8 cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
 								selectedCategory === category
-									? 'border-(--ka-ink) bg-(--ka-ink) text-(--ka-canvas)'
-									: 'border-(--ka-border) bg-(--ka-surface) text-(--ka-ink-secondary) hover:border-(--ka-border-strong) hover:text-(--ka-ink)'
+									? 'bg-(--ka-ink) text-(--ka-canvas)'
+									: 'text-(--ka-ink-secondary) hover:bg-(--ka-subtle) hover:text-(--ka-ink)'
 							}`}
 						>
 							{category}

@@ -95,9 +95,7 @@
 			</div>
 		</div>
 
-		<div
-			class="flex flex-wrap items-center gap-1 rounded-lg border border-(--ka-border) bg-(--ka-subtle)/70 p-0.5"
-		>
+		<div class="flex flex-wrap items-center gap-0.5">
 			<button
 				type="button"
 				data-testid="shell-controls-btn"
