@@ -36,15 +36,15 @@ test.describe('Multi-game Hub launcher', () => {
 		await expect(page.getByRole('heading', { name: 'Games' })).toBeVisible();
 		await expect(page.getByTestId('game-card-kerb-racing')).toBeVisible();
 
-		// Verify Day -> Night theme switch and FOUC-free reload persistence
-		await expect(page.locator('html')).toHaveAttribute('data-theme', 'day');
-		await page.getByTestId('theme-toggle').click();
+		// Verify Night -> Day theme switch and FOUC-free reload persistence
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+		await page.getByTestId('theme-toggle').click();
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'day');
 		await page.reload({ waitUntil: 'domcontentloaded' });
-		expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('night');
-		await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
-		await page.getByTestId('theme-toggle').click();
+		expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('day');
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'day');
+		await page.getByTestId('theme-toggle').click();
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
 
 		// Check zero horizontal overflow on hub (desktop & mobile)
 		await page.setViewportSize({ width: 390, height: 844 });
@@ -107,7 +107,7 @@ test.describe('Multi-game Hub launcher', () => {
 
 		// Verify theme toggle & atmosphere selector inside Kerb Racing
 		await page.getByTestId('menu-theme-toggle').click();
-		await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'day');
 		await page.getByTestId('open-select-btn').click();
 		await page.getByTestId('atmosphere-night').click();
 		await page.getByTestId('car-card-v10').click();
@@ -126,11 +126,11 @@ test.describe('Multi-game Hub launcher', () => {
 			await freshContext.close();
 		}
 
-		// Return to Game Hub and verify persisted Night theme + clean teardown
+		// Return to Game Hub and verify persisted Day theme + clean teardown
 		await page.getByTestId('back-to-hub-link').click();
 		await expect(page).toHaveURL(/\/$/);
 		await expect(page.getByTestId('game-hub')).toBeVisible();
-		await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'day');
 
 		expect(consoleErrors).toEqual([]);
 		expect(hydrationWarnings).toEqual([]);
@@ -455,7 +455,7 @@ test.describe('Multi-game Hub launcher', () => {
 							avatarEmblem: 'apex',
 							accentPreset: 'crimson',
 							preferences: {
-								theme: 'day',
+								theme: 'night',
 								screenShake: true,
 								audioMuted: false,
 								bgmVolume: 1,
@@ -497,14 +497,14 @@ test.describe('Multi-game Hub launcher', () => {
 		);
 		await expect(page.getByRole('heading', { name: 'apex_driver' })).toBeVisible();
 		await page.getByLabel('Short Bio').fill('Clean lap hunter');
-		await page.getByRole('button', { name: 'night', exact: true }).click();
-		await page.getByTestId('save-profile-btn').click();
-		await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
-
-		// Switch back cleanly to day theme
 		await page.getByRole('button', { name: 'day', exact: true }).click();
 		await page.getByTestId('save-profile-btn').click();
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'day');
+
+		// Switch back cleanly to night theme
+		await page.getByRole('button', { name: 'night', exact: true }).click();
+		await page.getByTestId('save-profile-btn').click();
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
 
 		// Self-service GDPR export + handle-confirmed deletion modal check
 		await page.route('**/api/account/export', (route) =>
@@ -797,7 +797,7 @@ test.describe('Multi-game Hub launcher', () => {
 		await page.getByTestId('leaderboard-section').scrollIntoViewIfNeeded();
 		await expect.poll(() => globalBoardRequests).toBeGreaterThanOrEqual(1);
 
-		const disabledRes = await page.goto('/games/pacman');
+		const disabledRes = await page.goto('/games/unshipped-arcade-test');
 		expect(disabledRes?.status()).toBe(404);
 		await expect(page.getByTestId('game-route-error')).toBeVisible();
 		await expect(page.getByTestId('game-route-error')).toContainText('HTTP 404');
@@ -876,23 +876,29 @@ test.describe('Multi-game Hub launcher', () => {
 		const skyhook = await measureRouteTransfer('/games/skyhook', async (p) => {
 			await expect(p.getByTestId('skyhook-menu')).toBeVisible({ timeout: 15_000 });
 		});
+		const pacman = await measureRouteTransfer('/games/pacman', async (p) => {
+			await expect(p.getByTestId('pacman-menu')).toBeVisible({ timeout: 15_000 });
+		});
 
 		console.info(
-			`[Transfer Budget] hub=${(hub.wireBytes / 1024).toFixed(1)} kB gz (${(hub.rawBytes / 1024).toFixed(1)} kB raw), kerb=${(kerb.wireBytes / 1024).toFixed(1)} kB gz (${(kerb.rawBytes / 1024).toFixed(1)} kB raw), ping-pong=${(pong.wireBytes / 1024).toFixed(1)} kB gz (${(pong.rawBytes / 1024).toFixed(1)} kB raw), neon-dash=${(dash.wireBytes / 1024).toFixed(1)} kB gz (${(dash.rawBytes / 1024).toFixed(1)} kB raw), skyhook=${(skyhook.wireBytes / 1024).toFixed(1)} kB gz (${(skyhook.rawBytes / 1024).toFixed(1)} kB raw)`
+			`[Transfer Budget] hub=${(hub.wireBytes / 1024).toFixed(1)} kB gz (${(hub.rawBytes / 1024).toFixed(1)} kB raw), kerb=${(kerb.wireBytes / 1024).toFixed(1)} kB gz (${(kerb.rawBytes / 1024).toFixed(1)} kB raw), ping-pong=${(pong.wireBytes / 1024).toFixed(1)} kB gz (${(pong.rawBytes / 1024).toFixed(1)} kB raw), neon-dash=${(dash.wireBytes / 1024).toFixed(1)} kB gz (${(dash.rawBytes / 1024).toFixed(1)} kB raw), skyhook=${(skyhook.wireBytes / 1024).toFixed(1)} kB gz (${(skyhook.rawBytes / 1024).toFixed(1)} kB raw), pacman=${(pacman.wireBytes / 1024).toFixed(1)} kB gz (${(pacman.rawBytes / 1024).toFixed(1)} kB raw)`
 		);
 		expect(hub.urls.some((u) => /pixi|rapier/i.test(u))).toBe(false);
 		expect(kerb.urls.some((u) => /pixi|rapier/i.test(u))).toBe(false);
 		expect(pong.urls.some((u) => /pixi|rapier|three/i.test(u))).toBe(false);
 		expect(dash.urls.some((u) => /pixi|rapier|three/i.test(u))).toBe(false);
+		expect(pacman.urls.some((u) => /pixi|rapier|three/i.test(u))).toBe(false);
 		expect(hub.wireBytes).toBeLessThan(120 * 1024);
 		expect(kerb.wireBytes).toBeLessThan(360 * 1024);
 		expect(pong.wireBytes).toBeLessThan(260 * 1024);
 		expect(dash.wireBytes).toBeLessThan(260 * 1024);
 		expect(skyhook.wireBytes).toBeLessThan(2200 * 1024);
+		expect(pacman.wireBytes).toBeLessThan(260 * 1024);
 		expect(hub.rawBytes).toBeLessThan(320 * 1024);
 		expect(kerb.rawBytes).toBeLessThan(1100 * 1024);
 		expect(pong.rawBytes).toBeLessThan(480 * 1024);
 		expect(dash.rawBytes).toBeLessThan(480 * 1024);
 		expect(skyhook.rawBytes).toBeLessThan(5500 * 1024);
+		expect(pacman.rawBytes).toBeLessThan(480 * 1024);
 	});
 });

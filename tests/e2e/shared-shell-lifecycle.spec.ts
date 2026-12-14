@@ -100,6 +100,29 @@ const SHELL_GAMES: readonly ShellGameFixture[] = [
 			await expect(page.getByTestId('skyhook-pause-modal')).toHaveCount(0);
 			await expect(page.getByTestId('skyhook-arena')).toBeVisible();
 		}
+	},
+	{
+		slug: 'pacman',
+		startPlay: async (page) => {
+			await page.getByTestId('pacman-start-btn').click();
+			await expect(page.getByTestId('pacman-menu')).toHaveCount(0);
+			await expect(page.getByLabel('Pac-Man arcade maze')).toBeVisible();
+		},
+		sendActiveInput: async (page) => {
+			await page.keyboard.press('ArrowLeft');
+		},
+		assertPaused: async (page) => {
+			await expect(page.getByTestId('pacman-pause-modal')).toBeVisible();
+			await expect(page.getByTestId('shell-pause-btn')).toContainText('Resume');
+		},
+		assertResumed: async (page) => {
+			await expect(page.getByTestId('pacman-pause-modal')).toHaveCount(0);
+			await expect(page.getByTestId('shell-pause-btn')).toContainText('Pause');
+		},
+		assertRestarted: async (page) => {
+			await expect(page.getByTestId('pacman-pause-modal')).toHaveCount(0);
+			await expect(page.getByTestId('pacman-score')).toHaveText('00');
+		}
 	}
 ];
 

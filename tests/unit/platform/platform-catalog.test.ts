@@ -32,7 +32,8 @@ describe('Platform game catalog, theme & storage helpers', () => {
 		expect(getLeaderboardGames().map((g) => g.slug)).toEqual([
 			'kerb-racing',
 			'neon-dash',
-			'skyhook'
+			'skyhook',
+			'pacman'
 		]);
 
 		const accents = new Set(Object.values(GAME_ACCENT_PRESETS).map((p) => p.accent));
@@ -48,13 +49,13 @@ describe('Platform game catalog, theme & storage helpers', () => {
 			}
 		};
 
-		expect(parseThemeMode(null)).toBe('day');
-		expect(parseThemeMode('invalid')).toBe('day');
-		expect(parseThemeMode('"night"')).toBe('night');
-		expect(loadThemeMode(memStorage)).toBe('day');
-
-		saveThemeMode('night', memStorage);
+		expect(parseThemeMode(null)).toBe('night');
+		expect(parseThemeMode('invalid')).toBe('night');
+		expect(parseThemeMode('"day"')).toBe('day');
 		expect(loadThemeMode(memStorage)).toBe('night');
+
+		saveThemeMode('day', memStorage);
+		expect(loadThemeMode(memStorage)).toBe('day');
 	});
 
 	it('handles storage read/write and thrown storage exceptions safely', () => {

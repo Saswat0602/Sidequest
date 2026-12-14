@@ -63,13 +63,14 @@ describe('Platform Audio Manifest & Static Assets Parity', () => {
 			}
 		}
 
-		expect(totalFiles).toBe(38);
+		expect(totalFiles).toBe(50);
 		expect(oggBytes).toBeLessThanOrEqual(600_000);
 	});
 
 	it('maps catalog slugs cleanly onto audio packs without cross-contamination', () => {
 		expect(resolveAudioPack('ping-pong')).toBe('pingpong');
 		expect(resolveAudioPack('neon-dash')).toBe('neon-dash');
+		expect(resolveAudioPack('pacman')).toBe('pacman');
 		expect(resolveAudioPack('treasure-hunt')).toBe('treasure');
 		expect(resolveAudioPack('tresure')).toBe('treasure');
 		expect(resolveAudioPack('tetris')).toBe('arcade1-10');

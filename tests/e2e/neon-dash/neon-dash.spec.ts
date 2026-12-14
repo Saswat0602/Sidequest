@@ -73,10 +73,10 @@ test('supports mobile tap, pause, retry, and both themes', async ({ browser }) =
 		const page = await context.newPage();
 		await page.goto('/games/neon-dash');
 		await page.getByTestId('guest-continue-btn').tap();
-		await page.getByRole('button', { name: 'Night mode' }).tap();
-		await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
 		await page.getByRole('button', { name: 'Day mode' }).tap();
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'day');
+		await page.getByRole('button', { name: 'Night mode' }).tap();
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
 		await page.getByRole('button', { name: /Neon Pulse/ }).tap();
 		await page.getByLabel('Neon Dash playfield').tap();
 		await page.getByRole('button', { name: 'Pause', exact: true }).tap();

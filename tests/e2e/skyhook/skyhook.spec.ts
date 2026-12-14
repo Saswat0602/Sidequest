@@ -40,9 +40,9 @@ test.describe('Skyhook (Game #4 — PixiJS v8 + Rapier2D WASM imperative lifecyc
 		await page.keyboard.press('KeyP');
 		await expect(page.getByTestId('skyhook-pause-modal')).toBeVisible();
 
-		// Switch theme Day -> Night while paused without console/WebGL errors
+		// Switch theme Night -> Day while paused without console/WebGL errors
 		await page.getByTestId('shell-theme-toggle').click();
-		await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'day');
 
 		await page.getByTestId('skyhook-resume-btn').click();
 		await expect(page.getByTestId('skyhook-pause-modal')).toHaveCount(0);

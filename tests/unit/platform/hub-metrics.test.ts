@@ -38,7 +38,7 @@ function createMemoryStorage(): { storage: StorageLike; data: Map<string, string
 describe('Owner-scoped Hub metrics caching & runtime loadMetrics', () => {
 	it('returns empty metrics on unplayed storage without writing cache entries', async () => {
 		const { storage, data } = createMemoryStorage();
-		for (const slug of ['kerb-racing', 'ping-pong', 'neon-dash'] as const) {
+		for (const slug of ['kerb-racing', 'ping-pong', 'neon-dash', 'skyhook', 'pacman'] as const) {
 			const entry = getClientGameRuntime(slug);
 			const metrics = await entry?.loadMetrics?.(null, storage);
 			expect(metrics).toEqual({
