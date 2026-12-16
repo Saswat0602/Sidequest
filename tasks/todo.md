@@ -169,15 +169,15 @@
 
 **Acceptance criteria:**
 
-- [ ] `validateScore` accepts legitimate runs with valid `boardKey`/`meta`/`replay` and rejects inflated scores, impossible kill-rates for the run duration, `critKills > kills`, or invalid arena IDs.
-- [ ] `reconcileState` restores `highScore`, `bestWave`, and `medal` solely from verified server `game_scores`, blocking client save tampering.
-- [ ] `shooter-plugin.ts` contains zero Svelte/browser imports and stays `<= 250` lines.
+- [x] `validateScore` accepts legitimate runs with valid `boardKey`/`meta`/`replay` and rejects inflated scores, impossible kill-rates for the run duration, `critKills > kills`, or invalid arena IDs.
+- [x] `reconcileState` restores `highScore`, `bestWave`, and `medal` solely from verified server `game_scores`, blocking client save tampering.
+- [x] `shooter-plugin.ts` contains zero Svelte/browser imports and stays `<= 250` lines.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/server/shooter-plugin.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Verify global medal points align proportionally with `kerb-racing`, `neon-dash`, `skyhook`, and `pacman`.
+- [x] Tests pass: `npm run test:unit -- tests/unit/server/shooter-plugin.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Verify global medal points align proportionally with `kerb-racing`, `neon-dash`, `skyhook`, and `pacman`.
 
 **Dependencies:** Task 2.1
 
@@ -193,8 +193,8 @@
 
 ### Checkpoint 2: Progression & Server Anti-Cheat Ready
 
-- [ ] `npm run check && npm run lint && npm run test:unit` passes with `0` errors
-- [ ] `shooterServerPlugin` blocks spoofed scores/medals and passes all plausibility boundary unit tests
+- [x] `npm run check && npm run lint && npm run test:unit` passes with `0` errors
+- [x] `shooterServerPlugin` blocks spoofed scores/medals and passes all plausibility boundary unit tests
 
 ---
 

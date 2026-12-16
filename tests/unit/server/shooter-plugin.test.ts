@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'vitest';
+import { createShooterScoreSubmission } from '#lib/games/shooter/progression/save.js';
+import { shooterServerPlugin } from '#lib/server/games/shooter-plugin.js';
+import type { GameScoreDoc } from '#lib/server/repositories/types.js';
+
+describe('Shooter server anti-cheat plugin', () => {
+	it('accepts valid runs with matching replay digests and computes min run duration', () => {
+		const validSub = createShooterScoreSubmission({
+			arenaId: 'warehouse',
+			score: 4_200,
+			wave: 4,
+			wavesCleared: 3,
+			kills: 28,
+			critKills: 5,
+			barrelKills: 3,
+			shotsFired: 72,
+			shotsHit: 48,
+			durationMs: 42_000
+		});
+
+		const validated = shooterServerPlugin.validateScore(validSub);
+		expect(validated).not.toBeNull();
+		if (!validated) return;
+
+		expect(validated.boardKey).toBe('warehouse');
+		expect(validated.value).toBe(4_200);
+		expect(validated.meta.medal).toBe('silver');
+		expect(shooterServerPlugin.verifyReplay?.(validSub, validated)).toBe(true);
+		expect(shooterServerPlugin.getMinRunDurationMs?.(validated)).toBe(7_500);
+	});
+
+	it('rejects fabricated scores, impossible kill counts, invalid replay tuples, and speedhacks', () => {
+		const forgedScore = shooterServerPlugin.validateScore({
+			boardKey: 'warehouse',
+			direction: 'desc',
+			value: 999_999,
+			formattedValue: '999,999',
+			meta: {
+				arenaId: 'warehouse',
+				wave: 2,
+				wavesCleared: 1,
+				kills: 6,
+				critKills: 1,
+				barrelKills: 0,
+				durationMs: 12_000,
+				accuracyPct: 75
+			}
+		});
+		expect(forgedScore).toBeNull();
+
+		const shortRun = shooterServerPlugin.validateScore({
+			boardKey: 'foundry',
+			direction: 'desc',
+			value: 600,
+			formattedValue: '600',
+			meta: {
+				arenaId: 'foundry',
+				wave: 1,
+				wavesCleared: 0,
+				kills: 3,
+				critKills: 0,
+				barrelKills: 0,
+				durationMs: 1_500,
+				accuracyPct: 60
+			}
+		});
+		expect(shortRun).toBeNull();
+
+		const invalidCritRatio = shooterServerPlugin.validateScore({
+			boardKey: 'foundry',
+			direction: 'desc',
+			value: 900,
+			formattedValue: '900',
+			meta: {
+				arenaId: 'foundry',
+				wave: 2,
+				wavesCleared: 1,
+				kills: 6,
+				critKills: 10,
+				barrelKills: 0,
+				durationMs: 15_000,
+				accuracyPct: 60
+			}
+		});
+		expect(invalidCritRatio).toBeNull();
+
+		const sub = createShooterScoreSubmission({
+			arenaId: 'warehouse',
+			score: 2_000,
+			wave: 2,
+			wavesCleared: 1,
+			kills: 10,
+			critKills: 2,
+			barrelKills: 1,
+			shotsFired: 30,
+			shotsHit: 20,
+			durationMs: 22_000
+		});
+		const validated = shooterServerPlugin.validateScore(sub);
+		expect(validated).not.toBeNull();
+		if (validated) {
+			expect(
+				shooterServerPlugin.verifyReplay?.(
+					{ ...sub, replay: [1, 22_000, 1, 10, 2, 1, 30] },
+					validated
+				)
+			).toBe(false);
+			expect(shooterServerPlugin.verifyReplay?.({ ...sub, replay: undefined }, validated)).toBe(
+				false
+			);
+		}
+	});
+
+	it('reconciles persisted records and ranking contributions solely from verified scores', () => {
+		const tamperedIncoming = {
+			schemaVersion: 1,
+			selectedArenaId: 'warehouse',
+			muted: true,
+			records: {
+				warehouse: { bestScore: 50_000, bestWave: 99, bestKills: 900, medal: 'gold', runs: 1 },
+				foundry: { bestScore: 0, bestWave: 1, bestKills: 0, medal: 'none', runs: 0 }
+			}
+		};
+		const verifiedScores: readonly GameScoreDoc[] = [
+			{
+				userId: 'u1',
+				handle: 'ace',
+				gameSlug: 'shooter',
+				boardKey: 'warehouse',
+				direction: 'desc',
+				value: 4_100,
+				sortKey: -4_100,
+				formattedValue: '4,100',
+				pointsEarned: 75,
+				meta: { arenaId: 'warehouse', wave: 4, kills: 24, medal: 'silver' },
+				updatedAt: new Date('2026-12-16T00:00:00.000Z')
+			}
+		];
+
+		const reconciled = shooterServerPlugin.reconcileState?.(tamperedIncoming, null, verifiedScores);
+		expect(reconciled).toBeDefined();
+		const records = reconciled?.state.records as Record<
+			string,
+			{ bestScore: number; medal: string }
+		>;
+		expect(records.warehouse.bestScore).toBe(4_100);
+		expect(records.warehouse.medal).toBe('silver');
+		expect(shooterServerPlugin.computeRankingContribution(verifiedScores)).toEqual({
+			arcadePoints: 75,
+			goldMedals: 0,
+			silverMedals: 1,
+			bronzeMedals: 0
+		});
+	});
+});

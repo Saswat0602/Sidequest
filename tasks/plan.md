@@ -53,8 +53,8 @@ Build **Shooter (`shooter`)** from scratch as Side Quest's **6th playable game**
 ### Phase 2: Progression, Account Sync & Authoritative Anti-Cheat Plugin
 
 - [x] **Task 2.1**: Implement `shooter/progression/{types,save}.ts` (`UnifiedGameMetrics`, score submission digest) & unit tests _(M)_
-- [ ] **Task 2.2**: Implement `src/lib/server/games/shooter-plugin.ts` (bounds, replay plausibility & state reconciliation) & plugin unit tests _(M)_
-- [ ] **Checkpoint 2**: `npm run check && npm run lint && npm run test:unit`
+- [x] **Task 2.2**: Implement `src/lib/server/games/shooter-plugin.ts` (bounds, replay plausibility & state reconciliation) & plugin unit tests _(M)_
+- [x] **Checkpoint 2**: `npm run check && npm run lint && npm run test:unit`
 
 ### Phase 3: PixiJS v8 Renderer, HUD/Touch Runtime & Platform Activation
 
