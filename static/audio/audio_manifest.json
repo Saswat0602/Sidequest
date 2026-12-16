@@ -358,5 +358,98 @@
       "jitter": 0,
       "description": "Classic descending death"
     }
+  },
+  "shooter": {
+    "bgm_combat": {
+      "src": "/audio/shooter/bgm_combat.ogg",
+      "loop": true,
+      "volume": 0.44,
+      "jitter": 0,
+      "description": "Gritty tactical industrial combat loop"
+    },
+    "gun_pistol": {
+      "src": "/audio/shooter/gun_pistol.ogg",
+      "loop": false,
+      "volume": 0.85,
+      "jitter": 0.06,
+      "description": "Punchy pistol shot"
+    },
+    "gun_shotgun": {
+      "src": "/audio/shooter/gun_shotgun.ogg",
+      "loop": false,
+      "volume": 0.92,
+      "jitter": 0.06,
+      "description": "Heavy booming shotgun blast"
+    },
+    "gun_smg": {
+      "src": "/audio/shooter/gun_smg.ogg",
+      "loop": false,
+      "volume": 0.78,
+      "jitter": 0.06,
+      "description": "Rapid tactical SMG pop"
+    },
+    "gun_railgun": {
+      "src": "/audio/shooter/gun_railgun.ogg",
+      "loop": false,
+      "volume": 0.9,
+      "jitter": 0.06,
+      "description": "High-powered energy/sniper crack"
+    },
+    "dry_click": {
+      "src": "/audio/shooter/dry_click.ogg",
+      "loop": false,
+      "volume": 0.78,
+      "jitter": 0.06,
+      "description": "Empty magazine dry click"
+    },
+    "reload": {
+      "src": "/audio/shooter/reload.ogg",
+      "loop": false,
+      "volume": 0.8,
+      "jitter": 0.06,
+      "description": "Mechanical reload click-clack"
+    },
+    "hit_marker": {
+      "src": "/audio/shooter/hit_marker.ogg",
+      "loop": false,
+      "volume": 0.75,
+      "jitter": 0.06,
+      "description": "Crisp hit-marker confirmation tick"
+    },
+    "crit_kill": {
+      "src": "/audio/shooter/crit_kill.ogg",
+      "loop": false,
+      "volume": 0.85,
+      "jitter": 0.06,
+      "description": "Headshot / kill confirm chime"
+    },
+    "barrel_explode": {
+      "src": "/audio/shooter/barrel_explode.ogg",
+      "loop": false,
+      "volume": 0.95,
+      "jitter": 0.06,
+      "description": "Explosive barrel detonation"
+    },
+    "pickup_ammo": {
+      "src": "/audio/shooter/pickup_ammo.ogg",
+      "loop": false,
+      "volume": 0.8,
+      "jitter": 0.06,
+      "description": "Ammo/medkit equip click"
+    },
+    "dodge_roll": {
+      "src": "/audio/shooter/dodge_roll.ogg",
+      "loop": false,
+      "volume": 0.75,
+      "jitter": 0.06,
+      "description": "Tactical dodge roll swoosh"
+    },
+    "wave_clear": {
+      "src": "/audio/shooter/wave_clear.ogg",
+      "loop": false,
+      "volume": 0.88,
+      "jitter": 0,
+      "description": "Wave cleared horn"
+    }
   }
 }

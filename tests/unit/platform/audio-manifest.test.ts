@@ -63,7 +63,7 @@ describe('Platform Audio Manifest & Static Assets Parity', () => {
 			}
 		}
 
-		expect(totalFiles).toBe(50);
+		expect(totalFiles).toBe(63);
 		expect(oggBytes).toBeLessThanOrEqual(600_000);
 	});
 
@@ -71,6 +71,7 @@ describe('Platform Audio Manifest & Static Assets Parity', () => {
 		expect(resolveAudioPack('ping-pong')).toBe('pingpong');
 		expect(resolveAudioPack('neon-dash')).toBe('neon-dash');
 		expect(resolveAudioPack('pacman')).toBe('pacman');
+		expect(resolveAudioPack('shooter')).toBe('shooter');
 		expect(resolveAudioPack('treasure-hunt')).toBe('treasure');
 		expect(resolveAudioPack('tresure')).toBe('treasure');
 		expect(resolveAudioPack('tetris')).toBe('arcade1-10');

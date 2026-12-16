@@ -31,6 +31,7 @@ Audio assets are served lazily per game via `platformAudio` (`Ogg` primary with 
 | `static/audio/neon-dash/`  | Neon Dash (`src/lib/games/neon-dash/`)                          | `.ogg` + `.mp3`            | Generated/bundled pack — **Verify commercial provenance or swap with documented CC0 pack before paid release** |
 | `static/audio/skyhook/`    | Skyhook (`src/lib/games/skyhook/`)                              | `.ogg` + `.mp3`            | Generated/bundled pack — **Verify commercial provenance or swap with documented CC0 pack before paid release** |
 | `static/audio/pacman/`     | Pac-Man (`src/lib/games/pacman/`)                               | `.ogg` + `.mp3`            | Generated/bundled pack — **Verify commercial provenance or swap with documented CC0 pack before paid release** |
+| `static/audio/shooter/`    | Shooter (`src/lib/games/shooter/`)                              | `.ogg` + `.mp3`            | Generated/bundled pack — **Verify commercial provenance or swap with documented CC0 pack before paid release** |
 | `Kerb Racing` runtime cues | Kerb Racing (`src/lib/games/kerb-racing/audio/sound-engine.ts`) | Web Audio procedural synth | First-party TypeScript synthesis (`AudioContext` oscillators/noise)                                            | First-party code (Side Quest) |
 
 ### Pre-Staged Audio Packs (Archived in Local `dev/audio/` Until Future Games Launch)
@@ -43,7 +44,6 @@ Unimplemented audio packs are archived outside `static/audio/` in gitignored `de
 - `dev/audio/devil/`
 - `dev/audio/neon-blade/`
 - `dev/audio/ragdoll-archer/`
-- `dev/audio/shooter/`
 - `dev/audio/space-dash/`
 - `dev/audio/treasure/`
 

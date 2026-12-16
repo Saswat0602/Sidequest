@@ -13,15 +13,15 @@
 
 **Acceptance criteria:**
 
-- [ ] `static/audio/shooter/manifest.json` and `static/audio/audio_manifest.json` contain all 13 `shooter` cues (`bgm_combat` looped + 12 SFX) matching `.ogg` and Safari `.mp3` files on disk.
-- [ ] `ACTIVE_AUDIO_PACKS` includes `'shooter'`, and `ASSET_LICENSES.md` documents `static/audio/shooter/` provenance.
-- [ ] Total active `.ogg` payload stays `<= 600_000` bytes (~`452 KB` across `63` cues).
+- [x] `static/audio/shooter/manifest.json` and `static/audio/audio_manifest.json` contain all 13 `shooter` cues (`bgm_combat` looped + 12 SFX) matching `.ogg` and Safari `.mp3` files on disk.
+- [x] `ACTIVE_AUDIO_PACKS` includes `'shooter'`, and `ASSET_LICENSES.md` documents `static/audio/shooter/` provenance.
+- [x] Total active `.ogg` payload stays `<= 600_000` bytes (~`452 KB` across `63` cues).
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/platform/audio-manifest.test.ts tests/unit/platform/audio-engine.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Verify `du -sk static/audio/shooter` and check `static/audio/shooter/*.ogg` matches `manifest.json` keys 1:1.
+- [x] Tests pass: `npm run test:unit -- tests/unit/platform/audio-manifest.test.ts tests/unit/platform/audio-engine.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Verify `du -sk static/audio/shooter` and check `static/audio/shooter/*.ogg` matches `manifest.json` keys 1:1.
 
 **Dependencies:** None
 
