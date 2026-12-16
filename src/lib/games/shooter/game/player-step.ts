@@ -1,0 +1,240 @@
+import { resolveCircleArenaCollision } from '#lib/games/shooter/game/collision.js';
+import {
+	fireHitscanBeam,
+	spawnProjectileInPool,
+	type CombatCallbacks
+} from '#lib/games/shooter/game/combat.js';
+import type { ShooterPools } from '#lib/games/shooter/game/pools.js';
+import type {
+	PlayerSnapshot,
+	ShooterArenaDef,
+	ShooterInputFrame,
+	WeaponId
+} from '#lib/games/shooter/game/types.js';
+import {
+	DODGE_COOLDOWN_SEC,
+	DODGE_DURATION_SEC,
+	DODGE_IFRAMES_SEC,
+	DODGE_SPEED_MULTIPLIER,
+	PLAYER_RADIUS,
+	PLAYER_SPEED,
+	WEAPON_ORDER,
+	WEAPON_SPECS
+} from '#lib/games/shooter/game/weapons.js';
+
+export interface PlayerStepRuntime {
+	fireCooldown: number;
+	reloadTimer: number;
+	reloadTotal: number;
+	rollTimer: number;
+	rollCooldown: number;
+	rollDirX: number;
+	rollDirY: number;
+	iframesTimer: number;
+	shotsFired: number;
+}
+
+const posScratch = { x: 0, y: 0 };
+
+export function tryStartReloadForPlayer(
+	player: PlayerSnapshot,
+	pools: ShooterPools,
+	rt: PlayerStepRuntime
+): void {
+	if (player.reloading) return;
+	const spec = WEAPON_SPECS[player.activeWeapon];
+	const state = pools.weaponMags[player.activeWeapon];
+	if (state.mag >= spec.magSize) return;
+	if (!spec.infiniteReserve && state.reserve <= 0) return;
+
+	rt.reloadTotal = spec.reloadDurationSec;
+	rt.reloadTimer = spec.reloadDurationSec;
+	player.reloading = true;
+	player.reloadProgress = 0;
+	pools.events.reloaded = true;
+}
+
+export function stepWeaponAndReload(
+	dt: number,
+	input: ShooterInputFrame,
+	player: PlayerSnapshot,
+	pools: ShooterPools,
+	rt: PlayerStepRuntime
+): void {
+	let nextWeapon: WeaponId | null = input.switchWeapon;
+	if (!nextWeapon && input.cycleWeaponDelta !== 0) {
+		const idx = WEAPON_ORDER.indexOf(player.activeWeapon);
+		const nextIdx = (idx + input.cycleWeaponDelta + WEAPON_ORDER.length) % WEAPON_ORDER.length;
+		nextWeapon = WEAPON_ORDER[nextIdx];
+	}
+
+	if (nextWeapon && nextWeapon !== player.activeWeapon) {
+		player.activeWeapon = nextWeapon;
+		rt.reloadTimer = 0;
+		player.reloading = false;
+		player.reloadProgress = 0;
+		rt.fireCooldown = Math.min(rt.fireCooldown, 0.1);
+	}
+
+	if (input.reloadPressed) {
+		tryStartReloadForPlayer(player, pools, rt);
+	}
+
+	if (!player.reloading) return;
+	rt.reloadTimer -= dt;
+	player.reloadProgress = Math.min(1, 1 - Math.max(0, rt.reloadTimer) / rt.reloadTotal);
+	if (rt.reloadTimer > 0) return;
+
+	const spec = WEAPON_SPECS[player.activeWeapon];
+	const state = pools.weaponMags[player.activeWeapon];
+	const needed = spec.magSize - state.mag;
+	if (spec.infiniteReserve) {
+		state.mag = spec.magSize;
+	} else {
+		const take = Math.min(needed, state.reserve);
+		state.mag += take;
+		state.reserve -= take;
+	}
+	player.reloading = false;
+	player.reloadProgress = 0;
+	rt.reloadTimer = 0;
+}
+
+export function stepPlayerMovement(
+	dt: number,
+	input: ShooterInputFrame,
+	player: PlayerSnapshot,
+	arena: ShooterArenaDef,
+	pools: ShooterPools,
+	rt: PlayerStepRuntime
+): void {
+	player.prevX = player.x;
+	player.prevY = player.y;
+
+	let moveX = input.moveX;
+	let moveY = input.moveY;
+	const moveLen = Math.hypot(moveX, moveY);
+	if (moveLen > 1) {
+		moveX /= moveLen;
+		moveY /= moveLen;
+	}
+
+	const aimDx = input.aimX - player.x;
+	const aimDy = input.aimY - player.y;
+	if (aimDx * aimDx + aimDy * aimDy > 4) {
+		player.aimAngle = Math.atan2(aimDy, aimDx);
+		player.aimX = input.aimX;
+		player.aimY = input.aimY;
+	}
+
+	if (input.dodgePressed && !player.rolling && rt.rollCooldown <= 0) {
+		rt.rollTimer = DODGE_DURATION_SEC;
+		rt.rollCooldown = DODGE_COOLDOWN_SEC;
+		rt.iframesTimer = DODGE_IFRAMES_SEC;
+		player.rolling = true;
+		rt.rollDirX = moveLen > 0.15 ? moveX / moveLen : Math.cos(player.aimAngle);
+		rt.rollDirY = moveLen > 0.15 ? moveY / moveLen : Math.sin(player.aimAngle);
+		pools.events.dodged = true;
+	}
+
+	posScratch.x = player.x;
+	posScratch.y = player.y;
+	if (rt.rollTimer > 0) {
+		rt.rollTimer = Math.max(0, rt.rollTimer - dt);
+		const stepSpeed = PLAYER_SPEED * DODGE_SPEED_MULTIPLIER;
+		posScratch.x += rt.rollDirX * stepSpeed * dt;
+		posScratch.y += rt.rollDirY * stepSpeed * dt;
+		if (rt.rollTimer === 0) player.rolling = false;
+	} else {
+		posScratch.x += moveX * PLAYER_SPEED * dt;
+		posScratch.y += moveY * PLAYER_SPEED * dt;
+	}
+
+	resolveCircleArenaCollision(posScratch, PLAYER_RADIUS, arena);
+	player.x = posScratch.x;
+	player.y = posScratch.y;
+	player.invulnerable = rt.iframesTimer > 0;
+	player.rollCooldownRatio = 1 - rt.rollCooldown / DODGE_COOLDOWN_SEC;
+}
+
+export function stepPlayerFire(
+	input: ShooterInputFrame,
+	player: PlayerSnapshot,
+	arena: ShooterArenaDef,
+	pools: ShooterPools,
+	rt: PlayerStepRuntime,
+	rng: () => number,
+	combatCb: CombatCallbacks
+): void {
+	if (player.rolling || player.reloading) return;
+	if (!input.firing && !input.firePressed) return;
+
+	const weaponId = player.activeWeapon;
+	const spec = WEAPON_SPECS[weaponId];
+	const state = pools.weaponMags[weaponId];
+
+	if (state.mag <= 0) {
+		if (input.firePressed) {
+			pools.events.dryClicked = true;
+			tryStartReloadForPlayer(player, pools, rt);
+			rt.fireCooldown = 0.22;
+		} else if (rt.fireCooldown <= 0 && (spec.infiniteReserve || state.reserve > 0)) {
+			tryStartReloadForPlayer(player, pools, rt);
+			rt.fireCooldown = 0.22;
+		}
+		return;
+	}
+
+	if (rt.fireCooldown > 0) return;
+
+	state.mag -= 1;
+	rt.fireCooldown = spec.fireCooldownSec;
+	pools.events.firedWeapon = weaponId;
+	pools.events.firedX = player.x;
+	rt.shotsFired += 1;
+
+	const muzzleDist = PLAYER_RADIUS + 8;
+	const originX = player.x + Math.cos(player.aimAngle) * muzzleDist;
+	const originY = player.y + Math.sin(player.aimAngle) * muzzleDist;
+
+	if (spec.hitscan) {
+		fireHitscanBeam(
+			pools,
+			arena,
+			originX,
+			originY,
+			player.aimAngle,
+			spec.range,
+			spec.damage,
+			spec.critMultiplier,
+			spec.knockback,
+			rt.shotsFired,
+			combatCb
+		);
+		return;
+	}
+
+	const colorHex = weaponId === 'shotgun' ? 0xe05a55 : weaponId === 'smg' ? 0x94adc2 : 0xf5c948;
+	for (let i = 0; i < spec.pellets; i++) {
+		const offset =
+			spec.pellets > 1
+				? (i / (spec.pellets - 1) - 0.5) * spec.spreadRad + (rng() - 0.5) * 0.05
+				: (rng() - 0.5) * spec.spreadRad;
+		const angle = player.aimAngle + offset;
+		spawnProjectileInPool(
+			pools,
+			true,
+			originX,
+			originY,
+			Math.cos(angle) * spec.projectileSpeed,
+			Math.sin(angle) * spec.projectileSpeed,
+			weaponId === 'shotgun' ? 3.8 : 4.2,
+			colorHex,
+			spec.damage,
+			spec.critMultiplier,
+			spec.knockback,
+			spec.range,
+			rt.shotsFired
+		);
+	}
+}

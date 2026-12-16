@@ -1,0 +1,413 @@
+import { getShooterArena } from '#lib/games/shooter/game/arenas.js';
+import {
+	refillAmmoInPool,
+	spawnPickupInPool,
+	stepBarrelsInPool,
+	stepPickupsInPool
+} from '#lib/games/shooter/game/barrels.js';
+import {
+	applyDamageToEnemyAt,
+	stepEnemiesCombat,
+	stepProjectilesCombat,
+	type CombatCallbacks
+} from '#lib/games/shooter/game/combat.js';
+import {
+	stepPlayerFire,
+	stepPlayerMovement,
+	stepWeaponAndReload,
+	type PlayerStepRuntime
+} from '#lib/games/shooter/game/player-step.js';
+import {
+	clearEventsInPlace,
+	createInitialPlayerSnapshot,
+	createShooterPools,
+	resetBarrelsInPool,
+	resetPoolsForArena,
+	type ShooterPools
+} from '#lib/games/shooter/game/pools.js';
+import {
+	computeComboMultiplier,
+	computeWaveClearBonus,
+	computeWaveRoster,
+	createMulberry32
+} from '#lib/games/shooter/game/rules.js';
+import type {
+	EnemyKind,
+	PlayerSnapshot,
+	ShooterArenaDef,
+	ShooterArenaId,
+	ShooterHudSummary,
+	ShooterInputFrame,
+	ShooterPhase,
+	ShooterSnapshot,
+	ShooterStepEvents
+} from '#lib/games/shooter/game/types.js';
+import { countActiveEnemiesInPool, spawnWaveEnemyInPool } from '#lib/games/shooter/game/waves.js';
+import {
+	COMBO_WINDOW_SEC,
+	ENEMY_SPECS,
+	MAX_BEAMS,
+	MAX_EXPLOSIONS,
+	PLAYER_MAX_HP,
+	WAVE_INTERMISSION_SEC,
+	WEAPON_SPECS
+} from '#lib/games/shooter/game/weapons.js';
+
+export class ShooterSimulation {
+	private arena: ShooterArenaDef;
+	private phase: ShooterPhase = 'menu';
+	private rng: () => number = createMulberry32(0x51de9e57);
+	private rngSeed = 0x51de9e57;
+	private readonly player: PlayerSnapshot;
+	private readonly pools: ShooterPools;
+	private readonly playerRt: PlayerStepRuntime = {
+		fireCooldown: 0,
+		reloadTimer: 0,
+		reloadTotal: 1,
+		rollTimer: 0,
+		rollCooldown: 0,
+		rollDirX: 1,
+		rollDirY: 0,
+		iframesTimer: 0,
+		shotsFired: 0
+	};
+
+	private score = 0;
+	private wave = 1;
+	private wavesCleared = 0;
+	private kills = 0;
+	private critKills = 0;
+	private barrelKills = 0;
+	private shotsHit = 0;
+	private lastCountedHitSeq = -1;
+	private elapsedMs = 0;
+	private comboCount = 0;
+	private comboTimer = 0;
+	private waveIntermissionTimer = 0;
+	private spawnIntervalTimer = 0;
+	private spawnGateCursor = 0;
+	private readonly waveRemaining = { rushers: 0, troopers: 0, bruisers: 0 };
+
+	private readonly combatCallbacks: CombatCallbacks;
+	private readonly summary: ShooterHudSummary;
+	private readonly snapshot: ShooterSnapshot;
+
+	constructor(arenaId: ShooterArenaId = 'warehouse') {
+		this.arena = getShooterArena(arenaId);
+		this.player = createInitialPlayerSnapshot(this.arena);
+		this.pools = createShooterPools();
+		this.combatCallbacks = {
+			onShotLanded: (shotSeq) => {
+				if (shotSeq > 0 && shotSeq !== this.lastCountedHitSeq) {
+					this.lastCountedHitSeq = shotSeq;
+					this.shotsHit += 1;
+				}
+			},
+			onEnemyKilled: (kind, x, y, isCrit, fromBarrel) =>
+				this.handleEnemyKilled(kind, x, y, isCrit, fromBarrel),
+			onPlayerHit: (amount) => this.damagePlayer(amount)
+		};
+		this.summary = this.createSummaryStruct();
+		this.snapshot = {
+			arena: this.arena,
+			player: this.player,
+			enemies: this.pools.enemies,
+			projectiles: this.pools.projectiles,
+			barrels: this.pools.barrels,
+			pickups: this.pools.pickups,
+			beams: this.pools.beams,
+			explosions: this.pools.explosions,
+			summary: this.summary
+		};
+		this.resetArenaState(true);
+	}
+
+	getArenaId(): ShooterArenaId {
+		return this.arena.id;
+	}
+
+	getPhase(): ShooterPhase {
+		return this.phase;
+	}
+
+	getSummary(): ShooterHudSummary {
+		this.syncSummary();
+		return this.summary;
+	}
+
+	getSnapshot(): ShooterSnapshot {
+		this.syncSummary();
+		return this.snapshot;
+	}
+
+	selectArena(arenaId: ShooterArenaId): void {
+		this.arena = getShooterArena(arenaId);
+		this.resetArenaState(true);
+		this.syncSummary();
+	}
+
+	setPaused(paused: boolean): void {
+		if (paused && (this.phase === 'playing' || this.phase === 'wave-clear')) {
+			this.phase = 'paused';
+		} else if (!paused && this.phase === 'paused') {
+			this.phase = this.waveIntermissionTimer > 0 ? 'wave-clear' : 'playing';
+		}
+		this.syncSummary();
+	}
+
+	startRun(arenaId: ShooterArenaId = this.arena.id, seed: number = this.rngSeed): void {
+		this.arena = getShooterArena(arenaId);
+		this.rngSeed = seed >>> 0 || 0x51de9e57;
+		this.rng = createMulberry32(this.rngSeed);
+		this.phase = 'playing';
+		this.score = 0;
+		this.wave = 1;
+		this.wavesCleared = 0;
+		this.kills = 0;
+		this.critKills = 0;
+		this.barrelKills = 0;
+		this.shotsHit = 0;
+		this.lastCountedHitSeq = -1;
+		this.elapsedMs = 0;
+		this.comboCount = 0;
+		this.comboTimer = 0;
+		this.waveIntermissionTimer = 0;
+		this.spawnGateCursor = 0;
+		this.resetArenaState(false);
+		this.beginWave(1);
+		this.syncSummary();
+	}
+
+	stepFixed(dt: number, input: ShooterInputFrame): ShooterStepEvents {
+		clearEventsInPlace(this.pools.events);
+		if (this.phase !== 'playing' && this.phase !== 'wave-clear') return this.pools.events;
+
+		this.elapsedMs += Math.round(dt * 1000);
+		this.decayTimers(dt);
+		stepWeaponAndReload(dt, input, this.player, this.pools, this.playerRt);
+		stepPlayerMovement(dt, input, this.player, this.arena, this.pools, this.playerRt);
+		stepPlayerFire(
+			input,
+			this.player,
+			this.arena,
+			this.pools,
+			this.playerRt,
+			this.rng,
+			this.combatCallbacks
+		);
+		stepBarrelsInPool(this.pools, dt, (idx, dmg, dx, dy, kb, crit, barrel) => {
+			applyDamageToEnemyAt(this.pools, idx, dmg, dx, dy, kb, crit, barrel, this.combatCallbacks);
+		});
+		stepProjectilesCombat(this.pools, this.arena, this.player, dt, this.combatCallbacks);
+		stepEnemiesCombat(this.pools, this.arena, this.player, dt, this.combatCallbacks);
+		stepPickupsInPool(this.pools, this.player, dt);
+		this.updateWaveProgression(dt);
+		this.syncSummary();
+		return this.pools.events;
+	}
+
+	private createSummaryStruct(): ShooterHudSummary {
+		return {
+			phase: 'menu',
+			arenaId: this.arena.id,
+			score: 0,
+			wave: 1,
+			wavesCleared: 0,
+			remainingEnemies: 0,
+			kills: 0,
+			critKills: 0,
+			barrelKills: 0,
+			shotsFired: 0,
+			shotsHit: 0,
+			elapsedMs: 0,
+			hp: PLAYER_MAX_HP,
+			maxHp: PLAYER_MAX_HP,
+			activeWeapon: 'pistol',
+			mag: WEAPON_SPECS.pistol.magSize,
+			magSize: WEAPON_SPECS.pistol.magSize,
+			reserve: 0,
+			infiniteReserve: true,
+			reloading: false,
+			reloadProgress: 0,
+			rollReadyRatio: 1,
+			waveIntermissionSec: 0,
+			comboCount: 0,
+			weaponMags: this.pools.weaponMags
+		};
+	}
+
+	private resetArenaState(previewOnly: boolean): void {
+		const initial = createInitialPlayerSnapshot(this.arena);
+		Object.assign(this.player, initial);
+		this.playerRt.fireCooldown = 0;
+		this.playerRt.reloadTimer = 0;
+		this.playerRt.reloadTotal = 1;
+		this.playerRt.rollTimer = 0;
+		this.playerRt.rollCooldown = 0;
+		this.playerRt.iframesTimer = 0;
+		this.playerRt.shotsFired = 0;
+		resetPoolsForArena(this.pools, this.arena);
+		if (previewOnly) this.phase = 'menu';
+	}
+
+	private beginWave(wave: number): void {
+		this.wave = wave;
+		const roster = computeWaveRoster(wave);
+		this.waveRemaining.rushers = roster.rushers;
+		this.waveRemaining.troopers = roster.troopers;
+		this.waveRemaining.bruisers = roster.bruisers;
+		this.spawnIntervalTimer = 0.05;
+		const initialBurst = Math.min(4, roster.rushers + roster.troopers + roster.bruisers);
+		for (let i = 0; i < initialBurst; i++) this.spawnNextEnemy();
+	}
+
+	private spawnNextEnemy(): void {
+		if (
+			spawnWaveEnemyInPool(
+				this.pools,
+				this.arena,
+				this.wave,
+				this.spawnGateCursor,
+				this.waveRemaining,
+				this.rng
+			)
+		) {
+			this.spawnGateCursor += 1;
+		}
+	}
+
+	private decayTimers(dt: number): void {
+		if (this.playerRt.fireCooldown > 0) {
+			this.playerRt.fireCooldown = Math.max(0, this.playerRt.fireCooldown - dt);
+		}
+		if (this.playerRt.rollCooldown > 0) {
+			this.playerRt.rollCooldown = Math.max(0, this.playerRt.rollCooldown - dt);
+		}
+		if (this.playerRt.iframesTimer > 0) {
+			this.playerRt.iframesTimer = Math.max(0, this.playerRt.iframesTimer - dt);
+		}
+		if (this.player.hurtFlash > 0)
+			this.player.hurtFlash = Math.max(0, this.player.hurtFlash - dt * 4.5);
+		if (this.comboTimer > 0) {
+			this.comboTimer = Math.max(0, this.comboTimer - dt);
+			if (this.comboTimer === 0) this.comboCount = 0;
+		}
+		for (let i = 0; i < MAX_BEAMS; i++) {
+			const beam = this.pools.beams[i];
+			if (!beam.active) continue;
+			beam.ttl -= dt;
+			beam.lifeRatio = Math.max(0, beam.ttl / beam.maxTtl);
+			if (beam.ttl <= 0) beam.active = false;
+		}
+		for (let i = 0; i < MAX_EXPLOSIONS; i++) {
+			const exp = this.pools.explosions[i];
+			if (!exp.active) continue;
+			exp.ttl -= dt;
+			exp.lifeRatio = Math.max(0, exp.ttl / exp.maxTtl);
+			if (exp.ttl <= 0) exp.active = false;
+		}
+	}
+
+	private handleEnemyKilled(
+		kind: EnemyKind,
+		x: number,
+		y: number,
+		isCrit: boolean,
+		fromBarrel: boolean
+	): void {
+		this.kills += 1;
+		if (isCrit) this.critKills += 1;
+		if (fromBarrel) this.barrelKills += 1;
+		this.comboCount = Math.min(20, this.comboCount + 1);
+		this.comboTimer = COMBO_WINDOW_SEC;
+		const bonus = (isCrit ? 90 : 0) + (fromBarrel ? 110 : 0);
+		this.score +=
+			Math.round(ENEMY_SPECS[kind].scoreValue * computeComboMultiplier(this.comboCount)) + bonus;
+		if (kind === 'bruiser' || this.rng() < 0.24) {
+			spawnPickupInPool(
+				this.pools,
+				x,
+				y,
+				this.player.hp < 55 && this.rng() < 0.45 ? 'medkit' : 'ammo'
+			);
+		}
+	}
+
+	private damagePlayer(amount: number): void {
+		if (this.player.invulnerable || this.phase === 'gameover') return;
+		this.player.hp = Math.max(0, this.player.hp - amount);
+		this.player.hurtFlash = 1;
+		this.playerRt.iframesTimer = 0.42;
+		this.pools.events.playerHurt = true;
+		if (this.player.hp <= 0) {
+			this.phase = 'gameover';
+			this.pools.events.gameOver = true;
+		}
+	}
+
+	private updateWaveProgression(dt: number): void {
+		if (this.phase === 'gameover') return;
+		if (this.waveIntermissionTimer > 0) {
+			this.waveIntermissionTimer = Math.max(0, this.waveIntermissionTimer - dt);
+			if (this.waveIntermissionTimer === 0) {
+				this.phase = 'playing';
+				if (this.wave % 2 === 1) resetBarrelsInPool(this.pools.barrels, this.arena);
+				this.beginWave(this.wave + 1);
+			}
+			return;
+		}
+
+		const queued =
+			this.waveRemaining.rushers + this.waveRemaining.troopers + this.waveRemaining.bruisers;
+		if (queued > 0) {
+			this.spawnIntervalTimer -= dt;
+			if (this.spawnIntervalTimer <= 0) {
+				this.spawnIntervalTimer = Math.max(0.45, 1.15 - this.wave * 0.06);
+				this.spawnNextEnemy();
+			}
+			return;
+		}
+
+		if (countActiveEnemiesInPool(this.pools) === 0) {
+			this.wavesCleared += 1;
+			this.score += computeWaveClearBonus(this.wave);
+			refillAmmoInPool(this.pools, 0.35);
+			this.pools.events.waveCleared = true;
+			this.waveIntermissionTimer = WAVE_INTERMISSION_SEC;
+			this.phase = 'wave-clear';
+		}
+	}
+
+	private syncSummary(): void {
+		const weaponId = this.player.activeWeapon;
+		const spec = WEAPON_SPECS[weaponId];
+		const state = this.pools.weaponMags[weaponId];
+		const queued =
+			this.waveRemaining.rushers + this.waveRemaining.troopers + this.waveRemaining.bruisers;
+
+		this.summary.phase = this.phase;
+		this.summary.arenaId = this.arena.id;
+		this.summary.score = this.score;
+		this.summary.wave = this.wave;
+		this.summary.wavesCleared = this.wavesCleared;
+		this.summary.remainingEnemies = countActiveEnemiesInPool(this.pools) + queued;
+		this.summary.kills = this.kills;
+		this.summary.critKills = this.critKills;
+		this.summary.barrelKills = this.barrelKills;
+		this.summary.shotsFired = this.playerRt.shotsFired;
+		this.summary.shotsHit = this.shotsHit;
+		this.summary.elapsedMs = this.elapsedMs;
+		this.summary.hp = this.player.hp;
+		this.summary.maxHp = this.player.maxHp;
+		this.summary.activeWeapon = weaponId;
+		this.summary.mag = state.mag;
+		this.summary.magSize = spec.magSize;
+		this.summary.reserve = state.reserve;
+		this.summary.infiniteReserve = spec.infiniteReserve;
+		this.summary.reloading = this.player.reloading;
+		this.summary.reloadProgress = this.player.reloadProgress;
+		this.summary.rollReadyRatio = this.player.rollCooldownRatio;
+		this.summary.waveIntermissionSec = this.waveIntermissionTimer;
+		this.summary.comboCount = this.comboCount;
+	}
+}

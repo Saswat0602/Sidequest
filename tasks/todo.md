@@ -102,15 +102,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Simulation runs deterministically in Node/Vitest at `FIXED_DT = 1/60` (`120` fixed ticks produce identical state across runs given the same seed & inputs).
-- [ ] Dodge roll grants i-frames cleanly, empty magazines emit `dryClicked` and trigger reload cleanly, shooting barrels chains explosions (`barrelExploded`), and clearing enemies advances waves (`waveCleared`).
-- [ ] Every function stays `<= 75` lines and file size stays `<= 450` lines with zero per-tick scratch collision bugs.
+- [x] Simulation runs deterministically in Node/Vitest at `FIXED_DT = 1/60` (`120` fixed ticks produce identical state across runs given the same seed & inputs).
+- [x] Dodge roll grants i-frames cleanly, empty magazines emit `dryClicked` and trigger reload cleanly, shooting barrels chains explosions (`barrelExploded`), and clearing enemies advances waves (`waveCleared`).
+- [x] Every function stays `<= 75` lines and file size stays `<= 450` lines with zero per-tick scratch collision bugs.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/shooter/simulation.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Verify barrel chain blast damages nearby enemies and `critKills` increments on railgun/close-shotgun/barrel kills.
+- [x] Tests pass: `npm run test:unit -- tests/unit/shooter/simulation.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Verify barrel chain blast damages nearby enemies and `critKills` increments on railgun/close-shotgun/barrel kills.
 
 **Dependencies:** Task 1.3
 
@@ -127,9 +127,9 @@
 
 ### Checkpoint 1: Audio, Manifest & Headless Simulation Ready
 
-- [ ] `npm run check && npm run lint && npm run test:unit` passes with `0` errors
-- [ ] `shooter` audio pack passes `audio-manifest.test.ts` and stays `<= 600_000` active `.ogg` bytes
-- [ ] Headless 60 Hz Shooter simulation deterministically clears waves and triggers all weapon/barrel mechanics in Vitest
+- [x] `npm run check && npm run lint && npm run test:unit` passes with `0` errors
+- [x] `shooter` audio pack passes `audio-manifest.test.ts` and stays `<= 600_000` active `.ogg` bytes
+- [x] Headless 60 Hz Shooter simulation deterministically clears waves and triggers all weapon/barrel mechanics in Vitest
 
 ---
 

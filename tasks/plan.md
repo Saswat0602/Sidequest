@@ -44,11 +44,11 @@ Build **Shooter (`shooter`)** from scratch as Side Quest's **6th playable game**
 
 ### Phase 1: Audio Promotion, Manifest Prep & Pure Simulation Core
 
-- [ ] **Task 1.1**: Promote `shooter` audio pack (`dev/audio/shooter/` -> `static/audio/shooter/`), update manifests & `ASSET_LICENSES.md` _(S)_
-- [ ] **Task 1.2**: Add non-neon `gunmetal` accent preset, `shooter` catalog stub (`coming-soon`), SVG thumbnail & `static/og/shooter.png` _(M)_
-- [ ] **Task 1.3**: Build deterministic shooter weapons, enemy archetypes & 2 arena cover/barrel layouts + unit tests _(M)_
-- [ ] **Task 1.4**: Implement pure 60 Hz `ShooterSimulation` (`collision.ts`, `engine.ts`, `rules.ts`) & headless Vitest suite _(M)_
-- [ ] **Checkpoint 1**: `npm run check && npm run lint && npm run test:unit`
+- [x] **Task 1.1**: Promote `shooter` audio pack (`dev/audio/shooter/` -> `static/audio/shooter/`), update manifests & `ASSET_LICENSES.md` _(S)_
+- [x] **Task 1.2**: Add non-neon `gunmetal` accent preset, `shooter` catalog stub (`coming-soon`), SVG thumbnail & `static/og/shooter.png` _(M)_
+- [x] **Task 1.3**: Build deterministic shooter weapons, enemy archetypes & 2 arena cover/barrel layouts + unit tests _(M)_
+- [x] **Task 1.4**: Implement pure 60 Hz `ShooterSimulation` (`collision.ts`, `engine.ts`, `rules.ts`) & headless Vitest suite _(M)_
+- [x] **Checkpoint 1**: `npm run check && npm run lint && npm run test:unit`
 
 ### Phase 2: Progression, Account Sync & Authoritative Anti-Cheat Plugin
 

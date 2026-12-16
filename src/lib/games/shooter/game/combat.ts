@@ -1,0 +1,331 @@
+import { damageBarrelInPool, spawnBeamInPool } from '#lib/games/shooter/game/barrels.js';
+import {
+	clipRayToArenaAndCovers,
+	hasLineOfSight,
+	pointInsideCover,
+	pointToSegmentDistSq,
+	resolveCircleArenaCollision
+} from '#lib/games/shooter/game/collision.js';
+import type {
+	InternalEnemy,
+	InternalProjectile,
+	ShooterPools
+} from '#lib/games/shooter/game/pools.js';
+import type { EnemyKind, PlayerSnapshot, ShooterArenaDef } from '#lib/games/shooter/game/types.js';
+import {
+	BARREL_RADIUS,
+	ENEMY_SPECS,
+	MAX_BARRELS,
+	MAX_ENEMIES,
+	MAX_PROJECTILES,
+	PLAYER_RADIUS
+} from '#lib/games/shooter/game/weapons.js';
+
+export interface CombatCallbacks {
+	readonly onShotLanded: (shotSeq: number) => void;
+	readonly onEnemyKilled: (
+		kind: EnemyKind,
+		x: number,
+		y: number,
+		isCrit: boolean,
+		fromBarrel: boolean
+	) => void;
+	readonly onPlayerHit: (amount: number) => void;
+}
+
+const rayEndScratch = { x: 0, y: 0 };
+const enemyPosScratch = { x: 0, y: 0 };
+
+export function spawnProjectileInPool(
+	pools: ShooterPools,
+	fromPlayer: boolean,
+	x: number,
+	y: number,
+	vx: number,
+	vy: number,
+	radius: number,
+	colorHex: number,
+	damage: number,
+	critMultiplier: number,
+	knockback: number,
+	range: number,
+	shotSeq: number
+): void {
+	for (let i = 0; i < MAX_PROJECTILES; i++) {
+		const p = pools.projectiles[i];
+		if (p.active) continue;
+		p.active = true;
+		p.fromPlayer = fromPlayer;
+		p.prevX = x;
+		p.prevY = y;
+		p.x = x;
+		p.y = y;
+		p.vx = vx;
+		p.vy = vy;
+		p.radius = radius;
+		p.colorHex = colorHex;
+		p.damage = damage;
+		p.critMultiplier = critMultiplier;
+		p.knockback = knockback;
+		p.distanceRemaining = range;
+		p.shotSeq = shotSeq;
+		return;
+	}
+}
+
+export function applyDamageToEnemyAt(
+	pools: ShooterPools,
+	enemyIndex: number,
+	damage: number,
+	dirX: number,
+	dirY: number,
+	knockback: number,
+	isCrit: boolean,
+	fromBarrel: boolean,
+	cb: CombatCallbacks
+): void {
+	const e = pools.enemies[enemyIndex];
+	if (!e || !e.active) return;
+	e.hp -= damage;
+	e.hpRatio = Math.max(0, e.hp / e.maxHp);
+	e.hitFlash = 1;
+	e.knockVx += dirX * knockback;
+	e.knockVy += dirY * knockback;
+	pools.events.hitEnemy = true;
+	pools.events.hitX = e.x;
+	if (e.hp > 0) return;
+
+	e.active = false;
+	if (isCrit) {
+		pools.events.critKill = true;
+		pools.events.critKillX = e.x;
+	}
+	cb.onEnemyKilled(e.kind, e.x, e.y, isCrit, fromBarrel);
+}
+
+export function fireHitscanBeam(
+	pools: ShooterPools,
+	arena: ShooterArenaDef,
+	originX: number,
+	originY: number,
+	angle: number,
+	range: number,
+	damage: number,
+	critMult: number,
+	knockback: number,
+	shotSeq: number,
+	cb: CombatCallbacks
+): void {
+	const dirX = Math.cos(angle);
+	const dirY = Math.sin(angle);
+	clipRayToArenaAndCovers(originX, originY, dirX, dirY, range, arena, rayEndScratch);
+	const endX = rayEndScratch.x;
+	const endY = rayEndScratch.y;
+	spawnBeamInPool(pools, originX, originY, endX, endY, 0xdb8c5a);
+
+	let landed = false;
+	for (let i = 0; i < MAX_BARRELS; i++) {
+		const b = pools.barrels[i];
+		if (!b.active) continue;
+		const distSq = pointToSegmentDistSq(b.x, b.y, originX, originY, endX, endY);
+		if (distSq <= (BARREL_RADIUS + 6) * (BARREL_RADIUS + 6)) {
+			damageBarrelInPool(pools, b, damage);
+			landed = true;
+		}
+	}
+
+	for (let i = 0; i < MAX_ENEMIES; i++) {
+		const e = pools.enemies[i];
+		if (!e.active) continue;
+		const hitR = e.radius + 5;
+		const distSq = pointToSegmentDistSq(e.x, e.y, originX, originY, endX, endY);
+		if (distSq <= hitR * hitR) {
+			const isCrit = distSq <= e.radius * 0.55 * (e.radius * 0.55);
+			const dmg = isCrit ? Math.round(damage * critMult) : damage;
+			applyDamageToEnemyAt(pools, i, dmg, dirX, dirY, knockback, isCrit, false, cb);
+			landed = true;
+		}
+	}
+
+	if (landed) cb.onShotLanded(shotSeq);
+}
+
+export function stepProjectilesCombat(
+	pools: ShooterPools,
+	arena: ShooterArenaDef,
+	player: PlayerSnapshot,
+	dt: number,
+	cb: CombatCallbacks
+): void {
+	for (let i = 0; i < MAX_PROJECTILES; i++) {
+		const p = pools.projectiles[i];
+		if (!p.active) continue;
+
+		p.prevX = p.x;
+		p.prevY = p.y;
+		const stepX = p.vx * dt;
+		const stepY = p.vy * dt;
+		p.x += stepX;
+		p.y += stepY;
+		p.distanceRemaining -= Math.hypot(stepX, stepY);
+
+		if (p.distanceRemaining <= 0 || pointInsideCover(p.x, p.y, arena, 1)) {
+			p.active = false;
+			continue;
+		}
+
+		if (p.fromPlayer) {
+			checkPlayerProjectileHits(pools, p, cb);
+		} else {
+			const hitR = PLAYER_RADIUS + p.radius;
+			const distSq = pointToSegmentDistSq(player.x, player.y, p.prevX, p.prevY, p.x, p.y);
+			if (distSq <= hitR * hitR) {
+				p.active = false;
+				cb.onPlayerHit(p.damage);
+			}
+		}
+	}
+}
+
+function checkPlayerProjectileHits(
+	pools: ShooterPools,
+	p: InternalProjectile,
+	cb: CombatCallbacks
+): void {
+	for (let j = 0; j < MAX_BARRELS; j++) {
+		const b = pools.barrels[j];
+		if (!b.active) continue;
+		const hitR = BARREL_RADIUS + p.radius;
+		if (pointToSegmentDistSq(b.x, b.y, p.prevX, p.prevY, p.x, p.y) <= hitR * hitR) {
+			p.active = false;
+			cb.onShotLanded(p.shotSeq);
+			damageBarrelInPool(pools, b, p.damage);
+			return;
+		}
+	}
+
+	for (let j = 0; j < MAX_ENEMIES; j++) {
+		const e = pools.enemies[j];
+		if (!e.active) continue;
+		const hitR = e.radius + p.radius;
+		const distSq = pointToSegmentDistSq(e.x, e.y, p.prevX, p.prevY, p.x, p.y);
+		if (distSq <= hitR * hitR) {
+			p.active = false;
+			cb.onShotLanded(p.shotSeq);
+			const speed = Math.hypot(p.vx, p.vy) || 1;
+			const isCrit = distSq <= e.radius * 0.42 * (e.radius * 0.42);
+			const dmg = isCrit ? Math.round(p.damage * p.critMultiplier) : p.damage;
+			applyDamageToEnemyAt(
+				pools,
+				j,
+				dmg,
+				p.vx / speed,
+				p.vy / speed,
+				p.knockback,
+				isCrit,
+				false,
+				cb
+			);
+			return;
+		}
+	}
+}
+
+export function stepEnemiesCombat(
+	pools: ShooterPools,
+	arena: ShooterArenaDef,
+	player: PlayerSnapshot,
+	dt: number,
+	cb: CombatCallbacks
+): void {
+	for (let i = 0; i < MAX_ENEMIES; i++) {
+		const e = pools.enemies[i];
+		if (!e.active) continue;
+
+		e.prevX = e.x;
+		e.prevY = e.y;
+		if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 6);
+
+		const spec = ENEMY_SPECS[e.kind];
+		const dx = player.x - e.x;
+		const dy = player.y - e.y;
+		const dist = Math.hypot(dx, dy) || 1;
+		const nx = dx / dist;
+		const ny = dy / dist;
+		e.aimAngle = Math.atan2(dy, dx);
+
+		const hasLos = hasLineOfSight(e.x, e.y, player.x, player.y, arena);
+		let speedScale = 1;
+		if (spec.preferredRange > 0 && dist < spec.preferredRange && hasLos) {
+			speedScale = dist < spec.preferredRange * 0.65 ? -0.35 : 0.15;
+		}
+
+		enemyPosScratch.x = e.x + (nx * spec.speed * speedScale + e.knockVx) * dt;
+		enemyPosScratch.y = e.y + (ny * spec.speed * speedScale + e.knockVy) * dt;
+		e.knockVx *= Math.max(0, 1 - dt * 10);
+		e.knockVy *= Math.max(0, 1 - dt * 10);
+
+		resolveCircleArenaCollision(enemyPosScratch, e.radius, arena);
+		e.x = enemyPosScratch.x;
+		e.y = enemyPosScratch.y;
+
+		if (dist <= e.radius + PLAYER_RADIUS) cb.onPlayerHit(spec.touchDamage);
+
+		if (spec.shootCooldownSec > 0) {
+			e.shootTimer -= dt;
+			e.telegraphRatio = e.shootTimer < 0.38 ? Math.max(0, 1 - e.shootTimer / 0.38) : 0;
+			if (e.shootTimer <= 0 && hasLos) {
+				e.shootTimer = spec.shootCooldownSec;
+				e.telegraphRatio = 0;
+				fireEnemyBolts(pools, e, spec.projectileSpeed, spec.projectileDamage, nx, ny);
+			}
+		}
+	}
+}
+
+function fireEnemyBolts(
+	pools: ShooterPools,
+	e: InternalEnemy,
+	speed: number,
+	damage: number,
+	nx: number,
+	ny: number
+): void {
+	const angle = Math.atan2(ny, nx);
+	if (e.kind === 'bruiser') {
+		for (let s = -1; s <= 1; s += 2) {
+			const a = angle + s * 0.13;
+			spawnProjectileInPool(
+				pools,
+				false,
+				e.x + Math.cos(a) * e.radius,
+				e.y + Math.sin(a) * e.radius,
+				Math.cos(a) * speed,
+				Math.sin(a) * speed,
+				5.2,
+				0xe05a55,
+				damage,
+				1,
+				0,
+				760,
+				0
+			);
+		}
+		return;
+	}
+	spawnProjectileInPool(
+		pools,
+		false,
+		e.x + nx * e.radius,
+		e.y + ny * e.radius,
+		nx * speed,
+		ny * speed,
+		4.4,
+		0xf59e0b,
+		damage,
+		1,
+		0,
+		780,
+		0
+	);
+}
