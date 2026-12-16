@@ -369,10 +369,10 @@ test.describe('Multi-game Hub launcher', () => {
 			pageErrors.push(error.message);
 		});
 
-		await page.goto('/privacy');
+		await page.goto('/privacy', { waitUntil: 'networkidle' });
 		await expect(page.getByRole('heading', { name: 'Privacy Policy' })).toBeVisible();
 		await expect(page.getByRole('heading', { name: /Children's Privacy/i })).toBeVisible();
-		await page.goto('/terms');
+		await page.goto('/terms', { waitUntil: 'networkidle' });
 		await expect(page.getByRole('heading', { name: 'Terms & Conditions' })).toBeVisible();
 		await expect(page.getByRole('heading', { name: /Account Eligibility/i })).toBeVisible();
 
@@ -382,7 +382,7 @@ test.describe('Multi-game Hub launcher', () => {
 				json: { ok: true, ticketId: 'ticket1234', mailSent: false, persisted: false }
 			})
 		);
-		await page.goto('/support');
+		await page.goto('/support', { waitUntil: 'networkidle' });
 		await expect(page.getByRole('heading', { name: 'Help & Support' })).toBeVisible();
 		await page.getByLabel('Reply Email').fill('player@example.com');
 		await page.getByLabel('Subject').fill('Controller Question');
@@ -412,7 +412,7 @@ test.describe('Multi-game Hub launcher', () => {
 				}
 			})
 		);
-		await page.goto('/');
+		await page.goto('/', { waitUntil: 'networkidle' });
 		await page.getByTestId('auth-button').click();
 		await page.getByTestId('forgot-password-link').click();
 		await page.getByLabel('Handle or Email').fill('apex_driver');
@@ -490,7 +490,7 @@ test.describe('Multi-game Hub launcher', () => {
 			});
 		});
 
-		await page.goto('/profile');
+		await page.goto('/profile', { waitUntil: 'networkidle' });
 		await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
 			'content',
 			'noindex, nofollow'

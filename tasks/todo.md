@@ -328,15 +328,15 @@
 
 **Acceptance criteria:**
 
-- [ ] 5× enter/exit `/games/shooter` `?perf=1` check reports zero monotonic growth in GPU resources or JS heap.
-- [ ] `npm run format && npm run verify` and full Playwright suite (`tests/e2e/`) pass cleanly after all edits.
-- [ ] `.agent/memory/decisions.md` records `'pixi'` lightweight pure-TS + PixiJS pattern cleanly.
+- [x] 5× enter/exit `/games/shooter` `?perf=1` check reports zero monotonic growth in GPU resources or JS heap.
+- [x] `npm run format && npm run verify` and full Playwright suite (`tests/e2e/`) pass cleanly after all edits.
+- [x] `.agent/memory/decisions.md` records `'pixi'` lightweight pure-TS + PixiJS pattern cleanly.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run verify && npm run test:e2e`
-- [ ] Build succeeds: `npm run build`
-- [ ] Manual check: Confirm working tree clean of stray logs/artifacts and inspect 7-point Production Gate checklist in `game-engine/multi_game_web_platform_architecture.md`.
+- [x] Tests pass: `npm run verify && npm run test:e2e`
+- [x] Build succeeds: `npm run build`
+- [x] Manual check: Confirm working tree clean of stray logs/artifacts and inspect 7-point Production Gate checklist in `game-engine/multi_game_web_platform_architecture.md`.
 
 **Dependencies:** Task 4.1
 
@@ -352,6 +352,6 @@
 
 ### Checkpoint 4: Game #6 (`shooter`) Ship Ready
 
-- [ ] `npm run format && npm run verify` passes cleanly (`0` errors, `0` warnings)
-- [ ] Full Playwright E2E suite passes across Chromium, WebKit, and Mobile Chrome
-- [ ] 7-point Production Gate verified for `/games/shooter`
+- [x] `npm run format && npm run verify` passes cleanly (`0` errors, `0` warnings)
+- [x] Full Playwright E2E suite passes across Chromium, WebKit, and Mobile Chrome
+- [x] 7-point Production Gate verified for `/games/shooter`
