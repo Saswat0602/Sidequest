@@ -206,15 +206,15 @@
 
 **Acceptance criteria:**
 
-- [ ] `ShooterPixiScene` interpolates `prev`/`curr` poses with `alpha`, draws pooled bullets/tracers/particles with zero per-frame allocations, and adapts cleanly between Day & Night CSS themes.
-- [ ] `webglcontextlost` pauses gracefully with event callback and `destroy()` calls `app.destroy(true, { children: true, texture: true })`.
-- [ ] Module stays `<= 450` lines and passes ESLint/Svelte-check cleanly.
+- [x] `ShooterPixiScene` interpolates `prev`/`curr` poses with `alpha`, draws pooled bullets/tracers/particles with zero per-frame allocations, and adapts cleanly between Day & Night CSS themes.
+- [x] `webglcontextlost` pauses gracefully with event callback and `destroy()` calls `app.destroy(true, { children: true, texture: true })`.
+- [x] Module stays `<= 450` lines and passes ESLint/Svelte-check cleanly.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run check && npm run lint`
-- [ ] Build succeeds: `npm run build`
-- [ ] Manual check: Inspect resource cleanup in `destroy()` for detached canvas context listeners and texture/graphics disposal.
+- [x] Tests pass: `npm run check && npm run lint`
+- [x] Build succeeds: `npm run build`
+- [x] Manual check: Inspect resource cleanup in `destroy()` for detached canvas context listeners and texture/graphics disposal.
 
 **Dependencies:** Task 1.4
 
