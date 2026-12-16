@@ -73,15 +73,15 @@
 
 **Acceptance criteria:**
 
-- [ ] All 4 weapons (`pistol` infinite reserve, `smg`, `shotgun`, `railgun`), dodge-roll cooldown/duration, and 3 enemy tiers live cleanly in centralized config objects.
-- [ ] Both `warehouse` and `foundry` arenas validate non-overlapping cover walls, walkable player spawn clearance, and barrel placement.
-- [ ] Zero DOM, `pixi.js`, or Svelte imports exist inside `src/lib/games/shooter/game/`.
+- [x] All 4 weapons (`pistol` infinite reserve, `smg`, `shotgun`, `railgun`), dodge-roll cooldown/duration, and 3 enemy tiers live cleanly in centralized config objects.
+- [x] Both `warehouse` and `foundry` arenas validate non-overlapping cover walls, walkable player spawn clearance, and barrel placement.
+- [x] Zero DOM, `pixi.js`, or Svelte imports exist inside `src/lib/games/shooter/game/`.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/shooter/weapons-and-arenas.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Verify `node .agent/scripts/pre-tool-guard.mjs` passes on all new pure simulation modules.
+- [x] Tests pass: `npm run test:unit -- tests/unit/shooter/weapons-and-arenas.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Verify `node .agent/scripts/pre-tool-guard.mjs` passes on all new pure simulation modules.
 
 **Dependencies:** None
 

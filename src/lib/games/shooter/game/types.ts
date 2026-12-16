@@ -1,0 +1,244 @@
+export type ShooterArenaId = 'warehouse' | 'foundry';
+
+export type ShooterMedal = 'none' | 'bronze' | 'silver' | 'gold';
+
+export type ShooterPhase = 'menu' | 'playing' | 'paused' | 'wave-clear' | 'gameover';
+
+export type WeaponId = 'pistol' | 'smg' | 'shotgun' | 'railgun';
+
+export type EnemyKind = 'rusher' | 'trooper' | 'bruiser';
+
+export type PickupKind = 'ammo' | 'medkit';
+
+export interface WeaponSpec {
+	readonly id: WeaponId;
+	readonly slot: 1 | 2 | 3 | 4;
+	readonly label: string;
+	readonly shortLabel: string;
+	readonly audioCue: 'gun_pistol' | 'gun_smg' | 'gun_shotgun' | 'gun_railgun';
+	readonly magSize: number;
+	readonly startingReserve: number;
+	readonly maxReserve: number;
+	readonly infiniteReserve: boolean;
+	readonly fireCooldownSec: number;
+	readonly reloadDurationSec: number;
+	readonly pellets: number;
+	readonly spreadRad: number;
+	readonly damage: number;
+	readonly critMultiplier: number;
+	readonly projectileSpeed: number;
+	readonly range: number;
+	readonly hitscan: boolean;
+	readonly piercing: boolean;
+	readonly knockback: number;
+	readonly screenShake: number;
+}
+
+export interface EnemySpec {
+	readonly kind: EnemyKind;
+	readonly label: string;
+	readonly radius: number;
+	readonly maxHp: number;
+	readonly speed: number;
+	readonly touchDamage: number;
+	readonly scoreValue: number;
+	readonly shootCooldownSec: number;
+	readonly projectileSpeed: number;
+	readonly projectileDamage: number;
+	readonly preferredRange: number;
+	readonly colorHex: number;
+}
+
+export interface CoverRect {
+	readonly x: number;
+	readonly y: number;
+	readonly w: number;
+	readonly h: number;
+}
+
+export interface Point2D {
+	readonly x: number;
+	readonly y: number;
+}
+
+export interface BarrelDef {
+	readonly id: string;
+	readonly x: number;
+	readonly y: number;
+}
+
+export interface ShooterMedalThresholds {
+	readonly bronze: number;
+	readonly silver: number;
+	readonly gold: number;
+}
+
+export interface ShooterArenaDef {
+	readonly id: ShooterArenaId;
+	readonly name: string;
+	readonly tagline: string;
+	readonly width: number;
+	readonly height: number;
+	readonly playerSpawn: Point2D;
+	readonly covers: readonly CoverRect[];
+	readonly barrels: readonly BarrelDef[];
+	readonly enemySpawns: readonly Point2D[];
+	readonly parMedals: ShooterMedalThresholds;
+}
+
+export interface ShooterInputFrame {
+	moveX: number;
+	moveY: number;
+	aimX: number;
+	aimY: number;
+	firing: boolean;
+	firePressed: boolean;
+	reloadPressed: boolean;
+	dodgePressed: boolean;
+	switchWeapon: WeaponId | null;
+	cycleWeaponDelta: -1 | 0 | 1;
+}
+
+export interface WeaponInventoryState {
+	mag: number;
+	reserve: number;
+}
+
+export interface PlayerSnapshot {
+	prevX: number;
+	prevY: number;
+	x: number;
+	y: number;
+	aimAngle: number;
+	aimX: number;
+	aimY: number;
+	hp: number;
+	maxHp: number;
+	activeWeapon: WeaponId;
+	reloading: boolean;
+	reloadProgress: number;
+	rolling: boolean;
+	rollCooldownRatio: number;
+	invulnerable: boolean;
+	hurtFlash: number;
+}
+
+export interface EnemySnapshot {
+	active: boolean;
+	kind: EnemyKind;
+	prevX: number;
+	prevY: number;
+	x: number;
+	y: number;
+	radius: number;
+	aimAngle: number;
+	hpRatio: number;
+	hitFlash: number;
+	telegraphRatio: number;
+}
+
+export interface ProjectileSnapshot {
+	active: boolean;
+	fromPlayer: boolean;
+	prevX: number;
+	prevY: number;
+	x: number;
+	y: number;
+	vx: number;
+	vy: number;
+	radius: number;
+	colorHex: number;
+}
+
+export interface BarrelSnapshot {
+	active: boolean;
+	x: number;
+	y: number;
+	hpRatio: number;
+	fuseFlash: number;
+}
+
+export interface PickupSnapshot {
+	active: boolean;
+	kind: PickupKind;
+	x: number;
+	y: number;
+	pulsePhase: number;
+}
+
+export interface BeamTraceSnapshot {
+	active: boolean;
+	x1: number;
+	y1: number;
+	x2: number;
+	y2: number;
+	lifeRatio: number;
+	colorHex: number;
+}
+
+export interface ExplosionRingSnapshot {
+	active: boolean;
+	x: number;
+	y: number;
+	maxRadius: number;
+	lifeRatio: number;
+}
+
+export interface ShooterStepEvents {
+	firedWeapon: WeaponId | null;
+	firedX: number;
+	dryClicked: boolean;
+	reloaded: boolean;
+	hitEnemy: boolean;
+	hitX: number;
+	critKill: boolean;
+	critKillX: number;
+	barrelExploded: boolean;
+	barrelX: number;
+	barrelY: number;
+	pickedUp: PickupKind | null;
+	dodged: boolean;
+	playerHurt: boolean;
+	waveCleared: boolean;
+	gameOver: boolean;
+}
+
+export interface ShooterHudSummary {
+	phase: ShooterPhase;
+	arenaId: ShooterArenaId;
+	score: number;
+	wave: number;
+	wavesCleared: number;
+	remainingEnemies: number;
+	kills: number;
+	critKills: number;
+	barrelKills: number;
+	shotsFired: number;
+	shotsHit: number;
+	elapsedMs: number;
+	hp: number;
+	maxHp: number;
+	activeWeapon: WeaponId;
+	mag: number;
+	magSize: number;
+	reserve: number;
+	infiniteReserve: boolean;
+	reloading: boolean;
+	reloadProgress: number;
+	rollReadyRatio: number;
+	waveIntermissionSec: number;
+	comboCount: number;
+	weaponMags: Readonly<Record<WeaponId, WeaponInventoryState>>;
+}
+
+export interface ShooterSnapshot {
+	readonly arena: ShooterArenaDef;
+	readonly player: PlayerSnapshot;
+	readonly enemies: readonly EnemySnapshot[];
+	readonly projectiles: readonly ProjectileSnapshot[];
+	readonly barrels: readonly BarrelSnapshot[];
+	readonly pickups: readonly PickupSnapshot[];
+	readonly beams: readonly BeamTraceSnapshot[];
+	readonly explosions: readonly ExplosionRingSnapshot[];
+	readonly summary: ShooterHudSummary;
+}
