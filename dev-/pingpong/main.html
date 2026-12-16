@@ -1,0 +1,1996 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Cyber Pong: Overdrive — Arcade Table Tennis</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Inter:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 20%, #101733 0%, #060916 60%, #03040a 100%);
+            font-family: 'Inter', sans-serif;
+            touch-action: none;
+        }
+
+        .font-arcade {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        /* Animated subtle neon scanline grid backdrop */
+        .cyber-bg {
+            background-image:
+                linear-gradient(rgba(34, 211, 238, 0.04) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(244, 114, 182, 0.04) 1px, transparent 1px);
+            background-size: 36px 36px;
+        }
+
+        @keyframes borderPulse {
+
+            0%,
+            100% {
+                box-shadow: 0 0 24px rgba(34, 211, 238, 0.25), 0 0 48px rgba(217, 70, 239, 0.12);
+            }
+
+            50% {
+                box-shadow: 0 0 34px rgba(34, 211, 238, 0.45), 0 0 64px rgba(217, 70, 239, 0.24);
+            }
+        }
+
+        .arena-frame {
+            border: 1.5px solid rgba(56, 189, 248, 0.35);
+            box-shadow:
+                0 0 35px rgba(14, 165, 233, 0.18),
+                inset 0 0 30px rgba(6, 182, 212, 0.08);
+            background: #060a18;
+        }
+
+        .glass-panel {
+            background: rgba(9, 13, 28, 0.9);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(56, 189, 248, 0.32);
+            animation: borderPulse 4s infinite ease-in-out;
+        }
+
+        .btn-arcade {
+            transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease, background-color 0.15s ease;
+        }
+
+        .btn-arcade:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.12);
+        }
+
+        .btn-arcade:active {
+            transform: translateY(1px) scale(0.96);
+        }
+
+        .option-pill {
+            transition: all 0.15s ease;
+        }
+
+        .option-pill.active-cyan {
+            background: linear-gradient(135deg, rgba(34, 211, 238, 0.28), rgba(14, 165, 233, 0.18));
+            border-color: #22d3ee;
+            color: #ffffff;
+            box-shadow: 0 0 16px rgba(34, 211, 238, 0.35);
+        }
+
+        .option-pill.active-pink {
+            background: linear-gradient(135deg, rgba(244, 114, 182, 0.28), rgba(217, 70, 239, 0.18));
+            border-color: #f472b6;
+            color: #ffffff;
+            box-shadow: 0 0 16px rgba(244, 114, 182, 0.35);
+        }
+
+        .option-pill.active-amber {
+            background: linear-gradient(135deg, rgba(251, 191, 36, 0.28), rgba(245, 158, 11, 0.18));
+            border-color: #fbbf24;
+            color: #ffffff;
+            box-shadow: 0 0 16px rgba(251, 191, 36, 0.35);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 1rem;
+        }
+    </style>
+</head>
+
+<body class="cyber-bg text-slate-100 h-screen w-screen flex flex-col overflow-hidden">
+
+    <!-- TOP HUD BAR (Outside Canvas) -->
+    <header
+        class="w-full max-w-6xl mx-auto px-3 sm:px-6 pt-3 pb-1.5 flex items-center justify-between gap-2 z-10 shrink-0">
+        <!-- Player 1 Score & Smash Charge -->
+        <div
+            class="flex items-center gap-2.5 sm:gap-3 bg-slate-950/85 border border-cyan-500/40 rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 min-w-[115px] sm:min-w-[165px]">
+            <div class="flex flex-col flex-1">
+                <div class="flex items-center justify-between">
+                    <span id="hudP1Label"
+                        class="font-arcade text-[10px] sm:text-xs font-bold tracking-wider text-cyan-400">P1</span>
+                    <span id="hudP1Shield"
+                        class="hidden text-[9px] font-arcade px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">SHIELD</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1" title="Smash Energy">
+                    <div id="hudP1Charge"
+                        class="h-full bg-gradient-to-r from-cyan-400 to-sky-300 transition-all duration-75"
+                        style="width: 100%;"></div>
+                </div>
+            </div>
+            <div id="hudP1Score"
+                class="font-arcade text-2xl sm:text-3xl font-black text-cyan-300 leading-none drop-shadow-[0_0_10px_rgba(34,211,238,0.6)]">
+                0</div>
+        </div>
+
+        <!-- Center Telemetry: Rally, Speed, Ruleset -->
+        <div
+            class="flex flex-col items-center justify-center bg-slate-950/85 border border-slate-700/80 rounded-2xl px-3 py-1.5 sm:px-5 sm:py-2">
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div class="text-center">
+                    <div class="text-[9px] sm:text-[10px] font-arcade text-slate-400 tracking-widest">RALLY</div>
+                    <div id="hudRally"
+                        class="font-arcade text-sm sm:text-lg font-extrabold text-amber-300 leading-tight">0</div>
+                </div>
+                <div class="h-6 w-px bg-slate-700/80"></div>
+                <div class="text-center">
+                    <div class="text-[9px] sm:text-[10px] font-arcade text-slate-400 tracking-widest">SPEED</div>
+                    <div id="hudSpeed" class="font-arcade text-sm sm:text-lg font-extrabold text-white leading-tight">0
+                        <span class="text-[9px] text-slate-400">KM/H</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Player 2 / AI Score & Smash Charge -->
+        <div
+            class="flex items-center gap-2.5 sm:gap-3 bg-slate-950/85 border border-fuchsia-500/40 rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 min-w-[115px] sm:min-w-[165px]">
+            <div id="hudP2Score"
+                class="font-arcade text-2xl sm:text-3xl font-black text-fuchsia-400 leading-none drop-shadow-[0_0_10px_rgba(232,121,249,0.6)]">
+                0</div>
+            <div class="flex flex-col flex-1 text-right">
+                <div class="flex items-center justify-between gap-1">
+                    <span id="hudP2Shield"
+                        class="hidden text-[9px] font-arcade px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">SHIELD</span>
+                    <span id="hudP2Label"
+                        class="font-arcade text-[10px] sm:text-xs font-bold tracking-wider text-fuchsia-400 ml-auto">AI
+                        PRO</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1" title="Smash Energy">
+                    <div id="hudP2Charge"
+                        class="h-full bg-gradient-to-r from-fuchsia-500 to-pink-400 transition-all duration-75 ml-auto"
+                        style="width: 100%;"></div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- CENTER RESPONSIVE GAME ARENA -->
+    <main id="arenaContainer"
+        class="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-1.5 flex items-center justify-center min-h-0 relative">
+        <div id="canvasWrapper"
+            class="arena-frame rounded-2xl relative overflow-hidden flex items-center justify-center">
+            <canvas id="pongCanvas"></canvas>
+
+            <!-- Subtle Active Power-up Status Banner inside arena top-center -->
+            <div id="powerBanner"
+                class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 px-3.5 py-1 rounded-full bg-slate-950/85 border border-amber-400/50 text-amber-300 font-arcade text-[10px] sm:text-xs tracking-wider hidden transition-opacity duration-300 shadow-lg">
+                POWER ACTIVE
+            </div>
+        </div>
+    </main>
+
+    <!-- BOTTOM CONTROL DOCK (Outside Canvas) -->
+    <footer
+        class="w-full max-w-6xl mx-auto px-3 sm:px-6 pb-3 pt-1.5 flex flex-wrap items-center justify-between gap-2 z-10 shrink-0">
+        <!-- Interactive Action Buttons -->
+        <div class="flex items-center gap-2">
+            <button id="btnSmashAction" type="button"
+                class="btn-arcade bg-gradient-to-r from-cyan-500 via-sky-400 to-blue-500 text-slate-950 font-arcade font-black text-xs sm:text-sm px-4 py-2.5 sm:px-5 rounded-xl shadow-[0_0_18px_rgba(34,211,238,0.4)] cursor-pointer flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+                SMASH
+            </button>
+
+            <button id="btnPause" type="button" title="Pause / Resume (P)"
+                class="btn-arcade bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 font-arcade text-xs font-bold px-3.5 py-2.5 rounded-xl cursor-pointer">
+                PAUSE
+            </button>
+
+            <button id="btnRestartMatch" type="button" title="Restart Match"
+                class="btn-arcade bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-amber-300 p-2.5 rounded-xl cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+            </button>
+
+            <button id="btnMute" type="button" title="Toggle Audio"
+                class="btn-arcade bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-cyan-300 p-2.5 rounded-xl cursor-pointer">
+                <svg id="iconAudioOn" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2"
+                    viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+                </svg>
+                <svg id="iconAudioOff" class="w-4 h-4 hidden text-rose-400" fill="none" stroke="currentColor"
+                    stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" />
+                </svg>
+            </button>
+
+            <button id="btnOpenMenu" type="button"
+                class="btn-arcade bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 font-arcade text-xs font-bold px-3.5 py-2.5 rounded-xl cursor-pointer">
+                MENU
+            </button>
+        </div>
+
+        <!-- Live Control Legend -->
+        <div id="controlLegend"
+            class="hidden md:flex items-center gap-3 text-xs text-slate-400 bg-slate-950/75 border border-slate-800 rounded-xl px-3.5 py-2">
+            <span><strong class="text-cyan-300 font-arcade">MOVE:</strong> Mouse / Touch / W-S</span>
+            <span class="text-slate-600">•</span>
+            <span><strong class="text-amber-300 font-arcade">SMASH:</strong> Space / Click</span>
+            <span class="text-slate-600">•</span>
+            <span><strong class="text-fuchsia-300 font-arcade">SPIN:</strong> Swipe on Hit</span>
+        </div>
+    </footer>
+
+    <!-- MAIN MENU MODAL -->
+    <div id="menuOverlay"
+        class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-md overflow-y-auto">
+        <div class="glass-panel w-full max-w-xl rounded-3xl p-5 sm:p-7 text-center my-auto">
+            <div
+                class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-cyan-300 text-[11px] font-arcade tracking-widest mb-2.5">
+                SPIN PHYSICS • POWER SMASH • ARENA ORBS
+            </div>
+            <h1
+                class="font-arcade text-3xl sm:text-5xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-white to-fuchsia-400 mb-1.5">
+                CYBER PONG
+            </h1>
+            <p class="text-slate-300 text-xs sm:text-sm max-w-md mx-auto mb-5">
+                Bend shots with real paddle spin, trigger hyper-speed Power Smashes on impact, and battle through neon
+                court power-ups.
+            </p>
+
+            <!-- Mode & Rules Configuration -->
+            <div class="space-y-3.5 text-left mb-5">
+                <!-- Players Mode -->
+                <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3">
+                    <div class="text-[11px] font-arcade text-slate-400 uppercase tracking-wider mb-2">Match Type</div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" data-group="mode" data-val="1p"
+                            class="option-pill active-cyan border border-slate-700 rounded-xl py-2.5 px-3 font-arcade text-xs font-bold text-slate-300 cursor-pointer">
+                            1P VS AI
+                        </button>
+                        <button type="button" data-group="mode" data-val="2p"
+                            class="option-pill border border-slate-700 rounded-xl py-2.5 px-3 font-arcade text-xs font-bold text-slate-300 cursor-pointer">
+                            2P LOCAL VERSUS
+                        </button>
+                    </div>
+                </div>
+
+                <!-- AI Difficulty (Hidden when 2P selected) -->
+                <div id="aiDifficultyBox" class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3">
+                    <div class="text-[11px] font-arcade text-slate-400 uppercase tracking-wider mb-2">AI Difficulty
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" data-group="ai" data-val="rookie"
+                            class="option-pill border border-slate-700 rounded-xl py-2 px-2 font-arcade text-[11px] sm:text-xs font-bold text-slate-300 cursor-pointer">
+                            ROOKIE
+                        </button>
+                        <button type="button" data-group="ai" data-val="pro"
+                            class="option-pill active-pink border border-slate-700 rounded-xl py-2 px-2 font-arcade text-[11px] sm:text-xs font-bold text-slate-300 cursor-pointer">
+                            CYBER PRO
+                        </button>
+                        <button type="button" data-group="ai" data-val="overlord"
+                            class="option-pill border border-slate-700 rounded-xl py-2 px-2 font-arcade text-[11px] sm:text-xs font-bold text-slate-300 cursor-pointer">
+                            OVERLORD
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Ruleset & Target Points -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3">
+                        <div class="text-[11px] font-arcade text-slate-400 uppercase tracking-wider mb-2">Arena Rules
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" data-group="rules" data-val="overdrive"
+                                class="option-pill active-amber border border-slate-700 rounded-xl py-2 px-2 font-arcade text-[11px] font-bold text-slate-300 cursor-pointer">
+                                OVERDRIVE
+                            </button>
+                            <button type="button" data-group="rules" data-val="classic"
+                                class="option-pill border border-slate-700 rounded-xl py-2 px-2 font-arcade text-[11px] font-bold text-slate-300 cursor-pointer">
+                                PURE SKILL
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3">
+                        <div class="text-[11px] font-arcade text-slate-400 uppercase tracking-wider mb-2">Play To</div>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button type="button" data-group="target" data-val="5"
+                                class="option-pill border border-slate-700 rounded-xl py-2 font-arcade text-xs font-bold text-slate-300 cursor-pointer">5</button>
+                            <button type="button" data-group="target" data-val="7"
+                                class="option-pill active-cyan border border-slate-700 rounded-xl py-2 font-arcade text-xs font-bold text-slate-300 cursor-pointer">7</button>
+                            <button type="button" data-group="target" data-val="11"
+                                class="option-pill border border-slate-700 rounded-xl py-2 font-arcade text-xs font-bold text-slate-300 cursor-pointer">11</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Power-up Mini Legend -->
+            <div class="grid grid-cols-4 gap-1.5 mb-5 text-[10px] sm:text-xs text-slate-300">
+                <div class="bg-slate-900/75 border border-slate-800 rounded-xl p-2 flex flex-col items-center gap-1">
+                    <span class="w-3 h-3 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]"></span>
+                    <span class="font-medium">Multi-Ball</span>
+                </div>
+                <div class="bg-slate-900/75 border border-slate-800 rounded-xl p-2 flex flex-col items-center gap-1">
+                    <span class="w-3 h-3 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]"></span>
+                    <span class="font-medium">Mega Paddle</span>
+                </div>
+                <div class="bg-slate-900/75 border border-slate-800 rounded-xl p-2 flex flex-col items-center gap-1">
+                    <span class="w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+                    <span class="font-medium">Goal Shield</span>
+                </div>
+                <div class="bg-slate-900/75 border border-slate-800 rounded-xl p-2 flex flex-col items-center gap-1">
+                    <span class="w-3 h-3 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]"></span>
+                    <span class="font-medium">Hyper Surge</span>
+                </div>
+            </div>
+
+            <!-- Launch Button + Personal Best Stats -->
+            <button id="btnStartMatch" type="button"
+                class="btn-arcade w-full py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-cyan-400 via-sky-400 to-fuchsia-500 font-arcade font-black text-sm sm:text-base tracking-wider text-slate-950 shadow-[0_0_28px_rgba(34,211,238,0.45)] cursor-pointer mb-3">
+                LAUNCH MATCH
+            </button>
+
+            <div class="flex items-center justify-center gap-4 text-[11px] font-arcade text-slate-400">
+                <span>BEST RALLY: <strong id="statBestRally" class="text-amber-300">0</strong></span>
+                <span>•</span>
+                <span>WINS: <strong id="statTotalWins" class="text-cyan-300">0</strong></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- PAUSE MODAL -->
+    <div id="pauseOverlay"
+        class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm hidden">
+        <div class="glass-panel w-full max-w-sm rounded-3xl p-6 text-center">
+            <div class="font-arcade text-xs tracking-widest text-cyan-400 mb-1">MATCH SUSPENDED</div>
+            <h2 class="font-arcade text-3xl font-black text-white mb-5">PAUSED</h2>
+            <div class="flex flex-col gap-3">
+                <button id="btnResume" type="button"
+                    class="btn-arcade w-full py-3.5 rounded-xl bg-gradient-to-r from-cyan-400 to-sky-400 font-arcade font-black text-sm text-slate-950 cursor-pointer">
+                    RESUME MATCH
+                </button>
+                <button id="btnPauseRestart" type="button"
+                    class="btn-arcade w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-arcade font-bold text-xs text-white cursor-pointer">
+                    RESTART MATCH
+                </button>
+                <button id="btnPauseMenu" type="button"
+                    class="btn-arcade w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 font-arcade font-bold text-xs text-slate-300 cursor-pointer">
+                    MAIN MENU
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- VICTORY MODAL -->
+    <div id="victoryOverlay"
+        class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md hidden">
+        <div class="glass-panel w-full max-w-md rounded-3xl p-7 text-center">
+            <div id="victoryBadge"
+                class="inline-block px-3 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 font-arcade text-xs tracking-widest mb-2.5">
+                MATCH COMPLETE
+            </div>
+            <h2 id="victoryHeadline" class="font-arcade text-3xl sm:text-4xl font-black text-white mb-2">
+                PLAYER 1 WINS!
+            </h2>
+            <p id="victorySubtext" class="text-slate-300 text-sm mb-5">
+                Dominant neon performance on the court.
+            </p>
+
+            <div class="grid grid-cols-3 gap-2.5 mb-6">
+                <div class="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-3">
+                    <div class="text-[10px] font-arcade text-slate-400">FINAL</div>
+                    <div id="victoryFinalScore" class="font-arcade text-xl font-black text-white mt-0.5">7 - 4</div>
+                </div>
+                <div class="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-3">
+                    <div class="text-[10px] font-arcade text-slate-400">MAX RALLY</div>
+                    <div id="victoryMaxRally" class="font-arcade text-xl font-black text-amber-300 mt-0.5">18</div>
+                </div>
+                <div class="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-3">
+                    <div class="text-[10px] font-arcade text-slate-400">TOP SPEED</div>
+                    <div id="victoryTopSpeed" class="font-arcade text-xl font-black text-rose-400 mt-0.5">195</div>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button id="btnRematch" type="button"
+                    class="btn-arcade flex-1 py-3.5 px-4 rounded-xl bg-gradient-to-r from-cyan-400 to-fuchsia-500 font-arcade font-black text-xs sm:text-sm text-slate-950 cursor-pointer">
+                    REMATCH
+                </button>
+                <button id="btnVictoryMenu" type="button"
+                    class="btn-arcade flex-1 py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-arcade font-bold text-xs sm:text-sm text-white cursor-pointer">
+                    MAIN MENU
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * CYBER PONG: OVERDRIVE — ARCADE TABLE TENNIS ENGINE
+         * ============================================================================
+         * Features:
+         * 1. AudioSynth: Zero-asset Web Audio API procedural sound effects with
+         *    rally-escalating pitch, smash booms, wall clicks, shield saves, & fanfare.
+         * 2. Virtual Coordinate Physics (1000 x 620) running at a fixed 120Hz step so
+         *    high-speed smashes never tunnel and gameplay feels identical on all screens.
+         * 3. Real Spin/Curve Mechanics (Magnus effect) + Power Smash lunge with hit-stop.
+         * 4. Dynamic Arena Power-Up Orbs (Multi-Ball, Mega Paddle, Goal Shield, Hyper Surge).
+         * 5. 3 Adaptive AI Profiles (Rookie, Cyber Pro, Overlord) + 2P Local Versus.
+         */
+
+        // ----------------------------------------------------------------------------
+        // 1. PROCEDURAL WEB AUDIO SYNTHESIZER
+        // ----------------------------------------------------------------------------
+        class AudioSynth {
+            constructor() {
+                this.ctx = null;
+                this.masterGain = null;
+                this.muted = false;
+            }
+
+            init() {
+                try {
+                    if (!this.ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        this.ctx = new AudioCtx();
+                        this.masterGain = this.ctx.createGain();
+                        this.masterGain.gain.value = this.muted ? 0 : 0.36;
+                        this.masterGain.connect(this.ctx.destination);
+                    }
+                    if (this.ctx.state === 'suspended') {
+                        this.ctx.resume();
+                    }
+                } catch (err) {
+                    console.warn('Web Audio unavailable:', err);
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                if (this.masterGain && this.ctx) {
+                    this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.36, this.ctx.currentTime, 0.02);
+                }
+                return this.muted;
+            }
+
+            /** Crisp ping-pong hit that rises subtly in pitch as the rally intensifies */
+            playPaddleHit(rallyCount, isSmash, spinAmount) {
+                if (!this.ctx || this.muted) return;
+                const now = this.ctx.currentTime;
+                const baseFreq = Math.min(820, 320 + rallyCount * 22);
+
+                if (isSmash) {
+                    // Deep plasma punch + high metallic transient
+                    const sub = this.ctx.createOscillator();
+                    const subGain = this.ctx.createGain();
+                    sub.type = 'sawtooth';
+                    sub.frequency.setValueAtTime(190, now);
+                    sub.frequency.exponentialRampToValueAtTime(48, now + 0.18);
+                    subGain.gain.setValueAtTime(0.65, now);
+                    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+                    sub.connect(subGain);
+                    subGain.connect(this.masterGain);
+                    sub.start(now);
+                    sub.stop(now + 0.21);
+
+                    const snap = this.ctx.createOscillator();
+                    const snapGain = this.ctx.createGain();
+                    snap.type = 'triangle';
+                    snap.frequency.setValueAtTime(980, now);
+                    snap.frequency.exponentialRampToValueAtTime(340, now + 0.09);
+                    snapGain.gain.setValueAtTime(0.4, now);
+                    snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                    snap.connect(snapGain);
+                    snapGain.connect(this.masterGain);
+                    snap.start(now);
+                    snap.stop(now + 0.11);
+                    return;
+                }
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = Math.abs(spinAmount) > 220 ? 'triangle' : 'sine';
+                osc.frequency.setValueAtTime(baseFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(baseFreq * (1.28 + Math.min(0.4, Math.abs(spinAmount) / 900)), now + 0.065);
+
+                gain.gain.setValueAtTime(0.36, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 0.09);
+            }
+
+            playWallBounce() {
+                if (!this.ctx || this.muted) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(140, now + 0.05);
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 0.06);
+            }
+
+            playSmashSwing() {
+                if (!this.ctx || this.muted) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(180, now);
+                osc.frequency.exponentialRampToValueAtTime(420, now + 0.08);
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 0.095);
+            }
+
+            playPowerUp() {
+                if (!this.ctx || this.muted) return;
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 659.25, 1046.5];
+                notes.forEach((f, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(f, now + idx * 0.045);
+                    gain.gain.setValueAtTime(0.22, now + idx * 0.045);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.045 + 0.16);
+                    osc.connect(gain);
+                    gain.connect(this.masterGain);
+                    osc.start(now + idx * 0.045);
+                    osc.stop(now + idx * 0.045 + 0.18);
+                });
+            }
+
+            playShieldDeflect() {
+                if (!this.ctx || this.muted) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(620, now);
+                osc.frequency.exponentialRampToValueAtTime(210, now + 0.18);
+                gain.gain.setValueAtTime(0.32, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 0.21);
+            }
+
+            playScore(isPlayer1) {
+                if (!this.ctx || this.muted) return;
+                const now = this.ctx.currentTime;
+                const seq = isPlayer1 ? [440, 554.37, 659.25] : [392, 311.13, 261.63];
+                seq.forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(f, now + i * 0.07);
+                    gain.gain.setValueAtTime(0.24, now + i * 0.07);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.22);
+                    osc.connect(gain);
+                    gain.connect(this.masterGain);
+                    osc.start(now + i * 0.07);
+                    osc.stop(now + i * 0.07 + 0.24);
+                });
+            }
+
+            playVictory() {
+                if (!this.ctx || this.muted) return;
+                const now = this.ctx.currentTime;
+                const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+                chord.forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(f, now + i * 0.08);
+                    gain.gain.setValueAtTime(0.25, now + i * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.55);
+                    osc.connect(gain);
+                    gain.connect(this.masterGain);
+                    osc.start(now + i * 0.08);
+                    osc.stop(now + i * 0.08 + 0.58);
+                });
+            }
+        }
+
+        // ----------------------------------------------------------------------------
+        // 2. CYBER PONG CORE SIMULATION & CANVAS RENDERER
+        // ----------------------------------------------------------------------------
+        class CyberPongEngine {
+            constructor(canvas, container, wrapper, audio, callbacks) {
+                this.canvas = canvas;
+                this.ctx = canvas.getContext('2d');
+                this.container = container;
+                this.wrapper = wrapper;
+                this.audio = audio;
+                this.cb = callbacks;
+
+                // Virtual Arena Coordinate System (1000 x 620)
+                this.W = 1000;
+                this.H = 620;
+                this.WALL_PAD = 16;
+
+                // Match Settings
+                this.config = {
+                    mode: '1p',          // '1p' | '2p'
+                    ai: 'pro',           // 'rookie' | 'pro' | 'overlord'
+                    rules: 'overdrive',  // 'overdrive' | 'classic'
+                    targetScore: 7
+                };
+
+                // AI Difficulty Tuning Profiles
+                this.AI_PROFILES = {
+                    rookie: { maxSpeed: 430, reaction: 0.22, errorAmp: 58, smashChance: 0.14, label: 'AI ROOKIE' },
+                    pro: { maxSpeed: 640, reaction: 0.11, errorAmp: 24, smashChance: 0.36, label: 'AI PRO' },
+                    overlord: { maxSpeed: 860, reaction: 0.04, errorAmp: 7, smashChance: 0.62, label: 'AI OVERLORD' }
+                };
+
+                // State: 'menu' | 'serve' | 'playing' | 'paused' | 'victory'
+                this.state = 'menu';
+                this.serveTimer = 0;
+                this.serveDir = 1;
+
+                // Match Telemetry
+                this.score1 = 0;
+                this.score2 = 0;
+                this.rally = 0;
+                this.maxRallyInMatch = 0;
+                this.topSpeedInMatch = 0;
+
+                // Paddles
+                this.p1 = this.createPaddle(44, '#22d3ee', 'rgba(34, 211, 238, 0.85)');
+                this.p2 = this.createPaddle(this.W - 44 - 16, '#e879f9', 'rgba(232, 121, 249, 0.85)');
+
+                // Active Balls (array supports Multi-Ball power-up!)
+                this.balls = [];
+
+                // Arena Power-Up Orbs
+                this.powerOrbs = [];
+                this.powerSpawnTimer = 5.5;
+
+                // Visual Juice & FX
+                this.particles = [];
+                this.shockwaves = [];
+                this.floatingTexts = [];
+                this.hitStopTimer = 0;
+                this.shakeTime = 0;
+                this.shakeMag = 0;
+                this.topWallFlash = 0;
+                this.botWallFlash = 0;
+                this.netRipple = 0;
+                this.netRippleY = this.H / 2;
+                this.bgPulse = 0;
+
+                // AI internal state
+                this.aiTargetY = this.H / 2;
+                this.aiThinkTimer = 0;
+                this.aiNoiseOffset = 0;
+
+                // Input state
+                this.keys = {};
+                this.pointerP1Y = null; // Normalized world Y from mouse/touch
+                this.pointerP2Y = null; // Touch on right half in 2P mode
+                this.activeTouches = new Map();
+
+                // Fixed-Timestep Loop
+                this.FIXED_DT = 1 / 120;
+                this.accumulator = 0;
+                this.lastTime = 0;
+
+                this.resize();
+                this.setupAttractDemo();
+            }
+
+            createPaddle(x, color, glow) {
+                return {
+                    baseX: x,
+                    x: x,
+                    y: this.H / 2 - 54,
+                    w: 16,
+                    baseH: 108,
+                    h: 108,
+                    vy: 0,
+                    color,
+                    glow,
+                    // Smash mechanic state
+                    smashCooldown: 0,
+                    smashMaxCooldown: 2.2,
+                    smashActiveTimer: 0,
+                    lungeX: 0,
+                    hitFlash: 0,
+                    // Power-up buffs
+                    megaTimer: 0,
+                    hasShield: false
+                };
+            }
+
+            /** Keep canvas perfectly fitted inside the center container with crisp DPR scaling */
+            resize() {
+                const rect = this.container.getBoundingClientRect();
+                const availW = Math.max(280, rect.width - 12);
+                const availH = Math.max(200, rect.height - 12);
+                const targetRatio = this.W / this.H;
+
+                let drawW = availW;
+                let drawH = drawW / targetRatio;
+                if (drawH > availH) {
+                    drawH = availH;
+                    drawW = drawH * targetRatio;
+                }
+
+                this.wrapper.style.width = `${Math.floor(drawW)}px`;
+                this.wrapper.style.height = `${Math.floor(drawH)}px`;
+
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                this.canvas.width = Math.floor(drawW * dpr);
+                this.canvas.height = Math.floor(drawH * dpr);
+                this.scaleX = (drawW * dpr) / this.W;
+                this.scaleY = (drawH * dpr) / this.H;
+            }
+
+            /** Ambient AI-vs-AI background rally while menu is open */
+            setupAttractDemo() {
+                this.p1 = this.createPaddle(44, '#22d3ee', 'rgba(34, 211, 238, 0.85)');
+                this.p2 = this.createPaddle(this.W - 44 - 16, '#e879f9', 'rgba(232, 121, 249, 0.85)');
+                this.balls = [this.createBall(1)];
+                this.powerOrbs = [];
+            }
+
+            createBall(direction, yOverride = null, speedOverride = null) {
+                const angle = (Math.random() * 0.56 - 0.28); // +/- ~16 degrees
+                const speed = speedOverride || 560;
+                return {
+                    x: this.W / 2,
+                    y: yOverride !== null ? yOverride : this.H / 2 + (Math.random() * 120 - 60),
+                    vx: Math.cos(angle) * speed * direction,
+                    vy: Math.sin(angle) * speed,
+                    r: 10,
+                    speed: speed,
+                    spin: 0,
+                    isSmash: false,
+                    isSurge: false,
+                    lastHitter: 0, // 1 = P1, 2 = P2
+                    trail: []
+                };
+            }
+
+            startMatch(newConfig) {
+                if (newConfig) {
+                    this.config = { ...this.config, ...newConfig };
+                }
+                this.audio.init();
+                this.score1 = 0;
+                this.score2 = 0;
+                this.rally = 0;
+                this.maxRallyInMatch = 0;
+                this.topSpeedInMatch = 0;
+
+                this.p1 = this.createPaddle(44, '#22d3ee', 'rgba(34, 211, 238, 0.85)');
+                this.p2 = this.createPaddle(this.W - 44 - 16, '#e879f9', 'rgba(232, 121, 249, 0.85)');
+                this.particles = [];
+                this.shockwaves = [];
+                this.floatingTexts = [];
+                this.powerOrbs = [];
+                this.powerSpawnTimer = 5.0;
+                this.pointerP1Y = null;
+                this.pointerP2Y = null;
+
+                this.serveDir = Math.random() < 0.5 ? 1 : -1;
+                this.prepareServe(this.serveDir);
+                this.cb.onMatchStart(this.config, this.AI_PROFILES[this.config.ai].label);
+                this.syncHUD();
+            }
+
+            prepareServe(direction) {
+                this.state = 'serve';
+                this.serveTimer = 0.85;
+                this.serveDir = direction;
+                this.rally = 0;
+                this.balls = [this.createBall(direction)];
+                this.balls[0].x = this.W / 2;
+                this.balls[0].y = this.H / 2;
+                this.balls[0].vx = 0;
+                this.balls[0].vy = 0;
+                this.syncHUD();
+            }
+
+            togglePause() {
+                if (this.state === 'playing' || this.state === 'serve') {
+                    this.prevStateBeforePause = this.state;
+                    this.state = 'paused';
+                    this.cb.onPauseChange(true);
+                } else if (this.state === 'paused') {
+                    this.state = this.prevStateBeforePause || 'playing';
+                    this.cb.onPauseChange(false);
+                }
+            }
+
+            returnToMenu() {
+                this.state = 'menu';
+                this.setupAttractDemo();
+                this.cb.onShowMenu();
+            }
+
+            /** Trigger Power Smash lunge for P1 (playerNum=1) or P2 (playerNum=2) */
+            triggerSmash(playerNum) {
+                if (this.state !== 'playing' && this.state !== 'serve') return;
+                const pad = playerNum === 1 ? this.p1 : this.p2;
+                if (pad.smashCooldown > 0) return;
+
+                pad.smashActiveTimer = 0.24; // Active hyper-smash window
+                pad.smashCooldown = pad.smashMaxCooldown;
+                this.audio.playSmashSwing();
+                this.spawnBurst(pad.x + pad.w / 2, pad.y + pad.h / 2, 10, pad.color, 210);
+            }
+
+            /** Convert client pointer position to virtual arena Y coordinate */
+            clientToWorld(clientX, clientY) {
+                const rect = this.canvas.getBoundingClientRect();
+                const wx = ((clientX - rect.left) / rect.width) * this.W;
+                const wy = ((clientY - rect.top) / rect.height) * this.H;
+                return { x: wx, y: wy };
+            }
+
+            // ------------------------------------------------------------------------
+            // MAIN ANIMATION LOOP
+            // ------------------------------------------------------------------------
+            loop(timestamp) {
+                if (!this.lastTime) this.lastTime = timestamp;
+                const rawDt = Math.min((timestamp - this.lastTime) / 1000, 0.05);
+                this.lastTime = timestamp;
+
+                // Visual decays run smoothly even during hit-stop
+                this.topWallFlash = Math.max(0, this.topWallFlash - rawDt * 3.5);
+                this.botWallFlash = Math.max(0, this.botWallFlash - rawDt * 3.5);
+                this.netRipple = Math.max(0, this.netRipple - rawDt * 2.8);
+                this.bgPulse = Math.max(0, this.bgPulse - rawDt * 2.5);
+                if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - rawDt);
+
+                if (this.hitStopTimer > 0) {
+                    this.hitStopTimer = Math.max(0, this.hitStopTimer - rawDt);
+                } else if (this.state !== 'paused' && this.state !== 'victory') {
+                    this.accumulator += rawDt;
+                    while (this.accumulator >= this.FIXED_DT) {
+                        this.fixedUpdate(this.FIXED_DT);
+                        this.accumulator -= this.FIXED_DT;
+                    }
+                }
+
+                this.updateVisualFX(rawDt);
+                this.render();
+                requestAnimationFrame((t) => this.loop(t));
+            }
+
+            // ------------------------------------------------------------------------
+            // 120Hz PHYSICS & GAMEPLAY SIMULATION
+            // ------------------------------------------------------------------------
+            fixedUpdate(dt) {
+                const isMenuDemo = this.state === 'menu';
+
+                // 1. Update Paddle Buff Timers & Smash Cooldowns
+                this.updatePaddleState(this.p1, 1, dt);
+                this.updatePaddleState(this.p2, 2, dt);
+
+                // 2. Move Paddles (Player Input or AI)
+                if (isMenuDemo) {
+                    this.updateAI(this.p1, 1, this.AI_PROFILES.pro, dt);
+                    this.updateAI(this.p2, 2, this.AI_PROFILES.pro, dt);
+                } else {
+                    this.updateHumanPaddle(this.p1, 1, dt);
+                    if (this.config.mode === '2p') {
+                        this.updateHumanPaddle(this.p2, 2, dt);
+                    } else {
+                        this.updateAI(this.p2, 2, this.AI_PROFILES[this.config.ai], dt);
+                    }
+                }
+
+                // 3. Handle Serve Countdown
+                if (this.state === 'serve') {
+                    this.serveTimer -= dt;
+                    if (this.serveTimer <= 0) {
+                        this.state = 'playing';
+                        const b = this.balls[0];
+                        const angle = (Math.random() * 0.52 - 0.26);
+                        b.speed = 580;
+                        b.vx = Math.cos(angle) * b.speed * this.serveDir;
+                        b.vy = Math.sin(angle) * b.speed;
+                        this.spawnShockwave(b.x, b.y, '#22d3ee', 55);
+                    }
+                    this.syncHUD();
+                    return;
+                }
+
+                // 4. Spawn & Rotate Arena Power-Up Orbs (Overdrive Mode only)
+                if (!isMenuDemo && this.config.rules === 'overdrive') {
+                    this.powerSpawnTimer -= dt;
+                    if (this.powerSpawnTimer <= 0 && this.powerOrbs.length < 2) {
+                        this.spawnPowerOrb();
+                        this.powerSpawnTimer = 6.2 + Math.random() * 3.5;
+                    }
+                    for (const orb of this.powerOrbs) {
+                        orb.pulse += dt * 4.5;
+                        orb.life -= dt;
+                    }
+                    this.powerOrbs = this.powerOrbs.filter((o) => o.life > 0);
+                }
+
+                // 5. Simulate All Active Balls
+                for (let bi = this.balls.length - 1; bi >= 0; bi--) {
+                    const b = this.balls[bi];
+                    const prevX = b.x;
+
+                    // Apply Magnus Spin Curve Force
+                    if (Math.abs(b.spin) > 1) {
+                        b.vy += b.spin * 1.45 * dt;
+                        b.spin *= (1 - 0.35 * dt); // Subtle air drag on spin
+                        // Cap vertical velocity so curve stays dramatic but fair
+                        const maxVy = b.speed * 0.86;
+                        b.vy = Math.max(-maxVy, Math.min(maxVy, b.vy));
+                    }
+
+                    b.x += b.vx * dt;
+                    b.y += b.vy * dt;
+
+                    // Center net ripple trigger
+                    if ((prevX < this.W / 2 && b.x >= this.W / 2) || (prevX > this.W / 2 && b.x <= this.W / 2)) {
+                        this.netRipple = 1.0;
+                        this.netRippleY = b.y;
+                    }
+
+                    // Top & Bottom Arena Wall Collisions
+                    const minY = this.WALL_PAD + b.r;
+                    const maxY = this.H - this.WALL_PAD - b.r;
+                    if (b.y <= minY) {
+                        b.y = minY;
+                        b.vy = Math.abs(b.vy);
+                        b.spin *= 0.72;
+                        this.topWallFlash = 1.0;
+                        if (!isMenuDemo) this.audio.playWallBounce();
+                        this.spawnBurst(b.x, this.WALL_PAD, 8, '#38bdf8', 180);
+                    } else if (b.y >= maxY) {
+                        b.y = maxY;
+                        b.vy = -Math.abs(b.vy);
+                        b.spin *= 0.72;
+                        this.botWallFlash = 1.0;
+                        if (!isMenuDemo) this.audio.playWallBounce();
+                        this.spawnBurst(b.x, this.H - this.WALL_PAD, 8, '#e879f9', 180);
+                    }
+
+                    // Paddle Collisions
+                    if (b.vx < 0) {
+                        this.checkPaddleCollision(b, this.p1, 1, isMenuDemo);
+                    } else if (b.vx > 0) {
+                        this.checkPaddleCollision(b, this.p2, 2, isMenuDemo);
+                    }
+
+                    // Power-Up Orb Collisions
+                    if (!isMenuDemo && this.powerOrbs.length > 0) {
+                        for (let oi = this.powerOrbs.length - 1; oi >= 0; oi--) {
+                            const orb = this.powerOrbs[oi];
+                            const dist = Math.hypot(b.x - orb.x, b.y - orb.y);
+                            if (dist < b.r + orb.r + 4) {
+                                this.activatePowerOrb(orb, b);
+                                this.powerOrbs.splice(oi, 1);
+                            }
+                        }
+                    }
+
+                    // Record Motion Trail
+                    b.trail.push({ x: b.x, y: b.y, isSmash: b.isSmash, speed: b.speed });
+                    if (b.trail.length > 22) b.trail.shift();
+
+                    // Goal Shield & Scoring Checks
+                    if (b.x + b.r < 0) {
+                        if (!isMenuDemo && this.p1.hasShield) {
+                            this.p1.hasShield = false;
+                            b.x = b.r + 8;
+                            b.vx = Math.abs(b.vx) * 1.05;
+                            this.audio.playShieldDeflect();
+                            this.spawnShockwave(12, b.y, '#34d399', 80);
+                            this.spawnBurst(12, b.y, 20, '#34d399', 300);
+                            this.addFloatingText(120, b.y, 'SHIELD SAVED!', '#34d399');
+                        } else {
+                            this.handleGoal(2, bi, isMenuDemo);
+                            if (this.state !== 'playing') return;
+                        }
+                    } else if (b.x - b.r > this.W) {
+                        if (!isMenuDemo && this.p2.hasShield) {
+                            this.p2.hasShield = false;
+                            b.x = this.W - b.r - 8;
+                            b.vx = -Math.abs(b.vx) * 1.05;
+                            this.audio.playShieldDeflect();
+                            this.spawnShockwave(this.W - 12, b.y, '#34d399', 80);
+                            this.spawnBurst(this.W - 12, b.y, 20, '#34d399', 300);
+                            this.addFloatingText(this.W - 120, b.y, 'SHIELD SAVED!', '#34d399');
+                        } else {
+                            this.handleGoal(1, bi, isMenuDemo);
+                            if (this.state !== 'playing') return;
+                        }
+                    }
+                }
+
+                if (!isMenuDemo) {
+                    this.syncHUD();
+                }
+            }
+
+            updatePaddleState(pad, num, dt) {
+                if (pad.smashCooldown > 0) pad.smashCooldown = Math.max(0, pad.smashCooldown - dt);
+                if (pad.hitFlash > 0) pad.hitFlash = Math.max(0, pad.hitFlash - dt * 5);
+
+                if (pad.smashActiveTimer > 0) {
+                    pad.smashActiveTimer = Math.max(0, pad.smashActiveTimer - dt);
+                    const dir = num === 1 ? 1 : -1;
+                    const targetLunge = 18 * dir;
+                    pad.lungeX += (targetLunge - pad.lungeX) * Math.min(1, dt * 38);
+                } else {
+                    pad.lungeX += (0 - pad.lungeX) * Math.min(1, dt * 16);
+                }
+                pad.x = pad.baseX + pad.lungeX;
+
+                // Mega Paddle buff smooth resize
+                if (pad.megaTimer > 0) {
+                    pad.megaTimer = Math.max(0, pad.megaTimer - dt);
+                }
+                const targetH = pad.megaTimer > 0 ? pad.baseH * 1.48 : pad.baseH;
+                const prevH = pad.h;
+                pad.h += (targetH - pad.h) * Math.min(1, dt * 10);
+                pad.y -= (pad.h - prevH) * 0.5;
+                pad.y = Math.max(this.WALL_PAD + 4, Math.min(this.H - this.WALL_PAD - 4 - pad.h, pad.y));
+            }
+
+            updateHumanPaddle(pad, playerNum, dt) {
+                const prevY = pad.y;
+                const kbSpeed = 740;
+                let moveDir = 0;
+
+                if (playerNum === 1) {
+                    if (this.keys['KeyW'] || (this.config.mode === '1p' && this.keys['ArrowUp'])) moveDir -= 1;
+                    if (this.keys['KeyS'] || (this.config.mode === '1p' && this.keys['ArrowDown'])) moveDir += 1;
+
+                    if (moveDir !== 0) {
+                        this.pointerP1Y = null; // Keyboard overrides mouse smoothly
+                        pad.y += moveDir * kbSpeed * dt;
+                    } else if (this.pointerP1Y !== null) {
+                        const targetY = this.pointerP1Y - pad.h / 2;
+                        const diff = targetY - pad.y;
+                        const maxStep = 1500 * dt;
+                        pad.y += Math.max(-maxStep, Math.min(maxStep, diff * Math.min(1, dt * 28)));
+                    }
+                } else {
+                    if (this.keys['ArrowUp']) moveDir -= 1;
+                    if (this.keys['ArrowDown']) moveDir += 1;
+
+                    if (moveDir !== 0) {
+                        this.pointerP2Y = null;
+                        pad.y += moveDir * kbSpeed * dt;
+                    } else if (this.pointerP2Y !== null) {
+                        const targetY = this.pointerP2Y - pad.h / 2;
+                        const diff = targetY - pad.y;
+                        const maxStep = 1500 * dt;
+                        pad.y += Math.max(-maxStep, Math.min(maxStep, diff * Math.min(1, dt * 28)));
+                    }
+                }
+
+                pad.y = Math.max(this.WALL_PAD + 4, Math.min(this.H - this.WALL_PAD - 4 - pad.h, pad.y));
+                pad.vy = (pad.y - prevY) / dt;
+            }
+
+            /** Realistic AI Controller: tracks closest incoming ball, predicts bounce, applies spin & smashes */
+            updateAI(pad, side, profile, dt) {
+                const prevY = pad.y;
+                this.aiThinkTimer -= dt;
+
+                // Pick the most threatening ball heading toward this AI's side
+                let threat = null;
+                let bestUrgency = Infinity;
+                for (const b of this.balls) {
+                    const headingToward = side === 2 ? b.vx > 0 : b.vx < 0;
+                    if (headingToward) {
+                        const dist = Math.abs(pad.x - b.x);
+                        const timeToHit = dist / Math.max(100, Math.abs(b.vx));
+                        if (timeToHit < bestUrgency) {
+                            bestUrgency = timeToHit;
+                            threat = b;
+                        }
+                    }
+                }
+
+                if (this.aiThinkTimer <= 0) {
+                    this.aiThinkTimer = profile.reaction;
+                    this.aiNoiseOffset = (Math.random() * 2 - 1) * profile.errorAmp;
+
+                    if (threat) {
+                        // Simple reflection prediction
+                        const dist = Math.abs(pad.x - threat.x);
+                        const t = dist / Math.max(120, Math.abs(threat.vx));
+                        let predY = threat.y + threat.vy * t + 0.5 * (threat.spin * 1.1) * t * t;
+
+                        // Fold bounce reflections off top/bottom walls
+                        const playableH = this.H - 2 * this.WALL_PAD;
+                        let norm = predY - this.WALL_PAD;
+                        let safety = 0;
+                        while ((norm < 0 || norm > playableH) && safety < 4) {
+                            if (norm < 0) norm = -norm;
+                            if (norm > playableH) norm = 2 * playableH - norm;
+                            safety++;
+                        }
+                        this.aiTargetY = this.WALL_PAD + norm + this.aiNoiseOffset;
+
+                        // Opportunistic AI Power Smash when ball is close and aligned
+                        if (this.state === 'playing' && dist < 135 && pad.smashCooldown <= 0) {
+                            const padCenter = pad.y + pad.h / 2;
+                            if (Math.abs(padCenter - threat.y) < pad.h * 0.45 && Math.random() < profile.smashChance) {
+                                this.triggerSmash(side);
+                            }
+                        }
+                    } else {
+                        // Drift back toward center while waiting
+                        this.aiTargetY = this.H / 2 + this.aiNoiseOffset * 0.5;
+                    }
+                }
+
+                const padCenter = pad.y + pad.h / 2;
+                const delta = this.aiTargetY - padCenter;
+                if (Math.abs(delta) > 6) {
+                    const move = Math.sign(delta) * Math.min(Math.abs(delta) * 9, profile.maxSpeed) * dt;
+                    pad.y += move;
+                }
+
+                pad.y = Math.max(this.WALL_PAD + 4, Math.min(this.H - this.WALL_PAD - 4 - pad.h, pad.y));
+                pad.vy = (pad.y - prevY) / dt;
+            }
+
+            /** Precision Paddle-Ball Impact with Spin, Angle Shaping, and Hyper-Smash */
+            checkPaddleCollision(b, pad, playerNum, isMenuDemo) {
+                const hitX = playerNum === 1
+                    ? (b.x - b.r <= pad.x + pad.w && b.x + b.r >= pad.x - 8)
+                    : (b.x + b.r >= pad.x && b.x - b.r <= pad.x + pad.w + 8);
+
+                if (!hitX) return;
+                if (b.y + b.r < pad.y - 2 || b.y - b.r > pad.y + pad.h + 2) return;
+
+                // Separate ball cleanly from paddle surface
+                b.x = playerNum === 1 ? pad.x + pad.w + b.r : pad.x - b.r;
+
+                // Relative impact point (-1 top edge to +1 bottom edge)
+                const relY = Math.max(-1, Math.min(1, ((b.y - (pad.y + pad.h / 2)) / (pad.h / 2))));
+                const maxBounceAngle = 1.02; // ~58 degrees max
+                const bounceAngle = relY * maxBounceAngle;
+
+                // Rally acceleration & Smash check
+                const isSmash = pad.smashActiveTimer > 0;
+                let nextSpeed = Math.min(1220, Math.max(580, b.speed * 1.065 + 18));
+
+                if (isSmash) {
+                    nextSpeed = Math.min(1420, Math.max(960, nextSpeed * 1.32));
+                    b.isSmash = true;
+                    pad.smashActiveTimer = 0; // Consumed on impact
+                } else {
+                    b.isSmash = false;
+                }
+
+                const outDir = playerNum === 1 ? 1 : -1;
+                b.speed = nextSpeed;
+                b.vx = Math.cos(bounceAngle) * nextSpeed * outDir;
+                b.vy = Math.sin(bounceAngle) * nextSpeed;
+
+                // Impart Spin (Magnus Effect) based on vertical paddle swipe velocity!
+                const impartedSpin = Math.max(-520, Math.min(520, pad.vy * 0.42));
+                b.spin = b.spin * 0.25 + impartedSpin;
+                b.lastHitter = playerNum;
+                pad.hitFlash = 1.0;
+
+                if (!isMenuDemo) {
+                    this.rally += 1;
+                    if (this.rally > this.maxRallyInMatch) this.maxRallyInMatch = this.rally;
+
+                    const kmh = Math.round(b.speed * 0.19);
+                    if (kmh > this.topSpeedInMatch) this.topSpeedInMatch = kmh;
+
+                    this.audio.playPaddleHit(this.rally, isSmash, b.spin);
+                    this.bgPulse = isSmash ? 1.0 : 0.45;
+
+                    if (isSmash) {
+                        this.hitStopTimer = 0.048; // Crisp 48ms impact freeze-frame
+                        this.shakeTime = 0.22;
+                        this.shakeMag = 11;
+                        this.spawnShockwave(b.x, b.y, '#fb7185', 110);
+                        this.spawnBurst(b.x, b.y, 28, '#fb7185', 420);
+                        this.spawnBurst(b.x, b.y, 12, '#fef08a', 310);
+                        this.addFloatingText(b.x + outDir * 60, b.y - 24, 'HYPER SMASH!', '#fb7185');
+                    } else {
+                        this.spawnShockwave(b.x, b.y, pad.color, 48);
+                        this.spawnBurst(b.x, b.y, 14, pad.color, 240);
+                        if (Math.abs(impartedSpin) > 250) {
+                            this.addFloatingText(b.x + outDir * 55, b.y - 20, 'CURVE SPIN!', '#fbbf24');
+                        }
+                    }
+                } else {
+                    this.spawnBurst(b.x, b.y, 10, pad.color, 200);
+                }
+            }
+
+            /** Arena Power-Up Spawning & Effects */
+            spawnPowerOrb() {
+                const types = [
+                    { id: 'multiball', label: 'MULTI-BALL!', color: '#fbbf24', symbol: '2x' },
+                    { id: 'mega', label: 'MEGA PADDLE!', color: '#22d3ee', symbol: '↕' },
+                    { id: 'shield', label: 'GOAL SHIELD!', color: '#34d399', symbol: '🛡' },
+                    { id: 'surge', label: 'HYPER SURGE!', color: '#f43f5e', symbol: '⚡' }
+                ];
+                const chosen = types[Math.floor(Math.random() * types.length)];
+                this.powerOrbs.push({
+                    ...chosen,
+                    x: this.W * 0.34 + Math.random() * (this.W * 0.32),
+                    y: 95 + Math.random() * (this.H - 190),
+                    r: 22,
+                    pulse: 0,
+                    life: 11.0
+                });
+            }
+
+            activatePowerOrb(orb, ball) {
+                this.audio.playPowerUp();
+                this.spawnShockwave(orb.x, orb.y, orb.color, 95);
+                this.spawnBurst(orb.x, orb.y, 24, orb.color, 310);
+                this.addFloatingText(orb.x, orb.y - 18, orb.label, orb.color);
+                this.cb.onPowerBanner(orb.label, orb.color);
+
+                const ownerPad = ball.lastHitter === 2 ? this.p2 : this.p1;
+
+                if (orb.id === 'multiball' && this.balls.length < 3) {
+                    const dir = ball.vx >= 0 ? 1 : -1;
+                    const clone = this.createBall(dir, ball.y, Math.max(540, ball.speed * 0.9));
+                    clone.x = ball.x;
+                    clone.vy = -ball.vy + (Math.random() * 220 - 110);
+                    clone.lastHitter = ball.lastHitter;
+                    this.balls.push(clone);
+                } else if (orb.id === 'mega') {
+                    ownerPad.megaTimer = 9.0;
+                } else if (orb.id === 'shield') {
+                    ownerPad.hasShield = true;
+                } else if (orb.id === 'surge') {
+                    ball.speed = Math.min(1320, ball.speed * 1.28);
+                    const angle = Math.atan2(ball.vy, ball.vx);
+                    ball.vx = Math.cos(angle) * ball.speed;
+                    ball.vy = Math.sin(angle) * ball.speed;
+                    ball.spin += (Math.random() < 0.5 ? 1 : -1) * 380;
+                    ball.isSmash = true;
+                }
+            }
+
+            handleGoal(scorer, ballIndex, isMenuDemo) {
+                const goalX = scorer === 1 ? this.W - 8 : 8;
+                const goalY = this.balls[ballIndex].y;
+                const color = scorer === 1 ? '#22d3ee' : '#e879f9';
+
+                this.spawnBurst(goalX, goalY, 36, color, 420);
+                this.spawnShockwave(goalX, goalY, color, 140);
+
+                if (isMenuDemo) {
+                    this.balls[ballIndex] = this.createBall(scorer === 1 ? -1 : 1);
+                    return;
+                }
+
+                this.shakeTime = 0.25;
+                this.shakeMag = 10;
+                this.audio.playScore(scorer === 1);
+
+                if (scorer === 1) this.score1 += 1;
+                else this.score2 += 1;
+
+                this.balls.splice(ballIndex, 1);
+                this.syncHUD();
+
+                // Check Match Victory
+                if (this.score1 >= this.config.targetScore || this.score2 >= this.config.targetScore) {
+                    this.state = 'victory';
+                    this.audio.playVictory();
+                    this.cb.onVictory({
+                        winner: this.score1 >= this.config.targetScore ? 1 : 2,
+                        score1: this.score1,
+                        score2: this.score2,
+                        maxRally: this.maxRallyInMatch,
+                        topSpeed: this.topSpeedInMatch,
+                        mode: this.config.mode,
+                        aiLabel: this.AI_PROFILES[this.config.ai].label
+                    });
+                    return;
+                }
+
+                // Only reset to serve if all multi-balls have left the court
+                if (this.balls.length === 0) {
+                    this.powerOrbs = [];
+                    this.prepareServe(scorer === 1 ? 1 : -1);
+                }
+            }
+
+            syncHUD() {
+                const topBallSpeed = this.balls.reduce((mx, b) => Math.max(mx, b.speed), 0);
+                const kmh = this.state === 'serve' ? 0 : Math.round(topBallSpeed * 0.19);
+                this.cb.onHUDUpdate({
+                    s1: this.score1,
+                    s2: this.score2,
+                    rally: this.rally,
+                    kmh,
+                    c1: 1 - this.p1.smashCooldown / this.p1.smashMaxCooldown,
+                    c2: 1 - this.p2.smashCooldown / this.p2.smashMaxCooldown,
+                    shield1: this.p1.hasShield,
+                    shield2: this.p2.hasShield
+                });
+            }
+
+            // ------------------------------------------------------------------------
+            // VISUAL FX HELPERS
+            // ------------------------------------------------------------------------
+            spawnBurst(x, y, count, color, speed) {
+                for (let i = 0; i < count; i++) {
+                    const a = Math.random() * Math.PI * 2;
+                    const v = (0.25 + Math.random() * 0.75) * speed;
+                    this.particles.push({
+                        x, y,
+                        vx: Math.cos(a) * v,
+                        vy: Math.sin(a) * v,
+                        size: 2.5 + Math.random() * 4.5,
+                        color,
+                        life: 0.28 + Math.random() * 0.32,
+                        maxLife: 0.6
+                    });
+                }
+            }
+
+            spawnShockwave(x, y, color, maxRadius) {
+                this.shockwaves.push({
+                    x, y, color,
+                    r: 8,
+                    maxR: maxRadius,
+                    life: 0.34,
+                    maxLife: 0.34
+                });
+            }
+
+            addFloatingText(x, y, text, color) {
+                this.floatingTexts.push({
+                    x: Math.max(110, Math.min(this.W - 110, x)),
+                    y: Math.max(55, Math.min(this.H - 45, y)),
+                    text,
+                    color,
+                    life: 0.95,
+                    maxLife: 0.95
+                });
+            }
+
+            updateVisualFX(dt) {
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                    p.vx *= 0.96;
+                    p.vy *= 0.96;
+                    p.life -= dt;
+                    if (p.life <= 0) this.particles.splice(i, 1);
+                }
+
+                for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+                    const s = this.shockwaves[i];
+                    s.life -= dt;
+                    const progress = 1 - s.life / s.maxLife;
+                    s.r = 8 + (s.maxR - 8) * (1 - Math.pow(1 - progress, 3));
+                    if (s.life <= 0) this.shockwaves.splice(i, 1);
+                }
+
+                for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+                    const ft = this.floatingTexts[i];
+                    ft.y -= 42 * dt;
+                    ft.life -= dt;
+                    if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+                }
+            }
+
+            // ------------------------------------------------------------------------
+            // CANVAS RENDERER
+            // ------------------------------------------------------------------------
+            render() {
+                const ctx = this.ctx;
+                ctx.save();
+                ctx.setTransform(this.scaleX, 0, 0, this.scaleY, 0, 0);
+
+                // Screen shake transform
+                if (this.shakeTime > 0) {
+                    const mag = this.shakeMag * (this.shakeTime / 0.25);
+                    ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+                }
+
+                // 1. Cyber Table Surface
+                this.drawArenaCourt(ctx);
+
+                // 2. Goal Energy Shields
+                if (this.p1.hasShield) this.drawGoalShield(ctx, 10, '#34d399');
+                if (this.p2.hasShield) this.drawGoalShield(ctx, this.W - 10, '#34d399');
+
+                // 3. Power-Up Orbs
+                this.drawPowerOrbs(ctx);
+
+                // 4. Shockwaves
+                this.drawShockwaves(ctx);
+
+                // 5. Paddles
+                this.drawPaddle(ctx, this.p1);
+                this.drawPaddle(ctx, this.p2);
+
+                // 6. Balls & Energy Trails
+                for (const b of this.balls) {
+                    this.drawBall(ctx, b);
+                }
+
+                // 7. Particles & Floating Callouts
+                this.drawParticles(ctx);
+                this.drawFloatingTexts(ctx);
+
+                // 8. Serve Ready Prompt
+                if (this.state === 'serve') {
+                    this.drawServeIndicator(ctx);
+                }
+
+                ctx.restore();
+            }
+
+            drawArenaCourt(ctx) {
+                // Deep cyber gradient floor
+                const grad = ctx.createRadialGradient(this.W / 2, this.H / 2, 40, this.W / 2, this.H / 2, this.W * 0.65);
+                grad.addColorStop(0, '#0f1733');
+                grad.addColorStop(1, '#050814');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, this.W, this.H);
+
+                // Subtle court grid lines
+                ctx.strokeStyle = `rgba(56, 189, 248, ${0.045 + this.bgPulse * 0.04})`;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                for (let x = 100; x < this.W; x += 100) {
+                    ctx.moveTo(x, this.WALL_PAD);
+                    ctx.lineTo(x, this.H - this.WALL_PAD);
+                }
+                for (let y = 100; y < this.H; y += 100) {
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(this.W, y);
+                }
+                ctx.stroke();
+
+                // Center Circle Core
+                ctx.save();
+                ctx.strokeStyle = `rgba(148, 163, 184, ${0.18 + this.bgPulse * 0.25})`;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(this.W / 2, this.H / 2, 74 + this.bgPulse * 6, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Reactive Center Net Line (bends subtly when ball crosses!)
+                ctx.strokeStyle = `rgba(56, 189, 248, ${0.35 + this.netRipple * 0.5})`;
+                ctx.lineWidth = 3;
+                ctx.setLineDash([12, 12]);
+                ctx.beginPath();
+                ctx.moveTo(this.W / 2, this.WALL_PAD);
+                if (this.netRipple > 0.02) {
+                    const bend = Math.sin(this.netRipple * Math.PI * 4) * 16 * this.netRipple;
+                    ctx.quadraticCurveTo(this.W / 2 + bend, this.netRippleY, this.W / 2, this.H - this.WALL_PAD);
+                } else {
+                    ctx.lineTo(this.W / 2, this.H - this.WALL_PAD);
+                }
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.restore();
+
+                // Top & Bottom Glowing Neon Rails
+                ctx.save();
+                ctx.fillStyle = this.topWallFlash > 0.05 ? '#7dd3fc' : '#22d3ee';
+                ctx.shadowColor = '#22d3ee';
+                ctx.shadowBlur = 12 + this.topWallFlash * 20;
+                ctx.fillRect(0, 0, this.W, this.WALL_PAD - 8);
+
+                ctx.fillStyle = this.botWallFlash > 0.05 ? '#f5d0fe' : '#e879f9';
+                ctx.shadowColor = '#e879f9';
+                ctx.shadowBlur = 12 + this.botWallFlash * 20;
+                ctx.fillRect(0, this.H - (this.WALL_PAD - 8), this.W, this.WALL_PAD - 8);
+                ctx.restore();
+            }
+
+            drawGoalShield(ctx, x, color) {
+                ctx.save();
+                ctx.strokeStyle = color;
+                ctx.shadowColor = color;
+                ctx.shadowBlur = 18;
+                ctx.lineWidth = 5;
+                ctx.setLineDash([18, 8]);
+                ctx.beginPath();
+                ctx.moveTo(x, this.WALL_PAD + 8);
+                ctx.lineTo(x, this.H - this.WALL_PAD - 8);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            drawPaddle(ctx, pad) {
+                const isSmashing = pad.smashActiveTimer > 0;
+                ctx.save();
+
+                // Outer neon aura
+                ctx.shadowColor = isSmashing ? '#fbbf24' : pad.glow;
+                ctx.shadowBlur = isSmashing ? 28 : 16 + pad.hitFlash * 16;
+
+                // Paddle gradient body
+                const grad = ctx.createLinearGradient(pad.x, pad.y, pad.x + pad.w, pad.y + pad.h);
+                if (isSmashing) {
+                    grad.addColorStop(0, '#fef08a');
+                    grad.addColorStop(0.5, '#fb923c');
+                    grad.addColorStop(1, '#f43f5e');
+                } else {
+                    grad.addColorStop(0, '#ffffff');
+                    grad.addColorStop(0.25, pad.color);
+                    grad.addColorStop(1, pad.color);
+                }
+
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.roundRect(pad.x, pad.y, pad.w, pad.h, 8);
+                ctx.fill();
+
+                // Bright inner cyber core strip
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+                ctx.beginPath();
+                ctx.roundRect(pad.x + 4, pad.y + 12, pad.w - 8, pad.h - 24, 4);
+                ctx.fill();
+
+                // Subtle Smash-Ready indicator pip on paddle center
+                if (pad.smashCooldown <= 0 && !isSmashing) {
+                    ctx.fillStyle = '#fef08a';
+                    ctx.beginPath();
+                    ctx.arc(pad.x + pad.w / 2, pad.y + pad.h / 2, 3.2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            }
+
+            drawBall(ctx, b) {
+                // Dynamic color shift based on speed / smash status
+                let ballColor = '#38bdf8';
+                if (b.isSmash || b.speed > 980) ballColor = '#fb7185';
+                else if (b.speed > 760) ballColor = '#fbbf24';
+
+                // Motion Trail
+                if (b.trail.length > 1) {
+                    ctx.save();
+                    for (let i = 1; i < b.trail.length; i++) {
+                        const p0 = b.trail[i - 1];
+                        const p1 = b.trail[i];
+                        const ratio = i / b.trail.length;
+                        ctx.strokeStyle = p1.isSmash ? '#fb7185' : ballColor;
+                        ctx.globalAlpha = ratio * 0.65;
+                        ctx.lineWidth = ratio * b.r * 1.65;
+                        ctx.lineCap = 'round';
+                        ctx.beginPath();
+                        ctx.moveTo(p0.x, p0.y);
+                        ctx.lineTo(p1.x, p1.y);
+                        ctx.stroke();
+                    }
+                    ctx.restore();
+                }
+
+                // Spin Indicator Arc (shows active curve spin around the ball)
+                if (Math.abs(b.spin) > 120) {
+                    ctx.save();
+                    const spinAngle = (performance.now() * 0.015) * Math.sign(b.spin);
+                    ctx.strokeStyle = '#fbbf24';
+                    ctx.globalAlpha = Math.min(0.85, Math.abs(b.spin) / 420);
+                    ctx.lineWidth = 2.2;
+                    ctx.beginPath();
+                    ctx.arc(b.x, b.y, b.r + 6, spinAngle, spinAngle + Math.PI * 1.15);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // Glowing Ball Core
+                ctx.save();
+                ctx.shadowColor = ballColor;
+                ctx.shadowBlur = b.isSmash ? 26 : 16;
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = ballColor;
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            drawPowerOrbs(ctx) {
+                for (const orb of this.powerOrbs) {
+                    const r = orb.r + Math.sin(orb.pulse) * 3;
+                    ctx.save();
+                    ctx.shadowColor = orb.color;
+                    ctx.shadowBlur = 22;
+
+                    // Outer pulsing ring
+                    ctx.strokeStyle = orb.color;
+                    ctx.lineWidth = 3;
+                    ctx.fillStyle = 'rgba(10, 15, 32, 0.85)';
+                    ctx.beginPath();
+                    ctx.arc(orb.x, orb.y, r, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Symbol label
+                    ctx.shadowBlur = 0;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 14px Orbitron, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(orb.symbol, orb.x, orb.y + 1);
+                    ctx.restore();
+                }
+            }
+
+            drawShockwaves(ctx) {
+                ctx.save();
+                for (const s of this.shockwaves) {
+                    const alpha = Math.max(0, s.life / s.maxLife);
+                    ctx.strokeStyle = s.color;
+                    ctx.globalAlpha = alpha * 0.75;
+                    ctx.lineWidth = 3.5 * alpha;
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            drawParticles(ctx) {
+                ctx.save();
+                for (const p of this.particles) {
+                    const alpha = Math.max(0, p.life / p.maxLife);
+                    ctx.globalAlpha = alpha;
+                    ctx.fillStyle = p.color;
+                    ctx.shadowColor = p.color;
+                    ctx.shadowBlur = 8;
+                    ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+                }
+                ctx.restore();
+            }
+
+            drawFloatingTexts(ctx) {
+                ctx.save();
+                ctx.font = '900 16px Orbitron, sans-serif';
+                ctx.textAlign = 'center';
+                for (const ft of this.floatingTexts) {
+                    const alpha = Math.max(0, ft.life / ft.maxLife);
+                    ctx.globalAlpha = alpha;
+                    ctx.fillStyle = ft.color;
+                    ctx.shadowColor = ft.color;
+                    ctx.shadowBlur = 12;
+                    ctx.fillText(ft.text, ft.x, ft.y);
+                }
+                ctx.restore();
+            }
+
+            drawServeIndicator(ctx) {
+                ctx.save();
+                const dirText = this.serveDir === 1 ? 'SERVE  ▶' : '◀  SERVE';
+                ctx.font = '800 18px Orbitron, sans-serif';
+                ctx.fillStyle = '#e2e8f0';
+                ctx.shadowColor = '#22d3ee';
+                ctx.shadowBlur = 14;
+                ctx.textAlign = 'center';
+                ctx.fillText(dirText, this.W / 2, this.H / 2 - 42);
+                ctx.restore();
+            }
+        }
+
+        // ----------------------------------------------------------------------------
+        // 3. UI CONTROLLER, STORAGE & MULTI-INPUT BOOTSTRAP
+        // ----------------------------------------------------------------------------
+        window.onload = function () {
+            const canvas = document.getElementById('pongCanvas');
+            const container = document.getElementById('arenaContainer');
+            const wrapper = document.getElementById('canvasWrapper');
+
+            // Overlays
+            const menuOverlay = document.getElementById('menuOverlay');
+            const pauseOverlay = document.getElementById('pauseOverlay');
+            const victoryOverlay = document.getElementById('victoryOverlay');
+
+            // HUD Elements
+            const hudP1Score = document.getElementById('hudP1Score');
+            const hudP2Score = document.getElementById('hudP2Score');
+            const hudP1Label = document.getElementById('hudP1Label');
+            const hudP2Label = document.getElementById('hudP2Label');
+            const hudP1Charge = document.getElementById('hudP1Charge');
+            const hudP2Charge = document.getElementById('hudP2Charge');
+            const hudP1Shield = document.getElementById('hudP1Shield');
+            const hudP2Shield = document.getElementById('hudP2Shield');
+            const hudRally = document.getElementById('hudRally');
+            const hudSpeed = document.getElementById('hudSpeed');
+            const powerBanner = document.getElementById('powerBanner');
+            const controlLegend = document.getElementById('controlLegend');
+
+            const STATS_KEY = 'cyber_pong_overdrive_stats_v1';
+            let bannerTimeout = null;
+
+            function loadStats() {
+                try {
+                    return JSON.parse(localStorage.getItem(STATS_KEY)) || { bestRally: 0, wins: 0 };
+                } catch {
+                    return { bestRally: 0, wins: 0 };
+                }
+            }
+
+            function saveStats(bestRally, addWin) {
+                const st = loadStats();
+                if (bestRally > st.bestRally) st.bestRally = bestRally;
+                if (addWin) st.wins += 1;
+                try {
+                    localStorage.setItem(STATS_KEY, JSON.stringify(st));
+                } catch { }
+                renderMenuStats();
+            }
+
+            function renderMenuStats() {
+                const st = loadStats();
+                document.getElementById('statBestRally').textContent = st.bestRally;
+                document.getElementById('statTotalWins').textContent = st.wins;
+            }
+
+            // Selected Menu Options State
+            const selectedConfig = {
+                mode: '1p',
+                ai: 'pro',
+                rules: 'overdrive',
+                targetScore: 7
+            };
+
+            const audio = new AudioSynth();
+            const engine = new CyberPongEngine(canvas, container, wrapper, audio, {
+                onMatchStart(cfg, aiLabel) {
+                    menuOverlay.classList.add('hidden');
+                    pauseOverlay.classList.add('hidden');
+                    victoryOverlay.classList.add('hidden');
+                    hudP1Label.textContent = 'PLAYER 1';
+                    hudP2Label.textContent = cfg.mode === '2p' ? 'PLAYER 2' : aiLabel;
+
+                    // Update bottom legend for 1P vs 2P
+                    if (cfg.mode === '2p') {
+                        controlLegend.innerHTML =
+                            '<span><strong class="text-cyan-300 font-arcade">P1:</strong> W/S + Shift</span>' +
+                            '<span class="text-slate-600">•</span>' +
+                            '<span><strong class="text-fuchsia-300 font-arcade">P2:</strong> ↑/↓ + Enter</span>' +
+                            '<span class="text-slate-600">•</span>' +
+                            '<span><strong class="text-amber-300 font-arcade">TOUCH:</strong> Left / Right Half</span>';
+                    } else {
+                        controlLegend.innerHTML =
+                            '<span><strong class="text-cyan-300 font-arcade">MOVE:</strong> Mouse / Touch / W-S</span>' +
+                            '<span class="text-slate-600">•</span>' +
+                            '<span><strong class="text-amber-300 font-arcade">SMASH:</strong> Space / Click</span>' +
+                            '<span class="text-slate-600">•</span>' +
+                            '<span><strong class="text-fuchsia-300 font-arcade">SPIN:</strong> Swipe on Hit</span>';
+                    }
+                },
+                onHUDUpdate(data) {
+                    hudP1Score.textContent = data.s1;
+                    hudP2Score.textContent = data.s2;
+                    hudRally.textContent = data.rally;
+                    hudSpeed.innerHTML = `${data.kmh} <span class="text-[9px] text-slate-400">KM/H</span>`;
+                    hudP1Charge.style.width = `${Math.round(data.c1 * 100)}%`;
+                    hudP2Charge.style.width = `${Math.round(data.c2 * 100)}%`;
+                    hudP1Shield.classList.toggle('hidden', !data.shield1);
+                    hudP2Shield.classList.toggle('hidden', !data.shield2);
+                },
+                onPowerBanner(label, color) {
+                    powerBanner.textContent = label;
+                    powerBanner.style.color = color;
+                    powerBanner.style.borderColor = color;
+                    powerBanner.classList.remove('hidden');
+                    clearTimeout(bannerTimeout);
+                    bannerTimeout = setTimeout(() => powerBanner.classList.add('hidden'), 2200);
+                },
+                onPauseChange(isPaused) {
+                    pauseOverlay.classList.toggle('hidden', !isPaused);
+                },
+                onShowMenu() {
+                    pauseOverlay.classList.add('hidden');
+                    victoryOverlay.classList.add('hidden');
+                    menuOverlay.classList.remove('hidden');
+                    renderMenuStats();
+                },
+                onVictory(res) {
+                    const isP1Win = res.winner === 1;
+                    const headline = isP1Win
+                        ? 'PLAYER 1 WINS!'
+                        : (res.mode === '2p' ? 'PLAYER 2 WINS!' : `${res.aiLabel} WINS!`);
+
+                    document.getElementById('victoryHeadline').textContent = headline;
+                    document.getElementById('victorySubtext').textContent = isP1Win
+                        ? 'Precision spin and lightning reflexes claimed the arena.'
+                        : 'Adjust your curve timing and unleash Power Smashes to strike back.';
+                    document.getElementById('victoryFinalScore').textContent = `${res.score1} - ${res.score2}`;
+                    document.getElementById('victoryMaxRally').textContent = res.maxRally;
+                    document.getElementById('victoryTopSpeed').textContent = `${res.topSpeed}`;
+
+                    saveStats(res.maxRally, isP1Win && res.mode === '1p');
+                    victoryOverlay.classList.remove('hidden');
+                }
+            });
+
+            renderMenuStats();
+
+            // Menu Option Pills Wiring
+            const aiDifficultyBox = document.getElementById('aiDifficultyBox');
+            document.querySelectorAll('.option-pill').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const group = btn.dataset.group;
+                    const val = btn.dataset.val;
+                    const activeClass = group === 'ai' ? 'active-pink' : (group === 'rules' ? 'active-amber' : 'active-cyan');
+
+                    document.querySelectorAll(`.option-pill[data-group="${group}"]`).forEach((sib) => {
+                        sib.classList.remove('active-cyan', 'active-pink', 'active-amber');
+                    });
+                    btn.classList.add(activeClass);
+
+                    if (group === 'target') selectedConfig.targetScore = parseInt(val, 10);
+                    else selectedConfig[group] = val;
+
+                    if (group === 'mode') {
+                        aiDifficultyBox.classList.toggle('hidden', val === '2p');
+                    }
+                });
+            });
+
+            // Buttons
+            document.getElementById('btnStartMatch').addEventListener('click', () => engine.startMatch(selectedConfig));
+            document.getElementById('btnRematch').addEventListener('click', () => engine.startMatch());
+            document.getElementById('btnVictoryMenu').addEventListener('click', () => engine.returnToMenu());
+            document.getElementById('btnOpenMenu').addEventListener('click', () => engine.returnToMenu());
+            document.getElementById('btnPause').addEventListener('click', () => engine.togglePause());
+            document.getElementById('btnResume').addEventListener('click', () => engine.togglePause());
+            document.getElementById('btnPauseMenu').addEventListener('click', () => engine.returnToMenu());
+            document.getElementById('btnPauseRestart').addEventListener('click', () => engine.startMatch());
+            document.getElementById('btnRestartMatch').addEventListener('click', () => {
+                if (engine.state !== 'menu') engine.startMatch();
+            });
+
+            document.getElementById('btnSmashAction').addEventListener('click', () => {
+                audio.init();
+                engine.triggerSmash(1);
+            });
+
+            document.getElementById('btnMute').addEventListener('click', () => {
+                audio.init();
+                const muted = audio.toggleMute();
+                document.getElementById('iconAudioOn').classList.toggle('hidden', muted);
+                document.getElementById('iconAudioOff').classList.toggle('hidden', !muted);
+            });
+
+            // Keyboard Controls
+            window.addEventListener('keydown', (e) => {
+                engine.keys[e.code] = true;
+
+                if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'KeyD') {
+                    if (engine.state === 'playing' || engine.state === 'serve') {
+                        e.preventDefault();
+                        if (!e.repeat) engine.triggerSmash(1);
+                    }
+                } else if ((e.code === 'Enter' || e.code === 'ArrowLeft') && engine.config.mode === '2p') {
+                    if (engine.state === 'playing' || engine.state === 'serve') {
+                        e.preventDefault();
+                        if (!e.repeat) engine.triggerSmash(2);
+                    }
+                } else if (e.code === 'KeyP' || e.code === 'Escape') {
+                    if (engine.state === 'playing' || engine.state === 'serve' || engine.state === 'paused') {
+                        engine.togglePause();
+                    }
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                engine.keys[e.code] = false;
+            });
+
+            // Mouse Move & Click Smash (1P Mode)
+            canvas.addEventListener('mousemove', (e) => {
+                if (engine.config.mode !== '1p') return;
+                if (engine.state !== 'playing' && engine.state !== 'serve') return;
+                const pos = engine.clientToWorld(e.clientX, e.clientY);
+                engine.pointerP1Y = pos.y;
+            });
+
+            canvas.addEventListener('mousedown', (e) => {
+                if (engine.state !== 'playing' && engine.state !== 'serve') return;
+                audio.init();
+                if (engine.config.mode === '1p') {
+                    engine.triggerSmash(1);
+                }
+            });
+
+            // Multi-Touch Support (Works seamlessly for both 1P and 2P dual-side touch!)
+            function syncTouchPositions(e) {
+                if (engine.state !== 'playing' && engine.state !== 'serve') return;
+                e.preventDefault();
+                for (let i = 0; i < e.touches.length; i++) {
+                    const t = e.touches[i];
+                    const pos = engine.clientToWorld(t.clientX, t.clientY);
+                    if (engine.config.mode === '1p') {
+                        engine.pointerP1Y = pos.y;
+                    } else {
+                        if (pos.x < engine.W / 2) engine.pointerP1Y = pos.y;
+                        else engine.pointerP2Y = pos.y;
+                    }
+                }
+            }
+
+            canvas.addEventListener('touchstart', (e) => {
+                audio.init();
+                syncTouchPositions(e);
+            }, { passive: false });
+
+            canvas.addEventListener('touchmove', syncTouchPositions, { passive: false });
+
+            window.addEventListener('resize', () => engine.resize());
+
+            // Start Animation Loop
+            requestAnimationFrame((t) => engine.loop(t));
+        };
+    </script>
+</body>
+
+</html>
