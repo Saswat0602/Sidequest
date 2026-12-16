@@ -1,65 +1,69 @@
-# Side Quest — Game #6: Shooter (`shooter`) Task Breakdown
+# Side Quest — Game #7: Nebula Dash (`nebula-dash`) Task Breakdown
 
-> **Execution Rule:** Work strictly **one phase (and one task) at a time** in dependency order. Do not start Phase `N + 1` until Phase `N`'s Checkpoint passes completely.
-> **Completed History:** Phases 1–7 live in [`tasks/archive/phases-1-7-todo.md`](./archive/phases-1-7-todo.md); Phases 8–14 live in [`tasks/archive/phases-8-14-todo.md`](./archive/phases-8-14-todo.md).
+> **Execution Rule:** Work strictly **one phase (and one task/subphase) at a time** in dependency order, committing cleanly as each subphase completes and passes checks. Do not start Phase `N + 1` until Phase `N`'s Checkpoint passes completely.
+> **Completed History:**
+>
+> - [`tasks/archive/phases-1-7-todo.md`](./archive/phases-1-7-todo.md)
+> - [`tasks/archive/phases-8-14-todo.md`](./archive/phases-8-14-todo.md)
+> - [`tasks/archive/game-6-shooter-todo.md`](./archive/game-6-shooter-todo.md)
 
 ---
 
-## Phase 1: Audio Promotion, Manifest Prep & Pure Simulation Core
+## Phase 1: Audio Compression, Catalog Manifest & SVG Art Foundation
 
-### Task 1.1: Promote `shooter` Audio Pack & Manifest Parity
+### Task 1.1: Compress & Curate `nebula-dash` Audio Pack & Per-Pack Budget Validation
 
-**Description:** Move the 13 pre-staged audio cues (`.ogg` + `.mp3` = 26 files) from `dev/audio/shooter/` into `static/audio/shooter/`, create `static/audio/shooter/manifest.json` from the archived manifest tuning, add `'shooter'` to `ACTIVE_AUDIO_PACKS` (`src/lib/platform/audio/manifest.ts`) and `static/audio/audio_manifest.json`, update `ASSET_LICENSES.md`, and update `tests/unit/platform/audio-manifest.test.ts` file-count & `resolveAudioPack('shooter')` assertions.
+**Description:** Using approved `ffmpeg`, transcode and optimize the curated audio cues from `dev/nebula-dash-all-audio-v2/` (`bgm/`, `ambience/`, `sfx/abilities/`, `sfx/boss/`, `sfx/combat/`, `sfx/weapons/`, and distinct sci-fi `sfx/ui/` cues while delegating overlapping generic `ui_click`/`ui_hover`/`ui_error_locked`/`countdown_*` cues to `'shared'`) into dual-codec `.ogg` (`22050 Hz` mono/compact Vorbis) + Safari `.mp3` inside `static/audio/nebula-dash/`, create `static/audio/nebula-dash/manifest.json`, update `static/audio/audio_manifest.json`, `src/lib/platform/audio/manifest.ts`, `ASSET_LICENSES.md`, and update `tests/unit/platform/audio-manifest.test.ts` to assert scalable per-pack `.ogg` ceilings (`<= 450_000` bytes for `nebula-dash`, zero regression on existing packs).
 
 **Acceptance criteria:**
 
-- [x] `static/audio/shooter/manifest.json` and `static/audio/audio_manifest.json` contain all 13 `shooter` cues (`bgm_combat` looped + 12 SFX) matching `.ogg` and Safari `.mp3` files on disk.
-- [x] `ACTIVE_AUDIO_PACKS` includes `'shooter'`, and `ASSET_LICENSES.md` documents `static/audio/shooter/` provenance.
-- [x] Total active `.ogg` payload stays `<= 600_000` bytes (~`452 KB` across `63` cues).
+- [ ] Every active `nebula-dash` cue in `AUDIO_PACK_CUES['nebula-dash']` resolves 1:1 in `static/audio/nebula-dash/manifest.json` and `static/audio/audio_manifest.json` with valid `.ogg` + `.mp3` files on disk.
+- [ ] `static/audio/nebula-dash/*.ogg` stays strictly `<= 450_000` bytes total and loops have clean non-clicking boundaries.
+- [ ] `ASSET_LICENSES.md` documents `static/audio/nebula-dash/` provenance cleanly and `tests/unit/platform/audio-manifest.test.ts` enforces per-pack budget scaling cleanly.
 
 **Verification:**
 
-- [x] Tests pass: `npm run test:unit -- tests/unit/platform/audio-manifest.test.ts tests/unit/platform/audio-engine.test.ts`
-- [x] Build succeeds: `npm run check && npm run lint`
-- [x] Manual check: Verify `du -sk static/audio/shooter` and check `static/audio/shooter/*.ogg` matches `manifest.json` keys 1:1.
+- [ ] Tests pass: `npm run test:unit -- tests/unit/platform/audio-manifest.test.ts tests/unit/platform/audio-engine.test.ts`
+- [ ] Build succeeds: `npm run check && npm run lint`
+- [ ] Manual check: Verify `du -sk static/audio/nebula-dash` and listen/inspect duration/format with `ffprobe`/`file` so no silent or oversized `.ogg` exists.
 
-**Dependencies:** None
+**Dependencies:** User confirmation for `brew install ffmpeg`
 
 **Files likely touched:**
 
-- `static/audio/shooter/` (13 `.ogg`, 13 `.mp3`, `manifest.json`)
+- `static/audio/nebula-dash/` (`.ogg`, `.mp3`, `manifest.json`)
 - `static/audio/audio_manifest.json`
 - `src/lib/platform/audio/manifest.ts`
 - `ASSET_LICENSES.md`
 - `tests/unit/platform/audio-manifest.test.ts`
 
-**Estimated scope:** Small (5 config/asset targets)
+**Estimated scope:** Medium (config/manifest + static pack files)
 
 ---
 
-### Task 1.2: Add `gunmetal` Accent Preset, Catalog Stub, Thumbnail & OG Image
+### Task 1.2: Add `teal` Accent Preset, `nebula-dash` Catalog Manifest, Thumbnail & OG Image
 
-**Description:** Extend `GameEngineKind` in `src/lib/platform/game-catalog.ts` with `'pixi'`, add a crisp non-neon editorial `gunmetal` preset to `GAME_ACCENT_PRESETS` (distinct from crimson/forest/cobalt/ochre/indigo), register the `shooter` `GameManifest` initially with `status: 'coming-soon'` so parity tests stay green until Phase 3 runtime activation, add `static/thumbnails/shooter.svg` (400×180), generate `static/og/shooter.png` (1200×630), and record both artwork assets in `ASSET_LICENSES.md`.
+**Description:** Add a crisp non-neon `teal` accent (`#136F75`) to `GAME_ACCENT_PRESETS` in `src/lib/platform/game-catalog.ts` (`>= 4.5:1` WCAG contrast in Day & Night), register `nebula-dash` with `engine: 'pixi'`, `viewportMode: 'fill'`, `status: 'coming-soon'` (flipped to `'playable'` in Phase 4 once runtime + plugin exist), `audioPack: 'nebula-dash'`, 3 difficulty leaderboards (`veteran`, `ace`, `nightmare`), and `<GameShell>`-safe control docs (`T` auto-fire, `1-3`/`Q` swap, `Space` Dash, `E` EMP). Create `static/thumbnails/nebula-dash.svg` (`400x180`) and `static/og/nebula-dash.png` (`1200x630`), catalog both in `ASSET_LICENSES.md`, and extend `tests/unit/platform/platform-catalog.test.ts`.
 
 **Acceptance criteria:**
 
-- [x] `GAME_ACCENT_PRESETS` keeps all preset accent colors unique with >= 4.5:1 text contrast on Day/Night cards.
-- [x] `static/thumbnails/shooter.svg` (`20:9` viewBox `400x180`) and `static/og/shooter.png` (`1200x630`) exist and are cataloged in `ASSET_LICENSES.md`.
-- [x] `getGameBySlug('shooter')` resolves cleanly with `audioPack: 'shooter'` and `leaderboard` schema for `warehouse` & `foundry`.
+- [ ] `GAME_ACCENT_PRESETS` preserves unique accents and contrast rules across all 7 presets.
+- [ ] `static/thumbnails/nebula-dash.svg` and `static/og/nebula-dash.png` exist, render crisply, and are logged in `ASSET_LICENSES.md`.
+- [ ] `getGameBySlug('nebula-dash')` resolves cleanly with `veteran`/`ace`/`nightmare` board config and zero `GameShell` shortcut collisions.
 
 **Verification:**
 
-- [x] Tests pass: `npm run test:unit -- tests/unit/platform/platform-catalog.test.ts tests/unit/server/sitemap-and-seo.test.ts`
-- [x] Build succeeds: `npm run check && npm run lint`
-- [x] Manual check: Inspect `static/thumbnails/shooter.svg` and `static/og/shooter.png` visually for clean Day/Night legibility.
+- [ ] Tests pass: `npm run test:unit -- tests/unit/platform/platform-catalog.test.ts tests/unit/server/sitemap-and-seo.test.ts`
+- [ ] Build succeeds: `npm run check && npm run lint`
+- [ ] Manual check: Visually inspect `static/thumbnails/nebula-dash.svg` and `static/og/nebula-dash.png`.
 
 **Dependencies:** Task 1.1
 
 **Files likely touched:**
 
 - `src/lib/platform/game-catalog.ts`
-- `static/thumbnails/shooter.svg`
-- `static/og/shooter.png`
+- `static/thumbnails/nebula-dash.svg`
+- `static/og/nebula-dash.png`
 - `ASSET_LICENSES.md`
 - `tests/unit/platform/platform-catalog.test.ts`
 
@@ -67,214 +71,286 @@
 
 ---
 
-### Task 1.3: Define Pure Weapon Ballistics, Enemy Archetypes & Arena Layouts
+### Checkpoint 1: Audio Pack, Catalog Manifest & Art Ready
 
-**Description:** Create `src/lib/games/shooter/game/types.ts`, `weapons.ts`, and `arenas.ts` as pure TypeScript modules (zero DOM/Pixi/Svelte imports) defining the 4 weapons (`pistol`, `smg`, `shotgun`, `railgun`), enemy archetypes (`rusher`, `trooper`, `bruiser`), explosive barrels, pickups (`ammo`, `medkit`), 2 tactical arenas (`warehouse`, `foundry` at `1200x800` world units with AABB cover walls and barrel spawns), and unit tests validating bounds and weapon invariants.
+- [ ] `npm run check && npm run lint && npm run test:unit` passes with `0` errors
+- [ ] `nebula-dash` `.ogg` audio pack stays `<= 450_000` bytes and passes `audio-manifest.test.ts`
+- [ ] Catalog, OG image, SVG thumbnail, and license ledger pass parity checks
+
+---
+
+## Phase 2: Pure 60 Hz Deterministic Simulation (`src/lib/games/nebula-dash/game/`)
+
+### Task 2.1: Simulation Types, Ship/Module/Sector Configs & Pre-Allocated Object Pools
+
+**Description:** Create `src/lib/games/nebula-dash/game/types.ts`, `catalog.ts`, `sectors.ts`, and `pools.ts` as pure framework-free TypeScript (`<= 420` lines each; zero DOM, Pixi, Svelte, or `Math.random()`). Lock canonical combat coordinates to `760 × 920`, centralize the 3 fighter hulls (`valkyrie`, `titan`, `spectre`), 3 difficulties (`veteran`, `ace`, `nightmare`), 6 flight power-ups, 9 tactical Hangar modules, 7 engineering upgrades, 6 sectors + endless escalation (`buildSectorConfig`), 6 enemy types + 3 bosses, and pre-allocated numeric/struct pools (`NebulaSimulationPools` avoiding runtime `Set`/array/object allocations). Add config invariant unit tests.
 
 **Acceptance criteria:**
 
-- [x] All 4 weapons (`pistol` infinite reserve, `smg`, `shotgun`, `railgun`), dodge-roll cooldown/duration, and 3 enemy tiers live cleanly in centralized config objects.
-- [x] Both `warehouse` and `foundry` arenas validate non-overlapping cover walls, walkable player spawn clearance, and barrel placement.
-- [x] Zero DOM, `pixi.js`, or Svelte imports exist inside `src/lib/games/shooter/game/`.
+- [ ] All ship classes, difficulty multipliers, upgrade cost curves, module max ranks, and sector/boss definitions live cleanly in `catalog.ts` and `sectors.ts`.
+- [ ] `pools.ts` pre-allocates player/enemy bullets, pickups, particles, shockwaves, lightning arcs, afterimages, beams, and floating texts with fixed capacity and `clear()`.
+- [ ] Zero DOM, `pixi.js`, or Svelte imports exist under `src/lib/games/nebula-dash/game/`.
 
 **Verification:**
 
-- [x] Tests pass: `npm run test:unit -- tests/unit/shooter/weapons-and-arenas.test.ts`
-- [x] Build succeeds: `npm run check && npm run lint`
-- [x] Manual check: Verify `node .agent/scripts/pre-tool-guard.mjs` passes on all new pure simulation modules.
+- [ ] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/config-and-sectors.test.ts`
+- [ ] Build succeeds: `npm run check && npm run lint`
+- [ ] Manual check: Verify `node .agent/scripts/pre-tool-guard.mjs` accepts all pure simulation modules.
 
 **Dependencies:** None
 
 **Files likely touched:**
 
-- `src/lib/games/shooter/game/types.ts`
-- `src/lib/games/shooter/game/weapons.ts`
-- `src/lib/games/shooter/game/arenas.ts`
-- `tests/unit/shooter/weapons-and-arenas.test.ts`
+- `src/lib/games/nebula-dash/game/types.ts`
+- `src/lib/games/nebula-dash/game/catalog.ts`
+- `src/lib/games/nebula-dash/game/sectors.ts`
+- `src/lib/games/nebula-dash/game/pools.ts`
+- `tests/unit/nebula-dash/config-and-sectors.test.ts`
 
-**Estimated scope:** Medium (4 files)
+**Estimated scope:** Medium (5 files)
 
 ---
 
-### Task 1.4: Implement Pure 60 Hz Deterministic Simulation & Headless Unit Suite
+### Task 2.2: Deterministic Player Physics, Abilities, Graze & Hangar Progression
 
-**Description:** Implement `src/lib/games/shooter/game/collision.ts`, `rules.ts`, and `engine.ts` (`ShooterSimulation`, `<= 450` lines per file) handling circle-vs-AABB cover movement, aim-vector firing, `dry_click` + timed `reload`, `dodge_roll` i-frames, swept `railgun` pierce rays, shotgun spread, barrel chain explosions, wave director progression, pickup drops, per-frame `ShooterEvents`, and isolated `prev`/`curr` entity interpolation snapshots (`ShooterSnapshot`) with deterministic PRNG seeding.
+**Description:** Create `src/lib/games/nebula-dash/game/player.ts`, `abilities.ts`, and `hangar.ts` implementing frame-rate-independent exponential velocity smoothing (`1 - Math.exp(-k * dt)`), speed-clamped pointer pursuit (preventing cursor-flick bullet teleporting), separate `prev`/`curr` player pose tracking, fighter hot-swap cooldown & ratio preservation, `Phase Dash` (directional i-frames + shockwave blast), `EMP Nova` (full-field bullet clear + stun + Hyper-Capacitor Overdrive), near-miss `Graze` detection (rewarding close dodges with EMP charge & combo sustain), power-up timers, deterministic Hangar 3-module drafting, and engineering shop purchases with monotonic validation.
 
 **Acceptance criteria:**
 
-- [x] Simulation runs deterministically in Node/Vitest at `FIXED_DT = 1/60` (`120` fixed ticks produce identical state across runs given the same seed & inputs).
-- [x] Dodge roll grants i-frames cleanly, empty magazines emit `dryClicked` and trigger reload cleanly, shooting barrels chains explosions (`barrelExploded`), and clearing enemies advances waves (`waveCleared`).
-- [x] Every function stays `<= 75` lines and file size stays `<= 450` lines with zero per-tick scratch collision bugs.
+- [ ] Player movement, Phase Dash, EMP Nova, Graze detection, weapon firing cadence, and fighter swaps run purely deterministically at `1/60s` with zero frame-rate dependence.
+- [ ] Pointer steering tracks target coordinates smoothly within `maxPointerStep` per tick so quick mouse/touch flicks cannot tunnel through beams or bullets.
+- [ ] Hangar module choices use deterministic PRNG seeded per run/sector and reject invalid/maxed/unaffordable upgrades cleanly.
 
 **Verification:**
 
-- [x] Tests pass: `npm run test:unit -- tests/unit/shooter/simulation.test.ts`
-- [x] Build succeeds: `npm run check && npm run lint`
-- [x] Manual check: Verify barrel chain blast damages nearby enemies and `critKills` increments on railgun/close-shotgun/barrel kills.
-
-**Dependencies:** Task 1.3
-
-**Files likely touched:**
-
-- `src/lib/games/shooter/game/collision.ts`
-- `src/lib/games/shooter/game/rules.ts`
-- `src/lib/games/shooter/game/engine.ts`
-- `tests/unit/shooter/simulation.test.ts`
-
-**Estimated scope:** Medium (4 files)
-
----
-
-### Checkpoint 1: Audio, Manifest & Headless Simulation Ready
-
-- [x] `npm run check && npm run lint && npm run test:unit` passes with `0` errors
-- [x] `shooter` audio pack passes `audio-manifest.test.ts` and stays `<= 600_000` active `.ogg` bytes
-- [x] Headless 60 Hz Shooter simulation deterministically clears waves and triggers all weapon/barrel mechanics in Vitest
-
----
-
-## Phase 2: Progression, Account Sync & Authoritative Anti-Cheat Plugin
-
-### Task 2.1: Versioned Save Descriptor, Hub Metrics & Score Submission Builders
-
-**Description:** Create `src/lib/games/shooter/progression/types.ts` and `save.ts` implementing `SHOOTER_SAVE_SCHEMA_VERSION = 1`, `shooterSaveDescriptor` (`createDefault`, `parse`, `merge`, `summarize`, `extractMetrics`), medal evaluation (`bronze`/`silver`/`gold`), and `createShooterScoreSubmission` (building compact `replay` summary integers and `meta` telemetry cleanly without touching browser globals).
-
-**Acceptance criteria:**
-
-- [x] `shooterSaveDescriptor` safely sanitizes corrupt payloads, merges per-arena `bestScore`/`bestWave`/`bestKills`/`medal` monotonically across devices, and outputs `UnifiedGameMetrics` for Hub cards.
-- [x] `createShooterScoreSubmission` binds `boardKey` (`warehouse` | `foundry`), `runToken`, score/wave/kill metadata, and compact integer replay summary.
-- [x] Unit tests verify corrupt parsing, monotonic merges, star calculation, and metric extraction.
-
-**Verification:**
-
-- [x] Tests pass: `npm run test:unit -- tests/unit/shooter/progression.test.ts`
-- [x] Build succeeds: `npm run check && npm run lint`
-- [x] Manual check: Confirm `save.ts` imports zero DOM, Svelte, or `pixi.js` APIs.
-
-**Dependencies:** Task 1.4
-
-**Files likely touched:**
-
-- `src/lib/games/shooter/progression/types.ts`
-- `src/lib/games/shooter/progression/save.ts`
-- `tests/unit/shooter/progression.test.ts`
-
-**Estimated scope:** Small (3 files)
-
----
-
-### Task 2.2: Server Anti-Cheat Plugin (`shooter-plugin.ts`) & Plausibility Bounds
-
-**Description:** Implement `src/lib/server/games/shooter-plugin.ts` (`GameServerPlugin` for `shooter`) enforcing `getMinRunDurationMs` (`6_000 ms`), strict integer/range validation on `boardKey`, `value`, `wavesCleared`, `kills`, `critKills <= kills`, `barrelKills <= kills`, `durationMs`, and mathematical upper-bound score validation (`computeShooterMaxPlausibleScore`), plus `reconcileState` from verified `game_scores` and `computeRankingContribution`. Add dedicated server plugin unit tests.
-
-**Acceptance criteria:**
-
-- [x] `validateScore` accepts legitimate runs with valid `boardKey`/`meta`/`replay` and rejects inflated scores, impossible kill-rates for the run duration, `critKills > kills`, or invalid arena IDs.
-- [x] `reconcileState` restores `highScore`, `bestWave`, and `medal` solely from verified server `game_scores`, blocking client save tampering.
-- [x] `shooter-plugin.ts` contains zero Svelte/browser imports and stays `<= 250` lines.
-
-**Verification:**
-
-- [x] Tests pass: `npm run test:unit -- tests/unit/server/shooter-plugin.test.ts`
-- [x] Build succeeds: `npm run check && npm run lint`
-- [x] Manual check: Verify global medal points align proportionally with `kerb-racing`, `neon-dash`, `skyhook`, and `pacman`.
+- [ ] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/player-and-hangar.test.ts`
+- [ ] Build succeeds: `npm run check && npm run lint`
+- [ ] Manual check: Verify every function `<= 75` lines and file size `<= 420` lines.
 
 **Dependencies:** Task 2.1
 
 **Files likely touched:**
 
-- `src/lib/games/shooter/game/rules.ts` (if shared plausibility formula helper added)
-- `src/lib/server/games/shooter-plugin.ts`
-- `tests/unit/server/shooter-plugin.test.ts`
+- `src/lib/games/nebula-dash/game/player.ts`
+- `src/lib/games/nebula-dash/game/abilities.ts`
+- `src/lib/games/nebula-dash/game/hangar.ts`
+- `tests/unit/nebula-dash/player-and-hangar.test.ts`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Task 2.3: Choreographed Waves, Boss AI, Combat Resolution & `NebulaSimulation` Engine
+
+**Description:** Create `src/lib/games/nebula-dash/game/waves.ts`, `enemies.ts`, `combat.ts`, `engine.ts`, and `rules.ts` implementing choreographed enemy entry patterns (line, chevron, pincer), Sniper lock telegraphing, Carrier mines/swarmers, all 3 multi-phase bosses (incl. `Omega` destructible wing turrets + sweeping dual hyper-laser beams), deferred alive-flag kill sweep (fixing `main.html`'s mid-loop `splice` aliasing bug), zero-`Set` chain lightning jumps, exponential pickup drag & magnet, per-frame event accumulator (`NebulaFrameEvents` for all audio & FX cues), isolated `prev`/`curr` interpolation snapshot (`NebulaSnapshot`), and run summary/medal rules. Add headless Vitest suite proving 60 Hz determinism and full campaign/boss transitions.
+
+**Acceptance criteria:**
+
+- [ ] Identical seed + inputs across 180+ ticks yield bit-identical state, kills, score, and phase transitions in Vitest.
+- [ ] Chain lightning, Phase Dash AoE, EMP Nova, and boss turret destruction never corrupt active enemy iteration indices or skip live entities.
+- [ ] `rules.ts` computes deterministic run validity bounds, medal tiers (`bronze`/`silver`/`gold`), and max plausible score functions shared cleanly with the server plugin.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/simulation.test.ts`
+- [ ] Build succeeds: `npm run check && npm run lint`
+- [ ] Manual check: Verify hot-loop modules contain zero `{}`, `[]`, `.map(`, `.filter(`, or `new Set()` inside per-tick update methods.
+
+**Dependencies:** Task 2.2
+
+**Files likely touched:**
+
+- `src/lib/games/nebula-dash/game/waves.ts`
+- `src/lib/games/nebula-dash/game/enemies.ts`
+- `src/lib/games/nebula-dash/game/combat.ts`
+- `src/lib/games/nebula-dash/game/engine.ts`
+- `src/lib/games/nebula-dash/game/rules.ts`
+- `tests/unit/nebula-dash/simulation.test.ts`
+
+**Estimated scope:** Medium (6 focused small files)
+
+---
+
+### Checkpoint 2: Headless 60 Hz Simulation Complete
+
+- [ ] `npm run check && npm run lint && npm run test:unit` passes with `0` errors
+- [ ] Pure simulation deterministically clears waves, triggers Hangar drafts, defeats Capital Bosses, and honors isolated `prev`/`curr` pose structs
+
+---
+
+## Phase 3: Account Progression & Authoritative Server Anti-Cheat
+
+### Task 3.1: Versioned Save Descriptor, Hub Metrics & Replay Submission Builders
+
+**Description:** Create `src/lib/games/nebula-dash/progression/types.ts` and `save.ts` implementing `NEBULA_SAVE_SCHEMA_VERSION = 1`, `nebulaSaveDescriptor` (`createDefault`, `parse`, `merge`, `summarize`, `extractMetrics`), per-difficulty best records (`veteran`, `ace`, `nightmare`), preferred starting fighter & mute settings, and `createNebulaScoreSubmission` encoding `[diffIdx, shipIdx, durationMs, sectorReached, kills, bossesDefeated, maxComboX10]` cleanly with zero browser globals. Add progression unit tests covering corrupt payloads, monotonic merges, and `UnifiedGameMetrics`.
+
+**Acceptance criteria:**
+
+- [ ] `nebulaSaveDescriptor` safely sanitizes unknown/corrupt saves, merges per-difficulty records monotonically, and produces concise Hub card metrics.
+- [ ] `createNebulaScoreSubmission` binds `boardKey` (`veteran` | `ace` | `nightmare`), `runToken`, score/sector/kill/boss metadata, and compact 7-int `replay` array.
+- [ ] `save.ts` imports zero DOM, Pixi, or Svelte APIs.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/progression.test.ts`
+- [ ] Build succeeds: `npm run check && npm run lint`
+- [ ] Manual check: Confirm serialized JSON stays well under `4 KB` (leaving >90% headroom below `64 KB` cap).
+
+**Dependencies:** Task 2.3
+
+**Files likely touched:**
+
+- `src/lib/games/nebula-dash/progression/types.ts`
+- `src/lib/games/nebula-dash/progression/save.ts`
+- `tests/unit/nebula-dash/progression.test.ts`
 
 **Estimated scope:** Small (3 files)
 
 ---
 
-### Checkpoint 2: Progression & Server Anti-Cheat Ready
+### Task 3.2: Authoritative `nebulaDashServerPlugin` & Plausibility Bounds
 
-- [x] `npm run check && npm run lint && npm run test:unit` passes with `0` errors
-- [x] `shooterServerPlugin` blocks spoofed scores/medals and passes all plausibility boundary unit tests
-
----
-
-## Phase 3: PixiJS v8 Renderer, HUD/Touch Runtime & Platform Activation
-
-### Task 3.1: PixiJS v8 Arena Renderer, Pooled FX & WebGL Context Recovery
-
-**Description:** Create `src/lib/games/shooter/renderer/pixi-scene.ts` importing `'pixi.js/unsafe-eval'` once before `new Application()`, reusing `getCappedDevicePixelRatio()`, drawing the arena floor grid, AABB tactical cover blocks, explosive barrels, crisp top-down agent/enemy vectors, pooled bullets/muzzle-flashes/railgun-beams/explosion-rings/damage-sparks, Day/Night palette adaptation, trauma camera lerp respecting `prefers-reduced-motion`, `webglcontextlost`/`restored` handling, `getRenderMetrics()`, and full `destroy()` disposal.
+**Description:** Create `src/lib/server/games/nebula-dash-plugin.ts` (`GameServerPlugin` for `'nebula-dash'`) enforcing `getMinRunDurationMs` (`>= 10_000 ms`, scaling per `sectorReached`), strict validation on `difficulty`, integer bounds (`score`, `sectorReached`, `kills`, `elitesDestroyed <= kills`, `bossesDefeated`, `victory => sectorReached >= 6`), `computeNebulaMaxPlausibleScore` plausibility validation, 7-int `verifyReplay` matching, `reconcileState` from verified `game_scores`, and `computeRankingContribution`. Add dedicated plugin unit tests.
 
 **Acceptance criteria:**
 
-- [x] `ShooterPixiScene` interpolates `prev`/`curr` poses with `alpha`, draws pooled bullets/tracers/particles with zero per-frame allocations, and adapts cleanly between Day & Night CSS themes.
-- [x] `webglcontextlost` pauses gracefully with event callback and `destroy()` calls `app.destroy(true, { children: true, texture: true })`.
-- [x] Module stays `<= 450` lines and passes ESLint/Svelte-check cleanly.
+- [ ] `validateScore` + `verifyReplay` accept valid runs across all 3 difficulty boards and reject inflated scores, `durationMs` shortcuts, inconsistent `victory`/`bossesDefeated`, or mismatched `replay` digests.
+- [ ] `reconcileState` restores authoritative best score, max sector, and difficulty medals strictly from verified `game_scores`.
+- [ ] `nebula-dash-plugin.ts` contains zero Svelte/browser imports and stays `<= 250` lines.
 
 **Verification:**
 
-- [x] Tests pass: `npm run check && npm run lint`
-- [x] Build succeeds: `npm run build`
-- [x] Manual check: Inspect resource cleanup in `destroy()` for detached canvas context listeners and texture/graphics disposal.
+- [ ] Tests pass: `npm run test:unit -- tests/unit/server/nebula-dash-plugin.test.ts`
+- [ ] Build succeeds: `npm run check && npm run lint`
+- [ ] Manual check: Verify `arcadePoints` and medal bonuses align proportionally with sibling Side Quest games.
 
-**Dependencies:** Task 1.4
+**Dependencies:** Task 3.1
 
 **Files likely touched:**
 
-- `src/lib/games/shooter/renderer/pixi-scene.ts`
+- `src/lib/server/games/nebula-dash-plugin.ts`
+- `tests/unit/server/nebula-dash-plugin.test.ts`
 
-**Estimated scope:** Small (1–2 files if theme palette helper split)
+**Estimated scope:** Small (2 files)
 
 ---
 
-### Task 3.2: Multi-Input Controller, Tactical HUD Overlays & `touchPresence` Dual-Sticks
+### Checkpoint 3: Progression & Anti-Cheat Ready
 
-**Description:** Implement `src/lib/games/shooter/renderer/shooter-input.ts`, `shooter-hud.ts`, and `shooter-touch.ts` providing unified Desktop (`WASD`/Arrows, mouse world aim + click fire, `Space`/`Shift` roll, `E` reload, `1–4`/`Q`/wheel weapon swap), Gamepad (dual-stick + triggers), and `touchPresence`-gated mobile controls (left move pad + right aim/fire pad + compact Roll/Reload/Swap buttons shown **only** when `touchPresence.active && phase === 'playing'`), plus Day/Night editorial HUD (`shooter-menu`, `shooter-start-btn`, `shooter-arena-*`, `shooter-pause-modal`, `shooter-gameover-modal`, weapon hotbar) and `attachPlaySurfaceGuards`.
-
-**Acceptance criteria:**
-
-- [x] Zero shortcut conflicts with `<GameShell>` (`P` Pause, `R` Restart, `M` Mute, `F` Fullscreen, `Escape`); every HUD button calls `btn.blur()` on click.
-- [x] Mobile touch controls remain unmounted on `'menu'`, `'paused'`, and `'gameover'`, eliminating mid-tap button layout shifts.
-- [x] Play surface cancels `wheel` (non-passive) and `contextmenu` and sets `touch-action: none; user-select: none`.
-
-**Verification:**
-
-- [x] Tests pass: `npm run check && npm run lint`
-- [x] Build succeeds: `npm run build`
-- [x] Manual check: Verify every `data-testid` selector cleanly avoids colliding with `GameShell` toolbar buttons.
-
-**Dependencies:** Task 1.4, Task 2.1
-
-**Files likely touched:**
-
-- `src/lib/games/shooter/renderer/shooter-input.ts`
-- `src/lib/games/shooter/renderer/shooter-hud.ts`
-- `src/lib/games/shooter/renderer/shooter-touch.ts`
-
-**Estimated scope:** Medium (3 files)
+- [ ] `npm run check && npm run lint && npm run test:unit` passes with `0` errors
+- [ ] `nebulaDashServerPlugin` blocks spoofed scores, replay tampering, and client save inflation
 
 ---
 
-### Task 3.3: Wire `createShooterGame()` Runtime, Activate Registries & Verify Bundle Isolation
+## Phase 4: PixiJS v8 Renderer, Editorial HUD, Multi-Input, Audio & Platform Activation
 
-**Description:** Create `src/lib/games/shooter/renderer/shooter-game.ts` (`PlayableGame`: `init`, `start`, `pause`, `resume`, `restart`, `resize`, `destroy`, `FixedStepAccumulator`, `visibilitychange`/`blur` loop suspend, `platformAudio` cues for all 13 audio keys + `setSlowMo`, `authState.requestRunToken('shooter', arenaId)`, `createAccountStateController`, `queueGameScore`, `ctx.notifyStateChange?.()`), register `'shooter'` lazily in `src/lib/platform/registry/client-registry.ts` and `src/lib/server/games/registry.ts`, flip `status: 'playable'` in `game-catalog.ts`, and update `platform-catalog.test.ts`.
+### Task 4.1: Pre-Baked Vector SVG Sprite Atlas, Additive Halo Bank & Day/Night Palette
+
+**Description:** Create `src/lib/games/nebula-dash/renderer/palette.ts` and `sprites.ts` organizing the 19 custom SVG ships/enemies/bosses/power-ups from `dev/nebula-dash-all-audio-v2/main.html` cleanly into pure TypeScript definitions (refining silhouettes & turret alignment for high-DPI clarity), pre-baking crisp `2x` raster `Texture`s + reusable radial additive glow/bullet/spark textures once during `init()`, and providing full `destroy()` texture disposal plus coordinated Day/Night `--ka-*` scene palettes.
 
 **Acceptance criteria:**
 
-- [x] `shooter` mounts inside `<GameShell>` at `/games/shooter`, drives toolbar Pause/Restart/Mute reactively via `notifyStateChange`, and plays/releases `shooter` audio cleanly on unmount.
-- [x] `npm run build` keeps `pixi.js` completely out of `/` and Canvas2D/Three.js routes (`0` Pixi/Rapier bytes in Hub chunk).
-- [x] All unit tests (`client-registry.test.ts`, `platform-catalog.test.ts`, `audio-manifest.test.ts`, `sitemap-and-seo.test.ts`) pass.
+- [ ] Zero runtime `ctx.shadowBlur` or per-frame SVG decoding; every sprite and glow halo is pre-baked once on `init()` and explicitly destroyed in `dispose()`.
+- [ ] Day & Night space palettes maintain sharp contrast for player bullets, enemy bullets, Sniper laser telegraphs, and boss beams without eye-straining neon clutter.
+- [ ] Each file stays `<= 380` lines cleanly.
 
 **Verification:**
 
-- [x] Tests pass: `npm run verify`
-- [x] Build succeeds: `npm run build` (inspect chunk manifest for zero Pixi leakage into `/`)
-- [x] Manual check: Run `wc -l src/lib/games/shooter/**/*.{ts}` to verify every module stays `<= 450` lines.
+- [ ] Tests pass: `npm run check && npm run lint`
+- [ ] Build succeeds: `npm run build`
+- [ ] Manual check: Verify every baked `Texture` created by `createNebulaTextureBank()` is tracked and destroyed on `dispose()`.
 
-**Dependencies:** Task 2.2, Task 3.1, Task 3.2
+**Dependencies:** Task 2.1
 
 **Files likely touched:**
 
-- `src/lib/games/shooter/renderer/shooter-game.ts`
+- `src/lib/games/nebula-dash/renderer/palette.ts`
+- `src/lib/games/nebula-dash/renderer/sprites.ts`
+
+**Estimated scope:** Small (2 files)
+
+---
+
+### Task 4.2: Pooled Zero-Jitter `NebulaPixiScene` Renderer & WebGL Context Recovery
+
+**Description:** Create `src/lib/games/nebula-dash/renderer/pixi-layers.ts` and `pixi-scene.ts` initializing PixiJS v8 (`'pixi.js/unsafe-eval'`, `autoStart: false`, `sharedTicker: false`, `getCappedDevicePixelRatio()`), stopping `Ticker.system` and `Ticker.shared` whenever inactive (`menu`/`paused`/`hangar`/`gameover`/`destroy`), mapping the canonical `760 × 920` tactical combat corridor responsively inside a full-bleed parallax starfield/nebula surround, pooling `Sprite` pools for bullets/particles/pickups/afterimages + `Graphics` layers for shields/shockwaves/boss beams/chain lightning/telegraphs, interpolating `prev`/`curr` poses via `alpha` (`lerpAngle` bank/rotation), applying smooth exponential camera shake (`platformPrefs.screenShake` & `prefers-reduced-motion` safe), exposing `getRenderMetrics()` (`drawCalls`/`geometries`/`textures`), and handling `webglcontextlost`/`webglcontextrestored`.
+
+**Acceptance criteria:**
+
+- [ ] Zero per-frame allocations inside `render(snapshot, alpha, dt)`; all sprites come from fixed pools.
+- [ ] `setTickerActive(false)` and `destroy()` leave `0` active `requestAnimationFrame` loops (`Ticker.system` + `Ticker.shared` stopped cleanly).
+- [ ] Resizing between `1280x720`, `390x844` portrait, and `844x390` landscape preserves canonical combat proportions and mobile `<= 1.5` / desktop `<= 2` DPR caps cleanly.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run check && npm run lint`
+- [ ] Build succeeds: `npm run build`
+- [ ] Manual check: Inspect `destroy()` cleanup for `app.destroy(true, { children: true, texture: true })`, canvas context listeners, and texture bank disposal.
+
+**Dependencies:** Task 2.3, Task 4.1
+
+**Files likely touched:**
+
+- `src/lib/games/nebula-dash/renderer/pixi-layers.ts`
+- `src/lib/games/nebula-dash/renderer/pixi-scene.ts`
+
+**Estimated scope:** Small (2 files)
+
+---
+
+### Task 4.3: Multi-Input Controller, Editorial HUD, Hangar Overlay & Active-Play Touch Controls
+
+**Description:** Create `src/lib/games/nebula-dash/renderer/nebula-input.ts`, `nebula-hud.ts`, `nebula-hangar.ts`, and `nebula-touch.ts`:
+- `nebula-input.ts`: Poll `WASD`/Arrows, `T` Auto-Fire toggle, `J`/`Enter` + Left Click/Drag manual/follow steering, `Space`/`Shift` Phase Dash, `E`/`Right Click` EMP Nova, `1–3`/`Q`/Mouse Wheel fighter swap, Gamepad dual-stick + trigger inputs, and `attachPlaySurfaceGuards` (zero `<GameShell>` `P`/`R`/`M`/`F`/`Escape` collisions!).
+- `nebula-hud.ts` & `nebula-hangar.ts`: Throttled (`~20 Hz`) diffed Day/Night `--ka-*` UI overlays — Start menu (Fighter class + Difficulty selector + Deploy CTA, **zero** dev `SVG ZIP`/`AUDIO HOOKS STUBBED` clutter), upper HUD gauges (`Hull`, `Shield`, `EMP`, `Scrap`, `Score/Combo`, `Sector` + interactive upper-HUD Fighter Swap Dock with `Q` button + blurred click handlers), multi-phase Boss bar + turret indicator, Hangar draft + Engineering shop modal, Sector Announcement banner (driven by simulation timer, not `setTimeout`), Pause modal, and Game Over / Victory (Continue Endless / Deploy Again) modal. All constructed safely without per-frame `innerHTML`.
+- `nebula-touch.ts`: Render compact `Phase Dash` & `EMP Nova` thumb buttons cleanly in the bottom-right **only** when `touchPointerState.detected && phase === 'playing'`.
+
+**Acceptance criteria:**
+
+- [ ] HUD updates sync strictly when formatted metrics change (~20 Hz throttle) with zero `innerHTML` hot-loop DOM thrash.
+- [ ] Upper-HUD fighter dock swaps ships effortlessly on desktop (`1/2/3/Q`/click) and mobile without obstructing play; all interactive buttons call `.blur()` on click.
+- [ ] Touch buttons never render on menu/hangar/paused/gameover screens and never cause mid-tap button layout shifts.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run check && npm run lint`
+- [ ] Build succeeds: `npm run build`
+- [ ] Manual check: Verify all `data-testid` attributes stay distinct from `<GameShell>` toolbar selectors.
+
+**Dependencies:** Task 2.3, Task 3.1
+
+**Files likely touched:**
+
+- `src/lib/games/nebula-dash/renderer/nebula-input.ts`
+- `src/lib/games/nebula-dash/renderer/nebula-hud.ts`
+- `src/lib/games/nebula-dash/renderer/nebula-hangar.ts`
+- `src/lib/games/nebula-dash/renderer/nebula-touch.ts`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Task 4.4: `createNebulaDashGame()` Runtime, Audio Choreography, Registries & Activation
+
+**Description:** Create `src/lib/games/nebula-dash/renderer/nebula-game.ts` (`PlayableGame` imperative contract with `FixedStepAccumulator`, `visibilitychange`/`blur` auto-pause, hitstop, dynamic BGM selection across menu/sector/boss/omega + continuous ambience `playLoop`/`stopLoop` + Chrono `setSlowMo`, all curated `platformAudio` SFX emissions, `authState.requestRunToken('nebula-dash', difficulty)`, `createAccountStateController`, `queueGameScore`, and `ctx.notifyStateChange?.()`), register `'nebula-dash'` lazily in `src/lib/platform/registry/client-registry.ts` and `src/lib/server/games/registry.ts`, flip `status: 'playable'` in `game-catalog.ts`, and update `platform-catalog.test.ts`.
+
+**Acceptance criteria:**
+
+- [ ] `/games/nebula-dash` mounts cleanly inside `<GameShell>`, wires toolbar Pause/Restart/Mute reactively, plays full multi-track dynamic BGM + ambience + combat SFX, and releases all audio/WebGL state cleanly on exit.
+- [ ] `npm run build` keeps `pixi.js` strictly isolated from `/` and non-Pixi game chunks (`0` Pixi/Three/Rapier bytes leaked onto Hub).
+- [ ] Every module under `src/lib/games/nebula-dash/` stays `<= 450` lines and `npm run verify` passes with zero errors or warnings.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run format && npm run verify`
+- [ ] Build succeeds: `npm run build` (`vite` chunk inspection clean)
+- [ ] Manual check: Run `wc -l src/lib/games/nebula-dash/**/*.ts` to enforce `<= 450` line discipline.
+
+**Dependencies:** Task 1.2, Task 3.2, Task 4.2, Task 4.3
+
+**Files likely touched:**
+
+- `src/lib/games/nebula-dash/renderer/nebula-game.ts`
 - `src/lib/platform/registry/client-registry.ts`
 - `src/lib/server/games/registry.ts`
 - `src/lib/platform/game-catalog.ts`
@@ -284,37 +360,37 @@
 
 ---
 
-### Checkpoint 3: Playable Game #6 Integrated & Bundle-Clean
+### Checkpoint 4: Game #7 (`nebula-dash`) Integrated & Bundle-Clean
 
-- [x] `npm run format && npm run verify` passes with zero errors or warnings
-- [x] `wc -l src/lib/games/shooter/**/*.ts` confirms every file `<= 450` lines and `0` Pixi leakage onto `/`
-- [x] All 6 catalog games pass unit registry, audio, SEO, and anti-cheat parity tests
+- [ ] `npm run format && npm run verify` passes cleanly (`0` errors, `0` warnings)
+- [ ] All modules under `src/lib/games/nebula-dash/` stay `<= 450` lines with zero Pixi leakage onto `/`
+- [ ] All 7 catalog games pass unit registry, audio, SEO, and anti-cheat parity tests
 
 ---
 
-## Phase 4: Browser E2E, Mobile Touch, Leak Audit & Release Gate
+## Phase 5: Playwright E2E, Mobile Touch, Leak Audit & Full Release Gate
 
-### Task 4.1: Playwright Shooter Gameplay, Lifecycle & Transfer Budget Suites
+### Task 5.1: Playwright E2E Gameplay, Hangar, Shell Lifecycle & Transfer Budget Suites
 
-**Description:** Create `tests/e2e/shooter/shooter.spec.ts` testing `/games/shooter` Hub launch, Guest/Auth gate, arena select (`Warehouse Sector` / `Foundry Yard`), WASD movement + mouse aiming/firing, weapon swap (`1`–`4`), reload (`KeyE`), dodge roll (`Space`), barrel detonation, `KeyP` pause/resume, `KeyR` restart, score sync payload interception, and mobile (`390x844` touch emulation) virtual sticks. Add `'shooter'` to `tests/e2e/shared-shell-lifecycle.spec.ts` and `/games/shooter` transfer budget + zero-Rapier/Three checks in `tests/e2e/hub.spec.ts`.
+**Description:** Create `tests/e2e/nebula-dash/nebula-dash.spec.ts` verifying Hub launch, Guest/Auth gate, Difficulty & Fighter start selection, active keyboard flight + pointer drag, `Space` Phase Dash, `E` EMP Nova, `1/2/3/Q` & upper-HUD dock hot-swap, `KeyP` Pause/Resume (`pausedRafCount === 0`), `KeyR` Restart, score submission payload verification, and `390x844` + `844x390` Mobile Chrome touch controls & DPR `<= 1.5` caps. Add `'nebula-dash'` to `tests/e2e/shared-shell-lifecycle.spec.ts` and `/games/nebula-dash` transfer budget + zero-Three/Rapier assertions to `tests/e2e/hub.spec.ts`.
 
 **Acceptance criteria:**
 
-- [x] Desktop Chromium, WebKit, and `390x844` Mobile Chrome Playwright tests pass for `/games/shooter`.
-- [x] `shared-shell-lifecycle.spec.ts` passes launch -> active input -> `KeyP` pause -> resume -> restart -> `KeyM` mute -> Hub exit across all 6 playable games.
-- [x] `hub.spec.ts` transfer check verifies `/games/shooter` stays cleanly under budget and downloads `0` bytes of `three` or `rapier2d`.
+- [ ] Desktop Chromium, WebKit, and `390x844` Mobile Chrome Playwright tests pass for `/games/nebula-dash`.
+- [ ] `shared-shell-lifecycle.spec.ts` passes full launch -> input -> pause -> resume -> restart -> mute -> Hub exit across all 7 playable games.
+- [ ] `hub.spec.ts` verifies `/games/nebula-dash` stays cleanly within transfer targets (`0` bytes `three` or `rapier2d`).
 
 **Verification:**
 
-- [x] Tests pass: `MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/shooter/shooter.spec.ts tests/e2e/shared-shell-lifecycle.spec.ts tests/e2e/hub.spec.ts`
-- [x] Build succeeds: `npm run check && npm run lint`
-- [x] Manual check: Verify touch pads do not appear on menu and remain stationary across taps.
+- [ ] Tests pass: `MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/nebula-dash/nebula-dash.spec.ts tests/e2e/shared-shell-lifecycle.spec.ts tests/e2e/hub.spec.ts`
+- [ ] Build succeeds: `npm run check && npm run lint`
+- [ ] Manual check: Visually inspect desktop (`1280x720`) & mobile (`390x844`) menu, active combat, Hangar overlay, and pause states in real headless screenshots.
 
-**Dependencies:** Checkpoint 3
+**Dependencies:** Checkpoint 4
 
 **Files likely touched:**
 
-- `tests/e2e/shooter/shooter.spec.ts`
+- `tests/e2e/nebula-dash/nebula-dash.spec.ts`
 - `tests/e2e/shared-shell-lifecycle.spec.ts`
 - `tests/e2e/hub.spec.ts`
 
@@ -322,27 +398,27 @@
 
 ---
 
-### Task 4.2: Final Release Audit (`?perf=1` 5× Leak Check & Memory Ledger Update)
+### Task 5.2: Final Release Audit (`?perf=1` 5× Leak Check, Memory Updates & `verify:full`)
 
-**Description:** Assert 5× repeated `/games/shooter` enter/exit `?perf=1` leak checks in Playwright (`G:`/`T:`/heap return to baseline), inspect full build transfer sizes, document Shooter architectural decisions / lessons in `.agent/memory/decisions.md` and `.agent/memory/known-issues.md`, and run the complete verification gate (`npm run verify` + `npm run test:e2e`).
+**Description:** Add/run `5×` repeated `/` <-> `/games/nebula-dash` `?perf=1` leak checks asserting GPU geometries/textures/heap return to baseline and delayed audio fetches stay silent/uncached on route exit, record `nebula-dash` architecture decisions & pitfalls in `.agent/memory/{decisions,known-issues}.md`, and execute the full `verify:full` release gate.
 
 **Acceptance criteria:**
 
-- [x] 5× enter/exit `/games/shooter` `?perf=1` check reports zero monotonic growth in GPU resources or JS heap.
-- [x] `npm run format && npm run verify` and full Playwright suite (`tests/e2e/`) pass cleanly after all edits.
-- [x] `.agent/memory/decisions.md` records `'pixi'` lightweight pure-TS + PixiJS pattern cleanly.
+- [ ] `5×` enter/exit `?perf=1` cycle confirms zero monotonic leak growth in WebGL textures/draw resources or JS heap.
+- [ ] `.agent/memory/decisions.md` and `known-issues.md` document Nebula Dash engine/audio/pointer choices cleanly.
+- [ ] `npm run format && npm run verify:full` passes cleanly after all final edits.
 
 **Verification:**
 
-- [x] Tests pass: `npm run verify && npm run test:e2e`
-- [x] Build succeeds: `npm run build`
-- [x] Manual check: Confirm working tree clean of stray logs/artifacts and inspect 7-point Production Gate checklist in `game-engine/multi_game_web_platform_architecture.md`.
+- [ ] Tests pass: `MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npm run verify:full`
+- [ ] Build succeeds: `npm run build` cleanly with zero >500 kB chunk warnings
+- [ ] Manual check: Confirm clean working tree (`git status`) and 7-point Production Gate compliance.
 
-**Dependencies:** Task 4.1
+**Dependencies:** Task 5.1
 
 **Files likely touched:**
 
-- `tests/e2e/shooter/shooter.spec.ts`
+- `tests/e2e/nebula-dash/nebula-dash.spec.ts`
 - `.agent/memory/decisions.md`
 - `.agent/memory/known-issues.md`
 
@@ -350,8 +426,8 @@
 
 ---
 
-### Checkpoint 4: Game #6 (`shooter`) Ship Ready
+### Checkpoint 5: Game #7 (`nebula-dash`) Production Ship Ready
 
-- [x] `npm run format && npm run verify` passes cleanly (`0` errors, `0` warnings)
-- [x] Full Playwright E2E suite passes across Chromium, WebKit, and Mobile Chrome
-- [x] 7-point Production Gate verified for `/games/shooter`
+- [ ] `npm run format && npm run verify:full` passes completely across Chromium, WebKit, and Mobile Chrome
+- [ ] Zero jitter/lag/memory-leak regressions verified via `?perf=1` and live frame-pacing checks
+- [ ] All commits cleanly scoped per subphase on `master`
