@@ -1,4 +1,4 @@
-import type { ShooterArenaId, ShooterMedal } from '#lib/games/shooter/game/types.js';
+import type { ShooterArenaId, ShooterMedal, WeaponId } from '#lib/games/shooter/game/types.js';
 
 export interface ShooterArenaRecord {
 	readonly bestScore: number;
@@ -11,6 +11,7 @@ export interface ShooterArenaRecord {
 export interface ShooterSaveData {
 	readonly schemaVersion: number;
 	readonly selectedArenaId: ShooterArenaId;
+	readonly selectedWeaponId: WeaponId;
 	readonly muted: boolean;
 	readonly records: Readonly<Record<ShooterArenaId, ShooterArenaRecord>>;
 }

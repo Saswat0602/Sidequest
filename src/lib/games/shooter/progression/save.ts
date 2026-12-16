@@ -5,6 +5,7 @@ import {
 	SHOOTER_MAX_SESSION_MS
 } from '#lib/games/shooter/game/rules.js';
 import type { ShooterArenaId, ShooterMedal } from '#lib/games/shooter/game/types.js';
+import { isWeaponId } from '#lib/games/shooter/game/weapons.js';
 import type {
 	ShooterArenaRecord,
 	ShooterRunReport,
@@ -62,6 +63,7 @@ export function createDefaultShooterSave(): ShooterSaveData {
 	return {
 		schemaVersion: SHOOTER_SAVE_SCHEMA_VERSION,
 		selectedArenaId: 'warehouse',
+		selectedWeaponId: 'pistol',
 		muted: false,
 		records: {
 			warehouse: createEmptyRecord(),
@@ -79,6 +81,9 @@ export function parseShooterSave(raw: unknown): ShooterSaveData {
 		selectedArenaId: isShooterArenaId(raw.selectedArenaId)
 			? raw.selectedArenaId
 			: defaults.selectedArenaId,
+		selectedWeaponId: isWeaponId(raw.selectedWeaponId)
+			? raw.selectedWeaponId
+			: defaults.selectedWeaponId,
 		muted: raw.muted === true,
 		records: {
 			warehouse: parseArenaRecord(rawRecords.warehouse, 'warehouse'),
@@ -101,6 +106,7 @@ export function mergeShooterSaves(local: ShooterSaveData, cloud: ShooterSaveData
 	return {
 		schemaVersion: SHOOTER_SAVE_SCHEMA_VERSION,
 		selectedArenaId: local.selectedArenaId,
+		selectedWeaponId: local.selectedWeaponId,
 		muted: local.muted,
 		records: {
 			warehouse: mergeArenaRecord(local.records.warehouse, cloud.records.warehouse),

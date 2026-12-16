@@ -24,11 +24,19 @@ test.describe('Shooter (Game #6 — PixiJS v8 Pure-TS Tactical Wave Arena)', () 
 		await expect(page.getByLabel('Shooter Tactical Arena')).toBeVisible();
 
 		await page.getByTestId('shooter-arena-foundry').click();
+		await page.getByTestId('shooter-menu-weapon-shotgun').click();
 		await page.getByTestId('shooter-start-btn').click();
 		await expect(page.getByTestId('shooter-menu')).toHaveCount(0);
-		await expect(page.getByTestId('shooter-ammo')).toContainText('Pistol');
+		await expect(page.getByTestId('shooter-ammo')).toContainText('Shotgun');
 
-		// Switch to SMG, fire via mouse, dodge roll, and reload cleanly
+		// Weapon bar sits cleanly in upper tactical HUD (not buried at the bottom) & switches immediately
+		const barBox = await page.getByTestId('shooter-weapon-bar').boundingBox();
+		expect(barBox).not.toBeNull();
+		expect(barBox!.y).toBeLessThan(260);
+		await page.getByTestId('shooter-weapon-slot-smg').click();
+		await expect(page.getByTestId('shooter-ammo')).toContainText('SMG 30/');
+		await page.getByTestId('shooter-quick-swap-btn').click();
+		await expect(page.getByTestId('shooter-ammo')).toContainText('Shotgun');
 		await page.keyboard.press('Digit2');
 		await expect(page.getByTestId('shooter-ammo')).toContainText('SMG 30/');
 		const box = await page.getByLabel('Shooter Tactical Arena').boundingBox();

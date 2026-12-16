@@ -94,6 +94,7 @@ function reconcileShooterRecords(
 	return {
 		schemaVersion: SHOOTER_SAVE_SCHEMA_VERSION,
 		selectedArenaId: incoming.selectedArenaId,
+		selectedWeaponId: incoming.selectedWeaponId,
 		muted: incoming.muted,
 		records: nextRecords
 	};

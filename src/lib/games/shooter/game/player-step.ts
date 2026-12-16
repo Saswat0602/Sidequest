@@ -73,7 +73,7 @@ export function stepWeaponAndReload(
 		rt.reloadTimer = 0;
 		player.reloading = false;
 		player.reloadProgress = 0;
-		rt.fireCooldown = Math.min(rt.fireCooldown, 0.1);
+		rt.fireCooldown = Math.min(rt.fireCooldown, 0.04);
 	}
 
 	if (input.reloadPressed) {

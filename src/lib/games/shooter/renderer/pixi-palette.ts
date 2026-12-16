@@ -1,11 +1,16 @@
 export interface ShooterPalette {
 	readonly background: number;
 	readonly floor: number;
+	readonly floorTileAlt: number;
 	readonly grid: number;
 	readonly wallFill: number;
+	readonly wallHighlight: number;
+	readonly wallShadow: number;
 	readonly wallStroke: number;
 	readonly spawnGate: number;
 	readonly playerFill: number;
+	readonly playerArmor: number;
+	readonly playerVisor: number;
 	readonly playerStroke: number;
 	readonly reticle: number;
 	readonly barrelFill: number;
@@ -17,12 +22,17 @@ export interface ShooterPalette {
 
 export const DAY_SHOOTER_PALETTE: ShooterPalette = {
 	background: 0xecece8,
-	floor: 0xf5f5f2,
-	grid: 0xdcdcd6,
+	floor: 0xf2f2ee,
+	floorTileAlt: 0xe8e8e2,
+	grid: 0xd8d8d0,
 	wallFill: 0x3b4d5e,
+	wallHighlight: 0x566e85,
+	wallShadow: 0x222c36,
 	wallStroke: 0x141413,
 	spawnGate: 0x9f221f,
 	playerFill: 0x3b4d5e,
+	playerArmor: 0x55718a,
+	playerVisor: 0x8cc2eb,
 	playerStroke: 0x141413,
 	reticle: 0x141413,
 	barrelFill: 0xb92b27,
@@ -35,17 +45,22 @@ export const DAY_SHOOTER_PALETTE: ShooterPalette = {
 export const NIGHT_SHOOTER_PALETTE: ShooterPalette = {
 	background: 0x121211,
 	floor: 0x171d23,
+	floorTileAlt: 0x1b232b,
 	grid: 0x252f3a,
-	wallFill: 0x2c3a47,
-	wallStroke: 0x5c748a,
+	wallFill: 0x2b3946,
+	wallHighlight: 0x455b70,
+	wallShadow: 0x0e1217,
+	wallStroke: 0x627c94,
 	spawnGate: 0xe05a55,
-	playerFill: 0x3b4d5e,
+	playerFill: 0x3f5870,
+	playerArmor: 0x6384a3,
+	playerVisor: 0x9cd2ff,
 	playerStroke: 0xf4f4f1,
 	reticle: 0xf4f4f1,
 	barrelFill: 0xb92b27,
-	barrelStripe: 0xdb8c5a,
-	ammoFill: 0x7caae0,
-	medkitFill: 0x62b38a,
+	barrelStripe: 0xe8a44a,
+	ammoFill: 0x568fd1,
+	medkitFill: 0x4ea87b,
 	enemyHpTrack: 0x2c2c28
 };
 
@@ -79,20 +94,36 @@ export class ShooterSparkPool {
 
 	stepAndDraw(
 		dt: number,
-		drawFn: (x: number, y: number, lifeRatio: number, colorHex: number) => void
+		drawFn: (
+			x: number,
+			y: number,
+			vx: number,
+			vy: number,
+			lifeRatio: number,
+			colorHex: number
+		) => void
 	): void {
 		for (let i = 0; i < MAX_SPARKS; i++) {
 			const idx = i * SPARK_STRIDE;
 			const ttl = this.data[idx + 4];
 			if (ttl <= 0) continue;
 			const nextTtl = Math.max(0, ttl - dt);
-			this.data[idx] += this.data[idx + 2] * dt;
-			this.data[idx + 1] += this.data[idx + 3] * dt;
-			this.data[idx + 2] *= Math.max(0, 1 - dt * 6);
-			this.data[idx + 3] *= Math.max(0, 1 - dt * 6);
+			const vx = this.data[idx + 2];
+			const vy = this.data[idx + 3];
+			this.data[idx] += vx * dt;
+			this.data[idx + 1] += vy * dt;
+			this.data[idx + 2] = vx * Math.max(0, 1 - dt * 6);
+			this.data[idx + 3] = vy * Math.max(0, 1 - dt * 6);
 			this.data[idx + 4] = nextTtl;
 			if (nextTtl > 0) {
-				drawFn(this.data[idx], this.data[idx + 1], Math.min(1, nextTtl / 0.36), this.data[idx + 5]);
+				drawFn(
+					this.data[idx],
+					this.data[idx + 1],
+					vx,
+					vy,
+					Math.min(1, nextTtl / 0.36),
+					this.data[idx + 5]
+				);
 			}
 		}
 	}

@@ -146,4 +146,14 @@ describe('Shooter 60 Hz deterministic simulation', () => {
 		expect(sim.getSummary().kills).toBeGreaterThanOrEqual(4);
 		expect(sim.getSummary().score).toBeGreaterThan(400);
 	});
+
+	it('equips the chosen menu weapon before and upon starting a run', () => {
+		const sim = new ShooterSimulation('warehouse');
+		sim.selectWeapon('shotgun');
+		expect(sim.getSnapshot().player.activeWeapon).toBe('shotgun');
+		sim.startRun('foundry', 77, 'railgun');
+		expect(sim.getSummary().arenaId).toBe('foundry');
+		expect(sim.getSummary().activeWeapon).toBe('railgun');
+		expect(sim.getSummary().mag).toBe(WEAPON_SPECS.railgun.magSize);
+	});
 });

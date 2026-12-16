@@ -15,7 +15,10 @@ import type { ShooterSaveData } from '#lib/games/shooter/progression/types.js';
 import { ShooterPixiScene } from '#lib/games/shooter/renderer/pixi-scene.js';
 import { ShooterHudOverlay } from '#lib/games/shooter/renderer/shooter-hud.js';
 import { ShooterInputController } from '#lib/games/shooter/renderer/shooter-input.js';
-import { ShooterTouchControls } from '#lib/games/shooter/renderer/shooter-touch.js';
+import {
+	EMPTY_SHOOTER_TOUCH_STATE,
+	ShooterTouchControls
+} from '#lib/games/shooter/renderer/shooter-touch.js';
 import { loadAssetBatch } from '#lib/platform/assets/asset-loader.js';
 import { platformAudio } from '#lib/platform/audio/audio-engine.js';
 import { authState } from '#lib/platform/auth/client-auth.svelte.js';
@@ -60,7 +63,6 @@ export function createShooterGame(): PlayableGame {
 		switchWeapon: null,
 		cycleWeaponDelta: 0
 	};
-	const screenAimScratch = { x: 600, y: 400 };
 
 	let rafId = 0;
 	let lastTimeMs = 0;
@@ -119,7 +121,7 @@ export function createShooterGame(): PlayableGame {
 		lastIsNewBest = false;
 		hitstopRemaining = 0;
 		inputCtrl.resetAll();
-		sim.startRun(arenaId, Date.now() & 0x7fffffff);
+		sim.startRun(arenaId, Date.now() & 0x7fffffff, save.selectedWeaponId);
 		const snap = sim.getSnapshot();
 		scene?.setArena(snap.arena);
 		scene?.render(snap, 1, 0, false);
@@ -191,6 +193,7 @@ export function createShooterGame(): PlayableGame {
 		if (events.firedWeapon) {
 			const spec = WEAPON_SPECS[events.firedWeapon];
 			if (!muted) platformAudio.play('shooter', spec.audioCue, { pan: panForX(events.firedX) });
+			scene?.triggerMuzzleFlash(events.firedWeapon === 'railgun' ? 0.095 : 0.06);
 			scene?.triggerShake(spec.screenShake, 0.09);
 		}
 		if (events.dryClicked && !muted) platformAudio.play('shooter', 'dry_click');
@@ -238,15 +241,7 @@ export function createShooterGame(): PlayableGame {
 			inputCtrl.poll(
 				snapBefore.player.x,
 				snapBefore.player.y,
-				(cx, cy, out) => {
-					if (scene) scene.screenToWorld(cx, cy, out);
-					else {
-						screenAimScratch.x = snapBefore.player.x + 120;
-						screenAimScratch.y = snapBefore.player.y;
-						out.x = screenAimScratch.x;
-						out.y = screenAimScratch.y;
-					}
-				},
+				(cx, cy, out) => scene?.screenToWorld(cx, cy, out),
 				inputScratch
 			);
 			const events = sim.stepFixed(fixedDt, inputScratch);
@@ -285,11 +280,13 @@ export function createShooterGame(): PlayableGame {
 			);
 			save = stateController.load();
 			save = { ...save, muted: platformAudio.muted };
+			sim.selectWeapon(save.selectedWeaponId);
 			sim.selectArena(save.selectedArenaId);
 			void stateController.sync().then((merged) => {
 				if (!destroyed && merged) {
 					save = merged;
 					if (sim.getPhase() === 'menu') {
+						sim.selectWeapon(save.selectedWeaponId);
 						sim.selectArena(save.selectedArenaId);
 						scene?.setArena(sim.getSnapshot().arena);
 						scene?.render(sim.getSnapshot(), 1, 0, false);
@@ -307,6 +304,13 @@ export function createShooterGame(): PlayableGame {
 					scene?.render(sim.getSnapshot(), 1, 0, false);
 					renderOverlay();
 				},
+				onSelectMenuWeapon: (weaponId) => {
+					save = { ...save, selectedWeaponId: weaponId };
+					stateController?.save(save);
+					sim.selectWeapon(weaponId);
+					scene?.render(sim.getSnapshot(), 1, 0, false);
+					renderOverlay();
+				},
 				onStartPlay: () => startArenaRun(save.selectedArenaId),
 				onResume: () => this.resume(),
 				onRestart: () => this.restart(),
@@ -315,6 +319,7 @@ export function createShooterGame(): PlayableGame {
 					inputCtrl.resetAll();
 					platformAudio.stopBgm(0.15);
 					platformAudio.setSlowMo(false);
+					sim.selectWeapon(save.selectedWeaponId);
 					sim.selectArena(save.selectedArenaId);
 					const snap = sim.getSnapshot();
 					scene?.setArena(snap.arena);
@@ -324,27 +329,16 @@ export function createShooterGame(): PlayableGame {
 				onSelectWeapon: (weaponId) => {
 					if (isActivePlay()) inputCtrl.queueSwitchWeapon(weaponId);
 				},
+				onCycleWeapon: () => {
+					if (isActivePlay()) inputCtrl.queueCycleWeapon(1);
+				},
 				onReload: () => {
 					if (isActivePlay()) inputCtrl.queueReload();
 				}
 			});
 
 			touch = new ShooterTouchControls(hud.root);
-			inputCtrl.setTouchProvider(
-				() =>
-					touch?.consumeState() ?? {
-						moveX: 0,
-						moveY: 0,
-						aimAngleX: 1,
-						aimAngleY: 0,
-						aimActive: false,
-						firing: false,
-						firePressed: false,
-						dodgePressed: false,
-						reloadPressed: false,
-						cycleWeaponDelta: 0
-					}
-			);
+			inputCtrl.setTouchProvider(() => touch?.consumeState() ?? EMPTY_SHOOTER_TOUCH_STATE);
 
 			const nextScene = new ShooterPixiScene();
 			scene = nextScene;

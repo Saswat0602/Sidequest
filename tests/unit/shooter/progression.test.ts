@@ -13,10 +13,12 @@ describe('Shooter progression save & score builder', () => {
 	it('sanitizes invalid payloads and merges arena records monotonically', () => {
 		const corrupt = parseShooterSave({
 			selectedArenaId: 'unknown',
+			selectedWeaponId: 'bazooka',
 			muted: 'yes',
 			records: { warehouse: { bestScore: -999, bestWave: 999, runs: 'bad' } }
 		});
 		expect(corrupt.selectedArenaId).toBe('warehouse');
+		expect(corrupt.selectedWeaponId).toBe('pistol');
 		expect(corrupt.muted).toBe(false);
 		expect(corrupt.records.warehouse.bestScore).toBe(0);
 		expect(corrupt.records.warehouse.bestWave).toBe(200);

@@ -63,6 +63,10 @@ export class ShooterInputController {
 		this.switchWeaponQueued = id;
 	}
 
+	queueCycleWeapon(delta: -1 | 1): void {
+		this.cycleDeltaQueued = delta;
+	}
+
 	queueReload(): void {
 		this.reloadQueued = true;
 	}

@@ -40,7 +40,8 @@ import type {
 	ShooterInputFrame,
 	ShooterPhase,
 	ShooterSnapshot,
-	ShooterStepEvents
+	ShooterStepEvents,
+	WeaponId
 } from '#lib/games/shooter/game/types.js';
 import { countActiveEnemiesInPool, spawnWaveEnemyInPool } from '#lib/games/shooter/game/waves.js';
 import {
@@ -55,6 +56,7 @@ import {
 
 export class ShooterSimulation {
 	private arena: ShooterArenaDef;
+	private startingWeaponId: WeaponId = 'pistol';
 	private phase: ShooterPhase = 'menu';
 	private rng: () => number = createMulberry32(0x51de9e57);
 	private rngSeed = 0x51de9e57;
@@ -146,6 +148,12 @@ export class ShooterSimulation {
 		this.syncSummary();
 	}
 
+	selectWeapon(weaponId: WeaponId): void {
+		this.startingWeaponId = weaponId;
+		this.player.activeWeapon = weaponId;
+		this.syncSummary();
+	}
+
 	setPaused(paused: boolean): void {
 		if (paused && (this.phase === 'playing' || this.phase === 'wave-clear')) {
 			this.phase = 'paused';
@@ -155,8 +163,13 @@ export class ShooterSimulation {
 		this.syncSummary();
 	}
 
-	startRun(arenaId: ShooterArenaId = this.arena.id, seed: number = this.rngSeed): void {
+	startRun(
+		arenaId: ShooterArenaId = this.arena.id,
+		seed: number = this.rngSeed,
+		startingWeaponId: WeaponId = this.startingWeaponId
+	): void {
 		this.arena = getShooterArena(arenaId);
+		this.startingWeaponId = startingWeaponId;
 		this.rngSeed = seed >>> 0 || 0x51de9e57;
 		this.rng = createMulberry32(this.rngSeed);
 		this.phase = 'playing';
@@ -239,6 +252,7 @@ export class ShooterSimulation {
 	private resetArenaState(previewOnly: boolean): void {
 		const initial = createInitialPlayerSnapshot(this.arena);
 		Object.assign(this.player, initial);
+		this.player.activeWeapon = this.startingWeaponId;
 		this.playerRt.fireCooldown = 0;
 		this.playerRt.reloadTimer = 0;
 		this.playerRt.reloadTotal = 1;

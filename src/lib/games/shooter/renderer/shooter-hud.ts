@@ -9,16 +9,26 @@ import type {
 } from '#lib/games/shooter/game/types.js';
 import { WEAPON_ORDER, WEAPON_SPECS } from '#lib/games/shooter/game/weapons.js';
 import type { ShooterSaveData } from '#lib/games/shooter/progression/types.js';
+import { createWeaponIconSvg } from '#lib/games/shooter/renderer/weapon-icons.js';
 
 export interface ShooterHudCallbacks {
 	readonly onSelectArena: (arenaId: ShooterArenaId) => void;
+	readonly onSelectMenuWeapon: (weaponId: WeaponId) => void;
 	readonly onStartPlay: () => void;
 	readonly onResume: () => void;
 	readonly onRestart: () => void;
 	readonly onBackToMenu: () => void;
 	readonly onSelectWeapon: (weaponId: WeaponId) => void;
+	readonly onCycleWeapon: () => void;
 	readonly onReload: () => void;
 }
+
+const WEAPON_SHORT_TAG: Readonly<Record<WeaponId, string>> = {
+	pistol: '32 DMG · ∞',
+	smg: '17 DMG · Rapid',
+	shotgun: '6×22 Spread',
+	railgun: '125 DMG · Pierce'
+};
 
 export class ShooterHudOverlay {
 	readonly root: HTMLDivElement;
@@ -29,7 +39,10 @@ export class ShooterHudOverlay {
 	private readonly scoreEl: HTMLSpanElement;
 	private readonly ammoEl: HTMLSpanElement;
 	private readonly weaponBar: HTMLDivElement;
-	private readonly weaponBtns = new Map<WeaponId, HTMLButtonElement>();
+	private readonly weaponBtns = new Map<
+		WeaponId,
+		{ btn: HTMLButtonElement; ammo: HTMLSpanElement }
+	>();
 	private readonly panelHost: HTMLDivElement;
 	private readonly callbacks: ShooterHudCallbacks;
 	private renderedKey = '';
@@ -49,11 +62,11 @@ export class ShooterHudOverlay {
 		this.topBar = document.createElement('div');
 		this.topBar.setAttribute('data-testid', 'shooter-hud-bar');
 		this.topBar.className =
-			'pointer-events-none absolute top-3 right-3 left-3 z-10 flex flex-wrap items-center justify-between gap-2';
+			'pointer-events-none absolute top-2.5 right-3 left-3 z-10 flex flex-wrap items-center justify-between gap-1.5';
 
 		const leftPill = document.createElement('div');
 		leftPill.className =
-			'flex items-center gap-3 rounded-lg border border-(--ka-border) bg-(--ka-surface)/92 px-3 py-1.5 font-mono text-xs font-semibold text-(--ka-ink) backdrop-blur-sm';
+			'order-1 flex items-center gap-2.5 rounded-lg border border-(--ka-border) bg-(--ka-surface)/92 px-2.5 py-1.5 font-mono text-xs font-semibold text-(--ka-ink) backdrop-blur-sm';
 		this.waveEl = document.createElement('span');
 		this.waveEl.setAttribute('data-testid', 'shooter-wave');
 		this.hpEl = document.createElement('span');
@@ -62,49 +75,80 @@ export class ShooterHudOverlay {
 
 		const rightPill = document.createElement('div');
 		rightPill.className =
-			'flex items-center gap-3 rounded-lg border border-(--ka-border) bg-(--ka-surface)/92 px-3 py-1.5 font-mono text-xs font-semibold text-(--ka-ink) backdrop-blur-sm';
+			'order-2 flex items-center gap-2.5 rounded-lg border border-(--ka-border) bg-(--ka-surface)/92 px-2.5 py-1.5 font-mono text-xs font-semibold text-(--ka-ink) backdrop-blur-sm xl:order-3';
 		this.ammoEl = document.createElement('span');
 		this.ammoEl.setAttribute('data-testid', 'shooter-ammo');
 		this.scoreEl = document.createElement('span');
 		this.scoreEl.setAttribute('data-testid', 'shooter-score');
 		rightPill.append(this.ammoEl, this.scoreEl);
-		this.topBar.append(leftPill, rightPill);
 
 		this.weaponBar = document.createElement('div');
 		this.weaponBar.setAttribute('data-testid', 'shooter-weapon-bar');
 		this.weaponBar.className =
-			'pointer-events-auto absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-lg border border-(--ka-border) bg-(--ka-surface)/92 p-1 backdrop-blur-sm';
+			'pointer-events-auto order-3 mx-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded-lg border border-(--ka-border) bg-(--ka-surface)/92 p-1 backdrop-blur-sm xl:order-2';
 		for (const id of WEAPON_ORDER) {
 			const spec = WEAPON_SPECS[id];
-			const btn = document.createElement('button');
-			btn.type = 'button';
-			btn.setAttribute('data-testid', `shooter-weapon-slot-${id}`);
-			btn.textContent = `${spec.slot} ${spec.shortLabel}`;
-			btn.addEventListener('click', () => {
-				btn.blur();
-				this.callbacks.onSelectWeapon(id);
-			});
-			this.weaponBtns.set(id, btn);
+			const btn = this.createInstantHudButton(`shooter-weapon-slot-${id}`, () =>
+				this.callbacks.onSelectWeapon(id)
+			);
+			const keyBadge = document.createElement('span');
+			keyBadge.className = 'opacity-70';
+			keyBadge.textContent = `${spec.slot}`;
+			const icon = createWeaponIconSvg(id, 'h-3 w-5 shrink-0');
+			const name = document.createElement('span');
+			name.textContent = spec.shortLabel;
+			const ammo = document.createElement('span');
+			ammo.className = 'font-mono text-[10px] opacity-80';
+			btn.append(keyBadge, icon, name, ammo);
+			this.weaponBtns.set(id, { btn, ammo });
 			this.weaponBar.appendChild(btn);
 		}
-		const reloadBtn = document.createElement('button');
-		reloadBtn.type = 'button';
-		reloadBtn.setAttribute('data-testid', 'shooter-reload-btn');
+
+		const swapBtn = this.createInstantHudButton('shooter-quick-swap-btn', () =>
+			this.callbacks.onCycleWeapon()
+		);
+		swapBtn.className =
+			'cursor-pointer rounded border border-(--ka-border) px-2 py-1 font-mono text-[11px] font-semibold text-(--ka-ink-secondary) hover:text-(--ka-ink)';
+		swapBtn.textContent = 'Q Swap';
+		this.weaponBar.appendChild(swapBtn);
+
+		const reloadBtn = this.createInstantHudButton('shooter-reload-btn', () =>
+			this.callbacks.onReload()
+		);
 		reloadBtn.className =
 			'cursor-pointer rounded border border-(--ka-border) px-2 py-1 font-mono text-[11px] font-semibold text-(--ka-ink-secondary) hover:text-(--ka-ink)';
 		reloadBtn.textContent = 'E Reload';
-		reloadBtn.addEventListener('click', () => {
-			reloadBtn.blur();
-			this.callbacks.onReload();
-		});
 		this.weaponBar.appendChild(reloadBtn);
+
+		this.topBar.append(leftPill, this.weaponBar, rightPill);
 
 		this.panelHost = document.createElement('div');
 		this.panelHost.className =
 			'pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-4';
 
-		this.root.append(this.canvasSlot, this.topBar, this.weaponBar, this.panelHost);
+		this.root.append(this.canvasSlot, this.topBar, this.panelHost);
 		container.replaceChildren(this.root);
+	}
+
+	private createInstantHudButton(testId: string, onTrigger: () => void): HTMLButtonElement {
+		const btn = document.createElement('button');
+		btn.type = 'button';
+		btn.setAttribute('data-testid', testId);
+		let pointerTriggeredAt = 0;
+		btn.addEventListener('pointerdown', (e) => {
+			e.preventDefault();
+			e.stopPropagation();
+			pointerTriggeredAt = performance.now();
+			btn.blur();
+			onTrigger();
+		});
+		btn.addEventListener('click', (e) => {
+			e.stopPropagation();
+			btn.blur();
+			if (performance.now() - pointerTriggeredAt < 250) return;
+			onTrigger();
+		});
+		return btn;
 	}
 
 	updateStats(s: ShooterHudSummary): void {
@@ -115,9 +159,12 @@ export class ShooterHudOverlay {
 				: `${arenaName} · Wave ${s.wave} (${s.remainingEnemies})`;
 		this.waveEl.textContent = waveText;
 		this.hpEl.textContent = `HP ${s.hp}/${s.maxHp}`;
+		const empty = !s.infiniteReserve && s.mag === 0 && s.reserve === 0;
 		this.ammoEl.textContent = s.reloading
 			? `${WEAPON_SPECS[s.activeWeapon].shortLabel} Reloading…`
-			: `${WEAPON_SPECS[s.activeWeapon].shortLabel} ${s.mag}/${s.infiniteReserve ? '∞' : s.reserve}`;
+			: empty
+				? `${WEAPON_SPECS[s.activeWeapon].shortLabel} EMPTY [Q/1]`
+				: `${WEAPON_SPECS[s.activeWeapon].shortLabel} ${s.mag}/${s.infiniteReserve ? '∞' : s.reserve}`;
 		this.scoreEl.textContent =
 			s.comboCount > 1
 				? `${formatShooterScore(s.score)} · x${(1 + s.comboCount * 0.05).toFixed(2)}`
@@ -126,16 +173,20 @@ export class ShooterHudOverlay {
 		const barKey = `${s.activeWeapon}:${WEAPON_ORDER.map((id) => s.weaponMags[id].mag + s.weaponMags[id].reserve).join(',')}:${s.phase}`;
 		if (barKey !== this.lastWeaponBarKey) {
 			this.lastWeaponBarKey = barKey;
-			this.weaponBar.classList.toggle('hidden', s.phase === 'menu' || s.phase === 'gameover');
+			const hideHud = s.phase === 'menu' || s.phase === 'gameover';
+			this.topBar.classList.toggle('hidden', hideHud);
+			this.weaponBar.classList.toggle('hidden', hideHud);
 			for (const id of WEAPON_ORDER) {
-				const btn = this.weaponBtns.get(id);
-				if (!btn) continue;
+				const slot = this.weaponBtns.get(id);
+				if (!slot) continue;
 				const spec = WEAPON_SPECS[id];
+				const inv = s.weaponMags[id];
+				const depleted = !spec.infiniteReserve && inv.mag === 0 && inv.reserve === 0;
 				const active = s.activeWeapon === id;
-				btn.className = active
-					? 'cursor-pointer rounded bg-[#3b4d5e] px-2.5 py-1 font-mono text-[11px] font-bold text-white'
-					: 'cursor-pointer rounded px-2.5 py-1 font-mono text-[11px] font-medium text-(--ka-ink-secondary) hover:text-(--ka-ink)';
-				btn.textContent = `${spec.slot} ${spec.shortLabel}`;
+				slot.btn.className = active
+					? 'flex cursor-pointer items-center gap-1 rounded border border-[#7caae0] bg-[#3b4d5e] px-2 py-1 text-[11px] font-bold text-white'
+					: `flex cursor-pointer items-center gap-1 rounded border border-transparent px-2 py-1 text-[11px] font-medium hover:bg-(--ka-subtle) hover:text-(--ka-ink) ${depleted ? 'text-(--ka-ink-muted) opacity-55' : 'text-(--ka-ink-secondary)'}`;
+				slot.ammo.textContent = spec.infiniteReserve ? '∞' : `${inv.mag}`;
 			}
 		}
 	}
@@ -148,7 +199,7 @@ export class ShooterHudOverlay {
 		readonly isNewBest: boolean;
 	}): void {
 		const rec = input.save.records[input.save.selectedArenaId];
-		const key = `${input.phase}:${input.save.selectedArenaId}:${rec.bestScore}:${input.medal}:${input.isNewBest}`;
+		const key = `${input.phase}:${input.save.selectedArenaId}:${input.save.selectedWeaponId}:${rec.bestScore}:${input.medal}:${input.isNewBest}`;
 		if (this.renderedKey === key && input.phase !== 'menu') return;
 		this.renderedKey = key;
 
@@ -192,19 +243,24 @@ export class ShooterHudOverlay {
 		const card = document.createElement('div');
 		card.setAttribute('data-testid', 'shooter-menu');
 		card.className =
-			'pointer-events-auto w-full max-w-lg rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5 text-(--ka-ink) shadow-xl';
+			'pointer-events-auto max-h-full w-full max-w-xl overflow-y-auto rounded-xl border border-(--ka-border) bg-(--ka-surface) p-4 text-(--ka-ink) shadow-xl sm:p-5';
 
 		const eyebrow = document.createElement('p');
 		eyebrow.className =
 			'text-[11px] font-semibold tracking-[0.16em] text-(--ka-ink-muted) uppercase';
-		eyebrow.textContent = 'PixiJS Tactical Wave Arena · 4 Weapons · Explosive Barrels';
+		eyebrow.textContent = 'Tactical Wave Arena · Choose Sector & Starting Gun';
 
 		const heading = document.createElement('h1');
 		heading.className = 'mt-1 text-2xl font-bold tracking-tight';
 		heading.textContent = 'Shooter';
 
+		const sectorLabel = document.createElement('p');
+		sectorLabel.className =
+			'mt-3 text-[11px] font-semibold tracking-wider text-(--ka-ink-muted) uppercase';
+		sectorLabel.textContent = '1. Deployment Sector';
+
 		const grid = document.createElement('div');
-		grid.className = 'mt-4 grid gap-2';
+		grid.className = 'mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2';
 		for (const arena of SHOOTER_ARENAS) {
 			const selected = save.selectedArenaId === arena.id;
 			const rec = save.records[arena.id];
@@ -212,8 +268,8 @@ export class ShooterHudOverlay {
 			btn.type = 'button';
 			btn.setAttribute('data-testid', `shooter-arena-${arena.id}`);
 			btn.className = selected
-				? 'flex cursor-pointer items-center justify-between rounded-lg border-2 border-[#3b4d5e] bg-(--ka-subtle) px-3 py-2.5 text-left'
-				: 'flex cursor-pointer items-center justify-between rounded-lg border border-(--ka-border) bg-(--ka-canvas) px-3 py-2.5 text-left hover:border-(--ka-border-strong)';
+				? 'flex cursor-pointer items-center justify-between gap-2 rounded-lg border-2 border-[#3b4d5e] bg-(--ka-subtle) px-3 py-2 text-left'
+				: 'flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-(--ka-border) bg-(--ka-canvas) px-3 py-2 text-left hover:border-(--ka-border-strong)';
 
 			const metaWrap = document.createElement('span');
 			const title = document.createElement('strong');
@@ -225,7 +281,7 @@ export class ShooterHudOverlay {
 			metaWrap.append(title, desc);
 
 			const bestBadge = document.createElement('span');
-			bestBadge.className = 'shrink-0 font-mono text-xs text-(--ka-ink-secondary)';
+			bestBadge.className = 'shrink-0 font-mono text-[11px] text-(--ka-ink-secondary)';
 			bestBadge.textContent =
 				rec.bestScore > 0
 					? `Best ${formatShooterScore(rec.bestScore)}`
@@ -238,16 +294,52 @@ export class ShooterHudOverlay {
 			grid.appendChild(btn);
 		}
 
+		const weaponLabel = document.createElement('p');
+		weaponLabel.className =
+			'mt-3 text-[11px] font-semibold tracking-wider text-(--ka-ink-muted) uppercase';
+		weaponLabel.textContent = '2. Starting Gun (Swap anytime: 1–4, Q, Wheel, Top Bar)';
+
+		const weaponGrid = document.createElement('div');
+		weaponGrid.setAttribute('data-testid', 'shooter-menu-weapons');
+		weaponGrid.className = 'mt-1.5 grid grid-cols-2 gap-2';
+		for (const id of WEAPON_ORDER) {
+			const spec = WEAPON_SPECS[id];
+			const selected = save.selectedWeaponId === id;
+			const btn = document.createElement('button');
+			btn.type = 'button';
+			btn.setAttribute('data-testid', `shooter-menu-weapon-${id}`);
+			btn.className = selected
+				? 'flex cursor-pointer items-center gap-2 rounded-lg border-2 border-[#3b4d5e] bg-(--ka-subtle) px-2.5 py-2 text-left'
+				: 'flex cursor-pointer items-center gap-2 rounded-lg border border-(--ka-border) bg-(--ka-canvas) px-2.5 py-2 text-left hover:border-(--ka-border-strong)';
+
+			const icon = createWeaponIconSvg(id, 'h-4 w-8 shrink-0 text-(--ka-ink)');
+			const info = document.createElement('span');
+			info.className = 'min-w-0';
+			const title = document.createElement('strong');
+			title.className = 'block text-xs font-semibold';
+			title.textContent = `${spec.slot} · ${spec.shortLabel}`;
+			const stat = document.createElement('span');
+			stat.className = 'block font-mono text-[11px] text-(--ka-ink-secondary)';
+			stat.textContent = WEAPON_SHORT_TAG[id];
+			info.append(title, stat);
+			btn.append(icon, info);
+			btn.addEventListener('click', () => {
+				btn.blur();
+				this.callbacks.onSelectMenuWeapon(id);
+			});
+			weaponGrid.appendChild(btn);
+		}
+
 		const actions = document.createElement('div');
 		actions.className = 'mt-4 flex flex-wrap items-center justify-between gap-2';
 		const hint = document.createElement('p');
 		hint.className = 'text-xs text-(--ka-ink-secondary)';
-		hint.textContent = 'WASD Move · Click Shoot · E Reload · Space Dodge Roll · 1-4 Swap';
+		hint.textContent = 'WASD Move · LMB Fire · E/RMB Reload · Space Dodge Roll';
 		actions.append(
 			hint,
 			this.makeButton('Deploy to Sector', 'shooter-start-btn', true, this.callbacks.onStartPlay)
 		);
-		card.append(eyebrow, heading, grid, actions);
+		card.append(eyebrow, heading, sectorLabel, grid, weaponLabel, weaponGrid, actions);
 		return card;
 	}
 

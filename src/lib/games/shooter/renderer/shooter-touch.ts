@@ -5,6 +5,19 @@ import { platformPrefs } from '#lib/platform/preferences.svelte.js';
 
 const STICK_RADIUS = 44;
 
+export const EMPTY_SHOOTER_TOUCH_STATE: ShooterTouchInputState = {
+	moveX: 0,
+	moveY: 0,
+	aimAngleX: 1,
+	aimAngleY: 0,
+	aimActive: false,
+	firing: false,
+	firePressed: false,
+	dodgePressed: false,
+	reloadPressed: false,
+	cycleWeaponDelta: 0
+};
+
 export class ShooterTouchControls {
 	private readonly container: HTMLDivElement;
 	private readonly movePad: HTMLDivElement;
@@ -35,7 +48,7 @@ export class ShooterTouchControls {
 		this.container = document.createElement('div');
 		this.container.setAttribute('data-testid', 'shooter-touch-controls');
 		this.container.className =
-			'pointer-events-none absolute inset-x-3 bottom-14 z-15 hidden items-end justify-between select-none sm:bottom-16';
+			'pointer-events-none absolute inset-x-3 bottom-4 z-15 hidden items-end justify-between select-none';
 		this.container.style.touchAction = 'none';
 
 		const leftStick = this.buildStick('shooter-touch-move', 'MOVE');
