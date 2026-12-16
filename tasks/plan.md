@@ -60,8 +60,8 @@ Build **Shooter (`shooter`)** from scratch as Side Quest's **6th playable game**
 
 - [x] **Task 3.1**: Implement pooled `ShooterPixiScene` (`pixi-scene.ts`) with `'pixi.js/unsafe-eval'`, HiDPI cap, Day/Night palette & WebGL recovery _(M)_
 - [x] **Task 3.2**: Implement tactical HUD/modals (`shooter-hud.ts`), multi-input (`input-handler.ts`), & `touchPresence`-gated mobile sticks (`shooter-touch.ts`) _(M)_
-- [ ] **Task 3.3**: Wire `createShooterGame()` (`PlayableGame`), register client/server runtimes, activate `status: 'playable'`, & verify bundle split _(M)_
-- [ ] **Checkpoint 3**: `npm run format && npm run verify` (`0` Pixi leakage in `/`, `<= 450` lines per module)
+- [x] **Task 3.3**: Wire `createShooterGame()` (`PlayableGame`), register client/server runtimes, activate `status: 'playable'`, & verify bundle split _(M)_
+- [x] **Checkpoint 3**: `npm run format && npm run verify` (`0` Pixi leakage in `/`, `<= 450` lines per module)
 
 ### Phase 4: Browser E2E, Mobile Touch, Leak Audit & Release Gate
 

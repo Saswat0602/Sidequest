@@ -359,7 +359,7 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		genre: 'Top-Down Tactical Arena',
 		categories: ['Action', 'Arcade'],
 		viewportMode: 'fill',
-		status: 'coming-soon',
+		status: 'playable',
 		route: '/games/shooter',
 		thumbnailSrc: '/thumbnails/shooter.svg',
 		ogImage: '/og/shooter.png',

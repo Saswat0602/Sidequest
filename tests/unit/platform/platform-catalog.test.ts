@@ -33,7 +33,8 @@ describe('Platform game catalog, theme & storage helpers', () => {
 			'kerb-racing',
 			'neon-dash',
 			'skyhook',
-			'pacman'
+			'pacman',
+			'shooter'
 		]);
 
 		const accents = new Set(Object.values(GAME_ACCENT_PRESETS).map((p) => p.accent));

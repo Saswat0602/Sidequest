@@ -260,15 +260,15 @@
 
 **Acceptance criteria:**
 
-- [ ] `shooter` mounts inside `<GameShell>` at `/games/shooter`, drives toolbar Pause/Restart/Mute reactively via `notifyStateChange`, and plays/releases `shooter` audio cleanly on unmount.
-- [ ] `npm run build` keeps `pixi.js` completely out of `/` and Canvas2D/Three.js routes (`0` Pixi/Rapier bytes in Hub chunk).
-- [ ] All unit tests (`client-registry.test.ts`, `platform-catalog.test.ts`, `audio-manifest.test.ts`, `sitemap-and-seo.test.ts`) pass.
+- [x] `shooter` mounts inside `<GameShell>` at `/games/shooter`, drives toolbar Pause/Restart/Mute reactively via `notifyStateChange`, and plays/releases `shooter` audio cleanly on unmount.
+- [x] `npm run build` keeps `pixi.js` completely out of `/` and Canvas2D/Three.js routes (`0` Pixi/Rapier bytes in Hub chunk).
+- [x] All unit tests (`client-registry.test.ts`, `platform-catalog.test.ts`, `audio-manifest.test.ts`, `sitemap-and-seo.test.ts`) pass.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run verify`
-- [ ] Build succeeds: `npm run build` (inspect chunk manifest for zero Pixi leakage into `/`)
-- [ ] Manual check: Run `wc -l src/lib/games/shooter/**/*.{ts}` to verify every module stays `<= 450` lines.
+- [x] Tests pass: `npm run verify`
+- [x] Build succeeds: `npm run build` (inspect chunk manifest for zero Pixi leakage into `/`)
+- [x] Manual check: Run `wc -l src/lib/games/shooter/**/*.{ts}` to verify every module stays `<= 450` lines.
 
 **Dependencies:** Task 2.2, Task 3.1, Task 3.2
 
@@ -286,9 +286,9 @@
 
 ### Checkpoint 3: Playable Game #6 Integrated & Bundle-Clean
 
-- [ ] `npm run format && npm run verify` passes with zero errors or warnings
-- [ ] `wc -l src/lib/games/shooter/**/*.ts` confirms every file `<= 450` lines and `0` Pixi leakage onto `/`
-- [ ] All 6 catalog games pass unit registry, audio, SEO, and anti-cheat parity tests
+- [x] `npm run format && npm run verify` passes with zero errors or warnings
+- [x] `wc -l src/lib/games/shooter/**/*.ts` confirms every file `<= 450` lines and `0` Pixi leakage onto `/`
+- [x] All 6 catalog games pass unit registry, audio, SEO, and anti-cheat parity tests
 
 ---
 

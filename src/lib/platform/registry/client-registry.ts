@@ -146,6 +146,11 @@ const CLIENT_RUNTIME_REGISTRY: Readonly<Record<string, ClientGameRuntimeEntry>> 
 		'pacman',
 		() => import('#lib/games/pacman/ui/PacmanGame.svelte'),
 		async () => (await import('#lib/games/pacman/progression/save.js')).pacmanSaveDescriptor
+	),
+	shooter: createImperativeRuntimeEntry(
+		'shooter',
+		async () => (await import('#lib/games/shooter/renderer/shooter-game.js')).createShooterGame(),
+		async () => (await import('#lib/games/shooter/progression/save.js')).shooterSaveDescriptor
 	)
 };
 
