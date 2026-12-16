@@ -1,127 +1,85 @@
-# Implementation Plan: Side Quest Production Hardening & 40-Game Platform Scaling
+# Implementation Plan: Game #6 — Shooter (`shooter`)
 
 **Source Specs:**
 
-- [`docs/audit/00-executive-summary.md`](../docs/audit/00-executive-summary.md) & [`docs/audit/09-prioritized-roadmap.md`](../docs/audit/09-prioritized-roadmap.md) (`89` findings: `13 P0`, `36 P1`, `31 P2`, `9 P3`)
-- [`audit/README.md`](../audit/README.md) & [`audit/game-platform-audit.md`](../audit/game-platform-audit.md) (`8` runtime/source findings, `4` architecture findings, Chromium cold-load baseline)
-- [`game-engine/multi_game_web_platform_architecture.md`](../game-engine/multi_game_web_platform_architecture.md) (20–40 game scalability blueprint, engine options, `PlayableGame` & 7-point release gate)
+- [`game-engine/multi_game_web_platform_architecture.md`](../game-engine/multi_game_web_platform_architecture.md) (Audio pack schema, `PlayableGame` contract, 7-point Production Gate)
+- [`.agent/skills/add-sidequest-game/SKILL.md`](../.agent/skills/add-sidequest-game/SKILL.md) & [`.agent/skills/integrate-game-audio/SKILL.md`](../.agent/skills/integrate-game-audio/SKILL.md)
+- [`.agent/rules/01-tech-stack-and-architecture.md`](../.agent/rules/01-tech-stack-and-architecture.md), [`02-game-loop-and-lifecycle.md`](../.agent/rules/02-game-loop-and-lifecycle.md), [`05-pixi-rapier2d.md`](../.agent/rules/05-pixi-rapier2d.md), & [`08-input-audio-mobile.md`](../.agent/rules/08-input-audio-mobile.md)
+
+## Discovery & Prototype Audit (`dev/` vs `dev-/`)
+
+- **`dev/` HTML Prototype Check**: Neither `dev/` nor `dev-/` contains a Shooter HTML prototype (`dev-/arcade1-10/main.html` holds Tetris, Galaga, Bomberman, Asteroids, Rhythm Dash, Super Hex, Snake DX, Invaders, Minesweeper, and Suika Drop; `dev-/arcade11-20/main.html` is `0` bytes). All 12 prototype folders (`14` files) previously committed in `dev-/` (`dcc3165`) were moved into gitignored `dev/` cleanly alongside `dev/audio/`.
+- **Existing `shooter` Assets**: `dev/audio/shooter/` already ships **13 dual-codec cues** (`26` `.ogg` + `.mp3` files totaling ~`92 KB` `.ogg`): `bgm_combat`, `gun_pistol`, `gun_shotgun`, `gun_smg`, `gun_railgun`, `dry_click`, `reload`, `hit_marker`, `crit_kill`, `barrel_explode`, `pickup_ammo`, `dodge_roll`, and `wave_clear`. `src/lib/platform/audio/manifest.ts` already declares `AUDIO_PACK_CUES.shooter` and `SLUG_TO_AUDIO_PACK['shooter'] = 'shooter'`.
 
 ## Overview
 
-Side Quest currently ships **3 playable games** (`kerb-racing`, `ping-pong`, `neon-dash`) on SvelteKit 3 + Svelte 5 (runes mode) + TypeScript strict + Three.js (`0.187.0`) + Canvas 2D + native MongoDB (`7.10.0`). Phases 1–7 established pure deterministic simulation (`1/60` `FixedStepAccumulator`), basic account/guest isolation, and `platformAudio`. Before public serverless launch and scaling from 3 to **20–40+ games**, Phases 8–14 resolve all launch blockers (`P0`), browser-reproduced guest/audio failures (`audit/`), serverless security/DB/anti-cheat gaps, and 40-game platform coupling.
+Build **Shooter (`shooter`)** from scratch as Side Quest's **6th playable game** using **PixiJS v8 (`pixi.js`)** behind the standard **`PlayableGame`** imperative lifecycle (`init`, `start`, `pause`, `resume`, `restart`, `resize`, `destroy`) inside `<GameShell>`. The game delivers a fast top-down tactical wave-survival arena shooter with **4 distinct weapons** (Pistol, SMG, Shotgun, Railgun), **explosive barrel chains**, **dodge-roll i-frames**, **2 selectable arenas** (`Warehouse Sector` and `Foundry Yard`), **keyboard/mouse, gamepad, and dual-stick mobile touch controls**, and server-verified anti-cheat leaderboards.
 
 ## Architecture Decisions
 
-1. **Preserve Working Custom Core Until Benchmarked (`multi_game_web_platform_architecture.md §1`)**: Keep Kerb Racing's tested pure-TS vehicle physics/AI, Vanilla Three.js renderer, and `platformAudio` engine. Do **not** install `pixi.js`, `@dimforge/rapier2d-compat`, `@threlte/*`, `howler`, `gsap`, or `dexie` unless a concrete new game (e.g. Game #4) demonstrates a gap and receives explicit `/add-dependency` user approval.
-2. **Serverless Adapter & Fail-Closed Secrets**: Move off `@sveltejs/adapter-auto` onto an explicit deployment adapter (default recommendation: `@sveltejs/adapter-vercel` with Node `24.x` for native `mongodb`/`nodemailer` TCP compatibility, co-located with Atlas; Cloudflare requires HTTP/Hyperdrive/TCP validation). Fail closed in production when `AUTH_SESSION_SECRET` or `AUTH_ENCRYPTION_KEY` is missing or weak.
-3. **Zero Cold-Start DDL & Serverless DB Pooling**: Extract `ensureIndexesOnce` (`15` `createIndex` calls) into `scripts/db-indexes.mjs`, lower `maxPoolSize` to `<= 5` with dropped-client cache eviction, and skip `getServerRepositories()` in `hooks.server.ts` when no `sq_session` cookie exists.
-4. **Distributed Anti-Cheat & Server-Verifiable Runs**: Persist single-use `runId` consumption in MongoDB (`run_tokens` with TTL) instead of in-memory `Set`, bind `boardKey` into `runToken`, enforce physical speed/duration bounds + deterministic input/replay checks for competitive modes, add `submissionId` idempotent outbox retries, and keep `PUT /api/games/[slug]/state` cosmetic/career-safe without self-granted competitive medals.
-5. **Single Shell & Lazy 40-Game Isolation**: Keep `src/lib/platform/` (`client-auth`, `LeaderboardSection`, `GameThumbnail`, `GAME_CATALOG`) 100% free of game-specific imports, standardize on `src/routes/games/[slug]/+page.svelte`, fix Hub `ownerId` metric keys and `GameShell` imperative init cancellation, and guard browser storage + audio async lifetimes against blocked storage and route exits.
-6. **Consistent Play-Surface Policy & Mobile DPR**: Guard `window.sessionStorage`, cancel `wheel` (non-passive) and `contextmenu` on play surfaces, unify pause on `P` (leaving `Escape` for fullscreen/modals per `.agent/rules/08`), reveal touch controls on real `pointerType === 'touch'`, enforce `1–1.5` mobile DPR cap (`<= 2` desktop), and handle WebGL context loss/restore + full `InstancedMesh`/shadow target disposal.
+1. **PixiJS v8 + Pure Deterministic 60 Hz Simulation (`engine: 'pixi'`) — Zero Rapier2D Bloat**:
+   - Extend `GameEngineKind` in `src/lib/platform/game-catalog.ts` with `'pixi'` alongside `'three' | 'canvas2d' | 'svelte' | 'pixi-rapier2d'`.
+   - Implement simulation (`game/arenas.ts`, `game/weapons.ts`, `game/collision.ts`, `game/engine.ts`, `game/rules.ts`) in pure framework-free TypeScript (`FIXED_DT = 1/60`, `MAX_FRAME_DT = 0.05`) using deterministic circle-vs-AABB cover collision, swept segment hitscan (`railgun`), pooled projectiles/pickups/barrels, and separate `prev`/`curr` interpolation slots per entity type.
+   - **Rationale**: Pure TS runs natively in Node/Vitest, avoids pulling the `~1.3 MB` gzipped `vendor-rapier2d` WASM chunk when rigid-body joints are unnecessary, and uses `'pixi.js/unsafe-eval'` CSP hygiene already configured in `vite.config.ts` (`0` Pixi bytes leaked onto `/` or Canvas2D games).
+2. **Standardized `PlayableGame` Lifecycle (`kind: 'imperative'`)**:
+   - Follow `skyhook`'s imperative pattern (`mountImperativeGame`) with `createShooterGame()` implementing `PlayableGame`, calling `ctx.notifyStateChange?.()` on phase/mute transitions, using `getCappedDevicePixelRatio()` (`<= 2` desktop, `<= 1.5` mobile), handling `webglcontextlost`/`webglcontextrestored`, pausing immediately on `document.hidden` / `window.blur`, and calling `app.destroy(true, { children: true, texture: true })` on `destroy()`.
+3. **Keybinding Discipline (Zero `<GameShell>` Shortcut Collisions)**:
+   - `<GameShell>` owns `P` (Pause), `R` (Restart), `M` (Mute), `F` (Fullscreen), and `Escape` (Controls/Fullscreen).
+   - Bind Shooter controls cleanly around them: `WASD`/Arrows move, `Mouse` aim + `Left Click` (hold) fire, `Space` / `Shift` dodge roll, `E` (or `Right Click` / auto-reload on empty + HUD Reload button) manual reload, and `1`–`4` / `Q` / `Wheel` weapon switch (`attachPlaySurfaceGuards` prevents page scroll & context menu).
+   - Gate mobile dual virtual sticks cleanly on `touchPresence.active && phase === 'playing'` (never during `'menu'` or `'gameover'`, preventing mid-tap button layout shifts).
+4. **Distributed Anti-Cheat & Reconciled Persistence (`shooter-plugin.ts`)**:
+   - Request a single-use signed `runToken` via `authState.requestRunToken('shooter', arenaId)` at run start.
+   - Validate leaderboard score submissions (`POST /api/games/shooter/scores`) in `shooterServerPlugin` against minimum run duration (`>= 6_000 ms`), finite bounded counters (`kills`, `critKills <= kills`, `wavesCleared`, `barrelKills`), score cap vs wave/kill upper bound, and compact deterministic `replay` digest (`[arenaIdx, elapsedMs, wavesCleared, kills, critKills, shotsFired, barrelKills]`).
+5. **Deferred Catalog Activation**:
+   - Keep `shooter` at `status: 'coming-soon'` (or register runtime + server plugin before `'playable'`) until Phase 3 wires `client-registry.ts` and `server/games/registry.ts`, keeping `npm run verify` green at every checkpoint.
 
-## Completed Baseline (Phases 1–7)
+## Completed Platform Foundation (Phases 1–14)
 
-| Phases              | Scope Delivered                                                                                                          | Status                                                 | Archive                                                            |
-| :------------------ | :----------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------- | :----------------------------------------------------------------- |
-| Phases 1–4.5        | Vitest/Playwright harness, fixed-step loop, Kerb Racing 4 tracks/cars/career, Game Hub `/`, Day/Night neutral tokens     | Complete                                               | [`tasks/archive/phases-1-7-todo.md`](./archive/phases-1-7-todo.md) |
-| Phases 5–6          | Kerb AI grid racing, soft collisions, F1 countdown, Time Trial ghost & 3s rewind, instanced FX, touch controls           | Complete                                               | [`tasks/archive/phases-1-7-todo.md`](./archive/phases-1-7-todo.md) |
-| Phase 7 + Neon Dash | MongoDB account auth/sync, `score-outbox`, `anti-cheat.ts` run tokens, `platformAudio`, Ping Pong & Neon Dash onboarding | Complete (`3` open follow-ups rolled into Phases 8–10) | [`tasks/archive/phases-1-7-todo.md`](./archive/phases-1-7-todo.md) |
+| Phases      | Scope Delivered                                                                                                                        | Status   | Archive                                                              |
+| :---------- | :------------------------------------------------------------------------------------------------------------------------------------- | :------- | :------------------------------------------------------------------- |
+| Phases 1–7  | Core loop harness, Kerb Racing, Ping Pong, Neon Dash, Day/Night tokens, auth & run tokens                                              | Complete | [`tasks/archive/phases-1-7-todo.md`](./archive/phases-1-7-todo.md)   |
+| Phases 8–14 | Serverless adapter, fail-closed secrets, distributed anti-cheat, GDPR/ops, mobile DPR, Skyhook (`pixi-rapier2d`), Pac-Man (`canvas2d`) | Complete | [`tasks/archive/phases-8-14-todo.md`](./archive/phases-8-14-todo.md) |
 
 ## Task List Index (Detailed Checklists in [`tasks/todo.md`](./todo.md))
 
-### Phase 8: Runtime Hotfixes & Governance Foundation _(Complete)_
+### Phase 1: Audio Promotion, Manifest Prep & Pure Simulation Core
 
-- [x] **Task 8.1**: Fix `.agent/hooks.json` script paths & root execution test (`P0-AGENT-01`)
-- [x] **Task 8.2**: Guard `getBrowserSessionStorage()` & add tab-scoped guest/progression memory fallback (`audit/#1`, `tasks/todo.md#L743`)
-- [x] **Task 8.3**: Add mount-scoped audio cancellation tokens & reset `setSlowMo(false)` on exit (`audit/#2`, `P1-GAME-02`)
-- [x] **Task 8.4**: Reconcile `AGENTS.md`, `.agent/rules/*` (`db-rules`, `security-rules`, `conventions`), & templates (`P1-AGENT-02..05`, `P2-AGENT-07`)
-- [x] **Task 8.5**: Expand `.agent/scripts/{pre-tool-guard,post-tool-audit}.mjs` & template type-checking (`P2-AGENT-08`)
-- [x] **Checkpoint 8**: `npm run verify`, root hook test, denied-storage + delayed-audio Chromium checks
+- [ ] **Task 1.1**: Promote `shooter` audio pack (`dev/audio/shooter/` -> `static/audio/shooter/`), update manifests & `ASSET_LICENSES.md` _(S)_
+- [ ] **Task 1.2**: Add non-neon `gunmetal` accent preset, `shooter` catalog stub (`coming-soon`), SVG thumbnail & `static/og/shooter.png` _(M)_
+- [ ] **Task 1.3**: Build deterministic shooter weapons, enemy archetypes & 2 arena cover/barrel layouts + unit tests _(M)_
+- [ ] **Task 1.4**: Implement pure 60 Hz `ShooterSimulation` (`collision.ts`, `engine.ts`, `rules.ts`) & headless Vitest suite _(M)_
+- [ ] **Checkpoint 1**: `npm run check && npm run lint && npm run test:unit`
 
-### Phase 9: Serverless Adapter, Fail-Closed Env, CI/CD & DB Pooling _(`P0` Infra)_
+### Phase 2: Progression, Account Sync & Authoritative Anti-Cheat Plugin
 
-- [x] **Task 9.1**: Pin serverless adapter, Node `24` `"engines"`, `.nvmrc` & region config (`P0-OPS-02`, `P1-ARCH-05`, `P2-OPS-02`, `tasks/todo.md#L745`)
-- [x] **Task 9.2**: Fail-closed production env validation & remove `ephemeralDevSecret` fallback (`P0-OPS-03`, `P0-SEC-04`, `tasks/todo.md#L745`)
-- [x] **Task 9.3**: Harden MongoDB serverless pool (`maxPoolSize <= 5`), drop-cache eviction & `scripts/db-indexes.mjs` (`P0-DB-01`, `P2-DB-03`)
-- [x] **Task 9.4**: Skip MongoDB connect in `hooks.server.ts` when `sq_session` absent & add `handleError` (`P1-ARCH-04`, `P1-PERF-01`)
-- [x] **Task 9.5**: Add GitHub Actions CI workflow (`.github/workflows/ci.yml`) (`P0-OPS-01`, `P1-TEST-04`)
-- [x] **Checkpoint 9**: `npm run verify` (zero adapter warning), prod env fail-closed tests, zero DB hit on guest SSR
+- [ ] **Task 2.1**: Implement `shooter/progression/{types,save}.ts` (`UnifiedGameMetrics`, score submission digest) & unit tests _(M)_
+- [ ] **Task 2.2**: Implement `src/lib/server/games/shooter-plugin.ts` (bounds, replay plausibility & state reconciliation) & plugin unit tests _(M)_
+- [ ] **Checkpoint 2**: `npm run check && npm run lint && npm run test:unit`
 
-### Phase 10: Security, Auth Hardening & Distributed Anti-Cheat _(`P0` Security)_
+### Phase 3: PixiJS v8 Renderer, HUD/Touch Runtime & Platform Activation
 
-- [x] **Task 10.1**: Fix Google OAuth unverified linking, async `scrypt`, OAuth `next` redirect & `E11000` handling (`P0-SEC-03`, `P1-SEC-01`, `P2-SEC-03`, `P2-DB-01`)
-- [x] **Task 10.2**: Persist single-use `runToken` consumption in MongoDB (`run_tokens` TTL), bind `boardKey` & preserve tokens on OCC retry (`P0-SEC-01`, `P1-DB-04`)
-- [x] **Task 10.3**: Tighten Kerb/Neon server score bounds, add deterministic competitive replay verification & aggregate cross-game medals (`P0-SEC-02`, `P1-DB-02`, `tasks/todo.md#L744`)
-- [x] **Task 10.4**: Add idempotent `submissionId` score retries & Kerb client token/ghost generation guards (`audit`, `P1-DB-04`, `P2-SEC-01`)
-- [x] **Task 10.5**: Implement distributed rate limiting & Turnstile/CAPTCHA hooks on auth, support & score routes (`P0-SEC-05`)
-- [x] **Task 10.6**: Add strict CSP (`kit.csp`) & HTTP security headers in `hooks.server.ts` (`P1-SEC-02`)
-- [x] **Task 10.7**: Strip `.env` errors from API/UI, cap score body (`8 KB`), validate `APP_ORIGIN` & revoke sessions on password change (`P2-SEC-02`, `P2-SEC-04`)
-- [x] **Checkpoint 10**: `npm run verify`, full anti-cheat/OAuth/rate-limit/CSP unit & integration tests
+- [ ] **Task 3.1**: Implement pooled `ShooterPixiScene` (`pixi-scene.ts`) with `'pixi.js/unsafe-eval'`, HiDPI cap, Day/Night palette & WebGL recovery _(M)_
+- [ ] **Task 3.2**: Implement tactical HUD/modals (`shooter-hud.ts`), multi-input (`input-handler.ts`), & `touchPresence`-gated mobile sticks (`shooter-touch.ts`) _(M)_
+- [ ] **Task 3.3**: Wire `createShooterGame()` (`PlayableGame`), register client/server runtimes, activate `status: 'playable'`, & verify bundle split _(M)_
+- [ ] **Checkpoint 3**: `npm run format && npm run verify` (`0` Pixi leakage in `/`, `<= 450` lines per module)
 
-### Phase 11: Legal, Privacy Compliance & Operations Readiness _(`P0` Legal + `P1` Ops)_
+### Phase 4: Browser E2E, Mobile Touch, Leak Audit & Release Gate
 
-- [x] **Task 11.1**: Implement `GET /api/account/export`, `DELETE /api/account`, outbox wipe on logout & honest `503` on `/api/support` (`P0-LEGAL-01`, `P2-SEC-03`)
-- [x] **Task 11.2**: Add operator legal identity, sub-processors, COPPA 13+ age gate & explicit Terms consent (`P0-LEGAL-02`, `P1-LEGAL-01`, `P1-LEGAL-03`, `P2-LEGAL-02`)
-- [x] **Task 11.3**: Add `GET /api/health` readiness endpoint, structured logging & `hooks.client.ts` Sentry hooks (`P1-OPS-01`, `P1-OPS-02`)
-- [x] **Task 11.4**: Add per-game runtime kill-switch (`DISABLED_GAMES`/`game_flags`) & cookieless game telemetry (`P1-OPS-03`, `P1-OPS-04`)
-- [x] **Task 11.5**: Add dynamic `/sitemap.xml`, absolute OG/canonical URLs, `noindex` on auth routes & `ASSET_LICENSES.md` (`P1-LEGAL-02`, `P2-LEGAL-01`)
-- [x] **Checkpoint 11**: `npm run verify`, GDPR export/delete & `/api/health` checks, `/sitemap.xml` check
-
-### Phase 12: Engine, Input, Audio, Mobile DPR & GPU Stability _(`P0` WebGL + `audit` Runtime)_
-
-- [x] **Task 12.1**: Add `webglcontextlost`/`restored` recovery + `InstancedMesh.dispose()` & shadow target disposal in Kerb (`P0-GAME-01`, `audit/#7`)
-- [x] **Task 12.2**: Suspend paused RAF loops across all 3 games & silence audio when `document.hidden` (`P1-GAME-01`, `audit/#3`)
-- [x] **Task 12.3**: Unify Kerb `sound-engine.ts` onto single `platformAudio` context, sync reactive mute & WebKit interruption recovery (`P1-GAME-03`, `P2-GAME-02`, `audit/#3`)
-- [x] **Task 12.4**: Enforce play-surface `wheel`/`contextmenu` cancellation, `P` pause policy, real `pointerType === 'touch'` & mobile `1.5` DPR cap (`audit/#4`, `P2-GAME-01`, `P2-GAME-03`)
-- [x] **Task 12.5**: Merge Kerb car sub-meshes, add mobile quality tier & `renderer.compile()` warm-up (`P1-GAME-04`)
-- [x] **Task 12.6**: Version local saves/replays, add IndexedDB abort/memory fallbacks, cap `PongSave.winIds` & migrate Ping Pong onto `createAccountStateController` (`audit/#8`, `P1-DB-01`, `P2-TEST-04`)
-- [x] **Task 12.7**: Fix Night FOUC, add modal `use:trapFocus`, WCAG AA `--ka-ink-muted` contrast & `prefers-reduced-motion` (`P2-ARCH-03`, `P2-PERF-03`)
-- [x] **Checkpoint 12**: `npm run verify`, DPR 3 mobile portrait/landscape E2E, wheel/contextmenu/touch & WebGL context-loss tests
-
-### Phase 13: 40-Game Platform Decoupling, Caching & Scaling Architecture _(`P1` Scaling)_
-
-- [x] **Task 13.1**: Fix Hub metrics `ownerId` key mismatch, avoid importing full game catalogs on `/` & fix `GameCard` CLS (`audit/README.md`, `P1-PERF-02`, `P2-PERF-02`)
-- [x] **Task 13.2**: Decouple `client-auth` & `LeaderboardSection` from game modules; make `GameManifest`/`GameThumbnail` data-driven (`P1-ARCH-01`, `P1-ARCH-02`, `audit/#6`)
-- [x] **Task 13.3**: Delete redundant static game routes, extract `timing.ts`, lazy-load server plugins & hydrate auth in `+layout.server.ts` (`P1-ARCH-03`, `P2-ARCH-02`, `P2-ARCH-04`, `audit` 0–1 click UX)
-- [x] **Task 13.4**: Fix `GameShell` imperative init cancellation race, add `<svelte:boundary>` + `+error.svelte` + preload progress UI (`audit/#5`, `P2-ARCH-01`, `P2-ARCH-05`, `P2-PERF-01`)
-- [x] **Task 13.5**: Enable static prerendering, CDN `Cache-Control` headers, per-pack audio manifests & trim unbuilt `static/audio/` packs (`P1-ARCH-06`, `P1-PERF-03`, `P1-PERF-04`)
-- [x] **Task 13.6**: Add MongoDB `metrics` projection on `listUserGameStates`, daily/weekly leaderboards, rank/cursor pagination & `scripts/migrate.ts` (`P1-DB-03`, `P1-DB-05`, `P2-DB-04`)
-- [x] **Checkpoint 13**: `npm run verify` (`0` game bytes in `+layout` chunk), Hub cold-load transfer re-measurement vs baseline
-
-### Phase 14: Integration/E2E Verification Suite & Game #4 Readiness Gate _(`P1` Testing + Architecture Blueprint)_
-
-- [x] **Task 14.1**: Add real MongoDB repository & 18-route API integration tests + Vitest coverage thresholds (`P1-TEST-01`, `P1-TEST-02`, `P1-TEST-04`)
-- [x] **Task 14.2**: Add unmocked authenticated E2E, shared `GameShell` lifecycle adapter E2E, WebKit/mobile Playwright & `G:`/`T:`/`MB` 5× leak assertions (`P1-TEST-03`, `P2-TEST-01..03`, `audit`)
-- [x] **Task 14.3**: Remove empty legacy API dirs, fix `--ka-surface-subtle`, split `>500`-line modules (`session.ts`, `GameCanvas.svelte`, `audio-engine.ts`) & standardize naming (`P2-AGENT-07`, `P2-TEST-05`, `P3-ARCH-01`, `P3-TEST-01`, `P3-AGENT-09`)
-- [x] **Task 14.4**: Execute Game #4 onboarding gate (`/add-dependency` evaluation for PixiJS/Rapier2D/GSAP, Vite chunks, `AssetLoader`, 7-point Production Gate) (`P3-GAME-01`, `multi_game_web_platform_architecture.md`)
-- [x] **Checkpoint 14 (Release Ready)**: Full `npm run verify`, `tests/integration/*`, Chromium + WebKit + mobile E2E, 5× `?perf=1` leak check, & `.agent/memory/` updates
-
-### Optional Phase 15: Post-Scale Enhancements (`P3` Backlog)
-
-- `P3-OPS-01`: Offload 40+ game binary media packs to external R2/S3 CDN with immutable URLs.
-- `P3-SEC-01`: Shared `RealtimeTransport` contract + Cloudflare Durable Objects / external WS room gateway before adding networked multiplayer.
-- `P3-LEGAL-01..03`: PWA `manifest.webmanifest` + Service Worker, Paraglide i18n, and consent-gated `AdSlot` monetization hooks.
+- [ ] **Task 4.1**: Add `tests/e2e/shooter/shooter.spec.ts`, add `'shooter'` to `shared-shell-lifecycle.spec.ts` & transfer budget in `hub.spec.ts` _(M)_
+- [ ] **Task 4.2**: Execute `?perf=1` `5×` leak stress check, update `.agent/memory/{decisions,known-issues}.md`, & run full release gate _(S)_
+- [ ] **Checkpoint 4**: All unit, build, Chromium/WebKit/mobile E2E & `?perf=1` leak checks pass cleanly
 
 ## Risks and Mitigations
 
-| Risk                                                                  | Impact | Mitigation                                                                                                              |
-| :-------------------------------------------------------------------- | :----- | :---------------------------------------------------------------------------------------------------------------------- |
-| Serverless runtime mismatch (Vercel Node vs Cloudflare TCP)           | High   | Confirm target host before Phase 9; validate `mongodb` + `nodemailer` connectivity in preview before prod               |
-| Anti-cheat `submissionId` / replay breaks offline `score-outbox`      | High   | Keep replay payload compact (`InputFrame[]` / run digest) and verify backward compatibility with existing queued scores |
-| Pause shortcut switch (`Esc` -> `P`) surprises existing players/tests | Medium | Update `GameShell` tooltips/badges, game modals, and Playwright selectors together in Task 12.4                         |
-| Premature PixiJS/Rapier/Howler/Threlte installation bloats bundles    | Medium | Enforce `/add-dependency` benchmark + explicit user approval gate in Task 14.4                                          |
+| Risk                                                                           | Impact | Mitigation                                                                                                                                           |
+| :----------------------------------------------------------------------------- | :----- | :--------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GameShell` shortcut conflict (`KeyR` restart, `KeyF` fullscreen vs reload)    | Medium | Bind manual reload to `KeyE` / HUD button / optional `Right Click` (cancelled `contextmenu`) plus auto-reload on empty clip; keep `KeyR`/`KeyF` pure |
+| PixiJS chunk leakage into `/` or `vendor-rapier2d` pull                        | High   | Keep `'pixi'` free of `@dimforge/rapier2d-compat` imports, follow `'pixi.js/unsafe-eval'` pattern, and assert URLs/bytes in `hub.spec.ts`            |
+| `static/audio/` unit test hardcoded file count (`50` -> `63`)                  | Low    | Update `tests/unit/platform/audio-manifest.test.ts` cleanly in Task 1.1 (`63` total cues; verify `oggBytes <= 600_000`, projected ~`452 KB`)         |
+| Mid-tap touch control layout shift on menu (`known-issues.md` Pac-Man pitfall) | Medium | Mount virtual joysticks only while `touchPresence.active && phase === 'playing'` (`hidden` on `menu`, `paused`, `gameover`)                          |
 
-## Open Questions (Confirm Before Executing Affected Phases)
+## Open Questions (Confirm Before Starting Phase 1 Implementation)
 
-1. **Primary Deployment Host (Phase 9.1):** Confirm **Vercel** (`@sveltejs/adapter-vercel`, recommended for current `mongodb`/`nodemailer`) vs **Cloudflare Pages/Workers** (`@sveltejs/adapter-cloudflare`, requires HTTP/TCP proxy changes).
-2. **Pause Key Policy (Phase 12.4):** Confirm removing `Escape` from in-game pause in favor of `P` only (leaving `Escape` for browser fullscreen & modal dismissal per `.agent/rules/08` and `audit/#4`), vs keeping `Escape` outside fullscreen.
-3. **Rate Limiter Backend (Phase 10.5):** Prefer MongoDB TTL `rate_limits` collection (zero new vendor) or Upstash Redis (`@upstash/ratelimit`)?
-4. **Legal Operator & Age Gate (Phase 11.2):** Provide operator name, contact email, and governing law for `/privacy` & `/terms`, and confirm 13+ account gate routing younger players to Guest mode.
-5. **Game #4 Engine Selection (Phase 14.4):** Confirm which game will be #4 and whether to evaluate `pixi.js` + `@dimforge/rapier2d-compat` (+ `gsap`) via `/add-dependency`.
-
-## Project-Wide Definition of Done
-
-1. Zero `any`, `@ts-ignore`, `@ts-nocheck`, or `eslint-disable`.
-2. `npm run format && npm run verify` passes with zero errors/warnings and zero `>500 kB` unexpected shared chunks.
-3. Relevant Vitest unit, integration, and Playwright E2E + `?perf=1` 5× leak assertions pass after final edits.
-4. `.agent/memory/decisions.md` and `.agent/memory/known-issues.md` are updated on architectural decisions or pitfalls.
+1. **Physics Engine Choice (`engine: 'pixi'` vs `'pixi-rapier2d'`)**: Confirm using **PixiJS v8 + pure TS deterministic 60 Hz simulation (`engine: 'pixi'`)** (fast headless tests, `~1.3 MB` smaller payload than WASM) rather than loading Rapier2D WASM unless you want rigid-body physics crates/ricochets.
+2. **Git Tracking of Moved `dev-/` Prototypes**: Moving `dev-/` -> `dev/` removed the tracked `dev-/` files added in `dcc3165` (`"html file for share"`). Confirm whether you want `D dev-/...` committed cleanly (keeping HTML prototypes locally in gitignored `dev/`) or left out of commits.
+3. **Gameplay Scope & Naming**: Confirm title **`Shooter`** (`slug: 'shooter'`), 2 arenas (`Warehouse Sector`, `Foundry Yard`), and `Wave Survival` leaderboard boards (`warehouse`, `foundry`) before Phase 1 begins.
