@@ -84,6 +84,7 @@ export function createShooterGame(): PlayableGame {
 			cancelAnimationFrame(rafId);
 			rafId = 0;
 		}
+		scene?.setTickerActive(false);
 		accumulator.reset();
 	}
 
@@ -262,6 +263,7 @@ export function createShooterGame(): PlayableGame {
 
 	function startLoop(): void {
 		if (destroyed || !isActivePlay() || rafId !== 0) return;
+		scene?.setTickerActive(true);
 		lastTimeMs = performance.now();
 		accumulator.reset();
 		rafId = requestAnimationFrame(frame);

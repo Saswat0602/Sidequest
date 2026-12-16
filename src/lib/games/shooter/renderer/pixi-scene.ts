@@ -1,5 +1,5 @@
 import 'pixi.js/unsafe-eval';
-import { Application, Graphics } from 'pixi.js';
+import { Application, Graphics, Ticker } from 'pixi.js';
 import { SHOOTER_WALL_THICKNESS } from '#lib/games/shooter/game/arenas.js';
 import type { ShooterArenaDef, ShooterSnapshot } from '#lib/games/shooter/game/types.js';
 import { BARREL_RADIUS, ENEMY_SPECS, PLAYER_RADIUS } from '#lib/games/shooter/game/weapons.js';
@@ -89,7 +89,20 @@ export class ShooterPixiScene {
 		this.app.stage.addChild(this.dynamicLayer);
 		host.appendChild(canvas);
 		this.initialized = true;
+		this.setTickerActive(false);
 		if (this.arena) this.redrawStaticArena();
+	}
+
+	setTickerActive(active: boolean): void {
+		if (this.destroyed || !this.initialized) return;
+		if (active) {
+			Ticker.system.start();
+			return;
+		}
+		Ticker.system.autoStart = false;
+		Ticker.system.stop();
+		Ticker.shared.autoStart = false;
+		Ticker.shared.stop();
 	}
 
 	getCanvas(): HTMLCanvasElement | null {
@@ -352,6 +365,10 @@ export class ShooterPixiScene {
 		this.destroyed = true;
 		this.detachContextListeners?.();
 		this.detachContextListeners = null;
+		Ticker.system.autoStart = false;
+		Ticker.system.stop();
+		Ticker.shared.autoStart = false;
+		Ticker.shared.stop();
 		if (this.initialized) {
 			this.initialized = false;
 			this.app.destroy(

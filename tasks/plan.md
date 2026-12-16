@@ -65,7 +65,7 @@ Build **Shooter (`shooter`)** from scratch as Side Quest's **6th playable game**
 
 ### Phase 4: Browser E2E, Mobile Touch, Leak Audit & Release Gate
 
-- [ ] **Task 4.1**: Add `tests/e2e/shooter/shooter.spec.ts`, add `'shooter'` to `shared-shell-lifecycle.spec.ts` & transfer budget in `hub.spec.ts` _(M)_
+- [x] **Task 4.1**: Add `tests/e2e/shooter/shooter.spec.ts`, add `'shooter'` to `shared-shell-lifecycle.spec.ts` & transfer budget in `hub.spec.ts` _(M)_
 - [ ] **Task 4.2**: Execute `?perf=1` `5×` leak stress check, update `.agent/memory/{decisions,known-issues}.md`, & run full release gate _(S)_
 - [ ] **Checkpoint 4**: All unit, build, Chromium/WebKit/mobile E2E & `?perf=1` leak checks pass cleanly
 

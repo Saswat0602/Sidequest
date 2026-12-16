@@ -879,26 +879,32 @@ test.describe('Multi-game Hub launcher', () => {
 		const pacman = await measureRouteTransfer('/games/pacman', async (p) => {
 			await expect(p.getByTestId('pacman-menu')).toBeVisible({ timeout: 15_000 });
 		});
+		const shooter = await measureRouteTransfer('/games/shooter', async (p) => {
+			await expect(p.getByTestId('shooter-menu')).toBeVisible({ timeout: 15_000 });
+		});
 
 		console.info(
-			`[Transfer Budget] hub=${(hub.wireBytes / 1024).toFixed(1)} kB gz (${(hub.rawBytes / 1024).toFixed(1)} kB raw), kerb=${(kerb.wireBytes / 1024).toFixed(1)} kB gz (${(kerb.rawBytes / 1024).toFixed(1)} kB raw), ping-pong=${(pong.wireBytes / 1024).toFixed(1)} kB gz (${(pong.rawBytes / 1024).toFixed(1)} kB raw), neon-dash=${(dash.wireBytes / 1024).toFixed(1)} kB gz (${(dash.rawBytes / 1024).toFixed(1)} kB raw), skyhook=${(skyhook.wireBytes / 1024).toFixed(1)} kB gz (${(skyhook.rawBytes / 1024).toFixed(1)} kB raw), pacman=${(pacman.wireBytes / 1024).toFixed(1)} kB gz (${(pacman.rawBytes / 1024).toFixed(1)} kB raw)`
+			`[Transfer Budget] hub=${(hub.wireBytes / 1024).toFixed(1)} kB gz (${(hub.rawBytes / 1024).toFixed(1)} kB raw), kerb=${(kerb.wireBytes / 1024).toFixed(1)} kB gz (${(kerb.rawBytes / 1024).toFixed(1)} kB raw), ping-pong=${(pong.wireBytes / 1024).toFixed(1)} kB gz (${(pong.rawBytes / 1024).toFixed(1)} kB raw), neon-dash=${(dash.wireBytes / 1024).toFixed(1)} kB gz (${(dash.rawBytes / 1024).toFixed(1)} kB raw), skyhook=${(skyhook.wireBytes / 1024).toFixed(1)} kB gz (${(skyhook.rawBytes / 1024).toFixed(1)} kB raw), pacman=${(pacman.wireBytes / 1024).toFixed(1)} kB gz (${(pacman.rawBytes / 1024).toFixed(1)} kB raw), shooter=${(shooter.wireBytes / 1024).toFixed(1)} kB gz (${(shooter.rawBytes / 1024).toFixed(1)} kB raw)`
 		);
 		expect(hub.urls.some((u) => /pixi|rapier/i.test(u))).toBe(false);
 		expect(kerb.urls.some((u) => /pixi|rapier/i.test(u))).toBe(false);
 		expect(pong.urls.some((u) => /pixi|rapier|three/i.test(u))).toBe(false);
 		expect(dash.urls.some((u) => /pixi|rapier|three/i.test(u))).toBe(false);
 		expect(pacman.urls.some((u) => /pixi|rapier|three/i.test(u))).toBe(false);
+		expect(shooter.urls.some((u) => /rapier|three/i.test(u))).toBe(false);
 		expect(hub.wireBytes).toBeLessThan(120 * 1024);
 		expect(kerb.wireBytes).toBeLessThan(360 * 1024);
 		expect(pong.wireBytes).toBeLessThan(260 * 1024);
 		expect(dash.wireBytes).toBeLessThan(260 * 1024);
 		expect(skyhook.wireBytes).toBeLessThan(2200 * 1024);
 		expect(pacman.wireBytes).toBeLessThan(260 * 1024);
+		expect(shooter.wireBytes).toBeLessThan(520 * 1024);
 		expect(hub.rawBytes).toBeLessThan(320 * 1024);
 		expect(kerb.rawBytes).toBeLessThan(1100 * 1024);
 		expect(pong.rawBytes).toBeLessThan(480 * 1024);
 		expect(dash.rawBytes).toBeLessThan(480 * 1024);
 		expect(skyhook.rawBytes).toBeLessThan(5500 * 1024);
 		expect(pacman.rawBytes).toBeLessThan(480 * 1024);
+		expect(shooter.rawBytes).toBeLessThan(1300 * 1024);
 	});
 });

@@ -300,15 +300,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Desktop Chromium, WebKit, and `390x844` Mobile Chrome Playwright tests pass for `/games/shooter`.
-- [ ] `shared-shell-lifecycle.spec.ts` passes launch -> active input -> `KeyP` pause -> resume -> restart -> `KeyM` mute -> Hub exit across all 6 playable games.
-- [ ] `hub.spec.ts` transfer check verifies `/games/shooter` stays cleanly under budget and downloads `0` bytes of `three` or `rapier2d`.
+- [x] Desktop Chromium, WebKit, and `390x844` Mobile Chrome Playwright tests pass for `/games/shooter`.
+- [x] `shared-shell-lifecycle.spec.ts` passes launch -> active input -> `KeyP` pause -> resume -> restart -> `KeyM` mute -> Hub exit across all 6 playable games.
+- [x] `hub.spec.ts` transfer check verifies `/games/shooter` stays cleanly under budget and downloads `0` bytes of `three` or `rapier2d`.
 
 **Verification:**
 
-- [ ] Tests pass: `MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/shooter/shooter.spec.ts tests/e2e/shared-shell-lifecycle.spec.ts tests/e2e/hub.spec.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Verify touch pads do not appear on menu and remain stationary across taps.
+- [x] Tests pass: `MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/shooter/shooter.spec.ts tests/e2e/shared-shell-lifecycle.spec.ts tests/e2e/hub.spec.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Verify touch pads do not appear on menu and remain stationary across taps.
 
 **Dependencies:** Checkpoint 3
 

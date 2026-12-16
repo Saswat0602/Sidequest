@@ -123,6 +123,30 @@ const SHELL_GAMES: readonly ShellGameFixture[] = [
 			await expect(page.getByTestId('pacman-pause-modal')).toHaveCount(0);
 			await expect(page.getByTestId('pacman-score')).toHaveText('00');
 		}
+	},
+	{
+		slug: 'shooter',
+		startPlay: async (page) => {
+			await page.getByTestId('shooter-start-btn').click();
+			await expect(page.getByTestId('shooter-menu')).toHaveCount(0);
+			await expect(page.getByLabel('Shooter Tactical Arena')).toBeVisible();
+		},
+		sendActiveInput: async (page) => {
+			await page.keyboard.press('Digit2');
+			await page.keyboard.press('Space');
+		},
+		assertPaused: async (page) => {
+			await expect(page.getByTestId('shooter-pause-modal')).toBeVisible();
+			await expect(page.getByTestId('shell-pause-btn')).toContainText('Resume');
+		},
+		assertResumed: async (page) => {
+			await expect(page.getByTestId('shooter-pause-modal')).toHaveCount(0);
+			await expect(page.getByTestId('shell-pause-btn')).toContainText('Pause');
+		},
+		assertRestarted: async (page) => {
+			await expect(page.getByTestId('shooter-pause-modal')).toHaveCount(0);
+			await expect(page.getByTestId('shooter-score')).toHaveText('0');
+		}
 	}
 ];
 
