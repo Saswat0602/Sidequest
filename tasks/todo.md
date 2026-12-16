@@ -141,15 +141,15 @@
 
 **Acceptance criteria:**
 
-- [ ] `shooterSaveDescriptor` safely sanitizes corrupt payloads, merges per-arena `bestScore`/`bestWave`/`bestKills`/`medal` monotonically across devices, and outputs `UnifiedGameMetrics` for Hub cards.
-- [ ] `createShooterScoreSubmission` binds `boardKey` (`warehouse` | `foundry`), `runToken`, score/wave/kill metadata, and compact integer replay summary.
-- [ ] Unit tests verify corrupt parsing, monotonic merges, star calculation, and metric extraction.
+- [x] `shooterSaveDescriptor` safely sanitizes corrupt payloads, merges per-arena `bestScore`/`bestWave`/`bestKills`/`medal` monotonically across devices, and outputs `UnifiedGameMetrics` for Hub cards.
+- [x] `createShooterScoreSubmission` binds `boardKey` (`warehouse` | `foundry`), `runToken`, score/wave/kill metadata, and compact integer replay summary.
+- [x] Unit tests verify corrupt parsing, monotonic merges, star calculation, and metric extraction.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/shooter/progression.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Confirm `save.ts` imports zero DOM, Svelte, or `pixi.js` APIs.
+- [x] Tests pass: `npm run test:unit -- tests/unit/shooter/progression.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Confirm `save.ts` imports zero DOM, Svelte, or `pixi.js` APIs.
 
 **Dependencies:** Task 1.4
 
