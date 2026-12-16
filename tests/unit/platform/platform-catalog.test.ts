@@ -38,6 +38,15 @@ describe('Platform game catalog, theme & storage helpers', () => {
 
 		const accents = new Set(Object.values(GAME_ACCENT_PRESETS).map((p) => p.accent));
 		expect(accents.size).toBe(Object.keys(GAME_ACCENT_PRESETS).length);
+
+		const shooter = getGameBySlug('shooter');
+		expect(shooter).not.toBeNull();
+		expect(shooter?.engine).toBe('pixi');
+		expect(shooter?.audioPack).toBe('shooter');
+		expect(shooter?.thumbnailSrc).toBe('/thumbnails/shooter.svg');
+		expect(shooter?.ogImage).toBe('/og/shooter.png');
+		expect(shooter?.theme.accent).toBe(GAME_ACCENT_PRESETS.gunmetal.accent);
+		expect(shooter?.leaderboard?.primaryOptions.map((o) => o.id)).toEqual(['warehouse', 'foundry']);
 	});
 
 	it('persists and recovers Day / Night theme modes safely', () => {

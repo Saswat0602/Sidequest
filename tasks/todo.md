@@ -43,15 +43,15 @@
 
 **Acceptance criteria:**
 
-- [ ] `GAME_ACCENT_PRESETS` keeps all preset accent colors unique with >= 4.5:1 text contrast on Day/Night cards.
-- [ ] `static/thumbnails/shooter.svg` (`20:9` viewBox `400x180`) and `static/og/shooter.png` (`1200x630`) exist and are cataloged in `ASSET_LICENSES.md`.
-- [ ] `getGameBySlug('shooter')` resolves cleanly with `audioPack: 'shooter'` and `leaderboard` schema for `warehouse` & `foundry`.
+- [x] `GAME_ACCENT_PRESETS` keeps all preset accent colors unique with >= 4.5:1 text contrast on Day/Night cards.
+- [x] `static/thumbnails/shooter.svg` (`20:9` viewBox `400x180`) and `static/og/shooter.png` (`1200x630`) exist and are cataloged in `ASSET_LICENSES.md`.
+- [x] `getGameBySlug('shooter')` resolves cleanly with `audioPack: 'shooter'` and `leaderboard` schema for `warehouse` & `foundry`.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/platform/platform-catalog.test.ts tests/unit/server/sitemap-and-seo.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Inspect `static/thumbnails/shooter.svg` and `static/og/shooter.png` visually for clean Day/Night legibility.
+- [x] Tests pass: `npm run test:unit -- tests/unit/platform/platform-catalog.test.ts tests/unit/server/sitemap-and-seo.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Inspect `static/thumbnails/shooter.svg` and `static/og/shooter.png` visually for clean Day/Night legibility.
 
 **Dependencies:** Task 1.1
 

@@ -2,7 +2,7 @@ import type { GameControlBinding } from '#lib/platform/engine/types.js';
 
 export type GameAvailability = 'playable' | 'coming-soon';
 
-export type GameAccentPresetId = 'crimson' | 'forest' | 'cobalt' | 'ochre' | 'indigo';
+export type GameAccentPresetId = 'crimson' | 'forest' | 'cobalt' | 'ochre' | 'indigo' | 'gunmetal';
 
 export type GameCategory = 'Racing' | 'Arcade' | 'Platformer' | 'Physics' | 'Action' | '2-Player';
 
@@ -59,10 +59,17 @@ export const GAME_ACCENT_PRESETS: Readonly<Record<GameAccentPresetId, GameThemeT
 		accentHover: '#303a5c',
 		accentTextDay: '#343f66',
 		accentTextNight: '#8e9cd1'
+	},
+	gunmetal: {
+		presetId: 'gunmetal',
+		accent: '#3b4d5e',
+		accentHover: '#2d3c4a',
+		accentTextDay: '#2d3c4a',
+		accentTextNight: '#94adc2'
 	}
 };
 
-export type GameEngineKind = 'three' | 'canvas2d' | 'svelte' | 'pixi-rapier2d';
+export type GameEngineKind = 'three' | 'canvas2d' | 'svelte' | 'pixi' | 'pixi-rapier2d';
 
 export interface GameLeaderboardOption {
 	readonly id: string;
@@ -340,6 +347,56 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 				{ key: 'medal', label: 'Medal', fallback: 'none' }
 			],
 			emptyText: 'No arcade high scores posted yet.'
+		}
+	},
+	{
+		id: 'shooter',
+		slug: 'shooter',
+		title: 'Shooter',
+		version: '1.0.0',
+		engine: 'pixi',
+		enabled: true,
+		genre: 'Top-Down Tactical Arena',
+		categories: ['Action', 'Arcade'],
+		viewportMode: 'fill',
+		status: 'coming-soon',
+		route: '/games/shooter',
+		thumbnailSrc: '/thumbnails/shooter.svg',
+		ogImage: '/og/shooter.png',
+		audioPack: 'shooter',
+		tagline:
+			'Switch between 4 weapons, dodge-roll fire, trigger explosive barrels, and clear waves.',
+		theme: GAME_ACCENT_PRESETS.gunmetal,
+		accentColor: GAME_ACCENT_PRESETS.gunmetal.accent,
+		inputSupport: {
+			badge: 'Touch & Keyboard',
+			keyboard: true,
+			touch: true,
+			gamepad: true
+		},
+		highlights: ['4 tactical weapons', 'Explosive barrel chains', 'Dual-stick touch & gamepad'],
+		controlsSummary: 'WASD Move · Mouse Aim/Fire · E Reload · Space Dodge Roll · 1-4 Swap',
+		controls: [
+			{ keys: ['W', 'A', 'S', 'D'], action: 'Move Operator' },
+			{ keys: ['Click'], action: 'Aim & Fire Weapon' },
+			{ keys: ['E'], action: 'Reload Magazine' },
+			{ keys: ['Space'], action: 'Dodge Roll (I-Frames)' },
+			{ keys: ['1-4', 'Q'], action: 'Switch Weapon' }
+		],
+		leaderboard: {
+			tabTestId: 'board-tab-shooter',
+			tableLabel: 'Shooter arena survival high scores',
+			primaryOptions: [
+				{ id: 'warehouse', label: 'Warehouse Sector' },
+				{ id: 'foundry', label: 'Foundry Yard' }
+			],
+			playerColumnLabel: 'Operator',
+			scoreColumnLabel: 'High Score',
+			metaColumns: [
+				{ key: 'wave', label: 'Wave', fallback: '1' },
+				{ key: 'medal', label: 'Medal', fallback: 'none' }
+			],
+			emptyText: 'No combat runs posted yet.'
 		}
 	}
 ];
