@@ -232,15 +232,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Zero shortcut conflicts with `<GameShell>` (`P` Pause, `R` Restart, `M` Mute, `F` Fullscreen, `Escape`); every HUD button calls `btn.blur()` on click.
-- [ ] Mobile touch controls remain unmounted on `'menu'`, `'paused'`, and `'gameover'`, eliminating mid-tap button layout shifts.
-- [ ] Play surface cancels `wheel` (non-passive) and `contextmenu` and sets `touch-action: none; user-select: none`.
+- [x] Zero shortcut conflicts with `<GameShell>` (`P` Pause, `R` Restart, `M` Mute, `F` Fullscreen, `Escape`); every HUD button calls `btn.blur()` on click.
+- [x] Mobile touch controls remain unmounted on `'menu'`, `'paused'`, and `'gameover'`, eliminating mid-tap button layout shifts.
+- [x] Play surface cancels `wheel` (non-passive) and `contextmenu` and sets `touch-action: none; user-select: none`.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run check && npm run lint`
-- [ ] Build succeeds: `npm run build`
-- [ ] Manual check: Verify every `data-testid` selector cleanly avoids colliding with `GameShell` toolbar buttons.
+- [x] Tests pass: `npm run check && npm run lint`
+- [x] Build succeeds: `npm run build`
+- [x] Manual check: Verify every `data-testid` selector cleanly avoids colliding with `GameShell` toolbar buttons.
 
 **Dependencies:** Task 1.4, Task 2.1
 
