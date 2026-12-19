@@ -1,0 +1,261 @@
+import { addFlash, addShake, spawnShockwave } from '#lib/games/nebula-dash/game/abilities.js';
+import { POWERUP_ORDER } from '#lib/games/nebula-dash/game/catalog.js';
+import type { NebulaFrameEvents } from '#lib/games/nebula-dash/game/events.js';
+import type { NebulaPools } from '#lib/games/nebula-dash/game/pools.js';
+import {
+	NEBULA_WORLD_W,
+	type DifficultySpec,
+	type EnemySlot,
+	type PlayerState,
+	type TurretState
+} from '#lib/games/nebula-dash/game/types.js';
+
+export function spawnEnemyBullet(
+	pools: NebulaPools,
+	x: number,
+	y: number,
+	vx: number,
+	vy: number,
+	damage: number,
+	color: string,
+	radius: number,
+	isMine = false
+): void {
+	const b = pools.acquire(pools.enemyBullets);
+	if (!b) return;
+	b.x = x;
+	b.y = y;
+	b.prevX = x;
+	b.prevY = y;
+	b.vx = vx;
+	b.vy = vy;
+	b.damage = damage;
+	b.color = color;
+	b.radius = radius;
+	b.pierce = 0;
+	b.homing = false;
+	b.cryo = 0;
+	b.life = isMine ? 7.5 : 6;
+	b.isMine = isMine;
+	b.grazed = false;
+	b.lastHitA = -1;
+	b.lastHitB = -1;
+	b.lastHitC = -1;
+	b.lastHitD = -1;
+}
+
+function stepBossTurret(
+	boss: EnemySlot,
+	t: TurretState,
+	player: PlayerState,
+	diff: DifficultySpec,
+	dt: number,
+	slowMult: number,
+	pools: NebulaPools,
+	ev: NebulaFrameEvents
+): void {
+	if (t.hp <= 0) return;
+	if (t.flashTimer > 0) t.flashTimer = Math.max(0, t.flashTimer - dt);
+	t.fireTimer -= dt * slowMult * diff.fireRateMult;
+	if (t.fireTimer > 0) return;
+	t.fireTimer = Math.max(0.85, 1.85 - boss.phaseNum * 0.25);
+	const tx = boss.x + t.ox;
+	const ty = boss.y + t.oy;
+	const ang = Math.atan2(player.y - ty, player.x - tx);
+	ev.enemySpreadShot = true;
+	for (let i = -1; i <= 1; i += 1) {
+		const a = ang + i * 0.14;
+		spawnEnemyBullet(
+			pools,
+			tx,
+			ty + 10,
+			Math.cos(a) * 320 * diff.bulletSpeedMult,
+			Math.sin(a) * 320 * diff.bulletSpeedMult,
+			14,
+			'#d66970',
+			5.5
+		);
+	}
+}
+
+function spawnBeam(
+	pools: NebulaPools,
+	ox: number,
+	oy: number,
+	angle: number,
+	sweepSpeed: number,
+	color: string
+): void {
+	const bm = pools.acquire(pools.beams);
+	if (!bm) return;
+	bm.ox = ox;
+	bm.oy = oy;
+	bm.angle = angle;
+	bm.prevAngle = angle;
+	bm.sweepSpeed = sweepSpeed;
+	bm.telegraph = 0.95;
+	bm.activeRemaining = 1.25;
+	bm.width = 22;
+	bm.color = color;
+}
+
+export function stepBossAI(
+	boss: EnemySlot,
+	player: PlayerState,
+	diff: DifficultySpec,
+	dt: number,
+	slowMult: number,
+	pools: NebulaPools,
+	rng: () => number,
+	ev: NebulaFrameEvents,
+	activeCount: number,
+	onSpawnSwarmer: (x: number, y: number) => void,
+	onBossPhaseBanner: (name: string, phase: number) => void
+): void {
+	const hpRatio = boss.hp / Math.max(1, boss.maxHp);
+	const targetPhase =
+		boss.maxPhases === 3 ? (hpRatio <= 0.3 ? 3 : hpRatio <= 0.65 ? 2 : 1) : hpRatio <= 0.5 ? 2 : 1;
+
+	if (targetPhase > boss.phaseNum) {
+		boss.phaseNum = targetPhase;
+		ev.bossPhaseShift = true;
+		addShake(ev, 13, 0.38);
+		addFlash(ev, 0.28, boss.color);
+		spawnShockwave(pools, boss.x, boss.y, 240, boss.color, 0.55, 6.5);
+		onBossPhaseBanner(boss.name, targetPhase);
+		const pSlot = pools.acquire(pools.pickups);
+		if (pSlot) {
+			const ang = rng() * Math.PI * 2;
+			pSlot.x = boss.x;
+			pSlot.y = boss.y + 42;
+			pSlot.prevX = pSlot.x;
+			pSlot.prevY = pSlot.y;
+			pSlot.vx = Math.cos(ang) * 45;
+			pSlot.vy = Math.sin(ang) * 45;
+			pSlot.value = 0;
+			pSlot.kind = 'powerup';
+			pSlot.powerupId = POWERUP_ORDER[Math.floor(rng() * POWERUP_ORDER.length)];
+			pSlot.life = 22;
+		}
+	}
+
+	if (boss.y < boss.targetY) {
+		boss.y += 95 * dt;
+		return;
+	}
+
+	const phaseSpeed = 1 + (boss.phaseNum - 1) * 0.38;
+	boss.x = NEBULA_WORLD_W * 0.5 + Math.sin(boss.phase * 0.62 * phaseSpeed) * 215;
+	boss.y = boss.targetY + Math.cos(boss.phase * 1.15) * 18;
+
+	if (boss.turretCount > 0) {
+		stepBossTurret(boss, boss.turret0, player, diff, dt, slowMult, pools, ev);
+		stepBossTurret(boss, boss.turret1, player, diff, dt, slowMult, pools, ev);
+	}
+
+	if ((boss.bossId === 'omega' || boss.bossId === 'citadel') && boss.phaseNum >= 2) {
+		boss.beamCooldown -= dt * slowMult;
+		if (boss.beamCooldown <= 0) {
+			boss.beamCooldown = boss.phaseNum === 3 ? 4.4 : 5.8;
+			ev.bossLaserCharge = true;
+			const baseAngle = Math.PI * 0.5;
+			if (boss.bossId === 'omega') {
+				spawnBeam(pools, -96, 62, baseAngle - 0.36, 0.42, '#c48cb8');
+				spawnBeam(pools, 96, 62, baseAngle + 0.36, -0.42, '#c48cb8');
+			} else {
+				spawnBeam(pools, 0, 52, baseAngle - 0.45, 0.65, '#d4ab4e');
+			}
+		}
+	}
+
+	boss.fireTimer -= dt * slowMult * phaseSpeed * diff.fireRateMult;
+	if (boss.fireTimer <= 0) {
+		fireBossPattern(boss, player, diff, pools, rng, ev, activeCount, onSpawnSwarmer);
+	}
+}
+
+function fireBossPattern(
+	boss: EnemySlot,
+	player: PlayerState,
+	diff: DifficultySpec,
+	pools: NebulaPools,
+	rng: () => number,
+	ev: NebulaFrameEvents,
+	activeCount: number,
+	onSpawnSwarmer: (x: number, y: number) => void
+): void {
+	const pat = boss.patternIndex % 4;
+	boss.patternIndex += 1;
+	const bSpd = diff.bulletSpeedMult;
+	ev.enemySpreadShot = true;
+
+	if (pat === 0) {
+		const count = 12 + boss.phaseNum * 4;
+		const offset = boss.phase * 0.55;
+		for (let i = 0; i < count; i += 1) {
+			const ang = (i / count) * Math.PI * 2 + offset;
+			spawnEnemyBullet(
+				pools,
+				boss.x,
+				boss.y + 22,
+				Math.cos(ang) * 260 * bSpd,
+				Math.sin(ang) * 260 * bSpd,
+				14,
+				boss.color,
+				5.5
+			);
+		}
+		boss.fireTimer = 1.15;
+	} else if (pat === 1) {
+		const baseAng = Math.atan2(player.y - boss.y, player.x - boss.x);
+		const n = 2 + boss.phaseNum;
+		for (let i = -n; i <= n; i += 1) {
+			const ang = baseAng + i * 0.11;
+			spawnEnemyBullet(
+				pools,
+				boss.x,
+				boss.y + 30,
+				Math.cos(ang) * 345 * bSpd,
+				Math.sin(ang) * 345 * bSpd,
+				15,
+				'#d49a4c',
+				6
+			);
+		}
+		boss.fireTimer = 1.0;
+	} else if (pat === 2) {
+		for (let i = -4; i <= 4; i += 1) {
+			spawnEnemyBullet(pools, boss.x + i * 26, boss.y + 34, i * 24, 300 * bSpd, 14, '#d66970', 5.5);
+		}
+		boss.fireTimer = 1.2;
+	} else {
+		const count = 10 + boss.phaseNum * 3;
+		for (let i = 0; i < count; i += 1) {
+			const ang = (i / count) * Math.PI * 2 - boss.phase * 0.7;
+			spawnEnemyBullet(
+				pools,
+				boss.x,
+				boss.y + 18,
+				Math.cos(ang) * 225 * bSpd,
+				Math.sin(ang) * 225 * bSpd,
+				14,
+				'#68c3c9',
+				5.5
+			);
+			spawnEnemyBullet(
+				pools,
+				boss.x,
+				boss.y + 18,
+				Math.cos(ang + 0.14) * 315 * bSpd,
+				Math.sin(ang + 0.14) * 315 * bSpd,
+				14,
+				boss.color,
+				4.8
+			);
+		}
+		if (boss.phaseNum >= 2 && activeCount < 7) {
+			onSpawnSwarmer(boss.x + (rng() * 140 - 70), boss.y + 40);
+		}
+		boss.fireTimer = 1.3;
+	}
+}

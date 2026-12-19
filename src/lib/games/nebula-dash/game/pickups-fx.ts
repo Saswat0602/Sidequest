@@ -1,0 +1,163 @@
+import { POWERUP_ORDER } from '#lib/games/nebula-dash/game/catalog.js';
+import type { NebulaPools } from '#lib/games/nebula-dash/game/pools.js';
+import {
+	NEBULA_WORLD_H,
+	type ComputedPlayerStats,
+	type EnemySlot,
+	type PlayerState,
+	type PowerupId
+} from '#lib/games/nebula-dash/game/types.js';
+
+function expLerp(current: number, target: number, rate: number, dt: number): number {
+	return current + (target - current) * (1 - Math.exp(-rate * dt));
+}
+
+function distSq(x1: number, y1: number, x2: number, y2: number): number {
+	const dx = x2 - x1;
+	const dy = y2 - y1;
+	return dx * dx + dy * dy;
+}
+
+export function stepPickupsAndFx(
+	pools: NebulaPools,
+	player: PlayerState,
+	stats: ComputedPlayerStats,
+	dt: number,
+	onCollectPowerup: (id: PowerupId) => void,
+	onCollectScrap: (val: number) => void
+): void {
+	const pullR2 = stats.magnetRadius * stats.magnetRadius;
+	const pwrR2 = stats.magnetRadius * 1.15 * (stats.magnetRadius * 1.15);
+	for (let i = 0; i < pools.pickups.length; i += 1) {
+		const o = pools.pickups[i];
+		if (!o.active) continue;
+		o.prevX = o.x;
+		o.prevY = o.y;
+		o.life -= dt;
+		if (o.life <= 0) {
+			o.active = false;
+			continue;
+		}
+		o.vx *= Math.exp(-3.6 * dt);
+		o.vy = expLerp(o.vy, o.kind === 'powerup' ? 68 : 82, 2.2, dt);
+		const d2 = distSq(o.x, o.y, player.x, player.y);
+		if (d2 < (o.kind === 'powerup' ? pwrR2 : pullR2)) {
+			const ang = Math.atan2(player.y - o.y, player.x - o.x);
+			o.vx = Math.cos(ang) * 520;
+			o.vy = Math.sin(ang) * 520;
+		}
+		o.x += o.vx * dt;
+		o.y += o.vy * dt;
+		if (d2 < 900) {
+			if (o.kind === 'powerup') onCollectPowerup(o.powerupId);
+			else onCollectScrap(o.value);
+			o.active = false;
+			continue;
+		}
+		if (o.y > NEBULA_WORLD_H + 40) o.active = false;
+	}
+
+	stepVisualPools(pools, dt);
+}
+
+function stepVisualPools(pools: NebulaPools, dt: number): void {
+	for (let i = 0; i < pools.particles.length; i += 1) {
+		const pt = pools.particles[i];
+		if (!pt.active) continue;
+		pt.prevX = pt.x;
+		pt.prevY = pt.y;
+		pt.life -= dt;
+		if (pt.life <= 0) {
+			pt.active = false;
+			continue;
+		}
+		const drag = Math.exp(-pt.dragRate * dt);
+		pt.vx *= drag;
+		pt.vy *= drag;
+		pt.x += pt.vx * dt;
+		pt.y += pt.vy * dt;
+	}
+	for (let i = 0; i < pools.shockwaves.length; i += 1) {
+		const sw = pools.shockwaves[i];
+		if (!sw.active) continue;
+		sw.prevRadius = sw.radius;
+		sw.life -= dt;
+		if (sw.life <= 0) {
+			sw.active = false;
+			continue;
+		}
+		const t = 1 - sw.life / Math.max(0.01, sw.maxLife);
+		sw.radius = 8 + (sw.maxRadius - 8) * (1 - Math.pow(1 - t, 3));
+	}
+	for (let i = 0; i < pools.floatingTexts.length; i += 1) {
+		const ft = pools.floatingTexts[i];
+		if (!ft.active) continue;
+		ft.prevY = ft.y;
+		ft.life -= dt;
+		if (ft.life <= 0) {
+			ft.active = false;
+			continue;
+		}
+		ft.y += ft.vy * dt;
+	}
+	for (let i = 0; i < pools.arcs.length; i += 1) {
+		const arc = pools.arcs[i];
+		if (!arc.active) continue;
+		arc.life -= dt;
+		if (arc.life <= 0) arc.active = false;
+	}
+	for (let i = 0; i < pools.afterimages.length; i += 1) {
+		const img = pools.afterimages[i];
+		if (!img.active) continue;
+		img.alpha -= dt * 3.5;
+		if (img.alpha <= 0) img.active = false;
+	}
+}
+
+export function spawnEnemyDrops(
+	pools: NebulaPools,
+	enemy: EnemySlot,
+	scrapMultiplier: number,
+	rng: () => number
+): void {
+	const totalScrap = Math.max(1, Math.round(enemy.scrap * scrapMultiplier));
+	const orbCount = enemy.isBoss ? 22 : Math.min(6, Math.max(1, Math.round(totalScrap / 4)));
+	const perOrb = Math.max(1, Math.round(totalScrap / orbCount));
+	for (let i = 0; i < orbCount; i += 1) {
+		const o = pools.acquire(pools.pickups);
+		if (!o) break;
+		const ang = rng() * Math.PI * 2;
+		const spd = 40 + rng() * 80;
+		o.x = enemy.x;
+		o.y = enemy.y;
+		o.prevX = o.x;
+		o.prevY = o.y;
+		o.vx = Math.cos(ang) * spd;
+		o.vy = Math.sin(ang) * spd;
+		o.value = perOrb;
+		o.kind = 'scrap';
+		o.powerupId = 'overdrive';
+		o.life = 17;
+	}
+	const chance = enemy.isElite
+		? 0.72
+		: enemy.kind === 'gunship' || enemy.kind === 'carrier'
+			? 0.24
+			: 0.06;
+	if (!enemy.isBoss && rng() < chance) {
+		const pSlot = pools.acquire(pools.pickups);
+		if (pSlot) {
+			const ang = rng() * Math.PI * 2;
+			pSlot.x = enemy.x;
+			pSlot.y = enemy.y;
+			pSlot.prevX = pSlot.x;
+			pSlot.prevY = pSlot.y;
+			pSlot.vx = Math.cos(ang) * 45;
+			pSlot.vy = Math.sin(ang) * 45;
+			pSlot.value = 0;
+			pSlot.kind = 'powerup';
+			pSlot.powerupId = POWERUP_ORDER[Math.floor(rng() * POWERUP_ORDER.length)];
+			pSlot.life = 22;
+		}
+	}
+}

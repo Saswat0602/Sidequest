@@ -146,15 +146,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Identical seed + inputs across 180+ ticks yield bit-identical state, kills, score, and phase transitions in Vitest.
-- [ ] Chain lightning, Phase Dash AoE, EMP Nova, and boss turret destruction never corrupt active enemy iteration indices or skip live entities.
-- [ ] `rules.ts` computes deterministic run validity bounds, medal tiers (`bronze`/`silver`/`gold`), and max plausible score functions shared cleanly with the server plugin.
+- [x] Identical seed + inputs across 180+ ticks yield bit-identical state, kills, score, and phase transitions in Vitest.
+- [x] Chain lightning, Phase Dash AoE, EMP Nova, and boss turret destruction never corrupt active enemy iteration indices or skip live entities.
+- [x] `rules.ts` computes deterministic run validity bounds, medal tiers (`bronze`/`silver`/`gold`), and max plausible score functions shared cleanly with the server plugin.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/simulation.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Verify hot-loop modules contain zero `{}`, `[]`, `.map(`, `.filter(`, or `new Set()` inside per-tick update methods.
+- [x] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/simulation.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Verify hot-loop modules contain zero `{}`, `[]`, `.map(`, `.filter(`, or `new Set()` inside per-tick update methods.
 
 **Dependencies:** Task 2.2
 
@@ -173,8 +173,8 @@
 
 ### Checkpoint 2: Headless 60 Hz Simulation Complete
 
-- [ ] `npm run check && npm run lint && npm run test:unit` passes with `0` errors
-- [ ] Pure simulation deterministically clears waves, triggers Hangar drafts, defeats Capital Bosses, and honors isolated `prev`/`curr` pose structs
+- [x] `npm run check && npm run lint && npm run test:unit` passes with `0` errors
+- [x] Pure simulation deterministically clears waves, triggers Hangar drafts, defeats Capital Bosses, and honors isolated `prev`/`curr` pose structs
 
 ---
 
