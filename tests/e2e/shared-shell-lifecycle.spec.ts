@@ -147,6 +147,30 @@ const SHELL_GAMES: readonly ShellGameFixture[] = [
 			await expect(page.getByTestId('shooter-pause-modal')).toHaveCount(0);
 			await expect(page.getByTestId('shooter-score')).toHaveText('0');
 		}
+	},
+	{
+		slug: 'nebula-dash',
+		startPlay: async (page) => {
+			await page.getByTestId('nebula-deploy-btn').click();
+			await expect(page.getByTestId('nebula-menu-overlay')).toBeHidden();
+			await expect(page.getByLabel('Nebula Dash Tactical Flight Corridor')).toBeVisible();
+		},
+		sendActiveInput: async (page) => {
+			await page.keyboard.press('Digit2');
+			await page.keyboard.press('Space');
+		},
+		assertPaused: async (page) => {
+			await expect(page.getByTestId('nebula-pause-overlay')).toBeVisible();
+			await expect(page.getByTestId('shell-pause-btn')).toContainText('Resume');
+		},
+		assertResumed: async (page) => {
+			await expect(page.getByTestId('nebula-pause-overlay')).toBeHidden();
+			await expect(page.getByTestId('shell-pause-btn')).toContainText('Pause');
+		},
+		assertRestarted: async (page) => {
+			await expect(page.getByTestId('nebula-pause-overlay')).toBeHidden();
+			await expect(page.getByTestId('nebula-upper-hud')).toBeVisible();
+		}
 	}
 ];
 

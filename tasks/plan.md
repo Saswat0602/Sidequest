@@ -88,9 +88,9 @@
 
 ### Phase 5: Playwright E2E, Mobile Touch, Leak Audit & Full Release Gate
 
-- [ ] **Task 5.1**: Add `tests/e2e/nebula-dash/nebula-dash.spec.ts`, add `'nebula-dash'` to `shared-shell-lifecycle.spec.ts` & transfer budget checks in `hub.spec.ts` _(M)_
-- [ ] **Task 5.2**: Execute `?perf=1` `5×` leak stress check, update `.agent/memory/{decisions,known-issues}.md` & run `npm run verify:full` _(S)_
-- [ ] **Checkpoint 5**: All unit, build, audit, Chromium/WebKit/Mobile Chrome E2E & leak gates pass cleanly
+- [x] **Task 5.1**: Add `tests/e2e/nebula-dash/nebula-dash.spec.ts`, add `'nebula-dash'` to `shared-shell-lifecycle.spec.ts` & transfer budget checks in `hub.spec.ts` _(M)_
+- [x] **Task 5.2**: Execute `?perf=1` `5×` leak stress check, update `.agent/memory/{decisions,known-issues}.md` & run `npm run verify:full` _(S)_
+- [x] **Checkpoint 5**: All unit, build, audit, Chromium/WebKit/Mobile Chrome E2E & leak gates pass cleanly
 
 ---
 

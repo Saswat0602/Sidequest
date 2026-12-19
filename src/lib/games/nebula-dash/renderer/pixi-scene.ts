@@ -140,7 +140,7 @@ export class NebulaPixiScene {
 	}
 
 	private layoutWorld(): void {
-		const topPad = 48;
+		const topPad = this.width < 640 ? 112 : 48;
 		const botPad = 14;
 		const usableH = Math.max(200, this.height - topPad - botPad);
 		const usableW = Math.max(240, this.width - 16);

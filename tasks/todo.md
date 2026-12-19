@@ -377,15 +377,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Desktop Chromium, WebKit, and `390x844` Mobile Chrome Playwright tests pass for `/games/nebula-dash`.
-- [ ] `shared-shell-lifecycle.spec.ts` passes full launch -> input -> pause -> resume -> restart -> mute -> Hub exit across all 7 playable games.
-- [ ] `hub.spec.ts` verifies `/games/nebula-dash` stays cleanly within transfer targets (`0` bytes `three` or `rapier2d`).
+- [x] Desktop Chromium, WebKit, and `390x844` Mobile Chrome Playwright tests pass for `/games/nebula-dash`.
+- [x] `shared-shell-lifecycle.spec.ts` passes full launch -> input -> pause -> resume -> restart -> mute -> Hub exit across all 7 playable games.
+- [x] `hub.spec.ts` verifies `/games/nebula-dash` stays cleanly within transfer targets (`0` bytes `three` or `rapier2d`).
 
 **Verification:**
 
-- [ ] Tests pass: `MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/nebula-dash/nebula-dash.spec.ts tests/e2e/shared-shell-lifecycle.spec.ts tests/e2e/hub.spec.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Visually inspect desktop (`1280x720`) & mobile (`390x844`) menu, active combat, Hangar overlay, and pause states in real headless screenshots.
+- [x] Tests pass: `MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/nebula-dash/nebula-dash.spec.ts tests/e2e/shared-shell-lifecycle.spec.ts tests/e2e/hub.spec.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Visually inspect desktop (`1280x720`) & mobile (`390x844`) menu, active combat, Hangar overlay, and pause states in real headless screenshots.
 
 **Dependencies:** Checkpoint 4
 
@@ -405,15 +405,15 @@
 
 **Acceptance criteria:**
 
-- [ ] `5×` enter/exit `?perf=1` cycle confirms zero monotonic leak growth in WebGL textures/draw resources or JS heap.
-- [ ] `.agent/memory/decisions.md` and `known-issues.md` document Nebula Dash engine/audio/pointer choices cleanly.
-- [ ] `npm run format && npm run verify:full` passes cleanly after all final edits.
+- [x] `5×` enter/exit `?perf=1` cycle confirms zero monotonic leak growth in WebGL textures/draw resources or JS heap.
+- [x] `.agent/memory/decisions.md` and `known-issues.md` document Nebula Dash engine/audio/pointer choices cleanly.
+- [x] `npm run format && npm run verify:full` passes cleanly after all final edits.
 
 **Verification:**
 
-- [ ] Tests pass: `MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npm run verify:full`
-- [ ] Build succeeds: `npm run build` cleanly with zero >500 kB chunk warnings
-- [ ] Manual check: Confirm clean working tree (`git status`) and 7-point Production Gate compliance.
+- [x] Tests pass: `MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npm run verify:full`
+- [x] Build succeeds: `npm run build` cleanly with zero >500 kB chunk warnings
+- [x] Manual check: Confirm clean working tree (`git status`) and 7-point Production Gate compliance.
 
 **Dependencies:** Task 5.1
 
@@ -429,6 +429,6 @@
 
 ### Checkpoint 5: Game #7 (`nebula-dash`) Production Ship Ready
 
-- [ ] `npm run format && npm run verify:full` passes completely across Chromium, WebKit, and Mobile Chrome
-- [ ] Zero jitter/lag/memory-leak regressions verified via `?perf=1` and live frame-pacing checks
-- [ ] All commits cleanly scoped per subphase on `master`
+- [x] `npm run format && npm run verify:full` passes completely across Chromium, WebKit, and Mobile Chrome
+- [x] Zero jitter/lag/memory-leak regressions verified via `?perf=1` and live frame-pacing checks
+- [x] All commits cleanly scoped per subphase on `master`

@@ -48,6 +48,7 @@ export class NebulaHud {
 	private readonly sectorEl: HTMLSpanElement;
 	private readonly waveFill: HTMLDivElement;
 	private readonly autoFireBtn: HTMLButtonElement;
+	private readonly cycleBtn: HTMLButtonElement;
 	private readonly shipDockBtns: Map<ShipClassId, HTMLButtonElement> = new Map();
 
 	private readonly bossWrap: HTMLDivElement;
@@ -123,6 +124,7 @@ export class NebulaHud {
 			'border border-(--ka-border) bg-(--ka-canvas)/70 px-2 py-1 text-[11px] font-semibold text-(--ka-hud-secondary) hover:text-(--ka-hud-ink)',
 			'Q'
 		);
+		this.cycleBtn = cycleBtn;
 		cycleBtn.title = 'Cycle fighter (Q)';
 		cycleBtn.dataset.testid = 'nebula-dock-cycle';
 		cycleBtn.addEventListener('click', () => {
@@ -181,7 +183,7 @@ export class NebulaHud {
 		// Sector Banner
 		this.bannerWrap = makeEl(
 			'div',
-			'pointer-events-none absolute top-28 left-1/2 z-20 hidden -translate-x-1/2 flex-col items-center gap-0.5 border border-(--ka-border) bg-(--ka-hud-panel)/90 px-5 py-2.5 text-center text-(--ka-hud-ink)'
+			'pointer-events-none absolute top-32 left-1/2 z-20 hidden w-[min(420px,90vw)] -translate-x-1/2 flex-col items-center gap-0.5 border border-(--ka-border) bg-(--ka-hud-panel)/92 px-5 py-2.5 text-center text-(--ka-hud-ink) sm:top-24'
 		);
 		this.bannerKickerEl = makeEl('p', 'text-[10px] font-semibold tracking-[0.18em] uppercase', '');
 		this.bannerTitleEl = makeEl('h2', 'text-lg font-semibold tracking-tight', '');
@@ -231,7 +233,7 @@ export class NebulaHud {
 			return;
 		}
 
-		const key = `${summary.score}|${summary.combo.toFixed(1)}|${summary.scrap}|${Math.round(summary.hull)}|${Math.round(summary.shield)}|${Math.round(summary.empCharge)}|${summary.activeShip}|${summary.autoFire}|${summary.sectorNum}|${summary.waveNum}|${Math.round(summary.waveProgress * 100)}|${summary.bossActive}|${Math.round(summary.bossHp)}|${summary.bossTurretsAlive}|${summary.bannerTitle}`;
+		const key = `${summary.score}|${summary.combo.toFixed(1)}|${summary.scrap}|${Math.round(summary.hull)}|${Math.round(summary.shield)}|${Math.round(summary.empCharge)}|${summary.activeShip}|${summary.swapCooldown > 0.05}|${summary.autoFire}|${summary.sectorNum}|${summary.waveNum}|${Math.round(summary.waveProgress * 100)}|${summary.bossActive}|${Math.round(summary.bossHp)}|${summary.bossTurretsAlive}|${summary.bannerTitle}`;
 		if (key === this.lastKey) return;
 		this.lastKey = key;
 
@@ -244,12 +246,17 @@ export class NebulaHud {
 		this.sectorEl.textContent = `S${summary.sectorNum} · W${summary.waveNum}/${summary.waveTotal}`;
 		this.waveFill.style.width = `${Math.round(summary.waveProgress * 100)}%`;
 
+		const swapOnCd = summary.swapCooldown > 0.05;
 		for (const [id, btn] of this.shipDockBtns.entries()) {
 			const active = id === summary.activeShip;
 			btn.style.borderColor = active ? '#68c3c9' : '';
 			btn.style.color = active ? '#68c3c9' : '';
+			btn.style.opacity = !active && swapOnCd ? '0.5' : '1';
 			btn.dataset.active = active ? 'true' : 'false';
+			btn.dataset.cooldown = swapOnCd ? 'true' : 'false';
 		}
+		this.cycleBtn.style.opacity = swapOnCd ? '0.5' : '1';
+		this.cycleBtn.dataset.cooldown = swapOnCd ? 'true' : 'false';
 		this.autoFireBtn.style.borderColor = summary.autoFire ? '#62b38a' : '';
 		this.autoFireBtn.style.color = summary.autoFire ? '#62b38a' : 'var(--ka-hud-secondary)';
 		this.autoFireBtn.textContent = summary.autoFire ? 'AUTO ON' : 'AUTO OFF';

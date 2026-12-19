@@ -83,3 +83,7 @@ See [the platform audit](../../audit/game-platform-audit.md) and [tasks/plan.md]
   - **Symptom**: Even when creating `new Application()` with `{ autoStart: false, sharedTicker: false }` and canceling the game's own loop on pause, `window.requestAnimationFrame` still fired ~8–9 times per 140 ms (~60 Hz) across Chromium, WebKit, and Mobile Chrome.
   - **Root Cause**: PixiJS v8 `SchedulerSystem` (`GCSystem`) and `EventTicker` attach listeners to global `Ticker.system`, whose default `autoStart = true` starts a background `requestAnimationFrame` loop independent of `app.ticker`.
   - **Fix**: Call `Ticker.system.autoStart = false; Ticker.system.stop()` and stop `Ticker.shared` during `init()`, `stopLoop()`/`pause()`, and `destroy()`, only calling `Ticker.system.start()` while active gameplay runs (`setTickerActive(true)`).
+
+- **macOS `afconvert` & Homebrew `ffmpeg 9.1` Mono Vorbis Encoding Gotcha**:
+  - **Symptom**: `afconvert` fails with `ExtAudioFileSetProperty ('cfmt') failed ('fmt?')` when encoding `.ogg`/`.mp3`, and Homebrew `ffmpeg 9.1`'s native `vorbis` encoder rejects mono (`only supports 2 channels`).
+  - **Fix**: Use `vorbis-tools` (`oggenc -q 2 --downmix`) for compact mono `22050 Hz` `.ogg` Vorbis assets and `ffmpeg -c:a libmp3lame` for Safari `.mp3` fallbacks.
