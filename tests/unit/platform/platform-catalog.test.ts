@@ -34,7 +34,8 @@ describe('Platform game catalog, theme & storage helpers', () => {
 			'neon-dash',
 			'skyhook',
 			'pacman',
-			'shooter'
+			'shooter',
+			'nebula-dash'
 		]);
 
 		const accents = new Set(Object.values(GAME_ACCENT_PRESETS).map((p) => p.accent));
@@ -52,7 +53,7 @@ describe('Platform game catalog, theme & storage helpers', () => {
 		const nebula = getGameBySlug('nebula-dash');
 		expect(nebula).not.toBeNull();
 		expect(nebula?.engine).toBe('pixi');
-		expect(nebula?.status).toBe('coming-soon');
+		expect(nebula?.status).toBe('playable');
 		expect(nebula?.audioPack).toBe('nebula-dash');
 		expect(nebula?.thumbnailSrc).toBe('/thumbnails/nebula-dash.svg');
 		expect(nebula?.ogImage).toBe('/og/nebula-dash.png');

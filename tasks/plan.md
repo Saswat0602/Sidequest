@@ -83,8 +83,8 @@
 - [x] **Task 4.1**: Upgrade & register pre-baked SVG vector `Texture` atlas + halo glow bank & Day/Night palette (`renderer/sprites.ts`, `renderer/palette.ts`) _(S)_
 - [x] **Task 4.2**: Implement pooled `NebulaPixiScene` (`pixi-scene.ts`, `pixi-layers.ts`) with `alpha` interpolation, capped DPR, WebGL recovery & `Ticker.system` pause safety _(M)_
 - [x] **Task 4.3**: Implement `nebula-input.ts`, throttled HUD + Hangar UI (`nebula-hud.ts`, `nebula-hangar.ts`), & `touchPointerState` active-play controls (`nebula-touch.ts`) _(M)_
-- [ ] **Task 4.4**: Wire `createNebulaDashGame()` (`PlayableGame`), dynamic `platformAudio` cues/BGM/ambience, lazy client/server registries, activate `status: 'playable'` & verify bundle isolation _(M)_
-- [ ] **Checkpoint 4**: `npm run format && npm run verify`
+- [x] **Task 4.4**: Wire `createNebulaDashGame()` (`PlayableGame`), dynamic `platformAudio` cues/BGM/ambience, lazy client/server registries, activate `status: 'playable'` & verify bundle isolation _(M)_
+- [x] **Checkpoint 4**: `npm run format && npm run verify`
 
 ### Phase 5: Playwright E2E, Mobile Touch, Leak Audit & Full Release Gate
 

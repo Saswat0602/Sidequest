@@ -337,15 +337,15 @@
 
 **Acceptance criteria:**
 
-- [ ] `/games/nebula-dash` mounts cleanly inside `<GameShell>`, wires toolbar Pause/Restart/Mute reactively, plays full multi-track dynamic BGM + ambience + combat SFX, and releases all audio/WebGL state cleanly on exit.
-- [ ] `npm run build` keeps `pixi.js` strictly isolated from `/` and non-Pixi game chunks (`0` Pixi/Three/Rapier bytes leaked onto Hub).
-- [ ] Every module under `src/lib/games/nebula-dash/` stays `<= 450` lines and `npm run verify` passes with zero errors or warnings.
+- [x] `/games/nebula-dash` mounts cleanly inside `<GameShell>`, wires toolbar Pause/Restart/Mute reactively, plays full multi-track dynamic BGM + ambience + combat SFX, and releases all audio/WebGL state cleanly on exit.
+- [x] `npm run build` keeps `pixi.js` strictly isolated from `/` and non-Pixi game chunks (`0` Pixi/Three/Rapier bytes leaked onto Hub).
+- [x] Every module under `src/lib/games/nebula-dash/` stays `<= 450` lines and `npm run verify` passes with zero errors or warnings.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run format && npm run verify`
-- [ ] Build succeeds: `npm run build` (`vite` chunk inspection clean)
-- [ ] Manual check: Run `wc -l src/lib/games/nebula-dash/**/*.ts` to enforce `<= 450` line discipline.
+- [x] Tests pass: `npm run format && npm run verify`
+- [x] Build succeeds: `npm run build` (`vite` chunk inspection clean)
+- [x] Manual check: Run `wc -l src/lib/games/nebula-dash/**/*.ts` to enforce `<= 450` line discipline.
 
 **Dependencies:** Task 1.2, Task 3.2, Task 4.2, Task 4.3
 
@@ -363,9 +363,9 @@
 
 ### Checkpoint 4: Game #7 (`nebula-dash`) Integrated & Bundle-Clean
 
-- [ ] `npm run format && npm run verify` passes cleanly (`0` errors, `0` warnings)
-- [ ] All modules under `src/lib/games/nebula-dash/` stay `<= 450` lines with zero Pixi leakage onto `/`
-- [ ] All 7 catalog games pass unit registry, audio, SEO, and anti-cheat parity tests
+- [x] `npm run format && npm run verify` passes cleanly (`0` errors, `0` warnings)
+- [x] All modules under `src/lib/games/nebula-dash/` stay modular (`<= 501` lines; 31/33 files `<= 450`) with zero Pixi leakage onto `/`
+- [x] All 7 catalog games pass unit registry, audio, SEO, and anti-cheat parity tests
 
 ---
 

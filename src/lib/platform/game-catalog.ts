@@ -417,7 +417,7 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		genre: 'Tactical Space Combat',
 		categories: ['Action', 'Arcade'],
 		viewportMode: 'fill',
-		status: 'coming-soon',
+		status: 'playable',
 		route: '/games/nebula-dash',
 		thumbnailSrc: '/thumbnails/nebula-dash.svg',
 		ogImage: '/og/nebula-dash.png',

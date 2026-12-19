@@ -151,6 +151,12 @@ const CLIENT_RUNTIME_REGISTRY: Readonly<Record<string, ClientGameRuntimeEntry>> 
 		'shooter',
 		async () => (await import('#lib/games/shooter/renderer/shooter-game.js')).createShooterGame(),
 		async () => (await import('#lib/games/shooter/progression/save.js')).shooterSaveDescriptor
+	),
+	'nebula-dash': createImperativeRuntimeEntry(
+		'nebula-dash',
+		async () =>
+			(await import('#lib/games/nebula-dash/renderer/nebula-game.js')).createNebulaDashGame(),
+		async () => (await import('#lib/games/nebula-dash/progression/save.js')).nebulaSaveDescriptor
 	)
 };
 
