@@ -250,15 +250,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Zero runtime `ctx.shadowBlur` or per-frame SVG decoding; every sprite and glow halo is pre-baked once on `init()` and explicitly destroyed in `dispose()`.
-- [ ] Day & Night space palettes maintain sharp contrast for player bullets, enemy bullets, Sniper laser telegraphs, and boss beams without eye-straining neon clutter.
-- [ ] Each file stays `<= 380` lines cleanly.
+- [x] Zero runtime `ctx.shadowBlur` or per-frame SVG decoding; every sprite and glow halo is pre-baked once on `init()` and explicitly destroyed in `dispose()`.
+- [x] Day & Night space palettes maintain sharp contrast for player bullets, enemy bullets, Sniper laser telegraphs, and boss beams without eye-straining neon clutter.
+- [x] Each file stays `<= 380` lines cleanly.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run check && npm run lint`
-- [ ] Build succeeds: `npm run build`
-- [ ] Manual check: Verify every baked `Texture` created by `createNebulaTextureBank()` is tracked and destroyed on `dispose()`.
+- [x] Tests pass: `npm run check && npm run lint`
+- [x] Build succeeds: `npm run build`
+- [x] Manual check: Verify every baked `Texture` created by `createNebulaTextureBank()` is tracked and destroyed on `dispose()`.
 
 **Dependencies:** Task 2.1
 
