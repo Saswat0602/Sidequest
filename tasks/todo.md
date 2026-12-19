@@ -277,15 +277,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Zero per-frame allocations inside `render(snapshot, alpha, dt)`; all sprites come from fixed pools.
-- [ ] `setTickerActive(false)` and `destroy()` leave `0` active `requestAnimationFrame` loops (`Ticker.system` + `Ticker.shared` stopped cleanly).
-- [ ] Resizing between `1280x720`, `390x844` portrait, and `844x390` landscape preserves canonical combat proportions and mobile `<= 1.5` / desktop `<= 2` DPR caps cleanly.
+- [x] Zero per-frame allocations inside `render(snapshot, alpha, dt)`; all sprites come from fixed pools.
+- [x] `setTickerActive(false)` and `destroy()` leave `0` active `requestAnimationFrame` loops (`Ticker.system` + `Ticker.shared` stopped cleanly).
+- [x] Resizing between `1280x720`, `390x844` portrait, and `844x390` landscape preserves canonical combat proportions and mobile `<= 1.5` / desktop `<= 2` DPR caps cleanly.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run check && npm run lint`
-- [ ] Build succeeds: `npm run build`
-- [ ] Manual check: Inspect `destroy()` cleanup for `app.destroy(true, { children: true, texture: true })`, canvas context listeners, and texture bank disposal.
+- [x] Tests pass: `npm run check && npm run lint`
+- [x] Build succeeds: `npm run build`
+- [x] Manual check: Inspect `destroy()` cleanup for `app.destroy(true, { children: true, texture: true })`, canvas context listeners, and texture bank disposal.
 
 **Dependencies:** Task 2.3, Task 4.1
 
