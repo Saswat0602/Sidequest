@@ -117,15 +117,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Player movement, Phase Dash, EMP Nova, Graze detection, weapon firing cadence, and fighter swaps run purely deterministically at `1/60s` with zero frame-rate dependence.
-- [ ] Pointer steering tracks target coordinates smoothly within `maxPointerStep` per tick so quick mouse/touch flicks cannot tunnel through beams or bullets.
-- [ ] Hangar module choices use deterministic PRNG seeded per run/sector and reject invalid/maxed/unaffordable upgrades cleanly.
+- [x] Player movement, Phase Dash, EMP Nova, Graze detection, weapon firing cadence, and fighter swaps run purely deterministically at `1/60s` with zero frame-rate dependence.
+- [x] Pointer steering tracks target coordinates smoothly within `maxPointerStep` per tick so quick mouse/touch flicks cannot tunnel through beams or bullets.
+- [x] Hangar module choices use deterministic PRNG seeded per run/sector and reject invalid/maxed/unaffordable upgrades cleanly.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/player-and-hangar.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Verify every function `<= 75` lines and file size `<= 420` lines.
+- [x] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/player-and-hangar.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Verify every function `<= 75` lines and file size `<= 420` lines.
 
 **Dependencies:** Task 2.1
 

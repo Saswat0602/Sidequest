@@ -68,7 +68,7 @@
 ### Phase 2: Pure 60 Hz Deterministic Simulation (`src/lib/games/nebula-dash/game/`)
 
 - [x] **Task 2.1**: Implement centralized `types.ts`, `catalog.ts`, `sectors.ts`, and zero-GC `pools.ts` + config tests _(M)_
-- [ ] **Task 2.2**: Implement deterministic player kinematics (bounded pointer follow, `1 - Math.exp(-k * dt)`), fighter hot-swap, `Phase Dash`, `EMP Nova`, `Graze` & Hangar progression (`player.ts`, `abilities.ts`, `hangar.ts`) + unit tests _(M)_
+- [x] **Task 2.2**: Implement deterministic player kinematics (bounded pointer follow, `1 - Math.exp(-k * dt)`), fighter hot-swap, `Phase Dash`, `EMP Nova`, `Graze` & Hangar progression (`player.ts`, `abilities.ts`, `hangar.ts`) + unit tests _(M)_
 - [ ] **Task 2.3**: Implement choreographed wave formations, enemy/boss AI, turret destruction, sweeping lasers, deferred kill sweep, `NebulaSimulation` `prev`/`curr` snapshots & `rules.ts` + headless replay suite _(M)_
 - [ ] **Checkpoint 2**: `npm run check && npm run lint && npm run test:unit`
 
