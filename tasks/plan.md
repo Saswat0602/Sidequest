@@ -62,8 +62,8 @@
 ### Phase 1: Audio Compression, Catalog Manifest & SVG Art Foundation
 
 - [x] **Task 1.1**: Compress & curate `dev/nebula-dash-all-audio-v2/` into `static/audio/nebula-dash/` (`.ogg` + `.mp3`), update manifests, `ASSET_LICENSES.md` & per-pack `audio-manifest.test.ts` _(M)_
-- [ ] **Task 1.2**: Add `teal` non-neon `GAME_ACCENT_PRESETS` palette, `nebula-dash` catalog entry (`coming-soon`), SVG thumbnail & `static/og/nebula-dash.png` _(M)_
-- [ ] **Checkpoint 1**: `npm run check && npm run lint && npm run test:unit`
+- [x] **Task 1.2**: Add `teal` non-neon `GAME_ACCENT_PRESETS` palette, `nebula-dash` catalog entry (`coming-soon`), SVG thumbnail & `static/og/nebula-dash.png` _(M)_
+- [x] **Checkpoint 1**: `npm run check && npm run lint && npm run test:unit`
 
 ### Phase 2: Pure 60 Hz Deterministic Simulation (`src/lib/games/nebula-dash/game/`)
 

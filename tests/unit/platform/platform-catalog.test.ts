@@ -48,6 +48,20 @@ describe('Platform game catalog, theme & storage helpers', () => {
 		expect(shooter?.ogImage).toBe('/og/shooter.png');
 		expect(shooter?.theme.accent).toBe(GAME_ACCENT_PRESETS.gunmetal.accent);
 		expect(shooter?.leaderboard?.primaryOptions.map((o) => o.id)).toEqual(['warehouse', 'foundry']);
+
+		const nebula = getGameBySlug('nebula-dash');
+		expect(nebula).not.toBeNull();
+		expect(nebula?.engine).toBe('pixi');
+		expect(nebula?.status).toBe('coming-soon');
+		expect(nebula?.audioPack).toBe('nebula-dash');
+		expect(nebula?.thumbnailSrc).toBe('/thumbnails/nebula-dash.svg');
+		expect(nebula?.ogImage).toBe('/og/nebula-dash.png');
+		expect(nebula?.theme.accent).toBe(GAME_ACCENT_PRESETS.teal.accent);
+		expect(nebula?.leaderboard?.primaryOptions.map((o) => o.id)).toEqual([
+			'veteran',
+			'ace',
+			'nightmare'
+		]);
 	});
 
 	it('persists and recovers Day / Night theme modes safely', () => {

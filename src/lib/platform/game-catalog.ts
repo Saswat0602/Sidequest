@@ -2,7 +2,8 @@ import type { GameControlBinding } from '#lib/platform/engine/types.js';
 
 export type GameAvailability = 'playable' | 'coming-soon';
 
-export type GameAccentPresetId = 'crimson' | 'forest' | 'cobalt' | 'ochre' | 'indigo' | 'gunmetal';
+export type GameAccentPresetId =
+	'crimson' | 'forest' | 'cobalt' | 'ochre' | 'indigo' | 'gunmetal' | 'teal';
 
 export type GameCategory = 'Racing' | 'Arcade' | 'Platformer' | 'Physics' | 'Action' | '2-Player';
 
@@ -66,6 +67,13 @@ export const GAME_ACCENT_PRESETS: Readonly<Record<GameAccentPresetId, GameThemeT
 		accentHover: '#2d3c4a',
 		accentTextDay: '#2d3c4a',
 		accentTextNight: '#94adc2'
+	},
+	teal: {
+		presetId: 'teal',
+		accent: '#136f75',
+		accentHover: '#0f595e',
+		accentTextDay: '#0f595e',
+		accentTextNight: '#68c3c9'
 	}
 };
 
@@ -397,6 +405,57 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 				{ key: 'medal', label: 'Medal', fallback: 'none' }
 			],
 			emptyText: 'No combat runs posted yet.'
+		}
+	},
+	{
+		id: 'nebula-dash',
+		slug: 'nebula-dash',
+		title: 'Nebula Dash',
+		version: '1.0.0',
+		engine: 'pixi',
+		enabled: true,
+		genre: 'Tactical Space Combat',
+		categories: ['Action', 'Arcade'],
+		viewportMode: 'fill',
+		status: 'coming-soon',
+		route: '/games/nebula-dash',
+		thumbnailSrc: '/thumbnails/nebula-dash.svg',
+		ogImage: '/og/nebula-dash.png',
+		audioPack: 'nebula-dash',
+		tagline:
+			'Hot-swap 3 starfighters across 6 escalating sectors, draft tactical modules, and break capital bosses.',
+		theme: GAME_ACCENT_PRESETS.teal,
+		accentColor: GAME_ACCENT_PRESETS.teal.accent,
+		inputSupport: {
+			badge: 'Touch & Keyboard',
+			keyboard: true,
+			touch: true,
+			gamepad: true
+		},
+		highlights: ['3 hot-swap starfighters', '6 sectors & 3-phase boss', 'Hangar module drafts'],
+		controlsSummary: 'WASD / Drag Pilot · Space Dash · E EMP · 1-3 Swap · T Auto-Fire',
+		controls: [
+			{ keys: ['W', 'A', 'S', 'D'], action: 'Pilot Starfighter' },
+			{ keys: ['Space'], action: 'Phase Dash (I-Frames)' },
+			{ keys: ['E'], action: 'EMP Nova' },
+			{ keys: ['1-3', 'Q'], action: 'Hot-Swap Fighter' },
+			{ keys: ['T'], action: 'Toggle Auto-Fire' }
+		],
+		leaderboard: {
+			tabTestId: 'board-tab-nebula-dash',
+			tableLabel: 'Nebula Dash sector combat rankings',
+			primaryOptions: [
+				{ id: 'veteran', label: 'Veteran (1.0×)' },
+				{ id: 'ace', label: 'Ace Pilot (1.4×)' },
+				{ id: 'nightmare', label: 'Nightmare (1.9×)' }
+			],
+			playerColumnLabel: 'Pilot',
+			scoreColumnLabel: 'High Score',
+			metaColumns: [
+				{ key: 'sector', label: 'Sector', fallback: '1' },
+				{ key: 'medal', label: 'Medal', fallback: 'none' }
+			],
+			emptyText: 'No sorties logged for this difficulty yet.'
 		}
 	}
 ];

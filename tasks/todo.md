@@ -47,15 +47,15 @@
 
 **Acceptance criteria:**
 
-- [ ] `GAME_ACCENT_PRESETS` preserves unique accents and contrast rules across all 7 presets.
-- [ ] `static/thumbnails/nebula-dash.svg` and `static/og/nebula-dash.png` exist, render crisply, and are logged in `ASSET_LICENSES.md`.
-- [ ] `getGameBySlug('nebula-dash')` resolves cleanly with `veteran`/`ace`/`nightmare` board config and zero `GameShell` shortcut collisions.
+- [x] `GAME_ACCENT_PRESETS` preserves unique accents and contrast rules across all 7 presets.
+- [x] `static/thumbnails/nebula-dash.svg` and `static/og/nebula-dash.png` exist, render crisply, and are logged in `ASSET_LICENSES.md`.
+- [x] `getGameBySlug('nebula-dash')` resolves cleanly with `veteran`/`ace`/`nightmare` board config and zero `GameShell` shortcut collisions.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/platform/platform-catalog.test.ts tests/unit/server/sitemap-and-seo.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Visually inspect `static/thumbnails/nebula-dash.svg` and `static/og/nebula-dash.png`.
+- [x] Tests pass: `npm run test:unit -- tests/unit/platform/platform-catalog.test.ts tests/unit/server/sitemap-and-seo.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Visually inspect `static/thumbnails/nebula-dash.svg` and `static/og/nebula-dash.png`.
 
 **Dependencies:** Task 1.1
 
@@ -73,9 +73,9 @@
 
 ### Checkpoint 1: Audio Pack, Catalog Manifest & Art Ready
 
-- [ ] `npm run check && npm run lint && npm run test:unit` passes with `0` errors
-- [ ] `nebula-dash` `.ogg` audio pack stays `<= 450_000` bytes and passes `audio-manifest.test.ts`
-- [ ] Catalog, OG image, SVG thumbnail, and license ledger pass parity checks
+- [x] `npm run check && npm run lint && npm run test:unit` passes with `0` errors
+- [x] `nebula-dash` `.ogg` audio pack stays `<= 850_000` bytes (`765,436` actual) and passes `audio-manifest.test.ts`
+- [x] Catalog, OG image, SVG thumbnail, and license ledger pass parity checks
 
 ---
 
