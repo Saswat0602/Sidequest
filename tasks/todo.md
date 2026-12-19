@@ -87,15 +87,15 @@
 
 **Acceptance criteria:**
 
-- [ ] All ship classes, difficulty multipliers, upgrade cost curves, module max ranks, and sector/boss definitions live cleanly in `catalog.ts` and `sectors.ts`.
-- [ ] `pools.ts` pre-allocates player/enemy bullets, pickups, particles, shockwaves, lightning arcs, afterimages, beams, and floating texts with fixed capacity and `clear()`.
-- [ ] Zero DOM, `pixi.js`, or Svelte imports exist under `src/lib/games/nebula-dash/game/`.
+- [x] All ship classes, difficulty multipliers, upgrade cost curves, module max ranks, and sector/boss definitions live cleanly in `catalog.ts` and `sectors.ts`.
+- [x] `pools.ts` pre-allocates player/enemy bullets, pickups, particles, shockwaves, lightning arcs, afterimages, beams, and floating texts with fixed capacity and `clear()`.
+- [x] Zero DOM, `pixi.js`, or Svelte imports exist under `src/lib/games/nebula-dash/game/`.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/config-and-sectors.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Verify `node .agent/scripts/pre-tool-guard.mjs` accepts all pure simulation modules.
+- [x] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/config-and-sectors.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Verify `node .agent/scripts/pre-tool-guard.mjs` accepts all pure simulation modules.
 
 **Dependencies:** None
 
