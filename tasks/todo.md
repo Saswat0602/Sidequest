@@ -186,15 +186,15 @@
 
 **Acceptance criteria:**
 
-- [ ] `nebulaSaveDescriptor` safely sanitizes unknown/corrupt saves, merges per-difficulty records monotonically, and produces concise Hub card metrics.
-- [ ] `createNebulaScoreSubmission` binds `boardKey` (`veteran` | `ace` | `nightmare`), `runToken`, score/sector/kill/boss metadata, and compact 7-int `replay` array.
-- [ ] `save.ts` imports zero DOM, Pixi, or Svelte APIs.
+- [x] `nebulaSaveDescriptor` safely sanitizes unknown/corrupt saves, merges per-difficulty records monotonically, and produces concise Hub card metrics.
+- [x] `createNebulaScoreSubmission` binds `boardKey` (`veteran` | `ace` | `nightmare`), `runToken`, score/sector/kill/boss metadata, and compact 7-int `replay` array.
+- [x] `save.ts` imports zero DOM, Pixi, or Svelte APIs.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/progression.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Confirm serialized JSON stays well under `4 KB` (leaving >90% headroom below `64 KB` cap).
+- [x] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/progression.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Confirm serialized JSON stays well under `4 KB` (leaving >90% headroom below `64 KB` cap).
 
 **Dependencies:** Task 2.3
 

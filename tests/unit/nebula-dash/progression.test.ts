@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import {
+	createDefaultNebulaSave,
+	createNebulaScoreSubmission,
+	extractNebulaMetrics,
+	mergeNebulaSaves,
+	nebulaSaveDescriptor,
+	parseNebulaSave,
+	recordNebulaRun
+} from '#lib/games/nebula-dash/progression/save.js';
+
+describe('Nebula Dash save descriptor, monotonic merge & replay submission', () => {
+	it('sanitizes corrupt payloads and merges difficulty records monotonically', () => {
+		expect(parseNebulaSave(null)).toEqual(createDefaultNebulaSave());
+		expect(
+			parseNebulaSave({ selectedShipId: 'bogus', records: { ace: { bestScore: -99 } } })
+		).toEqual(createDefaultNebulaSave());
+
+		const local = recordNebulaRun(createDefaultNebulaSave(), {
+			difficulty: 'ace',
+			startShip: 'valkyrie',
+			score: 42_500,
+			sectorReached: 4,
+			kills: 95,
+			elitesDestroyed: 12,
+			bossesDefeated: 1,
+			maxCombo: 4.2,
+			durationMs: 110_000,
+			victory: false
+		});
+		expect(local.isNewBest).toBe(true);
+		expect(local.medal).toBe('silver');
+
+		const cloud = recordNebulaRun(createDefaultNebulaSave(), {
+			difficulty: 'nightmare',
+			startShip: 'spectre',
+			score: 145_000,
+			sectorReached: 6,
+			kills: 210,
+			elitesDestroyed: 30,
+			bossesDefeated: 3,
+			maxCombo: 6.0,
+			durationMs: 280_000,
+			victory: true
+		}).save;
+
+		const merged = mergeNebulaSaves(local.save, cloud);
+		expect(merged.records.ace.bestScore).toBe(42_500);
+		expect(merged.records.nightmare.bestScore).toBe(145_000);
+		expect(merged.records.nightmare.medal).toBe('gold');
+		expect(merged.records.nightmare.victories).toBe(1);
+
+		const metrics = extractNebulaMetrics(merged);
+		expect(metrics.bestScore).toBe('145,000');
+		expect(metrics.stars).toBe(3);
+		expect(metrics.unlockedLevel).toBe(6);
+		expect(metrics.plays).toBe(2);
+		expect(nebulaSaveDescriptor.summarize(merged)).toContain('145,000');
+	});
+
+	it('builds compact 7-int replay digests bound to difficulty boardKey', () => {
+		const sub = createNebulaScoreSubmission(
+			{
+				difficulty: 'nightmare',
+				startShip: 'titan',
+				score: 52_000,
+				sectorReached: 3,
+				kills: 80,
+				elitesDestroyed: 15,
+				bossesDefeated: 1,
+				maxCombo: 3.6,
+				durationMs: 72_000,
+				victory: false
+			},
+			'tok-123'
+		);
+		expect(sub.boardKey).toBe('nightmare');
+		expect(sub.direction).toBe('desc');
+		expect(sub.runToken).toBe('tok-123');
+		expect(sub.replay).toEqual([2, 1, 72_000, 3, 80, 1, 36]);
+		expect(sub.meta?.medal).toBe('bronze');
+	});
+});
