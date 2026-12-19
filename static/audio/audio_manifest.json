@@ -451,5 +451,455 @@
       "jitter": 0,
       "description": "Wave cleared horn"
     }
+  },
+  "nebula-dash": {
+    "deep_space_hum_loop": {
+      "src": "/audio/nebula-dash/deep_space_hum_loop.ogg",
+      "loop": true,
+      "volume": 0.28,
+      "jitter": 0,
+      "description": "Deep sub-harmonic space drone bed"
+    },
+    "thruster_engine_loop": {
+      "src": "/audio/nebula-dash/thruster_engine_loop.ogg",
+      "loop": true,
+      "volume": 0.24,
+      "jitter": 0,
+      "description": "Continuous filtered ion engine hum"
+    },
+    "boss_arena_rumble_loop": {
+      "src": "/audio/nebula-dash/boss_arena_rumble_loop.ogg",
+      "loop": true,
+      "volume": 0.34,
+      "jitter": 0,
+      "description": "Capital boss reactor rumble bed"
+    },
+    "menu_hangar_loop": {
+      "src": "/audio/nebula-dash/menu_hangar_loop.ogg",
+      "loop": true,
+      "volume": 0.4,
+      "jitter": 0,
+      "description": "Atmospheric sci-fi hangar menu loop"
+    },
+    "combat_sector_loop": {
+      "src": "/audio/nebula-dash/combat_sector_loop.ogg",
+      "loop": true,
+      "volume": 0.42,
+      "jitter": 0,
+      "description": "Driving space combat loop (Sectors 1-2)"
+    },
+    "combat_intense_loop": {
+      "src": "/audio/nebula-dash/combat_intense_loop.ogg",
+      "loop": true,
+      "volume": 0.44,
+      "jitter": 0,
+      "description": "High-tempo combat synth loop (Sectors 3-5)"
+    },
+    "boss_dreadnought_loop": {
+      "src": "/audio/nebula-dash/boss_dreadnought_loop.ogg",
+      "loop": true,
+      "volume": 0.46,
+      "jitter": 0,
+      "description": "Industrial boss duel loop (Sectors 2 & 4)"
+    },
+    "final_boss_omega_loop": {
+      "src": "/audio/nebula-dash/final_boss_omega_loop.ogg",
+      "loop": true,
+      "volume": 0.48,
+      "jitter": 0,
+      "description": "Final mothership boss loop (Sector 6 / Endless)"
+    },
+    "emp_nova": {
+      "src": "/audio/nebula-dash/emp_nova.ogg",
+      "loop": false,
+      "volume": 0.92,
+      "jitter": 0.04,
+      "description": "Full-field EMP nova discharge"
+    },
+    "emp_ready_chime": {
+      "src": "/audio/nebula-dash/emp_ready_chime.ogg",
+      "loop": false,
+      "volume": 0.72,
+      "jitter": 0,
+      "description": "Dual harmonic EMP ready chime"
+    },
+    "phase_dash": {
+      "src": "/audio/nebula-dash/phase_dash.ogg",
+      "loop": false,
+      "volume": 0.8,
+      "jitter": 0.06,
+      "description": "Tight phase-shift dash whoosh"
+    },
+    "phase_shockwave": {
+      "src": "/audio/nebula-dash/phase_shockwave.ogg",
+      "loop": false,
+      "volume": 0.84,
+      "jitter": 0.05,
+      "description": "Phase dash shockwave bullet-clear pulse"
+    },
+    "powerup_aegis_surge": {
+      "src": "/audio/nebula-dash/powerup_aegis_surge.ogg",
+      "loop": false,
+      "volume": 0.84,
+      "jitter": 0.03,
+      "description": "Aegis barrier surge lock-in"
+    },
+    "powerup_chrono_end": {
+      "src": "/audio/nebula-dash/powerup_chrono_end.ogg",
+      "loop": false,
+      "volume": 0.78,
+      "jitter": 0,
+      "description": "Chrono time-dilation end snap"
+    },
+    "powerup_chrono_start": {
+      "src": "/audio/nebula-dash/powerup_chrono_start.ogg",
+      "loop": false,
+      "volume": 0.84,
+      "jitter": 0,
+      "description": "Chrono time-dilation warp start"
+    },
+    "powerup_nanite_heal": {
+      "src": "/audio/nebula-dash/powerup_nanite_heal.ogg",
+      "loop": false,
+      "volume": 0.8,
+      "jitter": 0.03,
+      "description": "Nanite hull repair shimmer"
+    },
+    "powerup_pickup_generic": {
+      "src": "/audio/nebula-dash/powerup_pickup_generic.ogg",
+      "loop": false,
+      "volume": 0.78,
+      "jitter": 0.04,
+      "description": "Flight power-up pickup chime"
+    },
+    "powerup_wingman_callin": {
+      "src": "/audio/nebula-dash/powerup_wingman_callin.ogg",
+      "loop": false,
+      "volume": 0.86,
+      "jitter": 0.02,
+      "description": "Squadron wingman escort call-in"
+    },
+    "shield_full_ready": {
+      "src": "/audio/nebula-dash/shield_full_ready.ogg",
+      "loop": false,
+      "volume": 0.65,
+      "jitter": 0,
+      "description": "Shield fully recharged bell"
+    },
+    "shield_recharge_start": {
+      "src": "/audio/nebula-dash/shield_recharge_start.ogg",
+      "loop": false,
+      "volume": 0.55,
+      "jitter": 0.03,
+      "description": "Shield capacitor recharge swell"
+    },
+    "boss_defeat_massive": {
+      "src": "/audio/nebula-dash/boss_defeat_massive.ogg",
+      "loop": false,
+      "volume": 0.95,
+      "jitter": 0,
+      "description": "Massive capital boss chain detonation"
+    },
+    "boss_laser_beam": {
+      "src": "/audio/nebula-dash/boss_laser_beam.ogg",
+      "loop": false,
+      "volume": 0.82,
+      "jitter": 0.03,
+      "description": "Sweeping hyper-laser plasma beam"
+    },
+    "boss_laser_charge": {
+      "src": "/audio/nebula-dash/boss_laser_charge.ogg",
+      "loop": false,
+      "volume": 0.8,
+      "jitter": 0,
+      "description": "Accelerating boss laser charge whine"
+    },
+    "boss_phase_shift": {
+      "src": "/audio/nebula-dash/boss_phase_shift.ogg",
+      "loop": false,
+      "volume": 0.88,
+      "jitter": 0,
+      "description": "Boss phase transition overdrive surge"
+    },
+    "boss_spawn_roar": {
+      "src": "/audio/nebula-dash/boss_spawn_roar.ogg",
+      "loop": false,
+      "volume": 0.92,
+      "jitter": 0,
+      "description": "Dreadnought arrival low horn"
+    },
+    "boss_turret_destroy": {
+      "src": "/audio/nebula-dash/boss_turret_destroy.ogg",
+      "loop": false,
+      "volume": 0.9,
+      "jitter": 0.05,
+      "description": "Boss wing turret destruction blast"
+    },
+    "boss_warning_siren": {
+      "src": "/audio/nebula-dash/boss_warning_siren.ogg",
+      "loop": false,
+      "volume": 0.82,
+      "jitter": 0,
+      "description": "Capital signature warning klaxon"
+    },
+    "player_low_hull_alarm": {
+      "src": "/audio/nebula-dash/player_low_hull_alarm.ogg",
+      "loop": false,
+      "volume": 0.72,
+      "jitter": 0,
+      "description": "Low hull double radar warning"
+    },
+    "enemy_mine_deploy": {
+      "src": "/audio/nebula-dash/enemy_mine_deploy.ogg",
+      "loop": false,
+      "volume": 0.62,
+      "jitter": 0.06,
+      "description": "Carrier plasma mine drop chirp"
+    },
+    "enemy_mine_detonate": {
+      "src": "/audio/nebula-dash/enemy_mine_detonate.ogg",
+      "loop": false,
+      "volume": 0.82,
+      "jitter": 0.05,
+      "description": "Plasma mine detonation blast"
+    },
+    "enemy_plasma_shot": {
+      "src": "/audio/nebula-dash/enemy_plasma_shot.ogg",
+      "loop": false,
+      "volume": 0.42,
+      "jitter": 0.06,
+      "description": "Subtle enemy plasma shot"
+    },
+    "enemy_sniper_fire": {
+      "src": "/audio/nebula-dash/enemy_sniper_fire.ogg",
+      "loop": false,
+      "volume": 0.74,
+      "jitter": 0.04,
+      "description": "Sniper high-velocity beam crack"
+    },
+    "enemy_sniper_lock": {
+      "src": "/audio/nebula-dash/enemy_sniper_lock.ogg",
+      "loop": false,
+      "volume": 0.72,
+      "jitter": 0.02,
+      "description": "Sniper laser sight lock telegraph"
+    },
+    "enemy_spread_shot": {
+      "src": "/audio/nebula-dash/enemy_spread_shot.ogg",
+      "loop": false,
+      "volume": 0.52,
+      "jitter": 0.06,
+      "description": "Enemy spread volley burst"
+    },
+    "explosion_elite": {
+      "src": "/audio/nebula-dash/explosion_elite.ogg",
+      "loop": false,
+      "volume": 0.9,
+      "jitter": 0.05,
+      "description": "Elite enemy ship shatter blast"
+    },
+    "explosion_medium": {
+      "src": "/audio/nebula-dash/explosion_medium.ogg",
+      "loop": false,
+      "volume": 0.84,
+      "jitter": 0.05,
+      "description": "Gunship/carrier detonation"
+    },
+    "explosion_small": {
+      "src": "/audio/nebula-dash/explosion_small.ogg",
+      "loop": false,
+      "volume": 0.76,
+      "jitter": 0.06,
+      "description": "Scout/interceptor pop explosion"
+    },
+    "hit_crit_weakpoint": {
+      "src": "/audio/nebula-dash/hit_crit_weakpoint.ogg",
+      "loop": false,
+      "volume": 0.78,
+      "jitter": 0.05,
+      "description": "Critical turret/weakpoint hit ping"
+    },
+    "hit_enemy_armor": {
+      "src": "/audio/nebula-dash/hit_enemy_armor.ogg",
+      "loop": false,
+      "volume": 0.36,
+      "jitter": 0.06,
+      "description": "Subtle enemy armor hit tick"
+    },
+    "hit_enemy_shield": {
+      "src": "/audio/nebula-dash/hit_enemy_shield.ogg",
+      "loop": false,
+      "volume": 0.46,
+      "jitter": 0.06,
+      "description": "Enemy shield deflect ping"
+    },
+    "player_hull_hit": {
+      "src": "/audio/nebula-dash/player_hull_hit.ogg",
+      "loop": false,
+      "volume": 0.88,
+      "jitter": 0.05,
+      "description": "Player hull crunch impact"
+    },
+    "player_shield_hit": {
+      "src": "/audio/nebula-dash/player_shield_hit.ogg",
+      "loop": false,
+      "volume": 0.76,
+      "jitter": 0.05,
+      "description": "Player shield absorb zap"
+    },
+    "combo_milestone": {
+      "src": "/audio/nebula-dash/combo_milestone.ogg",
+      "loop": false,
+      "volume": 0.78,
+      "jitter": 0,
+      "description": "Combo multiplier milestone sting"
+    },
+    "difficulty_select": {
+      "src": "/audio/nebula-dash/difficulty_select.ogg",
+      "loop": false,
+      "volume": 0.7,
+      "jitter": 0.03,
+      "description": "Combat difficulty lock click"
+    },
+    "game_over": {
+      "src": "/audio/nebula-dash/game_over.ogg",
+      "loop": false,
+      "volume": 0.85,
+      "jitter": 0,
+      "description": "Hull breach descending powerdown"
+    },
+    "game_pause": {
+      "src": "/audio/nebula-dash/game_pause.ogg",
+      "loop": false,
+      "volume": 0.68,
+      "jitter": 0,
+      "description": "Tactical flight pause tone"
+    },
+    "game_resume": {
+      "src": "/audio/nebula-dash/game_resume.ogg",
+      "loop": false,
+      "volume": 0.68,
+      "jitter": 0,
+      "description": "Tactical flight resume tone"
+    },
+    "scrap_pickup": {
+      "src": "/audio/nebula-dash/scrap_pickup.ogg",
+      "loop": false,
+      "volume": 0.52,
+      "jitter": 0.06,
+      "description": "Scrap crystal magnet chime"
+    },
+    "sector_clear_fanfare": {
+      "src": "/audio/nebula-dash/sector_clear_fanfare.ogg",
+      "loop": false,
+      "volume": 0.86,
+      "jitter": 0,
+      "description": "Sector cleared victory chord"
+    },
+    "ui_module_draft": {
+      "src": "/audio/nebula-dash/ui_module_draft.ogg",
+      "loop": false,
+      "volume": 0.8,
+      "jitter": 0,
+      "description": "Hangar tactical module draft chime"
+    },
+    "ui_upgrade_buy": {
+      "src": "/audio/nebula-dash/ui_upgrade_buy.ogg",
+      "loop": false,
+      "volume": 0.78,
+      "jitter": 0.04,
+      "description": "Engineering upgrade purchase confirm"
+    },
+    "victory_campaign": {
+      "src": "/audio/nebula-dash/victory_campaign.ogg",
+      "loop": false,
+      "volume": 0.9,
+      "jitter": 0,
+      "description": "Campaign victory brass-synth fanfare"
+    },
+    "warp_sector_jump": {
+      "src": "/audio/nebula-dash/warp_sector_jump.ogg",
+      "loop": false,
+      "volume": 0.84,
+      "jitter": 0,
+      "description": "Hyperspace sector jump whoosh"
+    },
+    "missile_impact_explosion": {
+      "src": "/audio/nebula-dash/missile_impact_explosion.ogg",
+      "loop": false,
+      "volume": 0.82,
+      "jitter": 0.05,
+      "description": "Homing micro-missile detonation"
+    },
+    "overdrive_activate": {
+      "src": "/audio/nebula-dash/overdrive_activate.ogg",
+      "loop": false,
+      "volume": 0.88,
+      "jitter": 0,
+      "description": "Overdrive turbine surge chord"
+    },
+    "ship_switch": {
+      "src": "/audio/nebula-dash/ship_switch.ogg",
+      "loop": false,
+      "volume": 0.76,
+      "jitter": 0.04,
+      "description": "Fighter hot-swap servo blip"
+    },
+    "shoot_arc_lightning": {
+      "src": "/audio/nebula-dash/shoot_arc_lightning.ogg",
+      "loop": false,
+      "volume": 0.66,
+      "jitter": 0.06,
+      "description": "Chain lightning coil snap"
+    },
+    "shoot_cryo_round": {
+      "src": "/audio/nebula-dash/shoot_cryo_round.ogg",
+      "loop": false,
+      "volume": 0.56,
+      "jitter": 0.06,
+      "description": "Cryo-core frost bolt chime"
+    },
+    "shoot_missile_launch": {
+      "src": "/audio/nebula-dash/shoot_missile_launch.ogg",
+      "loop": false,
+      "volume": 0.74,
+      "jitter": 0.06,
+      "description": "Micro-missile ignition whoosh"
+    },
+    "shoot_spectre_rail": {
+      "src": "/audio/nebula-dash/shoot_spectre_rail.ogg",
+      "loop": false,
+      "volume": 0.78,
+      "jitter": 0.05,
+      "description": "Spectre piercing rail-slug crack"
+    },
+    "shoot_spread_hyper": {
+      "src": "/audio/nebula-dash/shoot_spread_hyper.ogg",
+      "loop": false,
+      "volume": 0.7,
+      "jitter": 0.05,
+      "description": "Hyper-spread 7-way laser burst"
+    },
+    "shoot_titan_plasma": {
+      "src": "/audio/nebula-dash/shoot_titan_plasma.ogg",
+      "loop": false,
+      "volume": 0.66,
+      "jitter": 0.06,
+      "description": "Titan heavy triple plasma thump"
+    },
+    "shoot_valkyrie_twin": {
+      "src": "/audio/nebula-dash/shoot_valkyrie_twin.ogg",
+      "loop": false,
+      "volume": 0.48,
+      "jitter": 0.06,
+      "description": "Valkyrie rapid twin plasma pulse"
+    },
+    "shoot_wingman_laser": {
+      "src": "/audio/nebula-dash/shoot_wingman_laser.ogg",
+      "loop": false,
+      "volume": 0.34,
+      "jitter": 0.06,
+      "description": "Escort drone light laser zap"
+    }
   }
 }

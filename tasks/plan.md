@@ -49,11 +49,11 @@
 
 ## Completed Foundation History
 
-| Phases       | Scope Delivered                                                                                           | Status   | Archive                                                                  |
-| :----------- | :-------------------------------------------------------------------------------------------------------- | :------- | :----------------------------------------------------------------------- |
-| Phases 1–7   | Core loop harness, Kerb Racing, Ping Pong, Neon Dash, Day/Night tokens, auth & run tokens                 | Complete | [`tasks/archive/phases-1-7-todo.md`](./archive/phases-1-7-todo.md)       |
-| Phases 8–14  | Serverless adapter, fail-closed secrets, distributed anti-cheat, GDPR/ops, mobile DPR, Skyhook, Pac-Man     | Complete | [`tasks/archive/phases-8-14-todo.md`](./archive/phases-8-14-todo.md)     |
-| Game #6      | Shooter (`shooter`) PixiJS v8 pure-TS simulation, progression, anti-cheat plugin, sprites & full E2E gate | Complete | [`tasks/archive/game-6-shooter-todo.md`](./archive/game-6-shooter-todo.md) |
+| Phases      | Scope Delivered                                                                                           | Status   | Archive                                                                    |
+| :---------- | :-------------------------------------------------------------------------------------------------------- | :------- | :------------------------------------------------------------------------- |
+| Phases 1–7  | Core loop harness, Kerb Racing, Ping Pong, Neon Dash, Day/Night tokens, auth & run tokens                 | Complete | [`tasks/archive/phases-1-7-todo.md`](./archive/phases-1-7-todo.md)         |
+| Phases 8–14 | Serverless adapter, fail-closed secrets, distributed anti-cheat, GDPR/ops, mobile DPR, Skyhook, Pac-Man   | Complete | [`tasks/archive/phases-8-14-todo.md`](./archive/phases-8-14-todo.md)       |
+| Game #6     | Shooter (`shooter`) PixiJS v8 pure-TS simulation, progression, anti-cheat plugin, sprites & full E2E gate | Complete | [`tasks/archive/game-6-shooter-todo.md`](./archive/game-6-shooter-todo.md) |
 
 ---
 
@@ -61,7 +61,7 @@
 
 ### Phase 1: Audio Compression, Catalog Manifest & SVG Art Foundation
 
-- [ ] **Task 1.1**: Compress & curate `dev/nebula-dash-all-audio-v2/` into `static/audio/nebula-dash/` (`.ogg` + `.mp3`), update manifests, `ASSET_LICENSES.md` & per-pack `audio-manifest.test.ts` _(M)_
+- [x] **Task 1.1**: Compress & curate `dev/nebula-dash-all-audio-v2/` into `static/audio/nebula-dash/` (`.ogg` + `.mp3`), update manifests, `ASSET_LICENSES.md` & per-pack `audio-manifest.test.ts` _(M)_
 - [ ] **Task 1.2**: Add `teal` non-neon `GAME_ACCENT_PRESETS` palette, `nebula-dash` catalog entry (`coming-soon`), SVG thumbnail & `static/og/nebula-dash.png` _(M)_
 - [ ] **Checkpoint 1**: `npm run check && npm run lint && npm run test:unit`
 
@@ -96,13 +96,13 @@
 
 ## Risks & Mitigations
 
-| Risk | Impact | Mitigation |
-| :--- | :--- | :--- |
-| `ffmpeg` absent on `PATH` for `.wav` -> `.ogg`/`.mp3` encoding | High | Request explicit user approval (`pre-tool-guard` rule) to run `brew install ffmpeg` during Task 1.1 before converting `dev/nebula-dash-all-audio-v2/*.wav` |
-| Decoding `~64` audio buffers (`~117s` audio) inflates startup transfer or heap | High | Encode compact mono `22050 Hz` Vorbis (`q2`/`q3`), trim silent tails cleanly, route shared UI cues to `shared`, verify pack `.ogg <= 450 KB` and check `?perf=1` teardown in Task 5.2 |
-| Mid-loop enemy `splice` + unpooled lightning/beam arrays cause frame drops or entity skips | High | Use fixed pre-allocated pools (`FixedObjectPool`) + `alive` bitflags swept once per tick at end of step |
-| Ultrawide desktop vs `390x844` mobile changes bullet density & anti-cheat determinism | Medium | Lock simulation to canonical `760 × 920` tactical lane while filling surrounding viewport smoothly with parallax cosmos |
-| `KeyF` / `Escape` collision with `<GameShell>` fullscreen/exit | Medium | Rebind Auto-Fire toggle to `KeyT` + HUD button; reserve `P`/`R`/`M`/`F` strictly for `<GameShell>` |
+| Risk                                                                                       | Impact | Mitigation                                                                                                                                                                            |
+| :----------------------------------------------------------------------------------------- | :----- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ffmpeg` absent on `PATH` for `.wav` -> `.ogg`/`.mp3` encoding                             | High   | Request explicit user approval (`pre-tool-guard` rule) to run `brew install ffmpeg` during Task 1.1 before converting `dev/nebula-dash-all-audio-v2/*.wav`                            |
+| Decoding `~64` audio buffers (`~117s` audio) inflates startup transfer or heap             | High   | Encode compact mono `22050 Hz` Vorbis (`q2`/`q3`), trim silent tails cleanly, route shared UI cues to `shared`, verify pack `.ogg <= 450 KB` and check `?perf=1` teardown in Task 5.2 |
+| Mid-loop enemy `splice` + unpooled lightning/beam arrays cause frame drops or entity skips | High   | Use fixed pre-allocated pools (`FixedObjectPool`) + `alive` bitflags swept once per tick at end of step                                                                               |
+| Ultrawide desktop vs `390x844` mobile changes bullet density & anti-cheat determinism      | Medium | Lock simulation to canonical `760 × 920` tactical lane while filling surrounding viewport smoothly with parallax cosmos                                                               |
+| `KeyF` / `Escape` collision with `<GameShell>` fullscreen/exit                             | Medium | Rebind Auto-Fire toggle to `KeyT` + HUD button; reserve `P`/`R`/`M`/`F` strictly for `<GameShell>`                                                                                    |
 
 ---
 

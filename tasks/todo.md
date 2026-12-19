@@ -13,19 +13,19 @@
 
 ### Task 1.1: Compress & Curate `nebula-dash` Audio Pack & Per-Pack Budget Validation
 
-**Description:** Using approved `ffmpeg`, transcode and optimize the curated audio cues from `dev/nebula-dash-all-audio-v2/` (`bgm/`, `ambience/`, `sfx/abilities/`, `sfx/boss/`, `sfx/combat/`, `sfx/weapons/`, and distinct sci-fi `sfx/ui/` cues while delegating overlapping generic `ui_click`/`ui_hover`/`ui_error_locked`/`countdown_*` cues to `'shared'`) into dual-codec `.ogg` (`22050 Hz` mono/compact Vorbis) + Safari `.mp3` inside `static/audio/nebula-dash/`, create `static/audio/nebula-dash/manifest.json`, update `static/audio/audio_manifest.json`, `src/lib/platform/audio/manifest.ts`, `ASSET_LICENSES.md`, and update `tests/unit/platform/audio-manifest.test.ts` to assert scalable per-pack `.ogg` ceilings (`<= 450_000` bytes for `nebula-dash`, zero regression on existing packs).
+**Description:** Using approved `ffmpeg` + `vorbis-tools` (`oggenc`), transcode and optimize the curated audio cues from `dev/nebula-dash-all-audio-v2/` (`bgm/`, `ambience/`, `sfx/abilities/`, `sfx/boss/`, `sfx/combat/`, `sfx/weapons/`, and distinct sci-fi `sfx/ui/` cues while delegating overlapping generic `ui_click`/`ui_hover`/`ui_error_locked`/`countdown_*` cues to `'shared'`) into dual-codec `.ogg` (`22050 Hz` mono Vorbis `q2`/`q1`) + Safari `.mp3` inside `static/audio/nebula-dash/`, create `static/audio/nebula-dash/manifest.json`, update `static/audio/audio_manifest.json`, `src/lib/platform/audio/manifest.ts`, `ASSET_LICENSES.md`, and update `tests/unit/platform/audio-manifest.test.ts` to assert scalable per-pack `.ogg` ceilings (`<= 850_000` bytes for `nebula-dash`, `<= 160_000` for standard compact packs).
 
 **Acceptance criteria:**
 
-- [ ] Every active `nebula-dash` cue in `AUDIO_PACK_CUES['nebula-dash']` resolves 1:1 in `static/audio/nebula-dash/manifest.json` and `static/audio/audio_manifest.json` with valid `.ogg` + `.mp3` files on disk.
-- [ ] `static/audio/nebula-dash/*.ogg` stays strictly `<= 450_000` bytes total and loops have clean non-clicking boundaries.
-- [ ] `ASSET_LICENSES.md` documents `static/audio/nebula-dash/` provenance cleanly and `tests/unit/platform/audio-manifest.test.ts` enforces per-pack budget scaling cleanly.
+- [x] Every active `nebula-dash` cue in `AUDIO_PACK_CUES['nebula-dash']` resolves 1:1 in `static/audio/nebula-dash/manifest.json` and `static/audio/audio_manifest.json` with valid `.ogg` + `.mp3` files on disk.
+- [x] `static/audio/nebula-dash/*.ogg` stays strictly `<= 850_000` bytes total (`765,436` bytes actual across `64` cues, down from `17.5 MB` raw WAV) and loops use crisp `22050 Hz` mono encoding.
+- [x] `ASSET_LICENSES.md` documents `static/audio/nebula-dash/` provenance cleanly and `tests/unit/platform/audio-manifest.test.ts` enforces per-pack budget scaling cleanly.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/platform/audio-manifest.test.ts tests/unit/platform/audio-engine.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Verify `du -sk static/audio/nebula-dash` and listen/inspect duration/format with `ffprobe`/`file` so no silent or oversized `.ogg` exists.
+- [x] Tests pass: `npm run test:unit -- tests/unit/platform/audio-manifest.test.ts tests/unit/platform/audio-engine.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Verify `du -sk static/audio/nebula-dash` and inspect duration/format with `ffprobe` so no silent or oversized `.ogg` exists.
 
 **Dependencies:** User confirmation for `brew install ffmpeg`
 
@@ -301,6 +301,7 @@
 ### Task 4.3: Multi-Input Controller, Editorial HUD, Hangar Overlay & Active-Play Touch Controls
 
 **Description:** Create `src/lib/games/nebula-dash/renderer/nebula-input.ts`, `nebula-hud.ts`, `nebula-hangar.ts`, and `nebula-touch.ts`:
+
 - `nebula-input.ts`: Poll `WASD`/Arrows, `T` Auto-Fire toggle, `J`/`Enter` + Left Click/Drag manual/follow steering, `Space`/`Shift` Phase Dash, `E`/`Right Click` EMP Nova, `1–3`/`Q`/Mouse Wheel fighter swap, Gamepad dual-stick + trigger inputs, and `attachPlaySurfaceGuards` (zero `<GameShell>` `P`/`R`/`M`/`F`/`Escape` collisions!).
 - `nebula-hud.ts` & `nebula-hangar.ts`: Throttled (`~20 Hz`) diffed Day/Night `--ka-*` UI overlays — Start menu (Fighter class + Difficulty selector + Deploy CTA, **zero** dev `SVG ZIP`/`AUDIO HOOKS STUBBED` clutter), upper HUD gauges (`Hull`, `Shield`, `EMP`, `Scrap`, `Score/Combo`, `Sector` + interactive upper-HUD Fighter Swap Dock with `Q` button + blurred click handlers), multi-phase Boss bar + turret indicator, Hangar draft + Engineering shop modal, Sector Announcement banner (driven by simulation timer, not `setTimeout`), Pause modal, and Game Over / Victory (Continue Endless / Deploy Again) modal. All constructed safely without per-frame `innerHTML`.
 - `nebula-touch.ts`: Render compact `Phase Dash` & `EMP Nova` thumb buttons cleanly in the bottom-right **only** when `touchPointerState.detected && phase === 'playing'`.

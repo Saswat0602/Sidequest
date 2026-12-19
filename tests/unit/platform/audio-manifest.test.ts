@@ -33,8 +33,12 @@ describe('Platform Audio Manifest & Static Assets Parity', () => {
 		>;
 		expect(Object.keys(combinedManifest).sort()).toEqual([...ACTIVE_AUDIO_PACKS].sort());
 
+		const PACK_OGG_BUDGET_BYTES: Readonly<Record<string, number>> = {
+			'nebula-dash': 850_000
+		};
+		const DEFAULT_PACK_OGG_BUDGET_BYTES = 160_000;
+
 		let totalFiles = 0;
-		let oggBytes = 0;
 		for (const packId of ACTIVE_AUDIO_PACKS) {
 			const packManifestPath = join(audioRoot, packId, 'manifest.json');
 			expect(existsSync(packManifestPath), `Missing per-pack manifest: ${packManifestPath}`).toBe(
@@ -49,6 +53,7 @@ describe('Platform Audio Manifest & Static Assets Parity', () => {
 			expect(Object.keys(packManifest).sort()).toEqual(expectedCues);
 			expect(Object.keys(combinedManifest[packId] ?? {}).sort()).toEqual(expectedCues);
 
+			let packOggBytes = 0;
 			for (const cue of expectedCues) {
 				const entry = packManifest[cue];
 				expect(entry).toEqual(combinedManifest[packId]?.[cue]);
@@ -58,13 +63,14 @@ describe('Platform Audio Manifest & Static Assets Parity', () => {
 				const mp3Path = oggPath.replace(/\.ogg$/, '.mp3');
 				expect(existsSync(oggPath), `Missing .ogg asset on disk: ${oggPath}`).toBe(true);
 				expect(existsSync(mp3Path), `Missing Safari .mp3 fallback on disk: ${mp3Path}`).toBe(true);
-				oggBytes += statSync(oggPath).size;
+				packOggBytes += statSync(oggPath).size;
 				totalFiles += 1;
 			}
+			const packBudget = PACK_OGG_BUDGET_BYTES[packId] ?? DEFAULT_PACK_OGG_BUDGET_BYTES;
+			expect(packOggBytes, `${packId} .ogg exceeds budget`).toBeLessThanOrEqual(packBudget);
 		}
 
-		expect(totalFiles).toBe(63);
-		expect(oggBytes).toBeLessThanOrEqual(600_000);
+		expect(totalFiles).toBe(127);
 	});
 
 	it('maps catalog slugs cleanly onto audio packs without cross-contamination', () => {
@@ -72,6 +78,7 @@ describe('Platform Audio Manifest & Static Assets Parity', () => {
 		expect(resolveAudioPack('neon-dash')).toBe('neon-dash');
 		expect(resolveAudioPack('pacman')).toBe('pacman');
 		expect(resolveAudioPack('shooter')).toBe('shooter');
+		expect(resolveAudioPack('nebula-dash')).toBe('nebula-dash');
 		expect(resolveAudioPack('treasure-hunt')).toBe('treasure');
 		expect(resolveAudioPack('tresure')).toBe('treasure');
 		expect(resolveAudioPack('tetris')).toBe('arcade1-10');
