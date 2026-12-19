@@ -214,15 +214,15 @@
 
 **Acceptance criteria:**
 
-- [ ] `validateScore` + `verifyReplay` accept valid runs across all 3 difficulty boards and reject inflated scores, `durationMs` shortcuts, inconsistent `victory`/`bossesDefeated`, or mismatched `replay` digests.
-- [ ] `reconcileState` restores authoritative best score, max sector, and difficulty medals strictly from verified `game_scores`.
-- [ ] `nebula-dash-plugin.ts` contains zero Svelte/browser imports and stays `<= 250` lines.
+- [x] `validateScore` + `verifyReplay` accept valid runs across all 3 difficulty boards and reject inflated scores, `durationMs` shortcuts, inconsistent `victory`/`bossesDefeated`, or mismatched `replay` digests.
+- [x] `reconcileState` restores authoritative best score, max sector, and difficulty medals strictly from verified `game_scores`.
+- [x] `nebula-dash-plugin.ts` contains zero Svelte/browser imports and stays `<= 250` lines.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/server/nebula-dash-plugin.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Verify `arcadePoints` and medal bonuses align proportionally with sibling Side Quest games.
+- [x] Tests pass: `npm run test:unit -- tests/unit/server/nebula-dash-plugin.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Verify `arcadePoints` and medal bonuses align proportionally with sibling Side Quest games.
 
 **Dependencies:** Task 3.1
 
@@ -237,8 +237,8 @@
 
 ### Checkpoint 3: Progression & Anti-Cheat Ready
 
-- [ ] `npm run check && npm run lint && npm run test:unit` passes with `0` errors
-- [ ] `nebulaDashServerPlugin` blocks spoofed scores, replay tampering, and client save inflation
+- [x] `npm run check && npm run lint && npm run test:unit` passes with `0` errors
+- [x] `nebulaDashServerPlugin` blocks spoofed scores, replay tampering, and client save inflation
 
 ---
 

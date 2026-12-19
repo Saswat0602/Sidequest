@@ -1,0 +1,236 @@
+import {
+	DIFFICULTY_ORDER,
+	getDifficultyIndex,
+	getShipIndex,
+	isDifficultyId,
+	isShipClassId
+} from '#lib/games/nebula-dash/game/catalog.js';
+import {
+	computeMinNebulaRunMs,
+	computeNebulaMaxPlausibleScore,
+	evaluateNebulaMedal,
+	formatNebulaScore,
+	NEBULA_MAX_SCORE,
+	NEBULA_MAX_SESSION_MS,
+	NEBULA_MEDAL_THRESHOLDS,
+	NEBULA_MIN_RUN_DURATION_MS
+} from '#lib/games/nebula-dash/game/rules.js';
+import type { NebulaMedal } from '#lib/games/nebula-dash/game/types.js';
+import {
+	bestNebulaMedal,
+	extractNebulaMetrics,
+	mergeNebulaSaves,
+	NEBULA_SAVE_SCHEMA_VERSION,
+	nebulaSaveDescriptor,
+	parseNebulaSave
+} from '#lib/games/nebula-dash/progression/save.js';
+import type {
+	NebulaDifficultyRecord,
+	NebulaSaveData
+} from '#lib/games/nebula-dash/progression/types.js';
+import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
+import type { GameServerPlugin, ValidatedScoreInput } from '#lib/server/games/types.js';
+import type { GameScoreDoc } from '#lib/server/repositories/types.js';
+
+function envelope(state: NebulaSaveData) {
+	return {
+		state: state as unknown as Record<string, unknown>,
+		resumeSummary: nebulaSaveDescriptor.summarize(state)
+	};
+}
+
+function medalPoints(medal: NebulaMedal): number {
+	if (medal === 'gold') return 120;
+	if (medal === 'silver') return 75;
+	if (medal === 'bronze') return 40;
+	return 15;
+}
+
+function isIntInRange(value: unknown, min: number, max: number): value is number {
+	return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
+}
+
+function reconcileNebulaRecords(
+	incomingRaw: Record<string, unknown>,
+	existingRaw: Record<string, unknown> | null,
+	scores: readonly GameScoreDoc[]
+): NebulaSaveData {
+	const incoming = parseNebulaSave(incomingRaw);
+	const existing = existingRaw ? parseNebulaSave(existingRaw) : null;
+	const nextRecords = { ...incoming.records };
+
+	for (const diff of DIFFICULTY_ORDER) {
+		const prev = existing?.records[diff];
+		let bestScore = prev?.bestScore ?? 0;
+		let bestSector = prev?.bestSector ?? 1;
+		let bestKills = prev?.bestKills ?? 0;
+		let victories = prev?.victories ?? 0;
+		const runs = Math.max(prev?.runs ?? 0, incoming.records[diff].runs);
+
+		for (const row of scores) {
+			if (row.boardKey !== diff) continue;
+			if (row.value > bestScore && row.value <= NEBULA_MAX_SCORE) {
+				bestScore = row.value;
+			}
+			const s = row.meta.sectorReached;
+			if (isIntInRange(s, 1, 50)) bestSector = Math.max(bestSector, s);
+			const k = row.meta.kills;
+			if (isIntInRange(k, 0, 25_000)) bestKills = Math.max(bestKills, k);
+			if (row.meta.victory === true) victories = Math.max(victories, 1);
+		}
+
+		const derived: NebulaDifficultyRecord = {
+			bestScore,
+			bestSector,
+			bestKills,
+			victories,
+			medal: bestScore > 0 ? evaluateNebulaMedal(bestScore, diff) : 'none',
+			runs: scores.some((r) => r.boardKey === diff) ? Math.max(runs, 1) : runs
+		};
+		nextRecords[diff] = derived;
+	}
+
+	return {
+		schemaVersion: NEBULA_SAVE_SCHEMA_VERSION,
+		selectedShipId: incoming.selectedShipId,
+		selectedDifficulty: incoming.selectedDifficulty,
+		autoFire: incoming.autoFire,
+		muted: incoming.muted,
+		records: nextRecords
+	};
+}
+
+export const nebulaDashServerPlugin: GameServerPlugin = {
+	slug: 'nebula-dash',
+	schemaVersion: NEBULA_SAVE_SCHEMA_VERSION,
+	affectsGlobalRanking: true,
+
+	validateState(raw: unknown) {
+		if (!isPlainRecord(raw)) return null;
+		return envelope(parseNebulaSave(raw));
+	},
+
+	mergeStates(incoming, existing) {
+		return envelope(mergeNebulaSaves(parseNebulaSave(incoming), parseNebulaSave(existing)));
+	},
+
+	reconcileState(incoming, existing, scores) {
+		return envelope(reconcileNebulaRecords(incoming, existing, scores));
+	},
+
+	extractMetrics(state) {
+		return extractNebulaMetrics(parseNebulaSave(state));
+	},
+
+	validateScore(raw: unknown): ValidatedScoreInput | null {
+		if (!isPlainRecord(raw) || !isPlainRecord(raw.meta)) return null;
+		const {
+			difficulty,
+			startShip,
+			sectorReached,
+			kills,
+			elitesDestroyed,
+			bossesDefeated,
+			maxComboX10,
+			durationMs,
+			victory
+		} = raw.meta;
+
+		if (!isDifficultyId(difficulty) || raw.boardKey !== difficulty) return null;
+		if (!isShipClassId(startShip) || typeof victory !== 'boolean') return null;
+
+		const score = raw.value;
+		if (!isIntInRange(score, 50, NEBULA_MAX_SCORE)) return null;
+		if (!isIntInRange(sectorReached, 1, 50)) return null;
+		if (!isIntInRange(kills, 1, 25_000)) return null;
+		if (!isIntInRange(elitesDestroyed, 0, kills)) return null;
+		if (!isIntInRange(bossesDefeated, 0, Math.min(30, Math.floor(sectorReached / 2)))) return null;
+		if (!isIntInRange(maxComboX10, 10, 60)) return null;
+		if (!isIntInRange(durationMs, NEBULA_MIN_RUN_DURATION_MS, NEBULA_MAX_SESSION_MS)) return null;
+		if (victory && (sectorReached < 6 || bossesDefeated < 3)) return null;
+		if (durationMs < computeMinNebulaRunMs(sectorReached)) return null;
+
+		const maxPossible = computeNebulaMaxPlausibleScore(
+			difficulty,
+			sectorReached,
+			kills,
+			bossesDefeated,
+			durationMs
+		);
+		if (score > maxPossible) return null;
+
+		const medal = evaluateNebulaMedal(score, difficulty);
+		return {
+			boardKey: difficulty,
+			direction: 'desc',
+			value: score,
+			formattedValue: formatNebulaScore(score),
+			pointsEarned: medalPoints(medal),
+			meta: {
+				difficulty,
+				startShip,
+				sector: sectorReached,
+				sectorReached,
+				kills,
+				elitesDestroyed,
+				bossesDefeated,
+				maxComboX10,
+				durationMs,
+				victory,
+				medal
+			}
+		};
+	},
+
+	verifyReplay(raw: unknown, validated: ValidatedScoreInput): boolean {
+		if (!isPlainRecord(raw)) return false;
+		const difficulty = validated.meta.difficulty;
+		if (!isDifficultyId(difficulty)) return false;
+		const requireReplay = validated.value >= NEBULA_MEDAL_THRESHOLDS[difficulty].bronze;
+		if (raw.replay === undefined) return !requireReplay;
+		if (!Array.isArray(raw.replay) || raw.replay.length !== 7) return false;
+		for (const item of raw.replay) {
+			if (typeof item !== 'number' || !Number.isInteger(item) || item < 0) return false;
+		}
+		const [diffIdx, shipIdx, durationMs, sectorReached, kills, bossesDefeated, maxComboX10] =
+			raw.replay as number[];
+		const expectedShip = validated.meta.startShip;
+		if (!isShipClassId(expectedShip)) return false;
+		return (
+			diffIdx === getDifficultyIndex(difficulty) &&
+			shipIdx === getShipIndex(expectedShip) &&
+			durationMs === validated.meta.durationMs &&
+			sectorReached === validated.meta.sectorReached &&
+			kills === validated.meta.kills &&
+			bossesDefeated === validated.meta.bossesDefeated &&
+			maxComboX10 === validated.meta.maxComboX10
+		);
+	},
+
+	getMinRunDurationMs(validated) {
+		const sector =
+			typeof validated.meta.sectorReached === 'number' ? validated.meta.sectorReached : 1;
+		return computeMinNebulaRunMs(sector);
+	},
+
+	computeRankingContribution(scores: readonly GameScoreDoc[]) {
+		const medalByDiff = new Map<string, NebulaMedal>();
+		for (const row of scores) {
+			if (!isDifficultyId(row.boardKey)) continue;
+			const medal = evaluateNebulaMedal(row.value, row.boardKey);
+			const prev = medalByDiff.get(row.boardKey) ?? 'none';
+			medalByDiff.set(row.boardKey, bestNebulaMedal(prev, medal));
+		}
+		let goldMedals = 0;
+		let silverMedals = 0;
+		let bronzeMedals = 0;
+		let arcadePoints = 0;
+		for (const medal of medalByDiff.values()) {
+			if (medal === 'gold') goldMedals += 1;
+			else if (medal === 'silver') silverMedals += 1;
+			else if (medal === 'bronze') bronzeMedals += 1;
+			arcadePoints += medalPoints(medal);
+		}
+		return { arcadePoints, goldMedals, silverMedals, bronzeMedals };
+	}
+};

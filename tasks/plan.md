@@ -75,8 +75,8 @@
 ### Phase 3: Account Progression & Server Anti-Cheat Plugin
 
 - [x] **Task 3.1**: Implement `nebula-dash/progression/{types,save}.ts` (`NebulaSaveData`, Hub metrics & 7-int replay submission) + unit tests _(S)_
-- [ ] **Task 3.2**: Implement `src/lib/server/games/nebula-dash-plugin.ts` (bounds, replay plausibility & server reconciliation) + plugin unit tests _(S)_
-- [ ] **Checkpoint 3**: `npm run check && npm run lint && npm run test:unit`
+- [x] **Task 3.2**: Implement `src/lib/server/games/nebula-dash-plugin.ts` (bounds, replay plausibility & server reconciliation) + plugin unit tests _(S)_
+- [x] **Checkpoint 3**: `npm run check && npm run lint && npm run test:unit`
 
 ### Phase 4: PixiJS v8 Zero-Jitter Renderer, Multi-Input, Audio & Platform Activation
 
