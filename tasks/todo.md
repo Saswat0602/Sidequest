@@ -308,15 +308,15 @@
 
 **Acceptance criteria:**
 
-- [ ] HUD updates sync strictly when formatted metrics change (~20 Hz throttle) with zero `innerHTML` hot-loop DOM thrash.
-- [ ] Upper-HUD fighter dock swaps ships effortlessly on desktop (`1/2/3/Q`/click) and mobile without obstructing play; all interactive buttons call `.blur()` on click.
-- [ ] Touch buttons never render on menu/hangar/paused/gameover screens and never cause mid-tap button layout shifts.
+- [x] HUD updates sync strictly when formatted metrics change (~20 Hz throttle) with zero `innerHTML` hot-loop DOM thrash.
+- [x] Upper-HUD fighter dock swaps ships effortlessly on desktop (`1/2/3/Q`/click) and mobile without obstructing play; all interactive buttons call `.blur()` on click.
+- [x] Touch buttons never render on menu/hangar/paused/gameover screens and never cause mid-tap button layout shifts.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run check && npm run lint`
-- [ ] Build succeeds: `npm run build`
-- [ ] Manual check: Verify all `data-testid` attributes stay distinct from `<GameShell>` toolbar selectors.
+- [x] Tests pass: `npm run check && npm run lint`
+- [x] Build succeeds: `npm run build`
+- [x] Manual check: Verify all `data-testid` attributes stay distinct from `<GameShell>` toolbar selectors.
 
 **Dependencies:** Task 2.3, Task 3.1
 
