@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FIXED_DT } from '#lib/platform/loop.js';
 import { createVehicleState, stepVehicle } from '#lib/games/kerb-racing/physics/vehicle.js';
 import { getTrackById, TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
+import { buildDirectedTrack } from '#lib/games/kerb-racing/track/direction.js';
 import { STELVIO_PARK } from '#lib/games/kerb-racing/track/circuits/stelvio-park.js';
 import {
 	createEmptyTrackProjection,
@@ -9,9 +10,9 @@ import {
 	validateTrackDefinition
 } from '#lib/games/kerb-racing/track/surface.js';
 
-describe('4-Level Track Catalog', () => {
-	it('validates all 4 circuits with unique IDs, ordered levels, and ordered par times', () => {
-		expect(TRACK_CATALOG).toHaveLength(4);
+describe('6-Level Track Catalog & Reverse Direction Generator', () => {
+	it('validates all 6 circuits (Forward & Reverse) with unique IDs, ordered levels, and ordered par times', () => {
+		expect(TRACK_CATALOG).toHaveLength(6);
 		const seenIds = new Set<string>();
 
 		TRACK_CATALOG.forEach((track, idx) => {
@@ -23,6 +24,16 @@ describe('4-Level Track Catalog', () => {
 			expect(validation.errors).toEqual([]);
 			expect(validation.valid).toBe(true);
 			expect(validation.totalLength).toBeGreaterThan(750);
+
+			const reversed = buildDirectedTrack(track, 'reverse');
+			const revValidation = validateTrackDefinition(reversed);
+			expect(revValidation.errors).toEqual([]);
+			expect(revValidation.valid).toBe(true);
+			expect(Math.abs(revValidation.totalLength - validation.totalLength)).toBeLessThan(1.0);
+			expect(reversed.controlPoints[0]).toEqual(track.controlPoints[0]);
+			if (track.kerbs.length > 0) {
+				expect(reversed.kerbs[0].side).not.toBe(track.kerbs[0].side);
+			}
 
 			expect(track.parTimes.gold).toBeLessThan(track.parTimes.silver);
 			expect(track.parTimes.silver).toBeLessThan(track.parTimes.bronze);

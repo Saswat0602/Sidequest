@@ -169,7 +169,9 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 				{ id: 'club-circuit', label: 'Club Circuit' },
 				{ id: 'azure-bay', label: 'Azure Bay' },
 				{ id: 'stelvio-park', label: 'Stelvio Park' },
-				{ id: 'kerbstone-gp', label: 'Kerbstone GP' }
+				{ id: 'kerbstone-gp', label: 'Kerbstone GP' },
+				{ id: 'monza-straights', label: 'Monza Straights' },
+				{ id: 'suzuka-esses', label: 'Suzuka Esses' }
 			],
 			secondaryOptions: [
 				{ id: 'race', label: 'Grand Prix' },

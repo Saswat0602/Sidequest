@@ -2,6 +2,7 @@
 
 > **Execution Rule:** Work strictly **one phase (and one task) at a time** in dependency order, committing cleanly after each task/subphase passes verification. Do not start Phase `N + 1` until Phase `N`'s Checkpoint passes completely.
 > **Completed History:**
+>
 > - [`tasks/archive/game-7-nebula-dash-todo.md`](./archive/game-7-nebula-dash-todo.md)
 
 ---
@@ -13,18 +14,21 @@
 **Description:** Replace the near-duplicate clockwise loop control points across `club-circuit.ts`, `azure-bay.ts`, `stelvio-park.ts`, and `kerbstone-gp.ts` with 4 genuinely distinct track archetypes (classic academy club circuit, sweeping coastal figure-S, dramatic alpine hairpin switchback, and fast championship GP circuit with twin straights and stadium sector). Replace `kerbstone-gp.ts`'s neon cyan `#06b6d4` / blue-slate `#060a14` palette with a restrained matte carbon `#121211` / steel-crimson / warm-ivory floodlit night aesthetic, and recalibrate `parTimes` against each spline's true length.
 
 **Acceptance criteria:**
-- [ ] Each of the 4 circuits has a distinct geometric silhouette, corner rhythm, and calibrated `parTimes` (gold/silver/bronze).
-- [ ] `kerbstone-gp.ts` uses zero neon cyan or blue-slate tints (`#060a14` / `#06b6d4` removed).
-- [ ] Every track passes `validateTrackDefinition` with zero self-intersections and safe barrier clearances.
+
+- [x] Each of the 4 circuits has a distinct geometric silhouette, corner rhythm, and calibrated `parTimes` (gold/silver/bronze).
+- [x] `kerbstone-gp.ts` uses zero neon cyan or blue-slate tints (`#060a14` / `#06b6d4` removed).
+- [x] Every track passes `validateTrackDefinition` with zero self-intersections and safe barrier clearances.
 
 **Verification:**
-- [ ] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/track-catalog.test.ts tests/unit/kerb-racing/track-surface.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Visually inspect SVG track silhouettes rendered in `LevelSelect.svelte` to confirm 4 unmistakably different shapes.
+
+- [x] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/track-catalog.test.ts tests/unit/kerb-racing/track-surface.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Visually inspect SVG track silhouettes rendered in `LevelSelect.svelte` to confirm 4 unmistakably different shapes.
 
 **Dependencies:** Plan approval (Open Questions 1–3)
 
 **Files likely touched:**
+
 - `src/lib/games/kerb-racing/track/circuits/club-circuit.ts`
 - `src/lib/games/kerb-racing/track/circuits/azure-bay.ts`
 - `src/lib/games/kerb-racing/track/circuits/stelvio-park.ts`
@@ -40,18 +44,21 @@
 **Description:** Add 2 distinct new circuits (`monza-straights` — high-speed twin straights & heavy chicanes; `suzuka-esses` — flowing rhythmic S-curves & spoon hairpin) bringing `TRACK_CATALOG` to **6 circuits**, update `TrackDefinition.levelNumber` to `number` (`1..6`), and implement a pure `buildDirectedTrack(track, direction)` helper in `track/direction.ts` that cleanly generates reversed splines, mirrored kerb intervals/sides, and flipped start/finish tangents without duplicating track definitions.
 
 **Acceptance criteria:**
-- [ ] `TRACK_CATALOG` exposes 6 unique, validated circuits with distinct biomes, silhouettes, and DRS straight metadata slots.
-- [ ] `buildDirectedTrack(track, 'reverse')` produces an identically-lengthed, reversed, self-intersection-free track with mirrored kerb sides.
-- [ ] `game-catalog.ts` leaderboard track options & `kerb-racing-plugin.ts` recognize all 6 circuits cleanly.
+
+- [x] `TRACK_CATALOG` exposes 6 unique, validated circuits with distinct biomes, silhouettes, and DRS straight metadata slots.
+- [x] `buildDirectedTrack(track, 'reverse')` produces an identically-lengthed, reversed, self-intersection-free track with mirrored kerb sides.
+- [x] `game-catalog.ts` leaderboard track options & `kerb-racing-plugin.ts` recognize all 6 circuits cleanly.
 
 **Verification:**
-- [ ] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/track-catalog.test.ts tests/unit/server/anti-cheat.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Verify `getTrackById` and `buildDirectedTrack` handle unknown IDs and reverse wrap-around cleanly.
+
+- [x] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/track-catalog.test.ts tests/unit/server/anti-cheat.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Verify `getTrackById` and `buildDirectedTrack` handle unknown IDs and reverse wrap-around cleanly.
 
 **Dependencies:** Task 1.1
 
 **Files likely touched:**
+
 - `src/lib/games/kerb-racing/track/types.ts`
 - `src/lib/games/kerb-racing/track/direction.ts`
 - `src/lib/games/kerb-racing/track/circuits/monza-straights.ts`
@@ -63,8 +70,9 @@
 ---
 
 ### Checkpoint 1: Tracks & Reverse Variants Verified
-- [ ] `npm run check && npm run lint && npm run test:unit` passes with `0` errors
-- [ ] All 6 circuits pass validation in both Forward and Reverse directions
+
+- [x] `npm run check && npm run lint && npm run test:unit` passes with `0` errors
+- [x] All 6 circuits pass validation in both Forward and Reverse directions
 
 ---
 
@@ -75,11 +83,13 @@
 **Description:** Add clean types for `AiDifficultyId` (`rookie | club | pro | ace`), `TrackDirection` (`forward | reverse`), `TransmissionMode` (`auto | manual`), and `RaceConfig` (`laps`: `1|3|5|10`, `aiDifficulty`, `gridRivals`: `0..11`, `direction`, `racingLineEnabled`, `transmission`). Extend `CareerSaveData` with optional defaults parsed safely in `parseCareerSave` (keeping `version: 1` for MongoDB compatibility) and expose Free Play circuit access while keeping Bronze/Silver/Gold medals as progression records.
 
 **Acceptance criteria:**
+
 - [ ] Legacy v1 `CareerSaveData` JSON payloads parse cleanly with sensible defaults (`laps = track.targetLaps`, `aiDifficulty = 'club'`, `transmission = 'auto'`, etc.).
 - [ ] Out-of-range lap counts, grid counts, or invalid enum values are strictly clamped/sanitized.
 - [ ] Existing progression & merge invariants remain intact.
 
 **Verification:**
+
 - [ ] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/progression.test.ts`
 - [ ] Build succeeds: `npm run check && npm run lint`
 - [ ] Manual check: Verify `createDefaultCareerSave` stays clean and deterministic.
@@ -87,6 +97,7 @@
 **Dependencies:** Checkpoint 1
 
 **Files likely touched:**
+
 - `src/lib/games/kerb-racing/progression/types.ts`
 - `src/lib/games/kerb-racing/progression/career.ts`
 - `src/lib/games/kerb-racing/progression/storage.ts`
@@ -101,11 +112,13 @@
 **Description:** Expand `AI_ROSTER` in `ai/driver.ts` from 7 to **11 rivals** (non-neon editorial liveries) and scale AI pace/braking/aggression cleanly by `AiDifficultyId` (`rookie 0.80×`, `club 0.90×`, `pro 0.99×`, `ace 1.07×`). Update `RaceSession` to accept `RaceConfig` (honoring chosen lap count, rival count `0..11`, reverse track via `buildDirectedTrack`), and update `kerb-racing-plugin.ts` to validate all 6 tracks, optional `direction` / `laps` metadata, and accurate `getMinLapMs`.
 
 **Acceptance criteria:**
+
 - [ ] Selecting `0` rivals runs a pure solo race/time-trial; selecting `11` spawns a clean 12-car staggered grid with zero overlapping spawn poses.
 - [ ] `ace` AI finishes laps measurably faster than `rookie` AI in headless Vitest simulation.
 - [ ] Server plugin rejects forged times/invalid tracks while accepting valid runs across all 6 tracks.
 
 **Verification:**
+
 - [ ] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/ai-driver.test.ts tests/unit/kerb-racing/race-session.test.ts tests/unit/server/anti-cheat.test.ts`
 - [ ] Build succeeds: `npm run check && npm run lint`
 - [ ] Manual check: Confirm zero heap allocations added inside `stepAiControl`.
@@ -113,6 +126,7 @@
 **Dependencies:** Task 2.1
 
 **Files likely touched:**
+
 - `src/lib/games/kerb-racing/ai/driver.ts`
 - `src/lib/games/kerb-racing/game/session.ts`
 - `src/lib/games/kerb-racing/game/session-types.ts`
@@ -124,6 +138,7 @@
 ---
 
 ### Checkpoint 2: Configurable Racing Engine Verified
+
 - [ ] `npm run check && npm run lint && npm run test:unit` passes cleanly
 - [ ] Server anti-cheat plugin accepts valid runs on all 6 circuits and rejects tampered payloads
 
@@ -136,11 +151,13 @@
 **Description:** Upgrade `CarSpec` in `physics/catalog.ts` so `gt3`, `drift`, and `v10` own distinct `wheelbase`, `gearTopSpeeds`, `engineAccel`, `brakeDecel`, `cornerStiffness`, `brakeBias`, and pitch/roll weight-transfer rates instead of sharing scalar constants. Add normalized `tyreSlip` / `tyreHeat` (`0..1`) telemetry to `VehicleState` driven by sustained lateral slip and braking lock, modestly softening peak grip if severely overheated.
 
 **Acceptance criteria:**
+
 - [ ] `v10`, `gt3`, and `drift` produce distinctly different acceleration curves, steering response, drift sustain, and braking distances in Vitest.
 - [ ] `tyreHeat` rises under hard slides/braking and cools on straights without NaN or unbounded growth.
 - [ ] `kerb-racing-plugin.ts` computes `getMinLapMs` from the car's actual `gearTopSpeeds[last]`.
 
 **Verification:**
+
 - [ ] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/vehicle-physics.test.ts`
 - [ ] Build succeeds: `npm run check && npm run lint`
 - [ ] Manual check: Confirm `stepVehicle` stays allocation-free.
@@ -148,6 +165,7 @@
 **Dependencies:** Checkpoint 2
 
 **Files likely touched:**
+
 - `src/lib/games/kerb-racing/physics/catalog.ts`
 - `src/lib/games/kerb-racing/physics/types.ts`
 - `src/lib/games/kerb-racing/physics/vehicle.ts`
@@ -162,11 +180,13 @@
 **Description:** Add `drsZones?: readonly { startS: number; endS: number }[]` to `TrackDefinition` (populated on main straights & `monza-straights`), implement DRS drag reduction + top-speed lift inside active zones (when trailing or in Time Trial straights, surfacing `drsActive` on `VehicleState`), and support `auto` vs `manual` transmission with `Q` (downshift) / `E` (upshift) inputs plus optimal-shift rev-band indicator (`shiftLight`).
 
 **Acceptance criteria:**
+
 - [ ] Manual mode clamps gears strictly to `1..gearTopSpeeds.length`, respects rev-limiter acceleration drop when redlining, and ignores invalid shifts safely.
 - [ ] Entering an active DRS zone lowers aero drag and flags `drsActive = true` cleanly on both Forward and Reverse tracks.
 - [ ] `Q`/`E` do not collide with `<GameShell>` (`P`/`R`/`M`/`F`), `C` camera, or `Space` handbrake.
 
 **Verification:**
+
 - [ ] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/vehicle-physics.test.ts tests/unit/kerb-racing/race-session.test.ts`
 - [ ] Build succeeds: `npm run check && npm run lint`
 - [ ] Manual check: Verify `input` polls `KeyQ`/`KeyE` edge-triggered cleanly with zero stuck keys on pause/blur.
@@ -174,6 +194,7 @@
 **Dependencies:** Task 3.1
 
 **Files likely touched:**
+
 - `src/lib/games/kerb-racing/track/types.ts`
 - `src/lib/games/kerb-racing/track/direction.ts`
 - `src/lib/games/kerb-racing/physics/vehicle.ts`
@@ -185,6 +206,7 @@
 ---
 
 ### Checkpoint 3: Physics & Transmission Verified
+
 - [ ] `npm run check && npm run lint && npm run test:unit` passes cleanly
 - [ ] Distinct car handling, manual gears, tyre heat, and DRS straight boost verified in headless tests
 
@@ -197,11 +219,13 @@
 **Description:** Remove the night chevron hide rule in `renderer/scenery.ts` so reflective corner chevrons guide players clearly at night. Add instanced `150m / 100m / 50m` braking distance boards ahead of heavy-braking zones, apex bollards, and a dedicated `renderer/gantry.ts` **Start/Finish gantry** with 5 physical emissive red light pods synced live to `session.lightsLit` and extinguished on lights out.
 
 **Acceptance criteria:**
+
 - [ ] Corner chevrons and braking distance boards remain clearly readable under both Day and Night lighting.
 - [ ] Start/Finish gantry lights match the countdown (`0..5` lit, then off on GO!) and dispose cleanly on track change/unmount.
 - [ ] Scenery stays instanced with zero draw-call explosion on mobile.
 
 **Verification:**
+
 - [ ] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/renderer-disposal.test.ts`
 - [ ] Build succeeds: `npm run check && npm run lint && npm run build`
 - [ ] Manual check: Inspect `gantry.ts` and `scenery.ts` disposal loops for every geometry/material/texture.
@@ -209,6 +233,7 @@
 **Dependencies:** Checkpoint 3
 
 **Files likely touched:**
+
 - `src/lib/games/kerb-racing/renderer/scenery.ts`
 - `src/lib/games/kerb-racing/renderer/gantry.ts`
 - `src/lib/games/kerb-racing/renderer/scene-lifecycle.ts`
@@ -223,11 +248,13 @@
 **Description:** Create `renderer/racing-line-mesh.ts` generating a single pre-allocated vertex-colored ribbon slightly above the asphalt (`polygonOffset` safe, zero z-fighting) that smoothly shifts colors between **emerald (accelerate), amber (lift), and crimson (brake)** relative to the player's current speed vs the optimal racing-line target speed. Render crisp DRS zone marker strips on the tarmac and tune `particles.ts` emitters for distinct **gravel spray**, **grass dust**, **kerb sparks**, and **overheated tyre smoke**.
 
 **Acceptance criteria:**
+
 - [ ] Toggling `racingLineEnabled` shows/hides the ribbon instantaneously without rebuilding the track.
 - [ ] Colors update in place inside the pre-allocated color buffer with zero per-frame object allocations.
 - [ ] Gravel, grass, kerb, and asphalt skid/particle colors read clearly in both Day and Night modes and dispose cleanly.
 
 **Verification:**
+
 - [ ] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/renderer-disposal.test.ts`
 - [ ] Build succeeds: `npm run check && npm run lint && npm run build`
 - [ ] Manual check: Inspect `racing-line-mesh.ts` buffer cleanup on route unmount.
@@ -235,6 +262,7 @@
 **Dependencies:** Task 4.1
 
 **Files likely touched:**
+
 - `src/lib/games/kerb-racing/renderer/racing-line-mesh.ts`
 - `src/lib/games/kerb-racing/renderer/particles.ts`
 - `src/lib/games/kerb-racing/renderer/scene-lifecycle.ts`
@@ -245,6 +273,7 @@
 ---
 
 ### Checkpoint 4: Visuals & Track Readability Verified
+
 - [ ] `npm run check && npm run lint && npm run test:unit && npm run build` passes cleanly
 - [ ] Night braking boards, 5-light gantry, DRS strips, surface FX, and racing line dispose cleanly with zero leaks
 
@@ -257,11 +286,13 @@
 **Description:** Refactor `MainMenu.svelte` and `LevelSelect.svelte` away from `shadow-2xl` nested card boxes onto clean flat `--ka-*` surfaces separated by 1px hairlines (`border-t`, `divide-y`, `lg:border-l`). Wire all new `RaceConfig` selectors (**6 tracks with crisp SVG silhouettes, Forward/Reverse toggle, Laps `1/3/5/10`, AI Difficulty `Rookie/Club/Pro/Ace`, Grid Rivals `0–11`, Racing Line toggle, Auto/Manual Transmission**) alongside a **live 3D rotating camera preview** (`camera.ts` `updateOrbit`) that updates car livery and track sky instantly.
 
 **Acceptance criteria:**
+
 - [ ] Zero `shadow-2xl` card-inside-card nesting; respects both Day and Night `--ka-*` themes cleanly.
 - [ ] Every new selector updates state & persists cleanly in `CareerSaveData`, and the 3D preview rotates behind/beside the setup panel without obscuring controls.
 - [ ] Fits cleanly on `390×844` mobile and `1280×720` desktop with zero horizontal overflow.
 
 **Verification:**
+
 - [ ] Tests pass: `npm run check && npm run lint`
 - [ ] Build succeeds: `npm run build`
 - [ ] Manual check: Visually inspect Day/Night desktop & mobile menu/setup screenshots.
@@ -269,6 +300,7 @@
 **Dependencies:** Checkpoint 4
 
 **Files likely touched:**
+
 - `src/lib/games/kerb-racing/ui/MainMenu.svelte`
 - `src/lib/games/kerb-racing/ui/LevelSelect.svelte`
 - `src/lib/games/kerb-racing/ui/KerbRacingApp.svelte`
@@ -283,11 +315,13 @@
 **Description:** Surface `LapTimer`'s already-computed `lastSectorSplits` / `bestSectorSplits` as compact **`S1 / S2 / S3` split chips** (green personal best, amber slower), add live **throttle/brake/steer input bars**, a compact **tyre-heat gauge**, a **manual shift light**, and a **`DRS`** indicator in `RaceHud.svelte`. Sync `src/lib/platform/game-catalog.ts` leaderboard track options & control hints (`Q/E` Manual Shift) with all 6 circuits.
 
 **Acceptance criteria:**
+
 - [ ] HUD renders live sector split deltas, input bars, tyre heat, DRS status, and shift indicator cleanly at throttled Svelte rune cadence.
 - [ ] Zero overlap between `RaceHud` and touch controls on `390×844` / `844×390` mobile screens.
 - [ ] `game-catalog.ts` lists all 6 tracks and passes `platform-catalog.test.ts` + `sitemap-and-seo.test.ts`.
 
 **Verification:**
+
 - [ ] Tests pass: `npm run test:unit -- tests/unit/platform/platform-catalog.test.ts tests/unit/kerb-racing/timing.test.ts`
 - [ ] Build succeeds: `npm run check && npm run lint && npm run build`
 - [ ] Manual check: Visually inspect desktop & mobile racing HUD screenshots.
@@ -295,6 +329,7 @@
 **Dependencies:** Task 5.1
 
 **Files likely touched:**
+
 - `src/lib/games/kerb-racing/game/hud-state.svelte.ts`
 - `src/lib/games/kerb-racing/ui/RaceHud.svelte`
 - `src/lib/platform/game-catalog.ts`
@@ -305,6 +340,7 @@
 ---
 
 ### Checkpoint 5: UI & Telemetry Complete
+
 - [ ] `npm run format && npm run verify` passes with `0` errors
 - [ ] Desktop & mobile Day/Night screenshots verified visually
 
@@ -317,11 +353,13 @@
 **Description:** Update `tests/e2e/kerb-racing/*` to verify all 6 circuits, Forward/Reverse toggle, lap/AI/grid setup persistence, Manual `Q`/`E` shifting, Dynamic Racing Line toggle, Night braking sightlines (`kerbstone-gp`), sector splits & input bars in `RaceHud`, and pass the `5× ?perf=1` enter/exit WebGL leak stress cycle with zero monotonic geometry/texture growth.
 
 **Acceptance criteria:**
+
 - [ ] Chromium, WebKit, and `390×844` Mobile Chrome Kerb Racing E2E tests pass cleanly.
 - [ ] `5× ?perf=1` leak check confirms `G` and `T` return cleanly to baseline after switching tracks/directions.
 - [ ] Zero console/page errors and zero horizontal overflow.
 
 **Verification:**
+
 - [ ] Tests pass: `MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/kerb-racing/`
 - [ ] Build succeeds: `npm run check && npm run lint`
 - [ ] Manual check: Inspect real Chromium screenshots for `club-circuit`, `kerbstone-gp` night, and `monza-straights`.
@@ -329,6 +367,7 @@
 **Dependencies:** Checkpoint 5
 
 **Files likely touched:**
+
 - `tests/e2e/kerb-racing/progression-and-menus.spec.ts`
 - `tests/e2e/kerb-racing/timing-and-hud.spec.ts`
 - `tests/e2e/kerb-racing/kerb-racing.spec.ts`
@@ -342,11 +381,13 @@
 **Description:** Record Kerb Racing 2.0 architectural decisions & pitfalls in `.agent/memory/decisions.md` and `.agent/memory/known-issues.md`, and pass the full `verify:full` release gate.
 
 **Acceptance criteria:**
+
 - [ ] `.agent/memory/{decisions,known-issues}.md` updated concisely.
 - [ ] `MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npm run verify:full` exits `0`.
 - [ ] Clean working tree (`git status`) with atomic commits per task/subphase on `master`.
 
 **Verification:**
+
 - [ ] Tests pass: `MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npm run verify:full`
 - [ ] Build succeeds: `npm run build`
 - [ ] Manual check: Final diff review confirms zero `any`, `@ts-ignore`, `eslint-disable`, or unintended edits outside Kerb Racing / catalog.
@@ -354,6 +395,7 @@
 **Dependencies:** Task 6.1
 
 **Files likely touched:**
+
 - `.agent/memory/decisions.md`
 - `.agent/memory/known-issues.md`
 
@@ -362,5 +404,6 @@
 ---
 
 ### Checkpoint 6: Kerb Racing 2.0 Production Ship Ready
+
 - [ ] `npm run format && npm run verify:full` passes across Chromium, WebKit, and Mobile Chrome
 - [ ] All 6 circuits, reverse mode, race config, car differentiation, night sightlines, racing line, gantry lights & telemetry HUD verified

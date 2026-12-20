@@ -16,6 +16,13 @@ export interface KerbSegment {
 
 export type TrackBiome = 'club' | 'coastal' | 'alpine' | 'midnight';
 
+export type TrackDirection = 'forward' | 'reverse';
+
+export interface DrsZone {
+	readonly startS: number;
+	readonly endS: number;
+}
+
 export interface TrackLighting {
 	readonly hemiSky: string;
 	readonly hemiGround: string;
@@ -48,13 +55,14 @@ export interface TrackDefinition {
 	readonly id: string;
 	readonly name: string;
 	readonly subtitle: string;
-	readonly levelNumber: 1 | 2 | 3 | 4;
+	readonly levelNumber: number;
 	readonly biome: TrackBiome;
 	readonly controlPoints: readonly Vec3[];
 	readonly roadHalfWidth: number;
 	readonly runoffWidth: number;
 	readonly runoffSurface: 'grass' | 'gravel';
 	readonly kerbs: readonly KerbSegment[];
+	readonly drsZones?: readonly DrsZone[];
 	readonly palette: TrackPalette;
 	readonly lighting: TrackLighting;
 	readonly parTimes: ParTimes;

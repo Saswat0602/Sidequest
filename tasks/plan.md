@@ -3,6 +3,7 @@
 **Goal:** Elevate **Kerb Racing** (`/games/kerb-racing`) from a 4-track clone prototype with rigid setup and bare-bones night sightlines into a rich, responsive, high-craft sim-cade circuit racer while preserving pure 60 Hz deterministic simulation, strict Three.js GPU disposal, Day/Night non-neon `--ka-*` UI, and server anti-cheat integrity.
 
 **Completed Prior Plans:**
+
 - Game #7 (**Nebula Dash**): Archived at [`tasks/archive/game-7-nebula-dash-plan.md`](./archive/game-7-nebula-dash-plan.md) & [`tasks/archive/game-7-nebula-dash-todo.md`](./archive/game-7-nebula-dash-todo.md)
 
 ---
@@ -30,31 +31,37 @@
 ## Phase & Task Index (Detailed Checklists in [`tasks/todo.md`](./todo.md))
 
 ### Phase 1: Diverse Circuit Layouts, Reverse Generator & Matte Carbon Night Palette
+
 - [x] **Task 1.1**: Redesign the 4 existing circuit silhouettes & fix `kerbstone-gp` matte carbon palette (`track/circuits/*.ts`, `track/validate` tests) _(M)_
-- [ ] **Task 1.2**: Add 2 brand-new distinct circuits (`monza-straights`, `suzuka-esses` -> **6 total circuits**) + `buildDirectedTrack(track, 'forward' | 'reverse')` _(M)_
-- [ ] **Checkpoint 1**: All 6 tracks (Forward & Reverse) pass spline/clearance/anti-cheat validation and `npm run verify`
+- [x] **Task 1.2**: Add 2 brand-new distinct circuits (`monza-straights`, `suzuka-esses` -> **6 total circuits**) + `buildDirectedTrack(track, 'forward' | 'reverse')` _(M)_
+- [x] **Checkpoint 1**: All 6 tracks (Forward & Reverse) pass spline/clearance/anti-cheat validation and `npm run verify`
 
 ### Phase 2: Race Configuration Model, Free Play & AI Difficulty Scaling
+
 - [ ] **Task 2.1**: Extend `CareerSaveData` & `RaceConfig` (laps `1/3/5/10`, AI difficulty `rookie/club/pro/ace`, grid rivals `0–11`, direction, racing line, transmission) + `parseCareerSave` backwards compatibility _(M)_
 - [ ] **Task 2.2**: Wire `RaceConfig` into `RaceSession`, `ai/driver.ts` difficulty scaling, expanded `AI_ROSTER` (`11` rivals), and `kerb-racing-plugin.ts` server validation _(M)_
 - [ ] **Checkpoint 2**: Unit tests prove config parsing, AI scaling, reverse lap timing, Free Play unlock mode, and anti-cheat parity
 
 ### Phase 3: Deep Vehicle Physics, Manual Shifting & DRS/Boost Straight Zones
+
 - [ ] **Task 3.1**: Upgrade `CarSpec` with distinct chassis physics (`wheelbase`, `gearTopSpeeds`, `engineAccel`, `brakeDecel`, `cornerStiffness`, `brakeBias`, weight transfer) + tyre slip/heat tracking _(M)_
 - [ ] **Task 3.2**: Add manual transmission (`Q`/`E` shift paddles + shift-light cue) & track **DRS/Boost straight zones** (`track/types.ts`, `physics/vehicle.ts`, `game/session.ts`) _(M)_
 - [ ] **Checkpoint 3**: Physics tests verify `gt3`/`drift`/`v10` divergence, manual shifting bounds, DRS straight boost, and zero per-frame allocations
 
 ### Phase 4: Night Braking Sightlines, Dynamic Racing Line, Gantry Lights & Surface FX
+
 - [ ] **Task 4.1**: Restore illuminated night corner chevrons, add `150m/100m/50m` braking boards, apex bollards, and live **Start/Finish gantry 5-red-lights** (`renderer/scenery.ts`, `renderer/gantry.ts`) _(M)_
 - [ ] **Task 4.2**: Add projected **dynamic asphalt racing/braking line** (green/amber/crimson vs braking target speed), DRS zone strip visuals, and tuned surface particles (gravel spray, grass dust, kerb sparks, skid fade) _(M)_
 - [ ] **Checkpoint 4**: Renderer disposal tests + `npm run check && npm run lint && npm run build` confirm zero GPU leaks and clean draw-call budget
 
 ### Phase 5: Editorial Flat Setup UI, Live 3D Turntable & Telemetry HUD
+
 - [ ] **Task 5.1**: Refactor `MainMenu.svelte` & `LevelSelect.svelte` to flat hairline `--ka-*` design with all new race setup selectors + **live 3D rotating car/livery preview** (`camera.ts` `updateOrbit`) _(M)_
 - [ ] **Task 5.2**: Upgrade `RaceHud.svelte` with **sector split deltas (`S1/S2/S3`)**, live **throttle/brake/steer input bars**, tyre-slip heat indicator, manual shift light, DRS badge, and `game-catalog.ts` board parity _(M)_
 - [ ] **Checkpoint 5**: Visual inspection of desktop (`1280×720`) & mobile (`390×844`) Day/Night setup & racing screens passes cleanly
 
 ### Phase 6: E2E Regression Suite, Leak Check & Release Gate
+
 - [ ] **Task 6.1**: Update & expand `tests/e2e/kerb-racing/*` (6 tracks, reverse toggle, lap/AI/grid config, manual shift, night chevrons, dynamic racing line, `5× ?perf=1` leak check) _(M)_
 - [ ] **Task 6.2**: Update `.agent/memory/{decisions,known-issues}.md` and pass `MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npm run verify:full` _(S)_
 - [ ] **Checkpoint 6**: All unit, API, build, audit, Chromium/WebKit/Mobile Chrome E2E & leak gates pass cleanly
@@ -63,12 +70,12 @@
 
 ## Risks & Mitigations
 
-| Risk | Impact | Mitigation |
-| :--- | :--- | :--- |
-| Redesigned track control points self-intersect or violate minimum clearance | High | Run `validateTrackDefinition` (`track-catalog.test.ts`) for every circuit (Forward & Reverse) with strict non-adjacent clearance checks |
-| Existing `tests/e2e/kerb-racing/*` tests assert old Bronze unlock lock or 4 tracks | Medium | Confirm Free Play vs Career gating decision below before Phase 2; update E2E assertions atomically alongside each phase |
-| Extra scenery/gantry/racing-line meshes bloat mobile draw calls | Medium | Use `InstancedMesh` for chevrons/bollards/braking boards and a single vertex-colored mesh for the racing line; skip extra shadows on coarse/mobile tiers |
-| Recomputed `CarSpec.gearTopSpeeds` shifts `getMinLapMs` anti-cheat floor | High | Derive `getMinLapMs` in `kerb-racing-plugin.ts` directly from each car's true `gearTopSpeeds[last] * topSpeedScale` + circuit spline length |
+| Risk                                                                               | Impact | Mitigation                                                                                                                                               |
+| :--------------------------------------------------------------------------------- | :----- | :------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Redesigned track control points self-intersect or violate minimum clearance        | High   | Run `validateTrackDefinition` (`track-catalog.test.ts`) for every circuit (Forward & Reverse) with strict non-adjacent clearance checks                  |
+| Existing `tests/e2e/kerb-racing/*` tests assert old Bronze unlock lock or 4 tracks | Medium | Confirm Free Play vs Career gating decision below before Phase 2; update E2E assertions atomically alongside each phase                                  |
+| Extra scenery/gantry/racing-line meshes bloat mobile draw calls                    | Medium | Use `InstancedMesh` for chevrons/bollards/braking boards and a single vertex-colored mesh for the racing line; skip extra shadows on coarse/mobile tiers |
+| Recomputed `CarSpec.gearTopSpeeds` shifts `getMinLapMs` anti-cheat floor           | High   | Derive `getMinLapMs` in `kerb-racing-plugin.ts` directly from each car's true `gearTopSpeeds[last] * topSpeedScale` + circuit spline length              |
 
 ---
 
