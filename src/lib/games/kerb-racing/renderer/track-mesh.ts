@@ -197,6 +197,7 @@ export function buildTrackMeshes(
 		anisotropy: options.anisotropy
 	});
 	const geometries: THREE.BufferGeometry[] = [];
+	const drsMaterials: THREE.Material[] = [];
 
 	const ringSegments = 360;
 	const samples: SplineSample[] = [];
@@ -313,6 +314,64 @@ export function buildTrackMeshes(
 	rightBarrier.castShadow = receiveShadows;
 	group.add(leftBarrier, rightBarrier);
 
+	// DRS zone painted tarmac flank strips and activation/end lines
+	if (definition.drsZones && definition.drsZones.length > 0) {
+		const drsFlankMat = new THREE.MeshBasicMaterial({
+			color: definition.lighting.night ? '#34d399' : '#1f6e4a',
+			transparent: true,
+			opacity: definition.lighting.night ? 0.65 : 0.78,
+			polygonOffset: true,
+			polygonOffsetFactor: -1,
+			polygonOffsetUnits: -1
+		});
+		const drsLineMat = new THREE.MeshBasicMaterial({
+			color: '#f4f4f1',
+			polygonOffset: true,
+			polygonOffsetFactor: -2,
+			polygonOffsetUnits: -2
+		});
+		drsMaterials.push(drsFlankMat, drsLineMat);
+
+		const lineGeo = new THREE.PlaneGeometry(halfW * 2 - 0.8, 0.36);
+		lineGeo.rotateX(-Math.PI / 2);
+		geometries.push(lineGeo);
+
+		for (const zone of definition.drsZones) {
+			const span = zone.startS <= zone.endS ? zone.endS - zone.startS : 1 - zone.startS + zone.endS;
+			const steps = Math.max(8, Math.ceil((span * totalLen) / 6));
+			const zoneSamples: SplineSample[] = [];
+			for (let i = 0; i <= steps; i += 1) {
+				zoneSamples.push(index.spline.sampleAt((zone.startS + (i / steps) * span) % 1));
+			}
+
+			for (const side of [-1, 1]) {
+				const offsetCenter = side * (halfW - 0.75);
+				const stripGeo = buildPlanarRibbon({
+					samples: zoneSamples,
+					leftOffset: offsetCenter - 0.14,
+					rightOffset: offsetCenter + 0.14,
+					leftYOffset: 0.032,
+					rightYOffset: 0.032,
+					vScale: 1,
+					closed: false
+				});
+				geometries.push(stripGeo);
+				group.add(new THREE.Mesh(stripGeo, drsFlankMat));
+			}
+
+			for (const edgeSample of [zoneSamples[0], zoneSamples[zoneSamples.length - 1]]) {
+				const lineMesh = new THREE.Mesh(lineGeo, drsLineMat);
+				lineMesh.position.set(
+					edgeSample.position.x,
+					edgeSample.position.y + 0.036,
+					edgeSample.position.z
+				);
+				lineMesh.rotation.y = Math.atan2(-edgeSample.tangent.x, -edgeSample.tangent.z);
+				group.add(lineMesh);
+			}
+		}
+	}
+
 	// Start / Finish gantry with 5 physical red launch lights
 	const gantry = buildStartGantryWithLights(samples[0], halfW, materials.gantry, materials.checker);
 	group.add(gantry.group);
@@ -328,6 +387,7 @@ export function buildTrackMeshes(
 			gantry.dispose();
 			scenery.dispose();
 			for (const geo of geometries) geo.dispose();
+			for (const mat of drsMaterials) mat.dispose();
 			materials.dispose();
 		}
 	};

@@ -151,28 +151,59 @@ export function createRaceFxPool(scene: THREE.Scene): RaceFxPoolHandle {
 
 		const absSlip = Math.abs(state.slipAngle);
 		const isOffRoad = state.surface === 'grass' || state.surface === 'gravel';
+		const isOverheated = state.tyreHeat > 0.62 && absSlip > 0.1;
 		const isSkidding =
 			state.speed > 7 &&
-			(absSlip > 0.16 || (state.brakeApplied > 0.35 && state.speed > 16) || isOffRoad);
+			(absSlip > 0.14 ||
+				isOverheated ||
+				(state.brakeApplied > 0.35 && state.speed > 16) ||
+				isOffRoad);
 
-		if (isSkidding) {
+		if (state.onKerb && state.speed > 12) {
 			emitAccum += dt;
-			if (emitAccum >= 0.045) {
+			if (emitAccum >= 0.055) {
+				emitAccum = 0;
+				const side = state.trackD >= 0 ? 1 : -1;
+				spawnParticle(
+					state.x - fx * 1.1 + rx * 0.92 * side,
+					state.y + 0.18,
+					state.z - fz * 1.1 + rz * 0.92 * side,
+					-fx * 2.4 + rx * side * 1.2,
+					1.35,
+					-fz * 2.4 + rz * side * 1.2,
+					0xf59e0b,
+					0.24,
+					0.32,
+					0.5
+				);
+			}
+		} else if (isSkidding) {
+			emitAccum += dt;
+			if (emitAccum >= (isOverheated ? 0.032 : 0.045)) {
 				emitAccum = 0;
 				const color =
-					state.surface === 'gravel' ? 0xc4a982 : state.surface === 'grass' ? 0x7c8c62 : 0xe6e6e0;
+					state.surface === 'gravel'
+						? 0xc4a982
+						: state.surface === 'grass'
+							? 0x6b7c52
+							: isOverheated
+								? 0xf4f4f1
+								: 0xdcdcd6;
+				const baseScale = state.surface === 'gravel' ? 0.92 : isOverheated ? 0.88 : 0.72;
+				const liftY = state.surface === 'gravel' ? 1.45 : isOverheated ? 1.1 : 0.85;
+				const life = state.surface === 'gravel' ? 0.44 : isOverheated ? 0.64 : 0.5;
 				for (let side = -1; side <= 1; side += 2) {
 					spawnParticle(
 						state.x - fx * 1.4 + rx * 0.92 * side,
 						state.y + 0.22,
 						state.z - fz * 1.4 + rz * 0.92 * side,
-						-fx * 1.2 + rx * side * 0.45,
-						0.85,
-						-fz * 1.2 + rz * side * 0.45,
+						-fx * 1.2 + rx * side * (state.surface === 'gravel' ? 0.9 : 0.45),
+						liftY,
+						-fz * 1.2 + rz * side * (state.surface === 'gravel' ? 0.9 : 0.45),
 						color,
-						0.52,
-						0.75,
-						2.1
+						life,
+						baseScale,
+						isOverheated ? 2.4 : 2.0
 					);
 				}
 			}

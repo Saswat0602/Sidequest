@@ -249,15 +249,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Toggling `racingLineEnabled` shows/hides the ribbon instantaneously without rebuilding the track.
-- [ ] Colors update in place inside the pre-allocated color buffer with zero per-frame object allocations.
-- [ ] Gravel, grass, kerb, and asphalt skid/particle colors read clearly in both Day and Night modes and dispose cleanly.
+- [x] Toggling `racingLineEnabled` shows/hides the ribbon instantaneously without rebuilding the track.
+- [x] Colors update in place inside the pre-allocated color buffer with zero per-frame object allocations.
+- [x] Gravel, grass, kerb, and asphalt skid/particle colors read clearly in both Day and Night modes and dispose cleanly.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/renderer-disposal.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
-- [ ] Manual check: Inspect `racing-line-mesh.ts` buffer cleanup on route unmount.
+- [x] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/renderer-disposal.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint && npm run build`
+- [x] Manual check: Inspect `racing-line-mesh.ts` buffer cleanup on route unmount.
 
 **Dependencies:** Task 4.1
 
@@ -274,8 +274,8 @@
 
 ### Checkpoint 4: Visuals & Track Readability Verified
 
-- [ ] `npm run check && npm run lint && npm run test:unit && npm run build` passes cleanly
-- [ ] Night braking boards, 5-light gantry, DRS strips, surface FX, and racing line dispose cleanly with zero leaks
+- [x] `npm run check && npm run lint && npm run test:unit && npm run build` passes cleanly
+- [x] Night braking boards, 5-light gantry, DRS strips, surface FX, and racing line dispose cleanly with zero leaks
 
 ---
 

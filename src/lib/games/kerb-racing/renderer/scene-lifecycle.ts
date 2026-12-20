@@ -10,13 +10,21 @@ import type { GameCanvasControls, HudState } from '#lib/games/kerb-racing/game/h
 import { RaceSession } from '#lib/games/kerb-racing/game/session.js';
 import type { VehicleTuning } from '#lib/games/kerb-racing/physics/catalog.js';
 import type { VehicleState } from '#lib/games/kerb-racing/physics/types.js';
-import type { SessionMode, TrackAtmosphereMode } from '#lib/games/kerb-racing/progression/types.js';
+import type {
+	RaceConfig,
+	SessionMode,
+	TrackAtmosphereMode
+} from '#lib/games/kerb-racing/progression/types.js';
 import type { ChaseCameraRig } from '#lib/games/kerb-racing/renderer/camera.js';
 import { type CarMeshHandle, createCarMesh } from '#lib/games/kerb-racing/renderer/car-mesh.js';
 import {
 	createRaceFxPool,
 	type RaceFxPoolHandle
 } from '#lib/games/kerb-racing/renderer/particles.js';
+import {
+	createRacingLineMesh,
+	type RacingLineMeshHandle
+} from '#lib/games/kerb-racing/renderer/racing-line-mesh.js';
 import type { ViewportHandle } from '#lib/games/kerb-racing/renderer/viewport.js';
 import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
 import { attachPlaySurfaceGuards } from '#lib/platform/input/surface-guards.js';
@@ -27,6 +35,7 @@ export interface KerbSceneMeshes {
 	ghostMesh: CarMeshHandle | null;
 	aiMeshes: CarMeshHandle[];
 	fxPool: RaceFxPoolHandle | null;
+	racingLineMesh: RacingLineMeshHandle | null;
 }
 
 export function disposeAiMeshesInScene(viewport: ViewportHandle, meshes: KerbSceneMeshes): void {
@@ -49,6 +58,11 @@ export function disposeAllCanvasMeshes(viewport: ViewportHandle, meshes: KerbSce
 		meshes.ghostMesh = null;
 	}
 	disposeAiMeshesInScene(viewport, meshes);
+	if (meshes.racingLineMesh) {
+		viewport.scene.remove(meshes.racingLineMesh.mesh);
+		meshes.racingLineMesh.dispose();
+		meshes.racingLineMesh = null;
+	}
 	meshes.fxPool?.dispose();
 	meshes.fxPool = null;
 }
@@ -123,7 +137,13 @@ export function rebuildSceneMeshesAfterRestore(input: {
 	viewport.scene.add(meshes.ghostMesh.group);
 
 	if (session) {
-		viewport.mountTrack(session.trackIndex, track, atmosphere);
+		viewport.mountTrack(session.trackIndex, session.definition, atmosphere);
+		meshes.racingLineMesh = createRacingLineMesh(
+			session.trackIndex,
+			session.racingLine,
+			session.racingLineEnabled
+		);
+		viewport.scene.add(meshes.racingLineMesh.mesh);
 		mountAiMeshesForSession(viewport, meshes, session, nightLights, castShadows);
 		syncSessionPoseSlots(session, prevPoses, currPoses);
 		syncStaticAiAndGhostMeshes(meshes, session);
@@ -281,10 +301,23 @@ export function createKerbControlsHandle(input: {
 }
 
 export interface CanvasTrackSyncState {
-	activeTrackId: string;
-	activeMode: SessionMode | '';
+	activeSessionKey: string;
+	activeTrackDirKey: string;
 	activeLiveryHex: string;
 	session: RaceSession | null;
+}
+
+export function buildRaceSessionKey(
+	track: TrackDefinition,
+	mode: SessionMode,
+	raceConfig?: Partial<RaceConfig>
+): string {
+	const dir = raceConfig?.direction ?? 'forward';
+	const laps = raceConfig?.laps ?? track.targetLaps;
+	const ai = raceConfig?.aiDifficulty ?? 'club';
+	const rivals = raceConfig?.gridRivals ?? Math.max(1, track.gridSize - 1);
+	const tx = raceConfig?.transmission ?? 'auto';
+	return `${track.id}:${dir}:${mode}:${laps}:${ai}:${rivals}:${tx}`;
 }
 
 export function reconcileCanvasTrackAndLivery(input: {
@@ -296,6 +329,7 @@ export function reconcileCanvasTrackAndLivery(input: {
 	readonly tuning: VehicleTuning;
 	readonly atmosphere: TrackAtmosphereMode;
 	readonly liveryHex: string;
+	readonly raceConfig?: Partial<RaceConfig>;
 	readonly prevPoses: readonly PoseSlot[];
 	readonly currPoses: readonly PoseSlot[];
 	readonly accumulator: FixedStepAccumulator;
@@ -312,6 +346,7 @@ export function reconcileCanvasTrackAndLivery(input: {
 		tuning,
 		atmosphere,
 		liveryHex,
+		raceConfig,
 		prevPoses,
 		currPoses,
 		accumulator,
@@ -319,19 +354,38 @@ export function reconcileCanvasTrackAndLivery(input: {
 		cameraRig,
 		syncHudNow
 	} = input;
+	const dir = raceConfig?.direction ?? 'forward';
+	const trackDirKey = `${track.id}:${dir}`;
+	const sessionKey = buildRaceSessionKey(track, mode, raceConfig);
+	const racingLineVisible = raceConfig?.racingLineEnabled ?? true;
 	const nightLights = isNightSceneActive(track, atmosphere);
 	const castShadows = viewport.getQualityProfile().directionalShadows;
 
-	if (state.activeTrackId !== track.id || state.activeMode !== mode) {
-		const trackChanged = state.activeTrackId !== track.id;
-		state.activeTrackId = track.id;
-		state.activeMode = mode;
+	if (state.activeSessionKey !== sessionKey) {
+		const trackChanged = state.activeTrackDirKey !== trackDirKey;
+		state.activeSessionKey = sessionKey;
+		state.activeTrackDirKey = trackDirKey;
 		disposeAiMeshesInScene(viewport, meshes);
 		meshes.fxPool?.clear();
-		state.session = new RaceSession(track, tuning, mode, liveryHex);
+		state.session = new RaceSession(track, tuning, mode, liveryHex, raceConfig);
 		syncSessionPoseSlots(state.session, prevPoses, currPoses);
-		if (trackChanged) viewport.mountTrack(state.session.trackIndex, track, atmosphere);
-		else viewport.setAtmosphere(track, atmosphere);
+		if (trackChanged || !meshes.racingLineMesh) {
+			if (meshes.racingLineMesh) {
+				viewport.scene.remove(meshes.racingLineMesh.mesh);
+				meshes.racingLineMesh.dispose();
+				meshes.racingLineMesh = null;
+			}
+			viewport.mountTrack(state.session.trackIndex, state.session.definition, atmosphere);
+			meshes.racingLineMesh = createRacingLineMesh(
+				state.session.trackIndex,
+				state.session.racingLine,
+				racingLineVisible
+			);
+			viewport.scene.add(meshes.racingLineMesh.mesh);
+		} else {
+			viewport.setAtmosphere(state.session.definition, atmosphere);
+			meshes.racingLineMesh.setVisible(racingLineVisible);
+		}
 		mountAiMeshesForSession(viewport, meshes, state.session, nightLights, castShadows);
 		accumulator.reset();
 		hud.clearBanner();
@@ -340,7 +394,8 @@ export function reconcileCanvasTrackAndLivery(input: {
 	} else {
 		state.session?.setTuning(tuning);
 		state.session?.setPlayerLivery(liveryHex);
-		viewport.setAtmosphere(track, atmosphere);
+		viewport.setAtmosphere(state.session?.definition ?? track, atmosphere);
+		meshes.racingLineMesh?.setVisible(racingLineVisible);
 		for (let i = 0; i < meshes.aiMeshes.length; i += 1) {
 			meshes.aiMeshes[i].setNightLights(nightLights);
 		}

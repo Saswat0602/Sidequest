@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RacingLineProfile } from '#lib/games/kerb-racing/ai/racing-line.js';
 import { createCarMesh } from '#lib/games/kerb-racing/renderer/car-mesh.js';
 import {
 	buildStartGantryWithLights,
 	GANTRY_LIGHT_COUNT
 } from '#lib/games/kerb-racing/renderer/gantry.js';
 import { createRaceFxPool } from '#lib/games/kerb-racing/renderer/particles.js';
+import { createRacingLineMesh } from '#lib/games/kerb-racing/renderer/racing-line-mesh.js';
 import {
 	getRenderQualityProfile,
 	resolveRenderQualityTier
@@ -17,6 +19,7 @@ import {
 	createEmptySplineSample,
 	type SplineSample
 } from '#lib/games/kerb-racing/track/spline.js';
+import { TrackSpatialIndex } from '#lib/games/kerb-racing/track/surface.js';
 
 function sampleTrackSpline(
 	controlPoints: (typeof TRACK_CATALOG)[number]['controlPoints']
@@ -175,5 +178,30 @@ describe('Kerb Racing renderer GPU disposal', () => {
 		expect(matDispose).toHaveBeenCalledTimes(6);
 		sharedGantryMat.dispose();
 		sharedCheckerMat.dispose();
+	});
+
+	it('updates dynamic racing-line vertex colors by speed delta, toggles visibility, and disposes cleanly', () => {
+		const index = new TrackSpatialIndex(TRACK_CATALOG[0]);
+		const profile = new RacingLineProfile(index);
+		const line = createRacingLineMesh(index, profile, true);
+
+		expect(line.mesh.visible).toBe(true);
+		const colorAttr = line.mesh.geometry.getAttribute('color') as THREE.BufferAttribute;
+		const slowSnap = Array.from(colorAttr.array.slice(0, 3));
+		line.updateForSpeed(5);
+		expect(colorAttr.array[1]).toBeGreaterThan(colorAttr.array[0]); // green > red when slow
+
+		line.updateForSpeed(80);
+		expect(colorAttr.array[0]).toBeGreaterThan(colorAttr.array[1]); // red > green when overspeeding
+		expect(Array.from(colorAttr.array.slice(0, 3))).not.toEqual(slowSnap);
+
+		line.setVisible(false);
+		expect(line.mesh.visible).toBe(false);
+
+		const geoDispose = vi.spyOn(THREE.BufferGeometry.prototype, 'dispose');
+		const matDispose = vi.spyOn(THREE.Material.prototype, 'dispose');
+		line.dispose();
+		expect(geoDispose).toHaveBeenCalledTimes(1);
+		expect(matDispose).toHaveBeenCalledTimes(1);
 	});
 });

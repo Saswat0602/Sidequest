@@ -29,6 +29,7 @@
 	} from '#lib/games/kerb-racing/physics/catalog.js';
 	import type { VehicleState } from '#lib/games/kerb-racing/physics/types.js';
 	import type {
+		RaceConfig,
 		SessionMode,
 		TrackAtmosphereMode
 	} from '#lib/games/kerb-racing/progression/types.js';
@@ -62,6 +63,7 @@
 		tuning?: VehicleTuning;
 		atmosphere?: TrackAtmosphereMode;
 		mode?: SessionMode;
+		raceConfig?: Partial<RaceConfig>;
 		phase?: AppPhase;
 		muted?: boolean;
 		hud: HudState;
@@ -79,6 +81,7 @@
 		tuning = DEFAULT_VEHICLE_TUNING,
 		atmosphere = 'auto',
 		mode = 'race',
+		raceConfig,
 		phase = 'racing',
 		muted = false,
 		hud,
@@ -98,11 +101,17 @@
 
 	let viewportRef: ViewportHandle | null = null;
 	let sessionRef: RaceSession | null = null;
-	const meshes: KerbSceneMeshes = { carMesh: null, ghostMesh: null, aiMeshes: [], fxPool: null };
+	const meshes: KerbSceneMeshes = {
+		carMesh: null,
+		ghostMesh: null,
+		aiMeshes: [],
+		fxPool: null,
+		racingLineMesh: null
+	};
 	let soundRef: SoundEngineHandle | null = null;
 	let inputRef: InputControllerHandle | null = null;
-	let activeTrackId = '';
-	let activeMode: SessionMode | '' = '';
+	let activeSessionKey = '';
+	let activeTrackDirKey = '';
 	let activeLiveryHex = '';
 
 	const cameraRig = new ChaseCameraRig();
@@ -135,6 +144,8 @@
 		stepInput.handbrake = frameInput.handbrake;
 		stepInput.rewindHeld = frameInput.rewindHeld;
 		if (frameInput.resetPressed) stepInput.resetPressed = true;
+		if (frameInput.shiftUpPressed) stepInput.shiftUpPressed = true;
+		if (frameInput.shiftDownPressed) stepInput.shiftDownPressed = true;
 
 		let hitBarrierEdge = false;
 		let resetTriggered = false;
@@ -158,6 +169,8 @@
 				onSessionFinish
 			});
 			stepInput.resetPressed = false;
+			stepInput.shiftUpPressed = false;
+			stepInput.shiftDownPressed = false;
 		});
 
 		if (resetTriggered) {
@@ -184,6 +197,7 @@
 			meshes.fxPool?.emitFromVehicle(session.vehicle, hitBarrierEdge, deltaSeconds);
 		}
 		meshes.fxPool?.update(deltaSeconds);
+		meshes.racingLineMesh?.updateForSpeed(renderPlayer.speed);
 		viewport.setGantryLights(session.countdownActive ? session.lightsLit : 0);
 		writeSessionAudioTelemetry(audioScratch, session, hitBarrierEdge);
 		soundRef?.update(audioScratch);
@@ -382,8 +396,8 @@
 				inputRef = null;
 				if (viewportRef) disposeAllCanvasMeshes(viewportRef, meshes);
 				sessionRef = null;
-				activeTrackId = '';
-				activeMode = '';
+				activeSessionKey = '';
+				activeTrackDirKey = '';
 				activeLiveryHex = '';
 				viewportRef?.dispose();
 				viewportRef = null;
@@ -396,8 +410,8 @@
 		const viewport = viewportRef;
 		if (!viewport) return;
 		const syncState = {
-			activeTrackId,
-			activeMode,
+			activeSessionKey,
+			activeTrackDirKey,
 			activeLiveryHex,
 			session: sessionRef
 		};
@@ -410,6 +424,7 @@
 			tuning,
 			atmosphere,
 			liveryHex,
+			raceConfig,
 			prevPoses,
 			currPoses,
 			accumulator,
@@ -417,8 +432,8 @@
 			cameraRig,
 			syncHudNow
 		});
-		activeTrackId = syncState.activeTrackId;
-		activeMode = syncState.activeMode;
+		activeSessionKey = syncState.activeSessionKey;
+		activeTrackDirKey = syncState.activeTrackDirKey;
 		activeLiveryHex = syncState.activeLiveryHex;
 		sessionRef = syncState.session;
 		renderPausedSnapshot?.();
