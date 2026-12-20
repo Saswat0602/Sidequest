@@ -11,6 +11,7 @@ import type {
 import type { NebulaSaveData } from '#lib/games/nebula-dash/progression/types.js';
 import { NebulaHangarOverlay } from '#lib/games/nebula-dash/renderer/nebula-hangar.js';
 import { NebulaModals } from '#lib/games/nebula-dash/renderer/nebula-modals.js';
+import { NebulaPowerupStrip } from '#lib/games/nebula-dash/renderer/nebula-powerup-strip.js';
 
 export interface NebulaHudCallbacks {
 	readonly onDeploy: (difficulty: DifficultyId, ship: ShipClassId) => void;
@@ -42,8 +43,11 @@ export class NebulaHud {
 	private readonly hullFill: HTMLDivElement;
 	private readonly shieldFill: HTMLDivElement;
 	private readonly empFill: HTMLDivElement;
+	private readonly empLabel: HTMLSpanElement;
+	private readonly dashFill: HTMLDivElement;
 	private readonly scoreEl: HTMLSpanElement;
 	private readonly comboEl: HTMLSpanElement;
+	private readonly comboFill: HTMLDivElement;
 	private readonly scrapEl: HTMLSpanElement;
 	private readonly sectorEl: HTMLSpanElement;
 	private readonly waveFill: HTMLDivElement;
@@ -60,6 +64,7 @@ export class NebulaHud {
 	private readonly bannerKickerEl: HTMLParagraphElement;
 	private readonly bannerTitleEl: HTMLHeadingElement;
 
+	private readonly powerupStrip: NebulaPowerupStrip;
 	private readonly modals: NebulaModals;
 	private readonly hangar: NebulaHangarOverlay;
 	private lastKey = '';
@@ -72,34 +77,36 @@ export class NebulaHud {
 		this.topBar.dataset.testid = 'nebula-upper-hud';
 
 		// Left Gauges
-		const gauges = makeEl('div', 'flex items-center gap-2.5');
+		const gauges = makeEl('div', 'flex items-center gap-2');
 		const mkBar = (
 			label: string,
 			color: string
-		): { wrap: HTMLDivElement; fill: HTMLDivElement } => {
-			const wrap = makeEl('div', 'flex w-20 flex-col gap-0.5 sm:w-24');
-			wrap.append(
-				makeEl(
-					'span',
-					'text-[9px] font-semibold tracking-wider text-(--ka-hud-secondary) uppercase',
-					label
-				)
+		): { wrap: HTMLDivElement; labelEl: HTMLSpanElement; fill: HTMLDivElement } => {
+			const wrap = makeEl('div', 'flex w-16 flex-col gap-0.5 sm:w-20');
+			const labelEl = makeEl(
+				'span',
+				'text-[9px] font-semibold tracking-wider text-(--ka-hud-secondary) uppercase',
+				label
 			);
+			wrap.append(labelEl);
 			const track = makeEl('div', 'h-1.5 w-full overflow-hidden bg-(--ka-subtle)');
 			const fill = makeEl('div', 'h-full transition-[width] duration-75');
 			fill.style.backgroundColor = color;
 			fill.style.width = '100%';
 			track.append(fill);
 			wrap.append(track);
-			return { wrap, fill };
+			return { wrap, labelEl, fill };
 		};
 		const hullBar = mkBar('Hull', '#62b38a');
 		const shieldBar = mkBar('Shield', '#7caae0');
 		const empBar = mkBar('EMP', '#68c3c9');
+		const dashBar = mkBar('Dash', '#a8dce0');
 		this.hullFill = hullBar.fill;
 		this.shieldFill = shieldBar.fill;
 		this.empFill = empBar.fill;
-		gauges.append(hullBar.wrap, shieldBar.wrap, empBar.wrap);
+		this.empLabel = empBar.labelEl;
+		this.dashFill = dashBar.fill;
+		gauges.append(hullBar.wrap, shieldBar.wrap, empBar.wrap, dashBar.wrap);
 
 		// Center Upper-HUD Fighter Swap Dock
 		const dock = makeEl('div', 'pointer-events-auto flex items-center gap-1');
@@ -146,10 +153,16 @@ export class NebulaHud {
 
 		// Right Stats
 		const right = makeEl('div', 'flex items-center gap-3 text-xs');
-		const scoreBox = makeEl('div', 'flex items-baseline gap-1.5');
+		const scoreBox = makeEl('div', 'flex flex-col gap-0.5');
+		const scoreTop = makeEl('div', 'flex items-baseline gap-1.5');
 		this.scoreEl = makeEl('span', 'font-mono text-sm font-semibold', '0');
 		this.comboEl = makeEl('span', 'font-mono text-[11px] text-[#68c3c9]', '×1.0');
-		scoreBox.append(this.scoreEl, this.comboEl);
+		scoreTop.append(this.scoreEl, this.comboEl);
+		const cTrack = makeEl('div', 'h-0.5 w-full overflow-hidden bg-(--ka-subtle)');
+		this.comboFill = makeEl('div', 'h-full bg-[#68c3c9]');
+		this.comboFill.style.width = '0%';
+		cTrack.append(this.comboFill);
+		scoreBox.append(scoreTop, cTrack);
 		this.scrapEl = makeEl('span', 'font-mono text-[11px] font-semibold text-[#d49a4c]', '0 SCR');
 		const secBox = makeEl('div', 'flex w-20 flex-col gap-0.5');
 		this.sectorEl = makeEl(
@@ -168,7 +181,7 @@ export class NebulaHud {
 		// Boss Bar
 		this.bossWrap = makeEl(
 			'div',
-			'pointer-events-none absolute top-14 left-1/2 z-20 hidden w-[min(460px,90vw)] -translate-x-1/2 flex-col gap-1 border border-(--ka-border) bg-(--ka-hud-panel)/92 px-3 py-2 text-(--ka-hud-ink)'
+			'pointer-events-none absolute top-29 left-1/2 z-20 hidden w-[min(460px,90vw)] -translate-x-1/2 flex-col gap-1 border border-(--ka-border) bg-(--ka-hud-panel)/92 px-3 py-2 text-(--ka-hud-ink) sm:top-14'
 		);
 		this.bossWrap.dataset.testid = 'nebula-boss-bar';
 		const bRow = makeEl('div', 'flex items-center justify-between text-[11px] font-semibold');
@@ -183,13 +196,14 @@ export class NebulaHud {
 		// Sector Banner
 		this.bannerWrap = makeEl(
 			'div',
-			'pointer-events-none absolute top-32 left-1/2 z-20 hidden w-[min(420px,90vw)] -translate-x-1/2 flex-col items-center gap-0.5 border border-(--ka-border) bg-(--ka-hud-panel)/92 px-5 py-2.5 text-center text-(--ka-hud-ink) sm:top-24'
+			'pointer-events-none absolute top-42 left-1/2 z-20 hidden w-[min(420px,90vw)] -translate-x-1/2 flex-col items-center gap-0.5 border border-(--ka-border) bg-(--ka-hud-panel)/92 px-5 py-2.5 text-center text-(--ka-hud-ink) transition-opacity duration-75 sm:top-24'
 		);
 		this.bannerKickerEl = makeEl('p', 'text-[10px] font-semibold tracking-[0.18em] uppercase', '');
 		this.bannerTitleEl = makeEl('h2', 'text-lg font-semibold tracking-tight', '');
 		this.bannerWrap.append(this.bannerKickerEl, this.bannerTitleEl);
 
 		host.append(this.topBar, this.bossWrap, this.bannerWrap);
+		this.powerupStrip = new NebulaPowerupStrip(host);
 
 		this.modals = new NebulaModals(host, {
 			onDeploy: callbacks.onDeploy,
@@ -225,6 +239,7 @@ export class NebulaHud {
 
 		this.modals.sync(phase, summary, save);
 		this.hangar.sync(phase === 'hangar', summary, player);
+		this.powerupStrip.sync(showTop, summary);
 
 		if (!showTop) {
 			this.bossWrap.classList.add('hidden');
@@ -233,18 +248,37 @@ export class NebulaHud {
 			return;
 		}
 
-		const key = `${summary.score}|${summary.combo.toFixed(1)}|${summary.scrap}|${Math.round(summary.hull)}|${Math.round(summary.shield)}|${Math.round(summary.empCharge)}|${summary.activeShip}|${summary.swapCooldown > 0.05}|${summary.autoFire}|${summary.sectorNum}|${summary.waveNum}|${Math.round(summary.waveProgress * 100)}|${summary.bossActive}|${Math.round(summary.bossHp)}|${summary.bossTurretsAlive}|${summary.bannerTitle}`;
+		const dashTenths = Math.ceil(summary.dashCooldown * 10);
+		const swapTenths = Math.ceil(summary.swapCooldown * 10);
+		const comboPct = Math.round(
+			Math.max(0, Math.min(1, summary.comboTimer / Math.max(0.1, summary.comboMaxTimer))) * 100
+		);
+		const bannerFade = Math.min(10, Math.ceil(summary.bannerRemaining * 10));
+		const key = `${summary.score}|${summary.combo.toFixed(1)}|${comboPct}|${summary.scrap}|${Math.round(summary.hull)}|${Math.round(summary.shield)}|${Math.round(summary.empCharge)}|${dashTenths}|${summary.activeShip}|${swapTenths}|${summary.autoFire}|${summary.sectorNum}|${summary.waveNum}|${Math.round(summary.waveProgress * 100)}|${summary.bossActive}|${summary.bossPhase}|${Math.round(summary.bossHp)}|${summary.bossTurretsAlive}|${summary.bannerTitle}|${bannerFade}`;
 		if (key === this.lastKey) return;
 		this.lastKey = key;
 
 		this.hullFill.style.width = `${Math.max(0, Math.min(100, (summary.hull / Math.max(1, summary.maxHull)) * 100))}%`;
 		this.shieldFill.style.width = `${Math.max(0, Math.min(100, (summary.shield / Math.max(1, summary.maxShield)) * 100))}%`;
-		this.empFill.style.width = `${Math.max(0, Math.min(100, summary.empCharge))}%`;
+		const empPct = Math.max(0, Math.min(100, summary.empCharge));
+		this.empFill.style.width = `${empPct}%`;
+		this.empLabel.textContent = empPct >= 100 ? 'EMP · E' : 'EMP';
+		this.empLabel.style.color = empPct >= 100 ? '#68c3c9' : 'var(--ka-hud-secondary)';
+		const dashRatio =
+			summary.dashCooldownMax > 0
+				? 1 - Math.max(0, Math.min(1, summary.dashCooldown / summary.dashCooldownMax))
+				: 1;
+		this.dashFill.style.width = `${Math.round(dashRatio * 100)}%`;
 		this.scoreEl.textContent = summary.score.toLocaleString();
 		this.comboEl.textContent = `×${summary.combo.toFixed(1)}`;
+		this.comboFill.style.width = summary.combo > 1.0 ? `${comboPct}%` : '0%';
 		this.scrapEl.textContent = `${summary.scrap} SCR`;
-		this.sectorEl.textContent = `S${summary.sectorNum} · W${summary.waveNum}/${summary.waveTotal}`;
-		this.waveFill.style.width = `${Math.round(summary.waveProgress * 100)}%`;
+		this.sectorEl.textContent = summary.bossActive
+			? `S${summary.sectorNum} · BOSS`
+			: `S${summary.sectorNum} · W${summary.waveNum}/${summary.waveTotal}`;
+		this.waveFill.style.width = summary.bossActive
+			? `${Math.round(Math.max(0, (summary.bossHp / Math.max(1, summary.bossMaxHp)) * 100))}%`
+			: `${Math.round(summary.waveProgress * 100)}%`;
 
 		const swapOnCd = summary.swapCooldown > 0.05;
 		for (const [id, btn] of this.shipDockBtns.entries()) {
@@ -255,7 +289,8 @@ export class NebulaHud {
 			btn.dataset.active = active ? 'true' : 'false';
 			btn.dataset.cooldown = swapOnCd ? 'true' : 'false';
 		}
-		this.cycleBtn.style.opacity = swapOnCd ? '0.5' : '1';
+		this.cycleBtn.style.opacity = swapOnCd ? '0.55' : '1';
+		this.cycleBtn.textContent = swapOnCd ? `${summary.swapCooldown.toFixed(1)}s` : 'Q';
 		this.cycleBtn.dataset.cooldown = swapOnCd ? 'true' : 'false';
 		this.autoFireBtn.style.borderColor = summary.autoFire ? '#62b38a' : '';
 		this.autoFireBtn.style.color = summary.autoFire ? '#62b38a' : 'var(--ka-hud-secondary)';
@@ -279,6 +314,8 @@ export class NebulaHud {
 			this.bannerKickerEl.textContent = summary.bannerKicker;
 			this.bannerKickerEl.style.color = summary.bannerDanger ? '#d66970' : '#68c3c9';
 			this.bannerTitleEl.textContent = summary.bannerTitle;
+			this.bannerWrap.style.opacity =
+				summary.bannerRemaining < 0.4 ? String(Math.max(0, summary.bannerRemaining / 0.4)) : '1';
 		}
 	}
 
@@ -286,6 +323,7 @@ export class NebulaHud {
 		this.topBar.remove();
 		this.bossWrap.remove();
 		this.bannerWrap.remove();
+		this.powerupStrip.destroy();
 		this.modals.destroy();
 		this.hangar.destroy();
 	}

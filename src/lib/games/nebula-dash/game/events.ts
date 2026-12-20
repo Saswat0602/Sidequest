@@ -71,8 +71,12 @@ export interface NebulaRunSummary {
 	readonly grazeCount: number;
 	readonly combo: number;
 	readonly maxCombo: number;
+	readonly comboTimer: number;
+	readonly comboMaxTimer: number;
 	readonly sectorNum: number;
 	readonly sectorName: string;
+	readonly nextSectorName: string;
+	readonly nextSectorHasBoss: boolean;
 	readonly sectorAccent: string;
 	readonly waveNum: number;
 	readonly waveTotal: number;
@@ -99,6 +103,7 @@ export interface NebulaRunSummary {
 	readonly bannerKicker: string;
 	readonly bannerTitle: string;
 	readonly bannerDanger: boolean;
+	readonly bannerRemaining: number;
 	readonly activePowerups: readonly {
 		readonly id: ActivePowerupId;
 		readonly remaining: number;

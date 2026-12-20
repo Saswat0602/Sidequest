@@ -23,7 +23,10 @@ export interface SummarySource {
 	readonly grazeCount: number;
 	readonly combo: number;
 	readonly maxCombo: number;
+	readonly comboTimer: number;
 	readonly currentSector: SectorSpec;
+	readonly nextSectorName: string;
+	readonly nextSectorHasBoss: boolean;
 	readonly waveIndex: number;
 	readonly waveProgress: number;
 	readonly elapsedMs: number;
@@ -63,8 +66,12 @@ export function buildNebulaRunSummary(src: SummarySource): NebulaRunSummary {
 		grazeCount: src.grazeCount,
 		combo: src.combo,
 		maxCombo: src.maxCombo,
+		comboTimer: src.comboTimer,
+		comboMaxTimer: 3.8,
 		sectorNum: src.currentSector.num,
 		sectorName: src.currentSector.name,
+		nextSectorName: src.nextSectorName,
+		nextSectorHasBoss: src.nextSectorHasBoss,
 		sectorAccent: src.currentSector.accent,
 		waveNum: Math.min(src.waveIndex + 1, src.currentSector.waves.length),
 		waveTotal: src.currentSector.waves.length,
@@ -91,6 +98,7 @@ export function buildNebulaRunSummary(src: SummarySource): NebulaRunSummary {
 		bannerKicker: src.bannerRemaining > 0 ? src.bannerKicker : '',
 		bannerTitle: src.bannerRemaining > 0 ? src.bannerTitle : '',
 		bannerDanger: src.bannerDanger,
+		bannerRemaining: src.bannerRemaining,
 		activePowerups,
 		hangarDraftChoices: src.hangarDraftChoices,
 		selectedDraftModule: src.selectedDraftModule

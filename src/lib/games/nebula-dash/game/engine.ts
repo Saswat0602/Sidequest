@@ -79,6 +79,7 @@ export class NebulaSimulation {
 	waveClearDelay = 0;
 	warpTimer = 0;
 	bossSpawned = false;
+	bossWarningIssued = false;
 	bossSlot: EnemySlot | null = null;
 	endlessMode = false;
 	victory = false;
@@ -133,6 +134,8 @@ export class NebulaSimulation {
 		this.lastComboMilestone = 1;
 		this.endlessMode = false;
 		this.victory = false;
+		this.waveClearDelay = 0;
+		this.bossWarningIssued = false;
 		this.hangarDraftChoices = [];
 		this.selectedDraftModule = null;
 		this.phase = 'playing';
@@ -288,27 +291,34 @@ export class NebulaSimulation {
 		this.sectorIndex = index;
 		this.currentSector = buildSectorSpec(index);
 		this.waveIndex = 0;
+		this.waveClearDelay = 0;
 		this.bossSpawned = false;
+		this.bossWarningIssued = false;
 		this.bossSlot = null;
 		this.pools.clearPool(this.pools.beams);
 		this.setBanner(
 			`SECTOR ${String(this.currentSector.num).padStart(2, '0')} · ${DIFFICULTIES[this.difficulty].label.toUpperCase()}`,
 			this.currentSector.name.toUpperCase(),
 			false,
-			2.1
+			1.9
 		);
-		this.queueWave(0);
+		this.queueWave(0, false);
 	}
 
-	private queueWave(waveIdx: number): void {
+	private queueWave(waveIdx: number, announce = true): void {
 		this.waveIndex = waveIdx;
-		this.spawnQueue = buildWaveQueue(
-			this.currentSector.waves[waveIdx],
-			DIFFICULTIES[this.difficulty],
-			this.rng
-		);
+		const waveDef = this.currentSector.waves[waveIdx];
+		this.spawnQueue = buildWaveQueue(waveDef, DIFFICULTIES[this.difficulty], this.rng);
 		this.waveTotalEnemies = Math.max(1, this.spawnQueue.length);
 		this.spawnTimer = 0.5;
+		if (announce) {
+			this.setBanner(
+				`WAVE ${waveIdx + 1} / ${this.currentSector.waves.length}`,
+				`${waveDef.formation.toUpperCase()} FORMATION`,
+				false,
+				1.35
+			);
+		}
 	}
 
 	private stepWaveAndEnemies(dt: number, effDt: number, activeCount: number): void {
@@ -337,10 +347,20 @@ export class NebulaSimulation {
 			if (this.waveIndex + 1 < this.currentSector.waves.length) {
 				if (this.waveClearDelay >= 0.95) {
 					this.waveClearDelay = 0;
-					this.queueWave(this.waveIndex + 1);
+					this.queueWave(this.waveIndex + 1, true);
 				}
 			} else if (this.currentSector.boss && !this.bossSpawned) {
-				if (this.waveClearDelay >= 1.1) {
+				if (!this.bossWarningIssued) {
+					this.bossWarningIssued = true;
+					this.events.bossWarning = true;
+					this.setBanner(
+						'WARNING · HOSTILE DREADNOUGHT',
+						this.currentSector.boss.name.toUpperCase(),
+						true,
+						1.8
+					);
+				}
+				if (this.waveClearDelay >= 1.65) {
 					this.waveClearDelay = 0;
 					this.bossSpawned = true;
 					this.bossSlot = spawnBoss(
@@ -351,11 +371,10 @@ export class NebulaSimulation {
 						diff,
 						this.events
 					);
-					if (this.bossSlot)
-						this.setBanner('CAPITAL SIGNATURE', this.bossSlot.name.toUpperCase(), true, 2.5);
 				}
-			} else if (this.waveClearDelay >= 1.05) {
+			} else if (this.waveClearDelay >= 1.45) {
 				this.waveClearDelay = 0;
+				this.collectRemainingScrap();
 				if (this.sectorIndex === CAMPAIGN_SECTOR_COUNT - 1 && !this.endlessMode) {
 					this.victory = true;
 					this.phase = 'victory';
@@ -415,7 +434,15 @@ export class NebulaSimulation {
 			}
 			const empGain = (e.isBoss ? 60 : e.isElite ? 14 : 7) * this.stats.empChargeMultiplier;
 			this.player.empCharge = Math.min(100, this.player.empCharge + empGain);
-			const out = resolveEnemyDeath(e, this.combo, this.pools, this.stats, this.rng, this.events);
+			const out = resolveEnemyDeath(
+				e,
+				this.combo,
+				this.pools,
+				this.stats,
+				this.rng,
+				this.events,
+				this.player.hull >= this.player.maxHull * 0.9
+			);
 			this.score += out.gainedScore;
 			if (out.wasBoss) {
 				this.bossesDefeated += 1;
@@ -452,6 +479,16 @@ export class NebulaSimulation {
 		}
 	}
 
+	private collectRemainingScrap(): void {
+		for (let i = 0; i < this.pools.pickups.length; i += 1) {
+			const o = this.pools.pickups[i];
+			if (!o.active || o.kind !== 'scrap') continue;
+			this.scrap += o.value;
+			this.score += Math.floor(o.value * 5 * this.combo);
+			o.active = false;
+		}
+	}
+
 	private openHangar(): void {
 		this.phase = 'hangar';
 		this.events.sectorClear = true;
@@ -469,6 +506,7 @@ export class NebulaSimulation {
 	}
 
 	getSummary(): NebulaRunSummary {
+		const nextSector = buildSectorSpec(this.sectorIndex + 1);
 		return buildNebulaRunSummary({
 			difficulty: this.difficulty,
 			startShip: this.startShip,
@@ -481,7 +519,10 @@ export class NebulaSimulation {
 			grazeCount: this.grazeCount,
 			combo: this.combo,
 			maxCombo: this.maxCombo,
+			comboTimer: this.comboTimer,
 			currentSector: this.currentSector,
+			nextSectorName: nextSector.name,
+			nextSectorHasBoss: nextSector.boss !== null,
 			waveIndex: this.waveIndex,
 			waveProgress: this.getSectorProgress(),
 			elapsedMs: this.elapsedMs,

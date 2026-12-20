@@ -118,7 +118,8 @@ export function spawnEnemyDrops(
 	pools: NebulaPools,
 	enemy: EnemySlot,
 	scrapMultiplier: number,
-	rng: () => number
+	rng: () => number,
+	preferCombatPowerup = false
 ): void {
 	const totalScrap = Math.max(1, Math.round(enemy.scrap * scrapMultiplier));
 	const orbCount = enemy.isBoss ? 22 : Math.min(6, Math.max(1, Math.round(totalScrap / 4)));
@@ -156,7 +157,11 @@ export function spawnEnemyDrops(
 			pSlot.vy = Math.sin(ang) * 45;
 			pSlot.value = 0;
 			pSlot.kind = 'powerup';
-			pSlot.powerupId = POWERUP_ORDER[Math.floor(rng() * POWERUP_ORDER.length)];
+			let chosenPu = POWERUP_ORDER[Math.floor(rng() * POWERUP_ORDER.length)];
+			if (chosenPu === 'repair' && preferCombatPowerup) {
+				chosenPu = 'overdrive';
+			}
+			pSlot.powerupId = chosenPu;
 			pSlot.life = 22;
 		}
 	}

@@ -1,4 +1,5 @@
 import type { Graphics } from 'pixi.js';
+import { POWERUPS } from '#lib/games/nebula-dash/game/catalog.js';
 import type { NebulaSimulation } from '#lib/games/nebula-dash/game/engine.js';
 import type { EnemySlot, PowerupId, SpriteKey } from '#lib/games/nebula-dash/game/types.js';
 import { hexToPixiColor, type NebulaPalette } from '#lib/games/nebula-dash/renderer/palette.js';
@@ -78,12 +79,34 @@ export function drawVectorFx(
 		});
 	}
 
-	// Sniper telegraphs, enemy health bars & boss turret pips
+	// Power-up pickup beacon rings so drops stay crisp inside bullet curtains
+	const pulse = 0.5 + 0.5 * Math.sin(sim.simTime * 7.5);
+	for (let i = 0; i < sim.pools.pickups.length; i += 1) {
+		const o = sim.pools.pickups[i];
+		if (!o.active || o.kind !== 'powerup') continue;
+		const ox = lerpNum(o.prevX, o.x, alpha);
+		const oy = lerpNum(o.prevY, o.y, alpha);
+		const pColor = hexToPixiColor(POWERUPS[o.powerupId].color);
+		g.circle(ox, oy, 20 + pulse * 5).stroke({
+			color: pColor,
+			width: 2,
+			alpha: 0.45 + pulse * 0.4
+		});
+	}
+
+	// Sniper telegraphs, elite gold rings, enemy health bars & boss turret pips
 	for (let i = 0; i < sim.pools.enemies.length; i += 1) {
 		const e = sim.pools.enemies[i];
 		if (!e.active || e.pendingKill) continue;
 		const ex = lerpNum(e.prevX, e.x, alpha);
 		const ey = lerpNum(e.prevY, e.y, alpha);
+		if (e.isElite && !e.isBoss) {
+			g.circle(ex, ey, e.radius + 7).stroke({
+				color: palette.scrapColor,
+				width: 1.8,
+				alpha: 0.72
+			});
+		}
 		if (e.kind === 'sniper' && e.telegraphTimer > 0) {
 			const lx = ex + Math.cos(e.aimAngle) * 1100;
 			const ly = ey + Math.sin(e.aimAngle) * 1100;

@@ -1,0 +1,123 @@
+import { ACTIVE_POWERUP_ORDER, POWERUPS } from '#lib/games/nebula-dash/game/catalog.js';
+import type { NebulaRunSummary } from '#lib/games/nebula-dash/game/events.js';
+import type { ActivePowerupId } from '#lib/games/nebula-dash/game/types.js';
+import { createSpriteDataUri } from '#lib/games/nebula-dash/renderer/svg-defs.js';
+
+interface PowerupSlotDom {
+	readonly wrap: HTMLDivElement;
+	readonly timeEl: HTMLSpanElement;
+	readonly fillEl: HTMLDivElement;
+	lastTenths: number;
+	lastActive: boolean;
+}
+
+const SHORT_NAMES: Readonly<Record<ActivePowerupId, string>> = {
+	overdrive: 'Overdrive',
+	beam: 'Hyper',
+	shield: 'Aegis',
+	wingmen: 'Wingmen',
+	chrono: 'Chrono'
+};
+
+export class NebulaPowerupStrip {
+	private readonly root: HTMLDivElement;
+	private readonly slots: Map<ActivePowerupId, PowerupSlotDom> = new Map();
+	private anyVisible = false;
+
+	constructor(host: HTMLElement) {
+		this.root = document.createElement('div');
+		this.root.className =
+			'pointer-events-none absolute top-29 left-3 z-20 hidden max-w-[min(560px,calc(100vw-24px))] flex-wrap items-center gap-1.5 sm:top-12';
+		this.root.dataset.testid = 'nebula-powerup-strip';
+
+		for (let i = 0; i < ACTIVE_POWERUP_ORDER.length; i += 1) {
+			const id = ACTIVE_POWERUP_ORDER[i];
+			const spec = POWERUPS[id];
+			const wrap = document.createElement('div');
+			wrap.className =
+				'hidden flex-col gap-0.5 border border-(--ka-border) bg-(--ka-hud-panel)/92 px-2 py-1 text-(--ka-hud-ink) backdrop-blur-xs';
+			wrap.dataset.testid = `nebula-pu-${id}`;
+			wrap.style.borderColor = `${spec.color}88`;
+
+			const row = document.createElement('div');
+			row.className = 'flex items-center gap-1.5';
+			const img = document.createElement('img');
+			img.src = createSpriteDataUri(spec.sprite);
+			img.alt = spec.name;
+			img.className = 'h-4 w-4 shrink-0 object-contain';
+			const nameEl = document.createElement('span');
+			nameEl.className = 'text-[10px] font-semibold tracking-wide uppercase';
+			nameEl.textContent = SHORT_NAMES[id];
+			const timeEl = document.createElement('span');
+			timeEl.className = 'font-mono text-[10px] font-semibold';
+			timeEl.style.color = spec.color;
+			timeEl.textContent = '0.0s';
+			row.append(img, nameEl, timeEl);
+
+			const track = document.createElement('div');
+			track.className = 'h-1 w-24 overflow-hidden bg-(--ka-subtle)';
+			const fillEl = document.createElement('div');
+			fillEl.className = 'h-full';
+			fillEl.style.backgroundColor = spec.color;
+			fillEl.style.width = '100%';
+			track.append(fillEl);
+
+			wrap.append(row, track);
+			this.root.append(wrap);
+			this.slots.set(id, { wrap, timeEl, fillEl, lastTenths: -1, lastActive: false });
+		}
+
+		host.append(this.root);
+	}
+
+	sync(visible: boolean, summary: NebulaRunSummary): void {
+		const activeCount = visible ? summary.activePowerups.length : 0;
+		const showRoot = activeCount > 0;
+		if (showRoot !== this.anyVisible) {
+			this.anyVisible = showRoot;
+			this.root.classList.toggle('hidden', !showRoot);
+			this.root.classList.toggle('flex', showRoot);
+		}
+		if (!showRoot) return;
+
+		for (let i = 0; i < ACTIVE_POWERUP_ORDER.length; i += 1) {
+			const id = ACTIVE_POWERUP_ORDER[i];
+			const dom = this.slots.get(id);
+			if (!dom) continue;
+
+			let matchRem = 0;
+			let matchDur = 1;
+			for (let j = 0; j < summary.activePowerups.length; j += 1) {
+				const p = summary.activePowerups[j];
+				if (p.id === id) {
+					matchRem = p.remaining;
+					matchDur = Math.max(0.1, p.duration);
+					break;
+				}
+			}
+
+			const active = matchRem > 0;
+			if (active !== dom.lastActive) {
+				dom.lastActive = active;
+				dom.wrap.classList.toggle('hidden', !active);
+				dom.wrap.classList.toggle('flex', active);
+			}
+			if (!active) {
+				dom.lastTenths = -1;
+				continue;
+			}
+			const tenths = Math.ceil(matchRem * 10);
+			if (tenths !== dom.lastTenths) {
+				dom.lastTenths = tenths;
+				dom.timeEl.textContent = `${(tenths / 10).toFixed(1)}s`;
+				const pct = Math.max(0, Math.min(100, (matchRem / matchDur) * 100));
+				dom.fillEl.style.width = `${pct.toFixed(1)}%`;
+				dom.wrap.style.opacity = matchRem < 2.0 && tenths % 4 < 2 ? '0.68' : '1';
+			}
+		}
+	}
+
+	destroy(): void {
+		this.root.remove();
+	}
+}

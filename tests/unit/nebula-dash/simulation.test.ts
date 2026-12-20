@@ -101,4 +101,57 @@ describe('NebulaSimulation 60 Hz deterministic gameplay & rules', () => {
 		sim.setPaused(false);
 		expect(sim.getPhase()).toBe('playing');
 	});
+
+	it('announces wave transitions, boss warnings, nextSectorName, powerup timers, and collects remaining scrap on hangar open', () => {
+		const sim = new NebulaSimulation();
+		sim.startRun('veteran', 'valkyrie', 2025);
+		const input = createIdleInput();
+
+		// Active powerup timer surfaces accurately in summary
+		sim.player.powerups.overdrive = 6.5;
+		const initialSummary = sim.getSummary();
+		expect(initialSummary.nextSectorName).toBe('Iron Vanguard Blockade');
+		expect(initialSummary.nextSectorHasBoss).toBe(true);
+		expect(initialSummary.activePowerups.some((p) => p.id === 'overdrive' && p.remaining > 6)).toBe(
+			true
+		);
+
+		// Clearing Wave 1 queues Wave 2 with an explicit wave announcement banner
+		sim.spawnQueue = [];
+		sim.pools.clearPool(sim.pools.enemies);
+		for (let i = 0; i < 65; i += 1) sim.step(input, FIXED_DT);
+		expect(sim.waveIndex).toBe(1);
+		expect(sim.bannerKicker).toBe('WAVE 2 / 3');
+
+		// Clearing Sector 1 auto-collects leftover scrap and opens Hangar
+		const simBoss = new NebulaSimulation();
+		simBoss.startRun('veteran', 'valkyrie', 123);
+		simBoss.spawnQueue = [];
+		simBoss.pools.clearPool(simBoss.pools.enemies);
+		simBoss.waveIndex = simBoss.currentSector.waves.length - 1;
+		const scrapPickup = simBoss.pools.acquire(simBoss.pools.pickups);
+		if (scrapPickup) {
+			scrapPickup.kind = 'scrap';
+			scrapPickup.value = 15;
+			scrapPickup.x = 100;
+			scrapPickup.y = 100;
+			scrapPickup.life = 10;
+		}
+		for (let i = 0; i < 100; i += 1) simBoss.step(input, FIXED_DT);
+		expect(simBoss.getPhase()).toBe('hangar');
+		expect(simBoss.scrap).toBeGreaterThanOrEqual(15);
+
+		// Advance into Sector 2 (has Dreadnought boss) and verify bossWarning fires
+		simBoss.launchNextSector();
+		simBoss.phase = 'playing';
+		simBoss.waveIndex = simBoss.currentSector.waves.length - 1;
+		simBoss.spawnQueue = [];
+		simBoss.pools.clearPool(simBoss.pools.enemies);
+		const ev = simBoss.step(input, FIXED_DT);
+		expect(ev.bossWarning).toBe(true);
+		expect(simBoss.bannerDanger).toBe(true);
+		expect(simBoss.bossSlot).toBeNull();
+		for (let i = 0; i < 110; i += 1) simBoss.step(input, FIXED_DT);
+		expect(simBoss.bossSlot).not.toBeNull();
+	});
 });

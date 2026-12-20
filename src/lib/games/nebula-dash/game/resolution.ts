@@ -26,10 +26,11 @@ export function resolveEnemyDeath(
 	pools: NebulaPools,
 	stats: ComputedPlayerStats,
 	rng: () => number,
-	ev: NebulaFrameEvents
+	ev: NebulaFrameEvents,
+	preferCombatPowerup = false
 ): KillOutcome {
 	const gainedScore = Math.round(e.score * combo);
-	spawnEnemyDrops(pools, e, stats.scrapMultiplier, rng);
+	spawnEnemyDrops(pools, e, stats.scrapMultiplier, rng, preferCombatPowerup);
 
 	if (e.isBoss) {
 		pools.clearPool(pools.beams);

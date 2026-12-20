@@ -1,4 +1,9 @@
-import { MODULES, SHOP_UPGRADES, SHOP_UPGRADE_ORDER } from '#lib/games/nebula-dash/game/catalog.js';
+import {
+	MODULES,
+	MODULE_ORDER,
+	SHOP_UPGRADES,
+	SHOP_UPGRADE_ORDER
+} from '#lib/games/nebula-dash/game/catalog.js';
 import type { NebulaRunSummary } from '#lib/games/nebula-dash/game/events.js';
 import { canPurchaseShopUpgrade, getShopUpgradeCost } from '#lib/games/nebula-dash/game/hangar.js';
 import type { ModuleId, PlayerState, ShopUpgradeId } from '#lib/games/nebula-dash/game/types.js';
@@ -41,6 +46,7 @@ export class NebulaHangarOverlay {
 	private readonly titleEl: HTMLHeadingElement;
 	private readonly scrapEl: HTMLSpanElement;
 	private readonly hullEl: HTMLSpanElement;
+	private readonly loadoutEl: HTMLDivElement;
 	private readonly draftCards: DraftCardRefs[] = [];
 	private readonly shopRows: ShopRowRefs[] = [];
 	private lastKey = '';
@@ -161,6 +167,9 @@ export class NebulaHangarOverlay {
 		footer.append(launchBtn);
 
 		panel.append(header, draftSection, shopSection, footer);
+		this.loadoutEl = el('div', 'flex flex-wrap items-center gap-1.5');
+		this.loadoutEl.dataset.testid = 'nebula-hangar-loadout';
+		panel.insertBefore(this.loadoutEl, shopSection);
 		this.root.append(panel);
 		host.appendChild(this.root);
 	}
@@ -172,14 +181,30 @@ export class NebulaHangarOverlay {
 			this.lastKey = '';
 			return;
 		}
-		const key = `${summary.sectorNum}|${summary.scrap}|${Math.round(player.hull)}|${player.maxHull}|${summary.selectedDraftModule ?? ''}|${SHOP_UPGRADE_ORDER.map((id) => player.shopLevels[id]).join(',')}`;
+		const key = `${summary.sectorNum}|${summary.nextSectorName}|${summary.nextSectorHasBoss}|${summary.scrap}|${Math.round(player.hull)}|${player.maxHull}|${summary.selectedDraftModule ?? ''}|${SHOP_UPGRADE_ORDER.map((id) => player.shopLevels[id]).join(',')}|${MODULE_ORDER.map((id) => player.modules[id]).join(',')}`;
 		if (key === this.lastKey) return;
 		this.lastKey = key;
 
-		this.kickerEl.textContent = `Sector ${summary.sectorNum} Cleared`;
-		this.titleEl.textContent = `Next: ${summary.sectorName}`;
+		this.kickerEl.textContent = summary.nextSectorHasBoss
+			? `Sector ${summary.sectorNum} Cleared · Capital Boss Ahead`
+			: `Sector ${summary.sectorNum} Cleared`;
+		this.titleEl.textContent = `Next: ${summary.nextSectorName}`;
 		this.scrapEl.textContent = String(summary.scrap);
 		this.hullEl.textContent = `${Math.round(player.hull)}/${Math.round(player.maxHull)}`;
+
+		this.loadoutEl.replaceChildren();
+		for (let i = 0; i < MODULE_ORDER.length; i += 1) {
+			const id = MODULE_ORDER[i];
+			const rank = player.modules[id];
+			if (rank <= 0) continue;
+			const chip = el(
+				'span',
+				'border border-(--ka-border) bg-(--ka-canvas) px-2 py-0.5 text-[10px] font-medium text-(--ka-ink-secondary)',
+				`${MODULES[id].name} R${rank}`
+			);
+			this.loadoutEl.append(chip);
+		}
+		this.loadoutEl.classList.toggle('hidden', this.loadoutEl.childElementCount === 0);
 
 		for (let i = 0; i < this.draftCards.length; i += 1) {
 			const card = this.draftCards[i];
@@ -193,10 +218,11 @@ export class NebulaHangarOverlay {
 			const spec = MODULES[id];
 			const nextRank = Math.min(spec.maxRank, player.modules[id] + 1);
 			card.titleEl.textContent = spec.name;
-			card.rankEl.textContent = `R${nextRank}`;
-			card.descEl.textContent = spec.describe(nextRank);
 			const chosen = summary.selectedDraftModule === id;
-			card.btn.disabled = summary.selectedDraftModule !== null && !chosen;
+			card.rankEl.textContent = chosen ? `R${nextRank} · PICKED` : `R${nextRank}`;
+			card.descEl.textContent = spec.describe(nextRank);
+			card.btn.disabled = false;
+			card.btn.dataset.selected = chosen ? 'true' : 'false';
 			card.btn.style.borderColor = chosen ? '#68c3c9' : '';
 		}
 

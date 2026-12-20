@@ -289,9 +289,10 @@ export function createNebulaDashGame(): PlayableGame {
 				onSwapShip: (ship) => input?.requestShipSwap(ship),
 				onCycleShip: () => input?.requestCycleShip(1),
 				onToggleAutoFire: () => {
-					input?.requestAutoFireToggle();
-					save = { ...save, autoFire: !sim.autoFire };
+					const nextAuto = sim.toggleAutoFire();
+					save = { ...save, autoFire: nextAuto };
 					stateController?.save(save);
+					syncHud(true);
 				},
 				onSelectModule: (id: ModuleId) => {
 					sim.selectDraftModule(id);
