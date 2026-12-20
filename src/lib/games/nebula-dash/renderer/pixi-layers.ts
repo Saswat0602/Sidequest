@@ -10,12 +10,9 @@ import {
 	PICKUP_CAP,
 	PLAYER_BULLET_CAP
 } from '#lib/games/nebula-dash/game/pools.js';
-import {
-	createMulberry32,
-	NEBULA_WORLD_H,
-	NEBULA_WORLD_W
-} from '#lib/games/nebula-dash/game/types.js';
+import { NEBULA_WORLD_H, NEBULA_WORLD_W } from '#lib/games/nebula-dash/game/types.js';
 import { hexToPixiColor, type NebulaPalette } from '#lib/games/nebula-dash/renderer/palette.js';
+import { NebulaBackdrop } from '#lib/games/nebula-dash/renderer/pixi-backdrop.js';
 import {
 	drawVectorFx,
 	lerpAngle,
@@ -24,23 +21,12 @@ import {
 } from '#lib/games/nebula-dash/renderer/pixi-fx.js';
 import type { NebulaTextureBank } from '#lib/games/nebula-dash/renderer/sprites.js';
 
-interface StarData {
-	readonly sprite: Sprite;
-	nx: number;
-	ny: number;
-	speed: number;
-	size: number;
-	baseAlpha: number;
-	colorIdx: number;
-}
-
 interface FloatingTextNode {
 	readonly node: Text;
 	lastText: string;
 	lastColor: string;
 }
 
-const STAR_COUNT = 110;
 const DRONE_SPRITE_CAP = 4;
 
 function makeSpritePool(cap: number, bank: NebulaTextureBank, parent: Container): Sprite[] {
@@ -56,7 +42,7 @@ function makeSpritePool(cap: number, bank: NebulaTextureBank, parent: Container)
 }
 
 export class NebulaLayerRig {
-	readonly bgLayer = new Container();
+	readonly bgLayer: Container;
 	readonly worldLayer = new Container();
 	readonly corridorBg = new Graphics();
 	readonly afterimageLayer = new Container();
@@ -69,10 +55,7 @@ export class NebulaLayerRig {
 	readonly textLayer = new Container();
 	readonly flashOverlay = new Graphics();
 
-	private readonly nebulaLeft: Sprite;
-	private readonly nebulaRight: Sprite;
-	private readonly nebulaCenter: Sprite;
-	private readonly stars: StarData[] = [];
+	private readonly backdrop: NebulaBackdrop;
 	private readonly afterimages: Sprite[];
 	private readonly pickups: Sprite[];
 	private readonly enemies: Sprite[];
@@ -85,44 +68,11 @@ export class NebulaLayerRig {
 	private readonly drones: Sprite[] = [];
 	private readonly floatingTexts: FloatingTextNode[] = [];
 	private readonly bank: NebulaTextureBank;
-	private readonly rng = createMulberry32(0x9e3779b9);
 
 	constructor(bank: NebulaTextureBank, palette: NebulaPalette) {
 		this.bank = bank;
-
-		this.nebulaLeft = new Sprite(bank.glowHalo);
-		this.nebulaRight = new Sprite(bank.glowHalo);
-		this.nebulaCenter = new Sprite(bank.glowHalo);
-		for (const n of [this.nebulaLeft, this.nebulaRight, this.nebulaCenter]) {
-			n.anchor.set(0.5);
-			n.blendMode = 'add';
-			this.bgLayer.addChild(n);
-		}
-		this.nebulaLeft.tint = palette.nebulaInner;
-		this.nebulaRight.tint = palette.nebulaChrono;
-		this.nebulaCenter.tint = palette.nebulaInner;
-
-		for (let i = 0; i < STAR_COUNT; i += 1) {
-			const sp = new Sprite(bank.sparkDot);
-			sp.anchor.set(0.5);
-			const layer = i % 3;
-			const colorIdx = i % palette.starColors.length;
-			const size = layer === 0 ? 1.8 : layer === 1 ? 2.6 : 3.6;
-			const baseAlpha = layer === 0 ? 0.25 : layer === 1 ? 0.45 : 0.7;
-			const speed = layer === 0 ? 0.03 : layer === 1 ? 0.065 : 0.13;
-			sp.tint = palette.starColors[colorIdx];
-			sp.alpha = baseAlpha;
-			this.bgLayer.addChild(sp);
-			this.stars.push({
-				sprite: sp,
-				nx: this.rng(),
-				ny: this.rng(),
-				speed,
-				size,
-				baseAlpha,
-				colorIdx
-			});
-		}
+		this.backdrop = new NebulaBackdrop(bank, palette);
+		this.bgLayer = this.backdrop.layer;
 
 		this.worldLayer.addChild(
 			this.corridorBg,
@@ -198,12 +148,7 @@ export class NebulaLayerRig {
 	}
 
 	applyPalette(palette: NebulaPalette): void {
-		for (let i = 0; i < this.stars.length; i += 1) {
-			this.stars[i].sprite.tint = palette.starColors[this.stars[i].colorIdx];
-		}
-		this.nebulaLeft.tint = palette.nebulaInner;
-		this.nebulaRight.tint = palette.nebulaChrono;
-		this.nebulaCenter.tint = palette.nebulaInner;
+		this.backdrop.applyPalette(palette);
 		this.drawCorridor(palette);
 	}
 
@@ -235,36 +180,7 @@ export class NebulaLayerRig {
 		sim: NebulaSimulation,
 		palette: NebulaPalette
 	): void {
-		const warpBoost = sim.phase === 'warping' ? 6.5 : sim.bossSlot ? 1.55 : 1.0;
-		const chrono = sim.player.powerups.chrono > 0 ? 0.4 : 1.0;
-		const sectorTint = hexToPixiColor(sim.currentSector.accent);
-
-		this.nebulaLeft.position.set(viewW * 0.16, viewH * 0.36);
-		this.nebulaLeft.scale.set(Math.max(viewW, viewH) / 72);
-		this.nebulaLeft.alpha = 0.22;
-		this.nebulaLeft.tint = sectorTint;
-
-		this.nebulaRight.position.set(viewW * 0.84, viewH * 0.64);
-		this.nebulaRight.scale.set(Math.max(viewW, viewH) / 76);
-		this.nebulaRight.alpha = sim.player.powerups.chrono > 0 ? 0.34 : 0.18;
-		this.nebulaRight.tint = sim.player.powerups.chrono > 0 ? palette.nebulaChrono : sectorTint;
-
-		this.nebulaCenter.position.set(viewW * 0.5, viewH * 0.5);
-		this.nebulaCenter.scale.set(Math.max(viewW, viewH) / 96);
-		this.nebulaCenter.alpha = sim.phase === 'warping' ? 0.28 : 0.08;
-
-		for (let i = 0; i < this.stars.length; i += 1) {
-			const s = this.stars[i];
-			s.ny += s.speed * warpBoost * chrono * dt;
-			if (s.ny > 1.02) {
-				s.ny -= 1.04;
-				s.nx = this.rng();
-			}
-			s.sprite.position.set(s.nx * viewW, s.ny * viewH);
-			s.sprite.width = s.size;
-			s.sprite.height = s.size * (sim.phase === 'warping' ? 4.2 : 1.0);
-			s.sprite.alpha = s.baseAlpha * (sim.phase === 'warping' ? 1.2 : 1.0);
-		}
+		this.backdrop.update(viewW, viewH, dt, sim, palette);
 	}
 
 	syncSimulation(sim: NebulaSimulation, alpha: number, palette: NebulaPalette): number {

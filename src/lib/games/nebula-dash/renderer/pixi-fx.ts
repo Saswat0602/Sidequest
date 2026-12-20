@@ -43,6 +43,14 @@ function drawBossTurretFx(
 		});
 		g.circle(tx, ty, 13).stroke({ color: 0x121211, width: 2 });
 		if (alive) {
+			if (tr.fireTimer < 0.55) {
+				const glow = 1 - Math.max(0, tr.fireTimer / 0.55);
+				g.circle(tx, ty, 17 + glow * 6).stroke({
+					color: palette.telegraph,
+					width: 2.2,
+					alpha: 0.4 + glow * 0.55
+				});
+			}
 			const bw = 34;
 			g.rect(tx - bw * 0.5, ty - 22, bw, 4).fill({ color: palette.bossBarBg });
 			g.rect(tx - bw * 0.5, ty - 22, bw * Math.max(0, tr.hp / tr.maxHp), 4).fill({
@@ -77,6 +85,42 @@ export function drawVectorFx(
 			width: 2,
 			alpha: Math.min(0.8, p.grazeFlashTimer * 3.5)
 		});
+	}
+
+	// Diegetic Dash (left arc) and EMP (right arc) around the fighter so eyes stay on bullets
+	const dashReady = Math.max(0, Math.min(1, 1 - p.dashCooldown / 1.4));
+	if (dashReady < 0.995) {
+		g.arc(px, py, 37, Math.PI * 0.72, Math.PI * 0.72 + Math.PI * 0.56 * dashReady).stroke({
+			color: 0xa8dce0,
+			width: 2,
+			alpha: 0.55
+		});
+	}
+	const empFrac = Math.max(0, Math.min(1, p.empCharge / 100));
+	if (empFrac > 0.04) {
+		const empEnd = Math.PI * 0.28 - Math.PI * 0.56 * empFrac;
+		g.arc(px, py, 37, empEnd, Math.PI * 0.28).stroke({
+			color: palette.shieldRing,
+			width: empFrac >= 1 ? 2.8 : 2,
+			alpha: empFrac >= 1 ? 0.55 + 0.35 * Math.sin(sim.simTime * 10) : 0.42
+		});
+	}
+
+	// Enemy spawn telegraphing chevrons (0.45s lead-in before pincer/sniper/heavy spawns)
+	for (let i = 0; i < sim.telegraphs.length; i += 1) {
+		const tg = sim.telegraphs[i];
+		if (!tg.active) continue;
+		const t = 1 - Math.max(0, tg.remaining / Math.max(0.01, tg.duration));
+		const tc =
+			tg.kind === 'sniper' || tg.kind === 'carrier' ? palette.bossTurretAlive : palette.telegraph;
+		const alphaLine = 0.2 + t * 0.55;
+		g.moveTo(tg.x, 8)
+			.lineTo(tg.x, 96)
+			.stroke({ color: tc, width: 1.5, alpha: alphaLine * 0.55 });
+		g.moveTo(tg.x - 10, 18 + t * 18)
+			.lineTo(tg.x, 30 + t * 18)
+			.lineTo(tg.x + 10, 18 + t * 18)
+			.stroke({ color: tc, width: 2.2, alpha: alphaLine });
 	}
 
 	// Power-up pickup beacon rings so drops stay crisp inside bullet curtains

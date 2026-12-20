@@ -1,17 +1,27 @@
 import {
 	DIFFICULTIES,
 	DIFFICULTY_ORDER,
+	MODULES,
+	MODULE_ORDER,
 	SHIP_CLASSES,
-	SHIP_ORDER
+	SHIP_ORDER,
+	SHOP_UPGRADES,
+	SHOP_UPGRADE_ORDER
 } from '#lib/games/nebula-dash/game/catalog.js';
+import { formatDailyLabel } from '#lib/games/nebula-dash/game/engine-spawn.js';
 import type { NebulaRunSummary } from '#lib/games/nebula-dash/game/events.js';
 import { evaluateNebulaMedal } from '#lib/games/nebula-dash/game/rules.js';
-import type { DifficultyId, NebulaPhase, ShipClassId } from '#lib/games/nebula-dash/game/types.js';
+import type {
+	DifficultyId,
+	NebulaPhase,
+	PlayerState,
+	ShipClassId
+} from '#lib/games/nebula-dash/game/types.js';
 import type { NebulaSaveData } from '#lib/games/nebula-dash/progression/types.js';
 import { createSpriteDataUri } from '#lib/games/nebula-dash/renderer/svg-defs.js';
 
 export interface NebulaModalCallbacks {
-	readonly onDeploy: (difficulty: DifficultyId, ship: ShipClassId) => void;
+	readonly onDeploy: (difficulty: DifficultyId, ship: ShipClassId, dailyMode: boolean) => void;
 	readonly onResume: () => void;
 	readonly onRestart: () => void;
 	readonly onMainMenu: () => void;
@@ -36,6 +46,10 @@ export class NebulaModals {
 
 	private selectedShip: ShipClassId = 'valkyrie';
 	private selectedDiff: DifficultyId = 'ace';
+	private dailyMode = false;
+	private readonly dailyBtn: HTMLButtonElement;
+	private readonly pauseMetaEl: HTMLParagraphElement;
+	private readonly pauseLoadoutEl: HTMLDivElement;
 	private readonly shipBtns: Map<ShipClassId, HTMLButtonElement> = new Map();
 	private readonly diffBtns: Map<DifficultyId, HTMLButtonElement> = new Map();
 	private readonly diffBestEls: Map<DifficultyId, HTMLSpanElement> = new Map();
@@ -159,6 +173,21 @@ export class NebulaModals {
 				'WASD / Drag · Space Dash · E EMP · 1-3 / Q Swap · T Auto-Fire'
 			)
 		);
+		const actionWrap = node('div', 'flex items-center gap-2');
+		this.dailyBtn = node(
+			'button',
+			'border border-(--ka-border) bg-(--ka-subtle) px-3 py-2.5 text-xs font-semibold text-(--ka-ink-secondary) transition hover:border-(--ka-border-strong)',
+			`Daily Op · ${formatDailyLabel()}`
+		);
+		this.dailyBtn.dataset.testid = 'nebula-daily-toggle';
+		this.dailyBtn.dataset.active = 'false';
+		this.dailyBtn.addEventListener('click', () => {
+			this.dailyMode = !this.dailyMode;
+			this.dailyBtn.dataset.active = this.dailyMode ? 'true' : 'false';
+			this.dailyBtn.style.borderColor = this.dailyMode ? '#68c3c9' : '';
+			this.dailyBtn.style.color = this.dailyMode ? '#68c3c9' : '';
+			this.dailyBtn.blur();
+		});
 		const deployBtn = node(
 			'button',
 			'border border-[#136f75] bg-[#136f75] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0f595e]',
@@ -166,10 +195,11 @@ export class NebulaModals {
 		);
 		deployBtn.dataset.testid = 'nebula-deploy-btn';
 		deployBtn.addEventListener('click', () => {
-			callbacks.onDeploy(this.selectedDiff, this.selectedShip);
+			callbacks.onDeploy(this.selectedDiff, this.selectedShip, this.dailyMode);
 			deployBtn.blur();
 		});
-		footer.append(deployBtn);
+		actionWrap.append(this.dailyBtn, deployBtn);
+		footer.append(actionWrap);
 		menuCard.append(titleWrap, shipSection, diffSection, footer);
 		this.menuOverlay.append(menuCard);
 
@@ -181,7 +211,7 @@ export class NebulaModals {
 		this.pauseOverlay.dataset.testid = 'nebula-pause-overlay';
 		const pauseCard = node(
 			'div',
-			'flex w-full max-w-xs flex-col gap-3 border border-(--ka-border) bg-(--ka-surface) p-6 text-center text-(--ka-ink)'
+			'flex w-full max-w-sm flex-col gap-3 border border-(--ka-border) bg-(--ka-surface) p-6 text-center text-(--ka-ink)'
 		);
 		pauseCard.append(
 			node(
@@ -191,6 +221,13 @@ export class NebulaModals {
 			),
 			node('h2', 'text-xl font-semibold', 'Flight Paused')
 		);
+		this.pauseMetaEl = node('p', 'font-mono text-[11px] text-(--ka-ink-secondary)', '');
+		this.pauseLoadoutEl = node(
+			'div',
+			'flex flex-wrap justify-center gap-1 border-y border-(--ka-border) py-2.5 empty:hidden'
+		);
+		this.pauseLoadoutEl.dataset.testid = 'nebula-pause-loadout';
+		pauseCard.append(this.pauseMetaEl, this.pauseLoadoutEl);
 		const resumeBtn = node(
 			'button',
 			'mt-2 border border-[#136f75] bg-[#136f75] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0f595e]',
@@ -294,8 +331,8 @@ export class NebulaModals {
 		this.refreshSelectionStyles();
 	}
 
-	getSelection(): { difficulty: DifficultyId; ship: ShipClassId } {
-		return { difficulty: this.selectedDiff, ship: this.selectedShip };
+	getSelection(): { difficulty: DifficultyId; ship: ShipClassId; dailyMode: boolean } {
+		return { difficulty: this.selectedDiff, ship: this.selectedShip, dailyMode: this.dailyMode };
 	}
 
 	setSelection(difficulty: DifficultyId, ship: ShipClassId): void {
@@ -317,7 +354,12 @@ export class NebulaModals {
 		}
 	}
 
-	sync(phase: NebulaPhase, summary: NebulaRunSummary, save: NebulaSaveData): void {
+	sync(
+		phase: NebulaPhase,
+		summary: NebulaRunSummary,
+		player: PlayerState,
+		save: NebulaSaveData
+	): void {
 		const isMenu = phase === 'menu';
 		const isPaused = phase === 'paused';
 		const isResult = phase === 'gameover' || phase === 'victory';
@@ -328,6 +370,37 @@ export class NebulaModals {
 		this.pauseOverlay.classList.toggle('flex', isPaused);
 		this.resultOverlay.classList.toggle('hidden', !isResult);
 		this.resultOverlay.classList.toggle('flex', isResult);
+
+		if (isPaused) {
+			const modeTag = summary.dailyMode ? 'Daily Op' : DIFFICULTIES[summary.difficulty].label;
+			this.pauseMetaEl.textContent = `${modeTag} · Sector ${summary.sectorNum} · W${summary.waveNum}/${summary.waveTotal}`;
+			this.pauseLoadoutEl.replaceChildren();
+			for (let i = 0; i < MODULE_ORDER.length; i += 1) {
+				const id = MODULE_ORDER[i];
+				const r = player.modules[id];
+				if (r <= 0) continue;
+				this.pauseLoadoutEl.append(
+					node(
+						'span',
+						'border border-[#68c3c9]/45 bg-(--ka-subtle) px-2 py-0.5 text-[10px] font-medium text-[#68c3c9]',
+						`${MODULES[id].name} R${r}`
+					)
+				);
+			}
+			for (let i = 0; i < SHOP_UPGRADE_ORDER.length; i += 1) {
+				const id = SHOP_UPGRADE_ORDER[i];
+				const lvl = player.shopLevels[id];
+				if (lvl <= 0 || id === 'repair') continue;
+				this.pauseLoadoutEl.append(
+					node(
+						'span',
+						'border border-(--ka-border) bg-(--ka-canvas) px-2 py-0.5 text-[10px] font-medium text-(--ka-ink-secondary)',
+						`${SHOP_UPGRADES[id].name} L${lvl}`
+					)
+				);
+			}
+			return;
+		}
 
 		if (isMenu) {
 			for (const id of DIFFICULTY_ORDER) {

@@ -1,4 +1,5 @@
 import { NebulaSimulation } from '#lib/games/nebula-dash/game/engine.js';
+import { computeDailyChallengeSeed } from '#lib/games/nebula-dash/game/engine-spawn.js';
 import type {
 	DifficultyId,
 	ModuleId,
@@ -123,14 +124,15 @@ export function createNebulaDashGame(): PlayableGame {
 		}
 	}
 
-	function startSortie(difficulty: DifficultyId, ship: ShipClassId): void {
+	function startSortie(difficulty: DifficultyId, ship: ShipClassId, dailyMode = false): void {
 		runReported = false;
 		hitstopRemaining = 0;
 		input?.resetPressedKeys();
 		save = { ...save, selectedDifficulty: difficulty, selectedShipId: ship };
 		stateController?.save(save);
 		sim.autoFire = save.autoFire;
-		sim.startRun(difficulty, ship, Date.now() & 0x7fffffff);
+		const seed = dailyMode ? computeDailyChallengeSeed() : Date.now() & 0x7fffffff;
+		sim.startRun(difficulty, ship, seed, dailyMode);
 		requestToken(difficulty);
 		audio.playUi('difficulty_select', save.muted);
 		audio.syncMusicAndAmbience(sim, save.muted);
@@ -269,14 +271,15 @@ export function createNebulaDashGame(): PlayableGame {
 			});
 
 			hud = new NebulaHud(host, {
-				onDeploy: (diff, ship) => startSortie(diff, ship),
+				onDeploy: (diff, ship, dailyMode) => startSortie(diff, ship, dailyMode),
 				onResume: () => resumeGame(),
 				onRestart: () => {
 					const sel = hud?.getSelection() ?? {
 						difficulty: save.selectedDifficulty,
-						ship: save.selectedShipId
+						ship: save.selectedShipId,
+						dailyMode: sim.dailyMode
 					};
-					startSortie(sel.difficulty, sel.ship);
+					startSortie(sel.difficulty, sel.ship, sel.dailyMode);
 				},
 				onMainMenu: () => returnToMenu(),
 				onContinueEndless: () => {
@@ -336,9 +339,10 @@ export function createNebulaDashGame(): PlayableGame {
 					onRestart: () => {
 						const sel = hud?.getSelection() ?? {
 							difficulty: save.selectedDifficulty,
-							ship: save.selectedShipId
+							ship: save.selectedShipId,
+							dailyMode: sim.dailyMode
 						};
-						startSortie(sel.difficulty, sel.ship);
+						startSortie(sel.difficulty, sel.ship, sel.dailyMode);
 					},
 					onMuteToggle: () => {
 						const next = !save.muted;
@@ -396,9 +400,10 @@ export function createNebulaDashGame(): PlayableGame {
 		restart() {
 			const sel = hud?.getSelection() ?? {
 				difficulty: save.selectedDifficulty,
-				ship: save.selectedShipId
+				ship: save.selectedShipId,
+				dailyMode: sim.dailyMode
 			};
-			startSortie(sel.difficulty, sel.ship);
+			startSortie(sel.difficulty, sel.ship, sel.dailyMode);
 		},
 		resize(width: number, height: number) {
 			scene?.resize(width, height);

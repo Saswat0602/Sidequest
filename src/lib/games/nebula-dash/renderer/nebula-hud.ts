@@ -14,7 +14,7 @@ import { NebulaModals } from '#lib/games/nebula-dash/renderer/nebula-modals.js';
 import { NebulaPowerupStrip } from '#lib/games/nebula-dash/renderer/nebula-powerup-strip.js';
 
 export interface NebulaHudCallbacks {
-	readonly onDeploy: (difficulty: DifficultyId, ship: ShipClassId) => void;
+	readonly onDeploy: (difficulty: DifficultyId, ship: ShipClassId, dailyMode: boolean) => void;
 	readonly onResume: () => void;
 	readonly onRestart: () => void;
 	readonly onMainMenu: () => void;
@@ -64,6 +64,7 @@ export class NebulaHud {
 	private readonly bannerKickerEl: HTMLParagraphElement;
 	private readonly bannerTitleEl: HTMLHeadingElement;
 
+	private readonly lowHullVignette: HTMLDivElement;
 	private readonly powerupStrip: NebulaPowerupStrip;
 	private readonly modals: NebulaModals;
 	private readonly hangar: NebulaHangarOverlay;
@@ -202,7 +203,13 @@ export class NebulaHud {
 		this.bannerTitleEl = makeEl('h2', 'text-lg font-semibold tracking-tight', '');
 		this.bannerWrap.append(this.bannerKickerEl, this.bannerTitleEl);
 
-		host.append(this.topBar, this.bossWrap, this.bannerWrap);
+		this.lowHullVignette = makeEl(
+			'div',
+			'pointer-events-none absolute inset-0 z-10 hidden transition-opacity duration-150'
+		);
+		this.lowHullVignette.dataset.testid = 'nebula-low-hull-vignette';
+		this.lowHullVignette.style.boxShadow = 'inset 0 0 88px rgba(214, 105, 112, 0.42)';
+		host.append(this.lowHullVignette, this.topBar, this.bossWrap, this.bannerWrap);
 		this.powerupStrip = new NebulaPowerupStrip(host);
 
 		this.modals = new NebulaModals(host, {
@@ -219,7 +226,7 @@ export class NebulaHud {
 		});
 	}
 
-	getSelection(): { difficulty: DifficultyId; ship: ShipClassId } {
+	getSelection(): { difficulty: DifficultyId; ship: ShipClassId; dailyMode: boolean } {
 		return this.modals.getSelection();
 	}
 
@@ -237,9 +244,19 @@ export class NebulaHud {
 		this.topBar.classList.toggle('hidden', !showTop);
 		this.topBar.classList.toggle('flex', showTop);
 
-		this.modals.sync(phase, summary, save);
+		this.modals.sync(phase, summary, player, save);
 		this.hangar.sync(phase === 'hangar', summary, player);
 		this.powerupStrip.sync(showTop, summary);
+
+		const isCritical =
+			(phase === 'playing' || phase === 'warping') &&
+			summary.hull > 0 &&
+			summary.hull / Math.max(1, summary.maxHull) <= 0.25;
+		this.lowHullVignette.classList.toggle('hidden', !isCritical);
+		if (isCritical) {
+			const pulse = 0.55 + 0.4 * Math.sin(performance.now() * 0.009);
+			this.lowHullVignette.style.opacity = pulse.toFixed(2);
+		}
 
 		if (!showTop) {
 			this.bossWrap.classList.add('hidden');
@@ -320,6 +337,7 @@ export class NebulaHud {
 	}
 
 	destroy(): void {
+		this.lowHullVignette.remove();
 		this.topBar.remove();
 		this.bossWrap.remove();
 		this.bannerWrap.remove();

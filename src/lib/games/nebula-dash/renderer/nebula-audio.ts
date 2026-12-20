@@ -104,6 +104,7 @@ export class NebulaAudioDirector {
 		else if (ev.explosionSmall) play('explosion_small', 0.45);
 
 		if (ev.playerHullHit) play('player_hull_hit', 0.85);
+		else if (ev.shieldBreak) play('player_shield_hit', 0.98);
 		else if (ev.playerShieldHit) play('player_shield_hit', 0.65);
 		if (ev.lowHullAlarm) play('player_low_hull_alarm', 0.7);
 		if (ev.bossWarning) play('boss_warning_siren', 0.9);
