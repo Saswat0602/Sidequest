@@ -42,7 +42,8 @@ import {
 	MAX_GRID_RIVALS,
 	type AiDifficultyId,
 	type RaceConfig,
-	type SessionMode
+	type SessionMode,
+	type TransmissionMode
 } from '#lib/games/kerb-racing/progression/types.js';
 import { buildDirectedTrack } from '#lib/games/kerb-racing/track/direction.js';
 import {
@@ -86,6 +87,7 @@ export class RaceSession {
 	readonly aiDifficulty: AiDifficultyId;
 	readonly gridRivals: number;
 	readonly racingLineEnabled: boolean;
+	readonly transmission: TransmissionMode;
 	readonly trackIndex: TrackSpatialIndex;
 	readonly racingLine: RacingLineProfile;
 	readonly mode: SessionMode;
@@ -143,6 +145,7 @@ export class RaceSession {
 		const rawRivals = config?.gridRivals ?? Math.max(1, this.definition.gridSize - 1);
 		this.gridRivals = Math.max(0, Math.min(MAX_GRID_RIVALS, Math.floor(rawRivals)));
 		this.racingLineEnabled = config?.racingLineEnabled ?? true;
+		this.transmission = config?.transmission ?? 'auto';
 		this.tuning = tuning;
 		this.mode = mode;
 		this.playerLiveryHex = playerLiveryHex;
@@ -316,7 +319,8 @@ export class RaceSession {
 			dt,
 			this.scratchProjection,
 			this.tuning,
-			this.slipstreamBuf[0]
+			this.slipstreamBuf[0],
+			this.transmission
 		);
 
 		advanceUnwrappedProgress(this.playerEntry, prevPlayerS, this.vehicle.trackS);

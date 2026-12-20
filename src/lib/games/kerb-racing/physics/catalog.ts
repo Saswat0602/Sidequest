@@ -15,6 +15,13 @@ export interface CarSpec {
 	readonly gripScale: number;
 	readonly driftBias: number;
 	readonly aeroDownforce: number;
+	readonly wheelbase: number;
+	readonly engineAccel: number;
+	readonly brakeDecel: number;
+	readonly cornerStiffness: number;
+	readonly brakeBias: number;
+	readonly weightTransferRate: number;
+	readonly gearTopSpeeds: readonly number[];
 	readonly stats: {
 		readonly speed: number;
 		readonly handling: number;
@@ -54,6 +61,13 @@ export const CAR_SPECS: readonly CarSpec[] = [
 		gripScale: 1.04,
 		driftBias: 0.94,
 		aeroDownforce: 0.22,
+		wheelbase: 2.75,
+		engineAccel: 20.5,
+		brakeDecel: 28.0,
+		cornerStiffness: 9.8,
+		brakeBias: 0.56,
+		weightTransferRate: 0.22,
+		gearTopSpeeds: [15, 25, 36, 47, 57, 67],
 		stats: { speed: 84, handling: 90, drift: 78 }
 	},
 	{
@@ -67,6 +81,13 @@ export const CAR_SPECS: readonly CarSpec[] = [
 		gripScale: 0.92,
 		driftBias: 1.32,
 		aeroDownforce: 0.12,
+		wheelbase: 2.55,
+		engineAccel: 21.5,
+		brakeDecel: 25.0,
+		cornerStiffness: 7.4,
+		brakeBias: 0.64,
+		weightTransferRate: 0.3,
+		gearTopSpeeds: [14, 24, 34, 44, 53, 62],
 		stats: { speed: 78, handling: 82, drift: 98 }
 	},
 	{
@@ -80,6 +101,13 @@ export const CAR_SPECS: readonly CarSpec[] = [
 		gripScale: 1.14,
 		driftBias: 0.85,
 		aeroDownforce: 0.45,
+		wheelbase: 3.05,
+		engineAccel: 25.0,
+		brakeDecel: 34.0,
+		cornerStiffness: 11.4,
+		brakeBias: 0.52,
+		weightTransferRate: 0.16,
+		gearTopSpeeds: [18, 30, 42, 54, 66, 76],
 		stats: { speed: 98, handling: 96, drift: 70 }
 	}
 ];

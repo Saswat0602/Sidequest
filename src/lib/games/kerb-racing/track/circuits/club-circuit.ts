@@ -39,6 +39,7 @@ export const CLUB_CIRCUIT: TrackDefinition = {
 		{ startS: 0.72, endS: 0.81, side: 'right', style: 'rumble', width: 1.8 },
 		{ startS: 0.86, endS: 0.94, side: 'right', style: 'flat', width: 1.7 }
 	],
+	drsZones: [{ startS: 0.03, endS: 0.13 }],
 	palette: {
 		sky: '#93c5fd',
 		fog: '#bae6fd',

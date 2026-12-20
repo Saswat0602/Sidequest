@@ -152,15 +152,15 @@
 
 **Acceptance criteria:**
 
-- [ ] `v10`, `gt3`, and `drift` produce distinctly different acceleration curves, steering response, drift sustain, and braking distances in Vitest.
-- [ ] `tyreHeat` rises under hard slides/braking and cools on straights without NaN or unbounded growth.
-- [ ] `kerb-racing-plugin.ts` computes `getMinLapMs` from the car's actual `gearTopSpeeds[last]`.
+- [x] `v10`, `gt3`, and `drift` produce distinctly different acceleration curves, steering response, drift sustain, and braking distances in Vitest.
+- [x] `tyreHeat` rises under hard slides/braking and cools on straights without NaN or unbounded growth.
+- [x] `kerb-racing-plugin.ts` computes `getMinLapMs` from the car's actual `gearTopSpeeds[last]`.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/vehicle-physics.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Confirm `stepVehicle` stays allocation-free.
+- [x] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/vehicle-physics.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Confirm `stepVehicle` stays allocation-free.
 
 **Dependencies:** Checkpoint 2
 
@@ -181,15 +181,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Manual mode clamps gears strictly to `1..gearTopSpeeds.length`, respects rev-limiter acceleration drop when redlining, and ignores invalid shifts safely.
-- [ ] Entering an active DRS zone lowers aero drag and flags `drsActive = true` cleanly on both Forward and Reverse tracks.
-- [ ] `Q`/`E` do not collide with `<GameShell>` (`P`/`R`/`M`/`F`), `C` camera, or `Space` handbrake.
+- [x] Manual mode clamps gears strictly to `1..gearTopSpeeds.length`, respects rev-limiter acceleration drop when redlining, and ignores invalid shifts safely.
+- [x] Entering an active DRS zone lowers aero drag and flags `drsActive = true` cleanly on both Forward and Reverse tracks.
+- [x] `Q`/`E` do not collide with `<GameShell>` (`P`/`R`/`M`/`F`), `C` camera, or `Space` handbrake.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/vehicle-physics.test.ts tests/unit/kerb-racing/race-session.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Verify `input` polls `KeyQ`/`KeyE` edge-triggered cleanly with zero stuck keys on pause/blur.
+- [x] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/vehicle-physics.test.ts tests/unit/kerb-racing/race-session.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Verify `input` polls `KeyQ`/`KeyE` edge-triggered cleanly with zero stuck keys on pause/blur.
 
 **Dependencies:** Task 3.1
 
@@ -207,8 +207,8 @@
 
 ### Checkpoint 3: Physics & Transmission Verified
 
-- [ ] `npm run check && npm run lint && npm run test:unit` passes cleanly
-- [ ] Distinct car handling, manual gears, tyre heat, and DRS straight boost verified in headless tests
+- [x] `npm run check && npm run lint && npm run test:unit` passes cleanly
+- [x] Distinct car handling, manual gears, tyre heat, and DRS straight boost verified in headless tests
 
 ---
 

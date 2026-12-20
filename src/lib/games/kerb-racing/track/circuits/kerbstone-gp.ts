@@ -41,6 +41,7 @@ export const KERBSTONE_GP: TrackDefinition = {
 		{ startS: 0.81, endS: 0.88, side: 'right', style: 'flat', width: 1.8 },
 		{ startS: 0.91, endS: 0.97, side: 'right', style: 'flat', width: 1.7 }
 	],
+	drsZones: [{ startS: 0.02, endS: 0.13 }],
 	palette: {
 		sky: '#121211',
 		fog: '#171715',

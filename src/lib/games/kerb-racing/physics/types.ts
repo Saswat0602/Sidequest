@@ -5,6 +5,8 @@ export interface VehicleControlInput {
 	brake: number;
 	steer: number;
 	handbrake: boolean;
+	shiftUpPressed?: boolean;
+	shiftDownPressed?: boolean;
 }
 
 export interface VehicleState {
@@ -28,6 +30,10 @@ export interface VehicleState {
 	wheelRotation: number;
 	throttleApplied: number;
 	brakeApplied: number;
+	tyreSlip: number;
+	tyreHeat: number;
+	drsActive: boolean;
+	shiftLight: boolean;
 	surface: SurfaceType;
 	onKerb: boolean;
 	trackS: number;

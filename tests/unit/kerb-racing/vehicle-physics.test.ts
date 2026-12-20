@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FIXED_DT } from '#lib/platform/loop.js';
+import { resolveVehicleTuning } from '#lib/games/kerb-racing/physics/catalog.js';
 import {
 	createVehicleState,
 	resetVehicleToCenterline,
@@ -118,5 +119,76 @@ describe('Sim-cade vehicle physics', () => {
 		resetVehicleToCenterline(car, track);
 		expect(car.speed).toBe(0);
 		expect(Math.abs(car.trackD)).toBeLessThan(0.1);
+	});
+
+	it('differentiates chassis physics, raises tyreHeat under slides, clamps manual gears, and activates DRS', () => {
+		const scratch = createEmptyTrackProjection();
+		const v10 = createVehicleState(track, 0.05, 0);
+		const drift = createVehicleState(track, 0.05, 0);
+		const v10Tuning = resolveVehicleTuning('v10', 'sport');
+		const driftTuning = resolveVehicleTuning('drift', 'sport');
+
+		// Full throttle on CLUB_CIRCUIT main-straight DRS zone (s = 0.03..0.13)
+		for (let i = 0; i < 90; i += 1) {
+			stepVehicle(
+				v10,
+				{ throttle: 1, brake: 0, steer: 0, handbrake: false },
+				track,
+				FIXED_DT,
+				scratch,
+				v10Tuning
+			);
+			stepVehicle(
+				drift,
+				{ throttle: 1, brake: 0, steer: 0, handbrake: false },
+				track,
+				FIXED_DT,
+				scratch,
+				driftTuning
+			);
+		}
+		expect(v10.drsActive).toBe(true);
+		expect(v10.speed).toBeGreaterThan(drift.speed + 2);
+
+		// Sustained slide raises tyreHeat
+		const slideCar = createVehicleState(track, 0.04, 0);
+		const baseHeat = slideCar.tyreHeat;
+		for (let i = 0; i < 60; i += 1) {
+			stepVehicle(
+				slideCar,
+				{ throttle: 1, brake: 0, steer: 1, handbrake: i > 20 },
+				track,
+				FIXED_DT,
+				scratch,
+				driftTuning
+			);
+		}
+		expect(slideCar.tyreHeat).toBeGreaterThan(baseHeat + 0.08);
+		expect(slideCar.tyreHeat).toBeLessThanOrEqual(1);
+
+		// Manual shifting clamps strictly to 1..gearTopSpeeds.length
+		const manual = createVehicleState(track, 0.03, 0);
+		stepVehicle(
+			manual,
+			{ throttle: 1, brake: 0, steer: 0, handbrake: false, shiftDownPressed: true },
+			track,
+			FIXED_DT,
+			scratch,
+			v10Tuning,
+			0,
+			'manual'
+		);
+		expect(manual.gear).toBe(1);
+		stepVehicle(
+			manual,
+			{ throttle: 1, brake: 0, steer: 0, handbrake: false, shiftUpPressed: true },
+			track,
+			FIXED_DT,
+			scratch,
+			v10Tuning,
+			0,
+			'manual'
+		);
+		expect(manual.gear).toBe(2);
 	});
 });

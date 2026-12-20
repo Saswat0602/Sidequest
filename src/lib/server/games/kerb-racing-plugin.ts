@@ -34,9 +34,10 @@ function getTrackLengthMeters(trackId: string): number {
 
 function getMinLapMs(trackId: string, carId: CarId = 'v10'): number {
 	const car = getCarSpec(carId);
-	const gearSpeeds = VEHICLE_CONSTANTS.gearTopSpeeds;
-	const topGearSpeed = gearSpeeds[gearSpeeds.length - 1] ?? 66;
-	const maxPlausibleAvgSpeed = topGearSpeed * car.topSpeedScale * AVERAGE_SPEED_FACTOR;
+	const gearSpeeds = car.gearTopSpeeds;
+	const topGearSpeed = gearSpeeds[gearSpeeds.length - 1] ?? VEHICLE_CONSTANTS.gearTopSpeeds[5];
+	const maxPlausibleAvgSpeed =
+		Math.max(topGearSpeed, 66 * car.topSpeedScale) * AVERAGE_SPEED_FACTOR;
 	return Math.floor((getTrackLengthMeters(trackId) / maxPlausibleAvgSpeed) * 1000);
 }
 

@@ -15,6 +15,8 @@ export interface InputFrame {
 	pausePressed: boolean;
 	cameraPressed: boolean;
 	mutePressed: boolean;
+	shiftUpPressed?: boolean;
+	shiftDownPressed?: boolean;
 }
 
 export function createEmptyInputFrame(): InputFrame {
@@ -27,6 +29,8 @@ export function createEmptyInputFrame(): InputFrame {
 		resetPressed: false,
 		pausePressed: false,
 		cameraPressed: false,
-		mutePressed: false
+		mutePressed: false,
+		shiftUpPressed: false,
+		shiftDownPressed: false
 	};
 }

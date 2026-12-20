@@ -44,9 +44,9 @@
 
 ### Phase 3: Deep Vehicle Physics, Manual Shifting & DRS/Boost Straight Zones
 
-- [ ] **Task 3.1**: Upgrade `CarSpec` with distinct chassis physics (`wheelbase`, `gearTopSpeeds`, `engineAccel`, `brakeDecel`, `cornerStiffness`, `brakeBias`, weight transfer) + tyre slip/heat tracking _(M)_
-- [ ] **Task 3.2**: Add manual transmission (`Q`/`E` shift paddles + shift-light cue) & track **DRS/Boost straight zones** (`track/types.ts`, `physics/vehicle.ts`, `game/session.ts`) _(M)_
-- [ ] **Checkpoint 3**: Physics tests verify `gt3`/`drift`/`v10` divergence, manual shifting bounds, DRS straight boost, and zero per-frame allocations
+- [x] **Task 3.1**: Upgrade `CarSpec` with distinct chassis physics (`wheelbase`, `gearTopSpeeds`, `engineAccel`, `brakeDecel`, `cornerStiffness`, `brakeBias`, weight transfer) + tyre slip/heat tracking _(M)_
+- [x] **Task 3.2**: Add manual transmission (`Q`/`E` shift paddles + shift-light cue) & track **DRS/Boost straight zones** (`track/types.ts`, `physics/vehicle.ts`, `game/session.ts`) _(M)_
+- [x] **Checkpoint 3**: Physics tests verify `gt3`/`drift`/`v10` divergence, manual shifting bounds, DRS straight boost, and zero per-frame allocations
 
 ### Phase 4: Night Braking Sightlines, Dynamic Racing Line, Gantry Lights & Surface FX
 

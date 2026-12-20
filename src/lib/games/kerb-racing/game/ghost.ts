@@ -44,6 +44,10 @@ function copyVehicleStateInto(src: VehicleState, dst: VehicleState): void {
 	dst.trackD = src.trackD;
 	dst.hitBarrier = src.hitBarrier;
 	dst.distanceTraveled = src.distanceTraveled;
+	dst.tyreSlip = src.tyreSlip;
+	dst.tyreHeat = src.tyreHeat;
+	dst.drsActive = src.drsActive;
+	dst.shiftLight = src.shiftLight;
 }
 
 function createZeroVehicleSnapshot(): VehicleState {
@@ -73,7 +77,11 @@ function createZeroVehicleSnapshot(): VehicleState {
 		trackS: 0,
 		trackD: 0,
 		hitBarrier: false,
-		distanceTraveled: 0
+		distanceTraveled: 0,
+		tyreSlip: 0,
+		tyreHeat: 0.15,
+		drsActive: false,
+		shiftLight: false
 	};
 }
 

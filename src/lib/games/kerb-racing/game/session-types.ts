@@ -24,7 +24,13 @@ export interface TelemetrySnapshot {
 	gear: number;
 	rpmNormalized: number;
 	throttle: number;
+	brake: number;
+	steer: number;
 	slipAngle: number;
+	tyreSlip: number;
+	tyreHeat: number;
+	drsActive: boolean;
+	shiftLight: boolean;
 	surface: SurfaceType;
 	onKerb: boolean;
 	hitBarrier: boolean;
@@ -36,6 +42,8 @@ export interface TelemetrySnapshot {
 	lastLapTime: number | null;
 	liveDelta: number | null;
 	currentSector: SectorNumber;
+	lastSectorSplits: readonly [number | null, number | null, number | null];
+	bestSectorSplits: readonly [number | null, number | null, number | null];
 	trackS: number;
 	playerX: number;
 	playerZ: number;
@@ -166,7 +174,13 @@ export function populateSessionTelemetry(
 	out.gear = v.gear;
 	out.rpmNormalized = Math.max(0, Math.min(1, (v.rpm - 2200) / (8800 - 2200)));
 	out.throttle = v.throttleApplied;
+	out.brake = v.brakeApplied;
+	out.steer = v.steerAngle;
 	out.slipAngle = v.slipAngle;
+	out.tyreSlip = v.tyreSlip;
+	out.tyreHeat = v.tyreHeat;
+	out.drsActive = v.drsActive;
+	out.shiftLight = v.shiftLight;
 	out.surface = v.surface;
 	out.onKerb = v.onKerb;
 	out.hitBarrier = v.hitBarrier;
@@ -178,6 +192,8 @@ export function populateSessionTelemetry(
 	out.lastLapTime = source.timingSnap.lastLapTime;
 	out.liveDelta = source.timingSnap.liveDelta;
 	out.currentSector = source.timingSnap.currentSector;
+	out.lastSectorSplits = source.timingSnap.lastSectorSplits;
+	out.bestSectorSplits = source.timingSnap.bestSectorSplits;
 	out.trackS = v.trackS;
 	out.playerX = v.x;
 	out.playerZ = v.z;

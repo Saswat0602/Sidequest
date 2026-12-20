@@ -4,19 +4,34 @@ import {
 } from '#lib/games/kerb-racing/physics/catalog.js';
 import { GRAVITY, VEHICLE_CONSTANTS } from '#lib/games/kerb-racing/physics/constants.js';
 import type { VehicleControlInput, VehicleState } from '#lib/games/kerb-racing/physics/types.js';
+import type { TransmissionMode } from '#lib/games/kerb-racing/progression/types.js';
 import {
 	createEmptyTrackProjection,
 	type TrackSpatialIndex
 } from '#lib/games/kerb-racing/track/surface.js';
-import type { TrackProjection } from '#lib/games/kerb-racing/track/types.js';
+import type { TrackDefinition, TrackProjection } from '#lib/games/kerb-racing/track/types.js';
 
 function clamp(value: number, min: number, max: number): number {
 	return value < min ? min : value > max ? max : value;
 }
 
-function computeGearAndRpm(forwardSpeed: number): { gear: number; rpm: number } {
+function isInsideDrsZone(def: TrackDefinition, s: number): boolean {
+	const zones = def.drsZones;
+	if (!zones || zones.length === 0) return false;
+	for (let i = 0; i < zones.length; i += 1) {
+		const z = zones[i];
+		if (z.startS <= z.endS ? s >= z.startS && s <= z.endS : s >= z.startS || s <= z.endS) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function computeAutoGearAndRpm(
+	forwardSpeed: number,
+	tops: readonly number[]
+): { gear: number; rpm: number } {
 	const absSpeed = Math.max(0, forwardSpeed);
-	const tops = VEHICLE_CONSTANTS.gearTopSpeeds;
 	let gearIndex = 0;
 	while (gearIndex < tops.length - 1 && absSpeed > tops[gearIndex] * 0.93) {
 		gearIndex += 1;
@@ -27,6 +42,14 @@ function computeGearAndRpm(forwardSpeed: number): { gear: number; rpm: number } 
 	const rpm =
 		VEHICLE_CONSTANTS.idleRpm + ratio * (VEHICLE_CONSTANTS.maxRpm - VEHICLE_CONSTANTS.idleRpm);
 	return { gear: gearIndex + 1, rpm };
+}
+
+function computeManualRpm(forwardSpeed: number, gear: number, tops: readonly number[]): number {
+	const idx = clamp(gear - 1, 0, tops.length - 1);
+	const prevTop = idx === 0 ? 0 : tops[idx - 1] * 0.52;
+	const currTop = tops[idx];
+	const ratio = clamp((Math.max(0, forwardSpeed) - prevTop) / Math.max(1, currTop - prevTop), 0, 1);
+	return VEHICLE_CONSTANTS.idleRpm + ratio * (VEHICLE_CONSTANTS.maxRpm - VEHICLE_CONSTANTS.idleRpm);
 }
 
 /** Spawns a deterministic VehicleState aligned to the track at progress s and lateral offset d. */
@@ -62,6 +85,10 @@ export function createVehicleState(
 		wheelRotation: 0,
 		throttleApplied: 0,
 		brakeApplied: 0,
+		tyreSlip: 0,
+		tyreHeat: 0.15,
+		drsActive: false,
+		shiftLight: false,
 		surface: projection.surface,
 		onKerb: projection.surface === 'kerb_flat' || projection.surface === 'kerb_rumble',
 		trackS: projection.s,
@@ -85,30 +112,38 @@ function computeLongitudinalAccel(
 	drag: number,
 	slopeY: number,
 	tuning: VehicleTuning,
-	slipstreamBoost: number
+	slipstreamBoost: number,
+	drsActive: boolean,
+	limiterCut: number
 ): number {
-	const topRef = 64 * tuning.car.topSpeedScale;
+	const tops = tuning.car.gearTopSpeeds;
+	const topRef = tops[tops.length - 1] ?? 66;
 	let driveBrakeAccel: number;
 	if (vLong > 0.35 || (vLong >= -0.35 && throttle >= brake)) {
-		const torqueFade = 1 - 0.16 * clamp(Math.abs(vLong) / topRef, 0, 1);
+		const torqueFade = 1 - 0.16 * clamp(Math.abs(vLong) / Math.max(1, topRef), 0, 1);
 		const draftBoost = vLong > 8 && slipstreamBoost > 0 ? 1 + 0.11 * slipstreamBoost : 1;
+		const drsBoost = drsActive ? 1.09 : 1.0;
 		const driveAccel =
-			throttle * VEHICLE_CONSTANTS.engineAccel * tuning.car.accelScale * torqueFade * draftBoost;
-		const brakeDecel =
-			vLong > 0.1
-				? brake * VEHICLE_CONSTANTS.brakeDecel * tuning.car.brakeScale * (0.72 + 0.28 * grip)
-				: 0;
+			throttle * tuning.car.engineAccel * torqueFade * draftBoost * drsBoost * limiterCut;
+		const brakeDecel = vLong > 0.1 ? brake * tuning.car.brakeDecel * (0.72 + 0.28 * grip) : 0;
 		driveBrakeAccel = driveAccel - brakeDecel;
 	} else {
 		const reverseDrive =
 			vLong > -VEHICLE_CONSTANTS.maxReverseSpeed ? -brake * VEHICLE_CONSTANTS.reverseAccel : 0;
-		const reverseBrake = throttle * VEHICLE_CONSTANTS.brakeDecel * tuning.car.brakeScale;
+		const reverseBrake = throttle * tuning.car.brakeDecel;
 		driveBrakeAccel = reverseDrive + reverseBrake;
 	}
 
-	const aeroScale = 1 / (tuning.car.topSpeedScale * tuning.car.topSpeedScale);
+	const aeroScale = 1 / Math.max(0.5, tuning.car.topSpeedScale * tuning.car.topSpeedScale);
 	const draftAeroFactor = vLong > 8 && slipstreamBoost > 0 ? 1 - 0.38 * slipstreamBoost : 1;
-	const aero = -VEHICLE_CONSTANTS.aeroDrag * aeroScale * draftAeroFactor * vLong * Math.abs(vLong);
+	const drsAeroFactor = drsActive ? 0.68 : 1.0;
+	const aero =
+		-VEHICLE_CONSTANTS.aeroDrag *
+		aeroScale *
+		draftAeroFactor *
+		drsAeroFactor *
+		vLong *
+		Math.abs(vLong);
 	const rolling = -VEHICLE_CONSTANTS.rollingDrag * drag * vLong;
 	const slope = -GRAVITY * slopeY;
 	return driveBrakeAccel + aero + rolling + slope;
@@ -151,7 +186,10 @@ function updateTelemetryAndSuspension(
 	steerAngle: number,
 	throttle: number,
 	brake: number,
-	dt: number
+	dt: number,
+	tuning: VehicleTuning,
+	transmission: TransmissionMode,
+	drsActive: boolean
 ): void {
 	const fx = -Math.sin(state.yaw);
 	const fz = -Math.cos(state.yaw);
@@ -169,11 +207,22 @@ function updateTelemetryAndSuspension(
 	state.wheelRotation += (state.forwardSpeed * dt) / VEHICLE_CONSTANTS.wheelRadius;
 	state.throttleApplied = throttle;
 	state.brakeApplied = brake;
+	state.drsActive = drsActive;
 	state.surface = projectionScratch.surface;
 	state.onKerb =
 		projectionScratch.surface === 'kerb_flat' || projectionScratch.surface === 'kerb_rumble';
 	state.trackS = projectionScratch.s;
 	state.trackD = projectionScratch.d;
+
+	const rawSlip = clamp(
+		Math.abs(state.slipAngle) * 1.45 + (brake > 0.7 && speed > 12 ? 0.35 : 0),
+		0,
+		1
+	);
+	state.tyreSlip = rawSlip;
+	const targetHeat = clamp(0.15 + rawSlip * 0.85, 0.15, 1);
+	const heatRate = targetHeat > state.tyreHeat ? 0.42 : 0.14;
+	state.tyreHeat = clamp(state.tyreHeat + (targetHeat - state.tyreHeat) * heatRate * dt, 0.15, 1);
 
 	const targetPitch = clamp(-aLong * 0.0022, -0.045, 0.045);
 	const lateralG = state.forwardSpeed * state.yawRate;
@@ -189,9 +238,19 @@ function updateTelemetryAndSuspension(
 	state.roll += (targetRoll + rumbleWave * 0.35 - state.roll) * suspAlpha;
 	state.suspensionHeave += (rumbleWave - state.suspensionHeave) * clamp(20 * dt, 0, 1);
 
-	const { gear, rpm } = computeGearAndRpm(state.forwardSpeed);
-	state.gear = gear;
-	state.rpm = rpm;
+	const tops = tuning.car.gearTopSpeeds;
+	if (transmission === 'manual') {
+		state.gear = clamp(state.gear, 1, tops.length);
+		state.rpm = computeManualRpm(state.forwardSpeed, state.gear, tops);
+	} else {
+		const { gear, rpm } = computeAutoGearAndRpm(state.forwardSpeed, tops);
+		state.gear = gear;
+		state.rpm = rpm;
+	}
+	const rpmNorm =
+		(state.rpm - VEHICLE_CONSTANTS.idleRpm) /
+		(VEHICLE_CONSTANTS.maxRpm - VEHICLE_CONSTANTS.idleRpm);
+	state.shiftLight = rpmNorm >= 0.86;
 }
 
 /**
@@ -205,11 +264,19 @@ export function stepVehicle(
 	dt: number,
 	projectionScratch: TrackProjection,
 	tuning: VehicleTuning = DEFAULT_VEHICLE_TUNING,
-	slipstreamBoost = 0
+	slipstreamBoost = 0,
+	transmission: TransmissionMode = 'auto'
 ): void {
 	const throttle = clamp(input.throttle, 0, 1);
 	const brake = clamp(input.brake, 0, 1);
 	const steer = clamp(input.steer, -1, 1);
+	const tops = tuning.car.gearTopSpeeds;
+
+	if (transmission === 'manual') {
+		if (input.shiftUpPressed && state.gear < tops.length) state.gear += 1;
+		else if (input.shiftDownPressed && state.gear > 1) state.gear -= 1;
+		else state.gear = clamp(state.gear, 1, tops.length);
+	}
 
 	const fx = -Math.sin(state.yaw);
 	const fz = -Math.cos(state.yaw);
@@ -221,6 +288,11 @@ export function stepVehicle(
 
 	track.projectPointInto(state.x, state.z, projectionScratch, state.trackS);
 	const surfaceProps = projectionScratch.properties;
+	const drsActive =
+		vLong > 18 && throttle > 0.7 && isInsideDrsZone(track.definition, projectionScratch.s);
+	const gearTop = tops[clamp(state.gear - 1, 0, tops.length - 1)] ?? 66;
+	const limiterCut =
+		transmission === 'manual' && state.gear < tops.length && vLong > gearTop * 1.03 ? 0.2 : 1.0;
 
 	const speedBlend = clamp(Math.abs(vLong) / VEHICLE_CONSTANTS.steerSpeedTransition, 0, 1);
 	const maxSteer =
@@ -241,7 +313,9 @@ export function stepVehicle(
 		surfaceProps.drag,
 		projectionScratch.tangent.y,
 		tuning,
-		slipstreamBoost
+		slipstreamBoost,
+		drsActive,
+		limiterCut
 	);
 	vLong += aLong * dt;
 	if (Math.abs(vLong) < 0.08 && throttle === 0 && brake === 0) {
@@ -249,15 +323,20 @@ export function stepVehicle(
 	}
 
 	const aeroBonus = 1 + tuning.car.aeroDownforce * speedBlend * speedBlend;
+	const heatGripPenalty = state.tyreHeat > 0.82 ? 1 - (state.tyreHeat - 0.82) * 0.42 : 1.0;
 	const combinedGrip =
-		surfaceProps.grip * tuning.car.gripScale * tuning.handling.gripMultiplier * aeroBonus;
+		surfaceProps.grip *
+		tuning.car.gripScale *
+		tuning.handling.gripMultiplier *
+		aeroBonus *
+		heatGripPenalty;
 
-	const weightShift = clamp((aLong / GRAVITY) * 0.22, -0.25, 0.25);
+	const weightShift = clamp((aLong / GRAVITY) * tuning.car.weightTransferRate, -0.28, 0.28);
 	const turnGripFactor = clamp(combinedGrip * (1 - weightShift * 0.35), 0.35, 1.35);
 	const desiredYawRate =
 		Math.abs(vLong) > 0.25
 			? clamp(
-					((-steerAngle * vLong) / VEHICLE_CONSTANTS.wheelbase) * turnGripFactor,
+					((-steerAngle * vLong) / tuning.car.wheelbase) * turnGripFactor,
 					-VEHICLE_CONSTANTS.maxYawRate,
 					VEHICLE_CONSTANTS.maxYawRate
 				)
@@ -267,14 +346,27 @@ export function stepVehicle(
 	state.yawRate += (desiredYawRate - state.yawRate) * clamp(yawResponse * dt, 0, 1);
 	state.yaw += state.yawRate * dt;
 
+	const nextFx = -Math.sin(state.yaw);
+	const nextFz = -Math.cos(state.yaw);
+	const nextRx = Math.cos(state.yaw);
+	const nextRz = -Math.sin(state.yaw);
+
+	// Re-project velocity into the rotated body frame so cornering builds genuine lateral slip.
+	const preVx = fx * vLong + rx * vLat;
+	const preVz = fz * vLong + rz * vLat;
+	vLong = preVx * nextFx + preVz * nextFz;
+	vLat = preVx * nextRx + preVz * nextRz;
+
+	const brakeTailFactor = brake > 0.5 ? 1 - (1 - tuning.car.brakeBias) * 0.16 : 1.0;
 	const throttleOversteer = 1 - throttle * 0.14 * Math.max(0, tuning.car.driftBias - 0.9);
 	const latGrip =
 		combinedGrip *
 		throttleOversteer *
+		brakeTailFactor *
 		(1 + tuning.handling.escAssist * 0.28) *
 		(input.handbrake ? VEHICLE_CONSTANTS.handbrakeGripScale : 1.0);
 	const latAccel = clamp(
-		-vLat * VEHICLE_CONSTANTS.cornerStiffness * latGrip,
+		-vLat * tuning.car.cornerStiffness * latGrip,
 		-VEHICLE_CONSTANTS.maxLateralAccel * latGrip,
 		VEHICLE_CONSTANTS.maxLateralAccel * latGrip
 	);
@@ -283,11 +375,6 @@ export function stepVehicle(
 		vLat = 0;
 	}
 
-	const nextFx = -Math.sin(state.yaw);
-	const nextFz = -Math.cos(state.yaw);
-	const nextRx = Math.cos(state.yaw);
-	const nextRz = -Math.sin(state.yaw);
-
 	state.vx = nextFx * vLong + nextRx * vLat;
 	state.vz = nextFz * vLong + nextRz * vLat;
 	state.x += state.vx * dt;
@@ -295,5 +382,16 @@ export function stepVehicle(
 
 	track.projectPointInto(state.x, state.z, projectionScratch, state.trackS);
 	resolveBarrierCollision(state, track, projectionScratch);
-	updateTelemetryAndSuspension(state, projectionScratch, aLong, steerAngle, throttle, brake, dt);
+	updateTelemetryAndSuspension(
+		state,
+		projectionScratch,
+		aLong,
+		steerAngle,
+		throttle,
+		brake,
+		dt,
+		tuning,
+		transmission,
+		drsActive
+	);
 }

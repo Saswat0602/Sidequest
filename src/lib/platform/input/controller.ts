@@ -33,10 +33,14 @@ export function createInputController(targetWindow: Window = window): InputContr
 	let pauseQueued = false;
 	let cameraQueued = false;
 	let muteQueued = false;
+	let shiftUpQueued = false;
+	let shiftDownQueued = false;
 	let keyboardSteer = 0;
 	let prevGamepadReset = false;
 	let prevGamepadPause = false;
 	let prevGamepadCamera = false;
+	let prevGamepadShiftUp = false;
+	let prevGamepadShiftDown = false;
 	let touchOverride: TouchInputOverride | null = null;
 
 	const output = createEmptyInputFrame();
@@ -61,6 +65,8 @@ export function createInputController(targetWindow: Window = window): InputContr
 			if (event.code === 'KeyP') pauseQueued = true;
 			if (event.code === 'KeyC') cameraQueued = true;
 			if (event.code === 'KeyM') muteQueued = true;
+			if (event.code === 'KeyE') shiftUpQueued = true;
+			if (event.code === 'KeyQ') shiftDownQueued = true;
 		}
 		heldKeys.add(event.code);
 	};
@@ -76,9 +82,13 @@ export function createInputController(targetWindow: Window = window): InputContr
 		pauseQueued = false;
 		cameraQueued = false;
 		muteQueued = false;
+		shiftUpQueued = false;
+		shiftDownQueued = false;
 		prevGamepadReset = false;
 		prevGamepadPause = false;
 		prevGamepadCamera = false;
+		prevGamepadShiftUp = false;
+		prevGamepadShiftDown = false;
 		touchOverride = null;
 	};
 
@@ -94,6 +104,8 @@ export function createInputController(targetWindow: Window = window): InputContr
 		resetPressed: boolean;
 		pausePressed: boolean;
 		cameraPressed: boolean;
+		shiftUpPressed: boolean;
+		shiftDownPressed: boolean;
 	} | null => {
 		const nav = targetWindow.navigator;
 		if (!nav || typeof nav.getGamepads !== 'function') return null;
@@ -108,14 +120,20 @@ export function createInputController(targetWindow: Window = window): InputContr
 			const bBtn = pad.buttons[1]?.pressed ?? false;
 			const yBtn = pad.buttons[3]?.pressed ?? false;
 			const xBtn = pad.buttons[2]?.pressed ?? false;
+			const lbBtn = pad.buttons[4]?.pressed ?? false;
+			const rbBtn = pad.buttons[5]?.pressed ?? false;
 			const startBtn = pad.buttons[9]?.pressed ?? false;
 
 			const resetPressed = yBtn && !prevGamepadReset;
 			const pausePressed = startBtn && !prevGamepadPause;
 			const cameraPressed = xBtn && !prevGamepadCamera;
+			const shiftUpPressed = rbBtn && !prevGamepadShiftUp;
+			const shiftDownPressed = lbBtn && !prevGamepadShiftDown;
 			prevGamepadReset = yBtn;
 			prevGamepadPause = startBtn;
 			prevGamepadCamera = xBtn;
+			prevGamepadShiftUp = rbBtn;
+			prevGamepadShiftDown = lbBtn;
 
 			return {
 				throttle: Math.max(rt, aBtn ? 1 : 0),
@@ -124,12 +142,16 @@ export function createInputController(targetWindow: Window = window): InputContr
 				handbrake: bBtn,
 				resetPressed,
 				pausePressed,
-				cameraPressed
+				cameraPressed,
+				shiftUpPressed,
+				shiftDownPressed
 			};
 		}
 		prevGamepadReset = false;
 		prevGamepadPause = false;
 		prevGamepadCamera = false;
+		prevGamepadShiftUp = false;
+		prevGamepadShiftDown = false;
 		return null;
 	};
 
@@ -180,11 +202,15 @@ export function createInputController(targetWindow: Window = window): InputContr
 		output.pausePressed = pauseQueued || (gamepad?.pausePressed ?? false);
 		output.cameraPressed = cameraQueued || (gamepad?.cameraPressed ?? false);
 		output.mutePressed = muteQueued;
+		output.shiftUpPressed = shiftUpQueued || (gamepad?.shiftUpPressed ?? false);
+		output.shiftDownPressed = shiftDownQueued || (gamepad?.shiftDownPressed ?? false);
 
 		resetQueued = false;
 		pauseQueued = false;
 		cameraQueued = false;
 		muteQueued = false;
+		shiftUpQueued = false;
+		shiftDownQueued = false;
 		return output;
 	};
 
