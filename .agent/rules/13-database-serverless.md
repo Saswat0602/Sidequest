@@ -21,7 +21,8 @@ Applies to `src/lib/server/db/*`, `src/lib/server/repositories/*`, and `src/lib/
 
 ## 3. Schema Design for 40+ Games
 
-- **Single Shared Collections (`game_states`, `game_scores`)**: Do NOT create per-game collections. Partition logically via indexed `(gameSlug, boardKey)`.
+- **Single Shared Collections (`game_states`, `game_scores`, optional `game_levels`)**: Do NOT create per-game collections (e.g., never `kerb_tracks`, `skyhook_courses`, or `shooter_maps`). Partition logically via indexed `(gameSlug, boardKey)` or `(gameSlug, levelId, version)`.
+- **Static Built-In Levels vs. Shared `game_levels` Collection**: Keep built-in, versioned level/track definitions as lazy-loaded static TypeScript/JSON inside `src/lib/games/<slug>/` for zero-latency CDN caching, offline/guest play, and deterministic server anti-cheat. Use ONE shared MongoDB `game_levels` collection (`{ gameSlug, levelId, version, status, sortOrder, payload }`, plugin-validated, `Cache-Control: s-maxage=300`) **only** for live-ops, CMS-published, daily rotating, or user-generated levels — always retaining static fallback when DB is unavailable.
 - **No Unbounded Document Growth**: Never store unbounded arrays (`winIds`, match histories) inside `users`, `game_states`, or `global_rankings`. Enforce the `64 KB` payload cap **post-merge** as well as pre-parse.
 - **Strict Projections & Bounded Lists**: Overview/list queries (`listUserGameStates`) MUST project away heavy `state` blobs when only summaries/metrics are needed; leaderboard queries MUST enforce `.limit(<= 50)` or cursor pagination.
 
