@@ -277,6 +277,17 @@ export const ACTIVE_AUDIO_PACKS = [
 ] as const;
 export type ActiveAudioPackId = (typeof ACTIVE_AUDIO_PACKS)[number];
 
+/** Heavy later-stage BGM/ambience loops fetched lazily via playBgm/playLoop instead of cold preload. */
+export const DEFERRED_AUDIO_CUES: Readonly<Partial<Record<AudioPackId, readonly string[]>>> = {
+	'nebula-dash': [
+		'combat_sector_loop',
+		'combat_intense_loop',
+		'boss_dreadnought_loop',
+		'final_boss_omega_loop',
+		'boss_arena_rumble_loop'
+	]
+};
+
 const SLUG_TO_AUDIO_PACK: Readonly<Record<string, AudioPackId | null>> = {
 	'kerb-racing': null,
 	'ping-pong': 'pingpong',

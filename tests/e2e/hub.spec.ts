@@ -903,8 +903,8 @@ test.describe('Multi-game Hub launcher', () => {
 		expect(skyhook.wireBytes).toBeLessThan(2200 * 1024);
 		expect(pacman.wireBytes).toBeLessThan(260 * 1024);
 		expect(shooter.wireBytes).toBeLessThan(520 * 1024);
-		// Includes ~747 kB preloaded 64-cue Vorbis audio pack + ~325 kB gz app/PixiJS chunks (0 Three/Rapier)
-		expect(nebula.wireBytes).toBeLessThan(1200 * 1024);
+		// Includes preloaded SFX + menu BGM (~436 kB; heavy combat/boss BGM lazy-loaded) + ~325 kB gz app/PixiJS chunks
+		expect(nebula.wireBytes).toBeLessThan(900 * 1024);
 		expect(hub.rawBytes).toBeLessThan(320 * 1024);
 		expect(kerb.rawBytes).toBeLessThan(1100 * 1024);
 		expect(pong.rawBytes).toBeLessThan(480 * 1024);
@@ -912,6 +912,6 @@ test.describe('Multi-game Hub launcher', () => {
 		expect(skyhook.rawBytes).toBeLessThan(5500 * 1024);
 		expect(pacman.rawBytes).toBeLessThan(480 * 1024);
 		expect(shooter.rawBytes).toBeLessThan(1300 * 1024);
-		expect(nebula.rawBytes).toBeLessThan(1900 * 1024);
+		expect(nebula.rawBytes).toBeLessThan(1580 * 1024);
 	});
 });

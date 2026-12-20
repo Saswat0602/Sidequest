@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { NebulaSimulation } from '#lib/games/nebula-dash/game/engine.js';
 import {
+	computeDailyChallengeSeed,
+	countActiveTelegraphs
+} from '#lib/games/nebula-dash/game/engine-spawn.js';
+import { applyPlayerDamage } from '#lib/games/nebula-dash/game/resolution.js';
+import {
 	computeMinNebulaRunMs,
 	computeNebulaMaxPlausibleScore,
 	evaluateNebulaMedal,
@@ -153,5 +158,32 @@ describe('NebulaSimulation 60 Hz deterministic gameplay & rules', () => {
 		expect(simBoss.bossSlot).toBeNull();
 		for (let i = 0; i < 110; i += 1) simBoss.step(input, FIXED_DT);
 		expect(simBoss.bossSlot).not.toBeNull();
+	});
+
+	it('emits shieldBreak event, queues sniper/heavy spawn telegraphs, and seeds daily runs deterministically', () => {
+		const d1 = new Date('2026-12-20T04:00:00Z');
+		const d2 = new Date('2026-12-20T22:00:00Z');
+		const d3 = new Date('2026-12-21T00:00:00Z');
+		expect(computeDailyChallengeSeed(d1)).toBe(computeDailyChallengeSeed(d2));
+		expect(computeDailyChallengeSeed(d1)).not.toBe(computeDailyChallengeSeed(d3));
+
+		const sim = new NebulaSimulation();
+		sim.startRun('veteran', 'valkyrie', computeDailyChallengeSeed(d1), true);
+		expect(sim.getSummary().dailyMode).toBe(true);
+
+		// Shield crossing >0 -> 0 emits distinct shieldBreak event
+		sim.player.shield = 10;
+		applyPlayerDamage(sim.player, 15, sim.pools, () => 0.5, sim.events);
+		expect(sim.events.shieldBreak).toBe(true);
+		expect(sim.player.shield).toBe(0);
+
+		// Heavy enemy spawns enter telegraph pool before materializing
+		sim.spawnQueue = [{ kind: 'sniper', x: 300 }];
+		sim.spawnTimer = 0;
+		sim.step(createIdleInput(), FIXED_DT);
+		expect(countActiveTelegraphs(sim.telegraphs)).toBe(1);
+		for (let i = 0; i < 32; i += 1) sim.step(createIdleInput(), FIXED_DT);
+		expect(countActiveTelegraphs(sim.telegraphs)).toBe(0);
+		expect(sim.pools.countActiveEnemies()).toBeGreaterThanOrEqual(1);
 	});
 });

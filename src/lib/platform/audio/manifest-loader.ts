@@ -1,4 +1,4 @@
-import type { AudioPackId } from '#lib/platform/audio/manifest.js';
+import { DEFERRED_AUDIO_CUES, type AudioPackId } from '#lib/platform/audio/manifest.js';
 import type {
 	AudioPrefs,
 	ManifestSoundEntry,
@@ -287,8 +287,10 @@ export class AudioManifestBank {
 		if (!ok || this.getPackEpoch(packId) !== expectedEpoch) return;
 		const pack = this.manifest?.[packId];
 		if (!pack) return;
-		await Promise.all(
-			Object.keys(pack).map((cue) => this.loadCue(ensureCtx, packId, cue, expectedEpoch))
-		);
+		const deferred = DEFERRED_AUDIO_CUES[packId];
+		const keys = deferred
+			? Object.keys(pack).filter((cue) => !deferred.includes(cue))
+			: Object.keys(pack);
+		await Promise.all(keys.map((cue) => this.loadCue(ensureCtx, packId, cue, expectedEpoch)));
 	}
 }
