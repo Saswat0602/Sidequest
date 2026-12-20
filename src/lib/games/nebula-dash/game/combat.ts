@@ -126,6 +126,15 @@ function hitBossTurret(
 		spawnBurst(pools, rng, tx, ty, '#d49a4c', 22, 210);
 		spawnFloatingText(pools, tx, ty - 16, 'TURRET DOWN', '#d49a4c', 1.1);
 		boss.hp = Math.max(1, boss.hp - boss.maxHp * 0.08);
+		// Clear enemy bullets within 220px of the destroyed turret for a rewarding breathing window
+		for (let k = 0; k < pools.enemyBullets.length; k += 1) {
+			const eb = pools.enemyBullets[k];
+			if (!eb.active) continue;
+			if (distSq(eb.x, eb.y, tx, ty) <= 220 * 220) {
+				spawnBurst(pools, rng, eb.x, eb.y, '#d49a4c', 2, 70);
+				eb.active = false;
+			}
+		}
 		const pSlot = pools.acquire(pools.pickups);
 		if (pSlot) {
 			pSlot.x = tx;

@@ -36,6 +36,7 @@ export interface NebulaFrameEvents {
 	explosionMedium: boolean;
 	explosionElite: boolean;
 	playerShieldHit: boolean;
+	shieldBreak: boolean;
 	playerHullHit: boolean;
 	lowHullAlarm: boolean;
 	bossWarning: boolean;
@@ -83,6 +84,7 @@ export interface NebulaRunSummary {
 	readonly waveProgress: number;
 	readonly elapsedMs: number;
 	readonly endlessMode: boolean;
+	readonly dailyMode: boolean;
 	readonly victory: boolean;
 	readonly hull: number;
 	readonly maxHull: number;
@@ -144,6 +146,7 @@ export function createEmptyFrameEvents(): NebulaFrameEvents {
 		explosionMedium: false,
 		explosionElite: false,
 		playerShieldHit: false,
+		shieldBreak: false,
 		playerHullHit: false,
 		lowHullAlarm: false,
 		bossWarning: false,
@@ -197,6 +200,7 @@ export function resetFrameEvents(ev: NebulaFrameEvents): void {
 	ev.explosionMedium = false;
 	ev.explosionElite = false;
 	ev.playerShieldHit = false;
+	ev.shieldBreak = false;
 	ev.playerHullHit = false;
 	ev.lowHullAlarm = false;
 	ev.bossWarning = false;

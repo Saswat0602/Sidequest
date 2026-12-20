@@ -31,6 +31,7 @@ export interface SummarySource {
 	readonly waveProgress: number;
 	readonly elapsedMs: number;
 	readonly endlessMode: boolean;
+	readonly dailyMode: boolean;
 	readonly victory: boolean;
 	readonly player: PlayerState;
 	readonly stats: ComputedPlayerStats;
@@ -78,6 +79,7 @@ export function buildNebulaRunSummary(src: SummarySource): NebulaRunSummary {
 		waveProgress: src.waveProgress,
 		elapsedMs: Math.round(src.elapsedMs),
 		endlessMode: src.endlessMode,
+		dailyMode: src.dailyMode,
 		victory: src.victory,
 		hull: Math.ceil(src.player.hull),
 		maxHull: src.player.maxHull,

@@ -81,9 +81,19 @@ export function applyPlayerDamage(
 		const absorbed = Math.min(p.shield, amount);
 		p.shield -= absorbed;
 		const rem = amount - absorbed;
-		ev.playerShieldHit = true;
-		addShake(ev, 5, 0.15);
-		spawnShockwave(pools, p.x, p.y, 54, '#68c3c9', 0.22, 3);
+		if (p.shield <= 0) {
+			p.shield = 0;
+			ev.shieldBreak = true;
+			addShake(ev, 8.5, 0.22);
+			addFlash(ev, 0.2, '#7caae0');
+			spawnShockwave(pools, p.x, p.y, 110, '#7caae0', 0.34, 5);
+			spawnBurst(pools, rng, p.x, p.y, '#7caae0', 22, 220);
+			spawnFloatingText(pools, p.x, p.y - 30, 'SHIELD DOWN', '#7caae0', 1.05);
+		} else {
+			ev.playerShieldHit = true;
+			addShake(ev, 5, 0.15);
+			spawnShockwave(pools, p.x, p.y, 54, '#68c3c9', 0.22, 3);
+		}
 		if (rem > 0) p.hull -= rem;
 	} else {
 		p.hull -= amount;
@@ -100,4 +110,75 @@ export function applyPlayerDamage(
 		return true;
 	}
 	return false;
+}
+
+export interface SweepMetrics {
+	kills: number;
+	elitesDestroyed: number;
+	bossesDefeated: number;
+	score: number;
+	combo: number;
+	maxCombo: number;
+	comboTimer: number;
+	lastComboMilestone: number;
+	bossCleared: boolean;
+}
+
+export function sweepKilledEnemiesInPools(
+	pools: NebulaPools,
+	player: PlayerState,
+	stats: ComputedPlayerStats,
+	rng: () => number,
+	ev: NebulaFrameEvents,
+	state: SweepMetrics
+): void {
+	state.bossCleared = false;
+	for (let i = 0; i < pools.enemies.length; i += 1) {
+		const e = pools.enemies[i];
+		if (!e.active || !e.pendingKill) continue;
+		e.active = false;
+		e.pendingKill = false;
+		state.kills += 1;
+		if (e.isElite) state.elitesDestroyed += 1;
+		state.combo = Math.min(6.0, Math.round((state.combo + 0.18) * 100) / 100);
+		if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+		state.comboTimer = 3.8;
+		const milestone = Math.floor(state.combo / 2) * 2;
+		if (milestone >= 2 && milestone > state.lastComboMilestone) {
+			state.lastComboMilestone = milestone;
+			ev.comboMilestone = true;
+		}
+		const empGain = (e.isBoss ? 60 : e.isElite ? 14 : 7) * stats.empChargeMultiplier;
+		player.empCharge = Math.min(100, player.empCharge + empGain);
+		const out = resolveEnemyDeath(
+			e,
+			state.combo,
+			pools,
+			stats,
+			rng,
+			ev,
+			player.hull >= player.maxHull * 0.9
+		);
+		state.score += out.gainedScore;
+		if (out.wasBoss) {
+			state.bossesDefeated += 1;
+			state.bossCleared = true;
+		}
+	}
+}
+
+export function collectRemainingScrapPickups(
+	pools: NebulaPools,
+	combo: number
+): { readonly scrap: number; readonly score: number } {
+	let scrap = 0;
+	let score = 0;
+	for (let i = 0; i < pools.pickups.length; i += 1) {
+		const o = pools.pickups[i];
+		if (!o.active || o.kind !== 'scrap') continue;
+		scrap += o.value;
+		score += Math.floor(o.value * 5 * combo);
+		o.active = false;
+	}
+	return { scrap, score };
 }
