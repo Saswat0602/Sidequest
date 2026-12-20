@@ -45,9 +45,26 @@
 	const formattedDelta = $derived(formatDelta(hud.liveDelta));
 	const deltaAhead = $derived((hud.liveDelta ?? 0) <= 0);
 	const redlineActive = $derived(hud.rpmNormalized >= 0.84);
+	const tyreHeatPct = $derived(Math.round(Math.max(0, Math.min(1, hud.tyreHeat)) * 100));
+	const tyreHeatTone = $derived(
+		hud.tyreHeat >= 0.8 ? '#b92b27' : hud.tyreHeat >= 0.55 ? '#d97706' : '#2d7a5e'
+	);
+	const steerOffsetPct = $derived(Math.max(-1, Math.min(1, hud.steer / 0.52)) * 42);
 	const cameraLabel = $derived(
 		hud.cameraMode === 'chase' ? 'Chase' : hud.cameraMode === 'hood' ? 'Hood' : 'High'
 	);
+
+	function sectorStyle(index: 0 | 1 | 2): string {
+		const last = hud.lastSectorSplits[index];
+		const best = hud.bestSectorSplits[index];
+		if (last === null) {
+			return 'border-color: var(--ka-hud-border); color: var(--ka-hud-muted);';
+		}
+		if (best !== null && last <= best + 0.001) {
+			return 'background-color: var(--ka-sage-bg); border-color: var(--ka-sage-border); color: var(--ka-sage-ink);';
+		}
+		return 'background-color: var(--ka-warn-bg); border-color: var(--ka-warn-border); color: var(--ka-warn-ink);';
+	}
 
 	function handleButtonClick(e: MouseEvent, callback: () => void): void {
 		(e.currentTarget as HTMLButtonElement).blur();
@@ -149,6 +166,20 @@
 					</span>
 				{/if}
 			</div>
+
+			<div
+				data-testid="sector-splits"
+				class="flex items-center gap-1 border-t border-(--ka-hud-border) pt-1 font-mono text-[9px] tabular-nums sm:text-[10px]"
+			>
+				{#each [0, 1, 2] as idx (idx)}
+					{@const sIdx = idx as 0 | 1 | 2}
+					{@const val = hud.lastSectorSplits[sIdx]}
+					<span class="rounded border px-1.5 py-0.25" style={sectorStyle(sIdx)}>
+						S{idx + 1}
+						{val !== null ? `${val.toFixed(2)}s` : '--'}
+					</span>
+				{/each}
+			</div>
 		</section>
 
 		<div class="flex flex-col items-end gap-2">
@@ -225,6 +256,7 @@
 				class="hidden rounded-lg border border-(--ka-hud-border) bg-(--ka-hud-panel) px-3 py-2 text-[11px] text-(--ka-hud-secondary) backdrop-blur-md sm:block"
 			>
 				<span class="font-semibold text-(--ka-hud-ink)">Drive:</span> WASD / Arrows ·
+				<span class="font-semibold text-(--ka-hud-ink)">Shift:</span> Q/E ·
 				<span class="font-semibold text-(--ka-hud-ink)">Drift:</span> Space ·
 				<span class="font-semibold text-(--ka-hud-ink)">Cam:</span> C ·
 				{#if hud.mode === 'time-trial'}
@@ -250,12 +282,32 @@
 							KM/H
 						</span>
 					</div>
-					<span
-						data-testid="gear-value"
-						class="rounded border border-(--ka-warn-border) bg-(--ka-warn-bg) px-2 py-0.5 font-mono text-xs font-bold text-(--ka-warn-ink) sm:text-sm"
-					>
-						G{hud.gear}
-					</span>
+					<div class="flex items-center gap-1.5">
+						{#if hud.drsActive}
+							<span
+								data-testid="drs-badge"
+								class="rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase"
+								style="background-color: var(--ka-sage-bg); border-color: var(--ka-sage-border); color: var(--ka-sage-ink);"
+							>
+								DRS
+							</span>
+						{/if}
+						<span
+							data-testid="shift-light"
+							aria-label={hud.shiftLight ? 'Shift up now' : 'Optimal gear'}
+							class={`h-2.5 w-2.5 rounded-full border transition-colors ${
+								hud.shiftLight
+									? 'border-[#b92b27] bg-[#b92b27]'
+									: 'border-(--ka-hud-border) bg-(--ka-hud-elevated)'
+							}`}
+						></span>
+						<span
+							data-testid="gear-value"
+							class="rounded border border-(--ka-warn-border) bg-(--ka-warn-bg) px-2 py-0.5 font-mono text-xs font-bold text-(--ka-warn-ink) sm:text-sm"
+						>
+							G{hud.gear}
+						</span>
+					</div>
 				</div>
 
 				<div class="h-1.5 w-full overflow-hidden rounded-full bg-(--ka-hud-track)">
@@ -263,6 +315,53 @@
 						class={`h-full w-full origin-left transition-colors duration-75 ${redlineActive ? 'bg-[#b92b27]' : 'bg-(--ka-hud-ink)'}`}
 						style={`transform: scaleX(${hud.rpmNormalized.toFixed(3)})`}
 					></div>
+				</div>
+
+				<div
+					data-testid="input-bars"
+					class="grid grid-cols-3 gap-1.5 text-[9px] text-(--ka-hud-muted)"
+				>
+					<div class="flex flex-col gap-0.5">
+						<div class="flex justify-between uppercase"><span>THR</span></div>
+						<div class="h-1 overflow-hidden rounded-full bg-(--ka-hud-track)">
+							<div
+								class="h-full origin-left bg-[#2d7a5e]"
+								style={`transform: scaleX(${hud.throttle.toFixed(2)})`}
+							></div>
+						</div>
+					</div>
+					<div class="flex flex-col gap-0.5">
+						<div class="flex justify-between uppercase"><span>BRK</span></div>
+						<div class="h-1 overflow-hidden rounded-full bg-(--ka-hud-track)">
+							<div
+								class="h-full origin-left bg-[#b92b27]"
+								style={`transform: scaleX(${hud.brake.toFixed(2)})`}
+							></div>
+						</div>
+					</div>
+					<div class="flex flex-col gap-0.5">
+						<div class="flex justify-between uppercase"><span>STR</span></div>
+						<div class="relative h-1 rounded-full bg-(--ka-hud-track)">
+							<div
+								class="absolute top-0 bottom-0 w-1.5 -translate-x-1/2 rounded-full bg-(--ka-hud-ink)"
+								style={`left: ${(50 + steerOffsetPct).toFixed(1)}%;`}
+							></div>
+						</div>
+					</div>
+				</div>
+
+				<div
+					data-testid="tyre-heat"
+					class="flex items-center gap-2 text-[9px] text-(--ka-hud-secondary)"
+				>
+					<span class="uppercase">Tyres</span>
+					<div class="h-1 flex-1 overflow-hidden rounded-full bg-(--ka-hud-track)">
+						<div
+							class="h-full origin-left transition-colors"
+							style={`width: ${tyreHeatPct}%; background-color: ${tyreHeatTone};`}
+						></div>
+					</div>
+					<span class="font-mono tabular-nums">{tyreHeatPct}%</span>
 				</div>
 
 				<div

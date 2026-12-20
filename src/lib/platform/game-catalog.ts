@@ -134,10 +134,10 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		id: 'kerb-racing',
 		slug: 'kerb-racing',
 		title: 'Kerb Racing',
-		version: '1.0.0',
+		version: '2.0.0',
 		engine: 'three',
 		enabled: true,
-		tagline: 'Attack braking zones, clip apex kerbs, and master 4 elevation-mapped circuits.',
+		tagline: 'Attack braking zones, manage tyre heat, and master 6 forward & reverse circuits.',
 		genre: '3D Sim-Cade Circuit Racer',
 		categories: ['Racing', 'Action'],
 		viewportMode: 'fill',
@@ -153,11 +153,16 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			touch: true,
 			gamepad: true
 		},
-		highlights: ['4 Biome Circuits', '3 Car Classes & Liveries', '60 Hz Deterministic Physics'],
-		controlsSummary: 'WASD / Arrows · Space Drift · R Reset · Gamepad',
+		highlights: [
+			'6 Forward & Reverse Circuits',
+			'3 Distinct Chassis & Manual Shift',
+			'DRS Zones, Racing Line & 12-Car Grids'
+		],
+		controlsSummary: 'WASD / Arrows · Q/E Shift · Space Drift · R Reset · Gamepad',
 		controls: [
 			{ keys: ['W', 'S'], action: 'Throttle / Brake' },
 			{ keys: ['A', 'D'], action: 'Steer' },
+			{ keys: ['Q', 'E'], action: 'Manual Shift' },
 			{ keys: ['Space'], action: 'Drift / Handbrake' },
 			{ keys: ['C'], action: 'Camera View' },
 			{ keys: ['R'], action: 'Track Reset' }

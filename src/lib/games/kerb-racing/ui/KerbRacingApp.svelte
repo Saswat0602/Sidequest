@@ -30,14 +30,21 @@
 		saveOwnerTimeTrialGhost,
 		submitVerifiedKerbScore
 	} from '#lib/games/kerb-racing/progression/session-sync.js';
-	import { kerbSaveDescriptor } from '#lib/games/kerb-racing/progression/storage.js';
+	import {
+		extractRaceConfig,
+		kerbSaveDescriptor
+	} from '#lib/games/kerb-racing/progression/storage.js';
 	import type {
+		AiDifficultyId,
 		CareerSaveData,
 		MedalTier,
+		RaceLapOption,
 		SessionMode,
-		TrackAtmosphereMode
+		TrackAtmosphereMode,
+		TransmissionMode
 	} from '#lib/games/kerb-racing/progression/types.js';
 	import { getTrackById, TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
+	import type { TrackDirection } from '#lib/games/kerb-racing/track/types.js';
 	import GameCanvas from '#lib/games/kerb-racing/ui/GameCanvas.svelte';
 	import LevelSelect from '#lib/games/kerb-racing/ui/LevelSelect.svelte';
 	import MainMenu from '#lib/games/kerb-racing/ui/MainMenu.svelte';
@@ -177,6 +184,7 @@
 	const activeLivery = $derived(getLivery(save.selectedLiveryId));
 	const activeHandling = $derived(getHandlingPreset(save.selectedHandling));
 	const activeTuning = $derived(resolveVehicleTuning(save.selectedCarId, save.selectedHandling));
+	const activeRaceConfig = $derived(extractRaceConfig(save));
 	const activeRecord = $derived(
 		save.records[activeTrack.id] ?? { bestLapSeconds: null, medal: 'none', completedLaps: 0 }
 	);
@@ -319,6 +327,30 @@
 		persistSave({ ...save, selectedMode: mode });
 	}
 
+	function handleSelectDirection(dir: TrackDirection): void {
+		persistSave({ ...save, trackDirection: dir });
+	}
+
+	function handleSelectLaps(laps: RaceLapOption): void {
+		persistSave({ ...save, raceLaps: laps });
+	}
+
+	function handleSelectAiDifficulty(aiDifficulty: AiDifficultyId): void {
+		persistSave({ ...save, aiDifficulty });
+	}
+
+	function handleSelectGridRivals(gridRivals: number): void {
+		persistSave({ ...save, gridRivals });
+	}
+
+	function handleSelectTransmission(transmission: TransmissionMode): void {
+		persistSave({ ...save, transmission });
+	}
+
+	function handleToggleRacingLine(): void {
+		persistSave({ ...save, racingLineEnabled: !save.racingLineEnabled });
+	}
+
 	function handleNextLevel(): void {
 		if (!nextTrack) return;
 		persistSave({ ...save, selectedTrackId: nextTrack.id });
@@ -339,6 +371,7 @@
 		tuning={activeTuning}
 		atmosphere={save.atmosphere}
 		mode={save.selectedMode}
+		raceConfig={activeRaceConfig}
 		phase={appPhase}
 		{muted}
 		{hud}
@@ -363,6 +396,7 @@
 			livery={activeLivery}
 			handling={activeHandling}
 			mode={save.selectedMode}
+			raceConfig={activeRaceConfig}
 			record={activeRecord}
 			{muted}
 			onDriveNow={startDrivingSession}
@@ -379,6 +413,7 @@
 			selectedHandling={save.selectedHandling}
 			selectedAtmosphere={save.atmosphere}
 			selectedMode={save.selectedMode}
+			raceConfig={activeRaceConfig}
 			records={save.records}
 			onSelectTrack={handleSelectTrack}
 			onSelectCar={handleSelectCar}
@@ -386,6 +421,12 @@
 			onSelectHandling={handleSelectHandling}
 			onSelectAtmosphere={handleSelectAtmosphere}
 			onSelectMode={handleSelectMode}
+			onSelectDirection={handleSelectDirection}
+			onSelectLaps={handleSelectLaps}
+			onSelectAiDifficulty={handleSelectAiDifficulty}
+			onSelectGridRivals={handleSelectGridRivals}
+			onSelectTransmission={handleSelectTransmission}
+			onToggleRacingLine={handleToggleRacingLine}
 			onLaunch={startDrivingSession}
 			onBack={() => {
 				appPhase = 'menu';

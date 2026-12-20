@@ -287,15 +287,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Zero `shadow-2xl` card-inside-card nesting; respects both Day and Night `--ka-*` themes cleanly.
-- [ ] Every new selector updates state & persists cleanly in `CareerSaveData`, and the 3D preview rotates behind/beside the setup panel without obscuring controls.
-- [ ] Fits cleanly on `390×844` mobile and `1280×720` desktop with zero horizontal overflow.
+- [x] Zero `shadow-2xl` card-inside-card nesting; respects both Day and Night `--ka-*` themes cleanly.
+- [x] Every new selector updates state & persists cleanly in `CareerSaveData`, and the 3D preview rotates behind/beside the setup panel without obscuring controls.
+- [x] Fits cleanly on `390×844` mobile and `1280×720` desktop with zero horizontal overflow.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run check && npm run lint`
-- [ ] Build succeeds: `npm run build`
-- [ ] Manual check: Visually inspect Day/Night desktop & mobile menu/setup screenshots.
+- [x] Tests pass: `npm run check && npm run lint`
+- [x] Build succeeds: `npm run build`
+- [x] Manual check: Visually inspect Day/Night desktop & mobile menu/setup screenshots.
 
 **Dependencies:** Checkpoint 4
 
@@ -316,15 +316,15 @@
 
 **Acceptance criteria:**
 
-- [ ] HUD renders live sector split deltas, input bars, tyre heat, DRS status, and shift indicator cleanly at throttled Svelte rune cadence.
-- [ ] Zero overlap between `RaceHud` and touch controls on `390×844` / `844×390` mobile screens.
-- [ ] `game-catalog.ts` lists all 6 tracks and passes `platform-catalog.test.ts` + `sitemap-and-seo.test.ts`.
+- [x] HUD renders live sector split deltas, input bars, tyre heat, DRS status, and shift indicator cleanly at throttled Svelte rune cadence.
+- [x] Zero overlap between `RaceHud` and touch controls on `390×844` / `844×390` mobile screens.
+- [x] `game-catalog.ts` lists all 6 tracks and passes `platform-catalog.test.ts` + `sitemap-and-seo.test.ts`.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/platform/platform-catalog.test.ts tests/unit/kerb-racing/timing.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
-- [ ] Manual check: Visually inspect desktop & mobile racing HUD screenshots.
+- [x] Tests pass: `npm run test:unit -- tests/unit/platform/platform-catalog.test.ts tests/unit/kerb-racing/timing.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint && npm run build`
+- [x] Manual check: Visually inspect desktop & mobile racing HUD screenshots.
 
 **Dependencies:** Task 5.1
 
@@ -341,7 +341,7 @@
 
 ### Checkpoint 5: UI & Telemetry Complete
 
-- [ ] `npm run format && npm run verify` passes with `0` errors
+- [x] `npm run format && npm run verify` passes with `0` errors
 - [ ] Desktop & mobile Day/Night screenshots verified visually
 
 ---

@@ -52,6 +52,13 @@ export class HudState {
 	speedKmh = $state(0);
 	gear = $state(1);
 	rpmNormalized = $state(0);
+	throttle = $state(0);
+	brake = $state(0);
+	steer = $state(0);
+	tyreSlip = $state(0);
+	tyreHeat = $state(0.15);
+	drsActive = $state(false);
+	shiftLight = $state(false);
 	surface = $state<SurfaceType>('asphalt');
 	onKerb = $state(false);
 	slipstreaming = $state(false);
@@ -63,6 +70,16 @@ export class HudState {
 	lastLapTime = $state<number | null>(null);
 	liveDelta = $state<number | null>(null);
 	currentSector = $state<SectorNumber>(1);
+	lastSectorSplits = $state<readonly [number | null, number | null, number | null]>([
+		null,
+		null,
+		null
+	]);
+	bestSectorSplits = $state<readonly [number | null, number | null, number | null]>([
+		null,
+		null,
+		null
+	]);
 	playerX = $state(0);
 	playerZ = $state(0);
 	position = $state(1);
@@ -89,6 +106,13 @@ export class HudState {
 		this.speedKmh = snapshot.speedKmh;
 		this.gear = snapshot.gear;
 		this.rpmNormalized = snapshot.rpmNormalized;
+		this.throttle = snapshot.throttle;
+		this.brake = snapshot.brake;
+		this.steer = snapshot.steer;
+		this.tyreSlip = snapshot.tyreSlip;
+		this.tyreHeat = snapshot.tyreHeat;
+		this.drsActive = snapshot.drsActive;
+		this.shiftLight = snapshot.shiftLight;
 		this.surface = snapshot.surface;
 		this.onKerb = snapshot.onKerb;
 		this.slipstreaming = snapshot.slipstreaming;
@@ -100,6 +124,16 @@ export class HudState {
 		this.lastLapTime = snapshot.lastLapTime;
 		this.liveDelta = snapshot.liveDelta;
 		this.currentSector = snapshot.currentSector;
+		this.lastSectorSplits = [
+			snapshot.lastSectorSplits[0],
+			snapshot.lastSectorSplits[1],
+			snapshot.lastSectorSplits[2]
+		];
+		this.bestSectorSplits = [
+			snapshot.bestSectorSplits[0],
+			snapshot.bestSectorSplits[1],
+			snapshot.bestSectorSplits[2]
+		];
 		this.playerX = snapshot.playerX;
 		this.playerZ = snapshot.playerZ;
 		this.position = snapshot.position;
