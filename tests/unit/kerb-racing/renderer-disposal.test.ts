@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCarMesh } from '#lib/games/kerb-racing/renderer/car-mesh.js';
+import {
+	buildStartGantryWithLights,
+	GANTRY_LIGHT_COUNT
+} from '#lib/games/kerb-racing/renderer/gantry.js';
 import { createRaceFxPool } from '#lib/games/kerb-racing/renderer/particles.js';
 import {
 	getRenderQualityProfile,
@@ -137,5 +141,39 @@ describe('Kerb Racing renderer GPU disposal', () => {
 		expect(resolveRenderQualityTier()).toBe('high');
 		expect(getRenderQualityProfile().directionalShadows).toBe(true);
 		expect(getRenderQualityProfile().shadowMapSize).toBe(1024);
+	});
+
+	it('updates all 5 start gantry red light pods and disposes every geometry and material', () => {
+		const geoDispose = vi.spyOn(THREE.BufferGeometry.prototype, 'dispose');
+		const matDispose = vi.spyOn(THREE.Material.prototype, 'dispose');
+		const sample = sampleTrackSpline(TRACK_CATALOG[0].controlPoints)[0];
+		const sharedGantryMat = new THREE.MeshBasicMaterial({ color: '#141413' });
+		const sharedCheckerMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+
+		const gantry = buildStartGantryWithLights(
+			sample,
+			TRACK_CATALOG[0].roadHalfWidth,
+			sharedGantryMat,
+			sharedCheckerMat
+		);
+		const lightGroup = gantry.group.getObjectByName('start-gantry-lights');
+		expect(lightGroup?.children).toHaveLength(GANTRY_LIGHT_COUNT);
+
+		gantry.setLightsLit(3);
+		const pod0 = (lightGroup?.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
+		const pod3 = (lightGroup?.children[3] as THREE.Mesh).material as THREE.MeshBasicMaterial;
+		expect(pod0.color.getHex()).toBe(0xdc2626);
+		expect(pod3.color.getHex()).toBe(0x262624);
+
+		gantry.setLightsLit(0);
+		expect(pod0.color.getHex()).toBe(0x262624);
+
+		geoDispose.mockClear();
+		matDispose.mockClear();
+		gantry.dispose();
+		expect(geoDispose).toHaveBeenCalledTimes(6);
+		expect(matDispose).toHaveBeenCalledTimes(6);
+		sharedGantryMat.dispose();
+		sharedCheckerMat.dispose();
 	});
 });

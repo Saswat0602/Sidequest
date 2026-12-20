@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildStartGantryWithLights } from '#lib/games/kerb-racing/renderer/gantry.js';
 import { createTrackMaterialSet } from '#lib/games/kerb-racing/renderer/materials.js';
 import { buildTrackScenery } from '#lib/games/kerb-racing/renderer/scenery.js';
 import { createEmptySplineSample, type SplineSample } from '#lib/games/kerb-racing/track/spline.js';
@@ -7,6 +8,7 @@ import type { KerbSegment, TrackDefinition } from '#lib/games/kerb-racing/track/
 
 export interface TrackMeshHandle {
 	readonly group: THREE.Group;
+	setGantryLights: (count: number) => void;
 	dispose: () => void;
 }
 
@@ -178,55 +180,6 @@ function sampleKerbPoints(index: TrackSpatialIndex, kerb: KerbSegment): SplineSa
 	return result;
 }
 
-function buildStartGantry(
-	startSample: SplineSample,
-	roadHalfWidth: number,
-	gantryMat: THREE.Material,
-	checkerMat: THREE.Material,
-	geometries: THREE.BufferGeometry[]
-): THREE.Group {
-	const gantry = new THREE.Group();
-	gantry.name = 'start-finish-gantry';
-
-	const yaw = Math.atan2(-startSample.tangent.x, -startSample.tangent.z);
-	gantry.position.set(startSample.position.x, startSample.position.y, startSample.position.z);
-	gantry.rotation.y = yaw;
-
-	const postSpan = roadHalfWidth + 1.4;
-	const postGeo = new THREE.BoxGeometry(0.55, 6.2, 0.55);
-	const beamGeo = new THREE.BoxGeometry(postSpan * 2 + 0.6, 0.7, 0.7);
-	const bannerGeo = new THREE.PlaneGeometry(roadHalfWidth * 2, 1.35);
-	const lineGeo = new THREE.PlaneGeometry(roadHalfWidth * 2, 1.8);
-	geometries.push(postGeo, beamGeo, bannerGeo, lineGeo);
-
-	const leftPost = new THREE.Mesh(postGeo, gantryMat);
-	leftPost.position.set(-postSpan, 3.1, 0);
-	leftPost.castShadow = true;
-
-	const rightPost = new THREE.Mesh(postGeo, gantryMat);
-	rightPost.position.set(postSpan, 3.1, 0);
-	rightPost.castShadow = true;
-
-	const beam = new THREE.Mesh(beamGeo, gantryMat);
-	beam.position.set(0, 6.0, 0);
-	beam.castShadow = true;
-
-	const frontBanner = new THREE.Mesh(bannerGeo, checkerMat);
-	frontBanner.position.set(0, 5.5, 0.37);
-
-	const backBanner = new THREE.Mesh(bannerGeo, checkerMat);
-	backBanner.position.set(0, 5.5, -0.37);
-	backBanner.rotation.y = Math.PI;
-
-	const finishLine = new THREE.Mesh(lineGeo, checkerMat);
-	finishLine.rotation.x = -Math.PI / 2;
-	finishLine.position.set(0, 0.03, 0);
-	finishLine.receiveShadow = true;
-
-	gantry.add(leftPost, rightPost, beam, frontBanner, backBanner, finishLine);
-	return gantry;
-}
-
 /**
  * Generates procedural Three.js road, kerb, runoff, barrier, and gantry meshes
  * for a TrackDefinition and returns a handle with explicit GPU disposal.
@@ -360,15 +313,9 @@ export function buildTrackMeshes(
 	rightBarrier.castShadow = receiveShadows;
 	group.add(leftBarrier, rightBarrier);
 
-	// Start / Finish gantry
-	const gantry = buildStartGantry(
-		samples[0],
-		halfW,
-		materials.gantry,
-		materials.checker,
-		geometries
-	);
-	group.add(gantry);
+	// Start / Finish gantry with 5 physical red launch lights
+	const gantry = buildStartGantryWithLights(samples[0], halfW, materials.gantry, materials.checker);
+	group.add(gantry.group);
 
 	// Biome scenery
 	const scenery = buildTrackScenery(samples, definition);
@@ -376,7 +323,9 @@ export function buildTrackMeshes(
 
 	return {
 		group,
+		setGantryLights: (count: number) => gantry.setLightsLit(count),
 		dispose: () => {
+			gantry.dispose();
 			scenery.dispose();
 			for (const geo of geometries) geo.dispose();
 			materials.dispose();

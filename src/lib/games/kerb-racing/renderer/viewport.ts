@@ -34,6 +34,7 @@ export interface ViewportHandle {
 		atmosphere?: TrackAtmosphereMode
 	) => void;
 	setAtmosphere: (definition: TrackDefinition, atmosphere: TrackAtmosphereMode) => void;
+	setGantryLights: (count: number) => void;
 	resize: (width: number, height: number) => void;
 	render: () => void;
 	compile: () => void;
@@ -312,6 +313,7 @@ export function createViewport(
 		camera,
 		mountTrack,
 		setAtmosphere,
+		setGantryLights: (count: number) => activeTrack?.setGantryLights(count),
 		resize,
 		render,
 		compile,

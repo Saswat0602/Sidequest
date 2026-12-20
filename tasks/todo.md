@@ -220,15 +220,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Corner chevrons and braking distance boards remain clearly readable under both Day and Night lighting.
-- [ ] Start/Finish gantry lights match the countdown (`0..5` lit, then off on GO!) and dispose cleanly on track change/unmount.
-- [ ] Scenery stays instanced with zero draw-call explosion on mobile.
+- [x] Corner chevrons and braking distance boards remain clearly readable under both Day and Night lighting.
+- [x] Start/Finish gantry lights match the countdown (`0..5` lit, then off on GO!) and dispose cleanly on track change/unmount.
+- [x] Scenery stays instanced with zero draw-call explosion on mobile.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/renderer-disposal.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint && npm run build`
-- [ ] Manual check: Inspect `gantry.ts` and `scenery.ts` disposal loops for every geometry/material/texture.
+- [x] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/renderer-disposal.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint && npm run build`
+- [x] Manual check: Inspect `gantry.ts` and `scenery.ts` disposal loops for every geometry/material/texture.
 
 **Dependencies:** Checkpoint 3
 

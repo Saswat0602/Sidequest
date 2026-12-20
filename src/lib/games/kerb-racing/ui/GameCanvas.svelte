@@ -184,6 +184,7 @@
 			meshes.fxPool?.emitFromVehicle(session.vehicle, hitBarrierEdge, deltaSeconds);
 		}
 		meshes.fxPool?.update(deltaSeconds);
+		viewport.setGantryLights(session.countdownActive ? session.lightsLit : 0);
 		writeSessionAudioTelemetry(audioScratch, session, hitBarrierEdge);
 		soundRef?.update(audioScratch);
 	}
