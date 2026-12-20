@@ -1,13 +1,14 @@
 import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
 
 /**
- * Level 3 — Stelvio Park ("Alpine Switchback").
- * Steep elevation climbs, downhill compressions, narrow apexes, and gravel traps.
+ * Level 3 — Stelvio Park ("Alpine Switchbacks").
+ * Genuine mountain pass climbing to +26m across wide spaced hairpin switchbacks,
+ * gravel traps, and a fast downhill compression dive back to the start straight.
  */
 export const STELVIO_PARK: TrackDefinition = {
 	id: 'stelvio-park',
 	name: 'Stelvio Park',
-	subtitle: 'Alpine Switchback · Elevation Climbs & Gravel Traps',
+	subtitle: 'Alpine Switchbacks · +26m Mountain Climb & Gravel Traps',
 	levelNumber: 3,
 	biome: 'alpine',
 	roadHalfWidth: 6.6,
@@ -15,27 +16,29 @@ export const STELVIO_PARK: TrackDefinition = {
 	runoffSurface: 'gravel',
 	targetLaps: 4,
 	gridSize: 6,
-	parTimes: { gold: 27.0, silver: 31.5, bronze: 38.0 },
+	parTimes: { gold: 32.0, silver: 37.5, bronze: 45.0 },
 	unlockHint: 'Earn Bronze medal on Azure Bay',
 	controlPoints: [
-		{ x: 0, y: 0, z: 20 },
-		{ x: 0, y: 5.5, z: -100 },
-		{ x: 70, y: 14.5, z: -165 },
-		{ x: 175, y: 21.0, z: -155 },
-		{ x: 225, y: 19.0, z: -70 },
-		{ x: 145, y: 13.5, z: -30 },
-		{ x: 220, y: 9.0, z: 45 },
-		{ x: 200, y: 4.5, z: 145 },
-		{ x: 115, y: 2.5, z: 175 },
-		{ x: 30, y: 1.0, z: 115 }
+		{ x: 0, y: 0, z: 40 },
+		{ x: 0, y: 4.5, z: -75 },
+		{ x: 85, y: 11.0, z: -135 },
+		{ x: 185, y: 17.5, z: -140 },
+		{ x: 225, y: 23.0, z: -75 },
+		{ x: 145, y: 26.0, z: -30 },
+		{ x: 65, y: 22.5, z: 10 },
+		{ x: 135, y: 16.0, z: 80 },
+		{ x: 235, y: 11.5, z: 100 },
+		{ x: 215, y: 6.0, z: 190 },
+		{ x: 100, y: 2.5, z: 205 },
+		{ x: 18, y: 0.8, z: 140 }
 	],
 	kerbs: [
-		{ startS: 0.14, endS: 0.24, side: 'right', style: 'flat', width: 1.6 },
-		{ startS: 0.36, endS: 0.44, side: 'right', style: 'rumble', width: 1.7 },
-		{ startS: 0.46, endS: 0.55, side: 'left', style: 'rumble', width: 1.7 },
-		{ startS: 0.58, endS: 0.67, side: 'right', style: 'rumble', width: 1.7 },
-		{ startS: 0.74, endS: 0.84, side: 'right', style: 'flat', width: 1.7 },
-		{ startS: 0.88, endS: 0.96, side: 'right', style: 'rumble', width: 1.6 }
+		{ startS: 0.13, endS: 0.21, side: 'right', style: 'flat', width: 1.6 },
+		{ startS: 0.28, endS: 0.36, side: 'right', style: 'rumble', width: 1.7 },
+		{ startS: 0.43, endS: 0.5, side: 'left', style: 'rumble', width: 1.7 },
+		{ startS: 0.57, endS: 0.65, side: 'left', style: 'rumble', width: 1.7 },
+		{ startS: 0.72, endS: 0.8, side: 'right', style: 'rumble', width: 1.7 },
+		{ startS: 0.86, endS: 0.94, side: 'right', style: 'flat', width: 1.6 }
 	],
 	palette: {
 		sky: '#cbd5e1',
@@ -43,9 +46,9 @@ export const STELVIO_PARK: TrackDefinition = {
 		ground: '#475569',
 		asphalt: '#272c38',
 		runoff: '#78716c',
-		barrierPrimary: '#e11d48',
+		barrierPrimary: '#b92b27',
 		barrierSecondary: '#f1f5f9',
-		kerbPrimary: '#e11d48',
+		kerbPrimary: '#b92b27',
 		kerbSecondary: '#f1f5f9'
 	},
 	lighting: {
