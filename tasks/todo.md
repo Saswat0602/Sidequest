@@ -84,15 +84,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Legacy v1 `CareerSaveData` JSON payloads parse cleanly with sensible defaults (`laps = track.targetLaps`, `aiDifficulty = 'club'`, `transmission = 'auto'`, etc.).
-- [ ] Out-of-range lap counts, grid counts, or invalid enum values are strictly clamped/sanitized.
-- [ ] Existing progression & merge invariants remain intact.
+- [x] Legacy v1 `CareerSaveData` JSON payloads parse cleanly with sensible defaults (`laps = track.targetLaps`, `aiDifficulty = 'club'`, `transmission = 'auto'`, etc.).
+- [x] Out-of-range lap counts, grid counts, or invalid enum values are strictly clamped/sanitized.
+- [x] Existing progression & merge invariants remain intact.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/progression.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Verify `createDefaultCareerSave` stays clean and deterministic.
+- [x] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/progression.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Verify `createDefaultCareerSave` stays clean and deterministic.
 
 **Dependencies:** Checkpoint 1
 
@@ -113,15 +113,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Selecting `0` rivals runs a pure solo race/time-trial; selecting `11` spawns a clean 12-car staggered grid with zero overlapping spawn poses.
-- [ ] `ace` AI finishes laps measurably faster than `rookie` AI in headless Vitest simulation.
-- [ ] Server plugin rejects forged times/invalid tracks while accepting valid runs across all 6 tracks.
+- [x] Selecting `0` rivals runs a pure solo race/time-trial; selecting `11` spawns a clean 12-car staggered grid with zero overlapping spawn poses.
+- [x] `ace` AI finishes laps measurably faster than `rookie` AI in headless Vitest simulation.
+- [x] Server plugin rejects forged times/invalid tracks while accepting valid runs across all 6 tracks.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/ai-driver.test.ts tests/unit/kerb-racing/race-session.test.ts tests/unit/server/anti-cheat.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Confirm zero heap allocations added inside `stepAiControl`.
+- [x] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/ai-driver.test.ts tests/unit/kerb-racing/race-session.test.ts tests/unit/server/anti-cheat.test.ts`
+- [x] Build succeeds: `npm run check && npm run lint`
+- [x] Manual check: Confirm zero heap allocations added inside `stepAiControl`.
 
 **Dependencies:** Task 2.1
 
@@ -139,8 +139,8 @@
 
 ### Checkpoint 2: Configurable Racing Engine Verified
 
-- [ ] `npm run check && npm run lint && npm run test:unit` passes cleanly
-- [ ] Server anti-cheat plugin accepts valid runs on all 6 circuits and rejects tampered payloads
+- [x] `npm run check && npm run lint && npm run test:unit` passes cleanly
+- [x] Server anti-cheat plugin accepts valid runs on all 6 circuits and rejects tampered payloads
 
 ---
 

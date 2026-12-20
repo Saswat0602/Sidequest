@@ -1,10 +1,28 @@
 import type { CarId, HandlingPresetId, LiveryId } from '#lib/games/kerb-racing/physics/catalog.js';
+import type { TrackDirection } from '#lib/games/kerb-racing/track/types.js';
 
 export type MedalTier = 'none' | 'bronze' | 'silver' | 'gold';
 
 export type TrackAtmosphereMode = 'auto' | 'day' | 'night';
 
 export type SessionMode = 'race' | 'time-trial';
+
+export type AiDifficultyId = 'rookie' | 'club' | 'pro' | 'ace';
+
+export type TransmissionMode = 'auto' | 'manual';
+
+export const RACE_LAP_OPTIONS = [1, 3, 5, 10] as const;
+export type RaceLapOption = (typeof RACE_LAP_OPTIONS)[number];
+export const MAX_GRID_RIVALS = 11;
+
+export interface RaceConfig {
+	readonly laps: RaceLapOption;
+	readonly aiDifficulty: AiDifficultyId;
+	readonly gridRivals: number;
+	readonly direction: TrackDirection;
+	readonly racingLineEnabled: boolean;
+	readonly transmission: TransmissionMode;
+}
 
 export interface TrackRecord {
 	readonly bestLapSeconds: number | null;
@@ -20,6 +38,12 @@ export interface CareerSaveData {
 	readonly selectedHandling: HandlingPresetId;
 	readonly atmosphere: TrackAtmosphereMode;
 	readonly selectedMode: SessionMode;
+	readonly raceLaps: RaceLapOption;
+	readonly aiDifficulty: AiDifficultyId;
+	readonly gridRivals: number;
+	readonly trackDirection: TrackDirection;
+	readonly racingLineEnabled: boolean;
+	readonly transmission: TransmissionMode;
 	readonly muted: boolean;
 	readonly records: Readonly<Record<string, TrackRecord>>;
 }

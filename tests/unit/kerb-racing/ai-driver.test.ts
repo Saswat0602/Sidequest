@@ -34,7 +34,7 @@ describe('Task 15 — AI Racing Line Profiler & Driver Controller', () => {
 		expect(minSpeed).toBeGreaterThanOrEqual(13.5);
 	});
 
-	it('completes 3 full laps cleanly on all 4 circuits without getting stuck', () => {
+	it('completes 3 full laps cleanly on all 6 circuits without getting stuck and scales pace by AI difficulty', () => {
 		const dt = 1 / 60;
 		const maxSteps = 60 * 170; // up to 170 simulated seconds per circuit
 
@@ -42,7 +42,7 @@ describe('Task 15 — AI Racing Line Profiler & Driver Controller', () => {
 			const track = new TrackSpatialIndex(def);
 			const profile = new RacingLineProfile(track);
 			const spec = AI_ROSTER[0];
-			const runtime = createAiDriverRuntime(spec, 0);
+			const runtime = createAiDriverRuntime(spec, 0, 'pro');
 			const tuning = resolveVehicleTuning(spec.carId, 'sport');
 			const vehicle = createVehicleState(track, 0, 0);
 			const timer = new LapTimer();
@@ -69,5 +69,28 @@ describe('Task 15 — AI Racing Line Profiler & Driver Controller', () => {
 			expect(completedLaps).toBe(3);
 			expect(minLapTime).toBeLessThan(def.parTimes.bronze * 1.15);
 		}
+
+		// Verify AI difficulty meaningfully separates Rookie vs Ace lap pace
+		const timeOneLap = (difficulty: 'rookie' | 'ace'): number => {
+			const track = new TrackSpatialIndex(TRACK_CATALOG[0]);
+			const profile = new RacingLineProfile(track);
+			const spec = AI_ROSTER[1];
+			const runtime = createAiDriverRuntime(spec, 0, difficulty);
+			const tuning = resolveVehicleTuning(spec.carId, 'sport');
+			const vehicle = createVehicleState(track, 0, 0);
+			const timer = new LapTimer();
+			const input = createEmptyInputFrame();
+			const projection = createEmptyTrackProjection();
+			const vehicles = [vehicle];
+			for (let step = 0; step < 60 * 90; step += 1) {
+				const prevS = vehicle.trackS;
+				stepAiControl(runtime, vehicle, vehicles, profile, track, dt, input);
+				stepVehicle(vehicle, input, track, dt, projection, tuning);
+				const timing = timer.step(dt, prevS, vehicle.trackS);
+				if (timing.completedLapTime !== null) return timing.completedLapTime;
+			}
+			return Infinity;
+		};
+		expect(timeOneLap('ace')).toBeLessThan(timeOneLap('rookie'));
 	});
 });

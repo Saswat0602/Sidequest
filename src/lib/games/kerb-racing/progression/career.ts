@@ -26,6 +26,12 @@ export function createDefaultCareerSave(catalog: readonly TrackDefinition[]): Ca
 		selectedHandling: 'sport',
 		atmosphere: 'auto',
 		selectedMode: 'race',
+		raceLaps: 3,
+		aiDifficulty: 'club',
+		gridRivals: 5,
+		trackDirection: 'forward',
+		racingLineEnabled: true,
+		transmission: 'auto',
 		muted: false,
 		records
 	};

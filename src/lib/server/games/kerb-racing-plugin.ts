@@ -9,10 +9,11 @@ import {
 	summarizeCareerProgress
 } from '#lib/games/kerb-racing/progression/career.js';
 import { extractKerbMetrics, parseCareerSave } from '#lib/games/kerb-racing/progression/storage.js';
-import type {
-	CareerSaveData,
-	MedalTier,
-	TrackRecord
+import {
+	MAX_GRID_RIVALS,
+	type CareerSaveData,
+	type MedalTier,
+	type TrackRecord
 } from '#lib/games/kerb-racing/progression/types.js';
 import { getTrackById, TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 import { TrackSpatialIndex } from '#lib/games/kerb-racing/track/surface.js';
@@ -113,6 +114,12 @@ function reconcileKerbState(
 		selectedHandling: incoming.selectedHandling,
 		atmosphere: incoming.atmosphere,
 		selectedMode: incoming.selectedMode,
+		raceLaps: incoming.raceLaps,
+		aiDifficulty: incoming.aiDifficulty,
+		gridRivals: incoming.gridRivals,
+		trackDirection: incoming.trackDirection,
+		racingLineEnabled: incoming.racingLineEnabled,
+		transmission: incoming.transmission,
 		muted: incoming.muted,
 		records
 	};
@@ -186,9 +193,10 @@ export const kerbRacingServerPlugin: GameServerPlugin = {
 			typeof meta.playerPosition === 'number' &&
 			Number.isInteger(meta.playerPosition) &&
 			meta.playerPosition >= 1 &&
-			meta.playerPosition <= track.gridSize
+			meta.playerPosition <= MAX_GRID_RIVALS + 1
 				? meta.playerPosition
 				: 0;
+		const direction = meta.direction === 'reverse' ? 'reverse' : 'forward';
 
 		const pointsEarned =
 			(medal === 'gold' ? 100 : medal === 'silver' ? 55 : medal === 'bronze' ? 25 : 10) +
@@ -203,6 +211,7 @@ export const kerbRacingServerPlugin: GameServerPlugin = {
 			meta: {
 				trackId: track.id,
 				mode,
+				direction,
 				carId: car.id,
 				liveryId: livery.id,
 				liveryHex: livery.hex,

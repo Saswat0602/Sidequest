@@ -142,4 +142,46 @@ describe('Car specs, handling presets & career progression', () => {
 		expect(p2.unlockedTrackId).toBe(TRACK_CATALOG[1].id);
 		expect(isTrackUnlocked(TRACK_CATALOG[1], TRACK_CATALOG, p2.save.records)).toBe(true);
 	});
+
+	it('parses and clamps RaceConfig fields while remaining backwards-compatible with legacy v1 saves', () => {
+		const legacy = parseCareerSave(
+			JSON.stringify({
+				version: 1,
+				selectedTrackId: 'club-circuit',
+				selectedCarId: 'gt3',
+				selectedLiveryId: 'crimson',
+				selectedHandling: 'sport',
+				atmosphere: 'auto',
+				selectedMode: 'race',
+				muted: false,
+				records: {}
+			}),
+			TRACK_CATALOG
+		);
+		expect(legacy.raceLaps).toBe(3);
+		expect(legacy.aiDifficulty).toBe('club');
+		expect(legacy.gridRivals).toBe(5);
+		expect(legacy.trackDirection).toBe('forward');
+		expect(legacy.racingLineEnabled).toBe(true);
+		expect(legacy.transmission).toBe('auto');
+
+		const clamped = parseCareerSave(
+			JSON.stringify({
+				version: 1,
+				raceLaps: 99,
+				aiDifficulty: 'god',
+				gridRivals: 42,
+				trackDirection: 'reverse',
+				racingLineEnabled: false,
+				transmission: 'manual'
+			}),
+			TRACK_CATALOG
+		);
+		expect(clamped.raceLaps).toBe(3);
+		expect(clamped.aiDifficulty).toBe('club');
+		expect(clamped.gridRivals).toBe(11);
+		expect(clamped.trackDirection).toBe('reverse');
+		expect(clamped.racingLineEnabled).toBe(false);
+		expect(clamped.transmission).toBe('manual');
+	});
 });

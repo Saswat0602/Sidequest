@@ -6,8 +6,16 @@ import {
 import type { CarId } from '#lib/games/kerb-racing/physics/catalog.js';
 import type { VehicleControlInput, VehicleState } from '#lib/games/kerb-racing/physics/types.js';
 import { resetVehicleToCenterline } from '#lib/games/kerb-racing/physics/vehicle.js';
+import type { AiDifficultyId } from '#lib/games/kerb-racing/progression/types.js';
 import { createEmptySplineSample, type SplineSample } from '#lib/games/kerb-racing/track/spline.js';
 import type { TrackSpatialIndex } from '#lib/games/kerb-racing/track/surface.js';
+
+export const AI_DIFFICULTY_SCALE: Readonly<Record<AiDifficultyId, number>> = {
+	rookie: 0.8,
+	club: 0.9,
+	pro: 0.99,
+	ace: 1.07
+};
 
 export interface AiDriverSpec {
 	readonly id: string;
@@ -74,11 +82,44 @@ export const AI_ROSTER: readonly AiDriverSpec[] = [
 		liveryHex: '#8a6d3b',
 		paceSkill: 0.84,
 		aggression: 0.6
+	},
+	{
+		id: 'ai-chen',
+		name: 'M. Chen',
+		carId: 'gt3',
+		liveryHex: '#136f75',
+		paceSkill: 0.91,
+		aggression: 0.74
+	},
+	{
+		id: 'ai-rossi',
+		name: 'D. Rossi',
+		carId: 'v10',
+		liveryHex: '#7c3f4c',
+		paceSkill: 0.95,
+		aggression: 0.82
+	},
+	{
+		id: 'ai-berg',
+		name: 'E. Berg',
+		carId: 'drift',
+		liveryHex: '#4a5d4e',
+		paceSkill: 0.87,
+		aggression: 0.7
+	},
+	{
+		id: 'ai-silva',
+		name: 'T. Silva',
+		carId: 'gt3',
+		liveryHex: '#6b5b73',
+		paceSkill: 0.89,
+		aggression: 0.69
 	}
 ];
 
 export interface AiDriverRuntime {
 	readonly spec: AiDriverSpec;
+	readonly difficultyScale: number;
 	readonly lanePreference: number;
 	overtakeOffset: number;
 	stuckTimer: number;
@@ -88,11 +129,16 @@ export interface AiDriverRuntime {
 	readonly splineScratch: SplineSample;
 }
 
-export function createAiDriverRuntime(spec: AiDriverSpec, index: number): AiDriverRuntime {
+export function createAiDriverRuntime(
+	spec: AiDriverSpec,
+	index: number,
+	difficulty: AiDifficultyId = 'club'
+): AiDriverRuntime {
 	const laneSign = index % 2 === 0 ? 1 : -1;
 	const lanePreference = laneSign * (0.25 + (index % 3) * 0.22);
 	return {
 		spec,
+		difficultyScale: AI_DIFFICULTY_SCALE[difficulty],
 		lanePreference,
 		overtakeOffset: 0,
 		stuckTimer: 0,
@@ -226,7 +272,7 @@ export function stepAiControl(
 		}
 	}
 
-	targetSpeed *= runtime.spec.paceSkill;
+	targetSpeed *= runtime.spec.paceSkill * (runtime.difficultyScale / AI_DIFFICULTY_SCALE.pro);
 	if (Math.abs(yawError) > 0.42) {
 		targetSpeed *= 0.84;
 	}

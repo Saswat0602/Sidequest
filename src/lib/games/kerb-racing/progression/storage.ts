@@ -13,15 +13,21 @@ import {
 	mergeCareerData,
 	summarizeCareerProgress
 } from '#lib/games/kerb-racing/progression/career.js';
-import type {
-	CareerSaveData,
-	MedalTier,
-	SessionMode,
-	TrackAtmosphereMode,
-	TrackRecord
+import {
+	MAX_GRID_RIVALS,
+	RACE_LAP_OPTIONS,
+	type AiDifficultyId,
+	type CareerSaveData,
+	type MedalTier,
+	type RaceConfig,
+	type RaceLapOption,
+	type SessionMode,
+	type TrackAtmosphereMode,
+	type TrackRecord,
+	type TransmissionMode
 } from '#lib/games/kerb-racing/progression/types.js';
 import { TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
-import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
+import type { TrackDefinition, TrackDirection } from '#lib/games/kerb-racing/track/types.js';
 import { createGameProgressClient } from '#lib/platform/progression/game-storage.js';
 import type {
 	GameSaveDescriptor,
@@ -61,6 +67,42 @@ function parseAtmosphereMode(value: unknown): TrackAtmosphereMode {
 
 function parseSessionMode(value: unknown): SessionMode {
 	return value === 'time-trial' ? 'time-trial' : 'race';
+}
+
+function parseRaceLaps(value: unknown): RaceLapOption {
+	if (typeof value === 'number' && RACE_LAP_OPTIONS.includes(value as RaceLapOption)) {
+		return value as RaceLapOption;
+	}
+	return 3;
+}
+
+function parseAiDifficulty(value: unknown): AiDifficultyId {
+	return value === 'rookie' || value === 'pro' || value === 'ace' ? value : 'club';
+}
+
+function parseGridRivals(value: unknown): number {
+	if (typeof value !== 'number' || !Number.isFinite(value)) return 5;
+	const n = Math.floor(value);
+	return n < 0 ? 0 : n > MAX_GRID_RIVALS ? MAX_GRID_RIVALS : n;
+}
+
+function parseTrackDirection(value: unknown): TrackDirection {
+	return value === 'reverse' ? 'reverse' : 'forward';
+}
+
+function parseTransmission(value: unknown): TransmissionMode {
+	return value === 'manual' ? 'manual' : 'auto';
+}
+
+export function extractRaceConfig(save: CareerSaveData): RaceConfig {
+	return {
+		laps: save.raceLaps,
+		aiDifficulty: save.aiDifficulty,
+		gridRivals: save.gridRivals,
+		direction: save.trackDirection,
+		racingLineEnabled: save.racingLineEnabled,
+		transmission: save.transmission
+	};
 }
 
 function parseTrackRecord(raw: unknown): TrackRecord {
@@ -122,6 +164,13 @@ export function parseCareerSave(
 		selectedHandling: parseHandlingId(parsed.selectedHandling),
 		atmosphere: parseAtmosphereMode(parsed.atmosphere),
 		selectedMode: parseSessionMode(parsed.selectedMode),
+		raceLaps: parseRaceLaps(parsed.raceLaps),
+		aiDifficulty: parseAiDifficulty(parsed.aiDifficulty),
+		gridRivals: parseGridRivals(parsed.gridRivals),
+		trackDirection: parseTrackDirection(parsed.trackDirection),
+		racingLineEnabled:
+			typeof parsed.racingLineEnabled === 'boolean' ? parsed.racingLineEnabled : true,
+		transmission: parseTransmission(parsed.transmission),
 		muted: typeof parsed.muted === 'boolean' ? parsed.muted : false,
 		records
 	};

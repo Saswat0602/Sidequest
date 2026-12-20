@@ -38,9 +38,9 @@
 
 ### Phase 2: Race Configuration Model, Free Play & AI Difficulty Scaling
 
-- [ ] **Task 2.1**: Extend `CareerSaveData` & `RaceConfig` (laps `1/3/5/10`, AI difficulty `rookie/club/pro/ace`, grid rivals `0–11`, direction, racing line, transmission) + `parseCareerSave` backwards compatibility _(M)_
-- [ ] **Task 2.2**: Wire `RaceConfig` into `RaceSession`, `ai/driver.ts` difficulty scaling, expanded `AI_ROSTER` (`11` rivals), and `kerb-racing-plugin.ts` server validation _(M)_
-- [ ] **Checkpoint 2**: Unit tests prove config parsing, AI scaling, reverse lap timing, Free Play unlock mode, and anti-cheat parity
+- [x] **Task 2.1**: Extend `CareerSaveData` & `RaceConfig` (laps `1/3/5/10`, AI difficulty `rookie/club/pro/ace`, grid rivals `0–11`, direction, racing line, transmission) + `parseCareerSave` backwards compatibility _(M)_
+- [x] **Task 2.2**: Wire `RaceConfig` into `RaceSession`, `ai/driver.ts` difficulty scaling, expanded `AI_ROSTER` (`11` rivals), and `kerb-racing-plugin.ts` server validation _(M)_
+- [x] **Checkpoint 2**: Unit tests prove config parsing, AI scaling, reverse lap timing, Free Play unlock mode, and anti-cheat parity
 
 ### Phase 3: Deep Vehicle Physics, Manual Shifting & DRS/Boost Straight Zones
 

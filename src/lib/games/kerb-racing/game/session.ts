@@ -38,12 +38,22 @@ import {
 	resetVehicleToCenterline,
 	stepVehicle
 } from '#lib/games/kerb-racing/physics/vehicle.js';
-import type { SessionMode } from '#lib/games/kerb-racing/progression/types.js';
+import {
+	MAX_GRID_RIVALS,
+	type AiDifficultyId,
+	type RaceConfig,
+	type SessionMode
+} from '#lib/games/kerb-racing/progression/types.js';
+import { buildDirectedTrack } from '#lib/games/kerb-racing/track/direction.js';
 import {
 	createEmptyTrackProjection,
 	TrackSpatialIndex
 } from '#lib/games/kerb-racing/track/surface.js';
-import type { TrackDefinition, TrackProjection } from '#lib/games/kerb-racing/track/types.js';
+import type {
+	TrackDefinition,
+	TrackDirection,
+	TrackProjection
+} from '#lib/games/kerb-racing/track/types.js';
 import { createEmptyInputFrame, type InputFrame } from '#lib/platform/input/types.js';
 
 export type {
@@ -71,6 +81,11 @@ function wrapS(s: number): number {
  */
 export class RaceSession {
 	readonly definition: TrackDefinition;
+	readonly direction: TrackDirection;
+	readonly targetLaps: number;
+	readonly aiDifficulty: AiDifficultyId;
+	readonly gridRivals: number;
+	readonly racingLineEnabled: boolean;
 	readonly trackIndex: TrackSpatialIndex;
 	readonly racingLine: RacingLineProfile;
 	readonly mode: SessionMode;
@@ -101,7 +116,7 @@ export class RaceSession {
 	lightTimer = 0;
 	private prevHitBarrier = false;
 	private rewindStepToggle = false;
-	private slipstreamBuf = new Float64Array(8);
+	private slipstreamBuf = new Float64Array(MAX_GRID_RIVALS + 1);
 	private playerEntry: RaceEntrantState;
 
 	private readonly scratchProjection: TrackProjection = createEmptyTrackProjection();
@@ -118,13 +133,20 @@ export class RaceSession {
 		definition: TrackDefinition,
 		tuning: VehicleTuning = DEFAULT_VEHICLE_TUNING,
 		mode: SessionMode = 'race',
-		playerLiveryHex = '#b92b27'
+		playerLiveryHex = '#b92b27',
+		config?: Partial<RaceConfig>
 	) {
-		this.definition = definition;
+		this.direction = config?.direction ?? 'forward';
+		this.definition = buildDirectedTrack(definition, this.direction);
+		this.targetLaps = config?.laps ?? this.definition.targetLaps;
+		this.aiDifficulty = config?.aiDifficulty ?? 'club';
+		const rawRivals = config?.gridRivals ?? Math.max(1, this.definition.gridSize - 1);
+		this.gridRivals = Math.max(0, Math.min(MAX_GRID_RIVALS, Math.floor(rawRivals)));
+		this.racingLineEnabled = config?.racingLineEnabled ?? true;
 		this.tuning = tuning;
 		this.mode = mode;
 		this.playerLiveryHex = playerLiveryHex;
-		this.trackIndex = new TrackSpatialIndex(definition);
+		this.trackIndex = new TrackSpatialIndex(this.definition);
 		this.racingLine = new RacingLineProfile(this.trackIndex);
 		this.timing = new LapTimer();
 
@@ -153,7 +175,7 @@ export class RaceSession {
 	}
 
 	private initGrid(): void {
-		const gridCount = this.mode === 'race' ? Math.min(8, Math.max(2, this.definition.gridSize)) : 1;
+		const gridCount = this.mode === 'race' ? Math.max(1, this.gridRivals + 1) : 1;
 		const playerSlotIndex = gridCount - 1;
 		const playerGrid = this.computeGridSlot(playerSlotIndex);
 
@@ -190,7 +212,7 @@ export class RaceSession {
 				this.vehicles.push(aiVehicle);
 				this.standings.push(aiEntry);
 				this.aiSlots.push({
-					runtime: createAiDriverRuntime(spec, slot),
+					runtime: createAiDriverRuntime(spec, slot, this.aiDifficulty),
 					tuning: resolveVehicleTuning(spec.carId, 'sport'),
 					timer: new LapTimer(),
 					vehicle: aiVehicle,
@@ -229,7 +251,7 @@ export class RaceSession {
 			vehicles: this.vehicles,
 			racingLine: this.racingLine,
 			trackIndex: this.trackIndex,
-			targetLaps: this.definition.targetLaps,
+			targetLaps: this.targetLaps,
 			raceElapsedTime: this.raceElapsedTime,
 			dt,
 			aiInputScratch: this.aiInputScratch,
@@ -301,7 +323,7 @@ export class RaceSession {
 		const timingEvents = this.timing.step(dt, prevPlayerS, this.vehicle.trackS);
 		this.playerEntry.lap = Math.min(
 			this.timing.getSnapshot(this.vehicle.trackS).lap,
-			this.definition.targetLaps
+			this.targetLaps
 		);
 
 		this.stepAiRacers(dt);
@@ -327,7 +349,7 @@ export class RaceSession {
 				if (timingEvents.isNewBestLap) this.ghostRecorder.promoteCurrentLapToBest();
 				else this.ghostRecorder.resetCurrentLap();
 			}
-			if (this.lapTimes.length >= this.definition.targetLaps) {
+			if (this.lapTimes.length >= this.targetLaps) {
 				this.playerEntry.finished = true;
 				this.playerEntry.finishTime = this.raceElapsedTime;
 				this.sessionComplete = true;
@@ -399,7 +421,7 @@ export class RaceSession {
 			mode: this.mode,
 			vehicle: this.vehicle,
 			timingSnap: this.timing.getSnapshot(this.vehicle.trackS),
-			targetLaps: this.definition.targetLaps,
+			targetLaps: this.targetLaps,
 			playerEntry: this.playerEntry,
 			vehicleCount: this.vehicles.length,
 			slipstreaming: this.slipstreaming,

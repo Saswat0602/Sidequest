@@ -576,7 +576,7 @@ describe('Unified 20+ Game Server Registry & Sync Service', () => {
 		const badPos = kerbPlugin?.validateScore({
 			boardKey: 'club-circuit:race',
 			value: 35000,
-			meta: { trackId: 'club-circuit', mode: 'race', carId: 'gt3', playerPosition: 7 }
+			meta: { trackId: 'club-circuit', mode: 'race', carId: 'gt3', playerPosition: 13 }
 		});
 		expect(badPos?.meta.playerPosition).toBe(0);
 

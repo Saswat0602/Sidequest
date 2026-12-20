@@ -51,4 +51,27 @@ describe('Task 17 — RaceSession Grid Start & F1 Launch Control', () => {
 		expect(session.vehicle.speed).toBeCloseTo(20, 4);
 		expect(session.countdownActive).toBe(false);
 	});
+
+	it('honors custom RaceConfig (0..11 rivals, custom laps, and reverse track direction)', () => {
+		const solo = new RaceSession(CLUB_CIRCUIT, DEFAULT_VEHICLE_TUNING, 'race', '#b92b27', {
+			gridRivals: 0,
+			laps: 1,
+			aiDifficulty: 'rookie',
+			direction: 'forward'
+		});
+		expect(solo.vehicles.length).toBe(1);
+		expect(solo.targetLaps).toBe(1);
+
+		const fullGrid = new RaceSession(CLUB_CIRCUIT, DEFAULT_VEHICLE_TUNING, 'race', '#b92b27', {
+			gridRivals: 11,
+			laps: 10,
+			aiDifficulty: 'ace',
+			direction: 'reverse'
+		});
+		expect(fullGrid.vehicles.length).toBe(12);
+		expect(fullGrid.aiSlots.length).toBe(11);
+		expect(fullGrid.targetLaps).toBe(10);
+		expect(fullGrid.direction).toBe('reverse');
+		expect(fullGrid.aiDifficulty).toBe('ace');
+	});
 });
