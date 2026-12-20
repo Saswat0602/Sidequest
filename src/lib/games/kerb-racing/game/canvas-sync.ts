@@ -7,10 +7,13 @@ import type {
 } from '#lib/games/kerb-racing/game/hud-state.svelte.js';
 import type { RaceSession, TelemetrySnapshot } from '#lib/games/kerb-racing/game/session.js';
 import type { VehicleState } from '#lib/games/kerb-racing/physics/types.js';
-import type { TrackAtmosphereMode } from '#lib/games/kerb-racing/progression/types.js';
+import {
+	MAX_GRID_RIVALS,
+	type TrackAtmosphereMode
+} from '#lib/games/kerb-racing/progression/types.js';
 import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
 
-export const MAX_KERB_GRID = 8;
+export const MAX_KERB_GRID = MAX_GRID_RIVALS + 1;
 
 export interface PoseSlot {
 	x: number;

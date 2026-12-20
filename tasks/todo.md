@@ -354,14 +354,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Chromium, WebKit, and `390×844` Mobile Chrome Kerb Racing E2E tests pass cleanly.
-- [ ] `5× ?perf=1` leak check confirms `G` and `T` return cleanly to baseline after switching tracks/directions.
-- [ ] Zero console/page errors and zero horizontal overflow.
+- [x] Chromium, WebKit, and `390×844` Mobile Chrome Kerb Racing E2E tests pass cleanly.
+- [x] `5× ?perf=1` leak check confirms `G` and `T` return cleanly to baseline after switching tracks/directions.
+- [x] Zero console/page errors and zero horizontal overflow.
 
 **Verification:**
 
-- [ ] Tests pass: `MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/kerb-racing/`
-- [ ] Build succeeds: `npm run check && npm run lint`
+- [x] Tests pass: `MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/kerb-racing/`
+- [x] Build succeeds: `npm run check && npm run lint`
 - [ ] Manual check: Inspect real Chromium screenshots for `club-circuit`, `kerbstone-gp` night, and `monza-straights`.
 
 **Dependencies:** Checkpoint 5
@@ -382,15 +382,15 @@
 
 **Acceptance criteria:**
 
-- [ ] `.agent/memory/{decisions,known-issues}.md` updated concisely.
-- [ ] `MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npm run verify:full` exits `0`.
-- [ ] Clean working tree (`git status`) with atomic commits per task/subphase on `master`.
+- [x] `.agent/memory/{decisions,known-issues}.md` updated concisely.
+- [x] `MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npm run verify:full` exits `0`.
+- [x] Clean working tree (`git status`) with atomic commits per task/subphase on `master`.
 
 **Verification:**
 
-- [ ] Tests pass: `MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npm run verify:full`
-- [ ] Build succeeds: `npm run build`
-- [ ] Manual check: Final diff review confirms zero `any`, `@ts-ignore`, `eslint-disable`, or unintended edits outside Kerb Racing / catalog.
+- [x] Tests pass: `MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npm run verify:full`
+- [x] Build succeeds: `npm run build`
+- [x] Manual check: Final diff review confirms zero `any`, `@ts-ignore`, `eslint-disable`, or unintended edits outside Kerb Racing / catalog.
 
 **Dependencies:** Task 6.1
 
@@ -405,5 +405,5 @@
 
 ### Checkpoint 6: Kerb Racing 2.0 Production Ship Ready
 
-- [ ] `npm run format && npm run verify:full` passes across Chromium, WebKit, and Mobile Chrome
-- [ ] All 6 circuits, reverse mode, race config, car differentiation, night sightlines, racing line, gantry lights & telemetry HUD verified
+- [x] `npm run format && npm run verify:full` passes across Chromium, WebKit, and Mobile Chrome
+- [x] All 6 circuits, reverse mode, race config, car differentiation, night sightlines, racing line, gantry lights & telemetry HUD verified

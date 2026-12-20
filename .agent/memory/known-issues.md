@@ -87,3 +87,8 @@ See [the platform audit](../../audit/game-platform-audit.md) and [tasks/plan.md]
 - **macOS `afconvert` & Homebrew `ffmpeg 9.1` Mono Vorbis Encoding Gotcha**:
   - **Symptom**: `afconvert` fails with `ExtAudioFileSetProperty ('cfmt') failed ('fmt?')` when encoding `.ogg`/`.mp3`, and Homebrew `ffmpeg 9.1`'s native `vorbis` encoder rejects mono (`only supports 2 channels`).
   - **Fix**: Use `vorbis-tools` (`oggenc -q 2 --downmix`) for compact mono `22050 Hz` `.ogg` Vorbis assets and `ffmpeg -c:a libmp3lame` for Safari `.mp3` fallbacks.
+
+- **Kerb Racing `stepVehicle` Zero Lateral Slip Bug (Missing Velocity Frame Rotation)**:
+  - **Symptom**: `state.slipAngle`, `state.tyreSlip`, `state.tyreHeat`, skid marks, and drift tyre smoke stayed stuck at `0` / `0.15` during full-steer cornering and handbrake drifts unless the car impacted a barrier.
+  - **Root Cause**: `stepVehicle` computed `(vLong, vLat)` in the old yaw basis, updated `state.yaw += state.yawRate * dt`, then reconstructed world `(vx, vz)` directly in the _new_ basis without re-projecting velocity into the rotated body frame.
+  - **Fix**: Re-project `preVx/preVz` onto `(nextF, nextR)` right after updating `state.yaw` and before lateral tyre damping (`src/lib/games/kerb-racing/physics/vehicle.ts`).

@@ -23,6 +23,10 @@ test.describe('Phase 3 timing HUD, minimap, and pause modal', () => {
 
 		await expect(page.getByTestId('lap-counter')).toHaveText('LAP 1/3');
 		await expect(page.getByTestId('best-lap')).toHaveText('--:--.---');
+		await expect(page.getByTestId('sector-splits')).toBeVisible();
+		await expect(page.getByTestId('input-bars')).toBeVisible();
+		await expect(page.getByTestId('tyre-heat')).toBeVisible();
+		await expect(page.getByTestId('shift-light')).toBeVisible();
 		await expect(page.getByLabel('Club Circuit minimap')).toBeVisible();
 		await expect(page.getByTestId('minimap-player-dot')).toBeVisible();
 

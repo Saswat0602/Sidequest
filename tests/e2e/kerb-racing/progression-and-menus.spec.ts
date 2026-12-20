@@ -24,11 +24,23 @@ test.describe('Phase 4 menus, garage, multi-level selection, and persistence', (
 		await page.getByTestId('open-select-btn').click();
 		await expect(page.getByTestId('level-select')).toBeVisible();
 
-		// Level 1 unlocked, Levels 2-4 locked by default
+		// All 6 circuits unlocked in Free Play
 		await expect(page.getByTestId('track-card-club-circuit')).toBeEnabled();
-		await expect(page.getByTestId('track-card-azure-bay')).toBeDisabled();
-		await expect(page.getByTestId('track-card-stelvio-park')).toBeDisabled();
-		await expect(page.getByTestId('track-card-kerbstone-gp')).toBeDisabled();
+		await expect(page.getByTestId('track-card-azure-bay')).toBeEnabled();
+		await expect(page.getByTestId('track-card-stelvio-park')).toBeEnabled();
+		await expect(page.getByTestId('track-card-kerbstone-gp')).toBeEnabled();
+		await expect(page.getByTestId('track-card-monza-straights')).toBeEnabled();
+		await expect(page.getByTestId('track-card-suzuka-esses')).toBeEnabled();
+
+		// Select Monza Straights, Reverse, 5 Laps, Ace AI, 11 rivals (12-car grid), Manual Q/E, Line Off
+		await page.getByTestId('track-card-monza-straights').click();
+		await page.getByTestId('direction-reverse').click();
+		await page.getByTestId('laps-5').click();
+		await page.getByTestId('ai-ace').click();
+		await page.getByTestId('grid-rivals-input').fill('11');
+		await page.getByTestId('tx-manual').click();
+		await page.getByTestId('racing-line-toggle').click();
+		await expect(page.getByTestId('racing-line-toggle')).toHaveAttribute('aria-pressed', 'false');
 
 		// Select Formula V10, Cobalt Blue livery, and Pro handling, verify Race mode
 		await page.getByTestId('car-card-v10').click();
@@ -36,14 +48,16 @@ test.describe('Phase 4 menus, garage, multi-level selection, and persistence', (
 		await page.getByTestId('handling-pro').click();
 		await expect(page.getByTestId('mode-race')).toHaveAttribute('aria-pressed', 'true');
 
-		// Reload and confirm garage selections persisted in localStorage
+		// Reload and confirm garage & RaceConfig selections persisted
 		await page.reload();
 		await expect(page.getByTestId('main-menu')).toContainText('Formula V10 · Pro');
+		await expect(page.getByTestId('main-menu')).toContainText('Monza Straights');
+		await expect(page.getByTestId('main-menu')).toContainText('5L · ACE · MAN · 12 CARS');
 
-		// Launch grid race from Main Menu -> verify F1 countdown & Position HUD -> Pause -> Quit to Menu
+		// Launch 12-car grid race -> verify F1 countdown & Position HUD -> Pause -> Quit to Menu
 		await page.getByTestId('drive-now-btn').click();
-		await expect(page.getByTestId('lap-counter')).toHaveText('LAP 1/3');
-		await expect(page.getByTestId('race-position')).toHaveText('P4/4');
+		await expect(page.getByTestId('lap-counter')).toHaveText('LAP 1/5');
+		await expect(page.getByTestId('race-position')).toHaveText('P12/12');
 		await expect(page.getByTestId('countdown-overlay')).toBeVisible();
 
 		await page.keyboard.press('KeyP');

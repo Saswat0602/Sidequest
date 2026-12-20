@@ -175,7 +175,14 @@ export function updateInterpolatedSceneMeshes(input: {
 	);
 	input.meshes.carMesh?.updateFromState(renderPlayer);
 
-	for (let i = 0; i < input.meshes.aiMeshes.length && i < input.session.aiSlots.length; i += 1) {
+	for (
+		let i = 0;
+		i < input.meshes.aiMeshes.length &&
+		i < input.session.aiSlots.length &&
+		i + 1 < input.prevPoses.length &&
+		i + 1 < input.currPoses.length;
+		i += 1
+	) {
 		const renderAi = interpolatePoseInto(
 			input.prevPoses[i + 1],
 			input.currPoses[i + 1],
