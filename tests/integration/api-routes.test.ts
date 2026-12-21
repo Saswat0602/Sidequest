@@ -30,6 +30,8 @@ vi.mock('#lib/server/email/mailer.js', () => ({
 	createSmtpMailer: () => store.mailer
 }));
 
+vi.mock('$app/env/private', () => ({ CRON_SECRET: 'local-test-account-deletion-secret' }));
+
 const { handle } = await import('../../src/hooks.server.js');
 const { resetGameFlagsCache } = await import('#lib/server/games/availability.js');
 const { clearConsumedRunsForTest } = await import('#lib/server/games/anti-cheat.js');
@@ -47,6 +49,7 @@ const routes = {
 	googleStart: await import('../../src/routes/api/auth/google/+server.js'),
 	googleCallback: await import('../../src/routes/api/auth/google/callback/+server.js'),
 	account: await import('../../src/routes/api/account/+server.js'),
+	accountDeletionJob: await import('../../src/routes/api/cron/account-deletions/+server.js'),
 	accountProfile: await import('../../src/routes/api/account/profile/+server.js'),
 	accountPassword: await import('../../src/routes/api/account/password/+server.js'),
 	accountOverview: await import('../../src/routes/api/account/overview/+server.js'),
@@ -180,7 +183,7 @@ function createKerbScorePayload(runToken: string, value = 62_000) {
 	};
 }
 
-describe('All 22 API route handlers integrated with hooks.server.ts & repository store', () => {
+describe('API route handlers integrated with hooks.server.ts & repository store', () => {
 	beforeEach(() => {
 		store.reset();
 		dbOnline = true;
@@ -369,6 +372,27 @@ describe('All 22 API route handlers integrated with hooks.server.ts & repository
 		).toBe(200);
 	});
 
+	it('authorizes the scheduled account-deletion recovery job', async () => {
+		const jar = createCookieJar();
+		const path = '/api/cron/account-deletions';
+		const finishPending = vi.spyOn(store.repositories.accountDeletions, 'finishPending');
+		const call = (authorization?: string) =>
+			callEndpoint(routes.accountDeletionJob.GET, jar, {
+				path,
+				headers: authorization ? { Authorization: authorization } : undefined
+			});
+		expect((await call()).status).toBe(401);
+		expect((await call('Bearer invalid-test-account-deletion-secret')).status).toBe(401);
+		expect(finishPending).not.toHaveBeenCalled();
+		finishPending.mockResolvedValueOnce({ deleted: 1, pending: 0 });
+		const success = await call('Bearer local-test-account-deletion-secret');
+		expect(success.status).toBe(200);
+		expect(success.headers.get('Cache-Control')).toBe('no-store');
+		expect(await readJson(success)).toEqual({ deleted: 1, pending: 0 });
+		finishPending.mockResolvedValueOnce({ deleted: 0, pending: 1 });
+		expect((await call('Bearer local-test-account-deletion-secret')).status).toBe(503);
+	});
+
 	it('covers Google OAuth state validation, health, telemetry & 401/404/413/415/429/503 gates', async () => {
 		const jar = createCookieJar();
 		const googleDisabled = await callEndpoint(routes.googleStart.GET, jar, {
@@ -503,10 +527,24 @@ describe('All 22 API route handlers integrated with hooks.server.ts & repository
 					method: 'PUT',
 					path: '/api/games/kerb-racing/state',
 					params: { slug: 'kerb-racing' },
+					headers: { 'X-Sidequest-Save-Revision': 'test-save-revision-1' },
 					body: { schemaVersion: 1, selectedCarId: 'gt3', selectedLiveryId: 'crimson' }
 				})
 			).status
 		).toBe(200);
+		const storedRevision = [...store.gameStatesMap.values()][0]?.revision;
+		const repeated = await callEndpoint(routes.gameState.PUT, jar, {
+			method: 'PUT',
+			path: '/api/games/kerb-racing/state',
+			params: { slug: 'kerb-racing' },
+			headers: { 'X-Sidequest-Save-Revision': 'test-save-revision-1' },
+			body: { schemaVersion: 1, selectedCarId: 'gt3', selectedLiveryId: 'crimson' }
+		});
+		expect(repeated.status).toBe(200);
+		expect(await readJson(repeated)).toMatchObject({
+			envelope: { saveRevision: 'test-save-revision-1' }
+		});
+		expect([...store.gameStatesMap.values()][0]?.revision).toBe(storedRevision);
 		expect(
 			(
 				await callEndpoint(routes.gameState.GET, jar, {
@@ -548,16 +586,14 @@ describe('All 22 API route handlers integrated with hooks.server.ts & repository
 				})
 			).status
 		).toBe(200);
-		expect(
-			(
-				await callEndpoint(routes.gameScores.POST, jar, {
-					method: 'POST',
-					path: '/api/games/kerb-racing/scores',
-					params: { slug: 'kerb-racing' },
-					body: createKerbScorePayload(runToken, 61_000)
-				})
-			).status
-		).toBe(409);
+		const replay = await callEndpoint(routes.gameScores.POST, jar, {
+			method: 'POST',
+			path: '/api/games/kerb-racing/scores',
+			params: { slug: 'kerb-racing' },
+			body: createKerbScorePayload(runToken, 61_000)
+		});
+		expect(replay.status).toBe(409);
+		expect(await readJson(replay)).toMatchObject({ retryable: false });
 
 		const dailyMe = await callEndpoint(routes.gameScores.GET, jar, {
 			path: '/api/games/kerb-racing/scores?boardKey=club-circuit:time-trial&period=daily&includeMe=1',

@@ -5,6 +5,18 @@
 >
 > - [`tasks/archive/game-7-nebula-dash-todo.md`](./archive/game-7-nebula-dash-todo.md)
 
+## 40-game readiness checkpoints
+
+- [x] [P0-1](../audit/side-quest-40-game-readiness.md#p0-1) Verify Nebula Dash releases renderers after cancelled and failed initialization.
+- [x] [P0-2](../audit/side-quest-40-game-readiness.md#p0-2) Verify atomic score writes and receipt-based recovery on a replica set.
+- [x] [P0-3](../audit/side-quest-40-game-readiness.md#p0-3) Verify bounded Kerb Racing ghost recording and legacy replay loading.
+- [x] [P0-4](../audit/side-quest-40-game-readiness.md#p0-4) Verify recoverable account deletion and transaction fences against concurrent saves and scores.
+- [x] [P0-5](../audit/side-quest-40-game-readiness.md#p0-5) Verify independent score retries and queue isolation across account switches.
+- [x] [P0-6](../audit/side-quest-40-game-readiness.md#p0-6) Verify account saves survive upload failures, tab closure, and acknowledgement retries.
+- [ ] [P0-7 through P0-9](../audit/side-quest-40-game-readiness.md#p0--resource-leaks-and-data-consistency) Verify the remaining lifecycle, data consistency, and test isolation fixes in order.
+- [ ] [P1](../audit/side-quest-40-game-readiness.md#p1--lifecycle-frame-pacing-and-scale) Verify lifecycle, frame pacing, and scale fixes.
+- [ ] [P2](../audit/side-quest-40-game-readiness.md#p2--input-display-and-storage) Verify input, display, and storage fixes.
+
 ---
 
 ## Phase 1: Diverse Circuit Layouts, Reverse Generator & Matte Carbon Night Palette

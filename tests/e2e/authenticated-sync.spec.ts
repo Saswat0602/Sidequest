@@ -10,7 +10,7 @@ if (requireMongo && !testMongoUri) {
 test.describe('Unmocked MongoDB authenticated registration, sync & cross-context recovery', () => {
 	test.skip(!testMongoUri, 'Set TEST_MONGODB_URI to execute unmocked authenticated sync E2E');
 
-	test('registers a new account, persists Kerb Racing garage to MongoDB & restores in fresh browser', async ({
+	test('registers, restores a saved Kerb Racing garage in a fresh browser, and deletes the test account', async ({
 		browser,
 		page
 	}) => {
@@ -72,6 +72,14 @@ test.describe('Unmocked MongoDB authenticated registration, sync & cross-context
 			expect((await loginRes).status()).toBe(200);
 
 			await expect(freshPage.getByTestId('main-menu')).toContainText('Formula V10 · Sport');
+			const deletion = await freshPage.request.delete('/api/account', {
+				data: { confirmHandle: uniqueHandle }
+			});
+			expect(deletion.status()).toBe(200);
+			expect(await deletion.json()).toEqual({ ok: true, deleted: true });
+
+			await page.goto('/games/kerb-racing');
+			await expect(page.getByTestId('game-access-gate')).toBeVisible();
 		} finally {
 			await freshContext.close();
 		}

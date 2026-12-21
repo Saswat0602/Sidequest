@@ -23,7 +23,9 @@ Copy `.env.example` to `.env` and set the following values.
 | `AUTH_ENCRYPTION_KEY`                      | Separate stable random secret for encrypted account data.                                           |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional Google sign-in credentials. Register `/api/auth/google/callback` on the deployment origin. |
 
-Use separate databases for development, testing, and production. The app's database user currently needs permission to create the indexes on its configured database.
+Use separate databases for development, testing, and production. Score submissions require a MongoDB replica set or sharded deployment. Run `npm run db:indexes` with credentials that can create indexes before deploying the application. The command creates the unique index for submission receipts. [MongoDB transaction requirements](https://www.mongodb.com/docs/manual/core/transactions-production-consideration/)
+
+Set `CRON_SECRET` in the Vercel project before deploying. The account deletion job uses it to authorize scheduled retries of unfinished deletions. [Vercel Cron security](https://vercel.com/docs/cron-jobs/manage-cron-jobs#securing-cron-jobs)
 
 The unified game API stores one career per account and game in `game_states` and one personal best per account, game, and board in `game_scores`. Public standings use the score records. Uploaded career medals and unlocks remain personal. Signed-in score submissions queue locally after a failed upload and retry on reconnection or sign-in. The queue is scoped to the original account. Current score validation checks plausibility, and ranked play with server-verified results is a separate milestone.
 

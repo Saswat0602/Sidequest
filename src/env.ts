@@ -25,5 +25,6 @@ export const variables = defineEnvVars({
 	LEGAL_GOVERNING_LAW: { schema: optionalEnv },
 	SENTRY_DSN: { schema: optionalEnv },
 	APP_VERSION: { schema: optionalEnv },
-	DISABLED_GAMES: { schema: optionalEnv }
+	DISABLED_GAMES: { schema: optionalEnv },
+	CRON_SECRET: { schema: optionalEnv }
 });

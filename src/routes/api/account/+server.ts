@@ -29,5 +29,5 @@ export const DELETE: RequestHandler = async ({ locals, request, cookies, url }) 
 	}
 
 	clearSessionCookie(cookies, url.protocol === 'https:');
-	return json({ ok: true, deleted: true });
+	return json({ ok: true, deleted: result.deleted }, { status: result.deleted ? 200 : 202 });
 };

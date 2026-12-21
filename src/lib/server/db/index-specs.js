@@ -5,6 +5,11 @@ export const SIDEQUEST_INDEX_SPECS = [
 	{ collection: 'users', key: { handleLower: 1 }, options: { unique: true } },
 	{
 		collection: 'users',
+		key: { deletionRetryAt: 1, _id: 1 },
+		options: { partialFilterExpression: { deletionRetryAt: { $type: 'date' } } }
+	},
+	{
+		collection: 'users',
 		key: { googleSubHash: 1 },
 		options: { unique: true, partialFilterExpression: { googleSubHash: { $type: 'string' } } }
 	},
@@ -60,8 +65,14 @@ export const SIDEQUEST_INDEX_SPECS = [
 		options: { expireAfterSeconds: 0 }
 	},
 	{ collection: 'run_tokens', key: { runId: 1 }, options: { unique: true } },
+	{ collection: 'game_period_scores', key: { userId: 1 }, options: {} },
 	{ collection: 'run_tokens', key: { expiresAt: 1 }, options: { expireAfterSeconds: 0 } },
 	{ collection: 'run_tokens', key: { userId: 1 }, options: {} },
+	{
+		collection: 'score_receipts',
+		key: { userId: 1, gameSlug: 1, submissionId: 1 },
+		options: { unique: true }
+	},
 	{ collection: 'rate_limits', key: { expiresAt: 1 }, options: { expireAfterSeconds: 0 } },
 	{ collection: 'game_flags', key: { slug: 1 }, options: { unique: true } }
 ];

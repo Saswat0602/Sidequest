@@ -1,4 +1,4 @@
-import type { Filter } from 'mongodb';
+import type { ClientSession, Filter } from 'mongodb';
 import type { GlobalPlayerRankSummary, GlobalRankingRow } from '#lib/platform/leaderboard/types.js';
 import type { SideQuestCollections } from '#lib/server/db/mongo.js';
 import {
@@ -12,17 +12,19 @@ import { decodeGlobalRankingCursor } from '#lib/server/services/game-sync-valida
 import { tryRevisionWrite } from './mongo-revision-write.js';
 
 export function createMongoGlobalRepository(
-	cols: SideQuestCollections
+	cols: SideQuestCollections,
+	session?: ClientSession
 ): GlobalLeaderboardRepository {
 	return {
-		getUserRanking: (userId: string) => cols.globalRankings.findOne({ userId }),
+		getUserRanking: (userId: string) => cols.globalRankings.findOne({ userId }, { session }),
 		upsertRanking: (doc: GlobalRankingDoc, previousRevision) =>
 			tryRevisionWrite(
 				cols.globalRankings.updateOne(
 					{ userId: doc.userId, revision: previousRevision ?? { $exists: false } },
 					{ $set: doc },
-					{ upsert: previousRevision === null }
-				)
+					{ upsert: previousRevision === null, session }
+				),
+				!session
 			),
 		getTopRankings: async (
 			limit: number,

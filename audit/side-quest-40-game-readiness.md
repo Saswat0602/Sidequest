@@ -10,12 +10,12 @@ The audit covers commit `0506374`. Source links point to line numbers in that ba
 
 ### P0 · Resource leaks and data consistency
 
-- [ ] [P0-1](#p0-1) Dispose abandoned Nebula Dash renderers during initialization.
-- [ ] [P0-2](#p0-2) Make score receipts recover every leaderboard write.
-- [ ] [P0-3](#p0-3) Bound Kerb Racing ghost recordings.
-- [ ] [P0-4](#p0-4) Make account deletion recoverable and fence concurrent writes.
-- [ ] [P0-5](#p0-5) Keep pending score submissions durable and independently retryable.
-- [ ] [P0-6](#p0-6) Preserve signed-in saves through failed uploads and browser restarts.
+- [x] [P0-1](#p0-1) Dispose abandoned Nebula Dash renderers during initialization.
+- [x] [P0-2](#p0-2) Make score receipts recover every leaderboard write.
+- [x] [P0-3](#p0-3) Bound Kerb Racing ghost recordings.
+- [x] [P0-4](#p0-4) Make account deletion recoverable and fence concurrent writes.
+- [x] [P0-5](#p0-5) Keep pending score submissions durable and independently retryable.
+- [x] [P0-6](#p0-6) Preserve signed-in saves through failed uploads and browser restarts.
 - [ ] [P0-7](#p0-7) Recover from runtime failures after a game has started.
 - [ ] [P0-8](#p0-8) Preserve independent progress increments across devices.
 - [ ] [P0-9](#p0-9) Keep browser tests isolated from application databases.
@@ -57,11 +57,15 @@ The audit covers commit `0506374`. Source links point to line numbers in that ba
 
 **Fix.** Track cancellation and renderer ownership separately. Register the renderer as disposable immediately after successful Pixi initialization. Invoke one idempotent disposer from unmount, late resolution, and failure. Pass a mount signal into decoding, register each acquired texture, and release scene children before freeing owned texture sources. **Verify** both delayed completion and rejection after Pixi init. Check that an already-mounted replacement survives.
 
+**Remediation evidence.** The [Chromium regression](../tests/e2e/nebula-dash/renderer-initialization.spec.ts) verifies context retirement during delayed sprite loading, cleanup and retry after a rasterization failure, and successful deployment in a replacement mount. A warm-up exit and five further SPA exits each retired the old context and left no Nebula canvas on the Hub. Post-GC JS heap samples rose from 6.03 MB to 7.36 MB during that run. Hardware GPU memory and longer heap trends remain part of [P1-11](#p1-11).
+
 ### P0-2
 
 **A score retry can acknowledge an incomplete write.** The all-time row records the submission ID before daily and weekly writes. Duplicate handling skips both period writes, and exhausted period revision attempts can return silently. An injected daily-write exception left only the weekly bucket, while retry returned success. A failure after token consumption but before the all-time write can also strand a valid submission. More concurrent writers widen these failure paths. [Period writes](../src/lib/server/services/game-sync-service.ts#L238) · [Submission persistence](../src/lib/server/services/game-sync-service.ts#L298) · [Duplicate and run-claim paths](../src/lib/server/services/game-sync-service.ts#L404)
 
 **Fix.** Store a unique submission receipt with the original bucket keys and result. Use a replica-set transaction for the run claim, receipt, and all-time and period writes. Commit durable work for derived state and rankings in that transaction, and make processing idempotent. Recover acknowledged submissions from their receipts even after token expiry. **Verify** exceptions at each write, lost acknowledgement, concurrent retry, and retry across a UTC boundary. Require one credited result in each original bucket.
+
+**Remediation evidence.** The run claim, all three score rows, derived progress, global ranking, and receipt commit together. Replica-set integration tests interrupted each write and verified complete rollback, then retried successfully. They also verified exhausted period revision retries, concurrent submissions with the same ID, and a retry after token expiry in a new UTC day and week. `npm run test:integration` passed 18 cases and the authenticated Chromium save and restore case passed against a disposable database. Older submissions recorded only in `recentSubmissionIds` retain their existing retry behavior because their original period keys were never stored.
 
 ### P0-3
 
@@ -69,11 +73,15 @@ The audit covers commit `0506374`. Source links point to line numbers in that ba
 
 **Fix.** Use a fixed-capacity packed buffer and maximum ghost duration. Stop recording beyond the cap while keeping lap timing active. Persist only complete bounded recordings and validate older records on load. **Verify** a stationary lap beyond the cap, rewind near the cap, and legacy replay loading.
 
+**Remediation evidence.** Time Trial reserves fixed-capacity pose buffers with a ten-minute recording limit. A completed bounded lap includes a finish pose. Focused tests covered stationary timing beyond the limit, rewinding below the limit to finish with a valid ghost, and rejection of malformed legacy samples. `npm run verify` passed 217 unit tests, and the guest browser suite passed 129 cases with nine project-specific skips.
+
 ### P0-4
 
 **Account deletion can leave orphaned saves and public scores.** The user row and dependent records are deleted in independent promises. A dependent delete can fail after the user is gone, and an already-authorized write can race the cascade. At 40 games, one failed deletion can leave more records and public entries behind. [Cascade](../src/lib/server/repositories/mongo-account-repository.ts#L51) · [Deletion service](../src/lib/server/services/profile-service.ts#L367) · [State write](../src/routes/api/games/%5Bslug%5D/state/+server.ts#L45)
 
 **Fix.** Atomically mark the account as deleting and create a durable deletion job. Fence commits using the account’s active state within their write transaction. Retry each indexed deletion and remove the user row last. **Verify** a failure in each dependent collection and score and state commits that overlap deletion.
+
+**Remediation evidence.** The account row doubles as the durable deletion job until all dependent collections are cleared. Transactions fence authenticated score, state, session, token, and support writes against the deletion marker. The replica-set suite covered failures in all nine dependent collections and in the final user delete, plus concurrent score and save commits. It passed 31 integration tests. Authenticated Chromium verified removal of an account created in the test and loss of access from another browser context. Deployed retries require `CRON_SECRET` for the daily job.
 
 ### P0-5
 
@@ -81,11 +89,15 @@ The audit covers commit `0506374`. Source links point to line numbers in that ba
 
 **Fix.** Return machine-readable terminal and retryable outcomes, store per-entry retry times, honor `Retry-After`, and continue with other eligible games. Keep pending entries account-scoped and dormant after logout, and clear them on account deletion. **Verify** mixed terminal and transient responses, reconnect after logout, and isolation when another account signs in.
 
+**Remediation evidence.** The outbox reads old records, preserves their submission IDs, and records each retry schedule independently. The unit suite covered terminal conflicts, transient failures, `Retry-After`, and an in-flight request when the account session ends. Twelve targeted Playwright cases passed across Chromium, WebKit, and Mobile Chrome, including signing out, signing in as a different account, then signing back in to upload the original score.
+
 ### P0-6
 
 **A signed-in save can disappear when the player closes the tab after an upload fails.** The account controller stores state and the dirty marker in session storage. A rejected upload returns null, and state writes have no durable equivalent of the score outbox. Runtime call sites can fire-and-forget sync. Logout also clears the account's pending save with other tab state. In an isolated probe, a Pac-Man run still appeared in the original tab after a mocked 503 but was absent in a fresh tab. The impact includes account progression and settings even for games without ranked scores. [Controller state and dirty marker](../src/lib/platform/progression/game-storage.ts#L215) · [Cloud response handling](../src/lib/platform/progression/game-storage.ts#L149) · [Logout cleanup](../src/lib/platform/auth/client-auth.svelte.ts#L254)
 
 **Fix.** Persist coalesced pending writes for signed-in owners separately from guest sessions. A platform worker should resume them on reconnect or the same account's next session, send the intended owner and revision, and retire a record only after server acknowledgement. Surface pending or failed sync in player-facing state and leave guest saves tab-scoped. **Verify** 503, lost acknowledgement, tab close and reopen, account switch, and storage quota failure.
+
+**Remediation evidence.** Pending saves use an account and game key and retain their write revision across retries. Reopening a tab after a 503 restored the queued Kerb Racing save and uploaded it on reconnect in Chromium, WebKit, and Mobile Chrome. Unit tests covered revision mismatches, cross-tab acknowledgement, legacy dirty saves, account isolation, and quota failures. The UI identifies when blocked persistent storage leaves a save available only in the current tab. The authenticated Chromium test passed against an isolated replica set.
 
 ### P0-7
 

@@ -11,6 +11,12 @@ import {
 	flushGameScores,
 	queueGameScore
 } from '#lib/platform/progression/score-outbox.js';
+import {
+	clearPendingAccountSaves,
+	flushPendingAccountSaves,
+	getSaveSyncStatus,
+	type SaveSyncStatus
+} from '#lib/platform/progression/save-outbox.js';
 import type {
 	AccountOverviewResponse,
 	AuthSessionResponse,
@@ -40,6 +46,9 @@ function parseErrorMessage(raw: unknown, fallback: string): string {
 class ClientAuthStore {
 	private refreshRequest: Promise<void> | null = null;
 	private guestSync: Promise<boolean> = Promise.resolve(false);
+	private scoreRetryTimer: ReturnType<typeof setTimeout> | null = null;
+	private accountSyncGeneration = 0;
+	private accountSyncPaused = false;
 
 	user = $state<PublicUser | null>(null);
 	online = $state(false);
@@ -50,6 +59,7 @@ class ClientAuthStore {
 	error = $state<string | null>(null);
 	summaries = $state<Readonly<Record<string, GameResumeSummaryItem>>>({});
 	globalPoints = $state(0);
+	saveSyncStatus = $state<SaveSyncStatus>('clear');
 
 	// Shared pre-launch auth gate state
 	authModalOpen = $state(false);
@@ -144,16 +154,19 @@ class ClientAuthStore {
 			const data = (await res.json()) as AuthSessionResponse;
 			this.online = Boolean(data.online);
 			this.googleEnabled = Boolean(data.googleEnabled);
+			if (this.user?.id !== data.user?.id) this.cancelScoreRetries();
 			this.user = data.user ?? null;
 			if (this.user) {
 				this.guestActive = false;
 				this.writeGuestFlag(false);
 				this.applyAccountPreferences(this.user.preferences);
 				void this.retryPendingScores();
+				void this.retryPendingSaves();
 				await this.refreshAccountOverview();
 			} else {
 				this.summaries = {};
 				this.globalPoints = 0;
+				this.updateSaveSyncStatus();
 			}
 			this.initialized = true;
 		} catch {
@@ -193,11 +206,13 @@ class ClientAuthStore {
 	}
 
 	async refreshAccountOverview(): Promise<void> {
-		if (!this.user || !this.online || typeof fetch === 'undefined') return;
+		const userId = this.user?.id;
+		if (!userId || !this.online || typeof fetch === 'undefined') return;
 		try {
 			const res = await fetch('/api/account/overview');
 			if (!res.ok) return;
 			const data = (await res.json()) as AccountOverviewResponse;
+			if (this.user?.id !== userId) return;
 			this.summaries = data.summaries ?? {};
 			this.globalPoints = data.globalPoints ?? 0;
 		} catch {
@@ -234,13 +249,16 @@ class ClientAuthStore {
 				return false;
 			}
 			if (isPlainRecord(body) && isPlainRecord(body.user)) {
-				this.user = body.user as unknown as PublicUser;
+				const user = body.user as unknown as PublicUser;
+				if (this.user?.id !== user.id) this.cancelScoreRetries();
+				this.user = user;
 				this.guestActive = false;
 				this.writeGuestFlag(false);
 				this.applyAccountPreferences(this.user.preferences);
 			}
 			await this.syncGuestProgress();
 			void this.retryPendingScores();
+			void this.retryPendingSaves();
 			await this.refreshAccountOverview();
 			return true;
 		} catch {
@@ -254,6 +272,8 @@ class ClientAuthStore {
 	async logout(): Promise<void> {
 		const prevUserId = this.user?.id ?? null;
 		this.loading = true;
+		this.accountSyncPaused = true;
+		this.cancelScoreRetries();
 		try {
 			await fetch('/api/auth/logout', { method: 'POST' });
 			this.user = null;
@@ -262,13 +282,18 @@ class ClientAuthStore {
 			clearPrefixedStorage(GAME_SESSION_KEY_PREFIX, getResilientSessionStorage());
 			clearPrefixedStorage(GAME_METRICS_KEY_PREFIX, getResilientSessionStorage());
 			if (prevUserId) {
-				clearQueuedScoresForUser(prevUserId);
 				void clearAccountReplays(prevUserId);
 			}
 			this.summaries = {};
 			this.globalPoints = 0;
 			this.error = null;
+			this.updateSaveSyncStatus();
 		} finally {
+			this.accountSyncPaused = false;
+			if (this.user) {
+				void this.retryPendingScores();
+				void this.retryPendingSaves();
+			}
 			this.loading = false;
 		}
 	}
@@ -277,6 +302,8 @@ class ClientAuthStore {
 		const prevUserId = this.user?.id ?? null;
 		this.loading = true;
 		this.error = null;
+		this.accountSyncPaused = true;
+		this.cancelScoreRetries();
 		try {
 			const res = await fetch('/api/account', {
 				method: 'DELETE',
@@ -295,15 +322,22 @@ class ClientAuthStore {
 			clearPrefixedStorage(GAME_METRICS_KEY_PREFIX, getResilientSessionStorage());
 			if (prevUserId) {
 				clearQueuedScoresForUser(prevUserId);
+				clearPendingAccountSaves(prevUserId);
 				void clearAccountReplays(prevUserId);
 			}
 			this.summaries = {};
 			this.globalPoints = 0;
+			this.updateSaveSyncStatus();
 			return true;
 		} catch {
 			this.error = 'Network error while deleting account.';
 			return false;
 		} finally {
+			this.accountSyncPaused = false;
+			if (this.user) {
+				void this.retryPendingScores();
+				void this.retryPendingSaves();
+			}
 			this.loading = false;
 		}
 	}
@@ -336,11 +370,54 @@ class ClientAuthStore {
 		return this.guestSync;
 	}
 
+	private cancelScoreRetries(): void {
+		this.accountSyncGeneration += 1;
+		if (this.scoreRetryTimer !== null) clearTimeout(this.scoreRetryTimer);
+		this.scoreRetryTimer = null;
+	}
+
+	private accountSyncGuard(userId: string): () => boolean {
+		const generation = this.accountSyncGeneration;
+		return () =>
+			this.user?.id === userId &&
+			this.accountSyncGeneration === generation &&
+			this.online &&
+			!this.accountSyncPaused &&
+			(typeof navigator === 'undefined' || navigator.onLine !== false);
+	}
+
+	updateSaveSyncStatus(): void {
+		const userId = this.user?.id;
+		this.saveSyncStatus = userId ? getSaveSyncStatus(userId) : 'clear';
+	}
+
+	async retryPendingSaves(): Promise<void> {
+		this.updateSaveSyncStatus();
+		const userId = this.user?.id;
+		if (!userId) return;
+		const isCurrent = this.accountSyncGuard(userId);
+		if (!isCurrent()) return;
+		const synced = await flushPendingAccountSaves(userId, isCurrent);
+		if (isCurrent() && synced) await this.refreshAccountOverview();
+	}
+
 	async retryPendingScores(): Promise<void> {
 		const userId = this.user?.id;
-		if (!userId || !this.online) return;
-		const synced = await flushGameScores(userId);
-		if (synced && this.user?.id === userId) await this.refreshAccountOverview();
+		if (!userId) return;
+		const isCurrent = this.accountSyncGuard(userId);
+		if (!isCurrent()) return;
+		const result = await flushGameScores(userId, undefined, isCurrent);
+		if (!isCurrent()) return;
+		if (this.scoreRetryTimer !== null) clearTimeout(this.scoreRetryTimer);
+		this.scoreRetryTimer = null;
+		if (result.retryAt !== null) {
+			const delay = Math.max(0, Math.min(result.retryAt - Date.now(), 2_147_483_647));
+			this.scoreRetryTimer = setTimeout(() => {
+				this.scoreRetryTimer = null;
+				if (isCurrent()) void this.retryPendingScores();
+			}, delay);
+		}
+		if (result.synced) await this.refreshAccountOverview();
 	}
 
 	async requestRunToken(slug: string, boardKey?: string): Promise<string | null> {

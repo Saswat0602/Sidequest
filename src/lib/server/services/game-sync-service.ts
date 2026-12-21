@@ -30,7 +30,7 @@ const MAX_WRITE_ATTEMPTS = 5;
 const MAX_RECENT_SUBMISSIONS = 20;
 const SUBMISSION_ID_REGEX = /^[a-zA-Z0-9_-]{8,64}$/;
 
-function parseSubmissionId(
+export function parseSubmissionId(
 	raw: unknown
 ): { readonly ok: true; readonly submissionId: string | null } | { readonly ok: false } {
 	if (!isPlainRecord(raw) || raw.submissionId === undefined) {
@@ -55,14 +55,14 @@ async function refreshAuthoritativeGameState(
 	user: PublicUser,
 	slug: string,
 	plugin: GameServerPlugin
-): Promise<void> {
-	if (!plugin.reconcileState) return;
+): Promise<boolean> {
+	if (!plugin.reconcileState) return true;
 	const scores = await gamesRepo.listUserGameScores(user.id, slug);
 	const defaultValidated = plugin.validateState({});
 	for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt += 1) {
 		const existing = await gamesRepo.getGameState(user.id, slug);
 		const baseState = existing?.state ?? defaultValidated?.state;
-		if (!baseState) return;
+		if (!baseState) return true;
 		const next = plugin.reconcileState(baseState, existing?.state ?? null, scores);
 		const metrics = plugin.extractMetrics?.(next.state);
 		const doc: GameStateDoc = {
@@ -75,8 +75,9 @@ async function refreshAuthoritativeGameState(
 			revision: (existing?.revision ?? 0) + 1,
 			updatedAt: new Date()
 		};
-		if (await gamesRepo.saveGameState(doc, existing?.revision ?? null)) return;
+		if (await gamesRepo.saveGameState(doc, existing?.revision ?? null)) return true;
 	}
+	return false;
 }
 
 export type UnifiedStateSyncResult =
@@ -136,7 +137,8 @@ export async function syncUnifiedGameState(
 	gamesRepo: UnifiedGameRepository,
 	user: PublicUser,
 	slug: string,
-	rawJson: string
+	rawJson: string,
+	saveRevision?: string
 ): Promise<UnifiedStateSyncResult> {
 	const plugin = await getGameServerPlugin(slug);
 	if (!plugin) return { ok: false, status: 404, error: 'Unknown game slug.' };
@@ -156,14 +158,16 @@ export async function syncUnifiedGameState(
 		return { ok: false, status: 400, error: 'Invalid game state payload.' };
 	}
 
-	const verifiedScores = plugin.reconcileState
-		? await gamesRepo.listUserGameScores(user.id, slug)
-		: [];
-
 	for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt += 1) {
 		const existing = await gamesRepo.getGameState(user.id, slug);
+		if (existing && saveRevision && existing.lastSaveRevision === saveRevision)
+			return { ok: true, doc: existing };
 		const merged = plugin.reconcileState
-			? plugin.reconcileState(validated.state, existing?.state ?? null, verifiedScores)
+			? plugin.reconcileState(
+					validated.state,
+					existing?.state ?? null,
+					await gamesRepo.listUserGameScores(user.id, slug)
+				)
 			: existing
 				? plugin.mergeStates(validated.state, existing.state)
 				: { state: validated.state, resumeSummary: validated.resumeSummary };
@@ -173,6 +177,7 @@ export async function syncUnifiedGameState(
 		}
 
 		const metrics = plugin.extractMetrics?.(merged.state);
+		const lastSaveRevision = saveRevision ?? existing?.lastSaveRevision;
 		const nextDoc: GameStateDoc = {
 			userId: user.id,
 			gameSlug: slug,
@@ -180,6 +185,7 @@ export async function syncUnifiedGameState(
 			resumeSummary: merged.resumeSummary,
 			...(metrics ? { metrics } : {}),
 			state: merged.state,
+			...(lastSaveRevision ? { lastSaveRevision } : {}),
 			revision: (existing?.revision ?? 0) + 1,
 			updatedAt: new Date()
 		};
@@ -190,8 +196,21 @@ export async function syncUnifiedGameState(
 }
 
 export type UnifiedScoreResult =
-	| { readonly ok: true; readonly isNewBest: boolean; readonly rows: readonly GameScoreRow[] }
-	| { readonly ok: false; readonly status: 400 | 404 | 409; readonly error: string };
+	| {
+			readonly ok: true;
+			readonly isNewBest: boolean;
+			readonly rows: readonly GameScoreRow[];
+			readonly boardKey: string;
+			readonly acceptedAt?: Date;
+	  }
+	| ScoreSubmissionError;
+
+export interface ScoreSubmissionError {
+	readonly ok: false;
+	readonly status: 400 | 404 | 409;
+	readonly error: string;
+	readonly retryable?: false;
+}
 
 export interface ScoreAntiCheatOptions {
 	readonly secret: string;
@@ -207,9 +226,12 @@ async function finalizeScoreResponse(
 	slug: string,
 	boardKey: string,
 	plugin: GameServerPlugin,
-	isNewBest: boolean
+	isNewBest: boolean,
+	acceptedAt?: Date
 ): Promise<UnifiedScoreResult> {
-	await refreshAuthoritativeGameState(gamesRepo, user, slug, plugin);
+	if (!(await refreshAuthoritativeGameState(gamesRepo, user, slug, plugin))) {
+		return { ok: false, status: 409, error: 'Progress changed concurrently. Retry submission.' };
+	}
 	if (
 		plugin.affectsGlobalRanking !== false &&
 		!(await recomputeGlobalRanking(gamesRepo, globalRepo, user, slug, plugin))
@@ -217,7 +239,7 @@ async function finalizeScoreResponse(
 		return { ok: false, status: 409, error: 'Ranking changed concurrently. Retry submission.' };
 	}
 	const rows = await gamesRepo.getLeaderboard(slug, boardKey, 15);
-	return { ok: true, isNewBest, rows };
+	return { ok: true, isNewBest, rows, boardKey, acceptedAt };
 }
 
 async function upsertSinglePeriodBucket(input: {
@@ -229,9 +251,9 @@ async function upsertSinglePeriodBucket(input: {
 	readonly sortKey: number;
 	readonly period: LeaderboardPeriodBucket;
 	readonly now: Date;
-}): Promise<void> {
+}): Promise<boolean> {
 	const { gamesRepo, user, slug, plugin, validated, sortKey, period, now } = input;
-	if (!gamesRepo.getUserPeriodScore || !gamesRepo.upsertPeriodScore) return;
+	if (!gamesRepo.getUserPeriodScore || !gamesRepo.upsertPeriodScore) return true;
 	const bucketKey = getLeaderboardBucketKey(period, now);
 	const expiresAt = getPeriodBucketExpiry(period, now);
 
@@ -274,8 +296,9 @@ async function upsertSinglePeriodBucket(input: {
 			...baseDoc,
 			meta: plugin.mergeScoreMeta?.(baseDoc.meta, validated.meta, prev?.meta ?? {}) ?? baseDoc.meta
 		};
-		if (await gamesRepo.upsertPeriodScore(nextDoc, prev?.revision ?? null)) return;
+		if (await gamesRepo.upsertPeriodScore(nextDoc, prev?.revision ?? null)) return true;
 	}
+	return false;
 }
 
 async function persistScoreWithOccRetry(input: {
@@ -342,10 +365,15 @@ async function persistScoreWithOccRetry(input: {
 		};
 		if (!(await gamesRepo.upsertGameScore(scoreDoc, prev?.revision ?? null))) continue;
 
-		await Promise.all([
-			upsertSinglePeriodBucket({ ...input, sortKey, period: 'daily', now }),
-			upsertSinglePeriodBucket({ ...input, sortKey, period: 'weekly', now })
-		]);
+		for (const period of ['daily', 'weekly'] as const) {
+			if (!(await upsertSinglePeriodBucket({ ...input, sortKey, period, now }))) {
+				return {
+					ok: false,
+					status: 409,
+					error: 'Period score changed concurrently. Retry submission.'
+				};
+			}
+		}
 
 		return finalizeScoreResponse(
 			gamesRepo,
@@ -354,7 +382,8 @@ async function persistScoreWithOccRetry(input: {
 			slug,
 			validated.boardKey,
 			plugin,
-			isNewBest
+			isNewBest,
+			now
 		);
 	}
 
@@ -419,7 +448,12 @@ export async function submitUnifiedGameScore(
 	let claimedRunId: string | null = null;
 	if (claimedClaims?.ok) {
 		if (!(await consumeRunToken(claimedClaims.claims, antiCheat?.runTokenRepo))) {
-			return { ok: false, status: 409, error: 'Run session token was already submitted.' };
+			return {
+				ok: false,
+				status: 409,
+				error: 'Run session token was already submitted.',
+				retryable: false
+			};
 		}
 		claimedRunId = claimedClaims.claims.runId;
 	}

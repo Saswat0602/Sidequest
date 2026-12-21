@@ -1,25 +1,26 @@
 import { getServerConfig, type ServerAuthConfig } from '#lib/server/config/env.js';
 import { getMongoCollections } from '#lib/server/db/mongo.js';
+import { createMongoAccountDeletionRepository } from '#lib/server/repositories/mongo-account-deletion-repository.js';
+import { writeForActiveAccount } from '#lib/server/repositories/mongo-account-write.js';
 import {
 	createMongoAuthTokenRepository,
 	createMongoProfileRepository,
 	createMongoSupportRepository
 } from '#lib/server/repositories/mongo-account-repository.js';
-import {
-	createMongoGameRepository,
-	createMongoRunTokenRepository
-} from '#lib/server/repositories/mongo-game-repository.js';
+import { createMongoGameRepository } from '#lib/server/repositories/mongo-game-repository.js';
 import { createMongoGlobalRepository } from '#lib/server/repositories/mongo-global-repository.js';
+import { createMongoScoreTransactionRepository } from '#lib/server/repositories/mongo-score-transaction-repository.js';
 import {
 	createMongoRateLimitRepository,
 	createMongoUserRepository
 } from '#lib/server/repositories/mongo-user-repository.js';
 import type {
+	AccountDeletionRepository,
 	AccountProfileRepository,
 	AuthTokenRepository,
 	GlobalLeaderboardRepository,
 	RateLimitRepository,
-	RunTokenRepository,
+	ScoreTransactionRepository,
 	SupportTicketRepository,
 	UnifiedGameRepository,
 	UserRepository
@@ -33,7 +34,12 @@ export interface ServerRepositories {
 	readonly support: SupportTicketRepository;
 	readonly globalLeaderboard: GlobalLeaderboardRepository;
 	readonly games: UnifiedGameRepository;
-	readonly runTokens: RunTokenRepository;
+	readonly scoreTransactions: ScoreTransactionRepository;
+	readonly accountDeletions: AccountDeletionRepository;
+	readonly writeGameState: <T>(
+		userId: string,
+		write: (games: UnifiedGameRepository) => Promise<T>
+	) => Promise<T>;
 	readonly rateLimits: RateLimitRepository;
 }
 
@@ -60,15 +66,21 @@ export async function getServerRepositories(): Promise<ServerRepositories | null
 		const cols = await getMongoCollections();
 		if (!cols) return null;
 		delete g[COOLDOWN_SYM];
+		const accountDeletions = createMongoAccountDeletionRepository(cols);
 		return {
 			config,
 			users: createMongoUserRepository(cols),
-			profiles: createMongoProfileRepository(cols),
+			profiles: createMongoProfileRepository(cols, accountDeletions),
 			authTokens: createMongoAuthTokenRepository(cols),
 			support: createMongoSupportRepository(cols),
 			globalLeaderboard: createMongoGlobalRepository(cols),
 			games: createMongoGameRepository(cols),
-			runTokens: createMongoRunTokenRepository(cols),
+			scoreTransactions: createMongoScoreTransactionRepository(cols),
+			accountDeletions,
+			writeGameState: (userId, write) =>
+				writeForActiveAccount(cols, userId, (session) =>
+					write(createMongoGameRepository(cols, session))
+				),
 			rateLimits: createMongoRateLimitRepository(cols)
 		};
 	} catch (err) {

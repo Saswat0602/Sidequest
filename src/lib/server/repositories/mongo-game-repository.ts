@@ -1,4 +1,4 @@
-import type { Collection, Filter } from 'mongodb';
+import type { ClientSession, Collection, Filter } from 'mongodb';
 import type { GameScoreRow, PlayerRankSummary } from '#lib/platform/leaderboard/types.js';
 import type { SideQuestCollections } from '#lib/server/db/mongo.js';
 import type {
@@ -67,36 +67,48 @@ function buildCursorCondition(rawCursor: string | null | undefined): Filter<Game
 	};
 }
 
-export function createMongoRunTokenRepository(cols: SideQuestCollections): RunTokenRepository {
+export function createMongoRunTokenRepository(
+	cols: SideQuestCollections,
+	session?: ClientSession
+): RunTokenRepository {
 	return {
 		consumeRunIdOnce: async ({ runId, userId, gameSlug, expiresAt }) => {
+			if (session && (await cols.runTokens.findOne({ _id: runId }, { session }))) return false;
 			try {
-				await cols.runTokens.insertOne({
-					_id: runId,
-					runId,
-					userId,
-					gameSlug,
-					expiresAt,
-					consumedAt: new Date()
-				});
+				await cols.runTokens.insertOne(
+					{
+						_id: runId,
+						runId,
+						userId,
+						gameSlug,
+						expiresAt,
+						consumedAt: new Date()
+					},
+					{ session }
+				);
 				return true;
 			} catch (err: unknown) {
-				if (isMongoDuplicateKeyError(err)) return false;
+				if (!session && isMongoDuplicateKeyError(err)) return false;
 				throw err;
 			}
 		},
 		releaseRunId: async (runId: string) => {
-			await cols.runTokens.deleteOne({ _id: runId });
+			await cols.runTokens.deleteOne({ _id: runId }, { session });
 		}
 	};
 }
 
-export function createMongoGameRepository(cols: SideQuestCollections): UnifiedGameRepository {
+export function createMongoGameRepository(
+	cols: SideQuestCollections,
+	session?: ClientSession
+): UnifiedGameRepository {
 	return {
 		getGameState: (userId: string, gameSlug: string) =>
-			cols.gameStates.findOne({ userId, gameSlug }),
+			cols.gameStates.findOne({ userId, gameSlug }, { session }),
 		listUserGameStates: (userId: string) =>
-			cols.gameStates.find<GameStateSummary>({ userId }, { projection: { state: 0 } }).toArray(),
+			cols.gameStates
+				.find<GameStateSummary>({ userId }, { projection: { state: 0 }, session })
+				.toArray(),
 		saveGameState: (doc: GameStateDoc, previousRevision) =>
 			tryRevisionWrite(
 				cols.gameStates.updateOne(
@@ -106,13 +118,14 @@ export function createMongoGameRepository(cols: SideQuestCollections): UnifiedGa
 						revision: previousRevision ?? { $exists: false }
 					},
 					{ $set: doc },
-					{ upsert: previousRevision === null }
-				)
+					{ upsert: previousRevision === null, session }
+				),
+				!session
 			),
 		getUserScore: (userId: string, gameSlug: string, boardKey: string) =>
-			cols.gameScores.findOne({ userId, gameSlug, boardKey }),
+			cols.gameScores.findOne({ userId, gameSlug, boardKey }, { session }),
 		listUserGameScores: (userId: string, gameSlug: string) =>
-			cols.gameScores.find({ userId, gameSlug }).toArray(),
+			cols.gameScores.find({ userId, gameSlug }, { session }).toArray(),
 		upsertGameScore: (doc: GameScoreDoc, previousRevision) =>
 			tryRevisionWrite(
 				cols.gameScores.updateOne(
@@ -123,8 +136,9 @@ export function createMongoGameRepository(cols: SideQuestCollections): UnifiedGa
 						revision: previousRevision ?? { $exists: false }
 					},
 					{ $set: doc },
-					{ upsert: previousRevision === null }
-				)
+					{ upsert: previousRevision === null, session }
+				),
+				!session
 			),
 		getUserPeriodScore: (
 			userId: string,
@@ -132,7 +146,8 @@ export function createMongoGameRepository(cols: SideQuestCollections): UnifiedGa
 			boardKey: string,
 			period: LeaderboardPeriodBucket,
 			bucketKey: string
-		) => cols.gamePeriodScores.findOne({ userId, gameSlug, boardKey, period, bucketKey }),
+		) =>
+			cols.gamePeriodScores.findOne({ userId, gameSlug, boardKey, period, bucketKey }, { session }),
 		upsertPeriodScore: (doc: GamePeriodScoreDoc, previousRevision) =>
 			tryRevisionWrite(
 				cols.gamePeriodScores.updateOne(
@@ -145,8 +160,9 @@ export function createMongoGameRepository(cols: SideQuestCollections): UnifiedGa
 						revision: previousRevision ?? { $exists: false }
 					},
 					{ $set: doc },
-					{ upsert: previousRevision === null }
-				)
+					{ upsert: previousRevision === null, session }
+				),
+				!session
 			),
 		getLeaderboard: async (
 			gameSlug: string,
@@ -170,7 +186,7 @@ export function createMongoGameRepository(cols: SideQuestCollections): UnifiedGa
 					? { $and: [baseFilter, cursorCondition] }
 					: baseFilter;
 				const docs = await cols.gamePeriodScores
-					.find(queryFilter)
+					.find(queryFilter, { session })
 					.sort({ sortKey: 1, updatedAt: 1 })
 					.limit(safeLimit)
 					.toArray();
@@ -182,7 +198,7 @@ export function createMongoGameRepository(cols: SideQuestCollections): UnifiedGa
 				? { $and: [baseFilter, cursorCondition] }
 				: baseFilter;
 			const docs = await cols.gameScores
-				.find(queryFilter)
+				.find(queryFilter, { session })
 				.sort({ sortKey: 1, updatedAt: 1 })
 				.limit(safeLimit)
 				.toArray();

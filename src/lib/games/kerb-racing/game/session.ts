@@ -1,6 +1,7 @@
 import { AI_ROSTER, createAiDriverRuntime } from '#lib/games/kerb-racing/ai/driver.js';
 import { RacingLineProfile } from '#lib/games/kerb-racing/ai/racing-line.js';
-import { LapGhostRecorder, RewindRingBuffer } from '#lib/games/kerb-racing/game/ghost.js';
+import { LapGhostRecorder } from '#lib/games/kerb-racing/game/ghost.js';
+import { RewindRingBuffer } from '#lib/games/kerb-racing/game/rewind-buffer.js';
 import {
 	stepAiRacerSlots,
 	stepRaceLaunchCountdown
@@ -92,7 +93,7 @@ export class RaceSession {
 	readonly racingLine: RacingLineProfile;
 	readonly mode: SessionMode;
 	readonly timing: LapTimer;
-	readonly ghostRecorder = new LapGhostRecorder();
+	readonly ghostRecorder: LapGhostRecorder;
 	readonly rewindBuffer = new RewindRingBuffer();
 
 	vehicle: VehicleState;
@@ -148,6 +149,7 @@ export class RaceSession {
 		this.transmission = config?.transmission ?? 'auto';
 		this.tuning = tuning;
 		this.mode = mode;
+		this.ghostRecorder = new LapGhostRecorder(mode === 'time-trial');
 		this.playerLiveryHex = playerLiveryHex;
 		this.trackIndex = new TrackSpatialIndex(this.definition);
 		this.racingLine = new RacingLineProfile(this.trackIndex);
@@ -341,6 +343,7 @@ export class RaceSession {
 		this.prevHitBarrier = anyCollision;
 
 		let sessionCompleted = false;
+		let bestGhostUpdated = false;
 		if (timingEvents.completedLapTime !== null) {
 			this.lapTimes.push(timingEvents.completedLapTime);
 			if (
@@ -350,8 +353,12 @@ export class RaceSession {
 				this.playerEntry.bestLapTime = timingEvents.completedLapTime;
 			}
 			if (this.mode === 'time-trial') {
-				if (timingEvents.isNewBestLap) this.ghostRecorder.promoteCurrentLapToBest();
-				else this.ghostRecorder.resetCurrentLap();
+				if (timingEvents.isNewBestLap) {
+					bestGhostUpdated = this.ghostRecorder.completeBestLap(
+						timingEvents.completedLapTime,
+						this.vehicle
+					);
+				} else this.ghostRecorder.resetCurrentLap();
 			}
 			if (this.lapTimes.length >= this.targetLaps) {
 				this.playerEntry.finished = true;
@@ -389,6 +396,7 @@ export class RaceSession {
 			completedSector: timingEvents.completedSector,
 			completedSectorTime: timingEvents.completedSectorTime,
 			isNewBestLap: timingEvents.isNewBestLap,
+			bestGhostUpdated,
 			hitBarrierEdge,
 			sessionCompleted,
 			countdownTick: false,

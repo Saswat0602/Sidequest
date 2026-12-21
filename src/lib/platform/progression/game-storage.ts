@@ -4,8 +4,14 @@ import type {
 	UnifiedGameMetrics
 } from '#lib/platform/progression/types.js';
 import {
+	queueAccountSave,
+	readPendingSave,
+	uploadPendingSave
+} from '#lib/platform/progression/save-outbox.js';
+import {
 	createResilientStorage,
 	GAME_SESSION_KEY_PREFIX,
+	getBrowserLocalStorage,
 	getAccountStorageSuffix,
 	getOwnerGameMetricsKey,
 	getResilientSessionStorage,
@@ -201,7 +207,8 @@ export interface AccountStateController<TState> {
 
 /**
  * Owner-scoped progression controller with dirty tracking, monotonic version guard,
- * and serialized cloud synchronization. Uses sessionStorage so guest data clears when closed.
+ * and serialized cloud synchronization. Guest saves stay in session storage, and pending account
+ * writes survive tab closure when durable browser storage is available.
  */
 export function createAccountStateController<TState>(
 	descriptor: GameSaveDescriptor<TState>,
@@ -209,6 +216,7 @@ export function createAccountStateController<TState>(
 	isCurrent: () => boolean,
 	options?: {
 		readonly storage?: StorageLike | null;
+		readonly pendingStorage?: StorageLike | null;
 		readonly online?: () => boolean;
 	}
 ): AccountStateController<TState> {
@@ -220,9 +228,10 @@ export function createAccountStateController<TState>(
 	const suffix = getAccountStorageSuffix(owner);
 	const dirtyKey = `${base.storageKey}${suffix}/dirty`;
 	const scopedStorage = createOwnerScopedStorage(rawStorage, owner);
+	const pendingStorage =
+		options?.pendingStorage === undefined ? getBrowserLocalStorage() : options.pendingStorage;
 
 	let state = base.loadLocal(scopedStorage);
-	let dirty = readRawStorage(dirtyKey, rawStorage) === 'true';
 	let version = 0;
 	let pending: Promise<TState | null> = Promise.resolve(null);
 
@@ -241,24 +250,54 @@ export function createAccountStateController<TState>(
 		version += 1;
 		base.saveLocal(value, scopedStorage);
 		cacheMetrics(value);
-		if (owner) {
-			dirty = true;
-			writeRawStorage(dirtyKey, true, rawStorage);
+		if (owner && isCurrent()) {
+			queueAccountSave(owner, descriptor.slug, value, pendingStorage);
+		}
+	}
+
+	if (owner && isCurrent()) {
+		const queued = readPendingSave(owner, descriptor.slug, pendingStorage);
+		const legacyDirty = readRawStorage(dirtyKey, rawStorage) === 'true';
+		if (queued) {
+			try {
+				const pendingState = descriptor.parse(JSON.parse(queued.body));
+				state = legacyDirty ? descriptor.merge(state, pendingState) : pendingState;
+				base.saveLocal(state, scopedStorage);
+				cacheMetrics(state);
+			} catch {
+				// A malformed pending record must not prevent loading the tab's existing save.
+			}
+		}
+		if (legacyDirty) {
+			queueAccountSave(owner, descriptor.slug, state, pendingStorage);
+			removeStorageKey(dirtyKey, rawStorage);
 		}
 	}
 
 	async function syncOnce(): Promise<TState | null> {
 		if (!owner || !isCurrent() || !isOnline()) return null;
 		const snapshotVersion = version;
-		const merged = await base.syncWithCloud(dirty ? state : null, true, true, scopedStorage, {
-			userId: owner,
-			isCurrent: () => isCurrent() && version === snapshotVersion
-		});
+		const account = { userId: owner, isCurrent: () => isCurrent() && version === snapshotVersion };
+		let merged: TState | null;
+		if (readPendingSave(owner, descriptor.slug, pendingStorage)) {
+			const value = await uploadPendingSave(
+				owner,
+				descriptor.slug,
+				account.isCurrent,
+				pendingStorage,
+				rawStorage
+			);
+			try {
+				merged = value === null ? null : descriptor.parse(value);
+			} catch {
+				return null;
+			}
+		} else {
+			merged = await base.syncWithCloud(null, true, true, scopedStorage, account);
+		}
 		if (!merged || version !== snapshotVersion || !isCurrent()) return null;
-		dirty = false;
 		state = merged;
 		cacheMetrics(merged);
-		removeStorageKey(dirtyKey, rawStorage);
 		return merged;
 	}
 

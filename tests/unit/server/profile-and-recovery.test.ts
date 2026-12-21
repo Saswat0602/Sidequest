@@ -119,6 +119,7 @@ function createTestRepos() {
 				globalRanking: null,
 				gameStates: [],
 				gameScores: [],
+				scoreReceipts: [],
 				supportTickets
 			});
 		},
@@ -135,7 +136,7 @@ function createTestRepos() {
 					ticketMap.delete(id);
 				}
 			}
-			return Promise.resolve();
+			return Promise.resolve(true);
 		}
 	};
 
@@ -390,7 +391,7 @@ describe('Account profile, email verification, password reset & support service'
 			userId: reg.user.id,
 			confirmHandle: 'racer_new'
 		});
-		expect(deleted).toEqual({ ok: true });
+		expect(deleted).toEqual({ ok: true, deleted: true });
 		expect(await env.users.findById(reg.user.id)).toBeNull();
 		expect(env.sessionMap.size).toBe(0);
 		expect(env.ticketMap.size).toBe(0);

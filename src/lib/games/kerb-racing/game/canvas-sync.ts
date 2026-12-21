@@ -231,11 +231,7 @@ export function applyKerbStepEvents(input: {
 		hud.applyStepEvents(events);
 		sound?.playCue(events.isNewBestLap ? 'best_lap' : 'lap');
 		input.onLapComplete?.(events.completedLapTime);
-		if (
-			events.isNewBestLap &&
-			session.mode === 'time-trial' &&
-			session.ghostRecorder.hasBestGhost()
-		) {
+		if (events.bestGhostUpdated) {
 			input.onBestGhostUpdated?.(
 				events.completedLapTime,
 				session.ghostRecorder.exportBestSamples()

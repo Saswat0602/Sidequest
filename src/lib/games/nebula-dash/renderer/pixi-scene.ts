@@ -35,8 +35,9 @@ export class NebulaPixiScene {
 	private shakeMag = 0;
 	private flashAlpha = 0;
 	private flashColor = 0x68c3c9;
+	private readonly loading = new AbortController();
+	private ownsRenderer = false;
 	private initialized = false;
-	private destroyed = false;
 	private activeDrawCount = 0;
 	private detachContextListeners: (() => void) | null = null;
 
@@ -49,35 +50,49 @@ export class NebulaPixiScene {
 		this.width = Math.max(320, host.clientWidth || 1280);
 		this.height = Math.max(240, host.clientHeight || 720);
 
-		await this.app.init({
-			width: this.width,
-			height: this.height,
-			backgroundColor: this.palette.surround,
-			antialias: true,
-			autoStart: false,
-			sharedTicker: false,
-			preference: ['webgl', 'canvas'],
-			resolution: getCappedDevicePixelRatio(),
-			autoDensity: true
-		});
+		try {
+			await this.app.init({
+				width: this.width,
+				height: this.height,
+				backgroundColor: this.palette.surround,
+				antialias: true,
+				autoStart: false,
+				sharedTicker: false,
+				preference: ['webgl', 'canvas'],
+				resolution: getCappedDevicePixelRatio(),
+				autoDensity: true
+			});
+			this.ownsRenderer = true;
+			if (this.loading.signal.aborted) {
+				this.disposeRenderer();
+				return;
+			}
 
-		if (this.destroyed) {
+			const bank = await createNebulaTextureBank(this.loading.signal);
+			if (this.loading.signal.aborted) {
+				bank.destroy();
+				return;
+			}
+			this.bank = bank;
+			const rig = new NebulaLayerRig(bank, this.palette);
+			this.rig = rig;
+			this.app.stage.addChild(rig.bgLayer, rig.worldLayer, rig.flashOverlay);
+			this.mountCanvas(host, rig, callbacks);
 			this.initialized = true;
+			this.layoutWorld();
+			this.setTickerActive(false);
+		} catch (error: unknown) {
+			if (this.loading.signal.aborted) return;
 			this.destroy();
-			return;
+			throw error;
 		}
+	}
 
-		const bank = await createNebulaTextureBank();
-		if (this.destroyed) {
-			bank.destroy();
-			this.initialized = true;
-			this.destroy();
-			return;
-		}
-		this.bank = bank;
-		const rig = new NebulaLayerRig(bank, this.palette);
-		this.rig = rig;
-
+	private mountCanvas(
+		host: HTMLElement,
+		rig: NebulaLayerRig,
+		callbacks: NebulaSceneCallbacks
+	): void {
 		const canvas = this.app.canvas;
 		canvas.style.display = 'block';
 		canvas.style.width = '100%';
@@ -100,15 +115,11 @@ export class NebulaPixiScene {
 			canvas.removeEventListener('webglcontextrestored', handleRestored);
 		};
 
-		this.app.stage.addChild(rig.bgLayer, rig.worldLayer, rig.flashOverlay);
 		host.appendChild(canvas);
-		this.initialized = true;
-		this.layoutWorld();
-		this.setTickerActive(false);
 	}
 
 	setTickerActive(active: boolean): void {
-		if (this.destroyed || !this.initialized) return;
+		if (!this.initialized) return;
 		if (active) {
 			Ticker.system.start();
 			return;
@@ -131,7 +142,7 @@ export class NebulaPixiScene {
 	}
 
 	resize(width: number, height: number): void {
-		if (!this.initialized || this.destroyed) return;
+		if (!this.initialized) return;
 		this.width = Math.max(320, width);
 		this.height = Math.max(240, height);
 		this.app.renderer.resolution = getCappedDevicePixelRatio();
@@ -184,7 +195,7 @@ export class NebulaPixiScene {
 	}
 
 	render(sim: NebulaSimulation, alpha: number, dt: number): void {
-		if (!this.initialized || this.destroyed || !this.rig) return;
+		if (!this.initialized || !this.rig) return;
 
 		this.rig.updateBackdrop(this.width, this.height, dt, sim, this.palette);
 		this.activeDrawCount = this.rig.syncSimulation(sim, alpha, this.palette);
@@ -227,24 +238,24 @@ export class NebulaPixiScene {
 	}
 
 	destroy(): void {
-		if (this.destroyed) return;
-		this.destroyed = true;
-		if (this.detachContextListeners) {
-			this.detachContextListeners();
-			this.detachContextListeners = null;
-		}
-		if (this.initialized) {
-			Ticker.system.autoStart = false;
-			Ticker.system.stop();
-			Ticker.shared.autoStart = false;
-			Ticker.shared.stop();
-			const canvas = this.app.canvas;
-			canvas?.parentNode?.removeChild(canvas);
-			this.bank?.destroy();
-			this.bank = null;
-			this.rig = null;
-			this.app.destroy(true, { children: true, texture: true });
-		}
+		this.loading.abort();
+		this.disposeRenderer();
+	}
+
+	private disposeRenderer(): void {
+		if (!this.ownsRenderer) return;
+		this.ownsRenderer = false;
+		this.setTickerActive(false);
 		this.initialized = false;
+		this.detachContextListeners?.();
+		this.detachContextListeners = null;
+		this.rig = null;
+		const bank = this.bank;
+		this.bank = null;
+		try {
+			this.app.destroy(true, { children: true, context: true });
+		} finally {
+			bank?.destroy();
+		}
 	}
 }

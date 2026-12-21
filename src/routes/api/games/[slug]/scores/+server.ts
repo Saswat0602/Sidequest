@@ -5,11 +5,14 @@ import { MAX_SCORE_BODY_BYTES, readBoundedJsonBody } from '#lib/server/auth/requ
 import { getServerConfig } from '#lib/server/config/env.js';
 import { getServerRepositories } from '#lib/server/db/container.js';
 import { resolveAvailableGamePlugin } from '#lib/server/games/availability.js';
-import {
-	queryUnifiedGameLeaderboard,
-	submitUnifiedGameScore
-} from '#lib/server/services/game-sync-service.js';
+import { InactiveAccountError } from '#lib/server/repositories/types.js';
+import { queryUnifiedGameLeaderboard } from '#lib/server/services/game-sync-service.js';
 import { validateGameLeaderboardQuery } from '#lib/server/services/game-sync-validation.js';
+import { submitScoreTransaction } from '#lib/server/services/score-submission-service.js';
+
+function rejectedScore(error: string, status: number, retryable: boolean): Response {
+	return json({ error, retryable }, { status, headers: { 'Cache-Control': 'no-store' } });
+}
 
 export const GET: RequestHandler = async ({ params, url, locals }) => {
 	const resolved = await resolveAvailableGamePlugin(params.slug);
@@ -62,15 +65,19 @@ export const GET: RequestHandler = async ({ params, url, locals }) => {
 export const POST: RequestHandler = async ({ request, locals, params }) => {
 	const resolved = await resolveAvailableGamePlugin(params.slug);
 	if (!resolved.ok) {
-		return json({ error: resolved.error }, { status: resolved.status });
+		return rejectedScore(resolved.error, resolved.status, resolved.status === 503);
 	}
 
 	const repos = await getServerRepositories();
 	if (!repos) {
-		return json({ online: false, error: 'Database offline.' }, { status: 503 });
+		return json({ online: false, error: 'Database offline.', retryable: true }, { status: 503 });
 	}
 	if (!locals.user) {
-		return json({ error: 'Sign in to submit scores.' }, { status: 401 });
+		return rejectedScore('Sign in to submit scores.', 401, true);
+	}
+	const expectedUserId = request.headers.get('X-Sidequest-Account');
+	if (expectedUserId !== null && expectedUserId !== locals.user.id) {
+		return rejectedScore('Sign in to the original account to sync this score.', 403, true);
 	}
 
 	const limited = await enforceRateLimit({
@@ -80,30 +87,28 @@ export const POST: RequestHandler = async ({ request, locals, params }) => {
 	});
 	if (limited) return limited;
 
-	const expectedUserId = request.headers.get('X-Sidequest-Account');
-	if (expectedUserId !== null && expectedUserId !== locals.user.id) {
-		return json({ error: 'Sign in to the original account to sync this score.' }, { status: 403 });
-	}
-
 	const bodyResult = await readBoundedJsonBody(request, MAX_SCORE_BODY_BYTES);
 	if (!bodyResult.ok) {
-		return json({ error: bodyResult.error }, { status: bodyResult.status });
+		return rejectedScore(bodyResult.error, bodyResult.status, false);
 	}
 
-	const res = await submitUnifiedGameScore(
-		repos.games,
-		repos.globalLeaderboard,
-		locals.user,
-		params.slug,
-		bodyResult.parsed,
-		{
+	const res = await submitScoreTransaction({
+		transactions: repos.scoreTransactions,
+		games: repos.games,
+		user: locals.user,
+		gameSlug: params.slug,
+		submission: bodyResult.parsed,
+		antiCheat: {
 			secret: getServerConfig().sessionSecret,
-			requireRunToken: true,
-			runTokenRepo: repos.runTokens
+			requireRunToken: true
 		}
-	);
+	}).catch((error: unknown) => {
+		if (error instanceof InactiveAccountError)
+			return { ok: false, status: 401, error: error.message, retryable: true } as const;
+		throw error;
+	});
 	if (!res.ok) {
-		return json({ error: res.error }, { status: res.status });
+		return rejectedScore(res.error, res.status, res.retryable ?? res.status === 409);
 	}
 
 	return json({ online: true, isNewBest: res.isNewBest, entries: res.rows });

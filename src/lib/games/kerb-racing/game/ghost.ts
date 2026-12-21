@@ -1,4 +1,3 @@
-import type { ActiveLapState } from '#lib/games/kerb-racing/game/timing.js';
 import type { VehicleState } from '#lib/games/kerb-racing/physics/types.js';
 
 export interface GhostSample {
@@ -17,308 +16,189 @@ function wrapAngleDiff(target: number, current: number): number {
 	return Math.atan2(Math.sin(diff), Math.cos(diff));
 }
 
-function copyVehicleStateInto(src: VehicleState, dst: VehicleState): void {
-	dst.x = src.x;
-	dst.y = src.y;
-	dst.z = src.z;
-	dst.yaw = src.yaw;
-	dst.vx = src.vx;
-	dst.vz = src.vz;
-	dst.yawRate = src.yawRate;
-	dst.speed = src.speed;
-	dst.forwardSpeed = src.forwardSpeed;
-	dst.lateralSpeed = src.lateralSpeed;
-	dst.slipAngle = src.slipAngle;
-	dst.steerAngle = src.steerAngle;
-	dst.pitch = src.pitch;
-	dst.roll = src.roll;
-	dst.suspensionHeave = src.suspensionHeave;
-	dst.rpm = src.rpm;
-	dst.gear = src.gear;
-	dst.wheelRotation = src.wheelRotation;
-	dst.throttleApplied = src.throttleApplied;
-	dst.brakeApplied = src.brakeApplied;
-	dst.surface = src.surface;
-	dst.onKerb = src.onKerb;
-	dst.trackS = src.trackS;
-	dst.trackD = src.trackD;
-	dst.hitBarrier = src.hitBarrier;
-	dst.distanceTraveled = src.distanceTraveled;
-	dst.tyreSlip = src.tyreSlip;
-	dst.tyreHeat = src.tyreHeat;
-	dst.drsActive = src.drsActive;
-	dst.shiftLight = src.shiftLight;
+const GHOST_SAMPLE_INTERVAL = 1 / 15;
+const SAMPLE_WIDTH = 8;
+export const MAX_GHOST_SECONDS = 600;
+export const MAX_GHOST_SAMPLES = Math.ceil(MAX_GHOST_SECONDS / GHOST_SAMPLE_INTERVAL) + 2;
+
+const POSE_KEYS = ['s', 'x', 'y', 'z', 'yaw', 'steerAngle', 'wheelRotation'] as const;
+
+function isFiniteNumber(value: unknown): value is number {
+	return typeof value === 'number' && Number.isFinite(value);
 }
 
-function createZeroVehicleSnapshot(): VehicleState {
-	return {
-		x: 0,
-		y: 0,
-		z: 0,
-		yaw: 0,
-		vx: 0,
-		vz: 0,
-		yawRate: 0,
-		speed: 0,
-		forwardSpeed: 0,
-		lateralSpeed: 0,
-		slipAngle: 0,
-		steerAngle: 0,
-		pitch: 0,
-		roll: 0,
-		suspensionHeave: 0,
-		rpm: 2200,
-		gear: 1,
-		wheelRotation: 0,
-		throttleApplied: 0,
-		brakeApplied: 0,
-		surface: 'asphalt',
-		onKerb: false,
-		trackS: 0,
-		trackD: 0,
-		hitBarrier: false,
-		distanceTraveled: 0,
-		tyreSlip: 0,
-		tyreHeat: 0.15,
-		drsActive: false,
-		shiftLight: false
-	};
-}
+export function isValidGhostReplay(
+	samples: unknown,
+	lapTimeSeconds = MAX_GHOST_SECONDS
+): samples is readonly GhostSample[] {
+	if (
+		!isFiniteNumber(lapTimeSeconds) ||
+		lapTimeSeconds <= 0 ||
+		lapTimeSeconds > MAX_GHOST_SECONDS ||
+		!Array.isArray(samples) ||
+		samples.length < 2 ||
+		samples.length > MAX_GHOST_SAMPLES
+	)
+		return false;
 
-/**
- * Samples interpolated ghost car pose at elapsedLapTime into outState without allocations.
- */
-export function sampleGhostAtTime(
-	samples: readonly GhostSample[],
-	elapsedLapTime: number,
-	outState: VehicleState
-): boolean {
-	const count = samples.length;
-	if (count === 0) return false;
-	if (count === 1 || elapsedLapTime <= samples[0].time) {
-		const p = samples[0];
-		outState.x = p.x;
-		outState.y = p.y;
-		outState.z = p.z;
-		outState.yaw = p.yaw;
-		outState.steerAngle = p.steerAngle;
-		outState.wheelRotation = p.wheelRotation;
-		return true;
+	let previous = -1;
+	for (const raw of samples as readonly unknown[]) {
+		if (!raw || typeof raw !== 'object') return false;
+		const sample = raw as Partial<GhostSample>;
+		if (
+			!isFiniteNumber(sample.time) ||
+			sample.time < 0 ||
+			sample.time <= previous ||
+			sample.time > lapTimeSeconds
+		)
+			return false;
+		if (!POSE_KEYS.every((key) => isFiniteNumber(sample[key]))) return false;
+		previous = sample.time;
 	}
-
-	const last = samples[count - 1];
-	if (elapsedLapTime >= last.time) {
-		outState.x = last.x;
-		outState.y = last.y;
-		outState.z = last.z;
-		outState.yaw = last.yaw;
-		outState.steerAngle = last.steerAngle;
-		outState.wheelRotation = last.wheelRotation;
-		return true;
-	}
-
-	let low = 0;
-	let high = count - 1;
-	while (low + 1 < high) {
-		const mid = (low + high) >> 1;
-		if (samples[mid].time <= elapsedLapTime) {
-			low = mid;
-		} else {
-			high = mid;
-		}
-	}
-
-	const a = samples[low];
-	const b = samples[high];
-	const span = b.time - a.time;
-	const t = span > 1e-6 ? (elapsedLapTime - a.time) / span : 0;
-
-	outState.x = a.x + (b.x - a.x) * t;
-	outState.y = a.y + (b.y - a.y) * t;
-	outState.z = a.z + (b.z - a.z) * t;
-	outState.yaw = a.yaw + wrapAngleDiff(b.yaw, a.yaw) * t;
-	outState.steerAngle = a.steerAngle + (b.steerAngle - a.steerAngle) * t;
-	outState.wheelRotation = a.wheelRotation + (b.wheelRotation - a.wheelRotation) * t;
 	return true;
 }
 
-const GHOST_SAMPLE_INTERVAL = 1 / 15;
+function writeSample(
+	buffer: Float64Array,
+	index: number,
+	time: number,
+	s: number,
+	pose: Omit<GhostSample, 'time' | 's'>
+): void {
+	const offset = index * SAMPLE_WIDTH;
+	buffer[offset] = time;
+	buffer[offset + 1] = s;
+	buffer[offset + 2] = pose.x;
+	buffer[offset + 3] = pose.y;
+	buffer[offset + 4] = pose.z;
+	buffer[offset + 5] = pose.yaw;
+	buffer[offset + 6] = pose.steerAngle;
+	buffer[offset + 7] = pose.wheelRotation;
+}
 
-/**
- * Records current-lap poses at ~15 Hz and stores personal-best Time Trial lap
- * trajectories for translucent ghost car playback.
- */
+function samplePose(buffer: Float64Array, count: number, time: number, out: VehicleState): void {
+	let low = 0;
+	let high = count - 1;
+	if (time <= buffer[0]) high = low;
+	else if (time >= buffer[high * SAMPLE_WIDTH]) low = high;
+	while (low + 1 < high) {
+		const mid = (low + high) >> 1;
+		if (buffer[mid * SAMPLE_WIDTH] <= time) low = mid;
+		else high = mid;
+	}
+	const a = low * SAMPLE_WIDTH;
+	const b = high * SAMPLE_WIDTH;
+	const span = buffer[b] - buffer[a];
+	const t = span > 1e-6 ? (time - buffer[a]) / span : 0;
+	out.x = buffer[a + 2] + (buffer[b + 2] - buffer[a + 2]) * t;
+	out.y = buffer[a + 3] + (buffer[b + 3] - buffer[a + 3]) * t;
+	out.z = buffer[a + 4] + (buffer[b + 4] - buffer[a + 4]) * t;
+	out.yaw = buffer[a + 5] + wrapAngleDiff(buffer[b + 5], buffer[a + 5]) * t;
+	out.steerAngle = buffer[a + 6] + (buffer[b + 6] - buffer[a + 6]) * t;
+	out.wheelRotation = buffer[a + 7] + (buffer[b + 7] - buffer[a + 7]) * t;
+}
+
+/** Keeps the active lap and personal-best pose history in fixed-size packed buffers. */
 export class LapGhostRecorder {
-	private currentSamples: GhostSample[] = [];
-	private bestSamples: GhostSample[] = [];
+	private current: Float64Array;
+	private best: Float64Array;
+	private currentCount = 0;
+	private bestCount = 0;
 	private sampleTimer = 0;
+	private truncated = false;
+
+	constructor(enabled = true) {
+		const size = enabled ? MAX_GHOST_SAMPLES * SAMPLE_WIDTH : 0;
+		this.current = new Float64Array(size);
+		this.best = new Float64Array(size);
+	}
 
 	record(elapsedLapTime: number, state: VehicleState, dt: number): void {
-		this.sampleTimer += dt;
-		if (this.currentSamples.length > 0 && this.sampleTimer < GHOST_SAMPLE_INTERVAL) {
+		if (this.truncated || this.current.length === 0) return;
+		if (elapsedLapTime > MAX_GHOST_SECONDS || this.currentCount >= MAX_GHOST_SAMPLES) {
+			this.truncated = true;
 			return;
 		}
+		this.sampleTimer += dt;
+		if (this.currentCount > 0 && this.sampleTimer < GHOST_SAMPLE_INTERVAL) return;
+		writeSample(this.current, this.currentCount, elapsedLapTime, state.trackS, state);
+		this.currentCount += 1;
 		this.sampleTimer = 0;
-		this.currentSamples.push({
-			time: elapsedLapTime,
-			s: state.trackS,
-			x: state.x,
-			y: state.y,
-			z: state.z,
-			yaw: state.yaw,
-			steerAngle: state.steerAngle,
-			wheelRotation: state.wheelRotation
-		});
 	}
 
 	truncateAfterTime(elapsedLapTime: number): void {
 		while (
-			this.currentSamples.length > 0 &&
-			this.currentSamples[this.currentSamples.length - 1].time > elapsedLapTime
+			this.currentCount > 0 &&
+			this.current[(this.currentCount - 1) * SAMPLE_WIDTH] > elapsedLapTime
 		) {
-			this.currentSamples.pop();
+			this.currentCount -= 1;
 		}
+		this.truncated = elapsedLapTime > MAX_GHOST_SECONDS || this.currentCount >= MAX_GHOST_SAMPLES;
 		this.sampleTimer = GHOST_SAMPLE_INTERVAL;
 	}
 
-	promoteCurrentLapToBest(): void {
-		if (this.currentSamples.length === 0) return;
-		this.bestSamples = this.currentSamples;
-		this.currentSamples = [];
-		this.sampleTimer = 0;
+	completeBestLap(lapTimeSeconds: number, state: VehicleState): boolean {
+		const complete =
+			!this.truncated &&
+			lapTimeSeconds <= MAX_GHOST_SECONDS &&
+			this.currentCount > 0 &&
+			this.currentCount < MAX_GHOST_SAMPLES &&
+			lapTimeSeconds > this.current[(this.currentCount - 1) * SAMPLE_WIDTH];
+		if (complete) {
+			writeSample(this.current, this.currentCount, lapTimeSeconds, state.trackS, state);
+			const previousBest = this.best;
+			this.best = this.current;
+			this.bestCount = this.currentCount + 1;
+			this.current = previousBest;
+		}
+		this.resetCurrentLap();
+		return complete;
 	}
 
 	resetCurrentLap(): void {
-		this.currentSamples = [];
+		this.currentCount = 0;
 		this.sampleTimer = 0;
+		this.truncated = false;
 	}
 
 	resetAll(): void {
-		this.currentSamples = [];
-		this.bestSamples = [];
-		this.sampleTimer = 0;
+		this.resetCurrentLap();
+		this.bestCount = 0;
 	}
 
 	hasBestGhost(): boolean {
-		return this.bestSamples.length > 1;
-	}
-
-	getBestSampleCount(): number {
-		return this.bestSamples.length;
+		return this.bestCount > 1;
 	}
 
 	exportBestSamples(): GhostSample[] {
-		return this.bestSamples.map((s) => ({ ...s }));
+		const samples: GhostSample[] = [];
+		for (let i = 0; i < this.bestCount * SAMPLE_WIDTH; i += SAMPLE_WIDTH) {
+			samples.push({
+				time: this.best[i],
+				s: this.best[i + 1],
+				x: this.best[i + 2],
+				y: this.best[i + 3],
+				z: this.best[i + 4],
+				yaw: this.best[i + 5],
+				steerAngle: this.best[i + 6],
+				wheelRotation: this.best[i + 7]
+			});
+		}
+		return samples;
 	}
 
 	loadBestSamples(samples: readonly GhostSample[]): void {
-		this.bestSamples = samples.map((s) => ({ ...s }));
+		if (this.best.length === 0 || !isValidGhostReplay(samples)) return;
+		for (let i = 0; i < samples.length; i += 1) {
+			const sample = samples[i];
+			writeSample(this.best, i, sample.time, sample.s, sample);
+		}
+		this.bestCount = samples.length;
 	}
 
 	sampleBestInto(elapsedLapTime: number, outState: VehicleState): boolean {
-		return sampleGhostAtTime(this.bestSamples, elapsedLapTime, outState);
-	}
-}
-
-interface RewindSlot {
-	readonly vehicle: VehicleState;
-	readonly lapState: ActiveLapState;
-	unwrappedProgress: number;
-}
-
-export const REWIND_CAPACITY = 90;
-const REWIND_CAPTURE_INTERVAL = 1 / 30;
-
-/**
- * Fixed-capacity 3-second rewind ring buffer (~30 Hz snapshots) using pre-allocated slots
- * for zero-allocation capture and rewind playback in Time Trial.
- */
-export class RewindRingBuffer {
-	private readonly slots: RewindSlot[];
-	private head = 0;
-	private count = 0;
-	private captureTimer = 0;
-
-	constructor(capacity = REWIND_CAPACITY) {
-		this.slots = [];
-		for (let i = 0; i < capacity; i += 1) {
-			this.slots.push({
-				vehicle: createZeroVehicleSnapshot(),
-				lapState: {
-					lap: 1,
-					currentLapTime: 0,
-					highestSector: 0,
-					sector1Time: null,
-					sector2Time: null
-				},
-				unwrappedProgress: 0
-			});
-		}
-	}
-
-	capture(
-		vehicle: VehicleState,
-		lapState: ActiveLapState,
-		unwrappedProgress: number,
-		dt: number
-	): void {
-		this.captureTimer += dt;
-		if (this.count > 0 && this.captureTimer < REWIND_CAPTURE_INTERVAL) {
-			return;
-		}
-		this.captureTimer = 0;
-
-		const cap = this.slots.length;
-		const writeIdx = (this.head + this.count) % cap;
-		if (this.count < cap) {
-			this.count += 1;
-		} else {
-			this.head = (this.head + 1) % cap;
-		}
-
-		const slot = this.slots[writeIdx];
-		copyVehicleStateInto(vehicle, slot.vehicle);
-		slot.lapState.lap = lapState.lap;
-		slot.lapState.currentLapTime = lapState.currentLapTime;
-		slot.lapState.highestSector = lapState.highestSector;
-		slot.lapState.sector1Time = lapState.sector1Time;
-		slot.lapState.sector2Time = lapState.sector2Time;
-		slot.unwrappedProgress = unwrappedProgress;
-	}
-
-	popInto(
-		outVehicle: VehicleState,
-		outLapState: ActiveLapState
-	): { popped: boolean; unwrappedProgress: number } {
-		if (this.count === 0) {
-			return { popped: false, unwrappedProgress: 0 };
-		}
-
-		const cap = this.slots.length;
-		const latestIdx = (this.head + this.count - 1) % cap;
-		this.count -= 1;
-
-		const slot = this.slots[latestIdx];
-		copyVehicleStateInto(slot.vehicle, outVehicle);
-		outLapState.lap = slot.lapState.lap;
-		outLapState.currentLapTime = slot.lapState.currentLapTime;
-		outLapState.highestSector = slot.lapState.highestSector;
-		outLapState.sector1Time = slot.lapState.sector1Time;
-		outLapState.sector2Time = slot.lapState.sector2Time;
-		return { popped: true, unwrappedProgress: slot.unwrappedProgress };
-	}
-
-	getCount(): number {
-		return this.count;
-	}
-
-	getFillRatio(): number {
-		return this.count / this.slots.length;
-	}
-
-	clear(): void {
-		this.head = 0;
-		this.count = 0;
-		this.captureTimer = 0;
+		if (!this.hasBestGhost()) return false;
+		samplePose(this.best, this.bestCount, elapsedLapTime, outState);
+		return true;
 	}
 }

@@ -1,4 +1,4 @@
-import type { GhostSample } from '#lib/games/kerb-racing/game/ghost.js';
+import { isValidGhostReplay, type GhostSample } from '#lib/games/kerb-racing/game/ghost.js';
 import type { CarId, HandlingPresetId, LiveryId } from '#lib/games/kerb-racing/physics/catalog.js';
 import { createKerbScoreSubmission } from '#lib/games/kerb-racing/progression/storage.js';
 import type { SessionMode } from '#lib/games/kerb-racing/progression/types.js';
@@ -41,7 +41,11 @@ export async function fetchOwnerTimeTrialGhost(
 ): Promise<readonly GhostSample[] | null> {
 	if (!owner || owner !== authState.user?.id || mode !== 'time-trial') return null;
 	const stored = await loadReplayRecord<GhostSample>(owner, 'kerb-racing', `${trackId}:time-trial`);
-	return stored && stored.samples.length > 1 ? stored.samples : null;
+	return stored &&
+		owner === authState.user?.id &&
+		isValidGhostReplay(stored.samples, stored.lapTimeSeconds)
+		? stored.samples
+		: null;
 }
 
 export function saveOwnerTimeTrialGhost(
@@ -52,6 +56,8 @@ export function saveOwnerTimeTrialGhost(
 	samples: readonly GhostSample[]
 ): void {
 	if (!owner || owner !== authState.user?.id || mode !== 'time-trial') return;
+	if (samples.at(-1)?.time !== lapTimeSeconds || !isValidGhostReplay(samples, lapTimeSeconds))
+		return;
 	void saveReplayRecord({
 		ownerId: owner,
 		gameSlug: 'kerb-racing',

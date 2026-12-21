@@ -10,6 +10,7 @@ import type { ServerRepositories } from '#lib/server/db/container.js';
 import type { MailMessage, MailSender, MailSendResult } from '#lib/server/email/mailer.js';
 import {
 	GLOBAL_RANKING_VERSION,
+	InactiveAccountError,
 	type AuthTokenDoc,
 	type GameFlagDoc,
 	type GamePeriodScoreDoc,
@@ -20,6 +21,9 @@ import {
 	type GlobalRankingDoc,
 	type RunTokenDoc,
 	type RunTokenRepository,
+	type ScoreReceiptDoc,
+	type ScoreReceiptKey,
+	type ScoreTransactionScope,
 	type SessionDoc,
 	type SupportTicketDoc,
 	type UnifiedGameRepository,
@@ -64,6 +68,18 @@ export interface InMemoryServerStore {
 	readonly mailer: MailSender;
 	readonly repositories: ServerRepositories;
 	readonly reset: () => void;
+}
+
+function snapshotMap<K, V>(map: Map<K, V>): () => void {
+	const copy = new Map(map);
+	return () => {
+		map.clear();
+		for (const [key, value] of copy) map.set(key, value);
+	};
+}
+
+function receiptKey(key: ScoreReceiptKey): string {
+	return JSON.stringify([key.userId, key.gameSlug, key.submissionId]);
 }
 
 function compareGlobalDocs(a: GlobalRankingDoc, b: GlobalRankingDoc): number {
@@ -336,6 +352,7 @@ export function createInMemoryServerStore(
 	const gameScoresMap = new Map<string, GameScoreDoc>();
 	const gamePeriodScoresMap = new Map<string, GamePeriodScoreDoc>();
 	const runTokensMap = new Map<string, RunTokenDoc>();
+	const scoreReceiptsMap = new Map<string, ScoreReceiptDoc>();
 	const rateLimitsMap = new Map<string, { count: number; expiresAtMs: number }>();
 	const gameFlagsMap = new Map<string, GameFlagDoc>();
 	const telemetryDailyMap = new Map<string, GameTelemetryDailyDoc>();
@@ -353,6 +370,18 @@ export function createInMemoryServerStore(
 		supportTicketsMap,
 		rateLimitsMap
 	);
+	const scoreScope: ScoreTransactionScope = {
+		rankings: createGlobalRepo(globalRankingsMap),
+		games: createGamesRepo(gameStatesMap, gameScoresMap, gamePeriodScoresMap),
+		runTokens: createRunTokenRepo(runTokensMap),
+		fenceUser: (userId) =>
+			usersMap.has(userId) ? Promise.resolve() : Promise.reject(new InactiveAccountError()),
+		getReceipt: (key) => Promise.resolve(scoreReceiptsMap.get(receiptKey(key)) ?? null),
+		insertReceipt: (receipt) => {
+			scoreReceiptsMap.set(receiptKey(receipt), receipt);
+			return Promise.resolve();
+		}
+	};
 
 	const repositories: ServerRepositories = {
 		config,
@@ -367,13 +396,40 @@ export function createInMemoryServerStore(
 			gameScoresMap,
 			gamePeriodScoresMap,
 			runTokensMap,
+			scoreReceiptsMap,
 			rateLimitsMap
 		}),
 		authTokens,
 		support,
-		globalLeaderboard: createGlobalRepo(globalRankingsMap),
-		games: createGamesRepo(gameStatesMap, gameScoresMap, gamePeriodScoresMap),
-		runTokens: createRunTokenRepo(runTokensMap),
+		globalLeaderboard: scoreScope.rankings,
+		games: scoreScope.games,
+		accountDeletions: {
+			request: (userId) => Promise.resolve(usersMap.delete(userId)),
+			finishPending: () => Promise.resolve({ deleted: 0, pending: 0 })
+		},
+		async writeGameState(userId, write) {
+			await scoreScope.fenceUser(userId);
+			return write(scoreScope.games);
+		},
+		scoreTransactions: {
+			getReceipt: scoreScope.getReceipt,
+			async transact(write) {
+				const restore = [
+					snapshotMap(globalRankingsMap),
+					snapshotMap(gameStatesMap),
+					snapshotMap(gameScoresMap),
+					snapshotMap(gamePeriodScoresMap),
+					snapshotMap(runTokensMap),
+					snapshotMap(scoreReceiptsMap)
+				];
+				try {
+					return await write(scoreScope);
+				} catch (error: unknown) {
+					for (const rollback of restore) rollback();
+					throw error;
+				}
+			}
+		},
 		rateLimits
 	};
 
@@ -387,6 +443,7 @@ export function createInMemoryServerStore(
 		gameScoresMap.clear();
 		gamePeriodScoresMap.clear();
 		runTokensMap.clear();
+		scoreReceiptsMap.clear();
 		rateLimitsMap.clear();
 		gameFlagsMap.clear();
 		telemetryDailyMap.clear();

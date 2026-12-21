@@ -14,6 +14,18 @@ Append major cross-cutting architectural choices here so future agents preserve 
   - **Decision**: Public leaderboard submissions (`POST /api/games/[slug]/scores`) validate single-use HMAC-SHA256 `runToken`s (`POST /api/games/[slug]/session`) against user identity, game slug, expiry, and `getMinRunDurationMs`.
   - **Why**: Blocks client-fabricated score submissions and instant replay cheating while staying backwards-compatible with offline `score-outbox.ts` retries.
 
+- **Atomic Score Submissions**:
+  - **Decision**: Commit the run claim, score rows, derived progress, global ranking, and account-scoped submission receipt in one MongoDB transaction. A retry uses the receipt to return the original outcome and bucket assignment.
+  - **Why**: A failed write leaves the run available for retry, and a lost response cannot add another result or put the result in a newer period. CI runs transaction recovery tests against a MongoDB replica set.
+
+- **Recoverable Account Deletion**:
+  - **Decision**: Save the deletion marker and retry time on the account row, then delete dependent records before removing that row. Account-owned writes update the active account in their transaction to serialize with the deletion marker. The scheduled retry job claims due work with a lease.
+  - **Why**: A failed cleanup leaves enough information to retry, and a write that overlaps deletion either commits before cleanup or observes the inactive account.
+
+- **Pending Account Saves**:
+  - **Decision**: Keep the newest pending save per account and game in durable browser storage and retry it with its original write revision. Convert older tab dirty markers once. Keep a memory fallback and expose its limits in the UI when durable storage fails.
+  - **Why**: An upload failure can outlive a tab or sign-out, and an earlier acknowledgement must preserve any newer queued state.
+
 - **Static Audio Pack & Runtime Manifest (`static/audio/audio_manifest.json`)**:
   - **Decision**: Serve 168 sound cues across 14 packs cleanly from `static/audio/` through `platformAudio` (`src/lib/platform/audio/audio-engine.ts`), reading `src` / `loop` / `volume` / `jitter` from `/audio/audio_manifest.json` at runtime.
   - **Why**: Zero JS bundle bloat, lazy per-game loading (~0.4–1 MB per game), non-BGM continuous loop tracking (`playLoop` / `stopLoop`), buffer eviction on exit (`releaseGame`), and zero-code `.wav` -> `.ogg` / CC0 replacements.

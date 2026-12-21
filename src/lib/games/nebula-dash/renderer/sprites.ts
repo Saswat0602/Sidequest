@@ -90,55 +90,82 @@ function bakeSparkDot(): Texture {
 	return Texture.from(c);
 }
 
-async function rasterizeSvgTexture(key: SpriteKey): Promise<Texture> {
+function loadSvg(key: SpriteKey, signal: AbortSignal): Promise<HTMLImageElement | null> {
+	signal.throwIfAborted();
+	const img = new Image();
+	return new Promise((resolve, reject) => {
+		const detach = (): void => {
+			img.removeEventListener('load', onLoad);
+			img.removeEventListener('error', onError);
+			signal.removeEventListener('abort', onAbort);
+		};
+		const onLoad = (): void => {
+			detach();
+			resolve(img);
+		};
+		const onError = (): void => {
+			detach();
+			resolve(null);
+		};
+		const onAbort = (): void => {
+			detach();
+			img.removeAttribute('src');
+			reject(new DOMException('Sprite loading was cancelled', 'AbortError'));
+		};
+		img.addEventListener('load', onLoad);
+		img.addEventListener('error', onError);
+		signal.addEventListener('abort', onAbort);
+		img.src = createSpriteDataUri(key);
+	});
+}
+
+function rasterizeSvgTexture(key: SpriteKey, img: HTMLImageElement | null): Texture {
 	const def = NEBULA_SVG_DEFS[key];
 	const scale = 1.5;
 	const c = makeCanvas(Math.round(def.w * scale), Math.round(def.h * scale));
-	const img = new Image();
-	const loaded = await new Promise<boolean>((resolve) => {
-		img.addEventListener('load', () => resolve(true), { once: true });
-		img.addEventListener('error', () => resolve(false), { once: true });
-		img.src = createSpriteDataUri(key);
-	});
 	const ctx = c.getContext('2d');
-	if (ctx && loaded) {
+	if (ctx && img) {
 		ctx.drawImage(img, 0, 0, c.width, c.height);
 	}
 	return Texture.from(c);
 }
 
-export async function createNebulaTextureBank(): Promise<NebulaTextureBank> {
-	const keys = Object.keys(NEBULA_SVG_DEFS) as SpriteKey[];
-	const bakedEntries = await Promise.all(
-		keys.map(async (key) => [key, await rasterizeSvgTexture(key)] as const)
-	);
+export async function createNebulaTextureBank(signal: AbortSignal): Promise<NebulaTextureBank> {
+	const loading = new AbortController();
+	const loadSignal = AbortSignal.any([signal, loading.signal]);
 	const spriteMap: Partial<Record<SpriteKey, Texture>> = {};
 	const allTextures: Texture[] = [];
-	for (const [key, tex] of bakedEntries) {
-		spriteMap[key] = tex;
-		allTextures.push(tex);
-	}
-	const glowHalo = bakeGlowHalo();
-	const bulletBolt = bakeBulletBolt();
-	const bulletOrb = bakeBulletOrb();
-	const scrapDiamond = bakeScrapDiamond();
-	const sparkDot = bakeSparkDot();
-	allTextures.push(glowHalo, bulletBolt, bulletOrb, scrapDiamond, sparkDot);
-
-	let disposed = false;
-	return {
-		sprites: spriteMap as Record<SpriteKey, Texture>,
-		glowHalo,
-		bulletBolt,
-		bulletOrb,
-		scrapDiamond,
-		sparkDot,
-		destroy: () => {
-			if (disposed) return;
-			disposed = true;
-			for (let i = 0; i < allTextures.length; i += 1) {
-				allTextures[i].destroy(true);
-			}
-		}
+	const own = (texture: Texture): Texture => {
+		allTextures.push(texture);
+		return texture;
 	};
+	const destroy = (): void => {
+		for (const texture of allTextures) texture.destroy(true);
+		allTextures.length = 0;
+	};
+
+	try {
+		const keys = Object.keys(NEBULA_SVG_DEFS) as SpriteKey[];
+		await Promise.all(
+			keys.map(async (key) => {
+				const image = await loadSvg(key, loadSignal);
+				loadSignal.throwIfAborted();
+				spriteMap[key] = own(rasterizeSvgTexture(key, image));
+			})
+		);
+		loadSignal.throwIfAborted();
+		return {
+			sprites: spriteMap as Record<SpriteKey, Texture>,
+			glowHalo: own(bakeGlowHalo()),
+			bulletBolt: own(bakeBulletBolt()),
+			bulletOrb: own(bakeBulletOrb()),
+			scrapDiamond: own(bakeScrapDiamond()),
+			sparkDot: own(bakeSparkDot()),
+			destroy
+		};
+	} catch (error: unknown) {
+		loading.abort();
+		destroy();
+		throw error;
+	}
 }

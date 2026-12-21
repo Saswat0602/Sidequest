@@ -2,7 +2,10 @@ import { MongoClient, type Db } from 'mongodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ensureSideQuestIndexes, SIDEQUEST_INDEX_SPECS } from '#lib/server/db/index-specs.js';
 import { migrateSideQuestDatabase } from '#lib/server/db/migrations.js';
-import type { SideQuestCollections } from '#lib/server/db/mongo.js';
+import {
+	bindMongoCollections,
+	type SideQuestCollections
+} from '#lib/server/db/mongo-collections.js';
 import {
 	createMongoAuthTokenRepository,
 	createMongoProfileRepository,
@@ -20,19 +23,12 @@ import {
 import {
 	DuplicateKeyError,
 	GLOBAL_RANKING_VERSION,
-	type AuthTokenDoc,
-	type GameFlagDoc,
-	type GamePeriodScoreDoc,
-	type GameScoreDoc,
 	type GameStateDoc,
-	type GameTelemetryDailyDoc,
-	type GlobalRankingDoc,
-	type RateLimitDoc,
-	type RunTokenDoc,
-	type SessionDoc,
-	type SupportTicketDoc,
-	type UserDoc
+	type ScoreTransactionRepository
 } from '#lib/server/repositories/types.js';
+import { getLeaderboardBucketKey } from '#lib/server/services/game-sync-validation.js';
+import { submitScoreTransaction } from '#lib/server/services/score-submission-service.js';
+import { scoreAttempt, seedAccount } from './mongo-score-fixture.js';
 
 const testMongoUri = process.env.TEST_MONGODB_URI?.trim() ?? '';
 const requireMongo = process.env.REQUIRE_MONGO_INTEGRATION === '1';
@@ -41,21 +37,72 @@ if (requireMongo && !testMongoUri) {
 	throw new Error('REQUIRE_MONGO_INTEGRATION=1 is set but TEST_MONGODB_URI is empty.');
 }
 
-function buildCollections(db: Db): SideQuestCollections {
+const scoreWrites = [
+	'run token',
+	'all-time',
+	'daily',
+	'weekly',
+	'progress',
+	'ranking',
+	'receipt'
+] as const;
+type ScoreWrite = (typeof scoreWrites)[number];
+
+function failAfterScoreWrite(
+	transactions: ScoreTransactionRepository,
+	failure: ScoreWrite
+): ScoreTransactionRepository {
+	const check = (write: ScoreWrite): void => {
+		if (write === failure) throw new Error(`Interrupted after ${write} write`);
+	};
 	return {
-		db,
-		users: db.collection<UserDoc>('users'),
-		sessions: db.collection<SessionDoc>('sessions'),
-		authTokens: db.collection<AuthTokenDoc>('auth_tokens'),
-		supportTickets: db.collection<SupportTicketDoc>('support_tickets'),
-		globalRankings: db.collection<GlobalRankingDoc>('global_rankings'),
-		gameStates: db.collection<GameStateDoc>('game_states'),
-		gameScores: db.collection<GameScoreDoc>('game_scores'),
-		gamePeriodScores: db.collection<GamePeriodScoreDoc>('game_period_scores'),
-		runTokens: db.collection<RunTokenDoc>('run_tokens'),
-		rateLimits: db.collection<RateLimitDoc>('rate_limits'),
-		gameFlags: db.collection<GameFlagDoc>('game_flags'),
-		gameTelemetryDaily: db.collection<GameTelemetryDailyDoc>('game_telemetry_daily')
+		...transactions,
+		transact: (write) =>
+			transactions.transact((scope) => {
+				const upsertPeriod = scope.games.upsertPeriodScore;
+				if (!upsertPeriod) throw new Error('Missing period repository');
+				return write({
+					...scope,
+					games: {
+						...scope.games,
+						async upsertGameScore(...args) {
+							const result = await scope.games.upsertGameScore(...args);
+							check('all-time');
+							return result;
+						},
+						async upsertPeriodScore(doc, revision) {
+							const result = await upsertPeriod(doc, revision);
+							check(doc.period);
+							return result;
+						},
+						async saveGameState(...args) {
+							const result = await scope.games.saveGameState(...args);
+							check('progress');
+							return result;
+						}
+					},
+					rankings: {
+						...scope.rankings,
+						async upsertRanking(...args) {
+							const result = await scope.rankings.upsertRanking(...args);
+							check('ranking');
+							return result;
+						}
+					},
+					runTokens: {
+						...scope.runTokens,
+						async consumeRunIdOnce(input) {
+							const result = await scope.runTokens.consumeRunIdOnce(input);
+							check('run token');
+							return result;
+						}
+					},
+					async insertReceipt(receipt) {
+						await scope.insertReceipt(receipt);
+						check('receipt');
+					}
+				});
+			})
 	};
 }
 
@@ -70,7 +117,7 @@ describe.skipIf(!testMongoUri)(
 			client = new MongoClient(testMongoUri, { serverSelectionTimeoutMS: 5_000 });
 			await client.connect();
 			db = client.db(`side_quest_int_${Date.now()}`);
-			cols = buildCollections(db);
+			cols = bindMongoCollections(db);
 			await ensureSideQuestIndexes(db);
 		});
 
@@ -79,7 +126,7 @@ describe.skipIf(!testMongoUri)(
 			if (client) await client.close();
 		});
 
-		it('creates all 26 indexes across 11 collections including TTL & partial unique constraints', async () => {
+		it('creates all declared indexes including TTL and partial unique constraints', async () => {
 			const expectedByCollection = new Map<string, number>();
 			for (const spec of SIDEQUEST_INDEX_SPECS) {
 				expectedByCollection.set(
@@ -209,6 +256,7 @@ describe.skipIf(!testMongoUri)(
 			const support = createMongoSupportRepository(cols);
 			const now = new Date();
 
+			await seedAccount(cols, 'u-occ-1');
 			const initialState: GameStateDoc = {
 				revision: 1,
 				userId: 'u-occ-1',
@@ -310,6 +358,109 @@ describe.skipIf(!testMongoUri)(
 			expect(await globalRepo.getUserGlobalRank?.('u-legacy-1')).toMatchObject({
 				rank: 1,
 				arcadePoints: 120
+			});
+		});
+
+		it.each(scoreWrites)(
+			'rolls back every score write after an interruption at %s',
+			async (stage) => {
+				const input = await scoreAttempt(cols, stage, Date.now());
+				const filter = { userId: input.user.id };
+				const interrupted = failAfterScoreWrite(input.transactions, stage);
+				await expect(
+					submitScoreTransaction({ ...input, transactions: interrupted })
+				).rejects.toThrow(`Interrupted after ${stage} write`);
+
+				const collections = [
+					cols.runTokens,
+					cols.gameScores,
+					cols.gamePeriodScores,
+					cols.gameStates,
+					cols.globalRankings,
+					cols.scoreReceipts
+				];
+				for (const collection of collections)
+					expect(await collection.countDocuments(filter)).toBe(0);
+
+				await expect(submitScoreTransaction(input)).resolves.toMatchObject({
+					ok: true,
+					isNewBest: true
+				});
+				const counts = await Promise.all(
+					collections.map((collection) => collection.countDocuments(filter))
+				);
+				expect(counts).toEqual([1, 1, 2, 1, 1, 1]);
+				await expect(cols.globalRankings.findOne(filter)).resolves.toMatchObject({ raceWins: 1 });
+			}
+		);
+
+		it('recovers a lost acknowledgement and concurrent retries in the original UTC buckets', async () => {
+			const today = new Date();
+			const nextMonday = Date.UTC(
+				today.getUTCFullYear(),
+				today.getUTCMonth(),
+				today.getUTCDate() + ((8 - today.getUTCDay()) % 7) + 7
+			);
+			const acceptedAt = new Date(nextMonday - 1_000);
+			const input = await scoreAttempt(cols, 'lost-ack', acceptedAt.getTime());
+			const responses = await Promise.all([
+				submitScoreTransaction(input),
+				submitScoreTransaction(input)
+			]);
+			expect(responses).toMatchObject([
+				{ ok: true, isNewBest: true },
+				{ ok: true, isNewBest: true }
+			]);
+
+			const retry = { ...input, antiCheat: { ...input.antiCheat, nowMs: nextMonday + 86_400_000 } };
+			await expect(submitScoreTransaction(retry)).resolves.toMatchObject({
+				ok: true,
+				isNewBest: true
+			});
+			await seedAccount(cols, 'other-account');
+			await expect(
+				submitScoreTransaction({ ...retry, user: { ...retry.user, id: 'other-account' } })
+			).resolves.toMatchObject({ ok: false, status: 400 });
+			const userId = input.user.id;
+			const dailyBucketKey = getLeaderboardBucketKey('daily', acceptedAt);
+			const weeklyBucketKey = getLeaderboardBucketKey('weekly', acceptedAt);
+			const periods = await cols.gamePeriodScores.find({ userId }).sort({ period: 1 }).toArray();
+			expect(periods).toMatchObject([
+				{ period: 'daily', bucketKey: dailyBucketKey, revision: 1 },
+				{ period: 'weekly', bucketKey: weeklyBucketKey, revision: 1 }
+			]);
+			expect(await cols.scoreReceipts.find({ userId }).toArray()).toMatchObject([
+				{ acceptedAt, dailyBucketKey, weeklyBucketKey, isNewBest: true }
+			]);
+			expect(await cols.gameScores.findOne({ userId })).toMatchObject({ revision: 1 });
+			expect(await cols.globalRankings.findOne({ userId })).toMatchObject({
+				revision: 1,
+				raceWins: 1
+			});
+		});
+
+		it('rolls back the claim and all-time row when period revision retries are exhausted', async () => {
+			const input = await scoreAttempt(cols, 'period-conflict', Date.now());
+			const transactions: ScoreTransactionRepository = {
+				...input.transactions,
+				transact: (write) =>
+					input.transactions.transact((scope) =>
+						write({
+							...scope,
+							games: { ...scope.games, upsertPeriodScore: () => Promise.resolve(false) }
+						})
+					)
+			};
+			await expect(submitScoreTransaction({ ...input, transactions })).resolves.toMatchObject({
+				ok: false,
+				status: 409
+			});
+			const userId = input.user.id;
+			expect(await cols.runTokens.findOne({ userId })).toBeNull();
+			expect(await cols.gameScores.findOne({ userId })).toBeNull();
+			await expect(submitScoreTransaction(input)).resolves.toMatchObject({
+				ok: true,
+				isNewBest: true
 			});
 		});
 	}

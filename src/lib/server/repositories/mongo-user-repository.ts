@@ -1,5 +1,9 @@
 import type { SideQuestCollections } from '#lib/server/db/mongo.js';
 import {
+	ACTIVE_ACCOUNT,
+	writeForActiveAccount
+} from '#lib/server/repositories/mongo-account-write.js';
+import {
 	isMongoDuplicateKeyError,
 	resolveDuplicateKeyField
 } from '#lib/server/repositories/mongo-revision-write.js';
@@ -13,10 +17,11 @@ import {
 
 export function createMongoUserRepository(cols: SideQuestCollections): UserRepository {
 	return {
-		findById: (id) => cols.users.findOne({ _id: id }),
-		findByHandleLower: (handleLower) => cols.users.findOne({ handleLower }),
-		findByGoogleSubHash: (googleSubHash) => cols.users.findOne({ googleSubHash }),
-		findByEmailHash: (emailHash) => cols.users.findOne({ emailHash }),
+		findById: (id) => cols.users.findOne({ _id: id, ...ACTIVE_ACCOUNT }),
+		findByHandleLower: (handleLower) => cols.users.findOne({ handleLower, ...ACTIVE_ACCOUNT }),
+		findByGoogleSubHash: (googleSubHash) =>
+			cols.users.findOne({ googleSubHash, ...ACTIVE_ACCOUNT }),
+		findByEmailHash: (emailHash) => cols.users.findOne({ emailHash, ...ACTIVE_ACCOUNT }),
 		createUser: async (user: UserDoc) => {
 			try {
 				await cols.users.insertOne(user);
@@ -29,7 +34,7 @@ export function createMongoUserRepository(cols: SideQuestCollections): UserRepos
 		linkGoogleAccount: async (userId, googleSubHash, emailEncrypted, emailHash) => {
 			try {
 				await cols.users.updateOne(
-					{ _id: userId, emailVerified: true },
+					{ _id: userId, emailVerified: true, ...ACTIVE_ACCOUNT },
 					{
 						$set: {
 							googleSubHash,
@@ -46,7 +51,9 @@ export function createMongoUserRepository(cols: SideQuestCollections): UserRepos
 			}
 		},
 		createSession: async (session: SessionDoc) => {
-			await cols.sessions.insertOne(session);
+			await writeForActiveAccount(cols, session.userId, (transaction) =>
+				cols.sessions.insertOne(session, { session: transaction })
+			);
 		},
 		findValidSessionByTokenHash: (tokenHash, now) =>
 			cols.sessions.findOne({ tokenHash, expiresAt: { $gt: now } }),

@@ -1,5 +1,11 @@
 import type { SideQuestCollections } from '#lib/server/db/mongo.js';
+import { createMongoAccountDeletionRepository } from '#lib/server/repositories/mongo-account-deletion-repository.js';
+import {
+	ACTIVE_ACCOUNT,
+	writeForActiveAccount
+} from '#lib/server/repositories/mongo-account-write.js';
 import type {
+	AccountDeletionRepository,
 	AccountProfileRepository,
 	AccountRawExportSnapshot,
 	AuthTokenDoc,
@@ -11,11 +17,14 @@ import type {
 	UserDoc
 } from '#lib/server/repositories/types.js';
 
-export function createMongoProfileRepository(cols: SideQuestCollections): AccountProfileRepository {
+export function createMongoProfileRepository(
+	cols: SideQuestCollections,
+	deletions: AccountDeletionRepository = createMongoAccountDeletionRepository(cols)
+): AccountProfileRepository {
 	return {
 		updateProfile: async (userId: string, patch: ProfileUpdatePatch): Promise<UserDoc | null> => {
 			const res = await cols.users.findOneAndUpdate(
-				{ _id: userId },
+				{ _id: userId, ...ACTIVE_ACCOUNT },
 				{ $set: { ...patch, updatedAt: new Date() } },
 				{ returnDocument: 'after' }
 			);
@@ -23,7 +32,7 @@ export function createMongoProfileRepository(cols: SideQuestCollections): Accoun
 		},
 		updatePasswordHash: async (userId: string, passwordHash: string): Promise<void> => {
 			await cols.users.updateOne(
-				{ _id: userId },
+				{ _id: userId, ...ACTIVE_ACCOUNT },
 				{ $set: { passwordHash, updatedAt: new Date() } }
 			);
 		},
@@ -35,42 +44,31 @@ export function createMongoProfileRepository(cols: SideQuestCollections): Accoun
 			]);
 		},
 		exportAccountData: async (userId: string): Promise<AccountRawExportSnapshot | null> => {
-			const user = await cols.users.findOne({ _id: userId });
+			const user = await cols.users.findOne({ _id: userId, ...ACTIVE_ACCOUNT });
 			if (!user) return null;
 			const ticketFilter = user.emailHash
 				? { $or: [{ userId }, { replyEmailHash: user.emailHash }] }
 				: { userId };
-			const [globalRanking, gameStates, gameScores, supportTickets] = await Promise.all([
-				cols.globalRankings.findOne({ userId }),
-				cols.gameStates.find({ userId }).toArray(),
-				cols.gameScores.find({ userId }).toArray(),
-				cols.supportTickets.find(ticketFilter).sort({ createdAt: -1 }).limit(100).toArray()
-			]);
-			return { user, globalRanking, gameStates, gameScores, supportTickets };
+			const [globalRanking, gameStates, gameScores, scoreReceipts, supportTickets] =
+				await Promise.all([
+					cols.globalRankings.findOne({ userId }),
+					cols.gameStates.find({ userId }).toArray(),
+					cols.gameScores.find({ userId }).toArray(),
+					cols.scoreReceipts.find({ userId }).sort({ gameSlug: 1, submissionId: 1 }).toArray(),
+					cols.supportTickets.find(ticketFilter).sort({ createdAt: -1 }).limit(100).toArray()
+				]);
+			return { user, globalRanking, gameStates, gameScores, scoreReceipts, supportTickets };
 		},
-		deleteAccountCascade: async (userId: string, emailHash: string | null): Promise<void> => {
-			const ticketFilter = emailHash
-				? { $or: [{ userId }, { replyEmailHash: emailHash }] }
-				: { userId };
-			await Promise.all([
-				cols.users.deleteOne({ _id: userId }),
-				cols.sessions.deleteMany({ userId }),
-				cols.authTokens.deleteMany({ userId }),
-				cols.supportTickets.deleteMany(ticketFilter),
-				cols.globalRankings.deleteMany({ userId }),
-				cols.gameStates.deleteMany({ userId }),
-				cols.gameScores.deleteMany({ userId }),
-				cols.gamePeriodScores.deleteMany({ userId }),
-				cols.runTokens.deleteMany({ userId })
-			]);
-		}
+		deleteAccountCascade: (userId) => deletions.request(userId)
 	};
 }
 
 export function createMongoAuthTokenRepository(cols: SideQuestCollections): AuthTokenRepository {
 	return {
 		createToken: async (doc: AuthTokenDoc): Promise<void> => {
-			await cols.authTokens.insertOne(doc);
+			await writeForActiveAccount(cols, doc.userId, (session) =>
+				cols.authTokens.insertOne(doc, { session })
+			);
 		},
 		invalidateUserTokens: async (userId: string, kind: AuthTokenKind, now: Date): Promise<void> => {
 			await cols.authTokens.updateMany({ userId, kind, usedAt: null }, { $set: { usedAt: now } });
@@ -93,6 +91,12 @@ export function createMongoAuthTokenRepository(cols: SideQuestCollections): Auth
 export function createMongoSupportRepository(cols: SideQuestCollections): SupportTicketRepository {
 	return {
 		createTicket: async (doc: SupportTicketDoc): Promise<void> => {
+			if (doc.userId) {
+				await writeForActiveAccount(cols, doc.userId, (session) =>
+					cols.supportTickets.insertOne(doc, { session })
+				);
+				return;
+			}
 			await cols.supportTickets.insertOne(doc);
 		},
 		markTicketMailSent: async (id: string, sent: boolean): Promise<void> => {

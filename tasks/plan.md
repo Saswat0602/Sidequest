@@ -1,5 +1,9 @@
 # Implementation Plan: Kerb Racing 2.0 Overhaul
 
+## 40-game readiness remediation
+
+Follow the [readiness tracker](../audit/side-quest-40-game-readiness.md) in order. Close P0 resource leaks and data consistency findings before starting P1 lifecycle and scale work, then verify P2 input, display, and storage changes. The tracker records the acceptance criteria and evidence for each finding.
+
 **Goal:** Elevate **Kerb Racing** (`/games/kerb-racing`) from a 4-track clone prototype with rigid setup and bare-bones night sightlines into a rich, responsive, high-craft sim-cade circuit racer while preserving pure 60 Hz deterministic simulation, strict Three.js GPU disposal, Day/Night non-neon `--ka-*` UI, and server anti-cheat integrity.
 
 **Completed Prior Plans:**

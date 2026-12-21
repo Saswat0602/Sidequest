@@ -288,6 +288,15 @@ export interface ExportedAccountArchive {
 		readonly meta: Readonly<Record<string, string | number | boolean>>;
 		readonly updatedAt: string;
 	}>;
+	readonly scoreReceipts: ReadonlyArray<{
+		readonly gameSlug: string;
+		readonly boardKey: string;
+		readonly submissionId: string;
+		readonly isNewBest: boolean;
+		readonly acceptedAt: string;
+		readonly dailyBucketKey: string;
+		readonly weeklyBucketKey: string;
+	}>;
 	readonly supportTickets: ReadonlyArray<{
 		readonly id: string;
 		readonly category: string;
@@ -306,7 +315,7 @@ export async function exportUserAccountData(input: {
 	const raw = await input.profileRepo.exportAccountData?.(input.userId);
 	if (!raw) return null;
 
-	const { user, globalRanking, gameStates, gameScores, supportTickets } = raw;
+	const { user, globalRanking, gameStates, gameScores, scoreReceipts, supportTickets } = raw;
 	const email = user.emailEncrypted
 		? decryptSensitiveText(user.emailEncrypted, input.config.encryptionKey)
 		: null;
@@ -353,6 +362,15 @@ export async function exportUserAccountData(input: {
 			meta: sc.meta,
 			updatedAt: sc.updatedAt.toISOString()
 		})),
+		scoreReceipts: scoreReceipts.map((receipt) => ({
+			gameSlug: receipt.gameSlug,
+			boardKey: receipt.boardKey,
+			submissionId: receipt.submissionId,
+			isNewBest: receipt.isNewBest,
+			acceptedAt: receipt.acceptedAt.toISOString(),
+			dailyBucketKey: receipt.dailyBucketKey,
+			weeklyBucketKey: receipt.weeklyBucketKey
+		})),
 		supportTickets: supportTickets.map((t) => ({
 			id: t._id,
 			category: t.category,
@@ -370,7 +388,8 @@ export async function deleteUserAccount(input: {
 	readonly userId: string;
 	readonly confirmHandle?: string;
 }): Promise<
-	{ readonly ok: true } | { readonly ok: false; readonly status: 400 | 404; readonly error: string }
+	| { readonly ok: true; readonly deleted: boolean }
+	| { readonly ok: false; readonly status: 400 | 404 | 503; readonly error: string }
 > {
 	const user = await input.userRepo.findById(input.userId);
 	if (!user) return { ok: false, status: 404, error: 'Account not found.' };
@@ -386,10 +405,9 @@ export async function deleteUserAccount(input: {
 		}
 	}
 
-	if (input.profileRepo.deleteAccountCascade) {
-		await input.profileRepo.deleteAccountCascade(user._id, user.emailHash);
-	} else {
-		await input.userRepo.deleteSessionsForUser?.(user._id);
+	if (!input.profileRepo.deleteAccountCascade) {
+		return { ok: false, status: 503, error: 'Account deletion is temporarily unavailable.' };
 	}
-	return { ok: true };
+	const deleted = await input.profileRepo.deleteAccountCascade(user._id, user.emailHash);
+	return { ok: true, deleted };
 }

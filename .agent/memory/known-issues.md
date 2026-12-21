@@ -8,6 +8,16 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
 
 ## Resolved pitfalls
 
+- **One Failed Score Upload Blocked the Account Outbox**:
+  - **Fix**: Persist retry timing per submission, honor `Retry-After`, and discard server-marked terminal conflicts. Sign-out stops sending scores and preserves the original account’s queue for its next session. Account deletion clears that queue.
+
+- **Kerb Racing Time Trial Ghost Buffers Grew Throughout Unfinished Laps**:
+  - **Fix**: Reserve packed buffers only for Time Trial and stop collecting poses after ten minutes. Rewind can resume recording below the cap. Only a completed bounded ghost emits a save event, and older replay arrays are checked for size, duration, and valid sample ordering and coordinates.
+
+- **Nebula Dash Renderer Survived Cancelled or Failed Initialization**:
+  - **Root Cause**: `NebulaPixiScene` owned a Pixi renderer before sprite loading finished, but cleanup depended on the scene having completed initialization.
+  - **Fix**: Track acquired renderer ownership separately from scene readiness, abort pending sprite loads on exit, and dispose scene children before destroying the texture bank. Chromium verifies both abandoned and failed mounts release their WebGL contexts.
+
 - **Guest Launch Stalled When `window.sessionStorage` Getter Threw or Quota Exceeded**:
   - **Symptom**: Throwing `SecurityError` from `window.sessionStorage` escaped `getBrowserSessionStorage()` before `authState.refresh()` entered its error handler, freezing `<GameAccessGate>` on `"Preparing..."`, and `setItem` quota failures reset `guestActive` on remount.
   - **Root Cause**: `getBrowserSessionStorage()` lacked `try/catch` and `client-auth.svelte.ts` / `createAccountStateController` had no tab-scoped fallback storage across remounts.

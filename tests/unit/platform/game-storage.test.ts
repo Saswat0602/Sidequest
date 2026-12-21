@@ -4,6 +4,7 @@ import {
 	createGameProgressClient
 } from '#lib/platform/progression/game-storage.js';
 import type { GameSaveDescriptor } from '#lib/platform/progression/types.js';
+import { readPendingSave } from '#lib/platform/progression/save-outbox.js';
 import {
 	clearPrefixedStorage,
 	clearTabSessionMemoryForTest,
@@ -150,15 +151,17 @@ describe('Unified Game Progress Client (Guest Session Isolation & SDK)', () => {
 		expect(sessionStore.getItem('sq_game_v1_demo-puzzle/guest')).not.toBeNull();
 
 		const activeUser = 'user-42';
+		const pendingStorage = createInspectableMemoryStorage();
 		const userCtrl = createAccountStateController(
 			demoDescriptor,
 			'user-42',
 			() => activeUser === 'user-42',
-			{ storage: sessionStore }
+			{ storage: sessionStore, pendingStorage }
 		);
 
 		userCtrl.save({ level: 2, score: 150 });
-		expect(sessionStore.getItem('sq_game_v1_demo-puzzle/user-42/dirty')).toBe('true');
+		const pending = readPendingSave(activeUser, demoDescriptor.slug, pendingStorage);
+		expect(pending).not.toBeNull();
 
 		const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
 			userCtrl.save({ level: 3, score: 400 });
@@ -168,9 +171,117 @@ describe('Unified Game Progress Client (Guest Session Isolation & SDK)', () => {
 			const synced = await userCtrl.sync();
 			expect(synced).toBeNull();
 			expect(userCtrl.load()).toEqual({ level: 3, score: 400 });
-			expect(sessionStore.getItem('sq_game_v1_demo-puzzle/user-42/dirty')).toBe('true');
+			expect(readPendingSave(activeUser, demoDescriptor.slug, pendingStorage)?.revision).not.toBe(
+				pending?.revision
+			);
 		} finally {
 			fetchSpy.mockRestore();
+		}
+	});
+
+	it('restores the newest pending account save in a new tab and retries the same revision after a lost acknowledgement', async () => {
+		const persistent = createInspectableMemoryStorage();
+		const original = createAccountStateController(demoDescriptor, 'durable-driver', () => true, {
+			storage: createInspectableMemoryStorage(),
+			pendingStorage: persistent
+		});
+		const state = { level: 7, score: 900 };
+		const cloud = vi
+			.spyOn(globalThis, 'fetch')
+			.mockResolvedValueOnce(new Response(null, { status: 503 }));
+		try {
+			original.save({ level: 2, score: 10 });
+			original.save(state);
+			expect(persistent.keys()).toHaveLength(1);
+			await expect(original.sync()).resolves.toBeNull();
+			const pending = readPendingSave('durable-driver', demoDescriptor.slug, persistent);
+			expect(pending).not.toBeNull();
+			const nextTab = createAccountStateController(demoDescriptor, 'durable-driver', () => true, {
+				storage: createInspectableMemoryStorage(),
+				pendingStorage: persistent
+			});
+			const otherAccount = createAccountStateController(
+				demoDescriptor,
+				'other-driver',
+				() => true,
+				{
+					storage: createInspectableMemoryStorage(),
+					pendingStorage: persistent
+				}
+			);
+			expect(nextTab.load()).toEqual(state);
+			expect(otherAccount.load()).toEqual(demoDescriptor.createDefault());
+			cloud.mockRejectedValueOnce(new TypeError('Lost acknowledgement'));
+			await expect(nextTab.sync()).resolves.toBeNull();
+			expect(readPendingSave('durable-driver', demoDescriptor.slug, persistent)).toEqual(pending);
+			cloud.mockResolvedValueOnce(
+				Response.json({ envelope: { state, saveRevision: 'different-revision' } })
+			);
+			await expect(nextTab.sync()).resolves.toBeNull();
+			expect(persistent.keys()).toHaveLength(1);
+			cloud.mockResolvedValueOnce(
+				Response.json({ envelope: { state, saveRevision: pending?.revision } })
+			);
+			await expect(nextTab.sync()).resolves.toEqual(state);
+			expect(persistent.keys()).toEqual([]);
+			for (const [, request] of cloud.mock.calls) {
+				const headers = new Headers(request?.headers);
+				expect(headers.get('X-Sidequest-Account')).toBe('durable-driver');
+				expect(headers.get('X-Sidequest-Save-Revision')).toBe(pending?.revision);
+			}
+		} finally {
+			cloud.mockRestore();
+		}
+	});
+
+	it('keeps a pending fallback in tab memory when durable storage exceeds quota', () => {
+		const persistent = createInspectableMemoryStorage();
+		const quotaStorage: StorageLike = {
+			...persistent,
+			setItem: () => {
+				throw new DOMException('Quota exceeded', 'QuotaExceededError');
+			}
+		};
+		const state = { level: 3, score: 45 };
+		createAccountStateController(demoDescriptor, 'quota-driver', () => true, {
+			storage: createInspectableMemoryStorage(),
+			pendingStorage: quotaStorage
+		}).save(state);
+		expect(persistent.keys()).toEqual([]);
+		const remount = createAccountStateController(demoDescriptor, 'quota-driver', () => true, {
+			storage: createInspectableMemoryStorage(),
+			pendingStorage: quotaStorage
+		});
+		expect(remount.load()).toEqual(state);
+	});
+
+	it('migrates a legacy dirty save once and skips requeue after another tab acknowledges it', async () => {
+		const storage = createInspectableMemoryStorage();
+		const pendingStorage = createInspectableMemoryStorage();
+		const owner = 'legacy-driver';
+		const dirtyKey = `sq_game_v1_demo-puzzle/${owner}/dirty`;
+		const saved = { level: 4, score: 300 };
+		storage.setItem(`sq_game_v1_demo-puzzle/${owner}`, JSON.stringify(saved));
+		storage.setItem(dirtyKey, 'true');
+		const original = createAccountStateController(demoDescriptor, owner, () => true, {
+			storage,
+			pendingStorage
+		});
+		expect(original.load()).toEqual(saved);
+		expect(storage.getItem(dirtyKey)).toBeNull();
+		const otherTab = createAccountStateController(demoDescriptor, owner, () => true, {
+			storage: createInspectableMemoryStorage(),
+			pendingStorage
+		});
+		const cloud = vi
+			.spyOn(globalThis, 'fetch')
+			.mockResolvedValueOnce(Response.json({ envelope: { state: saved } }));
+		try {
+			await expect(otherTab.sync()).resolves.toEqual(saved);
+			createAccountStateController(demoDescriptor, owner, () => true, { storage, pendingStorage });
+			expect(pendingStorage.keys()).toEqual([]);
+		} finally {
+			cloud.mockRestore();
 		}
 	});
 });

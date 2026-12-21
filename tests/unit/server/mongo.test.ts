@@ -144,8 +144,12 @@ describe('serverless MongoDB pooling, cache eviction, and out-of-band index sync
 		const summary = await ensureSideQuestIndexes(fakeDb);
 
 		expect(summary.indexCount).toBe(SIDEQUEST_INDEX_SPECS.length);
-		expect(summary.collectionCount).toBe(11);
+		expect(summary.collectionCount).toBe(12);
 		expect(recordedIndexCalls).toHaveLength(SIDEQUEST_INDEX_SPECS.length);
+		expect(recordedIndexCalls.find((c) => c.collection === 'score_receipts')).toMatchObject({
+			key: { userId: 1, gameSlug: 1, submissionId: 1 },
+			options: { unique: true }
+		});
 
 		const runTokenCalls = recordedIndexCalls.filter((c) => c.collection === 'run_tokens');
 		expect(runTokenCalls).toHaveLength(3);
@@ -155,7 +159,7 @@ describe('serverless MongoDB pooling, cache eviction, and out-of-band index sync
 		const periodScoreCalls = recordedIndexCalls.filter(
 			(c) => c.collection === 'game_period_scores'
 		);
-		expect(periodScoreCalls).toHaveLength(3);
+		expect(periodScoreCalls).toHaveLength(4);
 		expect(periodScoreCalls.some((c) => c.options?.unique === true)).toBe(true);
 		expect(periodScoreCalls.some((c) => c.options?.expireAfterSeconds === 0)).toBe(true);
 

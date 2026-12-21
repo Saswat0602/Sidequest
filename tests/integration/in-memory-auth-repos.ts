@@ -9,6 +9,7 @@ import {
 	type GlobalRankingDoc,
 	type RateLimitRepository,
 	type RunTokenDoc,
+	type ScoreReceiptDoc,
 	type SessionDoc,
 	type SupportTicketDoc,
 	type SupportTicketRepository,
@@ -26,6 +27,7 @@ export interface AuthReposState {
 	readonly gameScoresMap: Map<string, GameScoreDoc>;
 	readonly gamePeriodScoresMap: Map<string, GamePeriodScoreDoc>;
 	readonly runTokensMap: Map<string, RunTokenDoc>;
+	readonly scoreReceiptsMap: Map<string, ScoreReceiptDoc>;
 	readonly rateLimitsMap: Map<string, { count: number; expiresAtMs: number }>;
 }
 
@@ -152,6 +154,9 @@ export function createInMemoryProfileRepo(state: AuthReposState): AccountProfile
 				globalRanking: state.globalRankingsMap.get(userId) ?? null,
 				gameStates: Array.from(state.gameStatesMap.values()).filter((s) => s.userId === userId),
 				gameScores: Array.from(state.gameScoresMap.values()).filter((s) => s.userId === userId),
+				scoreReceipts: Array.from(state.scoreReceiptsMap.values()).filter(
+					(s) => s.userId === userId
+				),
 				supportTickets: Array.from(state.supportTicketsMap.values()).filter(
 					(t) => t.userId === userId || (user.emailHash && t.replyEmailHash === user.emailHash)
 				)
@@ -166,12 +171,13 @@ export function createInMemoryProfileRepo(state: AuthReposState): AccountProfile
 			purgeByUser(state.gameScoresMap, userId);
 			purgeByUser(state.gamePeriodScoresMap, userId);
 			purgeByUser(state.runTokensMap, userId);
+			purgeByUser(state.scoreReceiptsMap, userId);
 			for (const [k, v] of state.supportTicketsMap) {
 				if (v.userId === userId || (emailHash && v.replyEmailHash === emailHash)) {
 					state.supportTicketsMap.delete(k);
 				}
 			}
-			return Promise.resolve();
+			return Promise.resolve(true);
 		}
 	};
 }

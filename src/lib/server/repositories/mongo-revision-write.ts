@@ -27,12 +27,15 @@ export function resolveDuplicateKeyField(err: unknown): DuplicateKeyField | null
 	return 'unknown';
 }
 
-export async function tryRevisionWrite(write: Promise<UpdateResult>): Promise<boolean> {
+export async function tryRevisionWrite(
+	write: Promise<UpdateResult>,
+	handleDuplicateKey = true
+): Promise<boolean> {
 	try {
 		const result = await write;
 		return result.matchedCount > 0 || result.upsertedCount > 0;
 	} catch (error) {
-		if (isMongoDuplicateKeyError(error)) return false;
+		if (handleDuplicateKey && isMongoDuplicateKeyError(error)) return false;
 		throw error;
 	}
 }

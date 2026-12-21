@@ -29,6 +29,9 @@ export interface UserDoc {
 	readonly preferences?: AccountPreferences;
 	readonly ageConfirmedAt?: Date;
 	readonly termsAcceptedAt?: Date;
+	readonly deletionRequestedAt?: Date;
+	readonly deletionRetryAt?: Date;
+	readonly writeFence?: number;
 	readonly createdAt: Date;
 	readonly updatedAt: Date;
 }
@@ -136,6 +139,7 @@ export interface GlobalRankingDoc {
 
 export interface GameStateDoc {
 	readonly revision?: number;
+	readonly lastSaveRevision?: string;
 	readonly userId: string;
 	readonly gameSlug: string;
 	readonly schemaVersion: number;
@@ -179,6 +183,45 @@ export interface GamePeriodScoreDoc extends GameScoreDoc {
 	readonly period: LeaderboardPeriodBucket;
 	readonly bucketKey: string;
 	readonly expiresAt: Date;
+}
+
+export interface ScoreReceiptKey {
+	readonly userId: string;
+	readonly gameSlug: string;
+	readonly submissionId: string;
+}
+
+export interface ScoreReceiptDoc extends ScoreReceiptKey {
+	readonly boardKey: string;
+	readonly isNewBest: boolean;
+	readonly acceptedAt: Date;
+	readonly dailyBucketKey: string;
+	readonly weeklyBucketKey: string;
+}
+
+export interface ScoreTransactionScope {
+	readonly games: UnifiedGameRepository;
+	readonly rankings: GlobalLeaderboardRepository;
+	readonly runTokens: RunTokenRepository;
+	fenceUser: (userId: string) => Promise<void>;
+	getReceipt: (key: ScoreReceiptKey) => Promise<ScoreReceiptDoc | null>;
+	insertReceipt: (receipt: ScoreReceiptDoc) => Promise<void>;
+}
+
+export class InactiveAccountError extends Error {
+	constructor() {
+		super('Account is no longer active.');
+	}
+}
+
+export interface AccountDeletionRepository {
+	request: (userId: string) => Promise<boolean>;
+	finishPending: () => Promise<{ readonly deleted: number; readonly pending: number }>;
+}
+
+export interface ScoreTransactionRepository {
+	getReceipt: ScoreTransactionScope['getReceipt'];
+	transact: <T>(write: (scope: ScoreTransactionScope) => Promise<T>) => Promise<T>;
 }
 
 export type DuplicateKeyField = 'handle' | 'email' | 'googleSub' | 'unknown';
@@ -244,6 +287,7 @@ export interface AccountRawExportSnapshot {
 	readonly globalRanking: GlobalRankingDoc | null;
 	readonly gameStates: readonly GameStateDoc[];
 	readonly gameScores: readonly GameScoreDoc[];
+	readonly scoreReceipts: readonly ScoreReceiptDoc[];
 	readonly supportTickets: readonly SupportTicketDoc[];
 }
 
@@ -252,7 +296,7 @@ export interface AccountProfileRepository {
 	updatePasswordHash: (userId: string, passwordHash: string) => Promise<void>;
 	cascadeHandleUpdate: (userId: string, handle: string) => Promise<void>;
 	exportAccountData?: (userId: string) => Promise<AccountRawExportSnapshot | null>;
-	deleteAccountCascade?: (userId: string, emailHash: string | null) => Promise<void>;
+	deleteAccountCascade?: (userId: string, emailHash: string | null) => Promise<boolean>;
 }
 
 export interface AuthTokenRepository {

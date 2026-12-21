@@ -68,6 +68,7 @@ export interface SessionStepEvents {
 	completedSector: SectorNumber | null;
 	completedSectorTime: number | null;
 	isNewBestLap: boolean;
+	bestGhostUpdated: boolean;
 	hitBarrierEdge: boolean;
 	sessionCompleted: boolean;
 	countdownTick: boolean;
@@ -88,6 +89,7 @@ export const EMPTY_STEP_EVENTS: SessionStepEvents = {
 	completedSector: null,
 	completedSectorTime: null,
 	isNewBestLap: false,
+	bestGhostUpdated: false,
 	hitBarrierEdge: false,
 	sessionCompleted: false,
 	countdownTick: false,
