@@ -4,7 +4,7 @@ Log non-obvious bugs and exact root causes/fixes here so future sessions never r
 
 ## Open findings from the platform audit
 
-See [the platform audit](../../audit/game-platform-audit.md) and [tasks/plan.md](../../tasks/plan.md) for remaining Phases 9–14 items and hardware verification limits.
+Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md) for current open issues, source references, reproductions, and regression checks. The [earlier platform audit](../../audit/game-platform-audit.md) and [roadmap](../../tasks/plan.md) retain historical findings.
 
 ## Resolved pitfalls
 

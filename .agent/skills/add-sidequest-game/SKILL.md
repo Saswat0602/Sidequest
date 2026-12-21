@@ -23,11 +23,11 @@ Use this workflow whenever migrating or creating a new game (e.g., from `dev/<sl
 - `renderer/` & `ui/`:
   - Respect Day/Night CSS tokens (`--ka-*`) and blur interactive HUD buttons on click so `Space` gameplay inputs never trigger focused buttons.
   - Keep separate interpolation scratch structs per entity class (never share one scratch object across player + AI loops).
-  - Request signed anti-cheat `runToken` via `authState.requestRunToken('<slug>')` at run start and attach it to `queueGameScore(...)` + `authState.retryPendingScores()`.
+  - For ranked play, bind the run token to the mount, account, board, and attempt. Submit the matching result through the shared outbox and verify a restart before the earlier token response returns.
 
 ## 3. Mount Inside `GameShell` & Dispose Cleanly
 
-- Use `/games/[slug]/+page.svelte` automatically (do not create duplicate per-game `+page.svelte` files unless custom `+page.server.ts` loading is needed), mounted inside `<GameShell {game}>` (which provides `<svelte:boundary>` crash isolation and cookieless telemetry).
+- Use `/games/[slug]/+page.svelte` automatically (do not create duplicate per-game `+page.svelte` files unless custom `+page.server.ts` loading is needed), mounted inside `<GameShell {game}>`. Route callback failures through the mount’s recovery path because browser callbacks run outside the Svelte component boundary.
 - Use the shared pause and restart controls and implement the runtime lifecycle in [rule 02](../../rules/02-game-loop-and-lifecycle.md). Apply [rule 08](../../rules/08-input-audio-mobile.md) to play-surface input, touch detection, and first-play controls.
 - Keep Hub summaries lightweight and independent of each game's runtime. Verify that cold launches fetch only the selected game and shared platform dependencies.
 
@@ -35,4 +35,4 @@ Use this workflow whenever migrating or creating a new game (e.g., from `dev/<sl
 
 1. Add unit tests for pure simulation/progression (`tests/unit/<slug>/`) + server plugin bounds (`tests/unit/server/`), and confirm `client-registry.test.ts`, `audio-manifest.test.ts`, and `sitemap-and-seo.test.ts` pass.
 2. Add Playwright E2E spec (`tests/e2e/<slug>/<slug>.spec.ts`) covering Hub launch, Auth/Guest gate, real input gameplay, Pause/Restart, and clean exit to `/`.
-3. Run [the release workflow](../release/SKILL.md) and verify the new game's cold requests, mobile DPR, and teardown through [the performance audit](../performance-audit/SKILL.md).
+3. Run [the release workflow](../release/SKILL.md) and verify the new game's cold requests, mobile DPR, and teardown through [the performance audit](../performance-audit/SKILL.md). Include cancellation during launch, a fault after first play, and bounded state after a long session. For account-backed play, verify concurrent progress and failure between local save and server acknowledgement.

@@ -16,7 +16,7 @@ Applies to `src/lib/server/db/*`, `src/lib/server/repositories/*`, and `src/lib/
 ## 2. Index Discipline & Migration Separation (Zero Runtime DDL)
 
 - **Never Run `createIndex()` on Request Paths**: Application request handlers MUST NOT execute `createIndex()` at runtime. Readiness probes (`/api/health` via `pingMongoDatabase()`) use MongoDB Node v7 `{ timeoutMS }` and never call `ensureIndexesInDevIfRequested`. Production DB credentials should hold least-privilege read/write roles without DDL permissions.
-- **Explicit Migration / Index Script**: Maintain all collection indexes and schema backfills in out-of-band CLI/deploy scripts (`scripts/db-indexes.mjs`, `scripts/migrate.ts`).
+- **Explicit Migration / Index Script**: Maintain indexes and backfills out of band (`scripts/db-indexes.mjs`, `scripts/migrate.ts`). Exercise the same entry point used for deployment with legacy fixtures, a dry run, and a rerun. Process large backfills in bounded cursor batches.
 - **Every Query Must Match an Index**: Verify compound/partial/TTL index coverage before merging any repository query (`users`, `sessions`, `auth_tokens`, `support_tickets`, `game_states`, `game_scores`, `game_period_scores`, `global_rankings`, `run_tokens`, `rate_limits`, `game_flags`, plus `_id`-keyed `game_telemetry_daily`).
 
 ## 3. Schema Design for 40+ Games
@@ -29,4 +29,5 @@ Applies to `src/lib/server/db/*`, `src/lib/server/repositories/*`, and `src/lib/
 ## 4. Concurrency, Atomic Writes & Retention
 
 - **Optimistic Revision Concurrency**: Use compare-and-swap `revision` predicates (`mongo-revision-write.ts`) with `E11000` duplicate-key handling and bounded retries; keep score + ranking rollups atomic or idempotently recoverable.
+- **Operation failure and retries**: Use bounded database operation budgets on request paths. Coalesce refreshes that share a cache key. For a write spanning collections, define the committed outcome that a duplicate request receives, and test a failure between each persisted step. Use the appropriate MongoDB topology when testing transaction recovery.
 - **TTL & GDPR Deletion Readiness**: All ephemeral collections (`sessions`, `auth_tokens`, `run_tokens`, `rate_limits`) MUST carry `expiresAt` TTL indexes; every user-owned collection must support deterministic export and cascading deletion by `userId`.

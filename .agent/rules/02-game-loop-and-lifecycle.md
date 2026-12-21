@@ -20,3 +20,9 @@ description: Fixed-timestep determinism, requestAnimationFrame lifecycle, blur/v
   3. Free WASM physics worlds (`world.free()`), dispose GPU resources, and terminate Web Workers if created.
   4. Invalidate pending async work owned by the mount. Audio preload, decode, and playback must check ownership after awaits so an exited game cannot start a loop or refill its released cache.
 - See [fixed-loop.ts](../templates/fixed-loop.ts) and [game-module.ts](../templates/game-module.ts).
+
+## Failure and replacement
+
+- Treat init, active play, pause, failure, and disposal as separate lifecycle states. A new mount owns its cancellation signal, input, timers, renderer, and shell registrations. Invalidate that ownership on failure or unmount and dispose resources acquired before or after cancellation.
+- Catch game-owned RAF, resize, and asynchronous callback failures at their entry point. Stop the failing runtime and report one sanitized error through its recovery UI. Test a failure after the first successful frame and a cancelled mount that resolves after a replacement.
+- Put explicit capacities on replay samples, queued work, and long-lived caches. Run the applicable [verification checks](./12-testing-and-release.md) with a long-session or backlog fixture when changing those limits.

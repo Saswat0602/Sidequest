@@ -8,12 +8,14 @@ description: Mandatory verification gates, ?perf=1 leak checks, mobile/touch E2E
 Never mark a task or game complete until **every** applicable gate passes **after your final edit**:
 
 1. **Full Static & Unit Gate**:
-   - Format changed files and run `npm run verify` (`svelte-check`, `prettier --check`, `eslint` with zero errors and warnings, `vitest run`, and `vite build` with zero >500 kB chunk warnings); run `npm run verify:full` for releases (`npm audit --omit=dev --audit-level=high` clean).
+   - Format changed files and run `npm run verify` for type checks, formatting, lint, unit tests, and build. Treat a new chunk-size warning as a regression and record existing warnings separately. For releases, run `npm run verify:full` and the applicable database checks below.
    - Confirm `.agent/`, catalog, SEO, and asset ledger parity tests (`agent-hooks.test.ts`, `client-registry.test.ts`, `audio-manifest.test.ts`, `sitemap-and-seo.test.ts`).
 2. **Playwright E2E & Operational Checks**:
    - Run `npm run test:e2e` for auth/guest entry, ephemeral guest saves, real input, pause with `P`, restart, results, mobile controls, clean exit to `/`, `/api/health` readiness, and `/sitemap.xml` / absolute OG tags.
    - For a new game or a change to input or rendering, check play-surface default behavior, touch on a fine-pointer device, and effective canvas DPR in portrait (390 × 844) and landscape.
    - For a new game or changes to shared loading or lifecycle, follow [the performance audit](../skills/performance-audit/SKILL.md). Capture cold requests and collect heap and live resource counts through five SPA enter/exit cycles. A console/page-error smoke test alone leaves the memory check open.
+   - For lifecycle changes, inject a failure after the first successful frame and during resize. Leave during asset initialization, then let the old mount resolve after its replacement. Verify recovery UI, controls, and resource counts after exit.
+   - For persistence, auth, and schema changes, run `npm run test:integration` and authenticated browser coverage with an explicit `TEST_MONGODB_URI` and a disposable test database. Clear ordinary app DB settings for guest-only runs. Test the shipped migration command and recovery from failed or duplicate writes when those paths change. Transaction recovery requires a replica set or sharded test deployment.
    - For audio changes, delay a game cue until after exit and check that it stays silent and uncached. Check explicit pause/resume, background silence, and gesture recovery in WebKit when available.
    - For storage changes, test denied storage getters, quota errors, relevant IndexedDB failure paths, old save formats, remount, and guest/account isolation.
 3. **Update Institutional Memory & Report Honestly**:

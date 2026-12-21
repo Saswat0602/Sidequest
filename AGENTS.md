@@ -7,11 +7,12 @@
 > 2. Read [`.agent/rules/01-tech-stack-and-architecture.md`](./.agent/rules/01-tech-stack-and-architecture.md) and [`.agent/rules/02-game-loop-and-lifecycle.md`](./.agent/rules/02-game-loop-and-lifecycle.md) for any game/loop/state work (and [`13-database-serverless.md`](./.agent/rules/13-database-serverless.md) / [`14-security-and-secrets.md`](./.agent/rules/14-security-and-secrets.md) for DB, auth, or API changes).
 > 3. Follow matching skills/workflows in `.agent/skills/` (`new-game`, `fix-bug`, `release`, `add-sidequest-game`, `integrate-game-audio`, `performance-audit`, `fix-jitter-lag`) and reuse `.agent/templates/`.
 > 4. Check and update `.agent/memory/decisions.md` and `.agent/memory/known-issues.md` when resolving pitfalls or making architectural changes.
-> 5. Never mark work done until all gates in [`.agent/rules/12-testing-and-release.md`](./.agent/rules/12-testing-and-release.md) pass.
+> 5. Apply the gates in [rule 12](./.agent/rules/12-testing-and-release.md) to the paths changed. Record what passed, what was skipped, and any outstanding warnings.
+> 6. Use the [audit remediation tracker](./audit/side-quest-40-game-readiness.md) for shared-runtime and persistence findings. Close an item with its regression result and fixing commit or PR.
 
 ## Project Overview
 
-**Side Quest** is a multi-game browser gaming platform built with **SvelteKit 3** (configured in `vite.config.ts`; no `svelte.config.js`), **Svelte 5 (runes mode)**, **TypeScript (strict)**, **Tailwind CSS v4**, **Canvas 2D / Vanilla Three.js** (with **PixiJS + Rapier2D** planned via `/add-dependency`), and **MongoDB**. The root route (`/`) presents the **Game Hub** launcher where players choose a game, and each game lives in its own isolated domain module (`src/lib/games/<slug>/`) mounted through `<GameShell>` on `/games/[slug]`.
+**Side Quest** is a multi-game browser gaming platform built with **SvelteKit 3** (configured in `vite.config.ts`; no `svelte.config.js`), **Svelte 5 (runes mode)**, **TypeScript (strict)**, **Tailwind CSS v4**, **Canvas 2D**, **PixiJS v8** (with **Rapier2D** for Skyhook), **Vanilla Three.js**, and **MongoDB**. The root route (`/`) presents the **Game Hub** launcher where players choose a game, and each game lives in its own isolated domain module (`src/lib/games/<slug>/`) mounted through `<GameShell>` on `/games/[slug]`. Read [rule 05](./.agent/rules/05-pixi-rapier2d.md) for PixiJS or Rapier2D work.
 
 ## Commands
 
@@ -26,7 +27,7 @@ Run from the repository root:
 - `npm run test:e2e` — Run Playwright browser tests (`tests/e2e/`)
 - `npm run db:indexes` — Out-of-band MongoDB index sync (`scripts/db-indexes.mjs`)
 - `npm run verify` — Full verification gate (`check`, `lint`, `test:unit`, `build`)
-- `npm run verify:full` — Release gate (`verify`, production/critical `npm audit`, and full `test:e2e`)
+- `npm run verify:full` — Runs `verify`, production/critical `npm audit`, and the browser suite. Run live MongoDB and authenticated browser checks separately as required by [rule 12](./.agent/rules/12-testing-and-release.md).
 
 ## Architecture & Layer Boundaries
 
@@ -70,22 +71,27 @@ src/
 │   └── games/
 │       ├── kerb-racing/               # Flagship 3D circuit racer (Three.js)
 │       ├── ping-pong/                 # Canvas 2D arcade table tennis
-│       └── neon-dash/                 # Canvas 2D rhythm platformer
+│       ├── neon-dash/                 # Canvas 2D rhythm platformer
+│       ├── pacman/                    # Canvas 2D maze chase
+│       ├── skyhook/                   # PixiJS + Rapier2D grappling arcade
+│       ├── shooter/                   # PixiJS tactical shooter
+│       └── nebula-dash/               # PixiJS bullet hell
 ```
 
 Root legal & operational ledgers include `ASSET_LICENSES.md` and `static/robots.txt`.
 
 ### Hard Architectural Rules
 
-1. **Multi-Game Isolation**: Each game lives under `src/lib/games/<slug>/` and mounts through `src/routes/games/[slug]/+page.svelte` + `<GameShell>` (with `<svelte:boundary>` crash isolation). Never cross-import between two different games; shared primitives belong strictly in `src/lib/platform/`.
+1. **Multi-Game Isolation**: Each game lives under `src/lib/games/<slug>/` and mounts through `src/routes/games/[slug]/+page.svelte` and `<GameShell>`. The Svelte component path uses `<svelte:boundary>`. Both runtime types own recovery for callbacks outside the component boundary. Never cross-import between two different games; shared primitives belong strictly in `src/lib/platform/`.
 2. **Client & Server Registry Contracts**: Register games lazily in `client-registry.ts` using either `kind: 'svelte'` (a Svelte 5 wrapper registering `GameShellControlsBridge`) or `kind: 'imperative'` (`PlayableGame`). Keep `src/lib/server/games/registry.ts` purely static (zero `$app/env/private` or MongoDB imports; enforce runtime kill-switches in `availability.ts`), and keep Hub summaries lightweight and independent of game internals.
 3. **Pure Simulation Isolation**: Pure simulation modules (`src/lib/platform/loop.ts`, and per-game `track/`, `physics/`, `ai/`, `game/` except `.svelte.ts` UI bridges, and `progression/` except `storage.ts`) MUST NOT import `three`, `pixi.js`, `@dimforge/rapier2d-compat`, DOM/browser globals (`window`, `document`), or Svelte APIs. They must run deterministically in Node/Vitest.
 4. **SEO & Utility Route Hygiene**: Emit canonical URLs and absolute `og:image`/`og:url` metadata via `GameHead.svelte`, `/`, and `/sitemap.xml`, keep `<meta name="robots" content="noindex, nofollow" />` on `/profile`, `/verify-email`, and `/reset-password`, and record new `static/audio/` or `static/og/` assets in `ASSET_LICENSES.md`.
 5. **Fixed-Timestep Determinism**: Simulation steps run at `FIXED_DT = 1 / 60` seconds with `MAX_FRAME_DT = 0.05` clamping so results do not vary with monitor refresh rate.
 6. **Renderer Ownership & Disposal**: All Three.js / Canvas / Pixi scene objects, procedural meshes, materials, and cameras live in each game's `renderer/` folder. Every created `BufferGeometry`, `Material`, `Texture`, `InstancedMesh`, shadow target, and `WebGLRenderer` must be explicitly disposed on track change or route unmount (e.g., when returning to `/`).
 7. **Svelte 5 Runes Mode**: `vite.config.ts` enforces runes mode across the project. Use `$state`, `$derived`, `$effect`, and `$props`. Keep high-frequency 60 Hz simulation data in plain TypeScript objects and sync throttled/display snapshots into reactive `.svelte.ts` state for the HUD.
-8. **No Dumping-Ground Files**: Never create `utils.ts`, `helpers.ts`, `common/`, or `misc/`. Place every file in its specific domain folder above.
-9. **Path Aliases**: Use `#lib/...` (configured in `package.json`) for cross-module imports inside `src/lib/`.
+8. **Mount Ownership**: Each mount owns its pending work, registered callbacks, and acquired resources. Dispose them on failure, cancellation, and exit. Route frame and resize failures through the runtime’s recovery path. Verify a late completion after replacement and a failure after first play. See [rule 02](./.agent/rules/02-game-loop-and-lifecycle.md).
+9. **No Dumping-Ground Files**: Never create `utils.ts`, `helpers.ts`, `common/`, or `misc/`. Place every file in its specific domain folder above.
+10. **Path Aliases**: Use `#lib/...` (configured in `package.json`) for cross-module imports inside `src/lib/`.
 
 ## Visual Design, Landing Screen & Clean Color System
 

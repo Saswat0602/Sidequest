@@ -1,0 +1,268 @@
+# Side Quest audit and remediation tracker
+
+The audit covers commit `0506374`. Source links point to line numbers in that baseline. Check off each item after its fix and verification pass, then record the fixing commit or PR and the observed result under that finding.
+
+## Readiness verdict
+
+**Fix and verify all nine P0 items before adding game #8.** The seven playable games comprise three PixiJS titles, three Canvas 2D titles, and one Three.js title. The lazy registry and 97.5 kB gzipped Hub cold load support catalog growth. The largest risks are renderer ownership during cancellation and context loss, inconsistent score and progression writes, and unbounded work that current diagnostics miss. [Catalog](../src/lib/platform/game-catalog.ts#L135) · [Lazy registry](../src/lib/platform/registry/client-registry.ts#L124)
+
+## Remediation checklist
+
+### P0 · Resource leaks and data consistency
+
+- [ ] [P0-1](#p0-1) Dispose abandoned Nebula Dash renderers during initialization.
+- [ ] [P0-2](#p0-2) Make score receipts recover every leaderboard write.
+- [ ] [P0-3](#p0-3) Bound Kerb Racing ghost recordings.
+- [ ] [P0-4](#p0-4) Make account deletion recoverable and fence concurrent writes.
+- [ ] [P0-5](#p0-5) Keep pending score submissions durable and independently retryable.
+- [ ] [P0-6](#p0-6) Preserve signed-in saves through failed uploads and browser restarts.
+- [ ] [P0-7](#p0-7) Recover from runtime failures after a game has started.
+- [ ] [P0-8](#p0-8) Preserve independent progress increments across devices.
+- [ ] [P0-9](#p0-9) Keep browser tests isolated from application databases.
+
+### P1 · Lifecycle, frame pacing, and scale
+
+- [ ] [P1-1](#p1-1) Handle real WebGL loss, restore, and final context retirement.
+- [ ] [P1-2](#p1-2) Give Pixi tickers and global resources a shared owner.
+- [ ] [P1-3](#p1-3) Reuse Shooter and Skyhook geometry and throttle HUD updates.
+- [ ] [P1-4](#p1-4) Use pooled bitmap combat text in Nebula Dash.
+- [ ] [P1-5](#p1-5) Shorten Skyhook’s cold start and defer optional audio.
+- [ ] [P1-6](#p1-6) Interpolate Ping Pong and Neon Dash and bound obstacle rendering.
+- [ ] [P1-7](#p1-7) Bind run tokens to attempts across rapid restart.
+- [ ] [P1-8](#p1-8) Make leaderboard pagination deterministic and measure rank queries.
+- [ ] [P1-9](#p1-9) Reduce MongoDB work from account operations, saves, and telemetry.
+- [ ] [P1-10](#p1-10) Establish a bounded verification contract for ranked games.
+- [ ] [P1-11](#p1-11) Measure resources owned by previous mounts and frame-time percentiles.
+- [ ] [P1-12](#p1-12) Reject stale shell registrations from cancelled mounts.
+- [ ] [P1-13](#p1-13) Coalesce availability refreshes and give outages a bounded policy.
+- [ ] [P1-14](#p1-14) Exercise the deployed migration command against legacy data.
+- [ ] [P1-15](#p1-15) Enumerate browser save keys once per bulk operation.
+- [ ] [P1-16](#p1-16) Handle database failures after connection acquisition.
+- [ ] [P1-17](#p1-17) Align release checks with the build, database, and deployment contracts.
+
+### P2 · Input, display, and storage
+
+- [ ] [P2-1](#p2-1) Track pointer ownership through release and capture loss.
+- [ ] [P2-2](#p2-2) Refresh DPR and match pointer mapping to the render transform.
+- [ ] [P2-3](#p2-3) Prefer the newest valid ghost and close late IndexedDB handles.
+- [ ] [P2-4](#p2-4) Stop background work and guard stale account and leaderboard requests.
+- [ ] [P2-5](#p2-5) Keep requests for personalized ranks out of the shared cache.
+- [ ] [P2-6](#p2-6) Version audio manifests and media together across deployments.
+
+## Findings
+
+### P0-1
+
+**Nebula Dash abandons a live renderer on mid-load exit.** Cancellation latches `destroyed` before `initialized`. When texture loading completes, the cancellation branch frees the bank and calls `destroy()` again, but the latch makes it return before disposing the app. A texture-bank rejection after app initialization has the same ownership gap. Chromium reproduced one live WebGL context with zero mounted Hub canvases after delaying 19 SVG loads, exiting, and releasing them. Repeated cancellations can leave detached renderers and their resources alive. [Scene init](../src/lib/games/nebula-dash/renderer/pixi-scene.ts#L52) · [Scene teardown](../src/lib/games/nebula-dash/renderer/pixi-scene.ts#L229) · [Texture bank](../src/lib/games/nebula-dash/renderer/sprites.ts#L110)
+
+**Fix.** Track cancellation and renderer ownership separately. Register the renderer as disposable immediately after successful Pixi initialization. Invoke one idempotent disposer from unmount, late resolution, and failure. Pass a mount signal into decoding, register each acquired texture, and release scene children before freeing owned texture sources. **Verify** both delayed completion and rejection after Pixi init. Check that an already-mounted replacement survives.
+
+### P0-2
+
+**A score retry can acknowledge an incomplete write.** The all-time row records the submission ID before daily and weekly writes. Duplicate handling skips both period writes, and exhausted period revision attempts can return silently. An injected daily-write exception left only the weekly bucket, while retry returned success. A failure after token consumption but before the all-time write can also strand a valid submission. More concurrent writers widen these failure paths. [Period writes](../src/lib/server/services/game-sync-service.ts#L238) · [Submission persistence](../src/lib/server/services/game-sync-service.ts#L298) · [Duplicate and run-claim paths](../src/lib/server/services/game-sync-service.ts#L404)
+
+**Fix.** Store a unique submission receipt with the original bucket keys and result. Use a replica-set transaction for the run claim, receipt, and all-time and period writes. Commit durable work for derived state and rankings in that transaction, and make processing idempotent. Recover acknowledged submissions from their receipts even after token expiry. **Verify** exceptions at each write, lost acknowledgement, concurrent retry, and retry across a UTC boundary. Require one credited result in each original bucket.
+
+### P0-3
+
+**Kerb Racing records an unlimited unfinished Time Trial lap.** The recorder adds a pose roughly 15 times per second, including while the player is stationary. An hour can add about 54,000 objects. Best-ghost export and load also copy arrays. The memory cost grows with session length and can propagate to other games through shared replay storage. [Time Trial recording](../src/lib/games/kerb-racing/game/session.ts#L343) · [Recorder](../src/lib/games/kerb-racing/game/ghost.ts#L145) · [Copies](../src/lib/games/kerb-racing/game/ghost.ts#L210)
+
+**Fix.** Use a fixed-capacity packed buffer and maximum ghost duration. Stop recording beyond the cap while keeping lap timing active. Persist only complete bounded recordings and validate older records on load. **Verify** a stationary lap beyond the cap, rewind near the cap, and legacy replay loading.
+
+### P0-4
+
+**Account deletion can leave orphaned saves and public scores.** The user row and dependent records are deleted in independent promises. A dependent delete can fail after the user is gone, and an already-authorized write can race the cascade. At 40 games, one failed deletion can leave more records and public entries behind. [Cascade](../src/lib/server/repositories/mongo-account-repository.ts#L51) · [Deletion service](../src/lib/server/services/profile-service.ts#L367) · [State write](../src/routes/api/games/%5Bslug%5D/state/+server.ts#L45)
+
+**Fix.** Atomically mark the account as deleting and create a durable deletion job. Fence commits using the account’s active state within their write transaction. Retry each indexed deletion and remove the user row last. **Verify** a failure in each dependent collection and score and state commits that overlap deletion.
+
+### P0-5
+
+**A blocked score can stall an account’s entire outbox.** The loop stops at the first `409`, `429`, `503`, or network failure. A terminal conflict or an unavailable title can delay scores for unrelated games. Ordinary logout clears the queue, so unsent scores can disappear. [Outbox flush](../src/lib/platform/progression/score-outbox.ts#L54) · [Logout](../src/lib/platform/auth/client-auth.svelte.ts#L254)
+
+**Fix.** Return machine-readable terminal and retryable outcomes, store per-entry retry times, honor `Retry-After`, and continue with other eligible games. Keep pending entries account-scoped and dormant after logout, and clear them on account deletion. **Verify** mixed terminal and transient responses, reconnect after logout, and isolation when another account signs in.
+
+### P0-6
+
+**A signed-in save can disappear when the player closes the tab after an upload fails.** The account controller stores state and the dirty marker in session storage. A rejected upload returns null, and state writes have no durable equivalent of the score outbox. Runtime call sites can fire-and-forget sync. Logout also clears the account's pending save with other tab state. In an isolated probe, a Pac-Man run still appeared in the original tab after a mocked 503 but was absent in a fresh tab. The impact includes account progression and settings even for games without ranked scores. [Controller state and dirty marker](../src/lib/platform/progression/game-storage.ts#L215) · [Cloud response handling](../src/lib/platform/progression/game-storage.ts#L149) · [Logout cleanup](../src/lib/platform/auth/client-auth.svelte.ts#L254)
+
+**Fix.** Persist coalesced pending writes for signed-in owners separately from guest sessions. A platform worker should resume them on reconnect or the same account's next session, send the intended owner and revision, and retire a record only after server acknowledgement. Surface pending or failed sync in player-facing state and leave guest saves tab-scoped. **Verify** 503, lost acknowledgement, tab close and reopen, account switch, and storage quota failure.
+
+### P0-7
+
+**A game can freeze after launch without reaching the shell’s recovery UI.** The imperative lifecycle catches errors from creation, initialization, and start. Later RAF and resize callbacks run outside it. Svelte’s component fallback only covers the component boundary path and cannot catch independent browser RAF callbacks. A one-time exception injected into an active Nebula renderer emitted a page error while its canvas stayed mounted and the retry UI remained absent. Each new runtime that implements its own error path can repeat this. [Imperative lifecycle](../src/lib/platform/engine/imperative-lifecycle.ts#L39) · [Shell failure UI](../src/lib/platform/ui/GameShell.svelte#L255) · [Svelte boundary](../src/lib/platform/ui/GameShell.svelte#L338) · [Nebula render and RAF](../src/lib/games/nebula-dash/renderer/nebula-game.ts#L218)
+
+**Fix.** Give each mount a once-only failure callback used by the frame runner, resize handler, and asynchronous resource work. On failure, stop frame producers, dispose the mount, and report one sanitized error before showing Retry and Hub actions. Make retry establish a fresh mount. **Verify** a thrown simulation step, render, and ResizeObserver callback after the game becomes playable.
+
+### P0-8
+
+**Whole-save merging drops valid progress increments from independent devices.** Pac-Man increments games played, dots, and ghosts locally, then reconciles totals by taking the larger snapshot. The probe committed two independently played runs as one run, with 120 dots instead of 230. Server revision checks serialize writes but preserve this merge behavior. Shooter, Nebula, Skyhook, and Kerb also use maximums on fields that represent accumulated play. At catalog scale this loses account history during ordinary concurrent or offline play. [Pac-Man run recording](../src/lib/games/pacman/progression/save.ts#L74) · [Pac-Man server reconciliation](../src/lib/server/games/pacman-plugin.ts#L57) · [Revision write](../src/lib/server/services/game-sync-service.ts#L159) · [Shooter reconciliation](../src/lib/server/games/shooter-plugin.ts#L61) · [Nebula reconciliation](../src/lib/server/games/nebula-dash-plugin.ts#L62) · [Skyhook reconciliation](../src/lib/server/games/skyhook-plugin.ts#L32) · [Kerb lap count reconciliation](../src/lib/server/games/kerb-racing-plugin.ts#L82)
+
+**Fix.** Define each save field’s merge semantics. Use stable attempt IDs and idempotent increments for totals, min/max for personal bests, and versioned updates for mutable settings. Preserve legacy counts as a baseline and count new attempts once. **Verify** two devices with the same starting save, a stale preferences write, and replay of one attempt after reconnect.
+
+### P0-9
+
+**The browser harness can inherit an application database.** Playwright falls back to ordinary `MONGODB_URI`, accepts an inherited `MONGODB_DB_NAME`, and enables runtime index sync in a local Mongo-connected run where the application permits it. Browser smoke tests can write telemetry even in guest mode. Local server reuse also accepts whatever is listening on the configured port without checking which database mode it uses. CI explicitly clears the app URI for its guest job. Direct local invocations lack that isolation. This is a configuration finding. The audit used disposable databases. [Playwright URI fallback](../playwright.config.ts#L10) · [Server reuse and database environment](../playwright.config.ts#L46) · [Guest CI environment](../.github/workflows/ci.yml#L65) · [Telemetry writes](../src/lib/server/observability/game-telemetry-service.ts#L92)
+
+**Fix.** Require an explicit test URI and a unique test-only database for live browser checks. Clear application DB settings in guest mode, disable server reuse across modes, and apply test indexes out of band. **Verify** config startup with a synthetic inherited app URI and confirm it never reaches the browser server. Run the authenticated fixture against a fresh test database.
+
+### P1-1
+
+**WebGL loss and retirement vary by game.** Nebula Dash drops its scene callbacks, leaving simulation active during real WebGL loss in Chromium. Skyhook’s restore callback skips repainting its paused frame. Kerb disposes Three.js resources without explicitly retiring the context. The normal 20-switch probe showed no context count growth, with one active tracked context at each Hub checkpoint. [Nebula callbacks](../src/lib/games/nebula-dash/renderer/nebula-game.ts#L256) · [Skyhook restore](../src/lib/games/skyhook/renderer/skyhook-game.ts#L325) · [Kerb teardown](../src/lib/games/kerb-racing/renderer/viewport.ts#L284)
+
+**Fix.** Centralize loss handling and pause simulation and audio, clear input, and repaint after restore while preserving explicit pause state. Explicitly retire Kerb’s context after detaching listeners and disposing scene resources. **Verify** actual loss and restore in each WebGL title with simulation time, one stable restored frame, and retired contexts checked at the Hub.
+
+### P1-2
+
+**Pixi apps control shared tickers and global pools independently.** Skyhook’s idle menu made 18 RAF requests in 300 ms, dropping to zero after exit. Shooter and Nebula toggle global tickers at scene scope. Shooter and Skyhook omit explicit global resource release. Nebula’s `app.destroy(true, …)` requests global release in the installed Pixi version, which matters if an old app unmounts while a replacement is initializing. [Shooter ticker](../src/lib/games/shooter/renderer/pixi-scene.ts#L107) · [Nebula teardown](../src/lib/games/nebula-dash/renderer/pixi-scene.ts#L229) · [Skyhook init](../src/lib/games/skyhook/renderer/pixi-scene.ts#L101) · [Pixi Application](https://pixijs.download/v8.23.0/docs/app.Application.html)
+
+**Fix.** Give the Pixi host control of mount cancellation, ticker leases, and app shutdown. Release global pools only after the last live or initializing app relinquishes its lease. Disable unused Pixi hit testing for the DOM-input-only canvases. **Verify** idle, paused, and post-exit RAF counts, plus late teardown while a replacement renders.
+
+### P1-3
+
+**Shooter and Skyhook rebuild geometry and write HUD DOM at display rate.** Shooter recreates graphics instructions for entities, projectiles, beams, and sparks on each paint. Skyhook rebuilds rope, trail, and pod shapes and updates HUD text each gameplay frame. High-refresh displays increase the work despite the same physics step. [Shooter graphics](../src/lib/games/shooter/renderer/pixi-scene.ts#L182) · [Shooter HUD path](../src/lib/games/shooter/renderer/shooter-game.ts#L252) · [Skyhook graphics](../src/lib/games/skyhook/renderer/pixi-scene.ts#L266) · [Skyhook HUD path](../src/lib/games/skyhook/renderer/skyhook-game.ts#L236)
+
+**Fix.** Reuse pooled texture-backed entities and line meshes or scaled sprites. Sample trails on fixed ticks, publish HUD snapshots around 20 Hz, and write only changed values. **Verify** late-wave Shooter and Skyhook under 4× CPU throttling and high refresh, with allocations, DOM writes, and frame time recorded.
+
+### P1-4
+
+**Nebula shares mutable text styles and rerasterizes combat labels.** Pooled floating labels share a `TextStyle`, so updating one fill can invalidate others and leave their cached colors inconsistent. With vector FX rebuilding nearby, bursty combat raises rasterization and geometry costs together. [Text pool](../src/lib/games/nebula-dash/renderer/pixi-layers.ts#L132) · [Effects and text updates](../src/lib/games/nebula-dash/renderer/pixi-layers.ts#L356)
+
+**Fix.** Use pooled `BitmapText` with per-instance tint and glyphs for actual labels. Apply text and color at activation and update only position and alpha thereafter. Atlas compatible textures if a capture shows batch breaks. **Verify** mixed-color label bursts and compare glyph uploads and frame time under load.
+
+### P1-5
+
+**Skyhook serializes heavy startup and waits for optional audio.** The lazy Rapier chunk measured 3.40 MB minified and 1.30 MB gzipped. Skyhook transferred 1.62 MB gzipped through first play. Its loader waits for WASM, Pixi, and audio in sequence. Shooter also blocks readiness on audio. The audio bank fetches and decodes nondeferred cues concurrently, and the manifest-miss path can refill a pack after its release. [Rapier split](../vite.config.ts#L62) · [Skyhook boot](../src/lib/games/skyhook/renderer/skyhook-game.ts#L318) · [Shooter boot](../src/lib/games/shooter/renderer/shooter-game.ts#L346) · [Audio preload](../src/lib/platform/audio/manifest-loader.ts#L281) · [Manifest-miss path](../src/lib/platform/audio/audio-engine.ts#L168)
+
+**Fix.** Measure a separately served WASM binary, overlap independent prerequisites, expose the menu as soon as it is usable, and defer audio beyond first-action cues. Cap decode concurrency and carry the mount epoch across manifest loads. **Verify** cold transfer and time to first action under mobile throttling, plus silent, uncached completion after a delayed audio load resolves following exit.
+
+### P1-6
+
+**Ping Pong and Neon Dash render stepped poses at high refresh.** Both draw the current fixed-tick state directly. At 120 Hz, adjacent frames can repeat the same pose. Neon Dash also scans every obstacle before rejecting offscreen items, making longer stages cost more to draw. [Ping Pong render loop](../src/lib/games/ping-pong/ui/Court.svelte#L187) · [Neon Dash render loop](../src/lib/games/neon-dash/ui/Playfield.svelte#L163) · [Obstacle drawing](../src/lib/games/neon-dash/renderer/field.ts#L67)
+
+**Fix.** Keep reusable previous and current poses, interpolate using accumulator alpha, and snap on reset or respawn. Visit visible obstacles through a sorted index or spatial buckets that preserve original simulation IDs. **Verify** identical simulation outcomes at different render rates and smooth rendered motion at 120/144 Hz across a long stage.
+
+### P1-7
+
+**A restarted run can receive the previous run’s token.** Shooter, Skyhook, and Nebula guard token responses by mount and account, so two requests for the same account can resolve out of order. The earlier response can replace the current token and cause a valid score rejection. [Shooter](../src/lib/games/shooter/renderer/shooter-game.ts#L108) · [Skyhook](../src/lib/games/skyhook/renderer/skyhook-game.ts#L121) · [Nebula](../src/lib/games/nebula-dash/renderer/nebula-game.ts#L88)
+
+**Fix.** Reuse Kerb’s `AsyncRequestGuard` with mount, account, attempt generation, and board. Associate the matching token promise with the run’s result and keep local results when ranked submission is unavailable. **Verify** out-of-order responses after restart on the same board and after changing boards. [Kerb guard](../src/lib/games/kerb-racing/ui/KerbRacingApp.svelte#L107)
+
+### P1-8
+
+**Leaderboard cursors omit exact ties and exact personalized rank costs grow.** Game and global cursors end at a timestamp. Exact ties at a page boundary can be skipped, and displayed row ranks restart at one. Personalized rank counts entries ahead, which becomes more expensive near the bottom of a large board. [Game rank and cursor](../src/lib/server/repositories/mongo-game-repository.ts#L36) · [Global cursor](../src/lib/server/repositories/mongo-global-repository.ts#L37) · [Cursor construction](../src/lib/server/services/leaderboard-query-service.ts#L114)
+
+**Fix.** Add `userId` as the final sort key in indexes, predicates, and versioned cursors. Align rank and tie semantics and project only response fields. Measure the cost of personalized exact rank and use short-lived results or periodic rank snapshots if needed. **Verify** tied boundaries and stable pagination with `explain('executionStats')` across large boards.
+
+### P1-9
+
+**Account operations, saves, and telemetry add avoidable database work.** Period-score indexes lack a `userId`-leading key for account-wide rename and deletion. Rename updates the ranking tie-break timestamp. Exports buffer saves and scores and silently cap support history at 100. Launch telemetry increments a document per game per day, while state writes lack a rate limiter. These paths can compete with leaderboard writes at greater volume. [Period indexes](../src/lib/server/db/index-specs.js#L47) · [Account operations](../src/lib/server/repositories/mongo-account-repository.ts#L30) · [State PUT](../src/routes/api/games/%5Bslug%5D/state/+server.ts#L45) · [Telemetry update](../src/lib/server/observability/game-telemetry-service.ts#L92)
+
+**Fix.** Add a `userId`-leading period index and separate achievement timestamps from profile edits. Stream or cursor-page complete exports. Coalesce and rate-limit state writes. Batch or sample telemetry outside score-write capacity and define retention. **Verify** account queries use indexes, renames preserve tie order, exports include all pages, and score p95 holds while telemetry and saves run concurrently.
+
+### P1-10
+
+**Ranked verification is inconsistent between games.** Shooter and Nebula compare compact numeric summaries with submitted metadata. This checks field consistency but does not simulate the submitted run. Copying that contract into more ranked games makes board trust depend on each integration. [Shooter verification](../src/lib/server/games/shooter-plugin.ts#L207) · [Nebula verification](../src/lib/server/games/nebula-dash-plugin.ts#L185) · [Submission service](../src/lib/server/services/game-sync-service.ts#L387)
+
+**Fix.** Require a server-issued seed, a versioned deterministic simulation, and a bounded input log for verified boards. Derive results in a time-budgeted verification worker. Distinguish summary-only submissions in the product until a title implements that contract. **Verify** valid deterministic fixtures, event and tick bounds, and worker time limits.
+
+### P1-11
+
+**Current Pixi counters cannot detect abandoned mounts.** Shooter reports entity count as geometries, Skyhook reports trail length as textures, and Nebula uses a constant texture count while its bank exists. Its stress test compares one mount’s counters to a later mount. The perf overlay reports the last sampled RAF interval, which can miss intermittent stalls. [Shooter metrics](../src/lib/games/shooter/renderer/pixi-scene.ts#L310) · [Skyhook metrics](../src/lib/games/skyhook/renderer/pixi-scene.ts#L355) · [Nebula metrics](../src/lib/games/nebula-dash/renderer/pixi-scene.ts#L221) · [Existing stress assertion](../tests/e2e/nebula-dash/nebula-dash.spec.ts#L81) · [PerfMonitor](../src/lib/platform/ui/PerfMonitor.svelte#L26)
+
+**Fix.** Instrument renderer, WebGL context, texture source, observer, RAF, audio voice, and WASM world ownership. Assert counts at the Hub after teardown and report frame percentiles. **Verify** the counters flag the P0-1 reproduction before the fix and return to baseline after it.
+
+### P1-12
+
+**Cancelled runtimes can still publish shell callbacks.** The mount helper guards progress, resize, and the start decision. It passes metrics, control registration, and notification callbacks directly to the runtime. A cancelled game that resolves late can publish a provider or bridge after the replacement mounts. A controlled unit probe observed metrics registration and notification after the old game was destroyed. [Mount context and guards](../src/lib/platform/engine/imperative-lifecycle.ts#L24) · [Shell registration](../src/lib/platform/ui/GameShell.svelte#L85)
+
+**Fix.** Bind every shell publication and cleanup to the same mount generation and signal. Reject late registrations and unregister by identity for both runtime types. **Verify** a cancelled mount A resolves behind B and tries every callback while B continues handling controls.
+
+### P1-13
+
+**The availability cache fans out concurrent database misses and retries each failed refresh.** The cache stores the resolved map only. Sixteen concurrent calls on a cold worker triggered sixteen flag lookups in the injected probe. After a failed refresh it returns stale or empty data without advancing a retry window. Launch and game API requests both hit this path, which can compete with save writes for the five-connection pool. API plugin loading also precedes the runtime flag lookup. [Flag cache and fallback](../src/lib/server/games/availability.ts#L36) · [API resolution order](../src/lib/server/games/availability.ts#L123) · [Game route gate](../src/routes/games/+layout.server.ts#L29) · [Mongo pool](../src/lib/server/db/mongo.ts#L38)
+
+**Fix.** Share one refresh promise per configured database, back off after failure, and preserve the last known decision within an explicit stale window. Define the cold-cache outage policy for guests and score writes. Check static registration and availability before loading plugins when the caller needs only that decision. **Verify** concurrent expiry, a slow DB, cached disabled titles during outage, and recovery.
+
+### P1-14
+
+**The release migration command and its tests exercise different behavior.** `npm run db:migrate` executes a CLI that upgrades rankings. The service tested in the integration suite also backfills state metrics. Running the real CLI on a seeded local MongoDB upgraded the legacy ranking and left the legacy save without metrics. Both paths materialize legacy rows in memory, making migration cost grow with all saved games. [Migration command](../package.json#L27) · [CLI](../scripts/migrate.ts#L39) · [Service backfill](../src/lib/server/db/migrations.ts#L55) · [Integration test](../tests/integration/mongo-repositories.test.ts#L296)
+
+**Fix.** Have the deployed CLI and tests exercise one migrator. Use bounded cursor batches, versioned predicates or checkpoints, and an explicit dry run. **Verify** the real command on legacy rankings and saves, interruption and restart, and idempotent rerun. Include the live CLI result in the release record.
+
+### P1-15
+
+**Bulk storage cleanup rescans every key twice per iteration.** The resilient adapter rebuilds the complete key collection when reading `length` or `key(index)`. Logout cleanup repeatedly calls both. A probe with 120 keys measured 29,040 underlying key reads. Forty games can produce a similar key count from saves, metrics, and dirty markers alone. Because these reads are synchronous, this can stall logout and account changes on mobile. [Adapter enumeration](../src/lib/platform/storage/json-storage.ts#L46) · [StorageLike methods](../src/lib/platform/storage/json-storage.ts#L115) · [Bulk cleanup](../src/lib/platform/storage/json-storage.ts#L173) · [Logout call sites](../src/lib/platform/auth/client-auth.svelte.ts#L254)
+
+**Fix.** Snapshot keys once per bulk operation and iterate the snapshot. Preserve fallback visibility and prefix semantics. **Verify** a mixed store with hundreds of keys, failed primary enumeration, and isolated guest/account keys. Count native key reads and check that growth is linear.
+
+### P1-16
+
+**Repository acquisition is guarded, but warm database operation failures escape the request hook.** The cooldown catches connection and repository construction failures. Session and user lookups run outside it, before the request resolves. A failed query on a warm client can therefore turn an otherwise guest-playable page into an error for a visitor carrying a session cookie. The pool bounds connect and server selection time without an application operation deadline for those lookups. At 40 games this affects route and API traffic across the portal. [Request hook](../src/hooks.server.ts#L43) · [Session lookup](../src/lib/server/services/auth-service.ts#L360) · [Acquisition cooldown](../src/lib/server/db/container.ts#L48) · [Pool options](../src/lib/server/db/mongo.ts#L38)
+
+**Fix.** Bound database operation budgets and model database-unavailable separately from unauthenticated. Preserve anonymous/guest launch in a transient outage, and make account writes fail with a retryable response without mutating ownership or marking pending changes complete. **Verify** a warm client whose session lookup throws or times out, including public pages, authenticated mutations, and subsequent recovery.
+
+### P1-17
+
+**A green convenience verification command does not cover every documented release gate.** `verify` has no chunk-budget assertion, so the existing 3.40 MB Rapier chunk yields a warning and a successful exit, despite the written zero-warning criterion. `verify:full` invokes the guest browser suite with application Mongo disabled and omits the integration command. CI adds integration and authenticated browser coverage separately against a standalone Mongo instance. These checks cannot demonstrate replica-set recovery for the transaction-backed changes proposed in this report. [Package scripts](../package.json#L22) · [Release rule](../.agent/rules/12-testing-and-release.md) · [CI Mongo and test steps](../.github/workflows/ci.yml#L21)
+
+**Fix.** Keep fast verification, release evidence, and feature-specific gates explicit. Add an executable route/chunk budget check or document a measured exception with an owner. Run the shipped migration command on legacy fixtures, and use a disposable replica set for transaction failure and retry coverage when those changes land. **Verify** the gate rejects a deliberate budget regression and records distinct results for guest, live DB, and replica-set checks.
+
+### P2-1
+
+**Secondary pointers can take over or clear active input.** Ping Pong can clear a paddle when one of two same-side pointers lifts. Nebula can replace its active pointer ID and misses capture loss. Give each control one pointer owner and clear it on capture loss, pause, blur, and release. Verify two fingers on the same side and interrupted gestures. [Ping Pong input](../src/lib/games/ping-pong/ui/Court.svelte#L59) · [Nebula input](../src/lib/games/nebula-dash/renderer/nebula-input.ts#L87)
+
+### P2-2
+
+**DPR and pointer mapping can drift after resize.** Shooter and Skyhook calculate DPR at init but do not recalculate it on resize. Shooter also omits shake and CSS-to-logical scaling from its inverse transform. Refresh DPR on display changes and invert the actual stage transform. Verify orientation, fullscreen, display changes, and aiming during shake. [Shooter resize](../src/lib/games/shooter/renderer/pixi-scene.ts#L138) · [Shooter pointer transform](../src/lib/games/shooter/renderer/pixi-scene.ts#L160) · [Skyhook resize](../src/lib/games/skyhook/renderer/pixi-scene.ts#L184)
+
+### P2-3
+
+**Replay fallback can lose to older stored data.** A failed write can leave a newer record in memory while reads prefer an older IndexedDB record. An open request that succeeds after falling back can also leave an unused handle open. Compare validated timestamps and close late handles. Verify quota failure over an existing ghost and delayed success after a blocked open. [Open](../src/lib/platform/storage/replay-db.ts#L53) · [Fallback write](../src/lib/platform/storage/replay-db.ts#L127) · [Read priority](../src/lib/platform/storage/replay-db.ts#L159)
+
+### P2-4
+
+**Work can continue after its UI context changes.** Hiding a game zeros gain while the audio graph runs. Leaderboard selection ignores stale responses but leaves fetches active. Account overview applies a response without checking whether the account changed. Suspend or pause game audio and abort superseded fetches. Recheck account generation before publishing overview data. Verify blur, visibility, quick tab changes, and account switches with delayed responses. [Audio visibility](../src/lib/platform/audio/audio-engine.ts#L311) · [Leaderboard fetch](../src/lib/platform/ui/LeaderboardSection.svelte#L87) · [Overview fetch](../src/lib/platform/auth/client-auth.svelte.ts#L195)
+
+### P2-5
+
+**Anonymous responses to personalized leaderboard URLs are shared-cacheable.** Both leaderboard endpoints decide cacheability from the presence of a resolved user. When `includeMe` is requested by an anonymous client, the resulting public cache entry can be reused for a signed-in request to the same URL, omitting the player rank. The signed-in rank response itself is already private. Set `private, no-store` for every request that asks for personalized results, or give personal rank a separate account endpoint. Verify across an anonymous-to-signed-in cache transition. [Global leaderboard response](../src/routes/api/leaderboards/global/+server.ts#L18) · [Game leaderboard response](../src/routes/api/games/%5Bslug%5D/scores/+server.ts#L33)
+
+### P2-6
+
+**Audio manifests and media can be cached independently across deployments.** The runtime uses stable manifest URLs, and Vercel applies a seven-day freshness policy to all audio paths, including manifests and media. A replacement under the same path can leave older manifest or audio content in browsers after a rollout. Version manifests and assets together or serve mutable manifests with revalidation while using immutable URLs for content-versioned assets. Verify rollout and rollback with a warm cache. [Manifest URLs](../src/lib/platform/audio/manifest-loader.ts#L131) · [Pack fallback](../src/lib/platform/audio/manifest-loader.ts#L214) · [Deployment cache headers](../vercel.json#L4)
+
+## Per-game matrix
+
+All seven use fixed-step simulation with a 50 ms frame clamp. The Pixi games cap initial DPR, use Pixi v8 GC defaults, and have no game-scoped Pixi asset bundles, custom filter chains, or game-created render targets. The shared audio engine uses one browser audio context. MongoDB uses a cached connection promise and pool. Score submission is event-driven with authentication, rate limiting, and a bounded body reader. [Loop](../src/lib/platform/loop.ts#L1) · [Pixi GC](https://pixijs.download/v8.23.0/docs/core-concepts-6.html) · [Audio](../src/lib/platform/audio/audio-engine.ts#L85) · [Mongo](../src/lib/server/db/mongo.ts#L35) · [Score route](../src/routes/api/games/%5Bslug%5D/scores/+server.ts#L62)
+
+| Game        | Cleanup                                                                      | Asset release                                                        | dt-safe                                                   | Listener or input issue                                 | Main performance risk                                        |
+| ----------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------ |
+| Kerb Racing | Scene resources disposed. Explicit context retirement missing.               | Track geometries, materials, and textures disposed on swap and exit. | Yes, interpolated.                                        | No app-level listener leak found on normal exit.        | Unbounded Time Trial ghost samples and track warm-up.        |
+| Ping Pong   | RAF, viewport, and input teardown present.                                   | Procedural Canvas 2D. Shell releases game audio.                     | Yes, stepped rendering.                                   | Same-side multitouch can clear another pointer’s input. | Visible motion judder above 60 Hz.                           |
+| Neon Dash   | RAF, viewport, and input teardown present.                                   | Procedural Canvas 2D. Shell releases game audio.                     | Yes, stepped rendering.                                   | No app-level listener leak found on normal exit.        | Full obstacle scan per paint and stepped motion.             |
+| Skyhook     | Pixi destroy and Rapier world release present. Restore and idle ticker gaps. | World freed. Rapier module remains tab-resident.                     | Yes. Trail duration follows render rate.                  | No app-level listener leak found on normal exit.        | Cold startup, per-frame geometry, and HUD churn.             |
+| Pac-Man     | RAF, viewport, and offscreen maze canvas disposed.                           | Maze backing store cleared. Shell releases game audio.               | Yes, interpolated.                                        | No app-level listener leak found on normal exit.        | Per-frame dot and power-pellet grid scans.                   |
+| Shooter     | Ordinary exit disposes the app. Shared Pixi pool policy is incomplete.       | Procedural graphics. Shell releases game audio.                      | Yes, interpolated.                                        | No app-level listener leak found on normal exit.        | Dynamic geometry and display-rate HUD writes in dense waves. |
+| Nebula Dash | Mid-init cancellation leaves a live renderer. Ordinary teardown present.     | Owned textures freed on normal exit.                                 | Yes, interpolated. Context loss leaves simulation active. | Pointer capture loss is unhandled.                      | Burst effects, dynamic text, and asset startup.              |
+
+## Verification and stress tests
+
+1. **20 SPA switches and resource baselines.** Serve a production build and warm every title once. In Chrome DevTools → Memory, collect garbage and take a Hub heap snapshot. Alternate through the games for 20 SPA launches and exits, sampling after cycles 5, 10, and 20. Compare retained renderers, textures, detached canvases, audio buffers, RAF callbacks, observers, and WASM worlds. Compare GPU memory in Chrome Task Manager on hardware and use app-owned counters to attribute release. Require zero game-owned canvases, active contexts, and RAF producers at the Hub and stable retained memory after warm-up. [Chrome heap snapshots](https://developer.chrome.com/docs/devtools/memory-problems/heap-snapshots)
+2. **Mid-load abort and real context loss.** In Playwright, independently delay dynamic import, Pixi initialization, texture decoding, and audio decoding. Exit, start a replacement game, then release the delayed operation. Repeat with a rejected texture load after Pixi init. Assert that the old app releases its resources and the new runtime still responds. Use `WEBGL_lose_context` to verify frozen game time, cleared input, and a painted restored frame in each WebGL title.
+3. **4× CPU and mobile.** In Chrome DevTools → Performance, apply 4× CPU throttling and capture 30 seconds each of late-wave Shooter, a dense Nebula boss, an 11-rival Kerb race, and a Skyhook grapple. Compare p50/p95, long frames, allocations, DOM writes, and GPU submissions. Use 16.7 ms p95 as the 60 Hz target on the reference device. Repeat at 120/144 Hz and DPR 3 at 390×844 and 844×390. Include fullscreen, blur, tab hiding, visibility recovery, and repeatable fixed-tick inputs. [Chrome performance and memory profiling](https://developer.chrome.com/docs/devtools/memory-problems)
+4. **MongoDB recovery and growth.** Run fault injection against a disposable replica set. Fail each write before acknowledgement and retry across a UTC bucket boundary. Race deletion with in-flight writes. Seed 40 slugs and realistic board sizes with exact ties crossing page boundaries. Inspect `explain('executionStats')`, rows and keys examined, blocking sorts, and p95 under simultaneous account, telemetry, and score workloads.
+
+### Observed baseline
+
+- `npm run verify` passed with 215 unit tests and a Vite warning for the 3.40 MB Rapier chunk.
+- Chromium, Mobile Chrome, and WebKit passed 126 Playwright cases after rerunning against a stable build and installing WebKit. The three authenticated browser cases were skipped with browser-suite MongoDB disabled.
+- `npm run test:integration` passed all nine cases against an isolated local MongoDB.
+- The Chromium probes reproduced the Nebula renderer surviving delayed initialization, Nebula remaining in play after actual WebGL loss, and idle Skyhook RAF activity. The 20-switch software WebGL probe recorded no growth in tracked active contexts after the first checkpoints. The short Shooter sample saw long frames at both ordinary and 4× CPU settings.
+- Score-service fault injection reproduced a successful retry with the daily result missing. Hardware VRAM, sustained device frame time, production-volume database queries, and replica-set recovery still need verification.
+
+### Second-pass evidence
+
+- Five isolated probes observed late shell publication, loss of unsynced progress on a fresh tab, lost Pac-Man totals across devices, 29,040 native key reads for 120 stored keys, and 16 flag loads for 16 concurrent lookups. The probes asserted current behavior and were removed after the audit.
+- In Chromium against local production preview, an injected render exception after Nebula launch left an active canvas and no retry UI.
+- The documented migration command upgraded one seeded legacy ranking in disposable MongoDB and left the seeded legacy save's metrics missing. No production database or deployment was changed.
+- The root instructions, Pixi ownership rules, onboarding, and release workflows were updated from these findings. The checkboxes are implementation work and remain open.

@@ -13,7 +13,7 @@ Shared workspace intelligence for **Antigravity**, **Codex**, and **Claude Code*
 | [02-game-loop-and-lifecycle.md](./rules/02-game-loop-and-lifecycle.md)         | `FIXED_DT = 1/60`, RAF only, `visibilitychange` blur pause, input poll, `destroy()`       |
 | [03-performance-and-memory.md](./rules/03-performance-and-memory.md)           | `16.6 ms` frame budget, zero-GC hot paths, object pooling, DOM avoidance, leak checks     |
 | [04-canvas2d.md](./rules/04-canvas2d.md)                                       | Desktop and mobile DPR caps, resize, path batching, offscreen surfaces                    |
-| [05-pixi-rapier2d.md](./rules/05-pixi-rapier2d.md)                             | _[PLANNED — NOT INSTALLED]_ PixiJS v8 + Rapier2D WASM lifecycle, `world.free()`, disposal |
+| [05-pixi-rapier2d.md](./rules/05-pixi-rapier2d.md)                             | PixiJS v8 app ownership, context recovery, Rapier2D WASM lifecycle, and `world.free()`    |
 | [06-threejs.md](./rules/06-threejs.md)                                         | Three.js resizing, shader warm-up, instancing, chunking, GPU ownership                    |
 | [07-svelte-ui.md](./rules/07-svelte-ui.md)                                     | Svelte 5 Runes, ~20 Hz HUD bridge, Night default, flat hairline UI, `blur()`, WebGL alert |
 | [08-input-audio-mobile.md](./rules/08-input-audio-mobile.md)                   | Play-surface defaults, actual touch, background audio, first play, accessibility          |

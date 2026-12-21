@@ -1,5 +1,7 @@
 # Side Quest architecture audit and fix order
 
+Track the current seven-game audit and fixes in the [40-game readiness report](./side-quest-40-game-readiness.md). It includes open findings, proposed fixes, and verification steps.
+
 **Fix guest launch and late audio playback first.** Both failures were reproduced in Chromium and both affect shared platform services. Then fix ownership of asynchronous work and local saves before using the fourth game to validate the shell contract.
 
 The [platform audit](./game-platform-audit.md) contains the full checklist, eight findings, source references, cold-load measurements, and browser verification results. This architecture review traces the runtime, progression, and registration paths in application commit `e7073bd`. The newer working-tree rules describe the intended behavior. The findings below identify where implementation or verification still needs work.
