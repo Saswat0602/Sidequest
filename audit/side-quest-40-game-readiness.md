@@ -30,7 +30,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 - [x] [P1-4](#p1-4) Use pooled bitmap combat text in Nebula Dash.
 - [x] [P1-5](#p1-5) Shorten Skyhook’s cold start and defer optional audio.
 - [x] [P1-6](#p1-6) Interpolate Ping Pong and Neon Dash and bound obstacle rendering.
-- [ ] [P1-7](#p1-7) Bind run tokens to attempts across rapid restart.
+- [x] [P1-7](#p1-7) Bind run tokens to attempts across rapid restart.
 - [ ] [P1-8](#p1-8) Make leaderboard pagination deterministic and measure rank queries.
 - [ ] [P1-9](#p1-9) Reduce MongoDB work from account operations, saves, and telemetry.
 - [ ] [P1-10](#p1-10) Establish a bounded verification contract for ranked games.
@@ -220,6 +220,10 @@ Fixing commit `bdaff85`.
 **A restarted run can receive the previous run’s token.** Shooter, Skyhook, and Nebula guard token responses by mount and account, so two requests for the same account can resolve out of order. The earlier response can replace the current token and cause a valid score rejection. [Shooter](../src/lib/games/shooter/renderer/shooter-game.ts#L108) · [Skyhook](../src/lib/games/skyhook/renderer/skyhook-game.ts#L121) · [Nebula](../src/lib/games/nebula-dash/renderer/nebula-game.ts#L88)
 
 **Fix.** Reuse Kerb’s `AsyncRequestGuard` with mount, account, attempt generation, and board. Associate the matching token promise with the run’s result and keep local results when ranked submission is unavailable. **Verify** out-of-order responses after restart on the same board and after changing boards. [Kerb guard](../src/lib/games/kerb-racing/ui/KerbRacingApp.svelte#L107)
+
+**Remediation evidence.** Shooter, Skyhook and Nebula now claim the matching token promise once per result. Reversed responses on the same and different boards, duplicate finish calls, missing tokens, account changes and exit passed in unit tests. Check, lint, production build, 253 unit tests, 42 replica-set integration tests, 18 guest browser cases and the authenticated Chromium sync test passed. Token ordering was exercised with controlled promises.
+
+Fixing commit `db25f99`.
 
 ### P1-8
 

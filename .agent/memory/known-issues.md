@@ -8,6 +8,9 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
 
 ## Resolved pitfalls
 
+- **A restarted attempt inherited a late score token**
+  - Shooter, Skyhook and Nebula now claim a board-specific token promise when recording a result. A missing token leaves the local save intact and skips the ranked outbox.
+
 - **Reusing a ball slot can draw a streak across the court**
   - Compare spawn generations before interpolating. A scored ball can be replaced by a multiball pickup in the same fixed tick.
 
