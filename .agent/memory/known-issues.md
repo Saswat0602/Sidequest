@@ -8,6 +8,9 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
 
 ## Resolved pitfalls
 
+- **Reusing a ball slot can draw a streak across the court**
+  - Compare spawn generations before interpolating. A scored ball can be replaced by a multiball pickup in the same fixed tick.
+
 - **Rapier's Compat Entry Embedded the Entire WASM Binary**
   - `serveRapierWasm` in `vite.config.ts` passes the packaged WASM asset URL to the existing wasm-bindgen initializer. On Rapier upgrades, verify the guarded transform, the single `.wasm` request, and the Skyhook transfer budget in the production browser suite.
 

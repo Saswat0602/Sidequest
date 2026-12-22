@@ -21,6 +21,7 @@
 - [x] [P1-3](../audit/side-quest-40-game-readiness.md#p1-3) Verify pooled Shooter and Skyhook rendering and HUD cadence.
 - [x] [P1-4](../audit/side-quest-40-game-readiness.md#p1-4) Verify Nebula's bitmap combat labels and glyph reuse.
 - [x] [P1-5](../audit/side-quest-40-game-readiness.md#p1-5) Verify parallel startup, separate Skyhook WASM, and epoch-safe audio preloading.
+- [x] [P1-6](../audit/side-quest-40-game-readiness.md#p1-6) Verify high-refresh Canvas motion and obstacle lookup.
 - [ ] [P1](../audit/side-quest-40-game-readiness.md#p1--lifecycle-frame-pacing-and-scale) Verify lifecycle, frame pacing, and scale fixes.
 - [ ] [P2](../audit/side-quest-40-game-readiness.md#p2--input-display-and-storage) Verify input, display, and storage fixes.
 

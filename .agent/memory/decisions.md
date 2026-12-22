@@ -2,6 +2,8 @@
 
 Append major cross-cutting architectural choices here so future agents preserve rationale rather than reversing decisions accidentally.
 
+- **Canvas interpolation** uses the simulation as the current pose. Capture the previous pose before each fixed tick and reset it on resume. Keep the Neon Dash draw order in a separate index so replay and pickup IDs stay stable.
+
 - **Independent game startup and audio loading**:
   - **Decision**: Overlap required startup tasks and expose the menu as soon as they complete. Load first-action audio through the shell and request larger cues during play. Limit shared decoding to three cues concurrently and retain the originating pack epoch across manifest fetches and decode completion.
   - **Why**: Slow audio must leave game controls usable. A manifest or decode completing after exit must leave the released pack silent and uncached.

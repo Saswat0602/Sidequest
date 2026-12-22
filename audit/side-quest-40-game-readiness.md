@@ -29,7 +29,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 - [x] [P1-3](#p1-3) Reuse Shooter and Skyhook geometry and throttle HUD updates.
 - [x] [P1-4](#p1-4) Use pooled bitmap combat text in Nebula Dash.
 - [x] [P1-5](#p1-5) Shorten Skyhook’s cold start and defer optional audio.
-- [ ] [P1-6](#p1-6) Interpolate Ping Pong and Neon Dash and bound obstacle rendering.
+- [x] [P1-6](#p1-6) Interpolate Ping Pong and Neon Dash and bound obstacle rendering.
 - [ ] [P1-7](#p1-7) Bind run tokens to attempts across rapid restart.
 - [ ] [P1-8](#p1-8) Make leaderboard pagination deterministic and measure rank queries.
 - [ ] [P1-9](#p1-9) Reduce MongoDB work from account operations, saves, and telemetry.
@@ -210,6 +210,10 @@ Fixing commit `ac4c953`.
 **Ping Pong and Neon Dash render stepped poses at high refresh.** Both draw the current fixed-tick state directly. At 120 Hz, adjacent frames can repeat the same pose. Neon Dash also scans every obstacle before rejecting offscreen items, making longer stages cost more to draw. [Ping Pong render loop](../src/lib/games/ping-pong/ui/Court.svelte#L187) · [Neon Dash render loop](../src/lib/games/neon-dash/ui/Playfield.svelte#L163) · [Obstacle drawing](../src/lib/games/neon-dash/renderer/field.ts#L67)
 
 **Fix.** Keep reusable previous and current poses, interpolate using accumulator alpha, and snap on reset or respawn. Visit visible obstacles through a sorted index or spatial buckets that preserve original simulation IDs. **Verify** identical simulation outcomes at different render rates and smooth rendered motion at 120/144 Hz across a long stage.
+
+**Remediation evidence.** Fixed-step tests sampled both renderers at 60, 120 and 144 Hz. Ping Pong snapped to a new serve. Neon Dash tracked the expected 120-second trajectory within 0.000001 tiles at all three rates and completed 7,200 ticks each time. A 10,001-obstacle fixture verified deep seeks, overlapping blocks and original IDs. Type checking, lint, production build, 246 unit tests and all 18 game browser cases passed. Refresh rates were simulated.
+
+Fixing commit `bdaff85`.
 
 ### P1-7
 
