@@ -151,9 +151,12 @@
 			if (document.hidden) autoPauseIfRacing();
 		};
 		const unregisterBridge = registerShellBridge?.({
-			canPause: () => appPhase === 'racing' || appPhase === 'paused',
+			canPause: () =>
+				!canvasControls?.isContextLost() && (appPhase === 'racing' || appPhase === 'paused'),
 			isPaused: () => appPhase === 'paused',
-			canRestart: () => appPhase === 'racing' || appPhase === 'paused' || appPhase === 'results',
+			canRestart: () =>
+				!canvasControls?.isContextLost() &&
+				(appPhase === 'racing' || appPhase === 'paused' || appPhase === 'results'),
 			isMuted: () => muted,
 			handlesOwnShortcuts: { pause: true, restart: true, mute: true },
 			onPauseToggle: handleTogglePause,
@@ -202,6 +205,7 @@
 	}
 
 	function startDrivingSession(): void {
+		if (canvasControls?.isContextLost()) return;
 		resultsSummary = null;
 		sessionMedal = 'none';
 		sessionIsNewBest = false;
@@ -285,7 +289,7 @@
 	function handleTogglePause(): void {
 		if (appPhase === 'racing') {
 			appPhase = 'paused';
-		} else if (appPhase === 'paused') {
+		} else if (appPhase === 'paused' && !canvasControls?.isContextLost()) {
 			appPhase = 'racing';
 		}
 	}

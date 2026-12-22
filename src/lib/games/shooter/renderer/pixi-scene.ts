@@ -19,11 +19,10 @@ import {
 } from '#lib/games/shooter/renderer/pixi-palette.js';
 import { getCappedDevicePixelRatio } from '#lib/platform/display/canvas-viewport.js';
 import type { GameRenderMetrics } from '#lib/platform/engine/types.js';
-
-export interface ShooterSceneCallbacks {
-	readonly onContextLost?: () => void;
-	readonly onContextRestored?: () => void;
-}
+import {
+	observeWebGLContext,
+	type WebGLContextCallbacks
+} from '#lib/platform/engine/webgl-context.js';
 
 export class ShooterPixiScene {
 	private readonly app = new Application();
@@ -45,12 +44,12 @@ export class ShooterPixiScene {
 	private initialized = false;
 	private destroyed = false;
 	private activeEntityCount = 0;
-	private detachContextListeners: (() => void) | null = null;
+	private webglContext: ReturnType<typeof observeWebGLContext> | null = null;
 
 	async init(
 		host: HTMLElement,
 		isNight: boolean,
-		callbacks: ShooterSceneCallbacks = {}
+		callbacks: WebGLContextCallbacks = {}
 	): Promise<void> {
 		this.palette = isNight ? NIGHT_SHOOTER_PALETTE : DAY_SHOOTER_PALETTE;
 		this.width = Math.max(320, host.clientWidth || 1280);
@@ -81,20 +80,14 @@ export class ShooterPixiScene {
 		canvas.style.touchAction = 'none';
 		canvas.setAttribute('aria-label', 'Shooter Tactical Arena');
 
-		const handleLost = (e: Event): void => {
-			e.preventDefault();
-			callbacks.onContextLost?.();
-		};
-		const handleRestored = (): void => {
-			if (this.arena) this.redrawStaticArena();
-			callbacks.onContextRestored?.();
-		};
-		canvas.addEventListener('webglcontextlost', handleLost);
-		canvas.addEventListener('webglcontextrestored', handleRestored);
-		this.detachContextListeners = () => {
-			canvas.removeEventListener('webglcontextlost', handleLost);
-			canvas.removeEventListener('webglcontextrestored', handleRestored);
-		};
+		this.webglContext = observeWebGLContext(canvas, {
+			...callbacks,
+			onContextRestored: () => {
+				this.resize(this.width, this.height);
+				this.redrawStaticArena();
+				callbacks.onContextRestored?.();
+			}
+		});
 
 		this.app.stage.addChild(this.staticLayer);
 		this.app.stage.addChild(this.dynamicLayer);
@@ -120,6 +113,10 @@ export class ShooterPixiScene {
 		return this.initialized ? this.app.canvas : null;
 	}
 
+	isContextLost(): boolean {
+		return this.webglContext?.isLost() ?? false;
+	}
+
 	setTheme(isNight: boolean): void {
 		this.palette = isNight ? NIGHT_SHOOTER_PALETTE : DAY_SHOOTER_PALETTE;
 		if (!this.initialized) return;
@@ -138,7 +135,7 @@ export class ShooterPixiScene {
 	resize(width: number, height: number): void {
 		this.width = Math.max(320, Math.round(width));
 		this.height = Math.max(240, Math.round(height));
-		if (this.initialized) {
+		if (this.initialized && !this.isContextLost()) {
 			this.app.renderer.resize(this.width, this.height);
 		}
 	}
@@ -167,7 +164,7 @@ export class ShooterPixiScene {
 	}
 
 	render(snap: ShooterSnapshot, alpha: number, dt: number, shakeAllowed: boolean): void {
-		if (!this.initialized) return;
+		if (!this.initialized || this.isContextLost()) return;
 		const arena = snap.arena;
 		if (this.arena?.id !== arena.id) {
 			this.arena = arena;
@@ -313,8 +310,8 @@ export class ShooterPixiScene {
 
 	destroy(): void {
 		this.destroyed = true;
-		this.detachContextListeners?.();
-		this.detachContextListeners = null;
+		this.webglContext?.dispose();
+		this.webglContext = null;
 		Ticker.system.autoStart = false;
 		Ticker.system.stop();
 		Ticker.shared.autoStart = false;

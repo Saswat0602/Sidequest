@@ -7,6 +7,7 @@ import {
 export interface InputControllerHandle {
 	poll: (frameDt: number) => InputFrame;
 	setTouchOverride: (touch: TouchInputOverride | null) => void;
+	reset: () => void;
 	dispose: () => void;
 }
 
@@ -75,7 +76,7 @@ export function createInputController(targetWindow: Window = window): InputContr
 		heldKeys.delete(event.code);
 	};
 
-	const onBlur = (): void => {
+	const reset = (): void => {
 		heldKeys.clear();
 		keyboardSteer = 0;
 		resetQueued = false;
@@ -94,7 +95,7 @@ export function createInputController(targetWindow: Window = window): InputContr
 
 	targetWindow.addEventListener('keydown', onKeyDown);
 	targetWindow.addEventListener('keyup', onKeyUp);
-	targetWindow.addEventListener('blur', onBlur);
+	targetWindow.addEventListener('blur', reset);
 
 	const pollGamepad = (): {
 		throttle: number;
@@ -217,10 +218,9 @@ export function createInputController(targetWindow: Window = window): InputContr
 	const dispose = (): void => {
 		targetWindow.removeEventListener('keydown', onKeyDown);
 		targetWindow.removeEventListener('keyup', onKeyUp);
-		targetWindow.removeEventListener('blur', onBlur);
-		heldKeys.clear();
-		touchOverride = null;
+		targetWindow.removeEventListener('blur', reset);
+		reset();
 	};
 
-	return { poll, setTouchOverride, dispose };
+	return { poll, setTouchOverride, reset, dispose };
 }

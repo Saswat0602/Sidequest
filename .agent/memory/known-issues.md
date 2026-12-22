@@ -8,6 +8,9 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
 
 ## Resolved pitfalls
 
+- **WebGL Recovery Left Some Games Running or Blank**
+  - Each WebGL canvas owns a loss observer. Loss pauses gameplay, clears buffered input, and silences audio through a lease independent of tab visibility and the player's mute preference. Restoration paints the paused scene before controls become available again. Kerb retires its WebGL context after releasing Three.js resources and listeners.
+
 - **Playwright Could Connect to an Inherited Application Database**
   - Guest browser runs can send telemetry, so MongoDB must be explicitly disabled even when no one signs in. The harness reads only `TEST_MONGODB_URI` and provisions indexes before starting the test server.
 

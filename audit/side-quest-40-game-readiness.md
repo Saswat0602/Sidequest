@@ -24,7 +24,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 
 ### P1 · Lifecycle, frame pacing, and scale
 
-- [ ] [P1-1](#p1-1) Handle real WebGL loss, restore, and final context retirement.
+- [x] [P1-1](#p1-1) Handle real WebGL loss, restore, and final context retirement.
 - [ ] [P1-2](#p1-2) Give Pixi tickers and global resources a shared owner.
 - [ ] [P1-3](#p1-3) Reuse Shooter and Skyhook geometry and throttle HUD updates.
 - [ ] [P1-4](#p1-4) Use pooled bitmap combat text in Nebula Dash.
@@ -134,6 +134,10 @@ With an inherited synthetic application URI, the full guest matrix passed 148 ca
 **WebGL loss and retirement vary by game.** Nebula Dash drops its scene callbacks, leaving simulation active during real WebGL loss in Chromium. Skyhook’s restore callback skips repainting its paused frame. Kerb disposes Three.js resources without explicitly retiring the context. The normal 20-switch probe showed no context count growth, with one active tracked context at each Hub checkpoint. [Nebula callbacks](../src/lib/games/nebula-dash/renderer/nebula-game.ts#L256) · [Skyhook restore](../src/lib/games/skyhook/renderer/skyhook-game.ts#L325) · [Kerb teardown](../src/lib/games/kerb-racing/renderer/viewport.ts#L284)
 
 **Fix.** Centralize loss handling and pause simulation and audio, clear input, and repaint after restore while preserving explicit pause state. Explicitly retire Kerb’s context after detaching listeners and disposing scene resources. **Verify** actual loss and restore in each WebGL title with simulation time, one stable restored frame, and retired contexts checked at the Hub.
+
+**Remediation evidence.** Chromium used `WEBGL_lose_context` in Kerb Racing, Shooter, Skyhook, and Nebula Dash. Each game paused, rejected resume while the context was lost, painted a stable frame after restoration, and waited for explicit resume. The visible Kerb and Skyhook timers stayed frozen across the loss and restore. A second loss preserved the player-controlled pause, and the old context reported lost after returning to the Hub.
+
+Five additional Hub cycles per title confirmed zero live contexts from the retired mounts. Forced-GC samples from the warmed page to cycle five rose by 0.82 MiB for Kerb, 0.94 MiB for Shooter and Skyhook, and 1.00 MiB for Nebula. These samples establish context retirement and leave the broader heap ownership check open in [P1-11](#p1-11). The full browser matrix passed 152 cases with 19 expected skips, and `npm run verify` passed 231 unit tests. Pac-Man’s raw cold load stayed within budget at 474.9 KiB.
 
 ### P1-2
 

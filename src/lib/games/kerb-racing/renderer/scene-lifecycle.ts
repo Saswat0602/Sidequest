@@ -258,6 +258,7 @@ export function createKerbControlsHandle(input: {
 	};
 	readonly getSession: () => RaceSession | null;
 	readonly getViewport: () => ViewportHandle | null;
+	readonly isContextLost: () => boolean;
 	readonly meshes: KerbSceneMeshes;
 	readonly accumulator: FixedStepAccumulator;
 	readonly cameraRig: ChaseCameraRig;
@@ -273,6 +274,7 @@ export function createKerbControlsHandle(input: {
 	) => void;
 }): GameCanvasControls {
 	return {
+		isContextLost: input.isContextLost,
 		togglePause: () => input.onPauseToggle?.(),
 		restart: () => {
 			const session = input.getSession();

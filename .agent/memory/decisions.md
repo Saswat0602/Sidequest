@@ -33,6 +33,9 @@ Append major cross-cutting architectural choices here so future agents preserve 
 - **Playwright Database Isolation**
   - Guest browser runs explicitly clear the application database settings. Live browser runs require `TEST_MONGODB_URI`, generate a disposable database name, and run the index command before starting preview. Each run starts its own server and tears down its generated database.
 
+- **WebGL Context Recovery**
+  - Each canvas observes loss and restoration at the renderer boundary. Game runtimes stop their own simulation and preserve pause state. A temporary audio-output lease composes with other losses, visibility changes, and user mute. Runtime recovery handles exceptions during asynchronous restoration.
+
 - **Static Audio Pack & Runtime Manifest (`static/audio/audio_manifest.json`)**:
   - **Decision**: Serve 168 sound cues across 14 packs cleanly from `static/audio/` through `platformAudio` (`src/lib/platform/audio/audio-engine.ts`), reading `src` / `loop` / `volume` / `jitter` from `/audio/audio_manifest.json` at runtime.
   - **Why**: Zero JS bundle bloat, lazy per-game loading (~0.4–1 MB per game), non-BGM continuous loop tracking (`playLoop` / `stopLoop`), buffer eviction on exit (`releaseGame`), and zero-code `.wav` -> `.ogg` / CC0 replacements.

@@ -126,6 +126,7 @@ export function createNebulaDashGame(): PlayableGame {
 	}
 
 	function startSortie(difficulty: DifficultyId, ship: ShipClassId, dailyMode = false): void {
+		if (scene?.isContextLost()) return;
 		runReported = false;
 		hitstopRemaining = 0;
 		input?.resetPressedKeys();
@@ -142,17 +143,17 @@ export function createNebulaDashGame(): PlayableGame {
 		startLoop();
 	}
 
-	function pauseGame(): void {
+	function pauseGame(playCue = true): void {
 		if (!isRunningPhase()) return;
 		sim.setPaused(true);
 		input?.resetPressedKeys();
 		stopLoop();
-		audio.playUi('game_pause', save.muted);
+		if (playCue) audio.playUi('game_pause', save.muted);
 		syncHud(true);
 	}
 
 	function resumeGame(): void {
-		if (sim.phase !== 'paused') return;
+		if (sim.phase !== 'paused' || scene?.isContextLost()) return;
 		sim.setPaused(false);
 		input?.resetPressedKeys();
 		audio.playUi('game_resume', save.muted);
@@ -165,7 +166,7 @@ export function createNebulaDashGame(): PlayableGame {
 		input?.resetPressedKeys();
 		stopLoop();
 		sim.returnToMenu();
-		audio.syncMusicAndAmbience(sim, save.muted);
+		if (!scene?.isContextLost()) audio.syncMusicAndAmbience(sim, save.muted);
 		scene?.render(sim, 1, 0);
 		syncHud(true);
 	}
@@ -173,7 +174,7 @@ export function createNebulaDashGame(): PlayableGame {
 	let runFrame: FrameRequestCallback = frame;
 
 	function frame(nowMs: number): void {
-		if (destroyed || !isRunningPhase() || !scene || !input) {
+		if (destroyed || !isRunningPhase() || !scene || scene.isContextLost() || !input) {
 			rafId = 0;
 			return;
 		}
@@ -225,7 +226,7 @@ export function createNebulaDashGame(): PlayableGame {
 	}
 
 	function startLoop(): void {
-		if (destroyed || !isRunningPhase()) return;
+		if (destroyed || !isRunningPhase() || scene?.isContextLost()) return;
 		stopLoop();
 		platformAudio.unlock();
 		scene?.setTickerActive(true);
@@ -259,7 +260,21 @@ export function createNebulaDashGame(): PlayableGame {
 
 			const nextScene = new NebulaPixiScene();
 			scene = nextScene;
-			await nextScene.init(host, isNightTheme());
+			await nextScene.init(host, isNightTheme(), {
+				onRuntimeError: ctx.reportFailure,
+				onContextLost: () => {
+					pauseGame(false);
+					audio.stopAllLoops();
+					notifyShell?.();
+				},
+				onContextRestored: () => {
+					nextScene.render(sim, 1, 0);
+					if (sim.phase === 'menu' || sim.phase === 'hangar') {
+						audio.syncMusicAndAmbience(sim, save.muted);
+					}
+					notifyShell?.();
+				}
+			});
 			if (destroyed) {
 				nextScene.destroy();
 				host.remove();
@@ -287,7 +302,7 @@ export function createNebulaDashGame(): PlayableGame {
 				},
 				onMainMenu: () => returnToMenu(),
 				onContinueEndless: () => {
-					if (sim.phase !== 'victory') return;
+					if (sim.phase !== 'victory' || scene?.isContextLost()) return;
 					sim.continueEndless();
 					audio.playUi('warp_sector_jump', save.muted);
 					audio.syncMusicAndAmbience(sim, save.muted);
@@ -313,7 +328,7 @@ export function createNebulaDashGame(): PlayableGame {
 					}
 				},
 				onLaunchNext: () => {
-					if (sim.phase !== 'hangar') return;
+					if (sim.phase !== 'hangar' || scene?.isContextLost()) return;
 					sim.launchNextSector();
 					runReported = false;
 					audio.playUi('warp_sector_jump', save.muted);
@@ -332,9 +347,10 @@ export function createNebulaDashGame(): PlayableGame {
 			ctx.registerMetricsProvider?.(() => nextScene.getRenderMetrics());
 			unregisterBridge =
 				ctx.registerShellBridge?.({
-					canPause: () => isRunningPhase() || sim.phase === 'paused',
+					canPause: () =>
+						!nextScene.isContextLost() && (isRunningPhase() || sim.phase === 'paused'),
 					isPaused: () => sim.phase === 'paused',
-					canRestart: () => sim.phase !== 'menu',
+					canRestart: () => !nextScene.isContextLost() && sim.phase !== 'menu',
 					isMuted: () => save.muted || platformAudio.muted,
 					onPauseToggle: () => {
 						if (sim.phase === 'paused') resumeGame();
@@ -353,7 +369,7 @@ export function createNebulaDashGame(): PlayableGame {
 						save = { ...save, muted: next };
 						platformAudio.setMuted(next);
 						stateController?.save(save);
-						audio.syncMusicAndAmbience(sim, next);
+						if (!nextScene.isContextLost()) audio.syncMusicAndAmbience(sim, next);
 						notifyShell?.();
 					}
 				}) ?? null;
@@ -393,7 +409,7 @@ export function createNebulaDashGame(): PlayableGame {
 			onProgress?.(100);
 		},
 		start() {
-			audio.syncMusicAndAmbience(sim, save.muted);
+			if (!scene?.isContextLost()) audio.syncMusicAndAmbience(sim, save.muted);
 			scene?.render(sim, 1, 0);
 			syncHud(true);
 		},

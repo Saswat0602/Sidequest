@@ -342,6 +342,33 @@ describe('Side Quest Platform AudioEngine', () => {
 		expect(engine.playSynthTone({ fromFreq: 220, toFreq: 440, durationSec: 0.1 })).toBe(true);
 	});
 
+	it('keeps audio silent until every renderer and visibility suspension has ended', () => {
+		const { fakeCtx } = createFakeAudioEnv();
+		const engine = new SideQuestAudioEngine();
+		const restoreFirst = engine.suspendOutput();
+		engine.unlock();
+		const master = fakeCtx.createGain.mock.results[0]?.value as {
+			gain: { value: number; setTargetAtTime: ReturnType<typeof vi.fn> };
+		};
+		expect(master.gain.value).toBe(0);
+
+		const restoreSecond = engine.suspendOutput();
+		restoreFirst();
+		restoreFirst();
+		expect(master.gain.setTargetAtTime).toHaveBeenLastCalledWith(0, fakeCtx.currentTime, 0.02);
+		engine.setHiddenSilenced(true);
+		restoreSecond();
+		expect(master.gain.setTargetAtTime).toHaveBeenLastCalledWith(0, fakeCtx.currentTime, 0.02);
+
+		engine.setHiddenSilenced(false);
+		expect(master.gain.setTargetAtTime).toHaveBeenLastCalledWith(
+			engine.masterVolume,
+			fakeCtx.currentTime,
+			0.02
+		);
+		expect(engine.muted).toBe(false);
+	});
+
 	it('recovers suspended and WebKit interrupted states on unlock, flushes deferred BGM/loops, and notifies subscribers', async () => {
 		const { fakeCtx, sources, getContextConstructCount } = createFakeAudioEnv();
 		fakeCtx.state = 'suspended';

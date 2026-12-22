@@ -15,11 +15,10 @@ import {
 } from '#lib/games/nebula-dash/renderer/sprites.js';
 import { getCappedDevicePixelRatio } from '#lib/platform/display/canvas-viewport.js';
 import type { GameRenderMetrics } from '#lib/platform/engine/types.js';
-
-export interface NebulaSceneCallbacks {
-	readonly onContextLost?: () => void;
-	readonly onContextRestored?: () => void;
-}
+import {
+	observeWebGLContext,
+	type WebGLContextCallbacks
+} from '#lib/platform/engine/webgl-context.js';
 
 export class NebulaPixiScene {
 	private readonly app = new Application();
@@ -39,12 +38,12 @@ export class NebulaPixiScene {
 	private ownsRenderer = false;
 	private initialized = false;
 	private activeDrawCount = 0;
-	private detachContextListeners: (() => void) | null = null;
+	private webglContext: ReturnType<typeof observeWebGLContext> | null = null;
 
 	async init(
 		host: HTMLElement,
 		isNight: boolean,
-		callbacks: NebulaSceneCallbacks = {}
+		callbacks: WebGLContextCallbacks = {}
 	): Promise<void> {
 		this.palette = isNight ? NIGHT_NEBULA_PALETTE : DAY_NEBULA_PALETTE;
 		this.width = Math.max(320, host.clientWidth || 1280);
@@ -67,6 +66,14 @@ export class NebulaPixiScene {
 				this.disposeRenderer();
 				return;
 			}
+			this.webglContext = observeWebGLContext(this.app.canvas, {
+				...callbacks,
+				onContextRestored: () => {
+					this.resize(this.width, this.height);
+					this.rig?.drawCorridor(this.palette);
+					callbacks.onContextRestored?.();
+				}
+			});
 
 			const bank = await createNebulaTextureBank(this.loading.signal);
 			if (this.loading.signal.aborted) {
@@ -77,7 +84,7 @@ export class NebulaPixiScene {
 			const rig = new NebulaLayerRig(bank, this.palette);
 			this.rig = rig;
 			this.app.stage.addChild(rig.bgLayer, rig.worldLayer, rig.flashOverlay);
-			this.mountCanvas(host, rig, callbacks);
+			this.mountCanvas(host);
 			this.initialized = true;
 			this.layoutWorld();
 			this.setTickerActive(false);
@@ -88,11 +95,7 @@ export class NebulaPixiScene {
 		}
 	}
 
-	private mountCanvas(
-		host: HTMLElement,
-		rig: NebulaLayerRig,
-		callbacks: NebulaSceneCallbacks
-	): void {
+	private mountCanvas(host: HTMLElement): void {
 		const canvas = this.app.canvas;
 		canvas.style.display = 'block';
 		canvas.style.width = '100%';
@@ -100,22 +103,11 @@ export class NebulaPixiScene {
 		canvas.style.touchAction = 'none';
 		canvas.setAttribute('aria-label', 'Nebula Dash Tactical Flight Corridor');
 
-		const handleLost = (e: Event): void => {
-			e.preventDefault();
-			callbacks.onContextLost?.();
-		};
-		const handleRestored = (): void => {
-			rig.drawCorridor(this.palette);
-			callbacks.onContextRestored?.();
-		};
-		canvas.addEventListener('webglcontextlost', handleLost);
-		canvas.addEventListener('webglcontextrestored', handleRestored);
-		this.detachContextListeners = () => {
-			canvas.removeEventListener('webglcontextlost', handleLost);
-			canvas.removeEventListener('webglcontextrestored', handleRestored);
-		};
-
 		host.appendChild(canvas);
+	}
+
+	isContextLost(): boolean {
+		return this.webglContext?.isLost() ?? false;
 	}
 
 	setTickerActive(active: boolean): void {
@@ -145,6 +137,7 @@ export class NebulaPixiScene {
 		if (!this.initialized) return;
 		this.width = Math.max(320, width);
 		this.height = Math.max(240, height);
+		if (this.isContextLost()) return;
 		this.app.renderer.resolution = getCappedDevicePixelRatio();
 		this.app.renderer.resize(this.width, this.height);
 		this.layoutWorld();
@@ -195,7 +188,7 @@ export class NebulaPixiScene {
 	}
 
 	render(sim: NebulaSimulation, alpha: number, dt: number): void {
-		if (!this.initialized || !this.rig) return;
+		if (!this.initialized || !this.rig || this.isContextLost()) return;
 
 		this.rig.updateBackdrop(this.width, this.height, dt, sim, this.palette);
 		this.activeDrawCount = this.rig.syncSimulation(sim, alpha, this.palette);
@@ -247,8 +240,8 @@ export class NebulaPixiScene {
 		this.ownsRenderer = false;
 		this.setTickerActive(false);
 		this.initialized = false;
-		this.detachContextListeners?.();
-		this.detachContextListeners = null;
+		this.webglContext?.dispose();
+		this.webglContext = null;
 		this.rig = null;
 		const bank = this.bank;
 		this.bank = null;

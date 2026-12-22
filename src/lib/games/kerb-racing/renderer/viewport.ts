@@ -12,10 +12,11 @@ import {
 import type { TrackSpatialIndex } from '#lib/games/kerb-racing/track/surface.js';
 import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
 import { getCappedDevicePixelRatio } from '#lib/platform/display/canvas-viewport.js';
+import { guardGameCallback } from '#lib/platform/engine/runtime-recovery.js';
 import {
-	guardGameCallback,
-	type RuntimeFailureHandler
-} from '#lib/platform/engine/runtime-recovery.js';
+	observeWebGLContext,
+	type WebGLContextCallbacks
+} from '#lib/platform/engine/webgl-context.js';
 
 export interface ViewportPerfInfo {
 	readonly drawCalls: number;
@@ -23,11 +24,8 @@ export interface ViewportPerfInfo {
 	readonly textures: number;
 }
 
-export interface ViewportCallbacks {
+export interface ViewportCallbacks extends WebGLContextCallbacks {
 	readonly quality?: RenderQualityTier;
-	readonly onContextLost?: () => void;
-	readonly onContextRestored?: () => void;
-	readonly onRuntimeError?: RuntimeFailureHandler;
 }
 
 export interface ViewportHandle {
@@ -100,6 +98,8 @@ export function createViewport(
 		antialias: quality.tier !== 'low',
 		powerPreference: 'high-performance'
 	});
+	const webglContext = observeWebGLContext(canvas, callbacks);
+	let disposed = false;
 	renderer.setPixelRatio(getCappedDevicePixelRatio(quality.maxDpr));
 	renderer.outputColorSpace = THREE.SRGBColorSpace;
 	renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -216,7 +216,7 @@ export function createViewport(
 			receiveShadows: quality.directionalShadows
 		});
 		scene.add(activeTrack.group);
-		if (!disposed && !contextLost) {
+		if (!disposed && !webglContext.isLost()) {
 			renderer.compile(scene, camera);
 		}
 	};
@@ -227,6 +227,7 @@ export function createViewport(
 	};
 
 	const resize = (width: number, height: number): void => {
+		if (disposed || webglContext.isLost()) return;
 		const safeWidth = Math.max(1, Math.floor(width));
 		const safeHeight = Math.max(1, Math.floor(height));
 		renderer.setPixelRatio(getCappedDevicePixelRatio(quality.maxDpr));
@@ -259,32 +260,13 @@ export function createViewport(
 	window.addEventListener('resize', handleWindowResize, { passive: true });
 	window.addEventListener('orientationchange', handleWindowResize, { passive: true });
 
-	let disposed = false;
-	let contextLost = false;
-
-	const handleContextLost = (event: Event): void => {
-		event.preventDefault();
-		if (disposed || contextLost) return;
-		contextLost = true;
-		callbacks.onContextLost?.();
-	};
-
-	const handleContextRestored = (): void => {
-		if (disposed) return;
-		contextLost = false;
-		callbacks.onContextRestored?.();
-	};
-
-	canvas.addEventListener('webglcontextlost', handleContextLost, false);
-	canvas.addEventListener('webglcontextrestored', handleContextRestored, false);
-
 	const render = (): void => {
-		if (disposed || contextLost) return;
+		if (disposed || webglContext.isLost()) return;
 		renderer.render(scene, camera);
 	};
 
 	const compile = (): void => {
-		if (disposed || contextLost) return;
+		if (disposed || webglContext.isLost()) return;
 		renderer.compile(scene, camera);
 	};
 
@@ -293,8 +275,7 @@ export function createViewport(
 		disposed = true;
 		window.removeEventListener('resize', handleWindowResize);
 		window.removeEventListener('orientationchange', handleWindowResize);
-		canvas.removeEventListener('webglcontextlost', handleContextLost, false);
-		canvas.removeEventListener('webglcontextrestored', handleContextRestored, false);
+		webglContext.dispose();
 		resizeObserver?.disconnect();
 		resizeObserver = null;
 
@@ -313,6 +294,7 @@ export function createViewport(
 		scene.clear();
 		renderer.renderLists.dispose();
 		renderer.dispose();
+		renderer.forceContextLoss();
 	};
 
 	return {
@@ -324,7 +306,7 @@ export function createViewport(
 		resize,
 		render,
 		compile,
-		isContextLost: () => contextLost,
+		isContextLost: webglContext.isLost,
 		getQualityProfile: () => quality,
 		getInfo: () => ({
 			drawCalls: renderer.info.render.calls,

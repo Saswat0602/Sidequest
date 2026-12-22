@@ -32,6 +32,7 @@ export interface SessionResultSummary {
 import type { GhostSample } from '#lib/games/kerb-racing/game/ghost.js';
 
 export interface GameCanvasControls {
+	isContextLost: () => boolean;
 	togglePause: () => void;
 	restart: () => void;
 	toggleMute: () => void;

@@ -136,6 +136,7 @@ export function createSkyhookGame(): PlayableGame {
 	}
 
 	function startCourse(courseId: SkyhookCourseId): void {
+		if (scene?.isContextLost()) return;
 		hookHeld = false;
 		lastMedal = 'none';
 		lastIsNewBest = false;
@@ -195,7 +196,7 @@ export function createSkyhookGame(): PlayableGame {
 	let runFrame: FrameRequestCallback = frame;
 
 	function frame(nowMs: number): void {
-		if (destroyed || phase !== 'playing' || !world || !scene) {
+		if (destroyed || phase !== 'playing' || !world || !scene || scene.isContextLost()) {
 			rafId = 0;
 			return;
 		}
@@ -250,14 +251,15 @@ export function createSkyhookGame(): PlayableGame {
 	}
 
 	function startLoop(): void {
-		if (destroyed || phase !== 'playing' || rafId !== 0) return;
+		if (destroyed || phase !== 'playing' || rafId !== 0 || scene?.isContextLost()) return;
 		lastTimeMs = performance.now();
 		accumulator.reset();
 		rafId = requestAnimationFrame(runFrame);
 	}
 
 	function setHook(held: boolean): void {
-		if (held && !hookHeld && phase === 'playing' && !save.muted) {
+		if (phase !== 'playing') return;
+		if (held && !hookHeld && !save.muted) {
 			platformAudio.unlock();
 			platformAudio.play('skyhook', 'hook_fire');
 		}
@@ -327,10 +329,15 @@ export function createSkyhookGame(): PlayableGame {
 						weight: 3,
 						load: () =>
 							nextScene.init(hud?.canvasSlot ?? container, isNightTheme(), {
-								onContextLost: guardGameCallback<void>(() => this.pause(), ctx.reportFailure),
-								onContextRestored: guardGameCallback<void>(() => {
-									if (!destroyed && phase === 'playing') scene?.render(snapshot, 1, 0, false);
-								}, ctx.reportFailure)
+								onRuntimeError: ctx.reportFailure,
+								onContextLost: () => {
+									this.pause();
+									notifyShell?.();
+								},
+								onContextRestored: () => {
+									nextScene.render(snapshot, 1, 0, false);
+									notifyShell?.();
+								}
 							})
 					},
 					{ id: 'skyhook-audio', weight: 2, load: () => platformAudio.preloadForGame('skyhook') }
@@ -345,9 +352,9 @@ export function createSkyhookGame(): PlayableGame {
 			ctx.registerMetricsProvider?.(() => scene?.getMetrics(snapshot.bodyCount) ?? null);
 			unregisterBridge =
 				ctx.registerShellBridge?.({
-					canPause: () => phase === 'playing' || phase === 'paused',
+					canPause: () => !nextScene.isContextLost() && (phase === 'playing' || phase === 'paused'),
 					isPaused: () => phase === 'paused',
-					canRestart: () => phase !== 'menu',
+					canRestart: () => !nextScene.isContextLost() && phase !== 'menu',
 					isMuted: () => platformAudio.muted,
 					onPauseToggle: () => (phase === 'playing' ? this.pause() : this.resume()),
 					onRestart: () => this.restart(),
@@ -384,7 +391,7 @@ export function createSkyhookGame(): PlayableGame {
 			renderOverlay();
 		},
 		resume() {
-			if (phase !== 'paused') return;
+			if (phase !== 'paused' || scene?.isContextLost()) return;
 			phase = 'playing';
 			platformAudio.setSlowMo(false);
 			if (!save.muted && !platformAudio.muted) {

@@ -46,6 +46,7 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 	private currentBgm: ActiveLoopVoice | null = null;
 	private bgmSequence = 0;
 	private hiddenSilenced = false;
+	private outputSuspensions = 0;
 	private boundStateCtx: AudioContext | null = null;
 	private pendingBgm: DeferredBgmRequest | null = null;
 	private readonly pendingLoops = new Map<string, DeferredLoopRequest>();
@@ -93,7 +94,7 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 		if (!this.ctx) {
 			this.ctx = new Ctor();
 			const g = createAudioBusGraph(this.ctx, {
-				effectiveMaster: this.muted || this.hiddenSilenced ? 0 : this.masterVolume,
+				effectiveMaster: this.getEffectiveMasterVolume(),
 				bgmVolume: this.bgmVolume,
 				sfxVolume: this.sfxVolume
 			});
@@ -304,8 +305,23 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 	}
 
 	private applyEffectiveMasterGain(immediate = false): void {
-		const target = this.muted || this.hiddenSilenced ? 0 : this.masterVolume;
-		applyMasterGainNodeValue(this.ctx, this.masterGain, target, immediate);
+		applyMasterGainNodeValue(this.ctx, this.masterGain, this.getEffectiveMasterVolume(), immediate);
+	}
+
+	private getEffectiveMasterVolume(): number {
+		return this.muted || this.hiddenSilenced || this.outputSuspensions > 0 ? 0 : this.masterVolume;
+	}
+
+	suspendOutput(): () => void {
+		this.outputSuspensions += 1;
+		this.applyEffectiveMasterGain(true);
+		let released = false;
+		return () => {
+			if (released) return;
+			released = true;
+			this.outputSuspensions -= 1;
+			this.applyEffectiveMasterGain();
+		};
 	}
 
 	setHiddenSilenced(hidden: boolean): void {

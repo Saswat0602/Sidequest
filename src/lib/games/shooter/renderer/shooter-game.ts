@@ -118,6 +118,7 @@ export function createShooterGame(): PlayableGame {
 	}
 
 	function startArenaRun(arenaId: ShooterArenaId): void {
+		if (scene?.isContextLost()) return;
 		lastMedal = 'none';
 		lastIsNewBest = false;
 		hitstopRemaining = 0;
@@ -224,7 +225,7 @@ export function createShooterGame(): PlayableGame {
 	let runFrame: FrameRequestCallback = frame;
 
 	function frame(nowMs: number): void {
-		if (destroyed || !isActivePlay() || !scene) {
+		if (destroyed || !isActivePlay() || !scene || scene.isContextLost()) {
 			rafId = 0;
 			return;
 		}
@@ -260,7 +261,7 @@ export function createShooterGame(): PlayableGame {
 	}
 
 	function startLoop(): void {
-		if (destroyed || !isActivePlay() || rafId !== 0) return;
+		if (destroyed || !isActivePlay() || rafId !== 0 || scene?.isContextLost()) return;
 		scene?.setTickerActive(true);
 		lastTimeMs = performance.now();
 		accumulator.reset();
@@ -354,10 +355,16 @@ export function createShooterGame(): PlayableGame {
 						weight: 3,
 						load: () =>
 							nextScene.init(hud?.canvasSlot ?? container, isNightTheme(), {
-								onContextLost: guardGameCallback<void>(() => this.pause(), ctx.reportFailure),
-								onContextRestored: guardGameCallback<void>(() => {
-									if (!destroyed) scene?.render(sim.getSnapshot(), 1, 0, false);
-								}, ctx.reportFailure)
+								onRuntimeError: ctx.reportFailure,
+								onContextLost: () => {
+									this.pause();
+									platformAudio.stopBgm();
+									notifyShell?.();
+								},
+								onContextRestored: () => {
+									nextScene.render(sim.getSnapshot(), 1, 0, false);
+									notifyShell?.();
+								}
 							})
 					},
 					{ id: 'shooter-audio', weight: 2, load: () => platformAudio.preloadForGame('shooter') }
@@ -373,9 +380,10 @@ export function createShooterGame(): PlayableGame {
 			ctx.registerMetricsProvider?.(() => scene?.getMetrics() ?? null);
 			unregisterBridge =
 				ctx.registerShellBridge?.({
-					canPause: () => isActivePlay() || sim.getPhase() === 'paused',
+					canPause: () =>
+						!nextScene.isContextLost() && (isActivePlay() || sim.getPhase() === 'paused'),
 					isPaused: () => sim.getPhase() === 'paused',
-					canRestart: () => sim.getPhase() !== 'menu',
+					canRestart: () => !nextScene.isContextLost() && sim.getPhase() !== 'menu',
 					isMuted: () => platformAudio.muted,
 					onPauseToggle: () => (isActivePlay() ? this.pause() : this.resume()),
 					onRestart: () => this.restart(),
@@ -410,9 +418,12 @@ export function createShooterGame(): PlayableGame {
 			renderOverlay();
 		},
 		resume() {
-			if (sim.getPhase() !== 'paused') return;
+			if (sim.getPhase() !== 'paused' || scene?.isContextLost()) return;
 			sim.setPaused(false);
 			platformAudio.setSlowMo(false);
+			if (!save.muted && !platformAudio.muted && !platformAudio.isBgmActive()) {
+				void platformAudio.playBgm('shooter', 'bgm_combat', 0.44);
+			}
 			renderOverlay();
 			startLoop();
 		},

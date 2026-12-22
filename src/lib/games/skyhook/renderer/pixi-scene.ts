@@ -3,6 +3,10 @@ import { Application, Graphics } from 'pixi.js';
 import type { SkyhookCourseDefinition } from '#lib/games/skyhook/game/courses.js';
 import type { SkyhookPhysicsSnapshot } from '#lib/games/skyhook/renderer/rapier-world.js';
 import type { GameRenderMetrics } from '#lib/platform/engine/types.js';
+import {
+	observeWebGLContext,
+	type WebGLContextCallbacks
+} from '#lib/platform/engine/webgl-context.js';
 
 const PIXELS_PER_METER = 28;
 const TRAIL_POINTS = 18;
@@ -53,11 +57,6 @@ const NIGHT_PALETTE: ThemePalette = {
 	reticle: 0xdb8c5a
 };
 
-export interface SkyhookSceneCallbacks {
-	readonly onContextLost?: () => void;
-	readonly onContextRestored?: () => void;
-}
-
 export class SkyhookPixiScene {
 	private readonly app = new Application();
 	private readonly staticLayer = new Graphics();
@@ -77,12 +76,12 @@ export class SkyhookPixiScene {
 	private burstColor = 0xa95826;
 	private initialized = false;
 	private destroyed = false;
-	private detachContextListeners: (() => void) | null = null;
+	private webglContext: ReturnType<typeof observeWebGLContext> | null = null;
 
 	async init(
 		host: HTMLElement,
 		isNight: boolean,
-		callbacks: SkyhookSceneCallbacks = {}
+		callbacks: WebGLContextCallbacks = {}
 	): Promise<void> {
 		this.palette = isNight ? NIGHT_PALETTE : DAY_PALETTE;
 		const isCoarse =
@@ -122,25 +121,23 @@ export class SkyhookPixiScene {
 		this.app.canvas.style.touchAction = 'none';
 		this.app.canvas.setAttribute('aria-label', 'Skyhook Physics Arena');
 
-		const handleLost = (e: Event): void => {
-			e.preventDefault();
-			callbacks.onContextLost?.();
-		};
-		const handleRestored = (): void => {
-			if (this.course) this.setCourse(this.course);
-			callbacks.onContextRestored?.();
-		};
-		this.app.canvas.addEventListener('webglcontextlost', handleLost);
-		this.app.canvas.addEventListener('webglcontextrestored', handleRestored);
-		this.detachContextListeners = () => {
-			this.app.canvas.removeEventListener('webglcontextlost', handleLost);
-			this.app.canvas.removeEventListener('webglcontextrestored', handleRestored);
-		};
+		this.webglContext = observeWebGLContext(this.app.canvas, {
+			...callbacks,
+			onContextRestored: () => {
+				this.resize(this.width, this.height);
+				this.redrawStaticCourse();
+				callbacks.onContextRestored?.();
+			}
+		});
 
 		this.app.stage.addChild(this.staticLayer);
 		this.app.stage.addChild(this.dynamicLayer);
 		host.appendChild(this.app.canvas);
 		this.initialized = true;
+	}
+
+	isContextLost(): boolean {
+		return this.webglContext?.isLost() ?? false;
 	}
 
 	setTheme(isNight: boolean): void {
@@ -184,7 +181,7 @@ export class SkyhookPixiScene {
 	resize(width: number, height: number): void {
 		this.width = Math.max(320, Math.round(width));
 		this.height = Math.max(240, Math.round(height));
-		if (this.initialized) {
+		if (this.initialized && !this.isContextLost()) {
 			this.app.renderer.resize(this.width, this.height);
 		}
 	}
@@ -264,15 +261,17 @@ export class SkyhookPixiScene {
 	}
 
 	render(snap: SkyhookPhysicsSnapshot, alpha: number, dt: number, shakeAllowed: boolean): void {
-		if (!this.initialized) return;
+		if (!this.initialized || this.isContextLost()) return;
 		const px = snap.prevX + (snap.currX - snap.prevX) * alpha;
 		const py = snap.prevY + (snap.currY - snap.prevY) * alpha;
 
-		const baseIdx = this.trailHead * TRAIL_STRIDE;
-		this.trailRing[baseIdx] = px;
-		this.trailRing[baseIdx + 1] = py;
-		this.trailHead = (this.trailHead + 1) % TRAIL_POINTS;
-		if (this.trailCount < TRAIL_POINTS) this.trailCount += 1;
+		if (dt > 0) {
+			const baseIdx = this.trailHead * TRAIL_STRIDE;
+			this.trailRing[baseIdx] = px;
+			this.trailRing[baseIdx + 1] = py;
+			this.trailHead = (this.trailHead + 1) % TRAIL_POINTS;
+			if (this.trailCount < TRAIL_POINTS) this.trailCount += 1;
+		}
 
 		let shakeX = 0;
 		let shakeY = 0;
@@ -362,8 +361,8 @@ export class SkyhookPixiScene {
 
 	destroy(): void {
 		this.destroyed = true;
-		this.detachContextListeners?.();
-		this.detachContextListeners = null;
+		this.webglContext?.dispose();
+		this.webglContext = null;
 		if (this.initialized) {
 			this.initialized = false;
 			this.app.destroy(

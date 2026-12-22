@@ -226,14 +226,20 @@
 					onRuntimeError: reportFailure,
 					onContextLost: () => {
 						contextLost = true;
+						inputRef?.reset();
+						stepInput.resetPressed = false;
+						stepInput.shiftUpPressed = false;
+						stepInput.shiftDownPressed = false;
 						sessionRef?.setPaused(true);
 						audioScratch.paused = true;
 						soundRef?.update(audioScratch);
 						if (phase === 'racing') onPauseToggle?.();
 						syncKerbLoop?.();
+						syncHudNow(0);
 					},
 					onContextRestored: () => {
 						if (!active || !viewportRef) return;
+						inputRef?.reset();
 						rebuildSceneMeshesAfterRestore({
 							viewport: viewportRef,
 							meshes,
@@ -276,6 +282,7 @@
 				inputController,
 				getSession: () => sessionRef,
 				getViewport: () => viewportRef,
+				isContextLost: () => contextLost,
 				meshes,
 				accumulator,
 				cameraRig,
