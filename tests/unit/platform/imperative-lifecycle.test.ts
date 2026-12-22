@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { mountImperativeGame } from '#lib/platform/engine/imperative-lifecycle.js';
+import { guardGameCallback } from '#lib/platform/engine/runtime-recovery.js';
 import type { PlayableGame } from '#lib/platform/engine/types.js';
+import { FIXED_DT, FixedStepAccumulator } from '#lib/platform/loop.js';
 
 function createDeferred<T>() {
 	let resolve!: (value: T) => void;
@@ -142,6 +144,37 @@ describe('mountImperativeGame per-mount cancellation & disposal', () => {
 		expect(fake.counts.start).toBe(0);
 		expect((onError.mock.calls[0]?.[0] as Error).message).toBe('Asset decode failed');
 
+		cleanup();
+		expect(fake.counts.destroy).toBe(1);
+	});
+
+	it('reports a fixed-step callback failure once and disposes the running mount', async () => {
+		const fake = createFakeGame('running-game');
+		const onReady = vi.fn();
+		const onError = vi.fn();
+		const loop = new FixedStepAccumulator();
+		let runFrame: FrameRequestCallback | undefined;
+		const failure = new Error('Injected simulation failure');
+		vi.spyOn(fake.game, 'init').mockImplementation((_host, context) => {
+			runFrame = guardGameCallback(() => {
+				loop.advance(FIXED_DT, () => {
+					throw failure;
+				});
+			}, context.reportFailure);
+			return Promise.resolve();
+		});
+		const cleanup = mountImperativeGame({
+			host: {} as HTMLElement,
+			owner: null,
+			createGame: () => Promise.resolve(fake.game),
+			onReady,
+			onError
+		});
+		await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
+		runFrame?.(0);
+		runFrame?.(1);
+		expect(onError).toHaveBeenCalledExactlyOnceWith(failure);
+		expect(fake.counts.destroy).toBe(1);
 		cleanup();
 		expect(fake.counts.destroy).toBe(1);
 	});

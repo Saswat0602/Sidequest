@@ -1,3 +1,4 @@
+import { guardGameCallback } from '#lib/platform/engine/runtime-recovery.js';
 import { NebulaSimulation } from '#lib/games/nebula-dash/game/engine.js';
 import { computeDailyChallengeSeed } from '#lib/games/nebula-dash/game/engine-spawn.js';
 import type {
@@ -169,6 +170,8 @@ export function createNebulaDashGame(): PlayableGame {
 		syncHud(true);
 	}
 
+	let runFrame: FrameRequestCallback = frame;
+
 	function frame(nowMs: number): void {
 		if (destroyed || !isRunningPhase() || !scene || !input) {
 			rafId = 0;
@@ -180,7 +183,7 @@ export function createNebulaDashGame(): PlayableGame {
 		if (hitstopRemaining > 0) {
 			hitstopRemaining = Math.max(0, hitstopRemaining - dt);
 			scene.render(sim, 1, dt * 0.25);
-			rafId = requestAnimationFrame(frame);
+			rafId = requestAnimationFrame(runFrame);
 			return;
 		}
 
@@ -218,7 +221,7 @@ export function createNebulaDashGame(): PlayableGame {
 		audio.syncMusicAndAmbience(sim, save.muted);
 		scene.render(sim, stepResult.alpha, dt);
 		syncHud(false);
-		rafId = requestAnimationFrame(frame);
+		rafId = requestAnimationFrame(runFrame);
 	}
 
 	function startLoop(): void {
@@ -227,12 +230,13 @@ export function createNebulaDashGame(): PlayableGame {
 		platformAudio.unlock();
 		scene?.setTickerActive(true);
 		lastTimeMs = performance.now();
-		rafId = requestAnimationFrame(frame);
+		rafId = requestAnimationFrame(runFrame);
 	}
 
 	return {
 		slug: 'nebula-dash',
 		async init(container: HTMLElement, ctx: GameShellContext, onProgress?: (pct: number) => void) {
+			runFrame = guardGameCallback(frame, ctx.reportFailure);
 			destroyed = false;
 			activeAccount = ctx.owner;
 			notifyShell = ctx.notifyStateChange ?? null;
@@ -354,9 +358,11 @@ export function createNebulaDashGame(): PlayableGame {
 					}
 				}) ?? null;
 
-			themeObserver = new MutationObserver(() => {
-				nextScene.setTheme(isNightTheme());
-			});
+			themeObserver = new MutationObserver(
+				guardGameCallback(() => {
+					nextScene.setTheme(isNightTheme());
+				}, ctx.reportFailure)
+			);
 			themeObserver.observe(document.documentElement, {
 				attributes: true,
 				attributeFilter: ['data-theme']

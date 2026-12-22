@@ -3,6 +3,7 @@ import type {
 	GameShellControlsBridge,
 	PlayableGame
 } from '#lib/platform/engine/types.js';
+import { guardGameCallback } from '#lib/platform/engine/runtime-recovery.js';
 
 export interface ImperativeMountOptions {
 	readonly host: HTMLElement;
@@ -36,6 +37,17 @@ export function mountImperativeGame(options: ImperativeMountOptions): () => void
 		}
 	};
 
+	const fail = (error: unknown): void => {
+		if (cancelled) return;
+		cancelled = true;
+		try {
+			disposeOwned();
+		} catch {
+			// Keep the original failure available if a partial runtime also throws during disposal.
+		}
+		options.onError?.(error);
+	};
+
 	void (async () => {
 		try {
 			const instance = await options.createGame();
@@ -51,7 +63,8 @@ export function mountImperativeGame(options: ImperativeMountOptions): () => void
 					owner: options.owner,
 					registerMetricsProvider: options.registerMetricsProvider,
 					registerShellBridge: options.registerShellBridge,
-					notifyStateChange: options.notifyStateChange
+					notifyStateChange: options.notifyStateChange,
+					reportFailure: fail
 				},
 				(pct) => {
 					if (!cancelled && Number.isFinite(pct)) {
@@ -66,22 +79,21 @@ export function mountImperativeGame(options: ImperativeMountOptions): () => void
 			}
 
 			if (typeof ResizeObserver !== 'undefined') {
-				observer = new ResizeObserver((entries) => {
-					const rect = entries[0]?.contentRect;
-					if (rect && !cancelled && ownedInstance === instance) {
-						instance.resize(rect.width, rect.height);
-					}
-				});
+				observer = new ResizeObserver(
+					guardGameCallback((entries: ResizeObserverEntry[]) => {
+						const rect = entries[0]?.contentRect;
+						if (rect && !cancelled && ownedInstance === instance) {
+							instance.resize(rect.width, rect.height);
+						}
+					}, fail)
+				);
 				observer.observe(options.host);
 			}
 
 			instance.start();
-			options.onReady?.();
+			if (!cancelled) options.onReady?.();
 		} catch (err: unknown) {
-			disposeOwned();
-			if (!cancelled) {
-				options.onError?.(err);
-			}
+			fail(err);
 		}
 	})();
 

@@ -1,4 +1,5 @@
 import type { Component } from 'svelte';
+import type { RuntimeFailureHandler } from '#lib/platform/engine/runtime-recovery.js';
 import type { UnifiedGameMetrics } from '#lib/platform/progression/types.js';
 import type { StorageLike } from '#lib/platform/storage/json-storage.js';
 
@@ -33,6 +34,7 @@ export interface GameShellContext {
 	readonly registerMetricsProvider?: (provider: () => GameRenderMetrics | null) => void;
 	readonly registerShellBridge?: (bridge: GameShellControlsBridge) => () => void;
 	readonly notifyStateChange?: () => void;
+	readonly reportFailure?: RuntimeFailureHandler;
 }
 
 /**

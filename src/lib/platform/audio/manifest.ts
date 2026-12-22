@@ -277,8 +277,9 @@ export const ACTIVE_AUDIO_PACKS = [
 ] as const;
 export type ActiveAudioPackId = (typeof ACTIVE_AUDIO_PACKS)[number];
 
-/** Heavy later-stage BGM/ambience loops fetched lazily via playBgm/playLoop instead of cold preload. */
+/** Later-stage loops fetched on first playback. */
 export const DEFERRED_AUDIO_CUES: Readonly<Partial<Record<AudioPackId, readonly string[]>>> = {
+	pacman: ['siren_eyes'],
 	'nebula-dash': [
 		'combat_sector_loop',
 		'combat_intense_loop',

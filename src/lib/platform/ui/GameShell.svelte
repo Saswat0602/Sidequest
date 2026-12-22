@@ -24,6 +24,7 @@
 	import GameCrashFallback from '#lib/platform/ui/GameCrashFallback.svelte';
 	import GameShellHeader from '#lib/platform/ui/GameShellHeader.svelte';
 	import PerfMonitor from '#lib/platform/ui/PerfMonitor.svelte';
+	import SvelteGameMount from '#lib/platform/ui/SvelteGameMount.svelte';
 
 	interface Props {
 		game: GameManifest;
@@ -58,6 +59,20 @@
 			event: 'game_load_ms',
 			durationMs: performance.now() - mountStartedAtMs
 		});
+	}
+
+	function reportMountFailure(slug: string, error: unknown): void {
+		platformAudio.releaseGame(slug);
+		reportGameTelemetry({
+			gameSlug: slug,
+			event: 'game_crash',
+			errorType: getSafeErrorType(error)
+		});
+	}
+
+	function retryMount(): void {
+		void platformAudio.preloadForGame(game.slug);
+		reloadNonce += 1;
 	}
 
 	const canPause = $derived.by(() => {
@@ -255,12 +270,11 @@
 			onError: (err) => {
 				imperativeLoading = false;
 				imperativeProgressPct = null;
-				loadError = err instanceof Error ? err.message : 'Unable to launch game.';
-				reportGameTelemetry({
-					gameSlug: slug,
-					event: 'game_crash',
-					errorType: getSafeErrorType(err)
-				});
+				loadError = `${game.title} stopped unexpectedly.`;
+				metricsProvider = undefined;
+				shellBridge = null;
+				host.replaceChildren();
+				reportMountFailure(slug, err);
 			}
 		});
 
@@ -335,31 +349,27 @@
 						</div>
 					{:then loaded}
 						{@const GameComponent = loaded.default}
-						<svelte:boundary
-							onerror={(err) => {
-								reportGameTelemetry({
-									gameSlug: game.slug,
-									event: 'game_crash',
-									errorType: getSafeErrorType(err)
-								});
-							}}
-						>
-							<GameComponent owner={authState.user?.id ?? null} />
-							{#snippet failed(err, reset)}
+						<svelte:boundary onerror={(err) => reportMountFailure(game.slug, err)}>
+							<SvelteGameMount
+								component={GameComponent}
+								owner={authState.user?.id ?? null}
+								title={game.title}
+								onFailure={(err) => reportMountFailure(game.slug, err)}
+								onRetry={retryMount}
+							/>
+							{#snippet failed()}
 								<GameCrashFallback
-									message={`${game.title} encountered a runtime error (${getSafeErrorType(err)}).`}
+									message={`${game.title} stopped unexpectedly.`}
 									retryLabel="Reload Game"
-									onRetry={reset}
+									onRetry={retryMount}
 								/>
 							{/snippet}
 						</svelte:boundary>
-					{:catch err}
+					{:catch}
 						<GameCrashFallback
-							message={err instanceof Error ? err.message : 'Unable to load game module.'}
+							message={`Unable to load ${game.title}.`}
 							retryLabel="Retry Launch"
-							onRetry={() => {
-								reloadNonce += 1;
-							}}
+							onRetry={retryMount}
 						/>
 					{/await}
 				{:else if activeRuntime?.kind === 'imperative'}
@@ -394,9 +404,7 @@
 								overlay
 								message={loadError}
 								retryLabel="Retry Launch"
-								onRetry={() => {
-									reloadNonce += 1;
-								}}
+								onRetry={retryMount}
 							/>
 						{/if}
 					</div>

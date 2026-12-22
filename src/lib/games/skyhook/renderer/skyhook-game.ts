@@ -1,3 +1,4 @@
+import { guardGameCallback } from '#lib/platform/engine/runtime-recovery.js';
 import {
 	getSkyhookCourse,
 	SKYHOOK_COURSES,
@@ -191,6 +192,8 @@ export function createSkyhookGame(): PlayableGame {
 		renderOverlay();
 	}
 
+	let runFrame: FrameRequestCallback = frame;
+
 	function frame(nowMs: number): void {
 		if (destroyed || phase !== 'playing' || !world || !scene) {
 			rafId = 0;
@@ -201,7 +204,7 @@ export function createSkyhookGame(): PlayableGame {
 		if (hitstopRemaining > 0) {
 			hitstopRemaining = Math.max(0, hitstopRemaining - dt);
 			scene.render(snapshot, 1, dt, shakeEnabled());
-			rafId = requestAnimationFrame(frame);
+			rafId = requestAnimationFrame(runFrame);
 			return;
 		}
 
@@ -242,7 +245,7 @@ export function createSkyhookGame(): PlayableGame {
 				snapshot.hookChains
 			);
 			scene.render(snapshot, stepResult.alpha, dt, shakeEnabled());
-			rafId = requestAnimationFrame(frame);
+			rafId = requestAnimationFrame(runFrame);
 		}
 	}
 
@@ -250,7 +253,7 @@ export function createSkyhookGame(): PlayableGame {
 		if (destroyed || phase !== 'playing' || rafId !== 0) return;
 		lastTimeMs = performance.now();
 		accumulator.reset();
-		rafId = requestAnimationFrame(frame);
+		rafId = requestAnimationFrame(runFrame);
 	}
 
 	function setHook(held: boolean): void {
@@ -264,6 +267,7 @@ export function createSkyhookGame(): PlayableGame {
 	return {
 		slug: 'skyhook',
 		async init(container: HTMLElement, ctx: GameShellContext, onProgress?: (pct: number) => void) {
+			runFrame = guardGameCallback(frame, ctx.reportFailure);
 			destroyed = false;
 			activeAccount = ctx.owner;
 			notifyShell = ctx.notifyStateChange ?? null;
@@ -323,10 +327,10 @@ export function createSkyhookGame(): PlayableGame {
 						weight: 3,
 						load: () =>
 							nextScene.init(hud?.canvasSlot ?? container, isNightTheme(), {
-								onContextLost: () => this.pause(),
-								onContextRestored: () => {
+								onContextLost: guardGameCallback<void>(() => this.pause(), ctx.reportFailure),
+								onContextRestored: guardGameCallback<void>(() => {
 									if (!destroyed && phase === 'playing') scene?.render(snapshot, 1, 0, false);
-								}
+								}, ctx.reportFailure)
 							})
 					},
 					{ id: 'skyhook-audio', weight: 2, load: () => platformAudio.preloadForGame('skyhook') }

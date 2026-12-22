@@ -1,5 +1,10 @@
 <script lang="ts">
 	import { getContext, onMount } from 'svelte';
+	import {
+		GAME_RUNTIME_FAILURE,
+		guardGameCallback,
+		type RuntimeFailureHandler
+	} from '#lib/platform/engine/runtime-recovery.js';
 	import { PacmanAudio } from '#lib/games/pacman/audio/arcade-sound.js';
 	import { PacmanSimulation } from '#lib/games/pacman/game/engine.js';
 	import { PACMAN_FRUIT_COLORS } from '#lib/games/pacman/game/snapshot.js';
@@ -28,6 +33,8 @@
 	const registerShellBridge = getContext<
 		((bridge: GameShellControlsBridge) => () => void) | undefined
 	>('sidequest:shellBridge');
+
+	const reportFailure = getContext<RuntimeFailureHandler | undefined>(GAME_RUNTIME_FAILURE);
 
 	let { owner }: { owner: string | null } = $props();
 
@@ -259,10 +266,12 @@
 		if (stageSlotEl) {
 			updateStageBox(stageSlotEl.clientWidth, stageSlotEl.clientHeight);
 			if (typeof ResizeObserver !== 'undefined') {
-				slotObserver = new ResizeObserver((entries) => {
-					const rect = entries[0]?.contentRect;
-					if (rect) updateStageBox(rect.width, rect.height);
-				});
+				slotObserver = new ResizeObserver(
+					guardGameCallback((entries: ResizeObserverEntry[]) => {
+						const rect = entries[0]?.contentRect;
+						if (rect) updateStageBox(rect.width, rect.height);
+					}, reportFailure)
+				);
 				slotObserver.observe(stageSlotEl);
 			}
 		}

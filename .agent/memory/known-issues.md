@@ -8,6 +8,11 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
 
 ## Resolved pitfalls
 
+- **Runtime Callback Failures Bypassed the Game Shell**:
+  - **Fix**: Route frame and resize failures to a mount-owned handler. The shell discards the crashed mount, releases its audio, and shows a fresh retry action.
+- **Guest Launch Could Lose the First Click During Hydration**:
+  - **Fix**: Keep guest and sign-in actions disabled until the browser mount installs their handlers. A delayed-hydration test verifies the first eligible click opens the game.
+
 - **One Failed Score Upload Blocked the Account Outbox**:
   - **Fix**: Persist retry timing per submission, honor `Retry-After`, and discard server-marked terminal conflicts. Sign-out stops sending scores and preserves the original account’s queue for its next session. Account deletion clears that queue.
 

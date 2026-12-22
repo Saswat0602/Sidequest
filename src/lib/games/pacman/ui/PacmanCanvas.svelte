@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { getContext, onMount } from 'svelte';
+	import {
+		GAME_RUNTIME_FAILURE,
+		guardGameCallback,
+		type RuntimeFailureHandler
+	} from '#lib/platform/engine/runtime-recovery.js';
 	import type { PacmanAudio } from '#lib/games/pacman/audio/arcade-sound.js';
 	import type { PacmanSimulation } from '#lib/games/pacman/game/engine.js';
 	import { PACMAN_HEIGHT, PACMAN_WIDTH } from '#lib/games/pacman/game/maze.js';
@@ -17,6 +22,8 @@
 	import { FixedStepAccumulator } from '#lib/platform/loop.js';
 	import { platformPrefs } from '#lib/platform/preferences.svelte.js';
 	import { themeState } from '#lib/platform/theme.svelte.js';
+
+	const reportFailure = getContext<RuntimeFailureHandler | undefined>(GAME_RUNTIME_FAILURE);
 
 	interface Props {
 		sim: PacmanSimulation;
@@ -234,12 +241,19 @@
 
 			lastMs = nowMs;
 			wasActive = true;
-			rafId = mounted && active && !document.hidden ? requestAnimationFrame(tick) : 0;
+			rafId = mounted && active && !document.hidden ? requestAnimationFrame(guardedTick) : 0;
 		}
 
-		viewportHandle = observeCanvasViewport(canvasEl, ctx, viewportOpts, () => {
-			if (!active) paintStatic();
-		});
+		const guardedTick = guardGameCallback(tick, reportFailure);
+		viewportHandle = observeCanvasViewport(
+			canvasEl,
+			ctx,
+			viewportOpts,
+			() => {
+				if (!active) paintStatic();
+			},
+			reportFailure
+		);
 
 		syncLoopFn = () => {
 			if (!mounted) return;
@@ -247,7 +261,7 @@
 				if (rafId === 0) {
 					lastMs = performance.now();
 					wasActive = false;
-					rafId = requestAnimationFrame(tick);
+					rafId = requestAnimationFrame(guardedTick);
 				}
 			} else {
 				suspendLoop(true);

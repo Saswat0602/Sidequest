@@ -1,3 +1,8 @@
+import {
+	guardGameCallback,
+	type RuntimeFailureHandler
+} from '#lib/platform/engine/runtime-recovery.js';
+
 export interface CanvasViewportOptions {
 	readonly logicalWidth: number;
 	readonly logicalHeight: number;
@@ -138,7 +143,8 @@ export function observeCanvasViewport(
 	canvas: HTMLCanvasElement,
 	ctx: CanvasRenderingContext2D,
 	options: CanvasViewportOptions,
-	onResize?: (metrics: CanvasViewportMetrics) => void
+	onResize?: (metrics: CanvasViewportMetrics) => void,
+	onRuntimeError?: RuntimeFailureHandler
 ): {
 	readonly metrics: CanvasViewportMetrics;
 	readonly refresh: () => void;
@@ -160,36 +166,37 @@ export function observeCanvasViewport(
 		onResize?.(current);
 	};
 
+	if (canvas.clientWidth > 0 && canvas.clientHeight > 0) {
+		applySize(canvas.clientWidth, canvas.clientHeight);
+	}
 	let observer: ResizeObserver | null = null;
 	if (typeof ResizeObserver !== 'undefined') {
-		observer = new ResizeObserver((entries) => {
-			const rect = entries[0]?.contentRect;
-			if (rect && rect.width > 0 && rect.height > 0) {
-				applySize(rect.width, rect.height);
-			}
-		});
+		observer = new ResizeObserver(
+			guardGameCallback((entries: ResizeObserverEntry[]) => {
+				const rect = entries[0]?.contentRect;
+				if (rect && rect.width > 0 && rect.height > 0) {
+					applySize(rect.width, rect.height);
+				}
+			}, onRuntimeError)
+		);
 		observer.observe(canvas);
 	}
 
-	const onWindowResize = (): void => {
+	const onWindowResize = guardGameCallback<Event | undefined>((): void => {
 		applySize(
 			canvas.clientWidth || options.logicalWidth,
 			canvas.clientHeight || options.logicalHeight
 		);
-	};
+	}, onRuntimeError);
 	if (typeof window !== 'undefined') {
 		window.addEventListener('resize', onWindowResize, { passive: true });
 		window.addEventListener('orientationchange', onWindowResize, { passive: true });
 	}
-	if (canvas.clientWidth > 0 && canvas.clientHeight > 0) {
-		applySize(canvas.clientWidth, canvas.clientHeight);
-	}
-
 	return {
 		get metrics() {
 			return current;
 		},
-		refresh: onWindowResize,
+		refresh: () => onWindowResize(undefined),
 		dispose: () => {
 			observer?.disconnect();
 			observer = null;

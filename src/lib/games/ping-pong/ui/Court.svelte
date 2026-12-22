@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { getContext, onMount } from 'svelte';
+	import {
+		GAME_RUNTIME_FAILURE,
+		guardGameCallback,
+		type RuntimeFailureHandler
+	} from '#lib/platform/engine/runtime-recovery.js';
 	import {
 		beginViewportFrame,
 		mapClientToLogical,
@@ -17,6 +22,8 @@
 	import { createCourtInputTracker } from '../game/court-input.js';
 	import { COURT_HEIGHT, COURT_WIDTH, type Match } from '../game/match.js';
 	import { drawCourt } from '../renderer/court.js';
+
+	const reportFailure = getContext<RuntimeFailureHandler | undefined>(GAME_RUNTIME_FAILURE);
 
 	let {
 		match,
@@ -149,7 +156,13 @@
 	onMount(() => {
 		const context = canvas.getContext('2d');
 		if (!context) return;
-		viewportHandle = observeCanvasViewport(canvas, context, viewportOptions);
+		viewportHandle = observeCanvasViewport(
+			canvas,
+			context,
+			viewportOptions,
+			undefined,
+			reportFailure
+		);
 		sound.setMuted(muted);
 		const loop = new FixedStepAccumulator();
 		let active = true;
@@ -228,7 +241,7 @@
 			frame = active && playing && !document.hidden ? requestAnimationFrame(tick) : 0;
 		}
 
-		const tick = (time: number) => render(context, time);
+		const tick = guardGameCallback((time: number) => render(context, time), reportFailure);
 		syncCourtLoop = () => {
 			if (!active) return;
 			if (playing && !(typeof document !== 'undefined' && document.hidden)) {

@@ -8,6 +8,8 @@ The audit covers commit `0506374`. Source links point to line numbers in that ba
 
 ## Remediation checklist
 
+Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`.
+
 ### P0 · Resource leaks and data consistency
 
 - [x] [P0-1](#p0-1) Dispose abandoned Nebula Dash renderers during initialization.
@@ -16,7 +18,7 @@ The audit covers commit `0506374`. Source links point to line numbers in that ba
 - [x] [P0-4](#p0-4) Make account deletion recoverable and fence concurrent writes.
 - [x] [P0-5](#p0-5) Keep pending score submissions durable and independently retryable.
 - [x] [P0-6](#p0-6) Preserve signed-in saves through failed uploads and browser restarts.
-- [ ] [P0-7](#p0-7) Recover from runtime failures after a game has started.
+- [x] [P0-7](#p0-7) Recover from runtime failures after a game has started.
 - [ ] [P0-8](#p0-8) Preserve independent progress increments across devices.
 - [ ] [P0-9](#p0-9) Keep browser tests isolated from application databases.
 
@@ -104,6 +106,8 @@ The audit covers commit `0506374`. Source links point to line numbers in that ba
 **A game can freeze after launch without reaching the shell’s recovery UI.** The imperative lifecycle catches errors from creation, initialization, and start. Later RAF and resize callbacks run outside it. Svelte’s component fallback only covers the component boundary path and cannot catch independent browser RAF callbacks. A one-time exception injected into an active Nebula renderer emitted a page error while its canvas stayed mounted and the retry UI remained absent. Each new runtime that implements its own error path can repeat this. [Imperative lifecycle](../src/lib/platform/engine/imperative-lifecycle.ts#L39) · [Shell failure UI](../src/lib/platform/ui/GameShell.svelte#L255) · [Svelte boundary](../src/lib/platform/ui/GameShell.svelte#L338) · [Nebula render and RAF](../src/lib/games/nebula-dash/renderer/nebula-game.ts#L218)
 
 **Fix.** Give each mount a once-only failure callback used by the frame runner, resize handler, and asynchronous resource work. On failure, stop frame producers, dispose the mount, and report one sanitized error before showing Retry and Hub actions. Make retry establish a fresh mount. **Verify** a thrown simulation step, render, and ResizeObserver callback after the game becomes playable.
+
+**Remediation evidence.** Simulation, Canvas 2D, WebGL, and resize faults reached the mount's recovery handler. Chromium verified retirement of Nebula Dash's failed WebGL context. Browser tests checked Retry, restored pause controls, Hub navigation, and the first guest click after delayed hydration. The final browser run passed 145 cases with 11 expected skips. Deferring Pac-Man's eyes siren kept its raw transfer at 477.1 KiB against the 480 KiB budget. The existing Rapier chunk warning remains tracked in [P1-17](#p1-17).
 
 ### P0-8
 

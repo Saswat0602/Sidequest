@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { getContext, untrack } from 'svelte';
+	import {
+		GAME_RUNTIME_FAILURE,
+		guardGameCallback,
+		type RuntimeFailureHandler
+	} from '#lib/platform/engine/runtime-recovery.js';
 	import {
 		createSoundEngine,
 		type SoundEngineHandle
@@ -56,6 +61,8 @@
 	import { createEmptyInputFrame, type InputFrame } from '#lib/platform/input/types.js';
 	import { FixedStepAccumulator, MAX_FRAME_DT } from '#lib/platform/loop.js';
 	import { platformPrefs } from '#lib/platform/preferences.svelte.js';
+
+	const reportFailure = getContext<RuntimeFailureHandler | undefined>(GAME_RUNTIME_FAILURE);
 
 	interface Props {
 		track?: TrackDefinition;
@@ -216,6 +223,7 @@
 
 			try {
 				viewportRef = createViewport(canvas, {
+					onRuntimeError: reportFailure,
 					onContextLost: () => {
 						contextLost = true;
 						sessionRef?.setPaused(true);
@@ -309,7 +317,7 @@
 				}
 			};
 
-			const frame = (nowMs: number): void => {
+			const frame = guardGameCallback((nowMs: number): void => {
 				if (!active || !viewportRef) return;
 				if (!isLoopActive()) {
 					suspendKerbLoop(phase === 'paused');
@@ -346,7 +354,7 @@
 				}
 				viewportRef.render();
 				rafId = isLoopActive() ? requestAnimationFrame(frame) : 0;
-			};
+			}, reportFailure);
 
 			syncKerbLoop = () => {
 				if (!active || !viewportRef) return;

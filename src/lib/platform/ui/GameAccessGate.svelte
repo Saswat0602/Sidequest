@@ -14,9 +14,11 @@
 	}
 
 	let { game, children }: Props = $props();
+	let interactive = $state(false);
 
 	onMount(() => {
 		authState.syncGuestSessionFlag();
+		interactive = true;
 		void (authState.user ? authState.refreshAccountOverview() : authState.refresh());
 	});
 
@@ -86,6 +88,7 @@
 				<button
 					type="button"
 					data-testid="gate-signin-btn"
+					disabled={!interactive}
 					onclick={() => authState.openSignInModal(game.route, true)}
 					class="w-full rounded-lg bg-(--ka-cta-bg) px-4 py-2.5 text-xs font-semibold tracking-wider text-(--ka-cta-ink) uppercase transition-colors hover:bg-(--ka-cta-hover)"
 				>
@@ -95,6 +98,7 @@
 				<button
 					type="button"
 					data-testid="guest-continue-btn"
+					disabled={!interactive}
 					onclick={() => {
 						authState.activateGuestSession();
 					}}

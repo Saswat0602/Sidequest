@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { getContext, onMount } from 'svelte';
+	import {
+		GAME_RUNTIME_FAILURE,
+		guardGameCallback,
+		type RuntimeFailureHandler
+	} from '#lib/platform/engine/runtime-recovery.js';
 	import {
 		beginViewportFrame,
 		observeCanvasViewport
@@ -13,6 +18,8 @@
 	import type { RhythmAudio } from '../audio/rhythm.js';
 	import type { DashRun } from '../game/run.js';
 	import { drawField } from '../renderer/field.js';
+
+	const reportFailure = getContext<RuntimeFailureHandler | undefined>(GAME_RUNTIME_FAILURE);
 
 	let {
 		run,
@@ -138,7 +145,8 @@
 			{ logicalWidth: 960, logicalHeight: 540, matchCssSize: true },
 			() => {
 				if (!running) drawStaticFrame();
-			}
+			},
+			reportFailure
 		);
 		function step(dt: number) {
 			if (run.status === 'crashed') {
@@ -188,7 +196,7 @@
 			wasRunning = true;
 			frame = active && running && !document.hidden ? requestAnimationFrame(tick) : 0;
 		}
-		const tick = (time: number) => paint(ctx, time);
+		const tick = guardGameCallback((time: number) => paint(ctx, time), reportFailure);
 		syncPlayfieldLoop = () => {
 			if (!active) return;
 			if (running && !(typeof document !== 'undefined' && document.hidden)) {

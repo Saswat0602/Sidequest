@@ -13,7 +13,8 @@
 - [x] [P0-4](../audit/side-quest-40-game-readiness.md#p0-4) Verify recoverable account deletion and transaction fences against concurrent saves and scores.
 - [x] [P0-5](../audit/side-quest-40-game-readiness.md#p0-5) Verify independent score retries and queue isolation across account switches.
 - [x] [P0-6](../audit/side-quest-40-game-readiness.md#p0-6) Verify account saves survive upload failures, tab closure, and acknowledgement retries.
-- [ ] [P0-7 through P0-9](../audit/side-quest-40-game-readiness.md#p0--resource-leaks-and-data-consistency) Verify the remaining lifecycle, data consistency, and test isolation fixes in order.
+- [x] [P0-7](../audit/side-quest-40-game-readiness.md#p0-7) Verify recovery and cleanup after active frame and resize failures.
+- [ ] [P0-8 and P0-9](../audit/side-quest-40-game-readiness.md#p0--resource-leaks-and-data-consistency) Verify independent progress increments and browser-test database isolation in order.
 - [ ] [P1](../audit/side-quest-40-game-readiness.md#p1--lifecycle-frame-pacing-and-scale) Verify lifecycle, frame pacing, and scale fixes.
 - [ ] [P2](../audit/side-quest-40-game-readiness.md#p2--input-display-and-storage) Verify input, display, and storage fixes.
 

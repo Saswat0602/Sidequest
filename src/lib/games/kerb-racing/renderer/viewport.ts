@@ -12,6 +12,10 @@ import {
 import type { TrackSpatialIndex } from '#lib/games/kerb-racing/track/surface.js';
 import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
 import { getCappedDevicePixelRatio } from '#lib/platform/display/canvas-viewport.js';
+import {
+	guardGameCallback,
+	type RuntimeFailureHandler
+} from '#lib/platform/engine/runtime-recovery.js';
 
 export interface ViewportPerfInfo {
 	readonly drawCalls: number;
@@ -23,6 +27,7 @@ export interface ViewportCallbacks {
 	readonly quality?: RenderQualityTier;
 	readonly onContextLost?: () => void;
 	readonly onContextRestored?: () => void;
+	readonly onRuntimeError?: RuntimeFailureHandler;
 }
 
 export interface ViewportHandle {
@@ -235,20 +240,22 @@ export function createViewport(
 	let resizeObserver: ResizeObserver | null = null;
 	const observedTarget = canvas.parentElement ?? canvas;
 	if (typeof ResizeObserver !== 'undefined') {
-		resizeObserver = new ResizeObserver((entries) => {
-			const entry = entries[0];
-			if (!entry) return;
-			resize(entry.contentRect.width, entry.contentRect.height);
-		});
+		resizeObserver = new ResizeObserver(
+			guardGameCallback((entries: ResizeObserverEntry[]) => {
+				const entry = entries[0];
+				if (!entry) return;
+				resize(entry.contentRect.width, entry.contentRect.height);
+			}, callbacks.onRuntimeError)
+		);
 		resizeObserver.observe(observedTarget);
 	}
 
-	const handleWindowResize = (): void => {
+	const handleWindowResize = guardGameCallback<Event>((): void => {
 		resize(
 			observedTarget.clientWidth || window.innerWidth || initialWidth,
 			observedTarget.clientHeight || window.innerHeight || initialHeight
 		);
-	};
+	}, callbacks.onRuntimeError);
 	window.addEventListener('resize', handleWindowResize, { passive: true });
 	window.addEventListener('orientationchange', handleWindowResize, { passive: true });
 

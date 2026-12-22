@@ -1,3 +1,4 @@
+import { guardGameCallback } from '#lib/platform/engine/runtime-recovery.js';
 import type {
 	ShooterArenaId,
 	ShooterInputFrame,
@@ -220,6 +221,8 @@ export function createShooterGame(): PlayableGame {
 		if (events.gameOver) finishRun();
 	}
 
+	let runFrame: FrameRequestCallback = frame;
+
 	function frame(nowMs: number): void {
 		if (destroyed || !isActivePlay() || !scene) {
 			rafId = 0;
@@ -231,7 +234,7 @@ export function createShooterGame(): PlayableGame {
 		if (hitstopRemaining > 0) {
 			hitstopRemaining = Math.max(0, hitstopRemaining - dt);
 			scene.render(sim.getSnapshot(), 1, dt, shakeEnabled());
-			rafId = requestAnimationFrame(frame);
+			rafId = requestAnimationFrame(runFrame);
 			return;
 		}
 
@@ -252,7 +255,7 @@ export function createShooterGame(): PlayableGame {
 			const snap = sim.getSnapshot();
 			hud?.updateStats(snap.summary);
 			scene.render(snap, stepResult.alpha, dt, shakeEnabled());
-			rafId = requestAnimationFrame(frame);
+			rafId = requestAnimationFrame(runFrame);
 		}
 	}
 
@@ -261,12 +264,13 @@ export function createShooterGame(): PlayableGame {
 		scene?.setTickerActive(true);
 		lastTimeMs = performance.now();
 		accumulator.reset();
-		rafId = requestAnimationFrame(frame);
+		rafId = requestAnimationFrame(runFrame);
 	}
 
 	return {
 		slug: 'shooter',
 		async init(container: HTMLElement, ctx: GameShellContext, onProgress?: (pct: number) => void) {
+			runFrame = guardGameCallback(frame, ctx.reportFailure);
 			destroyed = false;
 			activeAccount = ctx.owner;
 			notifyShell = ctx.notifyStateChange ?? null;
@@ -350,10 +354,10 @@ export function createShooterGame(): PlayableGame {
 						weight: 3,
 						load: () =>
 							nextScene.init(hud?.canvasSlot ?? container, isNightTheme(), {
-								onContextLost: () => this.pause(),
-								onContextRestored: () => {
+								onContextLost: guardGameCallback<void>(() => this.pause(), ctx.reportFailure),
+								onContextRestored: guardGameCallback<void>(() => {
 									if (!destroyed) scene?.render(sim.getSnapshot(), 1, 0, false);
-								}
+								}, ctx.reportFailure)
 							})
 					},
 					{ id: 'shooter-audio', weight: 2, load: () => platformAudio.preloadForGame('shooter') }
