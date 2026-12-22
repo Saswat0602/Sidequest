@@ -41,6 +41,8 @@ function getMinLapMs(trackId: string, carId: CarId = 'v10'): number {
 	return Math.floor((getTrackLengthMeters(trackId) / maxPlausibleAvgSpeed) * 1000);
 }
 
+const MAX_TRACK_LAPS = 100_000;
+
 function deriveVerifiedRecords(
 	existing: CareerSaveData | null,
 	incoming: CareerSaveData,
@@ -82,7 +84,7 @@ function deriveVerifiedRecords(
 	for (const track of TRACK_CATALOG) {
 		if (!isTrackUnlocked(track, TRACK_CATALOG, records)) continue;
 		const safeIncomingLaps = Math.min(
-			100_000,
+			MAX_TRACK_LAPS,
 			Math.max(0, Math.floor(incoming.records[track.id]?.completedLaps ?? 0))
 		);
 		records[track.id] = {
@@ -163,6 +165,15 @@ export const kerbRacingServerPlugin: GameServerPlugin = {
 
 	extractMetrics(state: Record<string, unknown>) {
 		return extractKerbMetrics(parseCareerSave(JSON.stringify(state), TRACK_CATALOG), TRACK_CATALOG);
+	},
+	progressRecordLimits(state) {
+		const { records } = parseCareerSave(JSON.stringify(state), TRACK_CATALOG);
+		return Object.fromEntries(
+			TRACK_CATALOG.map((track) => [
+				track.id,
+				isTrackUnlocked(track, TRACK_CATALOG, records) ? MAX_TRACK_LAPS : 0
+			])
+		);
 	},
 
 	validateScore(raw: unknown): ValidatedScoreInput | null {

@@ -3,6 +3,7 @@ import type {
 	AuthTokenDoc,
 	GameFlagDoc,
 	GamePeriodScoreDoc,
+	GameProgressWrite,
 	GameScoreDoc,
 	GameStateDoc,
 	GameTelemetryDailyDoc,
@@ -27,6 +28,7 @@ export interface SideQuestCollections {
 	readonly gamePeriodScores: Collection<GamePeriodScoreDoc>;
 	readonly runTokens: Collection<RunTokenDoc>;
 	readonly scoreReceipts: Collection<ScoreReceiptDoc>;
+	readonly progressWrites: Collection<GameProgressWrite>;
 	readonly rateLimits: Collection<RateLimitDoc>;
 	readonly gameFlags: Collection<GameFlagDoc>;
 	readonly gameTelemetryDaily: Collection<GameTelemetryDailyDoc>;
@@ -45,6 +47,7 @@ export function bindMongoCollections(db: Db): SideQuestCollections {
 		gamePeriodScores: db.collection<GamePeriodScoreDoc>('game_period_scores'),
 		runTokens: db.collection<RunTokenDoc>('run_tokens'),
 		scoreReceipts: db.collection<ScoreReceiptDoc>('score_receipts'),
+		progressWrites: db.collection<GameProgressWrite>('game_progress_writes'),
 		rateLimits: db.collection<RateLimitDoc>('rate_limits'),
 		gameFlags: db.collection<GameFlagDoc>('game_flags'),
 		gameTelemetryDaily: db.collection<GameTelemetryDailyDoc>('game_telemetry_daily')

@@ -49,15 +49,24 @@ export function createMongoProfileRepository(
 			const ticketFilter = user.emailHash
 				? { $or: [{ userId }, { replyEmailHash: user.emailHash }] }
 				: { userId };
-			const [globalRanking, gameStates, gameScores, scoreReceipts, supportTickets] =
+			const [globalRanking, gameStates, gameScores, scoreReceipts, progressWrites, supportTickets] =
 				await Promise.all([
 					cols.globalRankings.findOne({ userId }),
 					cols.gameStates.find({ userId }).toArray(),
 					cols.gameScores.find({ userId }).toArray(),
 					cols.scoreReceipts.find({ userId }).sort({ gameSlug: 1, submissionId: 1 }).toArray(),
+					cols.progressWrites.find({ userId }).sort({ gameSlug: 1, streamId: 1 }).toArray(),
 					cols.supportTickets.find(ticketFilter).sort({ createdAt: -1 }).limit(100).toArray()
 				]);
-			return { user, globalRanking, gameStates, gameScores, scoreReceipts, supportTickets };
+			return {
+				user,
+				globalRanking,
+				gameStates,
+				gameScores,
+				scoreReceipts,
+				progressWrites,
+				supportTickets
+			};
 		},
 		deleteAccountCascade: (userId) => deletions.request(userId)
 	};

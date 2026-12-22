@@ -40,6 +40,11 @@ export const SIDEQUEST_INDEX_SPECS = [
 	},
 	{ collection: 'game_states', key: { userId: 1, gameSlug: 1 }, options: { unique: true } },
 	{
+		collection: 'game_progress_writes',
+		key: { userId: 1, gameSlug: 1, streamId: 1 },
+		options: { unique: true }
+	},
+	{
 		collection: 'game_scores',
 		key: { userId: 1, gameSlug: 1, boardKey: 1 },
 		options: { unique: true }

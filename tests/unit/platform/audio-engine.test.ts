@@ -108,6 +108,13 @@ function createFakeAudioEnv() {
 				jitter: 0,
 				description: 'intro'
 			},
+			siren_tier2: {
+				src: '/audio/pacman/siren_tier2.ogg',
+				loop: true,
+				volume: 0.5,
+				jitter: 0,
+				description: 'later chase siren'
+			},
 			siren_eyes: {
 				src: '/audio/pacman/siren_eyes.ogg',
 				loop: true,
@@ -207,19 +214,23 @@ describe('Side Quest Platform AudioEngine', () => {
 		expect(engine.getCachedBufferCount()).toBe(1); // shared/ui_click stays warm
 	});
 
-	it('loads the Pac-Man eyes siren on demand and releases it when the game exits', async () => {
-		const { sources, fetchedUrls } = createFakeAudioEnv();
-		const engine = new SideQuestAudioEngine();
-		engine.unlock();
-		await engine.preloadForGame('pacman');
-		expect(fetchedUrls).toContain('/audio/pacman/intro_jingle.ogg');
-		expect(fetchedUrls).not.toContain('/audio/pacman/siren_eyes.ogg');
-		await engine.playLoop('pacman', 'siren_eyes');
-		expect(fetchedUrls).toContain('/audio/pacman/siren_eyes.ogg');
-		expect(sources[0]?.start).toHaveBeenCalledOnce();
-		engine.releaseGame('pacman');
-		expect(engine.getCachedBufferCount()).toBe(1);
-	});
+	it.each(['siren_eyes', 'siren_tier2'] as const)(
+		'loads Pac-Man %s on demand and releases it on exit',
+		async (cue) => {
+			const { sources, fetchedUrls } = createFakeAudioEnv();
+			const engine = new SideQuestAudioEngine();
+			engine.unlock();
+			await engine.preloadForGame('pacman');
+			expect(fetchedUrls).toContain('/audio/pacman/intro_jingle.ogg');
+			const cueUrl = `/audio/pacman/${cue}.ogg`;
+			expect(fetchedUrls).not.toContain(cueUrl);
+			await engine.playLoop('pacman', cue);
+			expect(fetchedUrls).toContain(cueUrl);
+			expect(sources[0]?.start).toHaveBeenCalledOnce();
+			engine.releaseGame('pacman');
+			expect(engine.getCachedBufferCount()).toBe(1);
+		}
+	);
 
 	it('cancels pending playBgm, playLoop, and preloadForGame when released mid-flight and resets slowMo on stop/release', async () => {
 		const { sources, filterFreq, fetchedUrls } = createFakeAudioEnv();

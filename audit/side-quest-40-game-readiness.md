@@ -8,7 +8,7 @@ The audit covers commit `0506374`. Source links point to line numbers in that ba
 
 ## Remediation checklist
 
-Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`.
+Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7) was fixed in `6dcf12a`.
 
 ### P0 · Resource leaks and data consistency
 
@@ -19,7 +19,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`.
 - [x] [P0-5](#p0-5) Keep pending score submissions durable and independently retryable.
 - [x] [P0-6](#p0-6) Preserve signed-in saves through failed uploads and browser restarts.
 - [x] [P0-7](#p0-7) Recover from runtime failures after a game has started.
-- [ ] [P0-8](#p0-8) Preserve independent progress increments across devices.
+- [x] [P0-8](#p0-8) Preserve independent progress increments across devices.
 - [ ] [P0-9](#p0-9) Keep browser tests isolated from application databases.
 
 ### P1 · Lifecycle, frame pacing, and scale
@@ -114,6 +114,10 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`.
 **Whole-save merging drops valid progress increments from independent devices.** Pac-Man increments games played, dots, and ghosts locally, then reconciles totals by taking the larger snapshot. The probe committed two independently played runs as one run, with 120 dots instead of 230. Server revision checks serialize writes but preserve this merge behavior. Shooter, Nebula, Skyhook, and Kerb also use maximums on fields that represent accumulated play. At catalog scale this loses account history during ordinary concurrent or offline play. [Pac-Man run recording](../src/lib/games/pacman/progression/save.ts#L74) · [Pac-Man server reconciliation](../src/lib/server/games/pacman-plugin.ts#L57) · [Revision write](../src/lib/server/services/game-sync-service.ts#L159) · [Shooter reconciliation](../src/lib/server/games/shooter-plugin.ts#L61) · [Nebula reconciliation](../src/lib/server/games/nebula-dash-plugin.ts#L62) · [Skyhook reconciliation](../src/lib/server/games/skyhook-plugin.ts#L32) · [Kerb lap count reconciliation](../src/lib/server/games/kerb-racing-plugin.ts#L82)
 
 **Fix.** Define each save field’s merge semantics. Use stable attempt IDs and idempotent increments for totals, min/max for personal bests, and versioned updates for mutable settings. Preserve legacy counts as a baseline and count new attempts once. **Verify** two devices with the same starting save, a stale preferences write, and replay of one attempt after reconnect.
+
+**Remediation evidence.** Pac-Man carried a legacy baseline forward to seven plays, 810 dots, and 11 ghosts after three attempts from two offline devices. Replaying an earlier or acknowledged sequence preserved those totals. Replica-set coverage also checked all four per-board counter policies, a preference changed back to its previous value, a ranked score that arrived before its save, and failure between the state write and the receipt. The deploy index command created the receipt index alongside the other platform indexes in the test database. Clients still sending whole snapshots retain the legacy merge semantics.
+
+`npm run verify` passed with 225 unit tests, and coverage and 42 replica-set integration tests passed. The authenticated Chromium fixture passed. The browser matrix passed 144 tests with 11 expected skips. The remaining WebKit geometry assertion measured 69 to 70 in the concurrent run and passed on a single-worker retry with 70 to 69. Deferring Pac-Man’s later chase siren brought the raw cold-load transfer to 474.6 KiB in all three projects. The existing Rapier chunk warning remains tracked in [P1-17](#p1-17).
 
 ### P0-9
 

@@ -16,6 +16,7 @@ import {
 	getLeaderboardBucketKey,
 	getPeriodBucketExpiry
 } from '#lib/server/services/game-sync-validation.js';
+import { preserveProgressCounters } from '#lib/server/services/game-save-merge.js';
 import {
 	fetchAccountOverview,
 	queryGlobalLeaderboard,
@@ -23,9 +24,14 @@ import {
 	recomputeGlobalRanking
 } from '#lib/server/services/leaderboard-query-service.js';
 
+export {
+	loadUnifiedGameState,
+	syncUnifiedGameState,
+	type UnifiedStateSyncResult
+} from '#lib/server/services/game-state-service.js';
+
 export { fetchAccountOverview, queryGlobalLeaderboard, queryUnifiedGameLeaderboard };
 
-const MAX_STATE_BYTES = 64 * 1024;
 const MAX_WRITE_ATTEMPTS = 5;
 const MAX_RECENT_SUBMISSIONS = 20;
 const SUBMISSION_ID_REGEX = /^[a-zA-Z0-9_-]{8,64}$/;
@@ -63,7 +69,11 @@ async function refreshAuthoritativeGameState(
 		const existing = await gamesRepo.getGameState(user.id, slug);
 		const baseState = existing?.state ?? defaultValidated?.state;
 		if (!baseState) return true;
-		const next = plugin.reconcileState(baseState, existing?.state ?? null, scores);
+		const next = preserveProgressCounters(
+			plugin,
+			plugin.reconcileState(baseState, existing?.state ?? null, scores),
+			baseState
+		);
 		const metrics = plugin.extractMetrics?.(next.state);
 		const doc: GameStateDoc = {
 			userId: user.id,
@@ -72,127 +82,14 @@ async function refreshAuthoritativeGameState(
 			resumeSummary: next.resumeSummary,
 			...(metrics ? { metrics } : {}),
 			state: next.state,
+			...(existing?.lastSaveRevision ? { lastSaveRevision: existing.lastSaveRevision } : {}),
+			...(existing?.preferenceWriters ? { preferenceWriters: existing.preferenceWriters } : {}),
 			revision: (existing?.revision ?? 0) + 1,
 			updatedAt: new Date()
 		};
 		if (await gamesRepo.saveGameState(doc, existing?.revision ?? null)) return true;
 	}
 	return false;
-}
-
-export type UnifiedStateSyncResult =
-	| { readonly ok: true; readonly doc: GameStateDoc }
-	| { readonly ok: false; readonly status: 400 | 404 | 409 | 413; readonly error: string };
-
-export async function loadUnifiedGameState(
-	gamesRepo: UnifiedGameRepository,
-	user: PublicUser,
-	slug: string
-): Promise<UnifiedStateSyncResult> {
-	const plugin = await getGameServerPlugin(slug);
-	if (!plugin) return { ok: false, status: 404, error: 'Unknown game slug.' };
-
-	const existing = await gamesRepo.getGameState(user.id, slug);
-	if (existing) {
-		if (plugin.reconcileState) {
-			const verifiedScores = await gamesRepo.listUserGameScores(user.id, slug);
-			const reconciled = plugin.reconcileState(existing.state, existing.state, verifiedScores);
-			return {
-				ok: true,
-				doc: {
-					...existing,
-					state: reconciled.state,
-					resumeSummary: reconciled.resumeSummary
-				}
-			};
-		}
-		return { ok: true, doc: existing };
-	}
-
-	const defaultValidated = plugin.validateState({});
-	if (!defaultValidated) {
-		return { ok: false, status: 400, error: 'Unable to initialize default state.' };
-	}
-	const initialState = plugin.reconcileState
-		? plugin.reconcileState(
-				defaultValidated.state,
-				null,
-				await gamesRepo.listUserGameScores(user.id, slug)
-			)
-		: defaultValidated;
-	return {
-		ok: true,
-		doc: {
-			userId: user.id,
-			gameSlug: slug,
-			schemaVersion: plugin.schemaVersion,
-			resumeSummary: initialState.resumeSummary,
-			state: initialState.state,
-			updatedAt: new Date()
-		}
-	};
-}
-
-export async function syncUnifiedGameState(
-	gamesRepo: UnifiedGameRepository,
-	user: PublicUser,
-	slug: string,
-	rawJson: string,
-	saveRevision?: string
-): Promise<UnifiedStateSyncResult> {
-	const plugin = await getGameServerPlugin(slug);
-	if (!plugin) return { ok: false, status: 404, error: 'Unknown game slug.' };
-	if (Buffer.byteLength(rawJson, 'utf8') > MAX_STATE_BYTES) {
-		return { ok: false, status: 413, error: 'Save payload exceeds 64 KB limit.' };
-	}
-
-	let parsed: unknown;
-	try {
-		parsed = JSON.parse(rawJson);
-	} catch {
-		return { ok: false, status: 400, error: 'Malformed JSON payload.' };
-	}
-
-	const validated = plugin.validateState(parsed);
-	if (!validated) {
-		return { ok: false, status: 400, error: 'Invalid game state payload.' };
-	}
-
-	for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt += 1) {
-		const existing = await gamesRepo.getGameState(user.id, slug);
-		if (existing && saveRevision && existing.lastSaveRevision === saveRevision)
-			return { ok: true, doc: existing };
-		const merged = plugin.reconcileState
-			? plugin.reconcileState(
-					validated.state,
-					existing?.state ?? null,
-					await gamesRepo.listUserGameScores(user.id, slug)
-				)
-			: existing
-				? plugin.mergeStates(validated.state, existing.state)
-				: { state: validated.state, resumeSummary: validated.resumeSummary };
-
-		if (Buffer.byteLength(JSON.stringify(merged.state), 'utf8') > MAX_STATE_BYTES) {
-			return { ok: false, status: 413, error: 'Merged save payload exceeds 64 KB limit.' };
-		}
-
-		const metrics = plugin.extractMetrics?.(merged.state);
-		const lastSaveRevision = saveRevision ?? existing?.lastSaveRevision;
-		const nextDoc: GameStateDoc = {
-			userId: user.id,
-			gameSlug: slug,
-			schemaVersion: plugin.schemaVersion,
-			resumeSummary: merged.resumeSummary,
-			...(metrics ? { metrics } : {}),
-			state: merged.state,
-			...(lastSaveRevision ? { lastSaveRevision } : {}),
-			revision: (existing?.revision ?? 0) + 1,
-			updatedAt: new Date()
-		};
-		if (!(await gamesRepo.saveGameState(nextDoc, existing?.revision ?? null))) continue;
-		return { ok: true, doc: nextDoc };
-	}
-	return { ok: false, status: 409, error: 'Save changed concurrently. Retry sync.' };
 }
 
 export type UnifiedScoreResult =

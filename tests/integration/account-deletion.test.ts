@@ -21,6 +21,7 @@ const dependentCollections = [
 	'supportTickets',
 	'globalRankings',
 	'gameStates',
+	'progressWrites',
 	'gameScores',
 	'gamePeriodScores',
 	'scoreReceipts',
@@ -34,6 +35,13 @@ async function seedDependentRecords(cols: SideQuestCollections, label: string) {
 	const expiresAt = new Date(now.getTime() + 60_000);
 	await expect(submitScoreTransaction(input)).resolves.toMatchObject({ ok: true });
 	await Promise.all([
+		cols.progressWrites.insertOne({
+			userId,
+			gameSlug: input.gameSlug,
+			streamId: 'account-deletion-progress',
+			sequence: 1,
+			counters: { 'records.club-circuit': 1 }
+		}),
 		cols.sessions.insertOne({ _id: userId, userId, tokenHash: userId, createdAt: now, expiresAt }),
 		cols.authTokens.insertOne({
 			_id: userId,

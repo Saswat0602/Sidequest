@@ -8,6 +8,7 @@ import {
 	readPendingSave,
 	uploadPendingSave
 } from '#lib/platform/progression/save-outbox.js';
+import { isSaveStateRevision } from '#lib/platform/progression/save-operations.js';
 import {
 	createResilientStorage,
 	GAME_SESSION_KEY_PREFIX,
@@ -103,6 +104,7 @@ function getExplicitFallbackMap(storage: StorageLike): Map<string, string> {
 interface SyncAccount {
 	readonly userId: string;
 	readonly isCurrent: () => boolean;
+	readonly onRevision?: (revision: number) => void;
 }
 
 export interface GameProgressClient<TState> {
@@ -183,6 +185,8 @@ export function createGameProgressClient<TState>(
 			if (account && !account.isCurrent()) return null;
 			if (readRawStorage(storageKey, storage) !== previous) return null;
 			saveLocal(nextState, storage);
+			if (isSaveStateRevision(data.envelope.revision))
+				account?.onRevision?.(data.envelope.revision);
 			return nextState;
 		} catch {
 			return null;
@@ -226,14 +230,23 @@ export function createAccountStateController<TState>(
 		: getResilientSessionStorage();
 	const isOnline = options?.online ?? (() => true);
 	const suffix = getAccountStorageSuffix(owner);
-	const dirtyKey = `${base.storageKey}${suffix}/dirty`;
+	const ownerKey = `${base.storageKey}${suffix}`;
+	const dirtyKey = `${ownerKey}/dirty`;
+	const revisionKey = `${ownerKey}/revision`;
 	const scopedStorage = createOwnerScopedStorage(rawStorage, owner);
 	const pendingStorage =
 		options?.pendingStorage === undefined ? getBrowserLocalStorage() : options.pendingStorage;
 
 	let state = base.loadLocal(scopedStorage);
+	let observedRevision = readRevision();
 	let version = 0;
 	let pending: Promise<TState | null> = Promise.resolve(null);
+
+	function readRevision(): number | undefined {
+		const raw = readRawStorage(revisionKey, rawStorage);
+		const revision = raw === null ? undefined : Number(raw);
+		return isSaveStateRevision(revision) ? revision : undefined;
+	}
 
 	function cacheMetrics(value: TState): void {
 		if (!descriptor.extractMetrics) return;
@@ -246,12 +259,13 @@ export function createAccountStateController<TState>(
 	}
 
 	function save(value: TState): void {
+		const before = state;
 		state = value;
 		version += 1;
 		base.saveLocal(value, scopedStorage);
 		cacheMetrics(value);
 		if (owner && isCurrent()) {
-			queueAccountSave(owner, descriptor.slug, value, pendingStorage);
+			queueAccountSave(owner, descriptor.slug, value, pendingStorage, before, observedRevision);
 		}
 	}
 
@@ -277,7 +291,11 @@ export function createAccountStateController<TState>(
 	async function syncOnce(): Promise<TState | null> {
 		if (!owner || !isCurrent() || !isOnline()) return null;
 		const snapshotVersion = version;
-		const account = { userId: owner, isCurrent: () => isCurrent() && version === snapshotVersion };
+		const account: SyncAccount = {
+			userId: owner,
+			isCurrent: () => isCurrent() && version === snapshotVersion,
+			onRevision: (revision) => writeRawStorage(revisionKey, revision, rawStorage)
+		};
 		let merged: TState | null;
 		if (readPendingSave(owner, descriptor.slug, pendingStorage)) {
 			const value = await uploadPendingSave(
@@ -297,6 +315,7 @@ export function createAccountStateController<TState>(
 		}
 		if (!merged || version !== snapshotVersion || !isCurrent()) return null;
 		state = merged;
+		observedRevision = readRevision();
 		cacheMetrics(merged);
 		return merged;
 	}

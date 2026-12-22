@@ -297,6 +297,12 @@ export interface ExportedAccountArchive {
 		readonly dailyBucketKey: string;
 		readonly weeklyBucketKey: string;
 	}>;
+	readonly progressWrites: ReadonlyArray<{
+		readonly gameSlug: string;
+		readonly streamId: string;
+		readonly sequence: number;
+		readonly counters: Readonly<Record<string, number>>;
+	}>;
 	readonly supportTickets: ReadonlyArray<{
 		readonly id: string;
 		readonly category: string;
@@ -315,7 +321,15 @@ export async function exportUserAccountData(input: {
 	const raw = await input.profileRepo.exportAccountData?.(input.userId);
 	if (!raw) return null;
 
-	const { user, globalRanking, gameStates, gameScores, scoreReceipts, supportTickets } = raw;
+	const {
+		user,
+		globalRanking,
+		gameStates,
+		gameScores,
+		scoreReceipts,
+		progressWrites,
+		supportTickets
+	} = raw;
 	const email = user.emailEncrypted
 		? decryptSensitiveText(user.emailEncrypted, input.config.encryptionKey)
 		: null;
@@ -370,6 +384,12 @@ export async function exportUserAccountData(input: {
 			acceptedAt: receipt.acceptedAt.toISOString(),
 			dailyBucketKey: receipt.dailyBucketKey,
 			weeklyBucketKey: receipt.weeklyBucketKey
+		})),
+		progressWrites: (progressWrites ?? []).map(({ gameSlug, streamId, sequence, counters }) => ({
+			gameSlug,
+			streamId,
+			sequence,
+			counters
 		})),
 		supportTickets: supportTickets.map((t) => ({
 			id: t._id,

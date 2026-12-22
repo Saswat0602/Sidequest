@@ -103,6 +103,16 @@ export function createMongoGameRepository(
 	session?: ClientSession
 ): UnifiedGameRepository {
 	return {
+		getProgressWrite: (userId, gameSlug, streamId) =>
+			cols.progressWrites.findOne({ userId, gameSlug, streamId }, { session }),
+		async saveProgressWrite(write) {
+			const { userId, gameSlug, streamId } = write;
+			await cols.progressWrites.updateOne(
+				{ userId, gameSlug, streamId },
+				{ $set: write },
+				{ session, upsert: true }
+			);
+		},
 		getGameState: (userId: string, gameSlug: string) =>
 			cols.gameStates.findOne({ userId, gameSlug }, { session }),
 		listUserGameStates: (userId: string) =>

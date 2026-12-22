@@ -26,6 +26,10 @@ Append major cross-cutting architectural choices here so future agents preserve 
   - **Decision**: Keep the newest pending save per account and game in durable browser storage and retry it with its original write revision. Convert older tab dirty markers once. Keep a memory fallback and expose its limits in the UI when durable storage fails.
   - **Why**: An upload failure can outlive a tab or sign-out, and an earlier acknowledgement must preserve any newer queued state.
 
+- **Cross-device Progress Increments**
+  - Coalesced saves carry a stable stream ID, a sequence, and cumulative increments. Commit the game state and the stream's acknowledged counters in one account-fenced transaction. Retain receipts until account deletion so a late replay can still be recognized.
+  - Store the last write revision for each editable preference so a stale update cannot replace a setting changed on another device, even if it was changed back. Recognize a newer edit from the same pending stream after an earlier sequence commits. Ranked scores still determine ranked bests and unlocks.
+
 - **Static Audio Pack & Runtime Manifest (`static/audio/audio_manifest.json`)**:
   - **Decision**: Serve 168 sound cues across 14 packs cleanly from `static/audio/` through `platformAudio` (`src/lib/platform/audio/audio-engine.ts`), reading `src` / `loop` / `volume` / `jitter` from `/audio/audio_manifest.json` at runtime.
   - **Why**: Zero JS bundle bloat, lazy per-game loading (~0.4–1 MB per game), non-BGM continuous loop tracking (`playLoop` / `stopLoop`), buffer eviction on exit (`releaseGame`), and zero-code `.wav` -> `.ogg` / CC0 replacements.

@@ -14,6 +14,7 @@ import {
 	type AuthTokenDoc,
 	type GameFlagDoc,
 	type GamePeriodScoreDoc,
+	type GameProgressWrite,
 	type GameScoreDoc,
 	type GameStateDoc,
 	type GameTelemetryDailyDoc,
@@ -210,9 +211,16 @@ function createGlobalRepo(
 function createGamesRepo(
 	gameStatesMap: Map<string, GameStateDoc>,
 	gameScoresMap: Map<string, GameScoreDoc>,
-	gamePeriodScoresMap: Map<string, GamePeriodScoreDoc>
+	gamePeriodScoresMap: Map<string, GamePeriodScoreDoc>,
+	progressWrites: Map<string, GameProgressWrite>
 ): UnifiedGameRepository {
 	return {
+		getProgressWrite: (userId, gameSlug, streamId) =>
+			Promise.resolve(progressWrites.get(`${userId}:${gameSlug}:${streamId}`) ?? null),
+		saveProgressWrite: (write) => {
+			progressWrites.set(`${write.userId}:${write.gameSlug}:${write.streamId}`, write);
+			return Promise.resolve();
+		},
 		getGameState: (userId, gameSlug) =>
 			Promise.resolve(gameStatesMap.get(`${userId}:${gameSlug}`) ?? null),
 		listUserGameStates: (userId) =>
@@ -353,6 +361,7 @@ export function createInMemoryServerStore(
 	const gamePeriodScoresMap = new Map<string, GamePeriodScoreDoc>();
 	const runTokensMap = new Map<string, RunTokenDoc>();
 	const scoreReceiptsMap = new Map<string, ScoreReceiptDoc>();
+	const progressWrites = new Map<string, GameProgressWrite>();
 	const rateLimitsMap = new Map<string, { count: number; expiresAtMs: number }>();
 	const gameFlagsMap = new Map<string, GameFlagDoc>();
 	const telemetryDailyMap = new Map<string, GameTelemetryDailyDoc>();
@@ -372,7 +381,7 @@ export function createInMemoryServerStore(
 	);
 	const scoreScope: ScoreTransactionScope = {
 		rankings: createGlobalRepo(globalRankingsMap),
-		games: createGamesRepo(gameStatesMap, gameScoresMap, gamePeriodScoresMap),
+		games: createGamesRepo(gameStatesMap, gameScoresMap, gamePeriodScoresMap, progressWrites),
 		runTokens: createRunTokenRepo(runTokensMap),
 		fenceUser: (userId) =>
 			usersMap.has(userId) ? Promise.resolve() : Promise.reject(new InactiveAccountError()),
@@ -397,6 +406,7 @@ export function createInMemoryServerStore(
 			gamePeriodScoresMap,
 			runTokensMap,
 			scoreReceiptsMap,
+			progressWrites,
 			rateLimitsMap
 		}),
 		authTokens,
@@ -444,6 +454,7 @@ export function createInMemoryServerStore(
 		gamePeriodScoresMap.clear();
 		runTokensMap.clear();
 		scoreReceiptsMap.clear();
+		progressWrites.clear();
 		rateLimitsMap.clear();
 		gameFlagsMap.clear();
 		telemetryDailyMap.clear();

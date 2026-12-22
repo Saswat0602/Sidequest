@@ -52,5 +52,6 @@ export interface GameServerPlugin<
 		previous: GameScoreDoc['meta']
 	) => GameScoreDoc['meta'];
 	readonly extractMetrics?: (state: TState) => UnifiedGameMetrics;
+	readonly progressRecordLimits?: (state: TState) => Readonly<Record<string, number>>;
 	readonly computeRankingContribution: (scores: readonly GameScoreDoc[]) => GameRankingContribution;
 }

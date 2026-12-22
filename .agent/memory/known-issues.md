@@ -8,6 +8,9 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
 
 ## Resolved pitfalls
 
+- **Independent Account Saves Lost Progress**
+  - Whole-save maximums are legacy baselines. New increments are added once per stream and sequence. Score reconciliation must preserve these counters because a ranked result can arrive before the gameplay save for the same attempt.
+
 - **Runtime Callback Failures Bypassed the Game Shell**:
   - **Fix**: Route frame and resize failures to a mount-owned handler. The shell discards the crashed mount, releases its audio, and shows a fresh retry action.
 - **Guest Launch Could Lose the First Click During Hydration**:

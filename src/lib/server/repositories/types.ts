@@ -140,6 +140,7 @@ export interface GlobalRankingDoc {
 export interface GameStateDoc {
 	readonly revision?: number;
 	readonly lastSaveRevision?: string;
+	readonly preferenceWriters?: Readonly<Record<string, GamePreferenceWrite>>;
 	readonly userId: string;
 	readonly gameSlug: string;
 	readonly schemaVersion: number;
@@ -147,6 +148,19 @@ export interface GameStateDoc {
 	readonly metrics?: UnifiedGameMetrics;
 	readonly state: Record<string, unknown>;
 	readonly updatedAt: Date;
+}
+
+export interface GamePreferenceWrite {
+	readonly revision: number;
+	readonly streamId?: string;
+}
+
+export interface GameProgressWrite {
+	readonly userId: string;
+	readonly gameSlug: string;
+	readonly streamId: string;
+	readonly sequence: number;
+	readonly counters: Readonly<Record<string, number>>;
 }
 
 export type GameStateSummary = Omit<GameStateDoc, 'state'>;
@@ -288,6 +302,7 @@ export interface AccountRawExportSnapshot {
 	readonly gameStates: readonly GameStateDoc[];
 	readonly gameScores: readonly GameScoreDoc[];
 	readonly scoreReceipts: readonly ScoreReceiptDoc[];
+	readonly progressWrites?: readonly GameProgressWrite[];
 	readonly supportTickets: readonly SupportTicketDoc[];
 }
 
@@ -325,6 +340,12 @@ export interface GlobalLeaderboardRepository {
 }
 
 export interface UnifiedGameRepository {
+	getProgressWrite?: (
+		userId: string,
+		gameSlug: string,
+		streamId: string
+	) => Promise<GameProgressWrite | null>;
+	saveProgressWrite?: (write: GameProgressWrite) => Promise<void>;
 	getGameState: (userId: string, gameSlug: string) => Promise<GameStateDoc | null>;
 	listUserGameStates: (userId: string) => Promise<GameStateSummary[]>;
 	saveGameState: (doc: GameStateDoc, previousRevision: number | null) => Promise<boolean>;

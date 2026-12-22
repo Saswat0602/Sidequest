@@ -4,6 +4,7 @@ import {
 	type AuthTokenDoc,
 	type AuthTokenRepository,
 	type GamePeriodScoreDoc,
+	type GameProgressWrite,
 	type GameScoreDoc,
 	type GameStateDoc,
 	type GlobalRankingDoc,
@@ -28,6 +29,7 @@ export interface AuthReposState {
 	readonly gamePeriodScoresMap: Map<string, GamePeriodScoreDoc>;
 	readonly runTokensMap: Map<string, RunTokenDoc>;
 	readonly scoreReceiptsMap: Map<string, ScoreReceiptDoc>;
+	readonly progressWrites: Map<string, GameProgressWrite>;
 	readonly rateLimitsMap: Map<string, { count: number; expiresAtMs: number }>;
 }
 
@@ -157,6 +159,9 @@ export function createInMemoryProfileRepo(state: AuthReposState): AccountProfile
 				scoreReceipts: Array.from(state.scoreReceiptsMap.values()).filter(
 					(s) => s.userId === userId
 				),
+				progressWrites: [...state.progressWrites.values()].filter(
+					(write) => write.userId === userId
+				),
 				supportTickets: Array.from(state.supportTicketsMap.values()).filter(
 					(t) => t.userId === userId || (user.emailHash && t.replyEmailHash === user.emailHash)
 				)
@@ -172,6 +177,7 @@ export function createInMemoryProfileRepo(state: AuthReposState): AccountProfile
 			purgeByUser(state.gamePeriodScoresMap, userId);
 			purgeByUser(state.runTokensMap, userId);
 			purgeByUser(state.scoreReceiptsMap, userId);
+			purgeByUser(state.progressWrites, userId);
 			for (const [k, v] of state.supportTicketsMap) {
 				if (v.userId === userId || (emailHash && v.replyEmailHash === emailHash)) {
 					state.supportTicketsMap.delete(k);

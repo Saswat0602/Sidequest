@@ -279,7 +279,7 @@ export type ActiveAudioPackId = (typeof ACTIVE_AUDIO_PACKS)[number];
 
 /** Later-stage loops fetched on first playback. */
 export const DEFERRED_AUDIO_CUES: Readonly<Partial<Record<AudioPackId, readonly string[]>>> = {
-	pacman: ['siren_eyes'],
+	pacman: ['siren_tier2', 'siren_eyes'],
 	'nebula-dash': [
 		'combat_sector_loop',
 		'combat_intense_loop',

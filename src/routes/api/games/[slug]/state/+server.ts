@@ -38,6 +38,7 @@ export const GET: RequestHandler = async ({ request, locals, params }) => {
 			schemaVersion: res.doc.schemaVersion,
 			resumeSummary: res.doc.resumeSummary,
 			updatedAt: res.doc.updatedAt.toISOString(),
+			revision: res.doc.revision ?? 0,
 			state: res.doc.state
 		}
 	});
@@ -91,6 +92,7 @@ export const PUT: RequestHandler = async ({ request, locals, params }) => {
 			schemaVersion: res.doc.schemaVersion,
 			resumeSummary: res.doc.resumeSummary,
 			updatedAt: res.doc.updatedAt.toISOString(),
+			revision: res.doc.revision ?? 0,
 			...(saveRevision ? { saveRevision } : {}),
 			state: res.doc.state
 		}

@@ -1,4 +1,10 @@
 import {
+	accumulateSaveOperations,
+	isSaveStateRevision,
+	parseSaveOperations,
+	type SaveOperations
+} from '#lib/platform/progression/save-operations.js';
+import {
 	getBrowserLocalStorage,
 	getOwnerGameStateKey,
 	getResilientSessionStorage,
@@ -13,6 +19,7 @@ interface PendingSave {
 	readonly schemaVersion: 1;
 	readonly revision: string;
 	readonly body: string;
+	readonly operations?: SaveOperations;
 }
 
 export type SaveSyncStatus = 'clear' | 'pending' | 'memory-only';
@@ -77,7 +84,13 @@ export function readPendingSave(
 			typeof entry.revision === 'string' &&
 			typeof entry.body === 'string'
 		) {
-			return { schemaVersion: 1, revision: entry.revision, body: entry.body };
+			const operations = parseSaveOperations(entry.operations);
+			return {
+				schemaVersion: 1,
+				revision: entry.revision,
+				body: entry.body,
+				...(operations ? { operations } : {})
+			};
 		}
 	} catch {
 		return null;
@@ -89,13 +102,36 @@ export function queueAccountSave(
 	owner: string,
 	slug: string,
 	state: unknown,
-	storage: StorageLike | null = getBrowserLocalStorage()
+	storage: StorageLike | null = getBrowserLocalStorage(),
+	before?: unknown,
+	observedRevision?: number
 ): void {
 	const key = keyFor(owner, slug);
+	const previous = readPendingSave(owner, slug, storage);
+	let legacy: unknown;
+	if (previous && !previous.operations) {
+		try {
+			legacy = JSON.parse(previous.body);
+		} catch {
+			// Ignore an unusable legacy record when replacing it with current progress.
+		}
+	}
+	const operations =
+		before !== undefined || previous?.operations
+			? accumulateSaveOperations(
+					slug,
+					before ?? state,
+					state,
+					previous?.operations,
+					legacy,
+					observedRevision
+				)
+			: undefined;
 	const entry: PendingSave = {
 		schemaVersion: 1,
 		revision: crypto.randomUUID(),
-		body: JSON.stringify(state)
+		body: JSON.stringify(state),
+		...(operations ? { operations } : {})
 	};
 	const raw = JSON.stringify(entry);
 	try {
@@ -129,6 +165,11 @@ async function uploadLatest(
 	const entry = readPendingSave(owner, slug, local);
 	if (!entry) return null;
 	try {
+		const snapshot: unknown = entry.operations ? JSON.parse(entry.body) : null;
+		const payload =
+			entry.operations && isPlainRecord(snapshot)
+				? JSON.stringify({ ...snapshot, _progress: entry.operations })
+				: entry.body;
 		const response = await fetch(`/api/games/${encodeURIComponent(slug)}/state`, {
 			method: 'PUT',
 			headers: {
@@ -136,7 +177,7 @@ async function uploadLatest(
 				'X-Sidequest-Account': owner,
 				'X-Sidequest-Save-Revision': entry.revision
 			},
-			body: entry.body,
+			body: payload,
 			signal: AbortSignal.timeout(SAVE_REQUEST_TIMEOUT_MS)
 		});
 		if (!response.ok) return null;
@@ -154,6 +195,9 @@ async function uploadLatest(
 		const sessionKey = getOwnerGameStateKey(slug, owner);
 		if (readRawStorage(`${sessionKey}/dirty`, session) !== 'true') {
 			writeRawStorage(sessionKey, body.envelope.state, session);
+			if (isSaveStateRevision(body.envelope.revision)) {
+				writeRawStorage(`${sessionKey}/revision`, body.envelope.revision, session);
+			}
 		}
 		const key = keyFor(owner, slug);
 		fallback.delete(key);

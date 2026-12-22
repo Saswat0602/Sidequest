@@ -20,6 +20,7 @@ async function deleteDependentRecords(cols: SideQuestCollections, user: UserDoc)
 		cols.gameScores.deleteMany({ userId }, DELETE_OPTIONS),
 		cols.gamePeriodScores.deleteMany({ userId }, DELETE_OPTIONS),
 		cols.scoreReceipts.deleteMany({ userId }, DELETE_OPTIONS),
+		cols.progressWrites.deleteMany({ userId }, DELETE_OPTIONS),
 		cols.runTokens.deleteMany({ userId }, DELETE_OPTIONS)
 	]);
 	return writes.every((write) => write.status === 'fulfilled');
