@@ -7,6 +7,7 @@ import {
 	type NebulaPalette
 } from '#lib/games/nebula-dash/renderer/palette.js';
 import { NebulaLayerRig } from '#lib/games/nebula-dash/renderer/pixi-layers.js';
+import { acquireCombatLabelFont } from '#lib/games/nebula-dash/renderer/pixi-labels.js';
 import {
 	createNebulaTextureBank,
 	type NebulaTextureBank
@@ -21,11 +22,17 @@ import {
 
 export class NebulaPixiScene {
 	private readonly pixi = new PixiHost(() => {
-		this.bank?.destroy();
-		this.bank = null;
+		try {
+			this.bank?.destroy();
+		} finally {
+			this.bank = null;
+			this.releaseLabelFont?.();
+			this.releaseLabelFont = null;
+		}
 	});
 	private readonly app = this.pixi.app;
 	private bank: NebulaTextureBank | null = null;
+	private releaseLabelFont: (() => void) | null = null;
 	private rig: NebulaLayerRig | null = null;
 	private palette: NebulaPalette = NIGHT_NEBULA_PALETTE;
 	private width = 1280;
@@ -76,6 +83,7 @@ export class NebulaPixiScene {
 				return;
 			}
 			this.bank = bank;
+			this.releaseLabelFont = acquireCombatLabelFont();
 			const rig = new NebulaLayerRig(bank, this.palette);
 			this.rig = rig;
 			this.app.stage.addChild(rig.bgLayer, rig.worldLayer, rig.flashOverlay);

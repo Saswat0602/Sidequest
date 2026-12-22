@@ -1,11 +1,10 @@
-import { Container, Graphics, Sprite, Text, TextStyle } from 'pixi.js';
+import { Container, Graphics, Sprite } from 'pixi.js';
 import { SHIP_CLASSES } from '#lib/games/nebula-dash/game/catalog.js';
 import type { NebulaSimulation } from '#lib/games/nebula-dash/game/engine.js';
 import {
 	AFTERIMAGE_CAP,
 	ENEMY_BULLET_CAP,
 	ENEMY_CAP,
-	FLOATING_TEXT_CAP,
 	PARTICLE_CAP,
 	PICKUP_CAP,
 	PLAYER_BULLET_CAP
@@ -20,12 +19,7 @@ import {
 	POWERUP_SPRITE_KEYS
 } from '#lib/games/nebula-dash/renderer/pixi-fx.js';
 import type { NebulaTextureBank } from '#lib/games/nebula-dash/renderer/sprites.js';
-
-interface FloatingTextNode {
-	readonly node: Text;
-	lastText: string;
-	lastColor: string;
-}
+import { NebulaCombatLabels } from '#lib/games/nebula-dash/renderer/pixi-labels.js';
 
 const DRONE_SPRITE_CAP = 4;
 
@@ -52,7 +46,6 @@ export class NebulaLayerRig {
 	readonly bulletLayer = new Container();
 	readonly particleLayer = new Container();
 	readonly fxGraphics = new Graphics();
-	readonly textLayer = new Container();
 	readonly flashOverlay = new Graphics();
 
 	private readonly backdrop: NebulaBackdrop;
@@ -66,7 +59,7 @@ export class NebulaLayerRig {
 	private readonly playerThruster: Sprite;
 	private readonly wingmen: [Sprite, Sprite];
 	private readonly drones: Sprite[] = [];
-	private readonly floatingTexts: FloatingTextNode[] = [];
+	private readonly labels = new NebulaCombatLabels();
 	private readonly bank: NebulaTextureBank;
 
 	constructor(bank: NebulaTextureBank, palette: NebulaPalette) {
@@ -83,7 +76,7 @@ export class NebulaLayerRig {
 			this.bulletLayer,
 			this.particleLayer,
 			this.fxGraphics,
-			this.textLayer
+			this.labels.layer
 		);
 
 		this.afterimages = makeSpritePool(AFTERIMAGE_CAP, bank, this.afterimageLayer);
@@ -127,21 +120,6 @@ export class NebulaLayerRig {
 			d.visible = false;
 			this.actorLayer.addChild(d);
 			this.drones.push(d);
-		}
-
-		const style = new TextStyle({
-			fontFamily: 'system-ui, -apple-system, sans-serif',
-			fontSize: 15,
-			fontWeight: '700',
-			fill: 0xf4f4f1,
-			stroke: { color: 0x0b0e11, width: 3 }
-		});
-		for (let i = 0; i < FLOATING_TEXT_CAP; i += 1) {
-			const node = new Text({ text: '', style });
-			node.anchor.set(0.5);
-			node.visible = false;
-			this.textLayer.addChild(node);
-			this.floatingTexts.push({ node, lastText: '', lastColor: '' });
 		}
 
 		this.drawCorridor(palette);
@@ -354,30 +332,7 @@ export class NebulaLayerRig {
 		}
 
 		drawVectorFx(this.fxGraphics, sim, px, py, alpha, palette);
-		this.syncFloatingTexts(sim, alpha);
+		this.labels.update(sim.pools.floatingTexts, alpha);
 		return drawCount;
-	}
-
-	private syncFloatingTexts(sim: NebulaSimulation, alpha: number): void {
-		for (let i = 0; i < sim.pools.floatingTexts.length; i += 1) {
-			const slot = sim.pools.floatingTexts[i];
-			const entry = this.floatingTexts[i];
-			if (!slot.active) {
-				entry.node.visible = false;
-				continue;
-			}
-			entry.node.visible = true;
-			if (entry.lastText !== slot.text) {
-				entry.node.text = slot.text;
-				entry.lastText = slot.text;
-			}
-			if (entry.lastColor !== slot.color) {
-				entry.node.style.fill = hexToPixiColor(slot.color);
-				entry.lastColor = slot.color;
-			}
-			entry.node.position.set(slot.x, lerpNum(slot.prevY, slot.y, alpha));
-			entry.node.scale.set(slot.scale);
-			entry.node.alpha = Math.min(1, Math.max(0, (slot.life / Math.max(0.01, slot.maxLife)) * 1.4));
-		}
 	}
 }

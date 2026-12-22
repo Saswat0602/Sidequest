@@ -8,6 +8,9 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
 
 ## Resolved pitfalls
 
+- **Nebula Combat Labels Shared One Mutable Canvas Text Style**
+  - Combat labels share a preloaded bitmap font and retain individual sprite tints. Release the font after destroying the last scene that owns its glyphs.
+
 - **Shooter and Skyhook Rebuilt Draw Instructions at Display Rate**
   - Shooter caches tightly cropped sprites in a palette-specific atlas and regenerates the atlas on context restore. Skyhook samples its trail during physics and paints reusable segments between those samples. HUD cadence and value checks prevent redundant DOM writes during fast refresh.
 

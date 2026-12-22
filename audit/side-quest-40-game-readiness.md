@@ -27,7 +27,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 - [x] [P1-1](#p1-1) Handle real WebGL loss, restore, and final context retirement.
 - [x] [P1-2](#p1-2) Give Pixi tickers and global resources a shared owner.
 - [x] [P1-3](#p1-3) Reuse Shooter and Skyhook geometry and throttle HUD updates.
-- [ ] [P1-4](#p1-4) Use pooled bitmap combat text in Nebula Dash.
+- [x] [P1-4](#p1-4) Use pooled bitmap combat text in Nebula Dash.
 - [ ] [P1-5](#p1-5) Shorten Skyhook’s cold start and defer optional audio.
 - [ ] [P1-6](#p1-6) Interpolate Ping Pong and Neon Dash and bound obstacle rendering.
 - [ ] [P1-7](#p1-7) Bind run tokens to attempts across rapid restart.
@@ -170,11 +170,17 @@ Chromium profiled the same 800 ms workloads with 4× CPU throttling and an emula
 
 `npm run verify` passed 235 unit tests. The full browser run passed 158 cases with 19 expected skips. Shooter’s reload test paused before the simulation consumed the reload input. After the fixture waited for reload to start, all three affected browser cases passed with `npm run test:e2e -- tests/e2e/shooter/shooter.spec.ts --grep 'swaps weapons' --workers=2`. Cold-load budgets and WebGL retirement passed in the full run.
 
+Fixing commit `e352918`.
+
 ### P1-4
 
 **Nebula shares mutable text styles and rerasterizes combat labels.** Pooled floating labels share a `TextStyle`, so updating one fill can invalidate others and leave their cached colors inconsistent. With vector FX rebuilding nearby, bursty combat raises rasterization and geometry costs together. [Text pool](../src/lib/games/nebula-dash/renderer/pixi-layers.ts#L132) · [Effects and text updates](../src/lib/games/nebula-dash/renderer/pixi-layers.ts#L356)
 
 **Fix.** Use pooled `BitmapText` with per-instance tint and glyphs for actual labels. Apply text and color at activation and update only position and alpha thereafter. Atlas compatible textures if a capture shows batch breaks. **Verify** mixed-color label bursts and compare glyph uploads and frame time under load.
+
+**Remediation evidence.** A Chromium combat burst at 4× CPU throttling verified that simultaneous gold, blue, and ivory labels kept their own tints. Across 1.2 seconds the baseline made 58 Canvas text fills, 58 text strokes, and 61 WebGL texture uploads. The bitmap build made zero text fills or strokes and one texture upload. Renderer p95 fell from 4.1 to 3.0 ms. The shared font stays installed until its last scene releases it.
+
+`npm run verify` passed 237 unit tests. Targeted Playwright coverage passed 14 tests with 10 expected engine-specific skips, including late asset cancellation, WebGL recovery, and transfer budgets. Nebula’s raw cold load measured 1,419.8 KiB against a 1,580 KiB budget.
 
 ### P1-5
 
