@@ -2,7 +2,7 @@
 	import { getContext, onMount } from 'svelte';
 	import { platformAudio } from '#lib/platform/audio/audio-engine.js';
 	import type { GhostSample } from '#lib/games/kerb-racing/game/ghost.js';
-	import { AsyncRequestGuard } from '#lib/games/kerb-racing/game/request-guard.js';
+	import { AsyncRequestGuard } from '#lib/platform/engine/request-guard.js';
 	import {
 		type AppPhase,
 		type GameCanvasControls,

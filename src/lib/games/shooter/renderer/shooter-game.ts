@@ -1,3 +1,4 @@
+import { createRankedRun } from '#lib/platform/progression/ranked-run.js';
 import { guardGameCallback } from '#lib/platform/engine/runtime-recovery.js';
 import type {
 	ShooterArenaId,
@@ -70,7 +71,7 @@ export function createShooterGame(): PlayableGame {
 	let lastTimeMs = 0;
 	let hitstopRemaining = 0;
 	let activeAccount: string | null = null;
-	let activeRunToken: string | null = null;
+	let ranked: ReturnType<typeof createRankedRun> | undefined;
 	let lastMedal: ShooterMedal = 'none';
 	let lastIsNewBest = false;
 	let initAbort: AbortController | null = null;
@@ -107,17 +108,6 @@ export function createShooterGame(): PlayableGame {
 		notifyShell?.();
 	}
 
-	function requestTokenForArena(arenaId: ShooterArenaId): void {
-		activeRunToken = null;
-		if (!activeAccount || activeAccount !== authState.user?.id) return;
-		const captured = activeAccount;
-		void authState.requestRunToken('shooter', arenaId).then((token) => {
-			if (!destroyed && token && activeAccount === captured && authState.user?.id === captured) {
-				activeRunToken = token;
-			}
-		});
-	}
-
 	function startArenaRun(arenaId: ShooterArenaId): void {
 		if (scene?.isContextLost()) return;
 		lastMedal = 'none';
@@ -128,7 +118,7 @@ export function createShooterGame(): PlayableGame {
 		const snap = sim.getSnapshot();
 		scene?.setArena(snap.arena);
 		scene?.render(snap, 1, 0, false);
-		requestTokenForArena(arenaId);
+		ranked?.start(arenaId);
 		renderOverlay();
 
 		if (!save.muted && !platformAudio.muted) {
@@ -145,7 +135,7 @@ export function createShooterGame(): PlayableGame {
 		inputCtrl.resetAll();
 		platformAudio.stopBgm(0.18);
 		const summary = sim.getSummary();
-		const outcome = recordShooterRun(save, {
+		const report = {
 			arenaId: summary.arenaId,
 			score: summary.score,
 			wave: summary.wave,
@@ -156,33 +146,15 @@ export function createShooterGame(): PlayableGame {
 			shotsFired: summary.shotsFired,
 			shotsHit: summary.shotsHit,
 			durationMs: summary.elapsedMs
-		});
+		};
+		const outcome = recordShooterRun(save, report);
 		save = outcome.save;
 		lastMedal = outcome.medal;
 		lastIsNewBest = outcome.isNewBest;
 		stateController?.save(save);
 		void stateController?.sync();
 
-		if (summary.kills > 0 && activeAccount && activeAccount === authState.user?.id) {
-			const token = activeRunToken ?? undefined;
-			activeRunToken = null;
-			void authState.submitGameScore(
-				'shooter',
-				createShooterScoreSubmission({
-					arenaId: summary.arenaId,
-					score: summary.score,
-					wave: summary.wave,
-					wavesCleared: summary.wavesCleared,
-					kills: summary.kills,
-					critKills: summary.critKills,
-					barrelKills: summary.barrelKills,
-					shotsFired: summary.shotsFired,
-					shotsHit: summary.shotsHit,
-					durationMs: summary.elapsedMs,
-					runToken: token
-				})
-			);
-		}
+		if (summary.kills > 0) void ranked?.finish(createShooterScoreSubmission(report));
 		renderOverlay();
 	}
 
@@ -279,6 +251,7 @@ export function createShooterGame(): PlayableGame {
 			runFrame = guardGameCallback(frame, ctx.reportFailure);
 			destroyed = false;
 			activeAccount = ctx.owner;
+			ranked = createRankedRun('shooter', activeAccount, authState);
 			notifyShell = ctx.notifyStateChange ?? null;
 			initAbort = new AbortController();
 
@@ -440,6 +413,7 @@ export function createShooterGame(): PlayableGame {
 		},
 		destroy() {
 			destroyed = true;
+			ranked?.dispose();
 			initAbort?.abort();
 			initAbort = null;
 			stopLoop();

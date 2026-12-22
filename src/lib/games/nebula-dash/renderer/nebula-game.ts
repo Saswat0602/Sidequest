@@ -1,3 +1,4 @@
+import { createRankedRun } from '#lib/platform/progression/ranked-run.js';
 import { guardGameCallback } from '#lib/platform/engine/runtime-recovery.js';
 import { NebulaSimulation } from '#lib/games/nebula-dash/game/engine.js';
 import { computeDailyChallengeSeed } from '#lib/games/nebula-dash/game/engine-spawn.js';
@@ -58,7 +59,7 @@ export function createNebulaDashGame(): PlayableGame {
 	let lastHudSyncMs = 0;
 	let runReported = false;
 	let activeAccount: string | null = null;
-	let activeRunToken: string | null = null;
+	let ranked: ReturnType<typeof createRankedRun> | undefined;
 	let notifyShell: (() => void) | null = null;
 	let unregisterBridge: (() => void) | null = null;
 	let themeObserver: MutationObserver | null = null;
@@ -86,17 +87,6 @@ export function createNebulaDashGame(): PlayableGame {
 		if (force) notifyShell?.();
 	}
 
-	function requestToken(difficulty: DifficultyId): void {
-		activeRunToken = null;
-		if (!activeAccount || activeAccount !== authState.user?.id) return;
-		const captured = activeAccount;
-		void authState.requestRunToken('nebula-dash', difficulty).then((token) => {
-			if (!destroyed && token && activeAccount === captured && authState.user?.id === captured) {
-				activeRunToken = token;
-			}
-		});
-	}
-
 	function persistRunOutcome(isVictory: boolean): void {
 		if (runReported) return;
 		runReported = true;
@@ -118,11 +108,7 @@ export function createNebulaDashGame(): PlayableGame {
 		stateController?.save(save);
 		void stateController?.sync();
 
-		if (summary.score > 0 && activeAccount && activeAccount === authState.user?.id) {
-			const token = activeRunToken ?? undefined;
-			activeRunToken = null;
-			void authState.submitGameScore('nebula-dash', createNebulaScoreSubmission(report, token));
-		}
+		if (summary.score > 0) void ranked?.finish(createNebulaScoreSubmission(report));
 	}
 
 	function startSortie(difficulty: DifficultyId, ship: ShipClassId, dailyMode = false): void {
@@ -135,7 +121,7 @@ export function createNebulaDashGame(): PlayableGame {
 		sim.autoFire = save.autoFire;
 		const seed = dailyMode ? computeDailyChallengeSeed() : Date.now() & 0x7fffffff;
 		sim.startRun(difficulty, ship, seed, dailyMode);
-		requestToken(difficulty);
+		ranked?.start(difficulty);
 		audio.playUi('difficulty_select', save.muted);
 		audio.syncMusicAndAmbience(sim, save.muted);
 		scene?.render(sim, 1, 0);
@@ -240,6 +226,7 @@ export function createNebulaDashGame(): PlayableGame {
 			runFrame = guardGameCallback(frame, ctx.reportFailure);
 			destroyed = false;
 			activeAccount = ctx.owner;
+			ranked = createRankedRun('nebula-dash', activeAccount, authState);
 			notifyShell = ctx.notifyStateChange ?? null;
 			onProgress?.(10);
 
@@ -434,6 +421,7 @@ export function createNebulaDashGame(): PlayableGame {
 		destroy() {
 			if (destroyed) return;
 			destroyed = true;
+			ranked?.dispose();
 			stopLoop();
 			cleanupListeners?.();
 			cleanupListeners = null;

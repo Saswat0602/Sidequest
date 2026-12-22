@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AsyncRequestGuard } from '#lib/games/kerb-racing/game/request-guard.js';
+import { AsyncRequestGuard } from '#lib/platform/engine/request-guard.js';
 
 describe('AsyncRequestGuard for Kerb token and ghost fetches', () => {
 	it('ignores out-of-order token or ghost resolutions after track, mode, or restart changes', async () => {

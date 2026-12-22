@@ -1,3 +1,4 @@
+import { createRankedRun } from '#lib/platform/progression/ranked-run.js';
 import { guardGameCallback } from '#lib/platform/engine/runtime-recovery.js';
 import {
 	getSkyhookCourse,
@@ -43,7 +44,7 @@ export function createSkyhookGame(): PlayableGame {
 	let lastHudSyncMs = 0;
 	let lastTimeMs = 0;
 	let hookHeld = false;
-	let activeRunToken: string | null = null;
+	let ranked: ReturnType<typeof createRankedRun> | undefined;
 	let lastMedal: SkyhookMedal = 'none';
 	let lastIsNewBest = false;
 	let runTime = 0;
@@ -131,22 +132,6 @@ export function createSkyhookGame(): PlayableGame {
 		scene?.render(snapshot, 1, 0, false);
 	}
 
-	function requestTokenForCourse(courseId: SkyhookCourseId): void {
-		activeRunToken = null;
-		if (!activeAccount || activeAccount !== authState.user?.id) return;
-		const capturedAccount = activeAccount;
-		void authState.requestRunToken('skyhook', courseId).then((token) => {
-			if (
-				!destroyed &&
-				token &&
-				activeAccount === capturedAccount &&
-				authState.user?.id === capturedAccount
-			) {
-				activeRunToken = token;
-			}
-		});
-	}
-
 	function startCourse(courseId: SkyhookCourseId): void {
 		if (scene?.isContextLost()) return;
 		hookHeld = false;
@@ -155,7 +140,7 @@ export function createSkyhookGame(): PlayableGame {
 		runTime = 0;
 		hitstopRemaining = 0;
 		rebuildWorld(courseId);
-		requestTokenForCourse(courseId);
+		ranked?.start(courseId);
 		phase = 'playing';
 		renderOverlay();
 		if (!save.muted && !platformAudio.muted) {
@@ -182,19 +167,13 @@ export function createSkyhookGame(): PlayableGame {
 			lastIsNewBest = outcome.isNewBest;
 			stateController?.save(save);
 			void stateController?.sync();
-			if (activeAccount && activeAccount === authState.user?.id) {
-				const token = activeRunToken ?? undefined;
-				activeRunToken = null;
-				void authState.submitGameScore(
-					'skyhook',
-					createSkyhookScoreSubmission({
-						courseId,
-						timeSeconds: runTime,
-						hookChains: snapshot.hookChains,
-						runToken: token
-					})
-				);
-			}
+			void ranked?.finish(
+				createSkyhookScoreSubmission({
+					courseId,
+					timeSeconds: runTime,
+					hookChains: snapshot.hookChains
+				})
+			);
 			if (!save.muted) platformAudio.play('skyhook', 'finish_portal');
 			phase = 'cleared';
 		} else {
@@ -282,6 +261,7 @@ export function createSkyhookGame(): PlayableGame {
 			runFrame = guardGameCallback(frame, ctx.reportFailure);
 			destroyed = false;
 			activeAccount = ctx.owner;
+			ranked = createRankedRun('skyhook', activeAccount, authState);
 			notifyShell = ctx.notifyStateChange ?? null;
 			initAbort = new AbortController();
 
@@ -418,6 +398,7 @@ export function createSkyhookGame(): PlayableGame {
 		},
 		destroy() {
 			destroyed = true;
+			ranked?.dispose();
 			initAbort?.abort();
 			initAbort = null;
 			stopLoop();
