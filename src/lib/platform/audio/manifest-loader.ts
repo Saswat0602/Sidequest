@@ -96,8 +96,8 @@ export function saveAudioPrefs(snapshot: AudioPrefs): void {
 	writeRawStorage(AUDIO_PREFS_KEY, snapshot, getBrowserLocalStorage());
 }
 
-export async function fetchAndDecodeCandidateBuffer(
-	ctx: AudioContext,
+async function fetchAndDecodeCandidateBuffer(
+	decode: (bytes: ArrayBuffer) => Promise<AudioBuffer | null>,
 	candidates: readonly string[],
 	signal: AbortSignal | undefined,
 	isStillCurrent: () => boolean
@@ -109,9 +109,9 @@ export async function fetchAndDecodeCandidateBuffer(
 			if (!res.ok || !isStillCurrent()) continue;
 			const ab = await res.arrayBuffer();
 			if (!isStillCurrent()) return null;
-			const buf = await ctx.decodeAudioData(ab);
+			const buf = await decode(ab);
 			if (!isStillCurrent()) return null;
-			return buf;
+			if (buf) return buf;
 		} catch {
 			if (!isStillCurrent()) return null;
 		}
@@ -144,6 +144,8 @@ interface InflightCueLoad {
 	readonly promise: Promise<AudioBuffer | null>;
 }
 
+const MAX_CONCURRENT_DECODES = 3;
+
 /** Manages audio manifest hydration, epoch-safe cue decoding, and pack cache teardown. */
 export class AudioManifestBank {
 	private manifest: Record<string, Readonly<Record<string, ManifestSoundEntry>>> | null = null;
@@ -155,6 +157,30 @@ export class AudioManifestBank {
 	readonly loading = new Map<string, InflightCueLoad>();
 	private readonly packEpochs = new Map<AudioPackId, number>();
 	private readonly packControllers = new Map<AudioPackId, AbortController>();
+	private readonly queuedDecodes: (() => void)[] = [];
+	private activeDecodes = 0;
+
+	private decode(
+		ctx: AudioContext,
+		bytes: ArrayBuffer,
+		isStillCurrent: () => boolean
+	): Promise<AudioBuffer | null> {
+		return new Promise((resolve) => {
+			const run = async () => {
+				this.activeDecodes += 1;
+				try {
+					resolve(isStillCurrent() ? await ctx.decodeAudioData(bytes) : null);
+				} catch {
+					resolve(null);
+				} finally {
+					this.activeDecodes -= 1;
+					this.queuedDecodes.shift()?.();
+				}
+			};
+			if (this.activeDecodes < MAX_CONCURRENT_DECODES) void run();
+			else this.queuedDecodes.push(() => void run());
+		});
+	}
 
 	getEntry(packId: AudioPackId, cue: string): ManifestSoundEntry | null {
 		return this.manifest?.[packId]?.[cue] ?? null;
@@ -255,11 +281,12 @@ export class AudioManifestBank {
 
 		const candidates = buildCodecFallbackCandidates(entry.src, browserSupportsOggVorbis());
 		const signal = this.getPackAbortSignal(packId);
+		const isStillCurrent = () => this.getPackEpoch(packId) === expectedEpoch;
 		const promise = fetchAndDecodeCandidateBuffer(
-			ctx,
+			(bytes) => this.decode(ctx, bytes, isStillCurrent),
 			candidates,
 			signal,
-			() => this.getPackEpoch(packId) === expectedEpoch
+			isStillCurrent
 		)
 			.then((buf) => {
 				if (buf && this.getPackEpoch(packId) === expectedEpoch) {
@@ -281,16 +308,18 @@ export class AudioManifestBank {
 	async preloadPack(
 		ensureCtx: () => AudioContext | null,
 		packId: AudioPackId,
-		expectedEpoch: number = this.getPackEpoch(packId)
+		expectedEpoch: number,
+		phase: 'initial' | 'later-sfx' = 'initial'
 	): Promise<void> {
 		const ok = await this.initPack(packId);
 		if (!ok || this.getPackEpoch(packId) !== expectedEpoch) return;
 		const pack = this.manifest?.[packId];
 		if (!pack) return;
 		const deferred = DEFERRED_AUDIO_CUES[packId];
-		const keys = deferred
-			? Object.keys(pack).filter((cue) => !deferred.includes(cue))
-			: Object.keys(pack);
+		const keys =
+			phase === 'initial'
+				? Object.keys(pack).filter((cue) => !deferred?.includes(cue))
+				: (deferred?.filter((cue) => pack[cue]?.loop === false) ?? []);
 		await Promise.all(keys.map((cue) => this.loadCue(ensureCtx, packId, cue, expectedEpoch)));
 	}
 }

@@ -2,22 +2,52 @@ import { describe, expect, it, vi } from 'vitest';
 import { fetchJsonAsset, loadAssetBatch } from '#lib/platform/assets/asset-loader.js';
 
 describe('Platform AssetBatch Loader', () => {
-	it('reports deterministic 0..100 progress across weighted asset tasks', async () => {
+	it('starts independent tasks together and reports progress as each finishes', async () => {
 		const progressEvents: number[] = [];
-		const result = await loadAssetBatch(
+		const rapier = Promise.withResolvers<void>();
+		const pixi = vi.fn(() => Promise.resolve());
+		const loading = loadAssetBatch(
 			[
-				{ id: 'rapier-wasm', weight: 3, load: () => Promise.resolve() },
-				{ id: 'pixi-renderer', weight: 2, load: () => Promise.resolve() },
-				{ id: 'audio-pack', weight: 1, load: () => Promise.resolve() }
+				{ id: 'rapier-wasm', weight: 3, load: () => rapier.promise },
+				{ id: 'pixi-renderer', weight: 2, load: pixi }
 			],
 			{
 				onProgress: (pct) => progressEvents.push(pct)
 			}
 		);
 
-		expect(result.loadedIds).toEqual(['rapier-wasm', 'pixi-renderer', 'audio-pack']);
-		expect(result.totalWeight).toBe(6);
-		expect(progressEvents).toEqual([0, 50, 83, 100]);
+		expect(pixi).toHaveBeenCalledOnce();
+		await Promise.resolve();
+		expect(progressEvents).toEqual([0, 40]);
+		rapier.resolve();
+		expect(await loading).toEqual({ loadedIds: ['rapier-wasm', 'pixi-renderer'], totalWeight: 5 });
+		expect(progressEvents).toEqual([0, 40, 100]);
+	});
+
+	it('aborts independent work and suppresses late progress when a sibling fails', async () => {
+		const first = Promise.withResolvers<void>();
+		const second = Promise.withResolvers<void>();
+		const onProgress = vi.fn();
+		const siblingAborted = vi.fn();
+		const loading = loadAssetBatch(
+			[
+				{ id: 'first', load: () => first.promise },
+				{
+					id: 'second',
+					load: (signal) => {
+						signal.addEventListener('abort', siblingAborted, { once: true });
+						return second.promise;
+					}
+				}
+			],
+			{ onProgress }
+		);
+		first.reject(new Error('First task failed.'));
+		await expect(loading).rejects.toThrow('First task failed.');
+		expect(siblingAborted).toHaveBeenCalledOnce();
+		second.resolve();
+		await Promise.resolve();
+		expect(onProgress.mock.calls).toEqual([[0]]);
 	});
 
 	it('stops remaining tasks cleanly when AbortSignal cancels mid-batch', async () => {

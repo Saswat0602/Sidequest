@@ -808,6 +808,43 @@ test.describe('Multi-game Hub launcher', () => {
 		await expect(page.getByTestId('root-error-page')).toContainText('HTTP 404');
 	});
 
+	for (const [slug, earlyCue, music] of [
+		['skyhook', 'hook_fire', 'bgm_skyhook'],
+		['shooter', 'gun_pistol', 'bgm_combat']
+	]) {
+		test(`${slug} is playable while first-action audio loads and defers music until play`, async ({
+			page
+		}) => {
+			const releaseAudio = Promise.withResolvers<void>();
+			let audioRequested = false;
+			const musicRequests: string[] = [];
+			const musicPath = new RegExp(`/audio/${slug}/${music}\\.(ogg|mp3)$`);
+			page.on('request', (request) => {
+				if (musicPath.test(request.url())) musicRequests.push(request.url());
+			});
+			await page.route(new RegExp(`/audio/${slug}/${earlyCue}\\.(ogg|mp3)$`), async (route) => {
+				audioRequested = true;
+				await releaseAudio.promise;
+				await route.continue();
+			});
+
+			try {
+				await page.goto(`/games/${slug}`);
+				await page.getByTestId('guest-continue-btn').click();
+				await expect(page.getByTestId(`${slug}-menu`)).toBeVisible({ timeout: 15_000 });
+				await expect.poll(() => audioRequested).toBe(true);
+				expect(musicRequests).toHaveLength(0);
+				await page.getByTestId(`${slug}-start-btn`).click();
+				await expect(page.getByTestId(`${slug}-menu`)).toHaveCount(0);
+				await expect.poll(() => musicRequests.length).toBeGreaterThan(0);
+				await page.getByTestId('shell-hub-link').click();
+				await expect(page).toHaveURL('/');
+			} finally {
+				releaseAudio.resolve();
+			}
+		});
+	}
+
 	test('keeps Hub and game cold-load transfer budgets well under production targets', async ({
 		browser
 	}) => {
@@ -896,11 +933,12 @@ test.describe('Multi-game Hub launcher', () => {
 		expect(pacman.urls.some((u) => /pixi|rapier|three/i.test(u))).toBe(false);
 		expect(shooter.urls.some((u) => /rapier|three/i.test(u))).toBe(false);
 		expect(nebula.urls.some((u) => /rapier|three/i.test(u))).toBe(false);
+		expect(skyhook.urls.filter((u) => new URL(u).pathname.endsWith('.wasm'))).toHaveLength(1);
 		expect(hub.wireBytes).toBeLessThan(120 * 1024);
 		expect(kerb.wireBytes).toBeLessThan(360 * 1024);
 		expect(pong.wireBytes).toBeLessThan(260 * 1024);
 		expect(dash.wireBytes).toBeLessThan(260 * 1024);
-		expect(skyhook.wireBytes).toBeLessThan(2200 * 1024);
+		expect(skyhook.wireBytes).toBeLessThan(1650 * 1024);
 		expect(pacman.wireBytes).toBeLessThan(260 * 1024);
 		expect(shooter.wireBytes).toBeLessThan(520 * 1024);
 		// Includes preloaded SFX + menu BGM (~436 kB; heavy combat/boss BGM lazy-loaded) + ~325 kB gz app/PixiJS chunks
@@ -909,7 +947,7 @@ test.describe('Multi-game Hub launcher', () => {
 		expect(kerb.rawBytes).toBeLessThan(1100 * 1024);
 		expect(pong.rawBytes).toBeLessThan(480 * 1024);
 		expect(dash.rawBytes).toBeLessThan(480 * 1024);
-		expect(skyhook.rawBytes).toBeLessThan(5500 * 1024);
+		expect(skyhook.rawBytes).toBeLessThan(3550 * 1024);
 		expect(pacman.rawBytes).toBeLessThan(480 * 1024);
 		expect(shooter.rawBytes).toBeLessThan(1300 * 1024);
 		expect(nebula.rawBytes).toBeLessThan(1580 * 1024);

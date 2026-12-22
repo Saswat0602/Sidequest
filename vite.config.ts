@@ -1,10 +1,35 @@
 import tailwindcss from '@tailwindcss/vite';
 import adapter from '@sveltejs/adapter-vercel';
 import { sveltekit } from '@sveltejs/kit/vite';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+
+function serveRapierWasm(): Plugin {
+	return {
+		name: 'sidequest-rapier-wasm',
+		enforce: 'pre',
+		// Dev dependency prebundling would hide the original package entry from the transform.
+		config: () => ({ optimizeDeps: { exclude: ['@dimforge/rapier2d-compat'] } }),
+		transform(code, id) {
+			const [filename] = id.split('?');
+			if (!filename?.endsWith('/@dimforge/rapier2d-compat/dist/rapier.mjs')) return;
+			// The compat entry sends embedded bytes to wasm-bindgen, which also accepts a URL.
+			const embeddedWasm = /module_or_path:\w+\.toByteArray\("AGFzbQ[A-Za-z0-9+/]+=*"\)\.buffer/g;
+			if ([...code.matchAll(embeddedWasm)].length !== 1) {
+				this.error('Rapier changed its WASM initializer. Review the separate WASM build.');
+			}
+			return {
+				code:
+					'import rapierWasmUrl from "./rapier_wasm2d_bg.wasm?url";\n' +
+					code.replace(embeddedWasm, 'module_or_path:rapierWasmUrl'),
+				map: null
+			};
+		}
+	};
+}
 
 export default defineConfig({
 	plugins: [
+		serveRapierWasm(),
 		tailwindcss(),
 		sveltekit({
 			compilerOptions: {

@@ -159,11 +159,16 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 
 	async preloadForGame(slug: string): Promise<void> {
 		const pack = resolveAudioPack(slug);
-		const expectedPackEpoch = pack ? this.bank.getPackEpoch(pack) : 0;
-		await this.preloadPack('shared');
-		if (pack && this.bank.getPackEpoch(pack) === expectedPackEpoch) {
-			await this.preloadPack(pack, expectedPackEpoch);
-		}
+		await Promise.all([this.preloadPack('shared'), pack && this.preloadPack(pack)]);
+	}
+
+	preloadLaterSfx(packId: AudioPackId): Promise<void> {
+		return this.bank.preloadPack(
+			() => this.ensureContext(),
+			packId,
+			this.bank.getPackEpoch(packId),
+			'later-sfx'
+		);
 	}
 
 	play<P extends AudioPackId>(packId: P, cue: AudioCueKey<P>, opts?: PlaySfxOptions): boolean {
@@ -171,8 +176,9 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 		const entry = this.bank.getEntry(packId, cue);
 		if (!ctx || !this.sfxGain) return false;
 		if (!entry) {
+			const expectedEpoch = this.bank.getPackEpoch(packId);
 			void this.bank.initPack(packId).then((ok) => {
-				if (ok) void this.bank.loadCue(() => this.ensureContext(), packId, cue);
+				if (ok) void this.bank.loadCue(() => this.ensureContext(), packId, cue, expectedEpoch);
 			});
 			return false;
 		}

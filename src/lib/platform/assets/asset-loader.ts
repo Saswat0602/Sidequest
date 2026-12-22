@@ -15,9 +15,7 @@ export interface AssetBatchResult {
 }
 
 /**
- * Loads a heterogeneous batch of game assets/runtimes (WASM modules, spritesheets,
- * JSON configs, Web Audio preloads) with normalized 0..100 progress reporting and
- * AbortSignal cancellation support.
+ * Loads independent game assets concurrently, with weighted progress and cancellation.
  */
 export async function loadAssetBatch(
 	items: readonly AssetTaskItem[],
@@ -35,30 +33,30 @@ export async function loadAssetBatch(
 	}
 
 	const totalWeight = items.reduce((sum, item) => sum + Math.max(1, item.weight ?? 1), 0);
-	const loadedIds: string[] = [];
 	let completedWeight = 0;
 
 	try {
 		if (items.length === 0) {
 			options.onProgress?.(100);
-			return { loadedIds, totalWeight: 0 };
+			return { loadedIds: [], totalWeight: 0 };
 		}
 
 		options.onProgress?.(0);
-		for (const item of items) {
-			if (controller.signal.aborted) {
-				throw new Error('Asset loading aborted.');
-			}
-			await item.load(controller.signal);
-			if (controller.signal.aborted) {
-				throw new Error('Asset loading aborted.');
-			}
-			completedWeight += Math.max(1, item.weight ?? 1);
-			loadedIds.push(item.id);
-			const pct = Math.min(100, Math.round((completedWeight / totalWeight) * 100));
-			options.onProgress?.(pct, item.id);
-		}
+		const loadedIds = await Promise.all(
+			items.map(async (item) => {
+				if (controller.signal.aborted) throw new Error('Asset loading aborted.');
+				await item.load(controller.signal);
+				if (controller.signal.aborted) throw new Error('Asset loading aborted.');
+				completedWeight += Math.max(1, item.weight ?? 1);
+				const pct = Math.min(100, Math.round((completedWeight / totalWeight) * 100));
+				options.onProgress?.(pct, item.id);
+				return item.id;
+			})
+		);
 		return { loadedIds, totalWeight };
+	} catch (error) {
+		controller.abort();
+		throw error;
 	} finally {
 		parentSignal?.removeEventListener('abort', onParentAbort);
 	}

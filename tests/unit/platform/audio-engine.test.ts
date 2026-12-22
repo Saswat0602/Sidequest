@@ -282,11 +282,8 @@ describe('Side Quest Platform AudioEngine', () => {
 		expect(sources.length).toBe(0);
 		expect(engine.getCachedBufferCount()).toBe(0);
 
-		// 2. Re-entering and releasing during preloadForGame('neon-dash') aborts pack preload after shared
-		let releaseSecondShared!: () => void;
-		const secondSharedPromise = new Promise<Response>((resolve) => {
-			releaseSecondShared = () => resolve(new Response(new Uint8Array([5, 6, 7, 8]).buffer));
-		});
+		// 2. Releasing during a manifest fetch aborts the game cue preload and one-shot cache miss.
+		const manifest = Promise.withResolvers<Response>();
 		const engine2 = new SideQuestAudioEngine();
 		engine2.unlock();
 		const preloadCalls: string[] = [];
@@ -295,16 +292,19 @@ describe('Side Quest Platform AudioEngine', () => {
 			vi.fn((url: string | URL | Request, init?: RequestInit) => {
 				const u = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
 				preloadCalls.push(u);
-				if (u.includes('/audio/shared/ui_click')) return secondSharedPromise;
+				if (u === '/audio/neon-dash/manifest.json') return manifest.promise;
 				return baseFetch(url, init);
 			})
 		);
 
 		const preloadPromise = engine2.preloadForGame('neon-dash');
+		expect(engine2.play('neon-dash', 'jump')).toBe(false);
 		engine2.releaseGame('neon-dash');
-		releaseSecondShared();
+		manifest.resolve(Response.json({ jump: { src: '/audio/neon-dash/jump.wav' } }));
 		await preloadPromise;
-		expect(preloadCalls.some((u) => u.includes('/audio/neon-dash/'))).toBe(false);
+		expect(preloadCalls).toContain('/audio/neon-dash/manifest.json');
+		expect(preloadCalls).not.toContain('/audio/neon-dash/jump.wav');
+		expect(sources).toHaveLength(0);
 
 		// 3. stopBgm alone resets slowMo filter even if called directly
 		await engine2.playBgm('neon-dash', 'bgm_dash', 0.1);
@@ -312,6 +312,32 @@ describe('Side Quest Platform AudioEngine', () => {
 		expect(filterFreq.value).toBe(650);
 		engine2.stopBgm(0.1);
 		expect(filterFreq.value).toBe(20_000);
+	});
+
+	it('caps concurrent decodes and discards active and queued game cues on release', async () => {
+		const { fakeCtx, sources } = createFakeAudioEnv();
+		const decode = Promise.withResolvers<AudioBuffer>();
+		const baseFetch = globalThis.fetch;
+		vi.stubGlobal('fetch', (url: string) => {
+			if (url !== '/audio/shooter/manifest.json') return baseFetch(url);
+			const entries = Object.fromEntries(
+				['gun_pistol', 'gun_shotgun', 'gun_smg', 'gun_railgun', 'reload'].map((cue) => [
+					cue,
+					{ src: `/audio/shooter/${cue}.wav` }
+				])
+			);
+			return Promise.resolve(Response.json(entries));
+		});
+		fakeCtx.decodeAudioData.mockReturnValue(decode.promise);
+		const engine = new SideQuestAudioEngine();
+		const preload = engine.preloadPack('shooter');
+		await vi.waitFor(() => expect(fakeCtx.decodeAudioData).toHaveBeenCalledTimes(3));
+		engine.releaseGame('shooter');
+		decode.resolve({ duration: 0.5 } as AudioBuffer);
+		await preload;
+		expect(fakeCtx.decodeAudioData).toHaveBeenCalledTimes(3);
+		expect(engine.getCachedBufferCount()).toBe(0);
+		expect(sources).toHaveLength(0);
 	});
 
 	it('silences BGM and SFX while hidden without mutating persisted user mute preference or slowMo ducking', async () => {

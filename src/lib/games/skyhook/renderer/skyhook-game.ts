@@ -161,6 +161,7 @@ export function createSkyhookGame(): PlayableGame {
 		if (!save.muted && !platformAudio.muted) {
 			platformAudio.unlock();
 			platformAudio.setSlowMo(false);
+			void platformAudio.preloadLaterSfx('skyhook');
 			void platformAudio.playBgm('skyhook', 'bgm_skyhook', 0.45);
 			void platformAudio.playLoop('skyhook', 'wind_loop');
 		}
@@ -348,8 +349,7 @@ export function createSkyhookGame(): PlayableGame {
 									notifyShell?.();
 								}
 							})
-					},
-					{ id: 'skyhook-audio', weight: 2, load: () => platformAudio.preloadForGame('skyhook') }
+					}
 				],
 				{ signal: initAbort.signal, onProgress }
 			);

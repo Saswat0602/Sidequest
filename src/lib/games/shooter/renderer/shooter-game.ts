@@ -134,6 +134,7 @@ export function createShooterGame(): PlayableGame {
 		if (!save.muted && !platformAudio.muted) {
 			platformAudio.unlock();
 			platformAudio.setSlowMo(false);
+			void platformAudio.preloadLaterSfx('shooter');
 			void platformAudio.playBgm('shooter', 'bgm_combat', 0.44);
 		}
 		startLoop();
@@ -370,8 +371,7 @@ export function createShooterGame(): PlayableGame {
 									notifyShell?.();
 								}
 							})
-					},
-					{ id: 'shooter-audio', weight: 2, load: () => platformAudio.preloadForGame('shooter') }
+					}
 				],
 				{ signal: initAbort.signal, onProgress }
 			);
