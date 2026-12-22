@@ -36,6 +36,9 @@ Append major cross-cutting architectural choices here so future agents preserve 
 - **WebGL Context Recovery**
   - Each canvas observes loss and restoration at the renderer boundary. Game runtimes stop their own simulation and preserve pause state. A temporary audio-output lease composes with other losses, visibility changes, and user mute. Runtime recovery handles exceptions during asynchronous restoration.
 
+- **Pixi Application Ownership**
+  - A shared host counts initializing and live Pixi applications. It releases the global pools after the last renderer and its scene resources are destroyed. The system scheduler runs while any game is playing. Pixi's built-in pointer bindings are disabled because these games use DOM input.
+
 - **Static Audio Pack & Runtime Manifest (`static/audio/audio_manifest.json`)**:
   - **Decision**: Serve 168 sound cues across 14 packs cleanly from `static/audio/` through `platformAudio` (`src/lib/platform/audio/audio-engine.ts`), reading `src` / `loop` / `volume` / `jitter` from `/audio/audio_manifest.json` at runtime.
   - **Why**: Zero JS bundle bloat, lazy per-game loading (~0.4–1 MB per game), non-BGM continuous loop tracking (`playLoop` / `stopLoop`), buffer eviction on exit (`releaseGame`), and zero-code `.wav` -> `.ogg` / CC0 replacements.

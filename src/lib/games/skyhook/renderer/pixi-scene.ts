@@ -1,8 +1,8 @@
-import 'pixi.js/unsafe-eval';
-import { Application, Graphics } from 'pixi.js';
+import { Graphics } from 'pixi.js';
 import type { SkyhookCourseDefinition } from '#lib/games/skyhook/game/courses.js';
 import type { SkyhookPhysicsSnapshot } from '#lib/games/skyhook/renderer/rapier-world.js';
 import type { GameRenderMetrics } from '#lib/platform/engine/types.js';
+import { PixiHost } from '#lib/platform/engine/pixi-host.js';
 import {
 	observeWebGLContext,
 	type WebGLContextCallbacks
@@ -58,7 +58,8 @@ const NIGHT_PALETTE: ThemePalette = {
 };
 
 export class SkyhookPixiScene {
-	private readonly app = new Application();
+	private readonly pixi = new PixiHost();
+	private readonly app = this.pixi.app;
 	private readonly staticLayer = new Graphics();
 	private readonly dynamicLayer = new Graphics();
 	private readonly trailRing = new Float64Array(TRAIL_POINTS * TRAIL_STRIDE);
@@ -75,8 +76,11 @@ export class SkyhookPixiScene {
 	private burstY = 0;
 	private burstColor = 0xa95826;
 	private initialized = false;
-	private destroyed = false;
 	private webglContext: ReturnType<typeof observeWebGLContext> | null = null;
+
+	constructor() {
+		this.app.stage.addChild(this.staticLayer, this.dynamicLayer);
+	}
 
 	async init(
 		host: HTMLElement,
@@ -97,23 +101,17 @@ export class SkyhookPixiScene {
 		this.width = Math.max(320, host.clientWidth || 1280);
 		this.height = Math.max(240, host.clientHeight || 720);
 
-		await this.app.init({
+		const ready = await this.pixi.init({
 			width: this.width,
 			height: this.height,
 			backgroundColor: this.palette.background,
 			antialias: true,
-			autoStart: false,
-			sharedTicker: false,
 			preference: ['webgl', 'canvas'],
 			resolution,
 			autoDensity: true
 		});
 
-		if (this.destroyed) {
-			this.initialized = true;
-			this.destroy();
-			return;
-		}
+		if (!ready || this.pixi.signal.aborted) return;
 
 		this.app.canvas.style.display = 'block';
 		this.app.canvas.style.width = '100%';
@@ -130,14 +128,16 @@ export class SkyhookPixiScene {
 			}
 		});
 
-		this.app.stage.addChild(this.staticLayer);
-		this.app.stage.addChild(this.dynamicLayer);
 		host.appendChild(this.app.canvas);
 		this.initialized = true;
 	}
 
 	isContextLost(): boolean {
 		return this.webglContext?.isLost() ?? false;
+	}
+
+	setTickerActive(active: boolean): void {
+		this.pixi.setTickerActive(active);
 	}
 
 	setTheme(isNight: boolean): void {
@@ -360,15 +360,9 @@ export class SkyhookPixiScene {
 	}
 
 	destroy(): void {
-		this.destroyed = true;
+		this.initialized = false;
 		this.webglContext?.dispose();
 		this.webglContext = null;
-		if (this.initialized) {
-			this.initialized = false;
-			this.app.destroy(
-				{ removeView: true },
-				{ children: true, texture: true, textureSource: true, context: true }
-			);
-		}
+		this.pixi.dispose();
 	}
 }

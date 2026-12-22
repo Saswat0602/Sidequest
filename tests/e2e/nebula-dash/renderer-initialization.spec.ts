@@ -105,9 +105,14 @@ test('releases a renderer abandoned during sprite loading without affecting its 
 	await page.getByTestId('play-game-nebula-dash').click();
 	const deploy = page.getByTestId('nebula-deploy-btn');
 	await expect(deploy).toBeVisible();
-	await page.evaluate(() => window.nebulaRendererProbe.release());
 	await deploy.click();
 	await expect(page.getByTestId('nebula-upper-hud')).toBeVisible();
+	await page.evaluate(() => window.nebulaRendererProbe.release());
+	const pause = page.getByTestId('shell-pause-btn');
+	await pause.click();
+	await expect(page.getByTestId('nebula-pause-overlay')).toBeVisible();
+	await pause.click();
+	await expect(page.getByTestId('nebula-pause-overlay')).toBeHidden();
 	await expect.poll(() => page.evaluate(() => window.nebulaRendererProbe.live())).toBe(0);
 });
 

@@ -1,5 +1,4 @@
-import 'pixi.js/unsafe-eval';
-import { Application, Graphics, Ticker } from 'pixi.js';
+import { Graphics } from 'pixi.js';
 import type { ShooterArenaDef, ShooterSnapshot } from '#lib/games/shooter/game/types.js';
 import { drawArenaStatic } from '#lib/games/shooter/renderer/pixi-arena.js';
 import {
@@ -18,6 +17,7 @@ import {
 	type ShooterPalette
 } from '#lib/games/shooter/renderer/pixi-palette.js';
 import { getCappedDevicePixelRatio } from '#lib/platform/display/canvas-viewport.js';
+import { PixiHost } from '#lib/platform/engine/pixi-host.js';
 import type { GameRenderMetrics } from '#lib/platform/engine/types.js';
 import {
 	observeWebGLContext,
@@ -25,7 +25,8 @@ import {
 } from '#lib/platform/engine/webgl-context.js';
 
 export class ShooterPixiScene {
-	private readonly app = new Application();
+	private readonly pixi = new PixiHost();
+	private readonly app = this.pixi.app;
 	private readonly staticLayer = new Graphics();
 	private readonly dynamicLayer = new Graphics();
 	private readonly sparks = new ShooterSparkPool();
@@ -42,9 +43,12 @@ export class ShooterPixiScene {
 	private muzzleFlashTime = 0;
 	private muzzleFlashMax = 0.065;
 	private initialized = false;
-	private destroyed = false;
 	private activeEntityCount = 0;
 	private webglContext: ReturnType<typeof observeWebGLContext> | null = null;
+
+	constructor() {
+		this.app.stage.addChild(this.staticLayer, this.dynamicLayer);
+	}
 
 	async init(
 		host: HTMLElement,
@@ -55,23 +59,17 @@ export class ShooterPixiScene {
 		this.width = Math.max(320, host.clientWidth || 1280);
 		this.height = Math.max(240, host.clientHeight || 720);
 
-		await this.app.init({
+		const ready = await this.pixi.init({
 			width: this.width,
 			height: this.height,
 			backgroundColor: this.palette.background,
 			antialias: true,
-			autoStart: false,
-			sharedTicker: false,
 			preference: ['webgl', 'canvas'],
 			resolution: getCappedDevicePixelRatio(),
 			autoDensity: true
 		});
 
-		if (this.destroyed) {
-			this.initialized = true;
-			this.destroy();
-			return;
-		}
+		if (!ready || this.pixi.signal.aborted) return;
 
 		const canvas = this.app.canvas;
 		canvas.style.display = 'block';
@@ -89,24 +87,13 @@ export class ShooterPixiScene {
 			}
 		});
 
-		this.app.stage.addChild(this.staticLayer);
-		this.app.stage.addChild(this.dynamicLayer);
 		host.appendChild(canvas);
 		this.initialized = true;
-		this.setTickerActive(false);
 		if (this.arena) this.redrawStaticArena();
 	}
 
 	setTickerActive(active: boolean): void {
-		if (this.destroyed || !this.initialized) return;
-		if (active) {
-			Ticker.system.start();
-			return;
-		}
-		Ticker.system.autoStart = false;
-		Ticker.system.stop();
-		Ticker.shared.autoStart = false;
-		Ticker.shared.stop();
+		this.pixi.setTickerActive(active);
 	}
 
 	getCanvas(): HTMLCanvasElement | null {
@@ -309,19 +296,9 @@ export class ShooterPixiScene {
 	}
 
 	destroy(): void {
-		this.destroyed = true;
+		this.initialized = false;
 		this.webglContext?.dispose();
 		this.webglContext = null;
-		Ticker.system.autoStart = false;
-		Ticker.system.stop();
-		Ticker.shared.autoStart = false;
-		Ticker.shared.stop();
-		if (this.initialized) {
-			this.initialized = false;
-			this.app.destroy(
-				{ removeView: true },
-				{ children: true, texture: true, textureSource: true, context: true }
-			);
-		}
+		this.pixi.dispose();
 	}
 }

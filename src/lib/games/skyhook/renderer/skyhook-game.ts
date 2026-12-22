@@ -94,6 +94,7 @@ export function createSkyhookGame(): PlayableGame {
 			cancelAnimationFrame(rafId);
 			rafId = 0;
 		}
+		scene?.setTickerActive(false);
 		accumulator.reset();
 	}
 
@@ -252,6 +253,7 @@ export function createSkyhookGame(): PlayableGame {
 
 	function startLoop(): void {
 		if (destroyed || phase !== 'playing' || rafId !== 0 || scene?.isContextLost()) return;
+		scene?.setTickerActive(true);
 		lastTimeMs = performance.now();
 		accumulator.reset();
 		rafId = requestAnimationFrame(runFrame);

@@ -1,5 +1,3 @@
-import 'pixi.js/unsafe-eval';
-import { Application, Ticker } from 'pixi.js';
 import type { NebulaSimulation } from '#lib/games/nebula-dash/game/engine.js';
 import { NEBULA_WORLD_H, NEBULA_WORLD_W } from '#lib/games/nebula-dash/game/types.js';
 import {
@@ -14,6 +12,7 @@ import {
 	type NebulaTextureBank
 } from '#lib/games/nebula-dash/renderer/sprites.js';
 import { getCappedDevicePixelRatio } from '#lib/platform/display/canvas-viewport.js';
+import { PixiHost } from '#lib/platform/engine/pixi-host.js';
 import type { GameRenderMetrics } from '#lib/platform/engine/types.js';
 import {
 	observeWebGLContext,
@@ -21,7 +20,11 @@ import {
 } from '#lib/platform/engine/webgl-context.js';
 
 export class NebulaPixiScene {
-	private readonly app = new Application();
+	private readonly pixi = new PixiHost(() => {
+		this.bank?.destroy();
+		this.bank = null;
+	});
+	private readonly app = this.pixi.app;
 	private bank: NebulaTextureBank | null = null;
 	private rig: NebulaLayerRig | null = null;
 	private palette: NebulaPalette = NIGHT_NEBULA_PALETTE;
@@ -34,8 +37,6 @@ export class NebulaPixiScene {
 	private shakeMag = 0;
 	private flashAlpha = 0;
 	private flashColor = 0x68c3c9;
-	private readonly loading = new AbortController();
-	private ownsRenderer = false;
 	private initialized = false;
 	private activeDrawCount = 0;
 	private webglContext: ReturnType<typeof observeWebGLContext> | null = null;
@@ -49,23 +50,17 @@ export class NebulaPixiScene {
 		this.width = Math.max(320, host.clientWidth || 1280);
 		this.height = Math.max(240, host.clientHeight || 720);
 
+		const ready = await this.pixi.init({
+			width: this.width,
+			height: this.height,
+			backgroundColor: this.palette.surround,
+			antialias: true,
+			preference: ['webgl', 'canvas'],
+			resolution: getCappedDevicePixelRatio(),
+			autoDensity: true
+		});
+		if (!ready || this.pixi.signal.aborted) return;
 		try {
-			await this.app.init({
-				width: this.width,
-				height: this.height,
-				backgroundColor: this.palette.surround,
-				antialias: true,
-				autoStart: false,
-				sharedTicker: false,
-				preference: ['webgl', 'canvas'],
-				resolution: getCappedDevicePixelRatio(),
-				autoDensity: true
-			});
-			this.ownsRenderer = true;
-			if (this.loading.signal.aborted) {
-				this.disposeRenderer();
-				return;
-			}
 			this.webglContext = observeWebGLContext(this.app.canvas, {
 				...callbacks,
 				onContextRestored: () => {
@@ -75,8 +70,8 @@ export class NebulaPixiScene {
 				}
 			});
 
-			const bank = await createNebulaTextureBank(this.loading.signal);
-			if (this.loading.signal.aborted) {
+			const bank = await createNebulaTextureBank(this.pixi.signal);
+			if (this.pixi.signal.aborted) {
 				bank.destroy();
 				return;
 			}
@@ -87,9 +82,8 @@ export class NebulaPixiScene {
 			this.mountCanvas(host);
 			this.initialized = true;
 			this.layoutWorld();
-			this.setTickerActive(false);
 		} catch (error: unknown) {
-			if (this.loading.signal.aborted) return;
+			if (this.pixi.signal.aborted) return;
 			this.destroy();
 			throw error;
 		}
@@ -111,15 +105,7 @@ export class NebulaPixiScene {
 	}
 
 	setTickerActive(active: boolean): void {
-		if (!this.initialized) return;
-		if (active) {
-			Ticker.system.start();
-			return;
-		}
-		Ticker.system.autoStart = false;
-		Ticker.system.stop();
-		Ticker.shared.autoStart = false;
-		Ticker.shared.stop();
+		this.pixi.setTickerActive(active);
 	}
 
 	getCanvas(): HTMLCanvasElement | null {
@@ -231,24 +217,10 @@ export class NebulaPixiScene {
 	}
 
 	destroy(): void {
-		this.loading.abort();
-		this.disposeRenderer();
-	}
-
-	private disposeRenderer(): void {
-		if (!this.ownsRenderer) return;
-		this.ownsRenderer = false;
-		this.setTickerActive(false);
 		this.initialized = false;
 		this.webglContext?.dispose();
 		this.webglContext = null;
 		this.rig = null;
-		const bank = this.bank;
-		this.bank = null;
-		try {
-			this.app.destroy(true, { children: true, context: true });
-		} finally {
-			bank?.destroy();
-		}
+		this.pixi.dispose();
 	}
 }

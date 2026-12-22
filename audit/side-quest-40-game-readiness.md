@@ -25,7 +25,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 ### P1 · Lifecycle, frame pacing, and scale
 
 - [x] [P1-1](#p1-1) Handle real WebGL loss, restore, and final context retirement.
-- [ ] [P1-2](#p1-2) Give Pixi tickers and global resources a shared owner.
+- [x] [P1-2](#p1-2) Give Pixi tickers and global resources a shared owner.
 - [ ] [P1-3](#p1-3) Reuse Shooter and Skyhook geometry and throttle HUD updates.
 - [ ] [P1-4](#p1-4) Use pooled bitmap combat text in Nebula Dash.
 - [ ] [P1-5](#p1-5) Shorten Skyhook’s cold start and defer optional audio.
@@ -137,6 +137,8 @@ With an inherited synthetic application URI, the full guest matrix passed 148 ca
 
 **Remediation evidence.** Chromium used `WEBGL_lose_context` in Kerb Racing, Shooter, Skyhook, and Nebula Dash. Each game paused, rejected resume while the context was lost, painted a stable frame after restoration, and waited for explicit resume. The visible Kerb and Skyhook timers stayed frozen across the loss and restore. A second loss preserved the player-controlled pause, and the old context reported lost after returning to the Hub.
 
+Fixing commit `aed2c54`.
+
 Five additional Hub cycles per title confirmed zero live contexts from the retired mounts. Forced-GC samples from the warmed page to cycle five rose by 0.82 MiB for Kerb, 0.94 MiB for Shooter and Skyhook, and 1.00 MiB for Nebula. These samples establish context retirement and leave the broader heap ownership check open in [P1-11](#p1-11). The full browser matrix passed 152 cases with 19 expected skips, and `npm run verify` passed 231 unit tests. Pac-Man’s raw cold load stayed within budget at 474.9 KiB.
 
 ### P1-2
@@ -144,6 +146,10 @@ Five additional Hub cycles per title confirmed zero live contexts from the retir
 **Pixi apps control shared tickers and global pools independently.** Skyhook’s idle menu made 18 RAF requests in 300 ms, dropping to zero after exit. Shooter and Nebula toggle global tickers at scene scope. Shooter and Skyhook omit explicit global resource release. Nebula’s `app.destroy(true, …)` requests global release in the installed Pixi version, which matters if an old app unmounts while a replacement is initializing. [Shooter ticker](../src/lib/games/shooter/renderer/pixi-scene.ts#L107) · [Nebula teardown](../src/lib/games/nebula-dash/renderer/pixi-scene.ts#L229) · [Skyhook init](../src/lib/games/skyhook/renderer/pixi-scene.ts#L101) · [Pixi Application](https://pixijs.download/v8.23.0/docs/app.Application.html)
 
 **Fix.** Give the Pixi host control of mount cancellation, ticker leases, and app shutdown. Release global pools only after the last live or initializing app relinquishes its lease. Disable unused Pixi hit testing for the DOM-input-only canvases. **Verify** idle, paused, and post-exit RAF counts, plus late teardown while a replacement renders.
+
+**Remediation evidence.** All three Pixi titles requested zero animation frames over 200 ms in the idle menu, while paused, and after returning to the Hub. Gameplay requested frames in between. Overlapping host tests verified that cancelling an initializing app preserved the replacement’s scheduler and that global pools stayed available until the last renderer and its scene resources were disposed. The Chromium replacement test released the old Nebula asset work during live play and verified that pause and resume still worked.
+
+`npm run verify` passed 235 unit tests, coverage passed, and the full Playwright matrix passed 161 cases with 19 expected skips. The cold-load transfer budget and five-cycle context retirement checks passed. The existing Rapier chunk warning remains tracked in [P1-17](#p1-17).
 
 ### P1-3
 

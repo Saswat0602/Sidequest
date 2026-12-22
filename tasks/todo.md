@@ -17,6 +17,7 @@
 - [x] [P0-8](../audit/side-quest-40-game-readiness.md#p0-8) Verify independent progress increments across devices.
 - [x] [P0-9](../audit/side-quest-40-game-readiness.md#p0-9) Verify browser-test database isolation.
 - [x] [P1-1](../audit/side-quest-40-game-readiness.md#p1-1) Verify WebGL loss, restoration, and context retirement.
+- [x] [P1-2](../audit/side-quest-40-game-readiness.md#p1-2) Verify shared Pixi lifecycles and idle frame counts.
 - [ ] [P1](../audit/side-quest-40-game-readiness.md#p1--lifecycle-frame-pacing-and-scale) Verify lifecycle, frame pacing, and scale fixes.
 - [ ] [P2](../audit/side-quest-40-game-readiness.md#p2--input-display-and-storage) Verify input, display, and storage fixes.
 
