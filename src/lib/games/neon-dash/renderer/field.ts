@@ -1,6 +1,55 @@
 import { CEILING, type DashRun } from '../game/run.js';
 import type { Obstacle } from '../game/stages.js';
 
+export class FieldView {
+	readonly ids: number[];
+	private readonly rightEdges: Float64Array;
+	private previousX = 0;
+	private previousY = 0;
+	private previousTime = 0;
+	x = 0;
+	y = 0;
+	elapsed = 0;
+
+	constructor(run: DashRun) {
+		const obstacles = run.stage.obstacles;
+		this.ids = obstacles.map((_, id) => id).sort((a, b) => obstacles[a].x - obstacles[b].x);
+		// Prefix maxima keep wide blocks visible after their left edge scrolls away.
+		this.rightEdges = new Float64Array(this.ids.length);
+		let right = -Infinity;
+		for (let i = 0; i < this.ids.length; i++) {
+			const obstacle = obstacles[this.ids[i]];
+			right = Math.max(right, obstacle.x + (obstacle.w ?? 1));
+			this.rightEdges[i] = right;
+		}
+		this.capture(run);
+	}
+
+	firstVisible(left: number) {
+		let low = 0;
+		let high = this.ids.length;
+		while (low < high) {
+			const mid = (low + high) >>> 1;
+			if (this.rightEdges[mid] < left) low = mid + 1;
+			else high = mid;
+		}
+		return low;
+	}
+
+	capture(run: DashRun) {
+		this.previousX = run.x;
+		this.previousY = run.y;
+		this.previousTime = run.elapsed;
+	}
+
+	interpolate(run: DashRun, alpha: number) {
+		const fraction = run.status === 'running' ? alpha : 1;
+		this.x = this.previousX + (run.x - this.previousX) * fraction;
+		this.y = this.previousY + (run.y - this.previousY) * fraction;
+		this.elapsed = this.previousTime + (run.elapsed - this.previousTime) * fraction;
+	}
+}
+
 function paintObstacle(
 	ctx: CanvasRenderingContext2D,
 	o: Obstacle,
@@ -39,6 +88,7 @@ function paintObstacle(
 export function drawField(
 	ctx: CanvasRenderingContext2D,
 	run: DashRun,
+	view: FieldView,
 	width: number,
 	height: number,
 	color: string,
@@ -48,8 +98,8 @@ export function drawField(
 	const tile = Math.min(height / 9, width / 11);
 	const floor = (height + CEILING * tile) / 2;
 	const anchor = width * 0.22;
-	const viewX = run.x - anchor / tile;
-	const beat = (run.elapsed * run.stage.bpm) / 60;
+	const viewX = view.x - anchor / tile;
+	const beat = (view.elapsed * run.stage.bpm) / 60;
 	ctx.fillStyle = night ? '#171822' : '#272b3b';
 	ctx.fillRect(0, 0, width, height);
 	ctx.fillStyle = night ? '#202433' : '#30364a';
@@ -64,10 +114,12 @@ export function drawField(
 	ctx.fillRect(0, floor, width, 2);
 	ctx.fillRect(0, floor - CEILING * tile, width, 2);
 	ctx.lineWidth = 1;
-	for (let i = 0; i < run.stage.obstacles.length; i++) {
+	for (let index = view.firstVisible(viewX); index < view.ids.length; index++) {
+		const i = view.ids[index];
 		const obstacle = run.stage.obstacles[i];
 		const x = (obstacle.x - viewX) * tile;
-		if (x > width + tile || x < -tile * (obstacle.w ?? 1)) continue;
+		if (x > width + tile) break;
+		if (x < -tile * (obstacle.w ?? 1)) continue;
 		paintObstacle(ctx, obstacle, x, floor, tile, run.used[i] === 1);
 	}
 	const finish = (run.stage.length - viewX) * tile;
@@ -76,7 +128,7 @@ export function drawField(
 		ctx.fillRect(finish, floor - CEILING * tile, 3, CEILING * tile);
 	}
 	ctx.save();
-	ctx.translate(anchor + tile * 0.5, floor - (run.y + 0.5) * tile);
+	ctx.translate(anchor + tile * 0.5, floor - (view.y + 0.5) * tile);
 	if (!calm && !run.grounded) ctx.rotate(beat * 3 * run.gravity);
 	ctx.fillStyle = run.status === 'crashed' ? '#ef9a93' : color;
 	ctx.beginPath();

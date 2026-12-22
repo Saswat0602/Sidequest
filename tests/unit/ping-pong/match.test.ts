@@ -1,3 +1,4 @@
+import { CourtPose } from '#lib/games/ping-pong/renderer/court.js';
 import { describe, expect, it } from 'vitest';
 import { Match, SMASH_COOLDOWN } from '#lib/games/ping-pong/game/match.js';
 import { defaults } from '#lib/games/ping-pong/progression/state.js';
@@ -86,4 +87,30 @@ describe('Ping Pong match', () => {
 		}
 		expect(replay(144)).toEqual(replay(60));
 	});
+});
+
+it.each([60, 120, 144])('renders continuous motion and snaps on a new serve at %i Hz', (hz) => {
+	const match = court();
+	match.serve = 0;
+	const ball = match.balls[0];
+	Object.assign(ball, { active: true, x: 200, y: 310, vx: 300 });
+	const previous = new CourtPose(match);
+	const pose = new CourtPose(match);
+	const loop = new FixedStepAccumulator();
+	function step(dt: number) {
+		previous.capture(match);
+		match.step(dt);
+	}
+	for (let frame = 1; frame <= hz; frame++) {
+		const { alpha } = loop.advance(1 / hz, step);
+		pose.interpolate(previous, match, alpha);
+		if (frame >= 3) expect(pose.balls[0].x).toBeCloseTo(200 + 300 * (frame / hz - FIXED_DT));
+	}
+	expect(ball.x).toBeCloseTo(500);
+	ball.x = 990;
+	ball.active = false;
+	match.serve = FIXED_DT;
+	step(FIXED_DT);
+	pose.interpolate(previous, match, 0.25);
+	expect(pose.balls[0].x).toBe(500);
 });

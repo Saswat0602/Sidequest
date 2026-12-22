@@ -1,3 +1,4 @@
+import { FieldView } from '#lib/games/neon-dash/renderer/field.js';
 import { clearInputs } from '../../fixtures/neon-dash-replays.js';
 import { describe, expect, it } from 'vitest';
 import { DashRun } from '#lib/games/neon-dash/game/run.js';
@@ -60,4 +61,36 @@ it.each([0, 1] as const)('clears stage %i with the same inputs at 60 and 144 Hz'
 		return { elapsed: run.elapsed, used: [...run.used] };
 	}
 	expect(replay(144)).toEqual(replay(60));
+});
+
+it.each([60, 120, 144])('scrolls smoothly across a long stage at %i Hz', (hz) => {
+	const run = new DashRun({ ...stages[0], length: 2000, obstacles: [] });
+	const view = new FieldView(run);
+	const loop = new FixedStepAccumulator();
+	function step(dt: number) {
+		view.capture(run);
+		run.step(dt);
+	}
+	let maxError = 0;
+	for (let frame = 1; frame <= hz * 120; frame++) {
+		const { alpha } = loop.advance(1 / hz, step);
+		view.interpolate(run, alpha);
+		const expected = run.speed * Math.max(0, frame / hz - FIXED_DT);
+		maxError = Math.max(maxError, Math.abs(view.x - expected));
+	}
+	expect(maxError).toBeLessThan(1e-6);
+	expect(run.tick).toBe(7200);
+	expect(run.x).toBeCloseTo(run.speed * 120);
+});
+it('retains original IDs and overlapping blocks when seeking deep into an unordered stage', () => {
+	const obstacles: Obstacle[] = Array.from({ length: 10000 }, (_, x) => ({
+		type: 'ring',
+		x,
+		y: 2
+	}));
+	obstacles.unshift({ type: 'block', x: 9000, y: 0, w: 8 });
+	const view = new FieldView(runWith(...obstacles));
+	expect(view.ids[view.firstVisible(9007)]).toBe(0);
+	expect(view.ids[view.firstVisible(9009)]).toBe(9009);
+	expect(view.firstVisible(10001)).toBe(view.ids.length);
 });

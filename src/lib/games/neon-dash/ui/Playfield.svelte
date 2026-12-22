@@ -17,7 +17,7 @@
 	import { themeState } from '#lib/platform/theme.svelte.js';
 	import type { RhythmAudio } from '../audio/rhythm.js';
 	import type { DashRun } from '../game/run.js';
-	import { drawField } from '../renderer/field.js';
+	import { drawField, FieldView } from '../renderer/field.js';
 
 	const reportFailure = getContext<RuntimeFailureHandler | undefined>(GAME_RUNTIME_FAILURE);
 
@@ -110,6 +110,7 @@
 		let wasRunning = false;
 		const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 		const loop = new FixedStepAccumulator();
+		const view = new FieldView(run);
 		let viewportHandle: ReturnType<typeof observeCanvasViewport> | null = null;
 
 		function drawStaticFrame(): void {
@@ -117,7 +118,17 @@
 			const { cssWidth, cssHeight } = viewportHandle.metrics;
 			if (!cssWidth || !cssHeight) return;
 			beginViewportFrame(ctx!, viewportHandle.metrics);
-			drawField(ctx!, run, cssWidth, cssHeight, color, themeState.mode === 'night', calm.matches);
+			view.interpolate(run, 1);
+			drawField(
+				ctx!,
+				run,
+				view,
+				cssWidth,
+				cssHeight,
+				color,
+				themeState.mode === 'night',
+				calm.matches
+			);
 		}
 
 		function suspendLoop(paintStatic: boolean): void {
@@ -154,6 +165,7 @@
 				return;
 			}
 			if (run.status !== 'running') return;
+			view.capture(run);
 			run.step(dt);
 			if (run.effect) audio.effect(run.effect);
 			if (run.status === 'running')
@@ -168,7 +180,7 @@
 				suspendLoop(true);
 				return;
 			}
-			loop.advance(wasRunning ? (time - last) / 1000 : 0, step);
+			const { alpha } = loop.advance(wasRunning ? (time - last) / 1000 : 0, step);
 			if (retryWait >= 0.22) {
 				retryWait = 0;
 				frame = 0;
@@ -178,9 +190,11 @@
 			const metrics = viewportHandle?.metrics;
 			if (metrics && metrics.cssWidth && metrics.cssHeight) {
 				beginViewportFrame(context, metrics);
+				view.interpolate(run, alpha);
 				drawField(
 					context,
 					run,
+					view,
 					metrics.cssWidth,
 					metrics.cssHeight,
 					color,
@@ -203,6 +217,7 @@
 				if (frame === 0) {
 					last = performance.now();
 					wasRunning = false;
+					view.capture(run);
 					frame = requestAnimationFrame(tick);
 				}
 			} else {

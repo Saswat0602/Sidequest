@@ -21,7 +21,7 @@
 	import { CabinetSound } from '../audio/cabinet-sound.js';
 	import { createCourtInputTracker } from '../game/court-input.js';
 	import { COURT_HEIGHT, COURT_WIDTH, type Match } from '../game/match.js';
-	import { drawCourt } from '../renderer/court.js';
+	import { CourtPose, drawCourt } from '../renderer/court.js';
 
 	const reportFailure = getContext<RuntimeFailureHandler | undefined>(GAME_RUNTIME_FAILURE);
 
@@ -170,14 +170,20 @@
 		let last = performance.now();
 		let hudAt = 0;
 		let wasPlaying = false;
-		const step = (dt: number) => match.step(dt);
+		const previous = new CourtPose(match);
+		const pose = new CourtPose(match);
+		const step = (dt: number) => {
+			previous.capture(match);
+			match.step(dt);
+		};
 
 		function paintStaticCourt(): void {
 			if (!active) return;
 			if (viewportHandle) {
 				beginViewportFrame(context!, viewportHandle.metrics, 0, 0);
 			}
-			drawCourt(context!, match, themeState.mode === 'night');
+			pose.capture(match);
+			drawCourt(context!, match, themeState.mode === 'night', pose);
 		}
 
 		function suspendLoop(paintStatic: boolean): void {
@@ -210,7 +216,8 @@
 			const score = match.pads[0].score + match.pads[1].score;
 			const prevLeftScore = match.pads[0].score;
 			if (!hitstop.consume(frameDt)) {
-				loop.advance(frameDt, step);
+				const { alpha } = loop.advance(frameDt, step);
+				pose.interpolate(previous, match, alpha);
 			}
 			const pointScored = score !== match.pads[0].score + match.pads[1].score;
 			if (pointScored) {
@@ -235,7 +242,7 @@
 			if (viewportHandle) {
 				beginViewportFrame(ctx, viewportHandle.metrics, shake.offsetX, shake.offsetY);
 			}
-			drawCourt(ctx, match, themeState.mode === 'night');
+			drawCourt(ctx, match, themeState.mode === 'night', pose);
 			last = time;
 			wasPlaying = true;
 			frame = active && playing && !document.hidden ? requestAnimationFrame(tick) : 0;
@@ -248,6 +255,7 @@
 				if (frame === 0) {
 					last = performance.now();
 					wasPlaying = false;
+					previous.capture(match);
 					frame = requestAnimationFrame(tick);
 				}
 			} else {

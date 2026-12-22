@@ -28,6 +28,7 @@ const ball = () => ({
 	vy: 0,
 	spin: 0,
 	owner: 0,
+	generation: 0,
 	active: false,
 	charged: false
 });
@@ -122,6 +123,7 @@ export class Match {
 				clone.spin = 0;
 				clone.owner = b.owner;
 				clone.charged = false;
+				clone.generation++;
 				clone.active = true;
 			}
 		}
@@ -201,6 +203,7 @@ export class Match {
 			this.serve -= dt;
 			if (this.serve <= 0) {
 				const b = this.balls[0];
+				b.generation++;
 				b.active = true;
 				b.x = 500;
 				b.y = 310;
