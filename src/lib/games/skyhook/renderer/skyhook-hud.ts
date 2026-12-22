@@ -7,6 +7,7 @@ import {
 import { formatSkyhookTime, type SkyhookPhase } from '#lib/games/skyhook/game/rules.js';
 import type { SkyhookSaveData } from '#lib/games/skyhook/progression/types.js';
 import { attachPlaySurfaceGuards } from '#lib/platform/input/surface-guards.js';
+import { setTextIfChanged } from '#lib/platform/ui/dom-text.js';
 
 export interface SkyhookHudCallbacks {
 	readonly onSelectCourse: (courseId: SkyhookCourseId) => void;
@@ -70,10 +71,10 @@ export class SkyhookHudOverlay {
 	}
 
 	updateStats(courseId: SkyhookCourseId, elapsed: number, speedMps: number, chains: number): void {
-		this.courseTitleEl.textContent = getSkyhookCourse(courseId).name;
-		this.timerEl.textContent = formatSkyhookTime(elapsed > 0 ? elapsed : null);
-		this.speedEl.textContent = `${Math.round(speedMps * 3.6)} km/h`;
-		this.chainEl.textContent = `Hooks: ${chains}`;
+		setTextIfChanged(this.courseTitleEl, getSkyhookCourse(courseId).name);
+		setTextIfChanged(this.timerEl, formatSkyhookTime(elapsed > 0 ? elapsed : null));
+		setTextIfChanged(this.speedEl, `${Math.round(speedMps * 3.6)} km/h`);
+		setTextIfChanged(this.chainEl, `Hooks: ${chains}`);
 	}
 
 	renderPhase(input: {

@@ -26,7 +26,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 
 - [x] [P1-1](#p1-1) Handle real WebGL loss, restore, and final context retirement.
 - [x] [P1-2](#p1-2) Give Pixi tickers and global resources a shared owner.
-- [ ] [P1-3](#p1-3) Reuse Shooter and Skyhook geometry and throttle HUD updates.
+- [x] [P1-3](#p1-3) Reuse Shooter and Skyhook geometry and throttle HUD updates.
 - [ ] [P1-4](#p1-4) Use pooled bitmap combat text in Nebula Dash.
 - [ ] [P1-5](#p1-5) Shorten Skyhook’s cold start and defer optional audio.
 - [ ] [P1-6](#p1-6) Interpolate Ping Pong and Neon Dash and bound obstacle rendering.
@@ -149,6 +149,8 @@ Five additional Hub cycles per title confirmed zero live contexts from the retir
 
 **Remediation evidence.** All three Pixi titles requested zero animation frames over 200 ms in the idle menu, while paused, and after returning to the Hub. Gameplay requested frames in between. Overlapping host tests verified that cancelling an initializing app preserved the replacement’s scheduler and that global pools stayed available until the last renderer and its scene resources were disposed. The Chromium replacement test released the old Nebula asset work during live play and verified that pause and resume still worked.
 
+Fixing commit `bce5d29`.
+
 `npm run verify` passed 235 unit tests, coverage passed, and the full Playwright matrix passed 161 cases with 19 expected skips. The cold-load transfer budget and five-cycle context retirement checks passed. The existing Rapier chunk warning remains tracked in [P1-17](#p1-17).
 
 ### P1-3
@@ -156,6 +158,17 @@ Five additional Hub cycles per title confirmed zero live contexts from the retir
 **Shooter and Skyhook rebuild geometry and write HUD DOM at display rate.** Shooter recreates graphics instructions for entities, projectiles, beams, and sparks on each paint. Skyhook rebuilds rope, trail, and pod shapes and updates HUD text each gameplay frame. High-refresh displays increase the work despite the same physics step. [Shooter graphics](../src/lib/games/shooter/renderer/pixi-scene.ts#L182) · [Shooter HUD path](../src/lib/games/shooter/renderer/shooter-game.ts#L252) · [Skyhook graphics](../src/lib/games/skyhook/renderer/pixi-scene.ts#L266) · [Skyhook HUD path](../src/lib/games/skyhook/renderer/skyhook-game.ts#L236)
 
 **Fix.** Reuse pooled texture-backed entities and line meshes or scaled sprites. Sample trails on fixed ticks, publish HUD snapshots around 20 Hz, and write only changed values. **Verify** late-wave Shooter and Skyhook under 4× CPU throttling and high refresh, with allocations, DOM writes, and frame time recorded.
+
+**Remediation evidence.** Shooter reuses a trimmed sprite atlas, fixed-capacity sprite pools, and scaled lines. Skyhook samples its trail from the fixed physics step and reuses the rope, trail, pod, and ring shapes. Both publish HUD updates around 20 Hz and skip writes when the displayed value stays the same. Shooter’s weapon bar refreshes the magazine count after a reload even when total ammunition stays constant.
+
+Chromium profiled the same 800 ms workloads with 4× CPU throttling and an emulated 120 Hz callback source. Each sample contained 96–97 rendered frames. Renderer p95 excludes simulation and scheduling work.
+
+| Scenario              | Renderer p95 | Sampled allocations | HUD DOM writes | WebGL buffer traffic |
+| --------------------- | -----------: | ------------------: | -------------: | -------------------: |
+| Shooter wave 12       | 2.8 → 0.7 ms |     36.71 → 1.72 MB |        412 → 4 |       4.04 → 0.30 MB |
+| Skyhook Windmill Span | 1.6 → 1.1 ms |     10.28 → 1.80 MB |       384 → 31 |       7.66 → 1.47 MB |
+
+`npm run verify` passed 235 unit tests. The full browser run passed 158 cases with 19 expected skips. Shooter’s reload test paused before the simulation consumed the reload input. After the fixture waited for reload to start, all three affected browser cases passed with `npm run test:e2e -- tests/e2e/shooter/shooter.spec.ts --grep 'swaps weapons' --workers=2`. Cold-load budgets and WebGL retirement passed in the full run.
 
 ### P1-4
 

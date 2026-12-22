@@ -51,6 +51,7 @@ test.describe('Shooter (Game #6 — PixiJS v8 Pure-TS Tactical Wave Arena)', () 
 		}
 		await page.keyboard.press('Space');
 		await page.keyboard.press('KeyE');
+		await expect(page.getByTestId('shooter-ammo')).toContainText('Reloading');
 
 		// Pause via P, switch Night -> Day theme cleanly, resume
 		await page.keyboard.press('KeyP');
@@ -59,6 +60,7 @@ test.describe('Shooter (Game #6 — PixiJS v8 Pure-TS Tactical Wave Arena)', () 
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'day');
 		await page.getByTestId('shooter-resume-btn').click();
 		await expect(page.getByTestId('shooter-pause-modal')).toHaveCount(0);
+		await expect(page.getByTestId('shooter-weapon-slot-smg')).toHaveText(/SMG\s*30$/);
 
 		const baseline = await readTelemetryMetrics(page);
 		expect(baseline.dc).toBeGreaterThanOrEqual(1);

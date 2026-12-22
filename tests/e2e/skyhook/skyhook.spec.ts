@@ -34,6 +34,19 @@ test.describe('Skyhook (Game #4 — PixiJS v8 + Rapier2D WASM imperative lifecyc
 		await expect
 			.poll(async () => (await page.getByTestId('skyhook-timer').textContent()) ?? '--.--s')
 			.not.toBe('--.--s');
+		const updates = await page.getByTestId('skyhook-timer').evaluate(async (timer) => {
+			let count = 0;
+			const observer = new MutationObserver((records) => {
+				count += records.length;
+			});
+			observer.observe(timer, { childList: true });
+			const start = performance.now();
+			await new Promise<void>((resolve) => window.setTimeout(resolve, 250));
+			observer.disconnect();
+			return { count, elapsedMs: performance.now() - start };
+		});
+		expect(updates.count).toBeGreaterThan(0);
+		expect(updates.count).toBeLessThanOrEqual(Math.ceil(updates.elapsedMs / 48) + 1);
 		await page.keyboard.up('Space');
 
 		// Pause cleanly via P shortcut while airborne

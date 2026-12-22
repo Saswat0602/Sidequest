@@ -8,6 +8,9 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
 
 ## Resolved pitfalls
 
+- **Shooter and Skyhook Rebuilt Draw Instructions at Display Rate**
+  - Shooter caches tightly cropped sprites in a palette-specific atlas and regenerates the atlas on context restore. Skyhook samples its trail during physics and paints reusable segments between those samples. HUD cadence and value checks prevent redundant DOM writes during fast refresh.
+
 - **WebGL Recovery Left Some Games Running or Blank**
   - Each WebGL canvas owns a loss observer. Loss pauses gameplay, clears buffered input, and silences audio through a lease independent of tab visibility and the player's mute preference. Restoration paints the paused scene before controls become available again. Kerb retires its WebGL context after releasing Three.js resources and listeners.
 

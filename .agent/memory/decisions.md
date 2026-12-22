@@ -39,6 +39,9 @@ Append major cross-cutting architectural choices here so future agents preserve 
 - **Pixi Application Ownership**
   - A shared host counts initializing and live Pixi applications. It releases the global pools after the last renderer and its scene resources are destroyed. The system scheduler runs while any game is playing. Pixi's built-in pointer bindings are disabled because these games use DOM input.
 
+- **Fixed-step Trails and Pooled Combat Sprites**
+  - Shooter bakes its actor sprites, projectiles, and reload rings into one trimmed atlas for the current palette. The scene owns and recreates that texture after a WebGL restoration. Skyhook stores trail positions on physics ticks and updates the transforms of its existing trail and grapple shapes on render. Both throttle HUD snapshots to roughly 20 Hz.
+
 - **Static Audio Pack & Runtime Manifest (`static/audio/audio_manifest.json`)**:
   - **Decision**: Serve 168 sound cues across 14 packs cleanly from `static/audio/` through `platformAudio` (`src/lib/platform/audio/audio-engine.ts`), reading `src` / `loop` / `volume` / `jitter` from `/audio/audio_manifest.json` at runtime.
   - **Why**: Zero JS bundle bloat, lazy per-game loading (~0.4–1 MB per game), non-BGM continuous loop tracking (`playLoop` / `stopLoop`), buffer eviction on exit (`releaseGame`), and zero-code `.wav` -> `.ogg` / CC0 replacements.

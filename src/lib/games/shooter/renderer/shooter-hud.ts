@@ -10,6 +10,7 @@ import type {
 import { WEAPON_ORDER, WEAPON_SPECS } from '#lib/games/shooter/game/weapons.js';
 import type { ShooterSaveData } from '#lib/games/shooter/progression/types.js';
 import { createWeaponIconSvg } from '#lib/games/shooter/renderer/weapon-icons.js';
+import { setTextIfChanged } from '#lib/platform/ui/dom-text.js';
 
 export interface ShooterHudCallbacks {
 	readonly onSelectArena: (arenaId: ShooterArenaId) => void;
@@ -46,7 +47,6 @@ export class ShooterHudOverlay {
 	private readonly panelHost: HTMLDivElement;
 	private readonly callbacks: ShooterHudCallbacks;
 	private renderedKey = '';
-	private lastWeaponBarKey = '';
 
 	constructor(container: HTMLElement, callbacks: ShooterHudCallbacks) {
 		this.callbacks = callbacks;
@@ -157,37 +157,40 @@ export class ShooterHudOverlay {
 			s.phase === 'wave-clear'
 				? `${arenaName} · Wave ${s.wave} Clear`
 				: `${arenaName} · Wave ${s.wave} (${s.remainingEnemies})`;
-		this.waveEl.textContent = waveText;
-		this.hpEl.textContent = `HP ${s.hp}/${s.maxHp}`;
+		setTextIfChanged(this.waveEl, waveText);
+		setTextIfChanged(this.hpEl, `HP ${s.hp}/${s.maxHp}`);
 		const empty = !s.infiniteReserve && s.mag === 0 && s.reserve === 0;
-		this.ammoEl.textContent = s.reloading
-			? `${WEAPON_SPECS[s.activeWeapon].shortLabel} Reloading…`
+		const weapon = WEAPON_SPECS[s.activeWeapon].shortLabel;
+		const ammo = s.reloading
+			? `${weapon} Reloading…`
 			: empty
-				? `${WEAPON_SPECS[s.activeWeapon].shortLabel} EMPTY [Q/1]`
-				: `${WEAPON_SPECS[s.activeWeapon].shortLabel} ${s.mag}/${s.infiniteReserve ? '∞' : s.reserve}`;
-		this.scoreEl.textContent =
+				? `${weapon} EMPTY [Q/1]`
+				: `${weapon} ${s.mag}/${s.infiniteReserve ? '∞' : s.reserve}`;
+		setTextIfChanged(this.ammoEl, ammo);
+		const score =
 			s.comboCount > 1
 				? `${formatShooterScore(s.score)} · x${(1 + s.comboCount * 0.05).toFixed(2)}`
 				: formatShooterScore(s.score);
+		setTextIfChanged(this.scoreEl, score);
+		this.updateWeaponBar(s);
+	}
 
-		const barKey = `${s.activeWeapon}:${WEAPON_ORDER.map((id) => s.weaponMags[id].mag + s.weaponMags[id].reserve).join(',')}:${s.phase}`;
-		if (barKey !== this.lastWeaponBarKey) {
-			this.lastWeaponBarKey = barKey;
-			const hideHud = s.phase === 'menu' || s.phase === 'gameover';
-			this.topBar.classList.toggle('hidden', hideHud);
-			this.weaponBar.classList.toggle('hidden', hideHud);
-			for (const id of WEAPON_ORDER) {
-				const slot = this.weaponBtns.get(id);
-				if (!slot) continue;
-				const spec = WEAPON_SPECS[id];
-				const inv = s.weaponMags[id];
-				const depleted = !spec.infiniteReserve && inv.mag === 0 && inv.reserve === 0;
-				const active = s.activeWeapon === id;
-				slot.btn.className = active
-					? 'flex cursor-pointer items-center gap-1 rounded border border-[#7caae0] bg-[#3b4d5e] px-2 py-1 text-[11px] font-bold text-white'
-					: `flex cursor-pointer items-center gap-1 rounded border border-transparent px-2 py-1 text-[11px] font-medium hover:bg-(--ka-subtle) hover:text-(--ka-ink) ${depleted ? 'text-(--ka-ink-muted) opacity-55' : 'text-(--ka-ink-secondary)'}`;
-				slot.ammo.textContent = spec.infiniteReserve ? '∞' : `${inv.mag}`;
-			}
+	private updateWeaponBar(s: ShooterHudSummary): void {
+		const hideHud = s.phase === 'menu' || s.phase === 'gameover';
+		this.topBar.classList.toggle('hidden', hideHud);
+		this.weaponBar.classList.toggle('hidden', hideHud);
+		for (const id of WEAPON_ORDER) {
+			const slot = this.weaponBtns.get(id);
+			if (!slot) continue;
+			const spec = WEAPON_SPECS[id];
+			const inv = s.weaponMags[id];
+			const depleted = !spec.infiniteReserve && inv.mag === 0 && inv.reserve === 0;
+			const active = s.activeWeapon === id;
+			const classes = active
+				? 'flex cursor-pointer items-center gap-1 rounded border border-[#7caae0] bg-[#3b4d5e] px-2 py-1 text-[11px] font-bold text-white'
+				: `flex cursor-pointer items-center gap-1 rounded border border-transparent px-2 py-1 text-[11px] font-medium hover:bg-(--ka-subtle) hover:text-(--ka-ink) ${depleted ? 'text-(--ka-ink-muted) opacity-55' : 'text-(--ka-ink-secondary)'}`;
+			if (slot.btn.className !== classes) slot.btn.className = classes;
+			setTextIfChanged(slot.ammo, spec.infiniteReserve ? '∞' : `${inv.mag}`);
 		}
 	}
 

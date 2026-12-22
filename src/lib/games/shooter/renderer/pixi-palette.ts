@@ -64,7 +64,7 @@ export const NIGHT_SHOOTER_PALETTE: ShooterPalette = {
 	enemyHpTrack: 0x2c2c28
 };
 
-const MAX_SPARKS = 48;
+export const MAX_SPARKS = 48;
 const SPARK_STRIDE = 6; // x, y, vx, vy, ttl, color
 
 /** Fixed-capacity numeric particle ring buffer for zero-GC muzzle/impact/explosion sparks. */

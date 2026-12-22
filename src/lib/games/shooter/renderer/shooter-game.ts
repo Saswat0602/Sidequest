@@ -66,6 +66,7 @@ export function createShooterGame(): PlayableGame {
 	};
 
 	let rafId = 0;
+	let lastHudSyncMs = 0;
 	let lastTimeMs = 0;
 	let hitstopRemaining = 0;
 	let activeAccount: string | null = null;
@@ -254,7 +255,10 @@ export function createShooterGame(): PlayableGame {
 
 		if (isActivePlay()) {
 			const snap = sim.getSnapshot();
-			hud?.updateStats(snap.summary);
+			if (nowMs - lastHudSyncMs >= 48) {
+				lastHudSyncMs = nowMs;
+				hud?.updateStats(snap.summary);
+			}
 			scene.render(snap, stepResult.alpha, dt, shakeEnabled());
 			rafId = requestAnimationFrame(runFrame);
 		}

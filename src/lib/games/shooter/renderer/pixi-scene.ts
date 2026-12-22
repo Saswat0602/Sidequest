@@ -1,19 +1,10 @@
 import { Graphics } from 'pixi.js';
 import type { ShooterArenaDef, ShooterSnapshot } from '#lib/games/shooter/game/types.js';
+import { ShooterActorSprites } from '#lib/games/shooter/renderer/pixi-actors.js';
 import { drawArenaStatic } from '#lib/games/shooter/renderer/pixi-arena.js';
-import {
-	drawBarrelEntity,
-	drawDynamicReticle,
-	drawEnemyActor,
-	drawExplosionShockwave,
-	drawPickupEntity,
-	drawPlayerActor,
-	drawProjectileBolt
-} from '#lib/games/shooter/renderer/pixi-entities.js';
 import {
 	DAY_SHOOTER_PALETTE,
 	NIGHT_SHOOTER_PALETTE,
-	ShooterSparkPool,
 	type ShooterPalette
 } from '#lib/games/shooter/renderer/pixi-palette.js';
 import { getCappedDevicePixelRatio } from '#lib/platform/display/canvas-viewport.js';
@@ -25,11 +16,10 @@ import {
 } from '#lib/platform/engine/webgl-context.js';
 
 export class ShooterPixiScene {
-	private readonly pixi = new PixiHost();
+	private readonly pixi = new PixiHost(() => this.actors.destroyTextures());
 	private readonly app = this.pixi.app;
 	private readonly staticLayer = new Graphics();
-	private readonly dynamicLayer = new Graphics();
-	private readonly sparks = new ShooterSparkPool();
+	private readonly actors = new ShooterActorSprites();
 	private arena: ShooterArenaDef | null = null;
 	private palette: ShooterPalette = NIGHT_SHOOTER_PALETTE;
 	private width = 1280;
@@ -47,7 +37,7 @@ export class ShooterPixiScene {
 	private webglContext: ReturnType<typeof observeWebGLContext> | null = null;
 
 	constructor() {
-		this.app.stage.addChild(this.staticLayer, this.dynamicLayer);
+		this.app.stage.addChild(this.staticLayer, this.actors.root);
 	}
 
 	async init(
@@ -82,6 +72,7 @@ export class ShooterPixiScene {
 			...callbacks,
 			onContextRestored: () => {
 				this.resize(this.width, this.height);
+				this.actors.refreshTextures(this.app.renderer, this.palette);
 				this.redrawStaticArena();
 				callbacks.onContextRestored?.();
 			}
@@ -89,6 +80,7 @@ export class ShooterPixiScene {
 
 		host.appendChild(canvas);
 		this.initialized = true;
+		if (!this.isContextLost()) this.actors.refreshTextures(this.app.renderer, this.palette);
 		if (this.arena) this.redrawStaticArena();
 	}
 
@@ -105,9 +97,12 @@ export class ShooterPixiScene {
 	}
 
 	setTheme(isNight: boolean): void {
-		this.palette = isNight ? NIGHT_SHOOTER_PALETTE : DAY_SHOOTER_PALETTE;
+		const palette = isNight ? NIGHT_SHOOTER_PALETTE : DAY_SHOOTER_PALETTE;
+		if (palette === this.palette) return;
+		this.palette = palette;
 		if (!this.initialized) return;
 		this.app.renderer.background.color = this.palette.background;
+		if (!this.isContextLost()) this.actors.refreshTextures(this.app.renderer, this.palette);
 		if (this.arena) this.redrawStaticArena();
 	}
 
@@ -115,7 +110,7 @@ export class ShooterPixiScene {
 		this.arena = arena;
 		this.camInitialized = false;
 		this.muzzleFlashTime = 0;
-		this.sparks.clear();
+		this.actors.sparks.clear();
 		if (this.initialized) this.redrawStaticArena();
 	}
 
@@ -138,7 +133,7 @@ export class ShooterPixiScene {
 	}
 
 	emitSparks(x: number, y: number, count: number, speed: number, colorHex: number): void {
-		this.sparks.emitBurst(x, y, count, speed, colorHex);
+		this.actors.sparks.emitBurst(x, y, count, speed, colorHex);
 	}
 
 	screenToWorld(clientX: number, clientY: number, out: { x: number; y: number }): void {
@@ -163,72 +158,8 @@ export class ShooterPixiScene {
 		this.updateCamera(snap, px, py, arena, dt, shakeAllowed);
 		if (this.muzzleFlashTime > 0) this.muzzleFlashTime = Math.max(0, this.muzzleFlashTime - dt);
 
-		const g = this.dynamicLayer;
-		const p = this.palette;
-		g.clear();
-		let entities = 1;
-
-		for (let i = 0; i < snap.pickups.length; i++) {
-			const pk = snap.pickups[i];
-			if (!pk.active) continue;
-			entities += 1;
-			drawPickupEntity(g, pk, p);
-		}
-
-		for (let i = 0; i < snap.barrels.length; i++) {
-			const b = snap.barrels[i];
-			if (!b.active) continue;
-			entities += 1;
-			drawBarrelEntity(g, b, p);
-		}
-
-		for (let i = 0; i < snap.explosions.length; i++) {
-			const exp = snap.explosions[i];
-			if (!exp.active) continue;
-			drawExplosionShockwave(g, exp);
-		}
-
-		for (let i = 0; i < snap.beams.length; i++) {
-			const beam = snap.beams[i];
-			if (!beam.active) continue;
-			g.moveTo(beam.x1, beam.y1)
-				.lineTo(beam.x2, beam.y2)
-				.stroke({ width: 7 * beam.lifeRatio, color: beam.colorHex, alpha: beam.lifeRatio * 0.95 });
-			g.moveTo(beam.x1, beam.y1)
-				.lineTo(beam.x2, beam.y2)
-				.stroke({ width: 2.2, color: 0xffffff, alpha: beam.lifeRatio });
-		}
-
-		for (let i = 0; i < snap.enemies.length; i++) {
-			const e = snap.enemies[i];
-			if (!e.active) continue;
-			entities += 1;
-			const ex = e.prevX + (e.x - e.prevX) * alpha;
-			const ey = e.prevY + (e.y - e.prevY) * alpha;
-			drawEnemyActor(g, e, ex, ey, p);
-		}
-
-		for (let i = 0; i < snap.projectiles.length; i++) {
-			const pr = snap.projectiles[i];
-			if (!pr.active) continue;
-			entities += 1;
-			const bx = pr.prevX + (pr.x - pr.prevX) * alpha;
-			const by = pr.prevY + (pr.y - pr.prevY) * alpha;
-			drawProjectileBolt(g, pr, bx, by);
-		}
-
-		this.sparks.stepAndDraw(dt, (sx, sy, svx, svy, life, col) => {
-			g.moveTo(sx, sy)
-				.lineTo(sx - svx * 0.025, sy - svy * 0.025)
-				.stroke({ width: 2.2 * life + 0.8, color: col, alpha: life });
-		});
-
 		const flashRatio = this.muzzleFlashMax > 0 ? this.muzzleFlashTime / this.muzzleFlashMax : 0;
-		drawPlayerActor(g, snap.player, px, py, p, flashRatio);
-		if (snap.summary.phase === 'playing' || snap.summary.phase === 'wave-clear') {
-			drawDynamicReticle(g, snap.player, p);
-		}
-		this.activeEntityCount = entities;
+		this.activeEntityCount = this.actors.update(snap, alpha, dt, px, py, this.palette, flashRatio);
 		this.app.render();
 	}
 

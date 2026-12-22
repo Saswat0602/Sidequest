@@ -1,8 +1,9 @@
-import { Graphics } from 'pixi.js';
+import { Container, Graphics } from 'pixi.js';
 import type { SkyhookCourseDefinition } from '#lib/games/skyhook/game/courses.js';
 import type { SkyhookPhysicsSnapshot } from '#lib/games/skyhook/renderer/rapier-world.js';
 import type { GameRenderMetrics } from '#lib/platform/engine/types.js';
 import { PixiHost } from '#lib/platform/engine/pixi-host.js';
+import { createLineSprite, positionLineSprite } from '#lib/platform/engine/pixi-line.js';
 import {
 	observeWebGLContext,
 	type WebGLContextCallbacks
@@ -61,7 +62,19 @@ export class SkyhookPixiScene {
 	private readonly pixi = new PixiHost();
 	private readonly app = this.pixi.app;
 	private readonly staticLayer = new Graphics();
-	private readonly dynamicLayer = new Graphics();
+	private readonly trailLayer = new Container();
+	private readonly trailSegments = Array.from({ length: TRAIL_POINTS - 1 }, createLineSprite);
+	private readonly rope = createLineSprite();
+	private readonly candidateRing = new Graphics()
+		.circle(0, 0, 24)
+		.stroke({ width: 2, color: 0xffffff, alpha: 0.85 });
+	private readonly anchorRing = new Graphics()
+		.circle(0, 0, 20)
+		.stroke({ width: 3, color: 0xffffff });
+	private readonly burstRing = new Graphics()
+		.circle(0, 0, 30)
+		.stroke({ width: 3, color: 0xffffff });
+	private readonly pod = new Graphics();
 	private readonly trailRing = new Float64Array(TRAIL_POINTS * TRAIL_STRIDE);
 	private trailHead = 0;
 	private trailCount = 0;
@@ -79,7 +92,16 @@ export class SkyhookPixiScene {
 	private webglContext: ReturnType<typeof observeWebGLContext> | null = null;
 
 	constructor() {
-		this.app.stage.addChild(this.staticLayer, this.dynamicLayer);
+		for (const segment of this.trailSegments) this.trailLayer.addChild(segment);
+		this.app.stage.addChild(
+			this.staticLayer,
+			this.trailLayer,
+			this.rope,
+			this.candidateRing,
+			this.anchorRing,
+			this.burstRing,
+			this.pod
+		);
 	}
 
 	async init(
@@ -130,6 +152,7 @@ export class SkyhookPixiScene {
 
 		host.appendChild(this.app.canvas);
 		this.initialized = true;
+		this.applyPalette();
 	}
 
 	isContextLost(): boolean {
@@ -141,10 +164,29 @@ export class SkyhookPixiScene {
 	}
 
 	setTheme(isNight: boolean): void {
-		this.palette = isNight ? NIGHT_PALETTE : DAY_PALETTE;
+		const palette = isNight ? NIGHT_PALETTE : DAY_PALETTE;
+		if (palette === this.palette) return;
+		this.palette = palette;
 		if (!this.initialized) return;
 		this.app.renderer.background.color = this.palette.background;
+		this.applyPalette();
 		if (this.course) this.redrawStaticCourse();
+	}
+
+	private applyPalette(): void {
+		const palette = this.palette;
+		for (const segment of this.trailSegments) segment.tint = palette.pod;
+		this.rope.tint = palette.rope;
+		this.rope.alpha = 0.92;
+		this.candidateRing.tint = palette.reticle;
+		this.anchorRing.tint = palette.finish;
+		this.pod
+			.clear()
+			.circle(0, 0, 13.5)
+			.fill({ color: palette.pod })
+			.stroke({ width: 3, color: palette.podRim })
+			.circle(3, -2, 4)
+			.fill({ color: 0xffffff, alpha: 0.9 });
 	}
 
 	setCourse(course: SkyhookCourseDefinition): void {
@@ -157,6 +199,14 @@ export class SkyhookPixiScene {
 		this.trailHead = 0;
 		this.trailCount = 0;
 		this.burstTimer = 0;
+	}
+
+	sampleTrail(x: number, y: number): void {
+		const index = this.trailHead * TRAIL_STRIDE;
+		this.trailRing[index] = x * PIXELS_PER_METER;
+		this.trailRing[index + 1] = y * PIXELS_PER_METER;
+		this.trailHead = (this.trailHead + 1) % TRAIL_POINTS;
+		this.trailCount = Math.min(TRAIL_POINTS, this.trailCount + 1);
 	}
 
 	triggerShake(magnitude: number, durationSec = 0.16): void {
@@ -262,16 +312,8 @@ export class SkyhookPixiScene {
 
 	render(snap: SkyhookPhysicsSnapshot, alpha: number, dt: number, shakeAllowed: boolean): void {
 		if (!this.initialized || this.isContextLost()) return;
-		const px = snap.prevX + (snap.currX - snap.prevX) * alpha;
-		const py = snap.prevY + (snap.currY - snap.prevY) * alpha;
-
-		if (dt > 0) {
-			const baseIdx = this.trailHead * TRAIL_STRIDE;
-			this.trailRing[baseIdx] = px;
-			this.trailRing[baseIdx + 1] = py;
-			this.trailHead = (this.trailHead + 1) % TRAIL_POINTS;
-			if (this.trailCount < TRAIL_POINTS) this.trailCount += 1;
-		}
+		const px = (snap.prevX + (snap.currX - snap.prevX) * alpha) * PIXELS_PER_METER;
+		const py = (snap.prevY + (snap.currY - snap.prevY) * alpha) * PIXELS_PER_METER;
 
 		let shakeX = 0;
 		let shakeY = 0;
@@ -285,70 +327,63 @@ export class SkyhookPixiScene {
 			if (this.shakeTime === 0) this.shakeMagnitude = 0;
 		}
 
-		const camX = px * PIXELS_PER_METER - this.width * 0.34 + shakeX;
-		const camY = py * PIXELS_PER_METER - this.height * 0.5 + shakeY;
+		const camX = px - this.width * 0.34 + shakeX;
+		const camY = py - this.height * 0.5 + shakeY;
 		this.app.stage.position.set(-camX, -camY);
-
-		const g = this.dynamicLayer;
-		const p = this.palette;
-		g.clear();
-
-		// Draw glider trail from ring buffer
-		if (this.trailCount > 1) {
-			for (let i = 1; i < this.trailCount; i += 1) {
-				const iPrev = ((this.trailHead - 1 - i + TRAIL_POINTS) % TRAIL_POINTS) * TRAIL_STRIDE;
-				const iCurr = ((this.trailHead - i + TRAIL_POINTS) % TRAIL_POINTS) * TRAIL_STRIDE;
-				const fade = 1 - i / this.trailCount;
-				g.moveTo(
-					this.trailRing[iPrev] * PIXELS_PER_METER,
-					this.trailRing[iPrev + 1] * PIXELS_PER_METER
-				)
-					.lineTo(
-						this.trailRing[iCurr] * PIXELS_PER_METER,
-						this.trailRing[iCurr + 1] * PIXELS_PER_METER
-					)
-					.stroke({ width: Math.max(1.5, fade * 6), color: p.pod, alpha: fade * 0.45 });
-			}
-		}
-
-		// Candidate lock-on ring
-		if (snap.candidateAnchor && !snap.activeAnchor) {
-			g.circle(
-				snap.candidateAnchor.x * PIXELS_PER_METER,
-				snap.candidateAnchor.y * PIXELS_PER_METER,
-				24
-			).stroke({ width: 2, color: p.reticle, alpha: 0.85 });
-		}
-
-		// Active grapple rope
-		if (snap.activeAnchor) {
-			g.moveTo(px * PIXELS_PER_METER, py * PIXELS_PER_METER)
-				.lineTo(snap.activeAnchor.x * PIXELS_PER_METER, snap.activeAnchor.y * PIXELS_PER_METER)
-				.stroke({ width: 3, color: p.rope, alpha: 0.92 });
-			g.circle(
-				snap.activeAnchor.x * PIXELS_PER_METER,
-				snap.activeAnchor.y * PIXELS_PER_METER,
-				20
-			).stroke({ width: 3, color: p.finish });
-		}
-
-		if (this.burstTimer > 0) {
-			this.burstTimer = Math.max(0, this.burstTimer - dt);
-			const progress = 1 - this.burstTimer / 0.24;
-			g.circle(
-				this.burstX * PIXELS_PER_METER,
-				this.burstY * PIXELS_PER_METER,
-				14 + progress * 38
-			).stroke({ width: 3, color: this.burstColor, alpha: (1 - progress) * 0.85 });
-		}
-
-		// Glider pod
-		const gx = px * PIXELS_PER_METER;
-		const gy = py * PIXELS_PER_METER;
-		g.circle(gx, gy, 13.5).fill({ color: p.pod }).stroke({ width: 3, color: p.podRim });
-		g.circle(gx + 3, gy - 2, 4).fill({ color: 0xffffff, alpha: 0.9 });
-
+		this.updateTrail(px, py);
+		this.updateGrapple(snap, px, py);
+		this.updateBurst(dt);
+		this.pod.position.set(px, py);
 		this.app.render();
+	}
+
+	private updateTrail(px: number, py: number): void {
+		let x = px;
+		let y = py;
+		for (let i = 0; i < this.trailSegments.length; i += 1) {
+			const segment = this.trailSegments[i];
+			if (i + 1 >= this.trailCount) {
+				segment.visible = false;
+				continue;
+			}
+			const offset = ((this.trailHead - 2 - i + TRAIL_POINTS) % TRAIL_POINTS) * TRAIL_STRIDE;
+			const nextX = this.trailRing[offset];
+			const nextY = this.trailRing[offset + 1];
+			const fade = 1 - (i + 1) / this.trailCount;
+			segment.alpha = fade * 0.45;
+			positionLineSprite(segment, x, y, nextX, nextY, Math.max(1.5, fade * 6));
+			x = nextX;
+			y = nextY;
+		}
+	}
+
+	private updateGrapple(snap: SkyhookPhysicsSnapshot, x: number, y: number): void {
+		const anchor = snap.activeAnchor;
+		const candidate = anchor ? null : snap.candidateAnchor;
+		this.candidateRing.visible = Boolean(candidate);
+		if (candidate) {
+			this.candidateRing.position.set(
+				candidate.x * PIXELS_PER_METER,
+				candidate.y * PIXELS_PER_METER
+			);
+		}
+		this.rope.visible = this.anchorRing.visible = Boolean(anchor);
+		if (!anchor) return;
+		const anchorX = anchor.x * PIXELS_PER_METER;
+		const anchorY = anchor.y * PIXELS_PER_METER;
+		positionLineSprite(this.rope, x, y, anchorX, anchorY, 3);
+		this.anchorRing.position.set(anchorX, anchorY);
+	}
+
+	private updateBurst(dt: number): void {
+		this.burstTimer = Math.max(0, this.burstTimer - dt);
+		this.burstRing.visible = this.burstTimer > 0;
+		if (!this.burstRing.visible) return;
+		const remaining = this.burstTimer / 0.24;
+		this.burstRing.position.set(this.burstX * PIXELS_PER_METER, this.burstY * PIXELS_PER_METER);
+		this.burstRing.scale.set((14 + (1 - remaining) * 38) / 30);
+		this.burstRing.tint = this.burstColor;
+		this.burstRing.alpha = remaining * 0.85;
 	}
 
 	getMetrics(bodyCount: number): GameRenderMetrics {

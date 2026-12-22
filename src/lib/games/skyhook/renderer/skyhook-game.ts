@@ -40,6 +40,7 @@ export function createSkyhookGame(): PlayableGame {
 		null;
 	const accumulator = new FixedStepAccumulator();
 	let rafId = 0;
+	let lastHudSyncMs = 0;
 	let lastTimeMs = 0;
 	let hookHeld = false;
 	let activeRunToken: string | null = null;
@@ -99,6 +100,7 @@ export function createSkyhookGame(): PlayableGame {
 	}
 
 	function renderOverlay(): void {
+		syncHud();
 		hud?.renderPhase({
 			phase,
 			save,
@@ -110,13 +112,22 @@ export function createSkyhookGame(): PlayableGame {
 		notifyShell?.();
 	}
 
+	function syncHud(): void {
+		hud?.updateStats(
+			save.selectedCourseId,
+			snapshot.elapsedSeconds,
+			snapshot.speedMps,
+			snapshot.hookChains
+		);
+	}
+
 	function rebuildWorld(courseId: SkyhookCourseId): void {
 		world?.dispose();
 		const course = getSkyhookCourse(courseId);
 		world = new SkyhookRapierWorld(course);
 		scene?.setCourse(course);
 		world.readSnapshot(snapshot);
-		hud?.updateStats(course.id, 0, snapshot.speedMps, 0);
+		syncHud();
 		scene?.render(snapshot, 1, 0, false);
 	}
 
@@ -213,12 +224,12 @@ export function createSkyhookGame(): PlayableGame {
 		const stepResult = accumulator.advance(dt, (fixedDt) => {
 			if (phase !== 'playing' || !world) return;
 			world.step(fixedDt, hookHeld, events);
+			world.readSnapshot(snapshot);
+			scene?.sampleTrail(snapshot.currX, snapshot.currY);
 			if (events.latchedAnchorId) {
 				if (!save.muted) platformAudio.play('skyhook', 'hook_latch');
-				if (events.latchedAnchorId) {
-					const w = world.readSnapshot(snapshot);
-					if (w.activeAnchor) scene?.triggerBurst(w.activeAnchor.x, w.activeAnchor.y, 'latch');
-				}
+				if (snapshot.activeAnchor)
+					scene?.triggerBurst(snapshot.activeAnchor.x, snapshot.activeAnchor.y, 'latch');
 			} else if (events.releasedHook && !save.muted) {
 				platformAudio.play('skyhook', 'hook_release');
 			}
@@ -233,19 +244,15 @@ export function createSkyhookGame(): PlayableGame {
 				scene?.triggerBurst(snapshot.currX, snapshot.currY, 'bounce');
 			}
 			if (events.finished || events.crashed) {
-				world.readSnapshot(snapshot);
 				finishRun(events.finished);
 			}
 		});
 
 		if (phase === 'playing') {
-			world.readSnapshot(snapshot);
-			hud?.updateStats(
-				save.selectedCourseId,
-				snapshot.elapsedSeconds,
-				snapshot.speedMps,
-				snapshot.hookChains
-			);
+			if (nowMs - lastHudSyncMs >= 48) {
+				lastHudSyncMs = nowMs;
+				syncHud();
+			}
 			scene.render(snapshot, stepResult.alpha, dt, shakeEnabled());
 			rafId = requestAnimationFrame(runFrame);
 		}

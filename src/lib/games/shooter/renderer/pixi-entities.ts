@@ -2,7 +2,6 @@ import type { Graphics } from 'pixi.js';
 import type {
 	BarrelSnapshot,
 	EnemySnapshot,
-	ExplosionRingSnapshot,
 	PickupSnapshot,
 	PlayerSnapshot,
 	ProjectileSnapshot,
@@ -103,20 +102,14 @@ export function drawBarrelEntity(g: Graphics, b: BarrelSnapshot, p: ShooterPalet
 
 export function drawEnemyActor(
 	g: Graphics,
-	e: EnemySnapshot,
+	e: Pick<EnemySnapshot, 'kind' | 'radius' | 'hitFlash'>,
 	ex: number,
 	ey: number,
 	p: ShooterPalette
 ): void {
-	const cos = Math.cos(e.aimAngle);
-	const sin = Math.sin(e.aimAngle);
+	const cos = 1;
+	const sin = 0;
 	const fill = e.hitFlash > 0.25 ? 0xf4f4f1 : ENEMY_SPECS[e.kind].colorHex;
-
-	if (e.telegraphRatio > 0) {
-		g.moveTo(ex, ey)
-			.lineTo(ex + cos * 170, ey + sin * 170)
-			.stroke({ width: 1.8, color: 0xe05a55, alpha: 0.35 + e.telegraphRatio * 0.6 });
-	}
 
 	g.ellipse(ex + 3, ey + 4, e.radius, e.radius * 0.78).fill({ color: p.wallShadow, alpha: 0.45 });
 
@@ -167,13 +160,14 @@ export function drawEnemyActor(
 		// Reactor visor
 		traceRotBox(g, ex, ey, cos, sin, -4, -6, 10, 12).fill({ color: 0xe05a55 });
 	}
-
-	if (e.hpRatio < 1) {
-		const bw = e.radius * 2.2;
-		g.rect(ex - bw * 0.5, ey - e.radius - 11, bw, 4).fill({ color: p.enemyHpTrack });
-		g.rect(ex - bw * 0.5, ey - e.radius - 11, bw * e.hpRatio, 4).fill({ color: 0xe05a55 });
-	}
 }
+
+export const MUZZLE_DISTANCE: Readonly<Record<WeaponId, number>> = {
+	pistol: 25,
+	smg: 29,
+	shotgun: 31,
+	railgun: 33
+};
 
 function drawPlayerWeaponSilhouette(
 	g: Graphics,
@@ -183,63 +177,43 @@ function drawPlayerWeaponSilhouette(
 	sin: number,
 	weaponId: WeaponId,
 	p: ShooterPalette
-): number {
+): void {
 	if (weaponId === 'pistol') {
 		traceRotBox(g, px, py, cos, sin, 8, 1, 16, 5)
 			.fill({ color: 0x222830 })
 			.stroke({ width: 1.2, color: p.playerStroke });
 		traceRotBox(g, px, py, cos, sin, 20, 2, 3, 3).fill({ color: 0xf5c948 });
-		return 25;
+		return;
 	}
 	if (weaponId === 'smg') {
 		traceRotBox(g, px, py, cos, sin, 6, 0, 22, 6)
 			.fill({ color: 0x262d36 })
 			.stroke({ width: 1.2, color: p.playerStroke });
 		traceRotBox(g, px, py, cos, sin, 14, 6, 5, 5).fill({ color: p.barrelStripe });
-		return 29;
+		return;
 	}
 	if (weaponId === 'shotgun') {
 		traceRotBox(g, px, py, cos, sin, 2, 0, 26, 7)
 			.fill({ color: 0x45352b })
 			.stroke({ width: 1.2, color: p.playerStroke });
 		traceRotBox(g, px, py, cos, sin, 12, 1, 18, 4).fill({ color: 0x1d232a });
-		return 31;
+		return;
 	}
 	// railgun: twin split accelerator rails + glowing plasma core
 	traceRotBox(g, px, py, cos, sin, 3, -2, 29, 3.2).fill({ color: 0x3b4d5e });
 	traceRotBox(g, px, py, cos, sin, 3, 3.8, 29, 3.2).fill({ color: 0x3b4d5e });
 	traceRotBox(g, px, py, cos, sin, 8, 1.2, 20, 2.6).fill({ color: 0x8cc2eb });
-	return 33;
 }
 
-export function drawPlayerActor(
+export function drawPlayerBody(
 	g: Graphics,
-	snap: PlayerSnapshot,
-	px: number,
-	py: number,
-	p: ShooterPalette,
-	muzzleFlashRatio: number
+	snap: Pick<PlayerSnapshot, 'activeWeapon' | 'hurtFlash' | 'rollCooldownRatio'>,
+	p: ShooterPalette
 ): void {
-	const cos = Math.cos(snap.aimAngle);
-	const sin = Math.sin(snap.aimAngle);
-
-	if (snap.rolling) {
-		g.moveTo(px - cos * 22, py - sin * 22)
-			.lineTo(px - cos * 10 - sin * 10, py - sin * 10 + cos * 10)
-			.moveTo(px - cos * 22, py - sin * 22)
-			.lineTo(px - cos * 10 + sin * 10, py - sin * 10 - cos * 10)
-			.stroke({ width: 2.5, color: p.playerVisor, alpha: 0.8 });
-	}
-	if (snap.invulnerable) {
-		g.moveTo(px - 22, py - 14)
-			.lineTo(px, py - 24)
-			.lineTo(px + 22, py - 14)
-			.lineTo(px + 22, py + 14)
-			.lineTo(px, py + 24)
-			.lineTo(px - 22, py + 14)
-			.closePath()
-			.stroke({ width: 1.8, color: p.playerVisor, alpha: 0.72 });
-	}
+	const px = 0;
+	const py = 0;
+	const cos = 1;
+	const sin = 0;
 
 	g.ellipse(px + 3, py + 4, 17, 14).fill({ color: p.wallShadow, alpha: 0.48 });
 
@@ -263,40 +237,18 @@ export function drawPlayerActor(
 		.fill({ color: bodyFill })
 		.stroke({ width: 2.2, color: p.playerStroke });
 
-	// Equipped firearm + aiming laser sight + muzzle flash starburst
-	const muzzleDist = drawPlayerWeaponSilhouette(g, px, py, cos, sin, snap.activeWeapon, p);
-	const mx = px + cos * muzzleDist;
-	const my = py + sin * muzzleDist;
-	if (snap.activeWeapon === 'railgun' || snap.activeWeapon === 'pistol') {
-		g.moveTo(mx, my)
-			.lineTo(mx + cos * 180, my + sin * 180)
-			.stroke({ width: 1, color: p.spawnGate, alpha: 0.26 });
-	}
-	if (muzzleFlashRatio > 0) {
-		const fLen = 14 * muzzleFlashRatio + 5;
-		const hw = 4.5 * muzzleFlashRatio + 1.5;
-		g.moveTo(mx - sin * hw, my + cos * hw)
-			.lineTo(mx + cos * fLen, my + sin * fLen)
-			.lineTo(mx + sin * hw, my - cos * hw)
-			.closePath()
-			.fill({ color: 0xfef08a, alpha: muzzleFlashRatio });
-	}
+	drawPlayerWeaponSilhouette(g, px, py, cos, sin, snap.activeWeapon, p);
 
 	// Faceted visored helmet on top
 	traceRotBox(g, px, py, cos, sin, -7, -7, 15, 14)
 		.fill({ color: p.playerArmor })
 		.stroke({ width: 1.8, color: p.playerStroke });
 	traceRotBox(g, px, py, cos, sin, 4, -5, 4, 10).fill({ color: p.playerVisor });
-
-	if (snap.reloading) {
-		const endAngle = -Math.PI / 2 + Math.PI * 2 * snap.reloadProgress;
-		g.arc(px, py, 24, -Math.PI / 2, endAngle).stroke({ width: 2.6, color: 0xe8a44a });
-	}
 }
 
 export function drawProjectileBolt(
 	g: Graphics,
-	pr: ProjectileSnapshot,
+	pr: Pick<ProjectileSnapshot, 'fromPlayer' | 'vx' | 'vy' | 'radius' | 'colorHex'>,
 	bx: number,
 	by: number
 ): void {
@@ -329,26 +281,30 @@ export function drawProjectileBolt(
 		.stroke({ width: 1.2, color: 0xf4f4f1 });
 }
 
-export function drawExplosionShockwave(g: Graphics, exp: ExplosionRingSnapshot): void {
-	const progress = 1 - exp.lifeRatio;
-	const r = 24 + progress * exp.maxRadius;
-	const k = r * 0.7;
-	g.moveTo(exp.x - k, exp.y - r)
-		.lineTo(exp.x + k, exp.y - r)
-		.lineTo(exp.x + r, exp.y - k)
-		.lineTo(exp.x + r, exp.y + k)
-		.lineTo(exp.x + k, exp.y + r)
-		.lineTo(exp.x - k, exp.y + r)
-		.lineTo(exp.x - r, exp.y + k)
-		.lineTo(exp.x - r, exp.y - k)
-		.closePath()
-		.fill({ color: 0xdb8c5a, alpha: exp.lifeRatio * 0.16 })
-		.stroke({ width: 4, color: 0xe05a55, alpha: exp.lifeRatio * 0.92 });
+export const EXPLOSION_CORNERS = [
+	[-0.7, -1],
+	[0.7, -1],
+	[1, -0.7],
+	[1, 0.7],
+	[0.7, 1],
+	[-0.7, 1],
+	[-1, 0.7],
+	[-1, -0.7]
+] as const;
+
+export const EXPLOSION_BASE_RADIUS = 24;
+
+export function drawExplosionFill(g: Graphics): void {
+	const corners = EXPLOSION_CORNERS.flatMap(([x, y]) => [
+		x * EXPLOSION_BASE_RADIUS,
+		y * EXPLOSION_BASE_RADIUS
+	]);
+	g.poly(corners).fill({ color: 0xdb8c5a, alpha: 0.16 });
 }
 
-export function drawDynamicReticle(g: Graphics, snap: PlayerSnapshot, p: ShooterPalette): void {
-	const ax = snap.aimX;
-	const ay = snap.aimY;
+export function drawReticle(g: Graphics, p: ShooterPalette): void {
+	const ax = 0;
+	const ay = 0;
 	const s = 12;
 	const c = 5;
 	g.moveTo(ax - s, ay - s + c)
@@ -365,10 +321,4 @@ export function drawDynamicReticle(g: Graphics, snap: PlayerSnapshot, p: Shooter
 		.lineTo(ax - s, ay + s - c)
 		.stroke({ width: 1.8, color: p.reticle, alpha: 0.92 });
 	g.rect(ax - 1.5, ay - 1.5, 3, 3).fill({ color: p.spawnGate });
-	if (snap.reloading) {
-		g.arc(ax, ay, 17, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * snap.reloadProgress).stroke({
-			width: 2,
-			color: 0xe8a44a
-		});
-	}
 }
