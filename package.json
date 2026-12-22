@@ -26,7 +26,7 @@
 		"db:indexes": "node scripts/db-indexes.mjs",
 		"db:migrate": "node scripts/migrate.ts",
 		"verify": "npm run check && npm run lint && npm run test:unit && npm run build",
-		"verify:full": "npm run verify && npm audit --omit=dev --audit-level=high && npm audit --audit-level=critical && MONGODB_URI= npm run test:e2e"
+		"verify:full": "npm run verify && npm audit --omit=dev --audit-level=high && npm audit --audit-level=critical && TEST_MONGODB_URI= REQUIRE_MONGO_INTEGRATION= npm run test:e2e"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",

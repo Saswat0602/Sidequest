@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { defineConfig, devices } from '@playwright/test';
 
 const chromiumLaunchArgs = [
@@ -7,7 +8,14 @@ const chromiumLaunchArgs = [
 	'--ignore-gpu-blocklist'
 ];
 
-const mongoUri = process.env.TEST_MONGODB_URI?.trim() || process.env.MONGODB_URI?.trim() || '';
+const testMongoUri = process.env.TEST_MONGODB_URI?.trim() ?? '';
+if (process.env.REQUIRE_MONGO_INTEGRATION === '1' && !testMongoUri) {
+	throw new Error('REQUIRE_MONGO_INTEGRATION=1 requires an explicit TEST_MONGODB_URI.');
+}
+const testMongoDatabase = testMongoUri ? `side_quest_e2e_${randomUUID().replaceAll('-', '')}` : '';
+const baseURL = 'http://127.0.0.1:4173';
+const previewCommand = 'npm run preview -- --host 127.0.0.1 --port 4173 --strictPort';
+const indexCommand = testMongoUri ? 'npm run db:indexes && ' : '';
 
 export default defineConfig({
 	testDir: './tests/e2e',
@@ -16,8 +24,10 @@ export default defineConfig({
 	forbidOnly: !!process.env.CI,
 	retries: process.env.CI ? 2 : 0,
 	reporter: 'list',
+	metadata: { testMongoDatabase },
+	...(testMongoUri ? { globalTeardown: './tests/e2e/dispose-database.ts' } : {}),
 	use: {
-		baseURL: 'http://127.0.0.1:4173',
+		baseURL,
 		trace: 'on-first-retry'
 	},
 	projects: [
@@ -44,25 +54,19 @@ export default defineConfig({
 		}
 	],
 	webServer: {
-		command: 'npm run build && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
-		url: 'http://127.0.0.1:4173',
-		reuseExistingServer: !process.env.CI && !process.env.TEST_MONGODB_URI,
+		command: `npm run build && ${indexCommand}${previewCommand}`,
+		url: baseURL,
+		reuseExistingServer: false,
 		timeout: 120_000,
 		env: {
-			...process.env,
-			MONGODB_URI: mongoUri,
-			...(mongoUri
-				? {
-						ENABLE_RUNTIME_INDEX_SYNC: 'true',
-						MONGODB_DB_NAME:
-							process.env.MONGODB_DB_NAME ||
-							`side_quest_e2e_${process.env.GITHUB_RUN_ID || 'local'}`,
-						AUTH_SESSION_SECRET:
-							process.env.AUTH_SESSION_SECRET || 'playwright-e2e-session-secret-0123456789abcd',
-						AUTH_ENCRYPTION_KEY:
-							process.env.AUTH_ENCRYPTION_KEY || 'playwright-e2e-encryption-key-0123456789abcd'
-					}
-				: {})
+			MONGODB_URI: testMongoUri,
+			MONGODB_DB_NAME: testMongoDatabase,
+			ENABLE_RUNTIME_INDEX_SYNC: 'false',
+			APP_ORIGIN: baseURL,
+			AUTH_SESSION_SECRET: 'playwright-e2e-session-secret-0123456789abcd',
+			AUTH_ENCRYPTION_KEY: 'playwright-e2e-encryption-key-0123456789abcd',
+			SMTP_HOST: '',
+			SENTRY_DSN: ''
 		}
 	}
 });

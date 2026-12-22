@@ -1,11 +1,6 @@
 import { expect, test } from '@playwright/test';
 
 const testMongoUri = process.env.TEST_MONGODB_URI?.trim() ?? '';
-const requireMongo = process.env.REQUIRE_MONGO_INTEGRATION === '1';
-
-if (requireMongo && !testMongoUri) {
-	throw new Error('REQUIRE_MONGO_INTEGRATION=1 is set but TEST_MONGODB_URI is empty.');
-}
 
 test.describe('Unmocked MongoDB authenticated registration, sync & cross-context recovery', () => {
 	test.skip(!testMongoUri, 'Set TEST_MONGODB_URI to execute unmocked authenticated sync E2E');

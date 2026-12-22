@@ -8,7 +8,7 @@ The audit covers commit `0506374`. Source links point to line numbers in that ba
 
 ## Remediation checklist
 
-Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7) was fixed in `6dcf12a`.
+Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7) was fixed in `6dcf12a`. [P0-8](#p0-8) was fixed in `864615b`.
 
 ### P0 · Resource leaks and data consistency
 
@@ -20,7 +20,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 - [x] [P0-6](#p0-6) Preserve signed-in saves through failed uploads and browser restarts.
 - [x] [P0-7](#p0-7) Recover from runtime failures after a game has started.
 - [x] [P0-8](#p0-8) Preserve independent progress increments across devices.
-- [ ] [P0-9](#p0-9) Keep browser tests isolated from application databases.
+- [x] [P0-9](#p0-9) Keep browser tests isolated from application databases.
 
 ### P1 · Lifecycle, frame pacing, and scale
 
@@ -124,6 +124,10 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 **The browser harness can inherit an application database.** Playwright falls back to ordinary `MONGODB_URI`, accepts an inherited `MONGODB_DB_NAME`, and enables runtime index sync in a local Mongo-connected run where the application permits it. Browser smoke tests can write telemetry even in guest mode. Local server reuse also accepts whatever is listening on the configured port without checking which database mode it uses. CI explicitly clears the app URI for its guest job. Direct local invocations lack that isolation. This is a configuration finding. The audit used disposable databases. [Playwright URI fallback](../playwright.config.ts#L10) · [Server reuse and database environment](../playwright.config.ts#L46) · [Guest CI environment](../.github/workflows/ci.yml#L65) · [Telemetry writes](../src/lib/server/observability/game-telemetry-service.ts#L92)
 
 **Fix.** Require an explicit test URI and a unique test-only database for live browser checks. Clear application DB settings in guest mode, disable server reuse across modes, and apply test indexes out of band. **Verify** config startup with a synthetic inherited app URI and confirm it never reaches the browser server. Run the authenticated fixture against a fresh test database.
+
+**Remediation evidence.** Guest mode cleared an inherited application URI and database name. The harness refused to start required MongoDB tests with only an application URI and refused to reuse an existing HTTP server on the preview port. A live Chromium run used `TEST_MONGODB_URI`, created 30 indexes across 13 collections in a newly generated database before preview, passed the database-mode and authenticated sync tests, and removed the database at teardown. A direct replica-set query confirmed its removal.
+
+With an inherited synthetic application URI, the full guest matrix passed 148 cases with 11 expected skips. The health endpoint reported MongoDB disabled in Chromium, WebKit, and Mobile Chrome. `npm run verify` passed with 228 unit tests, and coverage and all 42 integration tests passed. The previous WebKit geometry assertion passed in this run.
 
 ### P1-1
 

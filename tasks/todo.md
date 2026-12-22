@@ -15,7 +15,7 @@
 - [x] [P0-6](../audit/side-quest-40-game-readiness.md#p0-6) Verify account saves survive upload failures, tab closure, and acknowledgement retries.
 - [x] [P0-7](../audit/side-quest-40-game-readiness.md#p0-7) Verify recovery and cleanup after active frame and resize failures.
 - [x] [P0-8](../audit/side-quest-40-game-readiness.md#p0-8) Verify independent progress increments across devices.
-- [ ] [P0-9](../audit/side-quest-40-game-readiness.md#p0-9) Verify browser-test database isolation.
+- [x] [P0-9](../audit/side-quest-40-game-readiness.md#p0-9) Verify browser-test database isolation.
 - [ ] [P1](../audit/side-quest-40-game-readiness.md#p1--lifecycle-frame-pacing-and-scale) Verify lifecycle, frame pacing, and scale fixes.
 - [ ] [P2](../audit/side-quest-40-game-readiness.md#p2--input-display-and-storage) Verify input, display, and storage fixes.
 

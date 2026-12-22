@@ -8,6 +8,9 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
 
 ## Resolved pitfalls
 
+- **Playwright Could Connect to an Inherited Application Database**
+  - Guest browser runs can send telemetry, so MongoDB must be explicitly disabled even when no one signs in. The harness reads only `TEST_MONGODB_URI` and provisions indexes before starting the test server.
+
 - **Independent Account Saves Lost Progress**
   - Whole-save maximums are legacy baselines. New increments are added once per stream and sequence. Score reconciliation must preserve these counters because a ranked result can arrive before the gameplay save for the same attempt.
 
