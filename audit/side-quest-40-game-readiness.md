@@ -28,7 +28,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 - [x] [P1-2](#p1-2) Give Pixi tickers and global resources a shared owner.
 - [x] [P1-3](#p1-3) Reuse Shooter and Skyhook geometry and throttle HUD updates.
 - [x] [P1-4](#p1-4) Use pooled bitmap combat text in Nebula Dash.
-- [ ] [P1-5](#p1-5) Shorten Skyhook’s cold start and defer optional audio.
+- [x] [P1-5](#p1-5) Shorten Skyhook’s cold start and defer optional audio.
 - [ ] [P1-6](#p1-6) Interpolate Ping Pong and Neon Dash and bound obstacle rendering.
 - [ ] [P1-7](#p1-7) Bind run tokens to attempts across rapid restart.
 - [ ] [P1-8](#p1-8) Make leaderboard pagination deterministic and measure rank queries.
@@ -182,11 +182,28 @@ Fixing commit `e352918`.
 
 `npm run verify` passed 237 unit tests. Targeted Playwright coverage passed 14 tests with 10 expected engine-specific skips, including late asset cancellation, WebGL recovery, and transfer budgets. Nebula’s raw cold load measured 1,419.8 KiB against a 1,580 KiB budget.
 
+Fixing commit `0c85149`.
+
 ### P1-5
 
 **Skyhook serializes heavy startup and waits for optional audio.** The lazy Rapier chunk measured 3.40 MB minified and 1.30 MB gzipped. Skyhook transferred 1.62 MB gzipped through first play. Its loader waits for WASM, Pixi, and audio in sequence. Shooter also blocks readiness on audio. The audio bank fetches and decodes nondeferred cues concurrently, and the manifest-miss path can refill a pack after its release. [Rapier split](../vite.config.ts#L62) · [Skyhook boot](../src/lib/games/skyhook/renderer/skyhook-game.ts#L318) · [Shooter boot](../src/lib/games/shooter/renderer/shooter-game.ts#L346) · [Audio preload](../src/lib/platform/audio/manifest-loader.ts#L281) · [Manifest-miss path](../src/lib/platform/audio/audio-engine.ts#L168)
 
 **Fix.** Measure a separately served WASM binary, overlap independent prerequisites, expose the menu as soon as it is usable, and defer audio beyond first-action cues. Cap decode concurrency and carry the mount epoch across manifest loads. **Verify** cold transfer and time to first action under mobile throttling, plus silent, uncached completion after a delayed audio load resolves following exit.
+
+**Remediation evidence.** Skyhook loads Rapier and Pixi concurrently. The build serves the existing Rapier binary as a versioned WASM asset using wasm-bindgen's URL initializer. Skyhook and Shooter menus are available while audio loads. The shell preloads first-action cues, and starting a run requests music and warms later effects. The shared audio bank runs at most three decodes at once and discards completions from released game packs, including one-shot requests waiting for manifest metadata.
+
+Three cold Chromium runs per build at 390 × 844, 4× CPU slowdown, 120 ms network latency, and 4 Mb/s downstream measured these medians. Transfer is the sum of response bodies through the menu, gzip-estimated for assets other than compressed audio. First action is the Start tap measured from navigation.
+
+| Game    | Raw transfer      | Gzip-estimated transfer | Guest tap to menu | Navigation to first action |
+| ------- | ----------------- | ----------------------- | ----------------- | -------------------------- |
+| Skyhook | 4,232 → 3,381 KiB | 1,621 → 1,227 KiB       | 3.817 → 2.813 s   | 5.213 → 4.213 s            |
+| Shooter | 967 → 911 KiB     | 396 → 339 KiB           | 1.304 → 1.302 s   | 2.960 → 2.935 s            |
+
+The 2,404,467-byte WASM response matched the old embedded binary byte for byte. Production build output no longer emits the oversized Rapier JavaScript chunk warning.
+
+`npm run verify` passed with 239 unit tests. Targeted Playwright passed 36 cases with six expected Chromium-only skips across Chromium, WebKit, and Mobile Chrome. This covered play while a first-action cue was pending, WebKit audio gestures, delayed Pac-Man audio after exit, pause and recovery, and the production transfer budget. Unit tests verified that neither queued nor active decodes refill a released pack. Chromium retired each WebGL context through five return cycles. Heap growth after warm-up was 0.89 MiB for Skyhook and 1.01 MiB for Shooter, tracked in [P1-11](#p1-11). The Vite development server also served Skyhook's separate asset as `application/wasm`.
+
+Fixing commit `ac4c953`.
 
 ### P1-6
 

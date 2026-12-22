@@ -8,6 +8,9 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
 
 ## Resolved pitfalls
 
+- **Rapier's Compat Entry Embedded the Entire WASM Binary**
+  - `serveRapierWasm` in `vite.config.ts` passes the packaged WASM asset URL to the existing wasm-bindgen initializer. On Rapier upgrades, verify the guarded transform, the single `.wasm` request, and the Skyhook transfer budget in the production browser suite.
+
 - **Nebula Combat Labels Shared One Mutable Canvas Text Style**
   - Combat labels share a preloaded bitmap font and retain individual sprite tints. Release the font after destroying the last scene that owns its glyphs.
 

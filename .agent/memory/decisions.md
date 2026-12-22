@@ -2,6 +2,10 @@
 
 Append major cross-cutting architectural choices here so future agents preserve rationale rather than reversing decisions accidentally.
 
+- **Independent game startup and audio loading**:
+  - **Decision**: Overlap required startup tasks and expose the menu as soon as they complete. Load first-action audio through the shell and request larger cues during play. Limit shared decoding to three cues concurrently and retain the originating pack epoch across manifest fetches and decode completion.
+  - **Why**: Slow audio must leave game controls usable. A manifest or decode completing after exit must leave the released pack silent and uncached.
+
 - **Svelte 5 + SvelteKit 3 + Pure TS Game Isolation**:
   - **Decision**: Use HTML5 `<canvas>` 2D (simple arcade), PixiJS v8 + Rapier2D (physics 2D when added), and vanilla Three.js (3D) hosted inside `<GameShell>`. Avoid React, R3F, and monolithic Phaser wrappers.
   - **Why**: Keeps pure simulation testable in Vitest without DOM/WebGL, avoids duplicate UI frameworks, and gives deterministic `destroy()` GPU cleanup.
