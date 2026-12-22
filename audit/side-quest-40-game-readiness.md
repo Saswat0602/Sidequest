@@ -8,7 +8,7 @@ The audit covers commit `0506374`. Source links point to line numbers in that ba
 
 ## Remediation checklist
 
-Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7) was fixed in `6dcf12a`. [P0-8](#p0-8) was fixed in `864615b`.
+Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7) was fixed in `6dcf12a`. [P0-8](#p0-8) was fixed in `864615b`. [P0-9](#p0-9) was fixed in `f8a838e`.
 
 ### P0 · Resource leaks and data consistency
 
