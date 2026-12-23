@@ -600,16 +600,30 @@ describe('API route handlers integrated with hooks.server.ts & repository store'
 		expect(replay.status).toBe(409);
 		expect(await readJson(replay)).toMatchObject({ retryable: false });
 
-		const dailyMe = await callEndpoint(routes.gameScores.GET, jar, {
+		const dailyRequest = {
 			path: '/api/games/kerb-racing/scores?boardKey=club-circuit:time-trial&period=daily&includeMe=1',
 			params: { slug: 'kerb-racing' }
-		});
+		};
+		const guestDaily = await callEndpoint(routes.gameScores.GET, createCookieJar(), dailyRequest);
+		expect(guestDaily.headers.get('Cache-Control')).toBe('private, no-store');
+		const dailyMe = await callEndpoint(routes.gameScores.GET, jar, dailyRequest);
 		expect(dailyMe.headers.get('Cache-Control')).toBe('private, no-store');
 		expect(await readJson(dailyMe)).toMatchObject({
 			online: true,
 			period: 'daily',
 			playerRank: { rank: 1, value: 62_000 }
 		});
+
+		const personalGlobal = { path: '/api/leaderboards/global?includeMe=1' };
+		const guestGlobal = await callEndpoint(
+			routes.globalLeaderboard.GET,
+			createCookieJar(),
+			personalGlobal
+		);
+		expect(guestGlobal.headers.get('Cache-Control')).toBe('private, no-store');
+		const signedGlobal = await callEndpoint(routes.globalLeaderboard.GET, jar, personalGlobal);
+		expect(signedGlobal.headers.get('Cache-Control')).toBe('private, no-store');
+		expect(await readJson(signedGlobal)).toMatchObject({ playerRank: { rank: 1 } });
 
 		const globalAnon = await callEndpoint(routes.globalLeaderboard.GET, createCookieJar(), {
 			path: '/api/leaderboards/global?limit=10'

@@ -33,7 +33,7 @@ export const GET: RequestHandler = async ({ params, url, locals }) => {
 		return json({ online: false, entries: [] }, { headers: { 'Cache-Control': 'no-store' } });
 	}
 
-	const includePlayer = query.data.includeMe && Boolean(locals?.user);
+	const { includeMe } = query.data;
 	const result = await queryUnifiedGameLeaderboard({
 		gamesRepo: repos.games,
 		gameSlug: params.slug,
@@ -41,7 +41,7 @@ export const GET: RequestHandler = async ({ params, url, locals }) => {
 		period: query.data.period,
 		limit: query.data.limit,
 		cursor: query.data.cursor,
-		playerUserId: includePlayer ? locals.user?.id : null
+		playerUserId: includeMe ? locals?.user?.id : null
 	});
 
 	return json(
@@ -54,7 +54,7 @@ export const GET: RequestHandler = async ({ params, url, locals }) => {
 		},
 		{
 			headers: {
-				'Cache-Control': includePlayer
+				'Cache-Control': includeMe
 					? 'private, no-store'
 					: 'public, s-maxage=15, stale-while-revalidate=60'
 			}
