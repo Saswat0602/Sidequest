@@ -5,18 +5,32 @@ import {
 	type ServerAuthConfig
 } from '#lib/server/config/env.js';
 import { getMongoCollections } from '#lib/server/db/mongo.js';
-import { getGameServerPlugin } from '#lib/server/games/registry.js';
+import { getGameServerPlugin, isRegisteredGameSlug } from '#lib/server/games/registry.js';
 import type { GameServerPlugin } from '#lib/server/games/types.js';
 import type { GameFlagDoc } from '#lib/server/repositories/types.js';
 
-const FLAGS_CACHE_SYM = Symbol.for('side_quest_game_flags_cache');
 const FLAGS_CACHE_TTL_MS = 15_000;
+const MAX_AGE_MS = 120_000;
+const RETRY_MS = 5000;
+const WAIT_MS = 500;
 const DEFAULT_MAINTENANCE_REASON = 'This title is temporarily unavailable for maintenance.';
 
+type FlagMap = ReadonlyMap<string, string>;
 interface CachedFlagsEntry {
-	readonly fetchedAtMs: number;
-	readonly disabledReasons: ReadonlyMap<string, string>;
+	flags?: FlagMap;
+	expires: number;
+	refreshAt: number;
+	pending?: Promise<void>;
 }
+
+interface AvailabilityOptions {
+	readonly config?: ServerAuthConfig;
+	readonly loadDbFlags?: () => Promise<readonly GameFlagDoc[]>;
+	readonly requireDecision?: boolean;
+}
+
+const cache = new Map<string, CachedFlagsEntry>();
+const empty: FlagMap = new Map();
 
 export interface GameAvailabilityResult {
 	readonly enabled: boolean;
@@ -29,44 +43,56 @@ export type ResolvedGamePluginResult =
 	| { readonly ok: false; readonly status: 404 | 503; readonly error: string };
 
 export function resetGameFlagsCache(): void {
-	const g = globalThis as Record<symbol, CachedFlagsEntry | undefined>;
-	delete g[FLAGS_CACHE_SYM];
+	cache.clear();
 }
 
 async function defaultLoadDisabledDbFlags(): Promise<readonly GameFlagDoc[]> {
 	const cols = await getMongoCollections();
-	if (!cols) return [];
-	return cols.gameFlags.find({ enabled: false }).toArray();
+	if (!cols) throw new Error('Flag store unavailable');
+	return cols.gameFlags
+		.find({ enabled: false }, { maxTimeMS: 1500, projection: { slug: 1, reason: 1, enabled: 1 } })
+		.toArray();
+}
+
+async function refresh(entry: CachedFlagsEntry, load: () => Promise<readonly GameFlagDoc[]>) {
+	try {
+		const docs = await load();
+		const flags = new Map<string, string>();
+		for (const doc of docs) {
+			if (!doc.enabled)
+				flags.set(doc.slug.trim().toLowerCase(), doc.reason?.trim() || DEFAULT_MAINTENANCE_REASON);
+		}
+		entry.flags = flags;
+		entry.expires = Date.now() + MAX_AGE_MS;
+		entry.refreshAt = Date.now() + FLAGS_CACHE_TTL_MS;
+	} catch {
+		entry.refreshAt = Date.now() + RETRY_MS;
+	}
 }
 
 async function loadCachedDisabledMap(
 	config: ServerAuthConfig,
-	loadDbFlags: () => Promise<readonly GameFlagDoc[]>
-): Promise<ReadonlyMap<string, string>> {
-	if (!isMongoConfigured(config)) {
-		return new Map<string, string>();
-	}
-
-	const g = globalThis as Record<symbol, CachedFlagsEntry | undefined>;
-	const cached = g[FLAGS_CACHE_SYM];
-	const nowMs = Date.now();
-	if (cached && nowMs - cached.fetchedAtMs < FLAGS_CACHE_TTL_MS) {
-		return cached.disabledReasons;
-	}
-
-	try {
-		const docs = await loadDbFlags();
-		const map = new Map<string, string>();
-		for (const doc of docs) {
-			if (!doc.enabled) {
-				map.set(doc.slug.trim().toLowerCase(), doc.reason?.trim() || DEFAULT_MAINTENANCE_REASON);
-			}
+	load: () => Promise<readonly GameFlagDoc[]>
+): Promise<FlagMap | undefined> {
+	if (!isMongoConfigured(config)) return empty;
+	const key = JSON.stringify([config.mongoUri, config.mongoDbName]);
+	const entry: CachedFlagsEntry = cache.get(key) ?? { expires: 0, refreshAt: 0 };
+	cache.set(key, entry);
+	if (Date.now() >= entry.refreshAt) {
+		if (!entry.pending) {
+			// One shared wait deadline. Keep the underlying lookup in flight after a timeout.
+			const lookup = refresh(entry, load).finally(() => {
+				entry.pending = undefined;
+			});
+			let timer: ReturnType<typeof setTimeout>;
+			const deadline = new Promise<void>((resolve) => {
+				timer = setTimeout(resolve, WAIT_MS);
+			});
+			entry.pending = Promise.race([lookup, deadline]).finally(() => clearTimeout(timer));
 		}
-		g[FLAGS_CACHE_SYM] = { fetchedAtMs: nowMs, disabledReasons: map };
-		return map;
-	} catch {
-		return cached?.disabledReasons ?? new Map<string, string>();
+		await entry.pending;
 	}
+	return Date.now() < entry.expires ? entry.flags : undefined;
 }
 
 /**
@@ -74,10 +100,7 @@ async function loadCachedDisabledMap(
  */
 export async function checkGameAvailability(
 	slug: string,
-	options: {
-		readonly config?: ServerAuthConfig;
-		readonly loadDbFlags?: () => Promise<readonly GameFlagDoc[]>;
-	} = {}
+	options: AvailabilityOptions = {}
 ): Promise<GameAvailabilityResult> {
 	const normalizedSlug = slug.trim().toLowerCase();
 	const manifest = getGameBySlug(normalizedSlug);
@@ -105,7 +128,14 @@ export async function checkGameAvailability(
 		config,
 		options.loadDbFlags ?? defaultLoadDisabledDbFlags
 	);
-	const dbReason = dbDisabled.get(normalizedSlug);
+	if (!dbDisabled && options.requireDecision) {
+		return {
+			enabled: false,
+			reason: 'Game availability is temporarily unavailable.',
+			source: 'db'
+		};
+	}
+	const dbReason = dbDisabled?.get(normalizedSlug);
 	if (dbReason !== undefined) {
 		return {
 			enabled: false,
@@ -118,30 +148,36 @@ export async function checkGameAvailability(
 }
 
 /**
- * Resolves a game's server plugin while enforcing the runtime kill-switch (`404` unknown, `503` disabled).
+ * Checks static registration and the runtime kill-switch before importing a plugin (`404` unknown, `503` disabled).
  */
-export async function resolveAvailableGamePlugin(
+export async function checkGameApiAvailability(
 	slug: string,
-	options: {
-		readonly config?: ServerAuthConfig;
-		readonly loadDbFlags?: () => Promise<readonly GameFlagDoc[]>;
-	} = {}
-): Promise<ResolvedGamePluginResult> {
+	options: AvailabilityOptions = {}
+): Promise<{ ok: true } | Extract<ResolvedGamePluginResult, { ok: false }>> {
 	const normalizedSlug = slug.trim().toLowerCase();
 	const manifest = getGameBySlug(normalizedSlug);
 	if (manifest && !isGameAvailableInCatalog(manifest)) {
 		return { ok: false, status: 404, error: 'Game is not available yet.' };
 	}
 
-	const plugin = await getGameServerPlugin(normalizedSlug);
-	if (!plugin) {
+	if (!isRegisteredGameSlug(normalizedSlug)) {
 		return { ok: false, status: 404, error: 'Unknown game slug.' };
 	}
 
-	const availability = await checkGameAvailability(slug, options);
+	const availability = await checkGameAvailability(slug, { ...options, requireDecision: true });
 	if (!availability.enabled) {
 		return { ok: false, status: 503, error: availability.reason };
 	}
 
-	return { ok: true, plugin };
+	return { ok: true };
+}
+
+export async function resolveAvailableGamePlugin(
+	slug: string,
+	options: AvailabilityOptions = {}
+): Promise<ResolvedGamePluginResult> {
+	const decision = await checkGameApiAvailability(slug, options);
+	if (!decision.ok) return decision;
+	const plugin = await getGameServerPlugin(slug);
+	return plugin ? { ok: true, plugin } : { ok: false, status: 404, error: 'Unknown game slug.' };
 }

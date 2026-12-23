@@ -24,7 +24,8 @@ vi.mock('#lib/server/db/container.js', () => ({
 vi.mock('#lib/server/db/mongo.js', () => ({
 	pingMongoDatabase: () => Promise.resolve(mongoPingStatus),
 	getTelemetryCollection: () => Promise.resolve(null),
-	getMongoCollections: () => Promise.resolve(null)
+	getMongoCollections: () =>
+		Promise.resolve({ gameFlags: { find: () => ({ toArray: () => Promise.resolve([]) }) } })
 }));
 
 vi.mock('#lib/server/email/mailer.js', () => ({

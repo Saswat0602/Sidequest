@@ -4,7 +4,7 @@ import { enforceRateLimit, RATE_LIMIT_POLICIES } from '#lib/server/auth/rate-lim
 import { MAX_SCORE_BODY_BYTES, readBoundedJsonBody } from '#lib/server/auth/request-helpers.js';
 import { getServerConfig } from '#lib/server/config/env.js';
 import { getServerRepositories } from '#lib/server/db/container.js';
-import { resolveAvailableGamePlugin } from '#lib/server/games/availability.js';
+import { checkGameApiAvailability } from '#lib/server/games/availability.js';
 import { InactiveAccountError } from '#lib/server/repositories/types.js';
 import { queryUnifiedGameLeaderboard } from '#lib/server/services/game-sync-service.js';
 import { validateGameLeaderboardQuery } from '#lib/server/services/game-sync-validation.js';
@@ -15,7 +15,7 @@ function rejectedScore(error: string, status: number, retryable: boolean): Respo
 }
 
 export const GET: RequestHandler = async ({ params, url, locals }) => {
-	const resolved = await resolveAvailableGamePlugin(params.slug);
+	const resolved = await checkGameApiAvailability(params.slug);
 	if (!resolved.ok) {
 		return json(
 			{ error: resolved.error },
@@ -63,7 +63,7 @@ export const GET: RequestHandler = async ({ params, url, locals }) => {
 };
 
 export const POST: RequestHandler = async ({ request, locals, params }) => {
-	const resolved = await resolveAvailableGamePlugin(params.slug);
+	const resolved = await checkGameApiAvailability(params.slug);
 	if (!resolved.ok) {
 		return rejectedScore(resolved.error, resolved.status, resolved.status === 503);
 	}

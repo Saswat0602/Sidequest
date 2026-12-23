@@ -100,6 +100,68 @@ describe('per-game runtime kill-switch (DISABLED_GAMES & cached game_flags)', ()
 		expect(loadDbFlags).toHaveBeenCalledTimes(1);
 	});
 
+	it('shares cold and expired reads, keeps disabled decisions and backs off during outages', async () => {
+		vi.useFakeTimers();
+		try {
+			const disabled = { _id: 'flag', slug: 'neon-dash', enabled: false, updatedAt: new Date() };
+			const pending = Promise.withResolvers<readonly GameFlagDoc[]>();
+			const loadDbFlags = vi
+				.fn<() => Promise<readonly GameFlagDoc[]>>()
+				.mockReturnValueOnce(pending.promise)
+				.mockRejectedValueOnce(new Error('offline'))
+				.mockResolvedValue([]);
+			const options = { config: ONLINE_CONFIG, loadDbFlags };
+			const burst = () =>
+				Promise.all(Array.from({ length: 16 }, () => checkGameAvailability('neon-dash', options)));
+			const cold = burst();
+			expect(loadDbFlags).toHaveBeenCalledOnce();
+			await vi.advanceTimersByTimeAsync(501);
+			expect((await cold).every((result) => result.enabled)).toBe(true);
+			expect(await resolveAvailableGamePlugin('neon-dash', options)).toMatchObject({
+				ok: false,
+				status: 503
+			});
+			expect(loadDbFlags).toHaveBeenCalledOnce();
+			pending.resolve([disabled]);
+			await vi.advanceTimersByTimeAsync(0);
+			expect((await checkGameAvailability('neon-dash', options)).enabled).toBe(false);
+			await vi.advanceTimersByTimeAsync(15001);
+			expect((await burst()).every((result) => !result.enabled)).toBe(true);
+			await burst();
+			expect(loadDbFlags).toHaveBeenCalledTimes(2);
+			await vi.advanceTimersByTimeAsync(5001);
+			expect((await burst()).every((result) => result.enabled)).toBe(true);
+			expect(loadDbFlags).toHaveBeenCalledTimes(3);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('isolates databases and expires stale decisions after two minutes', async () => {
+		vi.useFakeTimers();
+		try {
+			const loadDbFlags = vi
+				.fn<() => Promise<readonly GameFlagDoc[]>>()
+				.mockResolvedValueOnce([])
+				.mockRejectedValue(new Error('offline'));
+			const options = { config: ONLINE_CONFIG, loadDbFlags };
+			await checkGameAvailability('ping-pong', options);
+			const other = { ...options, config: { ...ONLINE_CONFIG, mongoDbName: 'other' } };
+			expect(await resolveAvailableGamePlugin('ping-pong', other)).toMatchObject({
+				ok: false,
+				status: 503
+			});
+			await vi.advanceTimersByTimeAsync(120001);
+			expect(await resolveAvailableGamePlugin('ping-pong', options)).toMatchObject({
+				ok: false,
+				status: 503
+			});
+			expect((await checkGameAvailability('ping-pong', options)).enabled).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('enforces 503 on /api/games/[slug]/scores when DISABLED_GAMES disables a slug', async () => {
 		vi.resetModules();
 		vi.doMock('#lib/server/config/env.js', async (importOriginal) => {
