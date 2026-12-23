@@ -31,47 +31,63 @@ export async function migrateSideQuestDatabase(
 	const dryRun = options.dryRun === true;
 	const now = options.now ?? new Date();
 
-	const legacyRankings = await targets.globalRankings
-		.find({
+	const legacyRankings = targets.globalRankings.find(
+		{
 			$or: [
 				{ rankingVersion: { $exists: false } },
 				{ rankingVersion: { $lt: GLOBAL_RANKING_VERSION } }
 			]
-		})
-		.toArray();
-
+		},
+		{ batchSize: 64, ...(dryRun ? { projection: { _id: 1 } } : {}) }
+	);
+	let matchedRankings = 0;
 	let upgradedRankings = 0;
-	if (!dryRun) {
-		for (const doc of legacyRankings) {
-			const patch = buildV2GlobalRankingPatch(doc, now);
-			const res = await targets.globalRankings.updateOne(
-				{ userId: doc.userId, rankingVersion: doc.rankingVersion ?? { $exists: false } },
-				{ $set: patch }
-			);
-			if (res.modifiedCount > 0) upgradedRankings += 1;
-		}
+	for await (const doc of legacyRankings) {
+		matchedRankings++;
+		if (dryRun) continue;
+		const patch = buildV2GlobalRankingPatch(doc, now);
+		const result = await targets.globalRankings.updateOne(
+			{
+				_id: doc._id,
+				userId: doc.userId,
+				rankingVersion: doc.rankingVersion ?? { $exists: false },
+				revision: doc.revision ?? { $exists: false }
+			},
+			{ $set: patch }
+		);
+		upgradedRankings += result.modifiedCount;
 	}
 
-	const legacyStates = await targets.gameStates.find({ metrics: { $exists: false } }).toArray();
+	const legacyStates = targets.gameStates.find(
+		{ metrics: { $exists: false } },
+		{ batchSize: 32, ...(dryRun ? { projection: { _id: 1 } } : {}) }
+	);
+	let matchedGameStates = 0;
 	let backfilledMetrics = 0;
-	if (!dryRun) {
-		for (const st of legacyStates) {
-			const plugin = await getGameServerPlugin(st.gameSlug);
-			const metrics = plugin?.extractMetrics?.(st.state);
-			if (!metrics) continue;
-			const res = await targets.gameStates.updateOne(
-				{ userId: st.userId, gameSlug: st.gameSlug, metrics: { $exists: false } },
-				{ $set: { metrics } }
-			);
-			if (res.modifiedCount > 0) backfilledMetrics += 1;
-		}
+	for await (const st of legacyStates) {
+		matchedGameStates++;
+		if (dryRun) continue;
+		const plugin = await getGameServerPlugin(st.gameSlug);
+		const metrics = plugin?.extractMetrics?.(st.state);
+		if (!metrics) continue;
+		const result = await targets.gameStates.updateOne(
+			{
+				_id: st._id,
+				userId: st.userId,
+				gameSlug: st.gameSlug,
+				metrics: { $exists: false },
+				revision: st.revision ?? { $exists: false },
+				updatedAt: st.updatedAt
+			},
+			{ $set: { metrics } }
+		);
+		backfilledMetrics += result.modifiedCount;
 	}
-
 	return {
 		dryRun,
-		matchedRankings: legacyRankings.length,
+		matchedRankings,
 		upgradedRankings,
-		matchedGameStates: legacyStates.length,
+		matchedGameStates,
 		backfilledMetrics
 	};
 }

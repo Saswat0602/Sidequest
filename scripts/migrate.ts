@@ -1,10 +1,8 @@
 import { existsSync } from 'node:fs';
+import { createJiti } from 'jiti';
 import { MongoClient } from 'mongodb';
 import { ensureSideQuestIndexes } from '../src/lib/server/db/index-specs.js';
-import {
-	buildV2GlobalRankingPatch,
-	TARGET_GLOBAL_RANKING_VERSION
-} from '../src/lib/server/db/ranking-migration.js';
+import { TARGET_GLOBAL_RANKING_VERSION } from '../src/lib/server/db/ranking-migration.js';
 
 function loadLocalEnvIfNeeded(): void {
 	if (!process.env.MONGODB_URI && existsSync('.env') && typeof process.loadEnvFile === 'function') {
@@ -39,38 +37,19 @@ async function main(): Promise<void> {
 	try {
 		await client.connect();
 		const db = client.db(mongoDbName);
-		const rankingsCol = db.collection<Record<string, unknown>>('global_rankings');
-		const legacyRankings = await rankingsCol
-			.find({
-				$or: [
-					{ rankingVersion: { $exists: false } },
-					{ rankingVersion: { $lt: TARGET_GLOBAL_RANKING_VERSION } }
-				]
-			})
-			.toArray();
-
-		let upgradedCount = 0;
-		if (!dryRun) {
-			await ensureSideQuestIndexes(db);
-			const now = new Date();
-			for (const doc of legacyRankings) {
-				const patch = buildV2GlobalRankingPatch(doc, now);
-				const res = await rankingsCol.updateOne(
-					{
-						userId: doc.userId,
-						rankingVersion: doc.rankingVersion ?? { $exists: false }
-					},
-					{ $set: patch }
-				);
-				if (res.modifiedCount > 0) upgradedCount += 1;
-			}
-		}
-
-		console.log(
-			dryRun
-				? `[SideQuest Migrate] Dry-run found ${legacyRankings.length} legacy global_rankings documents below v${TARGET_GLOBAL_RANKING_VERSION}.`
-				: `[SideQuest Migrate] Upgraded ${upgradedCount}/${legacyRankings.length} global_rankings documents to v${TARGET_GLOBAL_RANKING_VERSION} in "${mongoDbName}".`
+		const runtime = createJiti(import.meta.url);
+		const { migrateSideQuestDatabase } = await runtime.import<
+			typeof import('../src/lib/server/db/migrations.js')
+		>('../src/lib/server/db/migrations.ts');
+		if (!dryRun) await ensureSideQuestIndexes(db);
+		const report = await migrateSideQuestDatabase(
+			{
+				globalRankings: db.collection('global_rankings'),
+				gameStates: db.collection('game_states')
+			},
+			{ dryRun }
 		);
+		console.log('[SideQuest Migrate]', JSON.stringify(report));
 	} finally {
 		await client.close();
 	}

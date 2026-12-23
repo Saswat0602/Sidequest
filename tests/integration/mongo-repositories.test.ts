@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { streamUserAccountData } from '#lib/server/services/account-export.js';
 import { encryptSensitiveText } from '#lib/server/auth/crypto.js';
 import {
@@ -568,6 +570,75 @@ describe.skipIf(!testMongoUri)(
 			expect(parsed).toHaveProperty('supportTickets.128.id', 'page-0');
 			expect(parsed).toHaveProperty('supportTickets.128.replyEmail', 'export@example.com');
 			expect(archive.match(/"id":"page-/g)).toHaveLength(129);
+		});
+		it('runs the shipped migration on legacy rankings and saves after interruption', async () => {
+			const isolated = client.db('side_quest_cli_' + Date.now());
+			const targets = bindMongoCollections(isolated);
+			const cli = async (...args: string[]) => {
+				const { stdout } = await promisify(execFile)('npm', ['run', 'db:migrate', '--', ...args], {
+					env: { ...process.env, MONGODB_URI: testMongoUri, MONGODB_DB_NAME: isolated.databaseName }
+				});
+				return stdout;
+			};
+			try {
+				const userId = 'legacy-cli';
+				const updatedAt = new Date();
+				await targets.globalRankings.insertOne({
+					userId,
+					handle: userId,
+					arcadePoints: 55,
+					goldMedals: 0,
+					silverMedals: 0,
+					bronzeMedals: 0,
+					raceWins: 0,
+					updatedAt
+				});
+				await targets.gameStates.insertMany(
+					Array.from({ length: 65 }, (_, index) => ({
+						userId: userId + index,
+						gameSlug: 'ping-pong',
+						state: { bestRally: 9, soloWins: 1 },
+						resumeSummary: 'legacy',
+						schemaVersion: 1,
+						updatedAt
+					}))
+				);
+				const dry = await cli('--dry-run');
+				expect(dry).toContain('"matchedGameStates":65');
+				expect(dry).toContain('"matchedRankings":1');
+				expect(
+					await targets.globalRankings.countDocuments({ rankingVersion: { $exists: true } })
+				).toBe(0);
+				expect(await targets.gameStates.countDocuments({ metrics: { $exists: true } })).toBe(0);
+
+				const interrupted = vi
+					.spyOn(targets.gameStates, 'updateOne')
+					.mockRejectedValueOnce(new Error('interrupted'));
+				await expect(migrateSideQuestDatabase(targets)).rejects.toThrow('interrupted');
+				interrupted.mockRestore();
+				expect(await targets.globalRankings.countDocuments({ rankingVersion: 2 })).toBe(1);
+				await targets.globalRankings.insertOne({
+					userId: 'next',
+					handle: 'next',
+					arcadePoints: 10,
+					goldMedals: 0,
+					silverMedals: 0,
+					bronzeMedals: 0,
+					raceWins: 0,
+					updatedAt
+				});
+				const resumed = await cli();
+				expect(resumed).toContain('"upgradedRankings":1');
+				expect(resumed).toContain('"backfilledMetrics":65');
+				expect(await targets.gameStates.countDocuments({ 'metrics.bestScore': '9 rally' })).toBe(
+					65
+				);
+				const again = await cli();
+				expect(again).toContain('"matchedRankings":0');
+				expect(again).toContain('"matchedGameStates":0');
+			} finally {
+				await isolated.dropDatabase();
+			}
 		});
 	}
 );

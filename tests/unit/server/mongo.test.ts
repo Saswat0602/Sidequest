@@ -240,7 +240,7 @@ describe('serverless MongoDB pooling, cache eviction, and out-of-band index sync
 
 		const targets = {
 			globalRankings: {
-				find: () => ({ toArray: () => Promise.resolve(rankingDocs) }),
+				find: () => rankingDocs,
 				updateOne: (filter: { userId: string }, update: { $set: Record<string, unknown> }) => {
 					const target = rankingDocs.find((d) => d.userId === filter.userId);
 					if (target) Object.assign(target, update.$set);
@@ -248,7 +248,7 @@ describe('serverless MongoDB pooling, cache eviction, and out-of-band index sync
 				}
 			},
 			gameStates: {
-				find: () => ({ toArray: () => Promise.resolve(stateDocs) }),
+				find: () => stateDocs,
 				updateOne: (
 					filter: { userId: string; gameSlug: string },
 					update: { $set: Record<string, unknown> }
