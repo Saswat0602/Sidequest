@@ -1,3 +1,4 @@
+import { trackContext, changeResource } from '#lib/platform/engine/runtime-resources.js';
 import 'pixi.js/unsafe-eval';
 import { Application, GlobalResourceRegistry, Ticker, type ApplicationOptions } from 'pixi.js';
 
@@ -12,6 +13,7 @@ export class PixiHost {
 	private initializing = false;
 	private ownsLease = false;
 	private playing = false;
+	private initialized = false;
 
 	constructor(private readonly disposeSceneResources?: () => void) {}
 
@@ -36,6 +38,9 @@ export class PixiHost {
 				eventMode: 'none',
 				eventFeatures: { move: false, globalMove: false, click: false, wheel: false }
 			});
+			this.initialized = true;
+			changeResource('renderers', 1);
+			if ('gl' in this.app.renderer) trackContext(this.app.renderer.gl);
 			if (!this.signal.aborted) {
 				// Pixi accepts null to remove DOM event bindings. Its v8 declaration omits null.
 				const events = this.app.renderer.events as
@@ -75,8 +80,10 @@ export class PixiHost {
 		const owned = this.ownsLease;
 		this.ownsLease = false;
 		try {
-			if (this.app.renderer) this.app.destroy({ removeView: true }, destroyChildren);
-			else this.app.stage.destroy(destroyChildren);
+			if (this.app.renderer) {
+				this.app.destroy({ removeView: true }, destroyChildren);
+				if (this.initialized) changeResource('renderers', -1);
+			} else this.app.stage.destroy(destroyChildren);
 		} finally {
 			try {
 				this.disposeSceneResources?.();

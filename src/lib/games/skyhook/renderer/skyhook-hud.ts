@@ -1,3 +1,4 @@
+import { observeGameTheme } from '#lib/platform/engine/runtime-resources.js';
 import {
 	getSkyhookCourse,
 	SKYHOOK_COURSES,
@@ -281,14 +282,7 @@ export class SkyhookHudOverlay {
 		const onBlur = (): void => {
 			if (callbacks.isPlaying()) callbacks.onAutoPause();
 		};
-		const themeObserver =
-			typeof MutationObserver !== 'undefined'
-				? new MutationObserver(() => callbacks.onThemeToggle())
-				: null;
-		themeObserver?.observe(document.documentElement, {
-			attributes: true,
-			attributeFilter: ['data-theme']
-		});
+		const stopThemeObserver = observeGameTheme(() => callbacks.onThemeToggle());
 
 		window.addEventListener('keydown', onKeyDown);
 		window.addEventListener('keyup', onKeyUp);
@@ -300,7 +294,7 @@ export class SkyhookHudOverlay {
 
 		return () => {
 			detachGuards();
-			themeObserver?.disconnect();
+			stopThemeObserver?.();
 			window.removeEventListener('keydown', onKeyDown);
 			window.removeEventListener('keyup', onKeyUp);
 			this.canvasSlot.removeEventListener('pointerdown', onPointerDown);

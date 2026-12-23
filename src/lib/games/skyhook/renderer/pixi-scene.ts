@@ -1,7 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import type { SkyhookCourseDefinition } from '#lib/games/skyhook/game/courses.js';
 import type { SkyhookPhysicsSnapshot } from '#lib/games/skyhook/renderer/rapier-world.js';
-import type { GameRenderMetrics } from '#lib/platform/engine/types.js';
 import { PixiHost } from '#lib/platform/engine/pixi-host.js';
 import { createLineSprite, positionLineSprite } from '#lib/platform/engine/pixi-line.js';
 import {
@@ -384,14 +383,6 @@ export class SkyhookPixiScene {
 		this.burstRing.scale.set((14 + (1 - remaining) * 38) / 30);
 		this.burstRing.tint = this.burstColor;
 		this.burstRing.alpha = remaining * 0.85;
-	}
-
-	getMetrics(bodyCount: number): GameRenderMetrics {
-		return {
-			drawCalls: 2,
-			geometries: bodyCount,
-			textures: this.trailCount
-		};
 	}
 
 	destroy(): void {

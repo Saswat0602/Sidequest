@@ -1,3 +1,4 @@
+import { requestGameFrame, retireGameFrame } from '#lib/platform/engine/runtime-resources.js';
 import { createRankedRun } from '#lib/platform/progression/ranked-run.js';
 import { guardGameCallback } from '#lib/platform/engine/runtime-recovery.js';
 import type {
@@ -87,6 +88,7 @@ export function createShooterGame(): PlayableGame {
 	function stopLoop(): void {
 		if (rafId !== 0) {
 			cancelAnimationFrame(rafId);
+			retireGameFrame(rafId);
 			rafId = 0;
 		}
 		scene?.setTickerActive(false);
@@ -199,6 +201,7 @@ export function createShooterGame(): PlayableGame {
 	let runFrame: FrameRequestCallback = frame;
 
 	function frame(nowMs: number): void {
+		retireGameFrame(rafId);
 		if (destroyed || !isActivePlay() || !scene || scene.isContextLost()) {
 			rafId = 0;
 			return;
@@ -209,7 +212,7 @@ export function createShooterGame(): PlayableGame {
 		if (hitstopRemaining > 0) {
 			hitstopRemaining = Math.max(0, hitstopRemaining - dt);
 			scene.render(sim.getSnapshot(), 1, dt, shakeEnabled());
-			rafId = requestAnimationFrame(runFrame);
+			rafId = requestGameFrame(runFrame);
 			return;
 		}
 
@@ -233,7 +236,7 @@ export function createShooterGame(): PlayableGame {
 				hud?.updateStats(snap.summary);
 			}
 			scene.render(snap, stepResult.alpha, dt, shakeEnabled());
-			rafId = requestAnimationFrame(runFrame);
+			rafId = requestGameFrame(runFrame);
 		}
 	}
 
@@ -242,7 +245,7 @@ export function createShooterGame(): PlayableGame {
 		scene?.setTickerActive(true);
 		lastTimeMs = performance.now();
 		accumulator.reset();
-		rafId = requestAnimationFrame(runFrame);
+		rafId = requestGameFrame(runFrame);
 	}
 
 	return {
@@ -353,8 +356,6 @@ export function createShooterGame(): PlayableGame {
 			scene.setArena(sim.getSnapshot().arena);
 			scene.render(sim.getSnapshot(), 1, 0, false);
 			renderOverlay();
-
-			ctx.registerMetricsProvider?.(() => scene?.getMetrics() ?? null);
 			unregisterBridge =
 				ctx.registerShellBridge?.({
 					canPause: () =>

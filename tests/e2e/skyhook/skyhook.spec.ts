@@ -1,12 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-
-async function readTelemetryMetrics(page: Page): Promise<{ dc: number; g: number; t: number }> {
-	const text = (await page.getByTestId('perf-monitor').textContent()) ?? '';
-	const dc = Number(/DC:(\d+)/.exec(text)?.[1] ?? -1);
-	const g = Number(/G:(\d+)/.exec(text)?.[1] ?? -1);
-	const t = Number(/T:(\d+)/.exec(text)?.[1] ?? -1);
-	return { dc, g, t };
-}
+import { expect, test } from '@playwright/test';
+import { checkHubCycles } from '../runtime-resources.js';
 
 test.describe('Skyhook (Game #4 — PixiJS v8 + Rapier2D WASM imperative lifecycle)', () => {
 	test('loads via GameShell, runs Rapier2D rope physics via keyboard, toggles theme cleanly, and respects 0-leak 5x cycling', async ({
@@ -60,26 +53,7 @@ test.describe('Skyhook (Game #4 — PixiJS v8 + Rapier2D WASM imperative lifecyc
 		await page.getByTestId('skyhook-resume-btn').click();
 		await expect(page.getByTestId('skyhook-pause-modal')).toHaveCount(0);
 
-		const baseline = await readTelemetryMetrics(page);
-		expect(baseline.dc).toBeGreaterThanOrEqual(1);
-		expect(baseline.g).toBeGreaterThanOrEqual(1);
-
-		// 5x enter/exit leak check back to Hub and into Skyhook
-		for (let i = 0; i < 4; i += 1) {
-			await page.getByTestId('shell-hub-link').click();
-			await expect(page).toHaveURL('/');
-			await page.getByTestId('play-game-skyhook').click();
-			await expect(page.getByTestId('skyhook-menu')).toBeVisible({ timeout: 15_000 });
-		}
-
-		await page.getByTestId('skyhook-start-btn').click();
-		await expect(page.getByTestId('skyhook-menu')).toHaveCount(0);
-		await expect.poll(async () => (await readTelemetryMetrics(page)).g).toBeGreaterThanOrEqual(1);
-		const after5x = await readTelemetryMetrics(page);
-		expect(after5x.dc).toBeLessThanOrEqual(baseline.dc);
-		expect(after5x.g).toBeLessThanOrEqual(baseline.g + 1);
-		expect(after5x.t).toBeLessThanOrEqual(baseline.t + 1);
-
+		await checkHubCycles(page, 'skyhook', 'skyhook-menu');
 		expect(errors).toEqual([]);
 	});
 

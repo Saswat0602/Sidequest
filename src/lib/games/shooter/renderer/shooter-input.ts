@@ -1,3 +1,4 @@
+import { observeGameTheme } from '#lib/platform/engine/runtime-resources.js';
 import type { ShooterInputFrame, WeaponId } from '#lib/games/shooter/game/types.js';
 import { attachPlaySurfaceGuards } from '#lib/platform/input/surface-guards.js';
 
@@ -157,14 +158,7 @@ export class ShooterInputController {
 			if (cb.isPlaying()) cb.onAutoPause();
 		};
 
-		const themeObserver =
-			typeof MutationObserver !== 'undefined'
-				? new MutationObserver(() => cb.onThemeToggle())
-				: null;
-		themeObserver?.observe(document.documentElement, {
-			attributes: true,
-			attributeFilter: ['data-theme']
-		});
+		const stopThemeObserver = observeGameTheme(() => cb.onThemeToggle());
 
 		window.addEventListener('keydown', onKeyDown);
 		window.addEventListener('keyup', onKeyUp);
@@ -178,7 +172,7 @@ export class ShooterInputController {
 
 		return () => {
 			detachGuards();
-			themeObserver?.disconnect();
+			stopThemeObserver?.();
 			window.removeEventListener('keydown', onKeyDown);
 			window.removeEventListener('keyup', onKeyUp);
 			surface.removeEventListener('pointermove', onPointerMove);

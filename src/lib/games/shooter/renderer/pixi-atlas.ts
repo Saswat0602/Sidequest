@@ -1,3 +1,4 @@
+import { trackTexture } from '#lib/platform/engine/runtime-resources.js';
 import { Container, Graphics, Rectangle, Texture, type Renderer, type Sprite } from 'pixi.js';
 import type { EnemyKind, WeaponId } from '#lib/games/shooter/game/types.js';
 import { ENEMY_SPECS } from '#lib/games/shooter/game/weapons.js';
@@ -127,6 +128,7 @@ export function bakeShooterAtlas(renderer: Renderer, palette: ShooterPalette) {
 			resolution: 1.5,
 			antialias: true
 		});
+		trackTexture(atlas.source);
 		const tiles = frames.map(
 			({ frame, anchor }) => new Texture({ source: atlas.source, frame, defaultAnchor: anchor })
 		);

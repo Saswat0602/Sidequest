@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+	import { enableResourceTracking } from '#lib/platform/engine/runtime-resources.js';
 	import { resolve } from '$app/paths';
 	import { onMount, setContext } from 'svelte';
 	import { platformAudio } from '#lib/platform/audio/audio-engine.js';
@@ -197,6 +198,7 @@
 		reportGameTelemetry({ gameSlug: slug, event: 'game_start' });
 		if (new URLSearchParams(window.location.search).get('perf') === '1') {
 			perfSessionEnabled = true;
+			enableResourceTracking();
 		}
 		showPerf = perfSessionEnabled;
 		audioMutedFallback = platformAudio.muted;

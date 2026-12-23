@@ -9,7 +9,6 @@ import {
 } from '#lib/games/shooter/renderer/pixi-palette.js';
 import { getCappedDevicePixelRatio } from '#lib/platform/display/canvas-viewport.js';
 import { PixiHost } from '#lib/platform/engine/pixi-host.js';
-import type { GameRenderMetrics } from '#lib/platform/engine/types.js';
 import {
 	observeWebGLContext,
 	type WebGLContextCallbacks
@@ -33,7 +32,6 @@ export class ShooterPixiScene {
 	private muzzleFlashTime = 0;
 	private muzzleFlashMax = 0.065;
 	private initialized = false;
-	private activeEntityCount = 0;
 	private webglContext: ReturnType<typeof observeWebGLContext> | null = null;
 
 	constructor() {
@@ -159,7 +157,7 @@ export class ShooterPixiScene {
 		if (this.muzzleFlashTime > 0) this.muzzleFlashTime = Math.max(0, this.muzzleFlashTime - dt);
 
 		const flashRatio = this.muzzleFlashMax > 0 ? this.muzzleFlashTime / this.muzzleFlashMax : 0;
-		this.activeEntityCount = this.actors.update(snap, alpha, dt, px, py, this.palette, flashRatio);
+		this.actors.update(snap, alpha, dt, px, py, this.palette, flashRatio);
 		this.app.render();
 	}
 
@@ -220,10 +218,6 @@ export class ShooterPixiScene {
 	private redrawStaticArena(): void {
 		if (!this.arena) return;
 		drawArenaStatic(this.staticLayer, this.arena, this.palette);
-	}
-
-	getMetrics(): GameRenderMetrics {
-		return { drawCalls: 2, geometries: this.activeEntityCount, textures: 2 };
 	}
 
 	destroy(): void {

@@ -1,3 +1,4 @@
+import { trackVoice } from '#lib/platform/engine/runtime-resources.js';
 import type { AudioPackId } from '#lib/platform/audio/manifest.js';
 import { clampAudio } from '#lib/platform/audio/manifest-loader.js';
 import type {
@@ -99,6 +100,7 @@ export function scheduleSfxVoice(
 	}
 
 	src.start(0);
+	trackVoice(src);
 }
 
 export function playSynthToneOnBus(
@@ -123,6 +125,7 @@ export function playSynthToneOnBus(
 		gain.disconnect();
 	};
 	osc.start(now);
+	trackVoice(osc);
 	osc.stop(now + duration);
 }
 
@@ -170,6 +173,7 @@ export function startBgmVoice(
 	src.connect(voiceGain);
 	voiceGain.connect(bgmGain);
 	src.start(0);
+	trackVoice(src);
 	return { id, packId, source: src, gain: voiceGain };
 }
 
@@ -192,6 +196,7 @@ export function startLoopVoice(
 	src.connect(voiceGain);
 	voiceGain.connect(sfxGain);
 	src.start(0);
+	trackVoice(src);
 	return { id, packId, source: src, gain: voiceGain };
 }
 

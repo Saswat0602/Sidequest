@@ -1,3 +1,4 @@
+import { requestGameFrame, retireGameFrame } from '#lib/platform/engine/runtime-resources.js';
 import { createRankedRun } from '#lib/platform/progression/ranked-run.js';
 import { guardGameCallback } from '#lib/platform/engine/runtime-recovery.js';
 import {
@@ -94,6 +95,7 @@ export function createSkyhookGame(): PlayableGame {
 	function stopLoop(): void {
 		if (rafId !== 0) {
 			cancelAnimationFrame(rafId);
+			retireGameFrame(rafId);
 			rafId = 0;
 		}
 		scene?.setTickerActive(false);
@@ -188,6 +190,7 @@ export function createSkyhookGame(): PlayableGame {
 	let runFrame: FrameRequestCallback = frame;
 
 	function frame(nowMs: number): void {
+		retireGameFrame(rafId);
 		if (destroyed || phase !== 'playing' || !world || !scene || scene.isContextLost()) {
 			rafId = 0;
 			return;
@@ -197,7 +200,7 @@ export function createSkyhookGame(): PlayableGame {
 		if (hitstopRemaining > 0) {
 			hitstopRemaining = Math.max(0, hitstopRemaining - dt);
 			scene.render(snapshot, 1, dt, shakeEnabled());
-			rafId = requestAnimationFrame(runFrame);
+			rafId = requestGameFrame(runFrame);
 			return;
 		}
 
@@ -234,7 +237,7 @@ export function createSkyhookGame(): PlayableGame {
 				syncHud();
 			}
 			scene.render(snapshot, stepResult.alpha, dt, shakeEnabled());
-			rafId = requestAnimationFrame(runFrame);
+			rafId = requestGameFrame(runFrame);
 		}
 	}
 
@@ -243,7 +246,7 @@ export function createSkyhookGame(): PlayableGame {
 		scene?.setTickerActive(true);
 		lastTimeMs = performance.now();
 		accumulator.reset();
-		rafId = requestAnimationFrame(runFrame);
+		rafId = requestGameFrame(runFrame);
 	}
 
 	function setHook(held: boolean): void {
@@ -337,8 +340,6 @@ export function createSkyhookGame(): PlayableGame {
 			if (destroyed) return;
 			rebuildWorld(save.selectedCourseId);
 			renderOverlay();
-
-			ctx.registerMetricsProvider?.(() => scene?.getMetrics(snapshot.bodyCount) ?? null);
 			unregisterBridge =
 				ctx.registerShellBridge?.({
 					canPause: () => !nextScene.isContextLost() && (phase === 'playing' || phase === 'paused'),

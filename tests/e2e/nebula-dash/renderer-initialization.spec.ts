@@ -1,3 +1,4 @@
+import { readResources, expectReleased } from '../runtime-resources.js';
 import { expect, test, type Page } from '@playwright/test';
 
 function installRendererProbe(failRasterization: boolean): void {
@@ -85,12 +86,13 @@ declare global {
 
 async function startDelayedLaunch(page: Page, failRasterization = false): Promise<void> {
 	await page.addInitScript(installRendererProbe, failRasterization);
-	await page.goto('/games/nebula-dash');
+	await page.goto('/games/nebula-dash?perf=1');
 	await page.getByTestId('guest-continue-btn').click();
 	await expect
 		.poll(() => page.evaluate(() => window.nebulaRendererProbe.waiting()))
 		.toBeGreaterThan(0);
 	await expect.poll(() => page.evaluate(() => window.nebulaRendererProbe.live())).toBe(1);
+	expect(await readResources(page)).toMatchObject({ renderers: 1, contexts: 1 });
 }
 
 test('releases a renderer abandoned during sprite loading without affecting its replacement', async ({
@@ -100,6 +102,7 @@ test('releases a renderer abandoned during sprite loading without affecting its 
 	await startDelayedLaunch(page);
 	await page.getByTestId('shell-hub-link').click();
 	await expect(page).toHaveURL('/');
+	await expectReleased(page);
 	await expect.poll(() => page.evaluate(() => window.nebulaRendererProbe.live())).toBe(0);
 	await page.evaluate(() => window.nebulaRendererProbe.allowNewLoads());
 	await page.getByTestId('play-game-nebula-dash').click();
@@ -125,6 +128,7 @@ test('releases the renderer when sprite rasterization fails after Pixi init', as
 	const retry = page.getByRole('button', { name: 'Retry Launch' });
 	await expect(retry).toBeVisible();
 	await expect.poll(() => page.evaluate(() => window.nebulaRendererProbe.live())).toBe(0);
+	await expectReleased(page);
 	await retry.click();
 	await expect(page.getByTestId('nebula-deploy-btn')).toBeVisible();
 });

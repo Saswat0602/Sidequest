@@ -1,3 +1,8 @@
+import {
+	observeGameTheme,
+	requestGameFrame,
+	retireGameFrame
+} from '#lib/platform/engine/runtime-resources.js';
 import { createRankedRun } from '#lib/platform/progression/ranked-run.js';
 import { guardGameCallback } from '#lib/platform/engine/runtime-recovery.js';
 import { NebulaSimulation } from '#lib/games/nebula-dash/game/engine.js';
@@ -62,7 +67,7 @@ export function createNebulaDashGame(): PlayableGame {
 	let ranked: ReturnType<typeof createRankedRun> | undefined;
 	let notifyShell: (() => void) | null = null;
 	let unregisterBridge: (() => void) | null = null;
-	let themeObserver: MutationObserver | null = null;
+	let stopThemeObserver: (() => void) | null = null;
 	let cleanupListeners: (() => void) | null = null;
 
 	const isRunningPhase = (): boolean => sim.phase === 'playing' || sim.phase === 'warping';
@@ -70,6 +75,7 @@ export function createNebulaDashGame(): PlayableGame {
 	function stopLoop(): void {
 		if (rafId !== 0) {
 			cancelAnimationFrame(rafId);
+			retireGameFrame(rafId);
 			rafId = 0;
 		}
 		scene?.setTickerActive(false);
@@ -160,6 +166,7 @@ export function createNebulaDashGame(): PlayableGame {
 	let runFrame: FrameRequestCallback = frame;
 
 	function frame(nowMs: number): void {
+		retireGameFrame(rafId);
 		if (destroyed || !isRunningPhase() || !scene || scene.isContextLost() || !input) {
 			rafId = 0;
 			return;
@@ -170,7 +177,7 @@ export function createNebulaDashGame(): PlayableGame {
 		if (hitstopRemaining > 0) {
 			hitstopRemaining = Math.max(0, hitstopRemaining - dt);
 			scene.render(sim, 1, dt * 0.25);
-			rafId = requestAnimationFrame(runFrame);
+			rafId = requestGameFrame(runFrame);
 			return;
 		}
 
@@ -208,7 +215,7 @@ export function createNebulaDashGame(): PlayableGame {
 		audio.syncMusicAndAmbience(sim, save.muted);
 		scene.render(sim, stepResult.alpha, dt);
 		syncHud(false);
-		rafId = requestAnimationFrame(runFrame);
+		rafId = requestGameFrame(runFrame);
 	}
 
 	function startLoop(): void {
@@ -217,7 +224,7 @@ export function createNebulaDashGame(): PlayableGame {
 		platformAudio.unlock();
 		scene?.setTickerActive(true);
 		lastTimeMs = performance.now();
-		rafId = requestAnimationFrame(runFrame);
+		rafId = requestGameFrame(runFrame);
 	}
 
 	return {
@@ -330,8 +337,6 @@ export function createNebulaDashGame(): PlayableGame {
 				onDash: () => input?.triggerDash(),
 				onEmp: () => input?.triggerEmp()
 			});
-
-			ctx.registerMetricsProvider?.(() => nextScene.getRenderMetrics());
 			unregisterBridge =
 				ctx.registerShellBridge?.({
 					canPause: () =>
@@ -361,15 +366,11 @@ export function createNebulaDashGame(): PlayableGame {
 					}
 				}) ?? null;
 
-			themeObserver = new MutationObserver(
+			stopThemeObserver = observeGameTheme(
 				guardGameCallback(() => {
 					nextScene.setTheme(isNightTheme());
 				}, ctx.reportFailure)
 			);
-			themeObserver.observe(document.documentElement, {
-				attributes: true,
-				attributeFilter: ['data-theme']
-			});
 
 			const onVisChange = (): void => {
 				if (document.hidden && isRunningPhase()) pauseGame();
@@ -425,8 +426,8 @@ export function createNebulaDashGame(): PlayableGame {
 			stopLoop();
 			cleanupListeners?.();
 			cleanupListeners = null;
-			themeObserver?.disconnect();
-			themeObserver = null;
+			stopThemeObserver?.();
+			stopThemeObserver = null;
 			unregisterBridge?.();
 			unregisterBridge = null;
 			input?.destroy();

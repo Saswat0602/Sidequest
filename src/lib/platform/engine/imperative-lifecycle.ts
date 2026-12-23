@@ -1,3 +1,4 @@
+import { changeResource } from '#lib/platform/engine/runtime-resources.js';
 import type {
 	GameRenderMetrics,
 	GameShellControlsBridge,
@@ -28,7 +29,10 @@ export function mountImperativeGame(options: ImperativeMountOptions): () => void
 	let observer: ResizeObserver | null = null;
 
 	const disposeOwned = (): void => {
-		observer?.disconnect();
+		if (observer) {
+			observer.disconnect();
+			changeResource('observers', -1);
+		}
 		observer = null;
 		if (ownedInstance) {
 			const target = ownedInstance;
@@ -87,6 +91,7 @@ export function mountImperativeGame(options: ImperativeMountOptions): () => void
 						}
 					}, fail)
 				);
+				changeResource('observers', 1);
 				observer.observe(options.host);
 			}
 

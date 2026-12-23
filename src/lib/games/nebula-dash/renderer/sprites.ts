@@ -1,3 +1,4 @@
+import { trackTexture } from '#lib/platform/engine/runtime-resources.js';
 import { Texture } from 'pixi.js';
 import type { SpriteKey } from '#lib/games/nebula-dash/game/types.js';
 import { createSpriteDataUri, NEBULA_SVG_DEFS } from '#lib/games/nebula-dash/renderer/svg-defs.js';
@@ -137,6 +138,7 @@ export async function createNebulaTextureBank(signal: AbortSignal): Promise<Nebu
 	const allTextures: Texture[] = [];
 	const own = (texture: Texture): Texture => {
 		allTextures.push(texture);
+		trackTexture(texture.source);
 		return texture;
 	};
 	const destroy = (): void => {

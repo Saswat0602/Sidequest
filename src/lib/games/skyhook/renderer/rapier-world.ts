@@ -1,3 +1,4 @@
+import { changeResource } from '#lib/platform/engine/runtime-resources.js';
 import RAPIER from '@dimforge/rapier2d-compat';
 import {
 	type SkyhookAnchorNode,
@@ -67,6 +68,7 @@ export class SkyhookRapierWorld {
 	constructor(course: SkyhookCourseDefinition) {
 		this.course = course;
 		this.world = new RAPIER.World({ x: 0, y: 17.5 });
+		changeResource('worlds', 1);
 
 		const playerDesc = RAPIER.RigidBodyDesc.dynamic()
 			.setTranslation(course.start.x, course.start.y)
@@ -283,6 +285,7 @@ export class SkyhookRapierWorld {
 		if (this.world) {
 			try {
 				this.world.free();
+				changeResource('worlds', -1);
 			} catch {
 				// Ignore already-freed WASM world during abort teardown
 			}

@@ -1,12 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-
-async function readTelemetryMetrics(page: Page): Promise<{ dc: number; g: number; t: number }> {
-	const text = (await page.getByTestId('perf-monitor').textContent()) ?? '';
-	const dc = Number(/DC:(\d+)/.exec(text)?.[1] ?? -1);
-	const g = Number(/G:(\d+)/.exec(text)?.[1] ?? -1);
-	const t = Number(/T:(\d+)/.exec(text)?.[1] ?? -1);
-	return { dc, g, t };
-}
+import { expect, test } from '@playwright/test';
+import { checkHubCycles } from '../runtime-resources.js';
 
 test.describe('Nebula Dash (Game #7 — PixiJS v8 Vertical Tactical Space Combat)', () => {
 	test('launches via GameShell, hot-swaps fighters from upper HUD & keys, fires Dash/EMP, switches theme, and passes 5x ?perf=1 leak check', async ({
@@ -73,25 +66,7 @@ test.describe('Nebula Dash (Game #7 — PixiJS v8 Vertical Tactical Space Combat
 		await page.getByTestId('nebula-resume-btn').click();
 		await expect(page.getByTestId('nebula-pause-overlay')).toBeHidden();
 
-		const baseline = await readTelemetryMetrics(page);
-		expect(baseline.dc).toBeGreaterThanOrEqual(1);
-		expect(baseline.t).toBe(24);
-
-		// 5x enter/exit leak check back to Hub and into Nebula Dash
-		for (let i = 0; i < 4; i += 1) {
-			await page.getByTestId('shell-hub-link').click();
-			await expect(page).toHaveURL('/');
-			await page.getByTestId('play-game-nebula-dash').click();
-			await expect(page.getByTestId('nebula-menu-overlay')).toBeVisible({ timeout: 15_000 });
-		}
-
-		await page.getByTestId('nebula-deploy-btn').click();
-		await expect(page.getByTestId('nebula-menu-overlay')).toBeHidden();
-		await expect.poll(async () => (await readTelemetryMetrics(page)).t).toBe(24);
-		const after5x = await readTelemetryMetrics(page);
-		expect(after5x.t).toBeLessThanOrEqual(baseline.t);
-		expect(after5x.g).toBeLessThanOrEqual(baseline.g + 2);
-
+		await checkHubCycles(page, 'nebula-dash', 'nebula-menu-overlay');
 		expect(errors).toEqual([]);
 	});
 

@@ -14,7 +14,6 @@ import {
 } from '#lib/games/nebula-dash/renderer/sprites.js';
 import { getCappedDevicePixelRatio } from '#lib/platform/display/canvas-viewport.js';
 import { PixiHost } from '#lib/platform/engine/pixi-host.js';
-import type { GameRenderMetrics } from '#lib/platform/engine/types.js';
 import {
 	observeWebGLContext,
 	type WebGLContextCallbacks
@@ -45,7 +44,6 @@ export class NebulaPixiScene {
 	private flashAlpha = 0;
 	private flashColor = 0x68c3c9;
 	private initialized = false;
-	private activeDrawCount = 0;
 	private webglContext: ReturnType<typeof observeWebGLContext> | null = null;
 
 	async init(
@@ -185,7 +183,7 @@ export class NebulaPixiScene {
 		if (!this.initialized || !this.rig || this.isContextLost()) return;
 
 		this.rig.updateBackdrop(this.width, this.height, dt, sim, this.palette);
-		this.activeDrawCount = this.rig.syncSimulation(sim, alpha, this.palette);
+		this.rig.syncSimulation(sim, alpha, this.palette);
 
 		let sx = 0;
 		let sy = 0;
@@ -214,14 +212,6 @@ export class NebulaPixiScene {
 		}
 
 		this.app.renderer.render(this.app.stage);
-	}
-
-	getRenderMetrics(): GameRenderMetrics {
-		return {
-			drawCalls: Math.max(1, Math.ceil(this.activeDrawCount / 6)),
-			geometries: 12,
-			textures: this.bank ? 24 : 0
-		};
 	}
 
 	destroy(): void {
