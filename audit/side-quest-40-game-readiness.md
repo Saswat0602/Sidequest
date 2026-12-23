@@ -45,7 +45,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 ### P2 · Input, display, and storage
 
 - [x] [P2-1](#p2-1) Track pointer ownership through release and capture loss.
-- [ ] [P2-2](#p2-2) Refresh DPR and match pointer mapping to the render transform.
+- [x] [P2-2](#p2-2) Refresh DPR and match pointer mapping to the render transform.
 - [ ] [P2-3](#p2-3) Prefer the newest valid ghost and close late IndexedDB handles.
 - [ ] [P2-4](#p2-4) Stop background work and guard stale account and leaderboard requests.
 - [ ] [P2-5](#p2-5) Keep requests for personalized ranks out of the shared cache.
@@ -336,6 +336,10 @@ Fixing commit `68ccc12`.
 ### P2-2
 
 **DPR and pointer mapping can drift after resize.** Shooter and Skyhook calculate DPR at init but do not recalculate it on resize. Shooter also omits shake and CSS-to-logical scaling from its inverse transform. Refresh DPR on display changes and invert the actual stage transform. Verify orientation, fullscreen, display changes, and aiming during shake. [Shooter resize](../src/lib/games/shooter/renderer/pixi-scene.ts#L138) · [Shooter pointer transform](../src/lib/games/shooter/renderer/pixi-scene.ts#L160) · [Skyhook resize](../src/lib/games/skyhook/renderer/pixi-scene.ts#L184)
+
+**Remediation evidence.** Check, lint, build, chunk limits, 267 unit tests and six Chromium cases passed. Both games tracked DPR 2 and 1.25 and fullscreen. CDP changed density and the harness supplied the missing media change event. Mobile orientation and Shooter aim with CSS scaling, zoom and shake passed. Physical monitor switching remains untested.
+
+Fixing commit `289b486`.
 
 ### P2-3
 

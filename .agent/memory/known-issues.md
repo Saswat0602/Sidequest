@@ -8,6 +8,8 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
 
 ## Resolved pitfalls
 
+- A CSS resize alone misses display density changes. Re-arm the resolution query on change and pass the current capped DPR to Pixi resize.
+
 - Secondary touches could replace the ship target or clear the first paddle. Only the owning ID can move or release a claimed control. Pause and blur clear ownership.
 
 - A successful build could hide oversized client chunks. `check:chunks` fails on an empty output or any client JS file above 500,000 bytes.

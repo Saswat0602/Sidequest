@@ -35,6 +35,7 @@
 - [x] [P1-17](../audit/side-quest-40-game-readiness.md#p1-17) Align release checks with the build, database, and deployment contracts.
 - [x] [P1](../audit/side-quest-40-game-readiness.md#p1--lifecycle-frame-pacing-and-scale) Verify lifecycle, frame pacing, and scale fixes.
 - [x] [P2-1](../audit/side-quest-40-game-readiness.md#p2-1) Track pointer ownership through release and capture loss.
+- [x] [P2-2](../audit/side-quest-40-game-readiness.md#p2-2) Refresh DPR and match pointer mapping to the render transform.
 - [ ] [P2](../audit/side-quest-40-game-readiness.md#p2--input-display-and-storage) Verify input, display, and storage fixes.
 
 ---
