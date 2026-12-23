@@ -6,15 +6,19 @@ const BOARD_KEY_REGEX = /^[a-zA-Z0-9:_-]{1,80}$/;
 const DAILY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const WEEKLY_TTL_MS = 35 * 24 * 60 * 60 * 1000;
 
-export interface GameScoreCursor {
-	readonly sortKey: number;
+interface CursorPosition {
+	readonly userId: string;
+	readonly rank: number;
 	readonly updatedAtMs: number;
 }
 
-export interface GlobalRankingCursor {
+export interface GameScoreCursor extends CursorPosition {
+	readonly sortKey: number;
+}
+
+export interface GlobalRankingCursor extends CursorPosition {
 	readonly arcadePoints: number;
 	readonly raceWins: number;
-	readonly updatedAtMs: number;
 }
 
 export type ValidationResult<T> =
@@ -56,29 +60,56 @@ export function getPeriodBucketExpiry(
 	return new Date(now.getTime() + (period === 'daily' ? DAILY_TTL_MS : WEEKLY_TTL_MS));
 }
 
+function cursorPosition(fields: Record<string, unknown>): CursorPosition | null {
+	const { v, u, i, r } = fields;
+	if (typeof u !== 'number' || !Number.isSafeInteger(u) || Math.abs(u) > 8.64e15) return null;
+	// Legacy cursors ended at the timestamp. Keep their exclusive boundary.
+	if (v === undefined && i === undefined && r === undefined)
+		return { updatedAtMs: u, userId: '', rank: 0 };
+	if (
+		v !== 2 ||
+		typeof i !== 'string' ||
+		!i ||
+		i.length > 128 ||
+		typeof r !== 'number' ||
+		!Number.isSafeInteger(r) ||
+		r < 1 ||
+		r > Number.MAX_SAFE_INTEGER - 100
+	)
+		return null;
+	return { updatedAtMs: u, userId: i, rank: r };
+}
+
 export function encodeGameScoreCursor(cursor: GameScoreCursor): string {
-	return Buffer.from(JSON.stringify({ s: cursor.sortKey, u: cursor.updatedAtMs }), 'utf8').toString(
-		'base64url'
-	);
+	return Buffer.from(
+		JSON.stringify({
+			s: cursor.sortKey,
+			v: 2,
+			u: cursor.updatedAtMs,
+			i: cursor.userId,
+			r: cursor.rank
+		}),
+		'utf8'
+	).toString('base64url');
 }
 
 export function decodeGameScoreCursor(
 	raw: string | null | undefined
 ): ValidationResult<GameScoreCursor | null> {
 	if (!raw || !raw.trim()) return { ok: true, data: null };
-	if (raw.length > 160) return { ok: false, error: 'Cursor exceeds maximum length.' };
+	if (raw.length > 512) return { ok: false, error: 'Cursor exceeds maximum length.' };
 	try {
 		const decoded: unknown = JSON.parse(Buffer.from(raw.trim(), 'base64url').toString('utf8'));
+		const position = isPlainRecord(decoded) ? cursorPosition(decoded) : null;
 		if (
+			!position ||
 			!isPlainRecord(decoded) ||
 			typeof decoded.s !== 'number' ||
-			!Number.isFinite(decoded.s) ||
-			typeof decoded.u !== 'number' ||
-			!Number.isFinite(decoded.u)
+			!Number.isFinite(decoded.s)
 		) {
 			return { ok: false, error: 'Invalid game leaderboard cursor.' };
 		}
-		return { ok: true, data: { sortKey: decoded.s, updatedAtMs: decoded.u } };
+		return { ok: true, data: { sortKey: decoded.s, ...position } };
 	} catch {
 		return { ok: false, error: 'Malformed game leaderboard cursor.' };
 	}
@@ -86,7 +117,14 @@ export function decodeGameScoreCursor(
 
 export function encodeGlobalRankingCursor(cursor: GlobalRankingCursor): string {
 	return Buffer.from(
-		JSON.stringify({ p: cursor.arcadePoints, w: cursor.raceWins, u: cursor.updatedAtMs }),
+		JSON.stringify({
+			p: cursor.arcadePoints,
+			w: cursor.raceWins,
+			v: 2,
+			u: cursor.updatedAtMs,
+			i: cursor.userId,
+			r: cursor.rank
+		}),
 		'utf8'
 	).toString('base64url');
 }
@@ -95,23 +133,23 @@ export function decodeGlobalRankingCursor(
 	raw: string | null | undefined
 ): ValidationResult<GlobalRankingCursor | null> {
 	if (!raw || !raw.trim()) return { ok: true, data: null };
-	if (raw.length > 160) return { ok: false, error: 'Cursor exceeds maximum length.' };
+	if (raw.length > 512) return { ok: false, error: 'Cursor exceeds maximum length.' };
 	try {
 		const decoded: unknown = JSON.parse(Buffer.from(raw.trim(), 'base64url').toString('utf8'));
+		const position = isPlainRecord(decoded) ? cursorPosition(decoded) : null;
 		if (
+			!position ||
 			!isPlainRecord(decoded) ||
 			typeof decoded.p !== 'number' ||
 			!Number.isFinite(decoded.p) ||
 			typeof decoded.w !== 'number' ||
-			!Number.isFinite(decoded.w) ||
-			typeof decoded.u !== 'number' ||
-			!Number.isFinite(decoded.u)
+			!Number.isFinite(decoded.w)
 		) {
 			return { ok: false, error: 'Invalid global ranking cursor.' };
 		}
 		return {
 			ok: true,
-			data: { arcadePoints: decoded.p, raceWins: decoded.w, updatedAtMs: decoded.u }
+			data: { arcadePoints: decoded.p, raceWins: decoded.w, ...position }
 		};
 	} catch {
 		return { ok: false, error: 'Malformed global ranking cursor.' };

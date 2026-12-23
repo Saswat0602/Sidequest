@@ -1,3 +1,4 @@
+import { countAhead } from './rank-count.js';
 import type { ClientSession, Filter } from 'mongodb';
 import type { GlobalPlayerRankSummary, GlobalRankingRow } from '#lib/platform/leaderboard/types.js';
 import type { SideQuestCollections } from '#lib/server/db/mongo.js';
@@ -38,33 +39,40 @@ export function createMongoGlobalRepository(
 
 			const decoded = decodeGlobalRankingCursor(options.cursor);
 			const cursor = decoded.ok ? decoded.data : null;
-			const queryFilter: Filter<GlobalRankingDoc> = cursor
-				? {
-						$and: [
-							baseFilter,
-							{
-								$or: [
-									{ arcadePoints: { $lt: cursor.arcadePoints } },
-									{ arcadePoints: cursor.arcadePoints, raceWins: { $lt: cursor.raceWins } },
-									{
-										arcadePoints: cursor.arcadePoints,
-										raceWins: cursor.raceWins,
-										updatedAt: { $gt: new Date(cursor.updatedAtMs) }
-									}
-								]
-							}
-						]
-					}
-				: baseFilter;
-
+			const queryFilter: Filter<GlobalRankingDoc> = baseFilter;
+			if (cursor) {
+				const { arcadePoints, raceWins, updatedAtMs, userId } = cursor;
+				const updatedAt = new Date(updatedAtMs);
+				const after: Filter<GlobalRankingDoc>[] = [
+					{ arcadePoints: { $lt: arcadePoints } },
+					{ arcadePoints, raceWins: { $lt: raceWins } },
+					{ arcadePoints, raceWins, updatedAt: { $gt: updatedAt } }
+				];
+				if (userId) after.push({ arcadePoints, raceWins, updatedAt, userId: { $gt: userId } });
+				queryFilter.$or = after;
+			}
 			const docs = await cols.globalRankings
-				.find(queryFilter)
-				.sort({ arcadePoints: -1, raceWins: -1, updatedAt: 1 })
+				.find(queryFilter, {
+					session,
+					projection: {
+						_id: 0,
+						userId: 1,
+						handle: 1,
+						arcadePoints: 1,
+						goldMedals: 1,
+						silverMedals: 1,
+						bronzeMedals: 1,
+						raceWins: 1,
+						gamesPlayed: 1,
+						updatedAt: 1
+					}
+				})
+				.sort({ arcadePoints: -1, raceWins: -1, updatedAt: 1, userId: 1 })
 				.limit(safeLimit)
 				.toArray();
 
 			return docs.map((d, idx) => ({
-				rank: idx + 1,
+				rank: (cursor?.rank ?? 0) + idx + 1,
 				userId: d.userId,
 				handle: d.handle,
 				arcadePoints: d.arcadePoints,
@@ -77,14 +85,17 @@ export function createMongoGlobalRepository(
 			}));
 		},
 		getUserGlobalRank: async (userId: string): Promise<GlobalPlayerRankSummary | null> => {
-			const own = await cols.globalRankings.findOne({
-				userId,
-				rankingVersion: GLOBAL_RANKING_VERSION,
-				arcadePoints: { $gt: 0 }
-			});
+			const own = await cols.globalRankings.findOne(
+				{
+					userId,
+					rankingVersion: GLOBAL_RANKING_VERSION,
+					arcadePoints: { $gt: 0 }
+				},
+				{ projection: { _id: 0, arcadePoints: 1, raceWins: 1, updatedAt: 1 } }
+			);
 			if (!own) return null;
 
-			const aheadCount = await cols.globalRankings.countDocuments({
+			const aheadCount = await countAhead(cols.db, cols.globalRankings, {
 				rankingVersion: GLOBAL_RANKING_VERSION,
 				arcadePoints: { $gt: 0 },
 				$or: [
@@ -94,6 +105,12 @@ export function createMongoGlobalRepository(
 						arcadePoints: own.arcadePoints,
 						raceWins: own.raceWins,
 						updatedAt: { $lt: own.updatedAt }
+					},
+					{
+						arcadePoints: own.arcadePoints,
+						raceWins: own.raceWins,
+						updatedAt: own.updatedAt,
+						userId: { $lt: userId }
 					}
 				]
 			});

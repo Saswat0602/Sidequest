@@ -118,6 +118,8 @@ export async function queryUnifiedGameLeaderboard(input: {
 		hasMore && last
 			? encodeGameScoreCursor({
 					sortKey: last.direction === 'asc' ? last.value : -last.value,
+					userId: last.userId,
+					rank: last.rank,
 					updatedAtMs: Date.parse(last.updatedAt)
 				})
 			: null;
@@ -156,6 +158,8 @@ export async function queryGlobalLeaderboard(input: {
 			? encodeGlobalRankingCursor({
 					arcadePoints: last.arcadePoints,
 					raceWins: last.raceWins,
+					userId: last.userId,
+					rank: last.rank,
 					updatedAtMs: Date.parse(last.updatedAt)
 				})
 			: null;

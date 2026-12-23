@@ -35,7 +35,7 @@ export const SIDEQUEST_INDEX_SPECS = [
 	{ collection: 'global_rankings', key: { userId: 1 }, options: { unique: true } },
 	{
 		collection: 'global_rankings',
-		key: { rankingVersion: 1, arcadePoints: -1, raceWins: -1, updatedAt: 1 },
+		key: { rankingVersion: 1, arcadePoints: -1, raceWins: -1, updatedAt: 1, userId: 1 },
 		options: {}
 	},
 	{ collection: 'game_states', key: { userId: 1, gameSlug: 1 }, options: { unique: true } },
@@ -51,7 +51,7 @@ export const SIDEQUEST_INDEX_SPECS = [
 	},
 	{
 		collection: 'game_scores',
-		key: { gameSlug: 1, boardKey: 1, sortKey: 1, updatedAt: 1 },
+		key: { gameSlug: 1, boardKey: 1, sortKey: 1, updatedAt: 1, userId: 1 },
 		options: {}
 	},
 	{
@@ -61,7 +61,7 @@ export const SIDEQUEST_INDEX_SPECS = [
 	},
 	{
 		collection: 'game_period_scores',
-		key: { gameSlug: 1, boardKey: 1, period: 1, bucketKey: 1, sortKey: 1, updatedAt: 1 },
+		key: { gameSlug: 1, boardKey: 1, period: 1, bucketKey: 1, sortKey: 1, updatedAt: 1, userId: 1 },
 		options: {}
 	},
 	{

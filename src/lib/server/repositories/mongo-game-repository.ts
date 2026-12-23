@@ -1,3 +1,4 @@
+import { countAhead } from './rank-count.js';
 import type { ClientSession, Collection, Filter } from 'mongodb';
 import type { GameScoreRow, PlayerRankSummary } from '#lib/platform/leaderboard/types.js';
 import type { SideQuestCollections } from '#lib/server/db/mongo.js';
@@ -13,10 +14,24 @@ import type {
 } from '#lib/server/repositories/types.js';
 import {
 	decodeGameScoreCursor,
+	type GameScoreCursor,
 	getLeaderboardBucketKey
 } from '#lib/server/services/game-sync-validation.js';
 
 import { isMongoDuplicateKeyError, tryRevisionWrite } from './mongo-revision-write.js';
+
+const scoreProjection = {
+	_id: 0,
+	userId: 1,
+	handle: 1,
+	gameSlug: 1,
+	boardKey: 1,
+	direction: 1,
+	value: 1,
+	formattedValue: 1,
+	meta: 1,
+	updatedAt: 1
+};
 
 function mapScoreRows(docs: readonly GameScoreDoc[], rankOffset = 0): GameScoreRow[] {
 	return docs.map((d, idx) => ({
@@ -34,19 +49,24 @@ function mapScoreRows(docs: readonly GameScoreDoc[], rankOffset = 0): GameScoreR
 }
 
 async function computeRankInCollection<TDoc extends GameScoreDoc>(
+	db: SideQuestCollections['db'],
 	col: Collection<TDoc>,
 	scope: Filter<TDoc>,
 	userId: string
 ): Promise<PlayerRankSummary | null> {
-	const own = await col.findOne({ ...scope, userId });
+	const own = await col.findOne(
+		{ ...scope, userId },
+		{ projection: { _id: 0, sortKey: 1, value: 1, formattedValue: 1, updatedAt: 1 } }
+	);
 	if (!own) return null;
 	const aheadFilter: Filter<GameScoreDoc> = {
 		$or: [
 			{ sortKey: { $lt: own.sortKey } },
-			{ sortKey: own.sortKey, updatedAt: { $lt: own.updatedAt } }
+			{ sortKey: own.sortKey, updatedAt: { $lt: own.updatedAt } },
+			{ sortKey: own.sortKey, updatedAt: own.updatedAt, userId: { $lt: userId } }
 		]
 	};
-	const aheadCount = await col.countDocuments({ ...scope, ...aheadFilter });
+	const aheadCount = await countAhead<TDoc>(db, col, { ...scope, ...aheadFilter });
 	return {
 		rank: aheadCount + 1,
 		value: own.value,
@@ -55,16 +75,15 @@ async function computeRankInCollection<TDoc extends GameScoreDoc>(
 	};
 }
 
-function buildCursorCondition(rawCursor: string | null | undefined): Filter<GameScoreDoc> | null {
-	const decoded = decodeGameScoreCursor(rawCursor);
-	if (!decoded.ok || !decoded.data) return null;
-	const cursorDate = new Date(decoded.data.updatedAtMs);
-	return {
-		$or: [
-			{ sortKey: { $gt: decoded.data.sortKey } },
-			{ sortKey: decoded.data.sortKey, updatedAt: { $gt: cursorDate } }
-		]
-	};
+function buildCursorCondition(cursor: GameScoreCursor): Filter<GameScoreDoc> {
+	const { sortKey, updatedAtMs, userId } = cursor;
+	const updatedAt = new Date(updatedAtMs);
+	const after: Filter<GameScoreDoc>[] = [
+		{ sortKey: { $gt: sortKey } },
+		{ sortKey, updatedAt: { $gt: updatedAt } }
+	];
+	if (userId) after.push({ sortKey, updatedAt, userId: { $gt: userId } });
+	return { $or: after };
 }
 
 export function createMongoRunTokenRepository(
@@ -182,7 +201,9 @@ export function createMongoGameRepository(
 		): Promise<GameScoreRow[]> => {
 			const safeLimit = Math.min(100, Math.max(1, Math.floor(limit)));
 			const period = options.period ?? 'all-time';
-			const cursorCondition = buildCursorCondition(options.cursor);
+			const decoded = decodeGameScoreCursor(options.cursor);
+			const cursor = decoded.ok ? decoded.data : null;
+			const cursorCondition = cursor ? buildCursorCondition(cursor) : null;
 
 			if (period === 'daily' || period === 'weekly') {
 				const bucketKey = options.bucketKey ?? getLeaderboardBucketKey(period);
@@ -196,11 +217,11 @@ export function createMongoGameRepository(
 					? { $and: [baseFilter, cursorCondition] }
 					: baseFilter;
 				const docs = await cols.gamePeriodScores
-					.find(queryFilter, { session })
-					.sort({ sortKey: 1, updatedAt: 1 })
+					.find(queryFilter, { session, projection: scoreProjection })
+					.sort({ sortKey: 1, updatedAt: 1, userId: 1 })
 					.limit(safeLimit)
 					.toArray();
-				return mapScoreRows(docs);
+				return mapScoreRows(docs, cursor?.rank);
 			}
 
 			const baseFilter: Filter<GameScoreDoc> = { gameSlug, boardKey };
@@ -208,11 +229,11 @@ export function createMongoGameRepository(
 				? { $and: [baseFilter, cursorCondition] }
 				: baseFilter;
 			const docs = await cols.gameScores
-				.find(queryFilter, { session })
-				.sort({ sortKey: 1, updatedAt: 1 })
+				.find(queryFilter, { session, projection: scoreProjection })
+				.sort({ sortKey: 1, updatedAt: 1, userId: 1 })
 				.limit(safeLimit)
 				.toArray();
-			return mapScoreRows(docs);
+			return mapScoreRows(docs, cursor?.rank);
 		},
 		getPlayerRank: (
 			userId: string,
@@ -224,12 +245,13 @@ export function createMongoGameRepository(
 			if (period === 'daily' || period === 'weekly') {
 				const bucketKey = options.bucketKey ?? getLeaderboardBucketKey(period);
 				return computeRankInCollection(
+					cols.db,
 					cols.gamePeriodScores,
 					{ gameSlug, boardKey, period, bucketKey },
 					userId
 				);
 			}
-			return computeRankInCollection(cols.gameScores, { gameSlug, boardKey }, userId);
+			return computeRankInCollection(cols.db, cols.gameScores, { gameSlug, boardKey }, userId);
 		}
 	};
 }

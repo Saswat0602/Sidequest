@@ -1,5 +1,9 @@
+import {
+	queryGlobalLeaderboard,
+	queryUnifiedGameLeaderboard
+} from '#lib/server/services/leaderboard-query-service.js';
 import { MongoClient, type Db } from 'mongodb';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ensureSideQuestIndexes, SIDEQUEST_INDEX_SPECS } from '#lib/server/db/index-specs.js';
 import { migrateSideQuestDatabase } from '#lib/server/db/migrations.js';
 import {
@@ -462,6 +466,65 @@ describe.skipIf(!testMongoUri)(
 				ok: true,
 				isNewBest: true
 			});
+		});
+		it('paginates exact ties and keeps personalized ranks consistent on game and global boards', async () => {
+			const gamesRepo = createMongoGameRepository(cols);
+			const globalRepo = createMongoGlobalRepository(cols);
+			const gameSlug = 'tie-test',
+				boardKey = 'arena';
+			const updatedAt = new Date();
+			for (const userId of ['tie-c', 'tie-a', 'tie-b']) {
+				const player = { userId, handle: userId, updatedAt };
+				await cols.gameScores.insertOne({
+					...player,
+					gameSlug,
+					boardKey,
+					direction: 'desc',
+					value: 20,
+					sortKey: -20,
+					formattedValue: '20',
+					pointsEarned: 0,
+					meta: {}
+				});
+				await cols.globalRankings.insertOne({
+					...player,
+					rankingVersion: GLOBAL_RANKING_VERSION,
+					arcadePoints: 100000000,
+					raceWins: 1,
+					goldMedals: 0,
+					silverMedals: 0,
+					bronzeMedals: 0
+				});
+			}
+			const counts = vi.spyOn(cols.gameScores, 'countDocuments');
+			const options = { limit: 2, playerUserId: 'tie-c' };
+			const game = (cursor: string | null) =>
+				queryUnifiedGameLeaderboard({
+					...options,
+					gamesRepo,
+					gameSlug,
+					boardKey,
+					period: 'all-time',
+					cursor
+				});
+			const global = (cursor: string | null) =>
+				queryGlobalLeaderboard({ ...options, globalRepo, cursor });
+			for (const page of [game, global]) {
+				const first = await page(null);
+				expect(first.entries.map((row) => row.userId)).toEqual(['tie-a', 'tie-b']);
+				expect(first.playerRank?.rank).toBe(3);
+				const second = await page(first.nextCursor);
+				expect(second.entries[0]).toMatchObject({ rank: 3, userId: 'tie-c' });
+				expect(second.playerRank?.rank).toBe(3);
+			}
+			expect(counts).toHaveBeenCalledTimes(1);
+			await cols.gameScores.updateOne(
+				{ userId: 'tie-c' },
+				{ $set: { value: 21, sortKey: -21, formattedValue: '21' } }
+			);
+			expect((await game(null)).playerRank?.rank).toBe(1);
+			expect(counts).toHaveBeenCalledTimes(2);
+			counts.mockRestore();
 		});
 	}
 );
