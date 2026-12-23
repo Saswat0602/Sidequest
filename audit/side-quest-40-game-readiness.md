@@ -44,7 +44,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 
 ### P2 · Input, display, and storage
 
-- [ ] [P2-1](#p2-1) Track pointer ownership through release and capture loss.
+- [x] [P2-1](#p2-1) Track pointer ownership through release and capture loss.
 - [ ] [P2-2](#p2-2) Refresh DPR and match pointer mapping to the render transform.
 - [ ] [P2-3](#p2-3) Prefer the newest valid ghost and close late IndexedDB handles.
 - [ ] [P2-4](#p2-4) Stop background work and guard stale account and leaderboard requests.
@@ -328,6 +328,10 @@ Fixing commit `6e53035`.
 ### P2-1
 
 **Secondary pointers can take over or clear active input.** Ping Pong can clear a paddle when one of two same-side pointers lifts. Nebula can replace its active pointer ID and misses capture loss. Give each control one pointer owner and clear it on capture loss, pause, blur, and release. Verify two fingers on the same side and interrupted gestures. [Ping Pong input](../src/lib/games/ping-pong/ui/Court.svelte#L59) · [Nebula input](../src/lib/games/nebula-dash/renderer/nebula-input.ts#L87)
+
+**Remediation evidence.** Same-side touches, unrelated releases, simultaneous paddles, capture loss, cancellation and pause resets passed. Check, lint, build, chunk limits, 266 unit tests and eight Chromium cases passed.
+
+Fixing commit `68ccc12`.
 
 ### P2-2
 
