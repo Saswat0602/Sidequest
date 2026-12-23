@@ -251,6 +251,7 @@ export class ShooterSimulation {
 			infiniteReserve: true,
 			reloading: false,
 			reloadProgress: 0,
+			cooldown: 0,
 			rollReadyRatio: 1,
 			perks: this.pools.perks,
 			comboCount: 0,
@@ -416,6 +417,7 @@ export class ShooterSimulation {
 		this.summary.infiniteReserve = spec.infiniteReserve;
 		this.summary.reloading = this.player.reloading;
 		this.summary.reloadProgress = this.player.reloadProgress;
+		this.summary.cooldown = this.playerRt.fireCooldown;
 		this.summary.rollReadyRatio = this.player.rollCooldownRatio;
 
 		this.summary.comboCount = this.comboCount;

@@ -42,6 +42,7 @@ export interface InternalProjectile extends ProjectileSnapshot {
 	knockback: number;
 	distanceRemaining: number;
 	shotSeq: number;
+	heavy: boolean;
 }
 
 export interface InternalBarrel extends BarrelSnapshot {
@@ -118,7 +119,8 @@ export function createShooterPools(): ShooterPools {
 			critMultiplier: 1,
 			knockback: 0,
 			distanceRemaining: 0,
-			shotSeq: 0
+			shotSeq: 0,
+			heavy: false
 		});
 	}
 
@@ -189,6 +191,8 @@ export function createShooterPools(): ShooterPools {
 			dryClicked: false,
 			reloaded: false,
 			hitEnemy: false,
+			heavyKill: false,
+			hits: Array.from({ length: MAX_ENEMIES }, () => ({ damage: 0, critical: false, x: 0, y: 0 })),
 			hitX: 600,
 			critKill: false,
 			critKillX: 600,
@@ -262,6 +266,13 @@ export function clearEventsInPlace(events: ShooterStepEvents): void {
 	events.firedWeapon = null;
 	events.dryClicked = false;
 	events.reloaded = false;
+	if (events.hitEnemy) {
+		for (let i = 0; i < events.hits.length; i++) {
+			events.hits[i].damage = 0;
+			events.hits[i].critical = false;
+		}
+	}
+	events.heavyKill = false;
 	events.hitEnemy = false;
 	events.critKill = false;
 	events.barrelExploded = false;

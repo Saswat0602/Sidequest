@@ -190,6 +190,8 @@ export interface ShooterStepEvents {
 	dryClicked: boolean;
 	reloaded: boolean;
 	hitEnemy: boolean;
+	heavyKill: boolean;
+	hits: { damage: number; critical: boolean; x: number; y: number }[];
 	hitX: number;
 	critKill: boolean;
 	critKillX: number;
@@ -225,6 +227,7 @@ export interface ShooterHudSummary {
 	infiniteReserve: boolean;
 	reloading: boolean;
 	reloadProgress: number;
+	cooldown: number;
 	rollReadyRatio: number;
 	perks: import('./perks.js').RunPerks;
 	comboCount: number;

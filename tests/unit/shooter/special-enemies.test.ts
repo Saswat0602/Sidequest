@@ -1,6 +1,10 @@
 import { it, expect, vi } from 'vitest';
 import { getShooterArena } from '#lib/games/shooter/game/arenas.js';
-import { createShooterPools, createInitialPlayerSnapshot } from '#lib/games/shooter/game/pools.js';
+import {
+	clearEventsInPlace,
+	createShooterPools,
+	createInitialPlayerSnapshot
+} from '#lib/games/shooter/game/pools.js';
 import { computeWaveRoster, remainingEnemies } from '#lib/games/shooter/game/rules.js';
 import { spawnWaveEnemyInPool } from '#lib/games/shooter/game/waves.js';
 import { MAX_ENEMIES, ENEMY_SPECS } from '#lib/games/shooter/game/weapons.js';
@@ -75,6 +79,15 @@ it('blocks frontal bullets, takes flanking damage and allows a frontal railgun s
 	}
 	fireHitscanBeam(pools, arena, 600, 400, Math.PI, 100, 20, 1, 0, 2, cb);
 	expect(enemy.hp).toBe(70);
+	const hit = pools.events.hits[0];
+	expect(hit.damage).toBe(30);
+	expect(hit.critical).toBe(true);
+	clearEventsInPlace(pools.events);
+	expect(pools.events.hits[0]).toBe(hit);
+	expect(hit.damage).toBe(0);
+	expect(hit.critical).toBe(false);
+	fireHitscanBeam(pools, arena, 600, 400, Math.PI, 100, 80, 1, 0, 3, cb);
+	expect(pools.events.heavyKill).toBe(true);
 });
 it.each(['bomber', 'juggernaut'] as const)('warns before %s damage', (kind) => {
 	const { pools, enemy, advance, cb } = setup(kind);

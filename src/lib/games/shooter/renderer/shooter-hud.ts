@@ -44,7 +44,7 @@ export class ShooterHudOverlay {
 	private readonly weaponBar: HTMLDivElement;
 	private readonly weaponBtns = new Map<
 		WeaponId,
-		{ btn: HTMLButtonElement; ammo: HTMLSpanElement }
+		{ btn: HTMLButtonElement; ammo: HTMLSpanElement; cooldown: HTMLSpanElement }
 	>();
 	private readonly panelHost: HTMLDivElement;
 	private readonly callbacks: ShooterHudCallbacks;
@@ -102,8 +102,11 @@ export class ShooterHudOverlay {
 			name.textContent = spec.shortLabel;
 			const ammo = document.createElement('span');
 			ammo.className = 'font-mono text-[10px] opacity-80';
-			btn.append(keyBadge, icon, name, ammo);
-			this.weaponBtns.set(id, { btn, ammo });
+			const cooldown = document.createElement('span');
+			cooldown.className = 'absolute inset-x-0 bottom-0 h-0.5 origin-left bg-current';
+			cooldown.style.transform = 'scaleX(0)';
+			btn.append(keyBadge, icon, name, ammo, cooldown);
+			this.weaponBtns.set(id, { btn, ammo, cooldown });
 			this.weaponBar.appendChild(btn);
 		}
 
@@ -191,10 +194,19 @@ export class ShooterHudOverlay {
 			const depleted = !spec.infiniteReserve && inv.mag === 0 && inv.reserve === 0;
 			const active = s.activeWeapon === id;
 			const classes = active
-				? 'flex cursor-pointer items-center gap-1 rounded border border-[#7caae0] bg-[#3b4d5e] px-2 py-1 text-[11px] font-bold text-white'
-				: `flex cursor-pointer items-center gap-1 rounded border border-transparent px-2 py-1 text-[11px] font-medium hover:bg-(--ka-subtle) hover:text-(--ka-ink) ${depleted ? 'text-(--ka-ink-muted) opacity-55' : 'text-(--ka-ink-secondary)'}`;
+				? 'relative flex cursor-pointer items-center gap-1 rounded border border-(--ka-ink) bg-[#3b4d5e] px-2 py-1 text-[11px] font-bold text-white'
+				: `relative flex cursor-pointer items-center gap-1 rounded border border-transparent px-2 py-1 text-[11px] font-medium hover:bg-(--ka-subtle) hover:text-(--ka-ink) ${depleted ? 'text-(--ka-ink-muted) opacity-55' : 'text-(--ka-ink-secondary)'}`;
 			if (slot.btn.className !== classes) slot.btn.className = classes;
-			setTextIfChanged(slot.ammo, spec.infiniteReserve ? '∞' : `${inv.mag}`);
+			if (slot.btn.getAttribute('aria-pressed') !== String(active))
+				slot.btn.setAttribute('aria-pressed', String(active));
+			const fraction = active
+				? s.reloading
+					? s.reloadProgress
+					: Math.min(1, s.cooldown / spec.fireCooldownSec)
+				: 0;
+			const transform = 'scaleX(' + fraction + ')';
+			if (slot.cooldown.style.transform !== transform) slot.cooldown.style.transform = transform;
+			setTextIfChanged(slot.ammo, String(inv.mag));
 		}
 	}
 

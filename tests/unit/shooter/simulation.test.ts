@@ -58,6 +58,18 @@ describe('Shooter 60 Hz deterministic simulation', () => {
 		expect(simA.getSnapshot().player).toEqual(simB.getSnapshot().player);
 	});
 
+	it('tracks the reload arc against elapsed fixed steps', () => {
+		const sim = new ShooterSimulation();
+		sim.startRun();
+		sim.stepFixed(FIXED_DT, emptyInput({ firePressed: true, firing: true }));
+		for (let tick = 1; tick <= 12; tick++) {
+			sim.stepFixed(FIXED_DT, emptyInput({ reloadPressed: tick === 1 }));
+			expect(sim.getSnapshot().player.reloadProgress).toBeCloseTo(
+				(tick * FIXED_DT) / WEAPON_SPECS.pistol.reloadDurationSec
+			);
+		}
+	});
+
 	it('triggers dry click and reloads empty magazine cleanly', () => {
 		const sim = new ShooterSimulation('warehouse');
 		sim.startRun('warehouse', 42);

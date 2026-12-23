@@ -30,6 +30,22 @@ test.describe('Shooter (Game #6 — PixiJS v8 Pure-TS Tactical Wave Arena)', () 
 		await expect(page.getByTestId('shooter-ammo')).toContainText('SMG 30/');
 		await page.getByTestId('shooter-quick-swap-btn').click();
 		await expect(page.getByTestId('shooter-ammo')).toContainText('Shotgun');
+		await page.keyboard.press('Digit4');
+		await expect(page.getByTestId('shooter-weapon-slot-railgun')).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
+		await page.keyboard.press('KeyQ');
+		await expect(page.getByTestId('shooter-weapon-slot-pistol')).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
+		await page.getByLabel('Shooter Tactical Arena').hover();
+		await page.mouse.wheel(0, 100);
+		await expect(page.getByTestId('shooter-weapon-slot-smg')).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
 		await page.keyboard.press('Digit2');
 		await expect(page.getByTestId('shooter-ammo')).toContainText('SMG 30/');
 		const box = await page.getByLabel('Shooter Tactical Arena').boundingBox();
@@ -84,6 +100,10 @@ test.describe('Shooter (Game #6 — PixiJS v8 Pure-TS Tactical Wave Arena)', () 
 			// Real touch tap launches gameplay and reveals dual touch sticks
 			await page.getByTestId('shooter-start-btn').tap();
 			await expect(page.getByTestId('shooter-touch-controls')).toBeVisible();
+			await page.getByTestId('shooter-weapon-slot-railgun').tap();
+			await expect(page.getByTestId('shooter-ammo')).toContainText('Railgun');
+			await page.getByTestId('shooter-weapon-slot-pistol').tap();
+			await expect(page.getByTestId('shooter-ammo')).toContainText('Pistol');
 			await page.getByTestId('shooter-touch-swap').tap();
 			await expect(page.getByTestId('shooter-ammo')).toContainText('SMG');
 

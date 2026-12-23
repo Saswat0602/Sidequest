@@ -1,3 +1,4 @@
+import { CombatEffects } from './combat-effects.js';
 import { Container, Sprite, Texture, type Renderer } from 'pixi.js';
 import type { ShooterSnapshot } from '#lib/games/shooter/game/types.js';
 import {
@@ -55,6 +56,7 @@ function createExplosionSprites() {
 
 export class ShooterActorSprites {
 	readonly root = new Container();
+	readonly effects = new CombatEffects();
 	readonly sparks = new ShooterSparkPool();
 	private readonly pickups = Array.from({ length: MAX_PICKUPS }, createSprite);
 	private readonly barrels = Array.from({ length: MAX_BARRELS }, createSprite);
@@ -95,7 +97,7 @@ export class ShooterActorSprites {
 		for (const beam of this.beams) this.root.addChild(beam.edge, beam.core);
 		for (const enemy of this.enemies)
 			this.root.addChild(enemy.warning, enemy.ring, enemy.body, enemy.track, enemy.hp);
-		this.root.addChild(...this.bolts, ...this.sparkSprites, this.player.root);
+		this.root.addChild(...this.bolts, ...this.sparkSprites, this.player.root, this.effects.root);
 	}
 
 	refreshTextures(renderer: Renderer, palette: ShooterPalette): void {
@@ -148,6 +150,7 @@ export class ShooterActorSprites {
 			visible += 1;
 		}
 		this.updateEffects(snap, atlas);
+		this.effects.update(dt, atlas, palette);
 		visible += this.updateEnemies(snap, atlas, alpha, palette);
 		visible += this.updateProjectiles(snap, atlas, alpha);
 		this.sparkIndex = 0;

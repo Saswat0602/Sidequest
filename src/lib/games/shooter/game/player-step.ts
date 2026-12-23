@@ -237,7 +237,8 @@ export function stepPlayerFire(
 			spec.critMultiplier + pools.perks.critBonus,
 			spec.knockback,
 			spec.range,
-			rt.shotsFired
+			rt.shotsFired,
+			weaponId === 'shotgun'
 		);
 	}
 }

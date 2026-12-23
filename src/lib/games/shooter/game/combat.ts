@@ -55,7 +55,8 @@ export function spawnProjectileInPool(
 	critMultiplier: number,
 	knockback: number,
 	range: number,
-	shotSeq: number
+	shotSeq: number,
+	heavy = false
 ): void {
 	for (let i = 0; i < MAX_PROJECTILES; i++) {
 		const p = pools.projectiles[i];
@@ -75,6 +76,7 @@ export function spawnProjectileInPool(
 		p.knockback = knockback;
 		p.distanceRemaining = range;
 		p.shotSeq = shotSeq;
+		p.heavy = heavy;
 		return;
 	}
 }
@@ -88,10 +90,16 @@ export function applyDamageToEnemyAt(
 	knockback: number,
 	isCrit: boolean,
 	fromBarrel: boolean,
-	cb: CombatCallbacks
+	cb: CombatCallbacks,
+	heavy = false
 ): void {
 	const e = pools.enemies[enemyIndex];
 	if (!e || !e.active) return;
+	const hit = pools.events.hits[enemyIndex];
+	hit.damage += damage;
+	hit.critical ||= isCrit;
+	hit.x = e.x;
+	hit.y = e.y;
 	e.hp -= damage;
 	e.hpRatio = Math.max(0, e.hp / e.maxHp);
 	e.hitFlash = 1;
@@ -102,6 +110,7 @@ export function applyDamageToEnemyAt(
 	if (e.hp > 0) return;
 
 	e.active = false;
+	if (heavy || e.kind === 'juggernaut') pools.events.heavyKill = true;
 	if (isCrit) {
 		pools.events.critKill = true;
 		pools.events.critKillX = e.x;
@@ -148,7 +157,7 @@ export function fireHitscanBeam(
 		if (distSq <= hitR * hitR) {
 			const isCrit = distSq <= e.radius * 0.55 * (e.radius * 0.55);
 			const dmg = isCrit ? Math.round(damage * critMult) : damage;
-			applyDamageToEnemyAt(pools, i, dmg, dirX, dirY, knockback, isCrit, false, cb);
+			applyDamageToEnemyAt(pools, i, dmg, dirX, dirY, knockback, isCrit, false, cb, true);
 			landed = true;
 		}
 	}
@@ -235,7 +244,8 @@ function checkPlayerProjectileHits(
 				p.knockback,
 				isCrit,
 				false,
-				cb
+				cb,
+				p.heavy
 			);
 			return;
 		}

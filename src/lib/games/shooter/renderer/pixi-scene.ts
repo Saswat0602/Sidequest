@@ -1,3 +1,4 @@
+import type { ShooterStepEvents, PlayerSnapshot } from '../game/types.js';
 import { mapArenaAim } from './arena-aim.js';
 import { Graphics } from 'pixi.js';
 import type { ShooterArenaDef, ShooterSnapshot } from '#lib/games/shooter/game/types.js';
@@ -110,6 +111,7 @@ export class ShooterPixiScene {
 		this.camInitialized = false;
 		this.muzzleFlashTime = 0;
 		this.actors.sparks.clear();
+		this.actors.effects.clear();
 		if (this.initialized) this.redrawStaticArena();
 	}
 
@@ -131,6 +133,9 @@ export class ShooterPixiScene {
 		this.muzzleFlashTime = durationSec;
 	}
 
+	emitCombat(events: ShooterStepEvents, player: PlayerSnapshot): void {
+		this.actors.effects.emit(events, player);
+	}
 	emitSparks(x: number, y: number, count: number, speed: number, colorHex: number): void {
 		this.actors.sparks.emitBurst(x, y, count, speed, colorHex);
 	}

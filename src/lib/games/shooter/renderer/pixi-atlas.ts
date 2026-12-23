@@ -14,6 +14,23 @@ import {
 import type { ShooterPalette } from '#lib/games/shooter/renderer/pixi-palette.js';
 
 const TILE_SIZE = 72;
+const DIGITS = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111];
+function drawDigit(g: Graphics, mask: number): void {
+	const segments = [
+		[-3, -6, 6, 2],
+		[2, -5, 2, 5],
+		[2, 0, 2, 5],
+		[-3, 4, 6, 2],
+		[-4, 0, 2, 5],
+		[-4, -5, 2, 5],
+		[-3, -1, 6, 2]
+	];
+	for (let i = 0; i < segments.length; i++) {
+		if (!(mask & (1 << i))) continue;
+		const [x, y, w, h] = segments[i];
+		g.rect(x, y, w, h).fill(0xffffff);
+	}
+}
 const ATLAS_COLUMNS = 8;
 export const RELOAD_STEPS = 24;
 const PLAYER_PROJECTILE_OFFSET = 0x1000000;
@@ -111,6 +128,8 @@ export function bakeShooterAtlas(renderer: Renderer, palette: ShooterPalette) {
 			projectiles.set(projectileTextureKey(fromPlayer, colorHex), tile);
 		}
 		const warningRing = drawTile((g) => g.circle(0, 0, 30).stroke({ width: 1.6, color: 0xffffff }));
+		const digits = frames.length;
+		for (const mask of DIGITS) drawTile((g) => drawDigit(g, mask));
 		const explosion = drawTile(drawExplosionFill);
 		const reticle = drawTile((g) => drawReticle(g, palette));
 		const reload = frames.length;
@@ -142,6 +161,7 @@ export function bakeShooterAtlas(renderer: Renderer, palette: ShooterPalette) {
 			pickups,
 			barrel,
 			projectiles,
+			digits,
 			warningRing,
 			explosion,
 			reticle,
