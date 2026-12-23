@@ -1,3 +1,4 @@
+import { getGameBySlug } from '#lib/platform/game-catalog.js';
 import { describe, expect, it } from 'vitest';
 import {
 	getShooterArena,
@@ -47,7 +48,22 @@ describe('Shooter weapon specs & arena layouts', () => {
 	});
 
 	it('keeps player spawn, barrels, and enemy spawns free of cover collisions', () => {
+		expect(SHOOTER_ARENAS.map((a) => a.id)).toEqual([
+			'warehouse',
+			'foundry',
+			'reactor',
+			'courtyard'
+		]);
+		expect(getGameBySlug('shooter')?.leaderboard?.primaryOptions).toEqual(
+			SHOOTER_ARENAS.map(({ id, name }) => ({ id, label: name }))
+		);
 		for (const arena of SHOOTER_ARENAS) {
+			const positions = [arena.playerSpawn, ...arena.enemySpawns, ...arena.barrels];
+			for (const [i, point] of positions.entries()) {
+				for (const other of positions.slice(i + 1))
+					expect(Math.hypot(point.x - other.x, point.y - other.y)).toBeGreaterThan(52);
+			}
+
 			expect(isShooterArenaId(arena.id)).toBe(true);
 			expect(getShooterArena(arena.id).id).toBe(arena.id);
 			expect(arena.width).toBe(SHOOTER_ARENA_WIDTH);

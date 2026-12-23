@@ -84,11 +84,91 @@ export const SHOOTER_ARENAS: readonly ShooterArenaDef[] = [
 			silver: 4_600,
 			gold: 9_200
 		}
+	},
+	{
+		id: 'reactor',
+		name: 'Reactor Hall',
+		tagline: 'Circle the cooling towers or cut across the exposed core.',
+		width: SHOOTER_ARENA_WIDTH,
+		height: SHOOTER_ARENA_HEIGHT,
+		playerSpawn: { x: 600, y: 400 },
+		covers: [
+			{ x: 386, y: 186, w: 92, h: 92 },
+			{ x: 722, y: 186, w: 92, h: 92 },
+			{ x: 386, y: 522, w: 92, h: 92 },
+			{ x: 722, y: 522, w: 92, h: 92 },
+			{ x: 202, y: 316, w: 52, h: 168 },
+			{ x: 946, y: 316, w: 52, h: 168 },
+			{ x: 528, y: 286, w: 144, h: 40 },
+			{ x: 528, y: 474, w: 144, h: 40 }
+		],
+		barrels: [
+			{ id: 'r-n', x: 600, y: 182 },
+			{ id: 'r-s', x: 600, y: 618 },
+			{ id: 'r-w', x: 336, y: 400 },
+			{ id: 'r-e', x: 864, y: 400 },
+			{ id: 'r-nw', x: 246, y: 212 },
+			{ id: 'r-se', x: 954, y: 588 }
+		],
+		enemySpawns: [
+			{ x: 82, y: 400 },
+			{ x: 302, y: 86 },
+			{ x: 898, y: 86 },
+			{ x: 1118, y: 400 },
+			{ x: 898, y: 714 },
+			{ x: 302, y: 714 }
+		],
+		parMedals: { bronze: 1700, silver: 4400, gold: 8800 }
+	},
+	{
+		id: 'courtyard',
+		name: 'Courtyard',
+		tagline: 'Weave between stone pillars and flank the long central walk.',
+		width: SHOOTER_ARENA_WIDTH,
+		height: SHOOTER_ARENA_HEIGHT,
+		playerSpawn: { x: 600, y: 400 },
+		covers: [
+			{ x: 188, y: 164, w: 68, h: 68 },
+			{ x: 944, y: 164, w: 68, h: 68 },
+			{ x: 188, y: 568, w: 68, h: 68 },
+			{ x: 944, y: 568, w: 68, h: 68 },
+			{ x: 354, y: 248, w: 56, h: 218 },
+			{ x: 790, y: 334, w: 56, h: 218 },
+			{ x: 514, y: 152, w: 172, h: 48 },
+			{ x: 514, y: 600, w: 172, h: 48 }
+		],
+		barrels: [
+			{ id: 'c-nw', x: 302, y: 186 },
+			{ id: 'c-ne', x: 898, y: 186 },
+			{ id: 'c-sw', x: 302, y: 614 },
+			{ id: 'c-se', x: 898, y: 614 },
+			{ id: 'c-w', x: 378, y: 526 },
+			{ id: 'c-e', x: 822, y: 274 }
+		],
+		enemySpawns: [
+			{ x: 84, y: 300 },
+			{ x: 84, y: 500 },
+			{ x: 416, y: 76 },
+			{ x: 784, y: 76 },
+			{ x: 1116, y: 300 },
+			{ x: 1116, y: 500 },
+			{ x: 416, y: 724 },
+			{ x: 784, y: 724 }
+		],
+		parMedals: { bronze: 1900, silver: 4800, gold: 9600 }
 	}
 ];
 
+// Stable wire values for stored run summaries, independent of menu order.
+export const ARENA_CODE: Readonly<Record<ShooterArenaId, number>> = {
+	warehouse: 0,
+	foundry: 1,
+	reactor: 2,
+	courtyard: 3
+};
+
 export function isShooterArenaId(value: unknown): value is ShooterArenaId {
-	return value === 'warehouse' || value === 'foundry';
+	return typeof value === 'string' && Object.hasOwn(ARENA_CODE, value);
 }
 
 export function getShooterArena(id: ShooterArenaId): ShooterArenaDef {

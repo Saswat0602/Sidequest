@@ -92,7 +92,7 @@ export class ShooterSimulation {
 
 	private readonly combatCallbacks: CombatCallbacks;
 	private readonly summary: ShooterHudSummary;
-	private readonly snapshot: ShooterSnapshot;
+	private readonly snapshot: ShooterSnapshot & { arena: ShooterArenaDef };
 
 	constructor(arenaId: ShooterArenaId = 'warehouse') {
 		this.arena = getShooterArena(arenaId);
@@ -250,6 +250,7 @@ export class ShooterSimulation {
 	}
 
 	private resetArenaState(previewOnly: boolean): void {
+		this.snapshot.arena = this.arena;
 		const initial = createInitialPlayerSnapshot(this.arena);
 		Object.assign(this.player, initial);
 		this.player.activeWeapon = this.startingWeaponId;

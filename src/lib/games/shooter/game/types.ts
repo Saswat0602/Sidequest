@@ -1,4 +1,4 @@
-export type ShooterArenaId = 'warehouse' | 'foundry';
+export type ShooterArenaId = 'warehouse' | 'foundry' | 'reactor' | 'courtyard';
 
 export type ShooterMedal = 'none' | 'bronze' | 'silver' | 'gold';
 

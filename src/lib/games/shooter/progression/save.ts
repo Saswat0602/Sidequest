@@ -1,4 +1,4 @@
-import { isShooterArenaId, SHOOTER_ARENAS } from '#lib/games/shooter/game/arenas.js';
+import { ARENA_CODE, isShooterArenaId, SHOOTER_ARENAS } from '#lib/games/shooter/game/arenas.js';
 import {
 	evaluateShooterMedal,
 	formatShooterScore,
@@ -67,7 +67,9 @@ export function createDefaultShooterSave(): ShooterSaveData {
 		muted: false,
 		records: {
 			warehouse: createEmptyRecord(),
-			foundry: createEmptyRecord()
+			foundry: createEmptyRecord(),
+			reactor: createEmptyRecord(),
+			courtyard: createEmptyRecord()
 		}
 	};
 }
@@ -87,7 +89,9 @@ export function parseShooterSave(raw: unknown): ShooterSaveData {
 		muted: raw.muted === true,
 		records: {
 			warehouse: parseArenaRecord(rawRecords.warehouse, 'warehouse'),
-			foundry: parseArenaRecord(rawRecords.foundry, 'foundry')
+			foundry: parseArenaRecord(rawRecords.foundry, 'foundry'),
+			reactor: parseArenaRecord(rawRecords.reactor, 'reactor'),
+			courtyard: parseArenaRecord(rawRecords.courtyard, 'courtyard')
 		}
 	};
 }
@@ -110,7 +114,9 @@ export function mergeShooterSaves(local: ShooterSaveData, cloud: ShooterSaveData
 		muted: local.muted,
 		records: {
 			warehouse: mergeArenaRecord(local.records.warehouse, cloud.records.warehouse),
-			foundry: mergeArenaRecord(local.records.foundry, cloud.records.foundry)
+			foundry: mergeArenaRecord(local.records.foundry, cloud.records.foundry),
+			reactor: mergeArenaRecord(local.records.reactor, cloud.records.reactor),
+			courtyard: mergeArenaRecord(local.records.courtyard, cloud.records.courtyard)
 		}
 	};
 }
@@ -204,7 +210,7 @@ export function createShooterScoreSubmission(
 	const accuracyPct =
 		safeShotsFired > 0 ? Math.min(100, Math.round((safeShotsHit / safeShotsFired) * 100)) : 0;
 	const medal = evaluateShooterMedal(safeScore, run.arenaId);
-	const arenaIdx = run.arenaId === 'foundry' ? 1 : 0;
+	const arenaIdx = ARENA_CODE[run.arenaId];
 
 	return {
 		boardKey: run.arenaId,

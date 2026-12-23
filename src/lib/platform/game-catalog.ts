@@ -403,7 +403,9 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			tableLabel: 'Shooter arena survival high scores',
 			primaryOptions: [
 				{ id: 'warehouse', label: 'Warehouse Sector' },
-				{ id: 'foundry', label: 'Foundry Yard' }
+				{ id: 'foundry', label: 'Foundry Yard' },
+				{ id: 'reactor', label: 'Reactor Hall' },
+				{ id: 'courtyard', label: 'Courtyard' }
 			],
 			playerColumnLabel: 'Operator',
 			scoreColumnLabel: 'High Score',

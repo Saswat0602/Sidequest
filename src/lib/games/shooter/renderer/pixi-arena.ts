@@ -51,6 +51,32 @@ function drawCoverObstacle(g: Graphics, c: CoverRect, p: ShooterPalette, index: 
 	}
 }
 
+function drawMarkings(g: Graphics, arena: ShooterArenaDef, p: ShooterPalette): void {
+	const line = { width: 3, color: p.spawnGate, alpha: 0.32 };
+	switch (arena.id) {
+		case 'reactor':
+			for (const radius of [118, 258, 270]) g.circle(600, 400, radius).stroke(line);
+			for (let i = 0; i < 24; i++) {
+				const a = (i * Math.PI) / 12;
+				g.moveTo(600 + Math.cos(a) * 258, 400 + Math.sin(a) * 258)
+					.lineTo(600 + Math.cos(a) * 270, 400 + Math.sin(a) * 270)
+					.stroke(line);
+			}
+			break;
+		case 'courtyard':
+			for (const inset of [0, 10])
+				g.rect(222 + inset, 198 + inset, 756 - inset * 2, 404 - inset * 2).stroke(line);
+			g.poly([600, 308, 692, 400, 600, 492, 508, 400]).stroke(line);
+			break;
+		case 'warehouse':
+			for (let x = 80; x < 1120; x += 64)
+				g.rect(x, 398, 32, 4).fill({ color: p.wallHighlight, alpha: 0.3 });
+			break;
+		case 'foundry':
+			for (const x of [300, 900]) g.moveTo(x, 60).lineTo(x, 740).stroke(line);
+	}
+}
+
 export function drawArenaStatic(g: Graphics, arena: ShooterArenaDef, p: ShooterPalette): void {
 	g.clear();
 	g.rect(0, 0, arena.width, arena.height).fill({ color: p.floor });
@@ -82,6 +108,7 @@ export function drawArenaStatic(g: Graphics, arena: ShooterArenaDef, p: ShooterP
 		arena.height - SHOOTER_WALL_THICKNESS * 2
 	).stroke({ width: 1.5, color: p.wallHighlight, alpha: 0.45 });
 
+	drawMarkings(g, arena, p);
 	for (const gate of arena.enemySpawns) {
 		const r = 20;
 		const k = r * 0.66;
@@ -104,6 +131,17 @@ export function drawArenaStatic(g: Graphics, arena: ShooterArenaDef, p: ShooterP
 	}
 
 	for (let i = 0; i < arena.covers.length; i++) {
-		drawCoverObstacle(g, arena.covers[i], p, i);
+		const c = arena.covers[i];
+		drawCoverObstacle(g, c, p, i);
+		if (c.w !== c.h) continue;
+		if (arena.id === 'reactor') {
+			g.circle(c.x + c.w / 2, c.y + c.h / 2, 28)
+				.fill(p.wallShadow)
+				.stroke({ width: 4, color: p.barrelStripe });
+		} else {
+			g.rect(c.x + 17, c.y + 17, 34, 34)
+				.fill(p.wallFill)
+				.stroke({ width: 3, color: p.wallHighlight });
+		}
 	}
 }

@@ -172,3 +172,5 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
   - **Symptom**: `state.slipAngle`, `state.tyreSlip`, `state.tyreHeat`, skid marks, and drift tyre smoke stayed stuck at `0` / `0.15` during full-steer cornering and handbrake drifts unless the car impacted a barrier.
   - **Root Cause**: `stepVehicle` computed `(vLong, vLat)` in the old yaw basis, updated `state.yaw += state.yawRate * dt`, then reconstructed world `(vx, vz)` directly in the _new_ basis without re-projecting velocity into the rotated body frame.
   - **Fix**: Re-project `preVx/preVz` onto `(nextF, nextR)` right after updating `state.yaw` and before lateral tyre damping (`src/lib/games/kerb-racing/physics/vehicle.ts`).
+
+- **Shooter arena mismatch** — The reused renderer snapshot retained Warehouse after sector changes, while collision and HUD used the new sector. Refresh its arena during reset. Test menu selection and direct restarts, then inspect actual cover against barrel and spawn positions. HUD text alone missed the defect.

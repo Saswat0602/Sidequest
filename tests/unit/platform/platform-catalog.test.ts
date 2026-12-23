@@ -48,7 +48,12 @@ describe('Platform game catalog, theme & storage helpers', () => {
 		expect(shooter?.thumbnailSrc).toBe('/thumbnails/shooter.svg');
 		expect(shooter?.ogImage).toBe('/og/shooter.png');
 		expect(shooter?.theme.accent).toBe(GAME_ACCENT_PRESETS.gunmetal.accent);
-		expect(shooter?.leaderboard?.primaryOptions.map((o) => o.id)).toEqual(['warehouse', 'foundry']);
+		expect(shooter?.leaderboard?.primaryOptions.map((o) => o.id)).toEqual([
+			'warehouse',
+			'foundry',
+			'reactor',
+			'courtyard'
+		]);
 
 		const nebula = getGameBySlug('nebula-dash');
 		expect(nebula).not.toBeNull();

@@ -22,6 +22,16 @@ describe('Shooter progression save & score builder', () => {
 		expect(corrupt.muted).toBe(false);
 		expect(corrupt.records.warehouse.bestScore).toBe(0);
 		expect(corrupt.records.warehouse.bestWave).toBe(200);
+		expect(corrupt.records.reactor.runs).toBe(0);
+		const expanded = parseShooterSave({
+			selectedArenaId: 'courtyard',
+			records: { reactor: { runs: 2 }, courtyard: { bestScore: 9600 } }
+		});
+		const upgraded = mergeShooterSaves(expanded, corrupt);
+		expect(upgraded.selectedArenaId).toBe('courtyard');
+		expect(upgraded.records.courtyard.medal).toBe('gold');
+		expect(upgraded.records.reactor.runs).toBe(2);
+		expect(upgraded.records.warehouse.bestWave).toBe(200);
 
 		const local = recordShooterRun(createDefaultShooterSave(), {
 			arenaId: 'warehouse',

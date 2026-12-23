@@ -21,6 +21,18 @@ function emptyInput(overrides: Partial<ShooterInputFrame> = {}): ShooterInputFra
 }
 
 describe('Shooter 60 Hz deterministic simulation', () => {
+	it('keeps rendered cover in sync with arena selection and direct restarts', () => {
+		const sim = new ShooterSimulation();
+		for (const id of ['foundry', 'reactor', 'courtyard', 'warehouse'] as const) {
+			sim.selectArena(id);
+			expect(sim.getSnapshot().arena.id).toBe(id);
+			sim.startRun('warehouse', 42);
+			expect(sim.getSnapshot().arena.id).toBe('warehouse');
+			sim.startRun(id, 42);
+			expect(sim.getSnapshot().arena.id).toBe(id);
+		}
+	});
+
 	it('produces identical state snapshots across fixed-step runs with identical seed and inputs', () => {
 		const simA = new ShooterSimulation('warehouse');
 		const simB = new ShooterSimulation('warehouse');

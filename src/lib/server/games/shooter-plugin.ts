@@ -1,4 +1,5 @@
 import {
+	ARENA_CODE,
 	getShooterArena,
 	isShooterArenaId,
 	SHOOTER_ARENAS
@@ -219,7 +220,7 @@ export const shooterServerPlugin: GameServerPlugin = {
 
 		const [arenaIdx, durationMs, wavesCleared, kills, critKills, barrelKills] =
 			raw.replay as number[];
-		const expectedIdx = arenaId === 'foundry' ? 1 : 0;
+		const expectedIdx = ARENA_CODE[arenaId];
 		return (
 			arenaIdx === expectedIdx &&
 			durationMs === validated.meta.durationMs &&

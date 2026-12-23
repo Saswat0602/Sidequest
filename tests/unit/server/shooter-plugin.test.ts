@@ -4,30 +4,55 @@ import { shooterServerPlugin } from '#lib/server/games/shooter-plugin.js';
 import type { GameScoreDoc } from '#lib/server/repositories/types.js';
 
 describe('Shooter server anti-cheat plugin', () => {
-	it('accepts valid runs with matching replay digests and computes min run duration', () => {
-		const validSub = createShooterScoreSubmission({
-			arenaId: 'warehouse',
-			score: 4_200,
-			wave: 4,
-			wavesCleared: 3,
-			kills: 28,
-			critKills: 5,
-			barrelKills: 3,
-			shotsFired: 72,
-			shotsHit: 48,
-			durationMs: 42_000
-		});
+	it.each(['warehouse', 'foundry', 'reactor', 'courtyard'] as const)(
+		'accepts %s runs with matching replay digests and computes min run duration',
+		(arenaId) => {
+			const validSub = createShooterScoreSubmission({
+				arenaId,
+				score: 4_200,
+				wave: 4,
+				wavesCleared: 3,
+				kills: 28,
+				critKills: 5,
+				barrelKills: 3,
+				shotsFired: 72,
+				shotsHit: 48,
+				durationMs: 42_000
+			});
 
-		const validated = shooterServerPlugin.validateScore(validSub);
-		expect(validated).not.toBeNull();
-		if (!validated) return;
+			const validated = shooterServerPlugin.validateScore(validSub);
+			expect(validated).not.toBeNull();
+			if (!validated) return;
 
-		expect(validated.boardKey).toBe('warehouse');
-		expect(validated.value).toBe(4_200);
-		expect(validated.meta.medal).toBe('silver');
-		expect(shooterServerPlugin.verifyReplay?.(validSub, validated)).toBe(true);
-		expect(shooterServerPlugin.getMinRunDurationMs?.(validated)).toBe(7_500);
-	});
+			expect(validated.boardKey).toBe(arenaId);
+			expect(
+				shooterServerPlugin.validateScore({
+					...validSub,
+					boardKey: 'missing',
+					meta: { ...validSub.meta, arenaId: 'missing' }
+				})
+			).toBeNull();
+			expect(
+				shooterServerPlugin.verifyReplay?.(
+					{ ...validSub, replay: [99, 42000, 3, 28, 5, 3, 72] },
+					validated
+				)
+			).toBe(false);
+			expect(validSub.replay).toEqual([
+				['warehouse', 'foundry', 'reactor', 'courtyard'].indexOf(arenaId),
+				42000,
+				3,
+				28,
+				5,
+				3,
+				72
+			]);
+			expect(validated.value).toBe(4_200);
+			expect(validated.meta.medal).toBe(arenaId === 'warehouse' ? 'silver' : 'bronze');
+			expect(shooterServerPlugin.verifyReplay?.(validSub, validated)).toBe(true);
+			expect(shooterServerPlugin.getMinRunDurationMs?.(validated)).toBe(7_500);
+		}
+	);
 
 	it('rejects fabricated scores, impossible kill counts, invalid replay tuples, and speedhacks', () => {
 		const forgedScore = shooterServerPlugin.validateScore({

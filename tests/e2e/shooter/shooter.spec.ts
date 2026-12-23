@@ -137,3 +137,19 @@ test.describe('Shooter (Game #6 — PixiJS v8 Pure-TS Tactical Wave Arena)', () 
 		}
 	});
 });
+
+for (const [id, name] of [
+	['reactor', 'Reactor Hall'],
+	['courtyard', 'Courtyard']
+]) {
+	test('deploys from the Hub into ' + name, async ({ page }) => {
+		await page.goto('/');
+		await page.getByTestId('play-game-shooter').click();
+		await page.getByTestId('guest-continue-btn').click();
+		await page.getByTestId('shooter-arena-' + id).click();
+		await page.getByTestId('shooter-start-btn').click();
+		await expect(page.getByTestId('shooter-wave')).toContainText(name + ' · Wave 1');
+		await page.keyboard.press('KeyP');
+		await expect(page.getByTestId('shooter-pause-modal')).toBeVisible();
+	});
+}
