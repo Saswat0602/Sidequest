@@ -152,16 +152,16 @@ Verified in `d07622f`. All 18 Shooter, first-action audio and transfer checks pa
 
 **Acceptance criteria:**
 
-- [ ] Test minimum duration across both portal types and compare old and new fixtures in the replay worker via `tests/unit/server/replay-verification.test.ts`. Preserve v1 semantics or version incompatible changes.
-- [ ] All 6 stages are playable, clearable, and validated by `replayDashRun` identically in Node and browser.
-- [ ] `speed_fast` / `speed_normal` portals shift horizontal speed deterministically with zero tunneling through spikes or blocks.
-- [ ] `game-catalog.ts` and `neon-dash-plugin.ts` list all 6 stage boards cleanly.
+- [x] Test minimum duration across both portal types and compare old and new fixtures in the replay worker via `tests/unit/server/replay-verification.test.ts`. Preserve v1 semantics or version incompatible changes.
+- [x] All 6 stages are playable, clearable, and validated by `replayDashRun` identically in Node and browser.
+- [x] `speed_fast` / `speed_normal` portals shift horizontal speed deterministically with zero tunneling through spikes or blocks.
+- [x] `game-catalog.ts` and `neon-dash-plugin.ts` list all 6 stage boards cleanly.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/neon-dash/run.test.ts tests/unit/server/anti-cheat.test.ts`
-- [ ] Final gate passes with `npm run verify`.
-- [ ] Manual check: Confirm replay fixtures for all 6 stages pass end-to-end.
+- [x] Tests pass: `npm run test:unit -- tests/unit/neon-dash/run.test.ts tests/unit/server/anti-cheat.test.ts`
+- [x] Final gate passes with `npm run verify`.
+- [x] Manual check: Confirm replay fixtures for all 6 stages pass end-to-end.
 
 **Dependencies:** Checkpoint 1
 
@@ -174,6 +174,8 @@ Verified in `d07622f`. All 18 Shooter, first-action audio and transfer checks pa
 - `tests/fixtures/neon-dash-replays.ts`
 
 **Estimated scope:** Medium (5 files)
+
+Verified in `de385cd`. All six stages cleared with identical fixtures in Chromium, WebKit, mobile Chrome and the replay worker. npm run verify passed with 292 unit tests. All 24 Neon Dash browser, 45 replica and three authenticated checks passed.
 
 ---
 
