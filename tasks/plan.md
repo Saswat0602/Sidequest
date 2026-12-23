@@ -1,5 +1,7 @@
 # Implementation Plan: Kerb Racing 2.0 Overhaul
 
+[Multi-game polish roadmap](multi-game-polish-plan.md) covers the six-game expansion and final visual review.
+
 ## 40-game readiness remediation
 
 Follow the [readiness tracker](../audit/side-quest-40-game-readiness.md) in order. Close P0 resource leaks and data consistency findings before starting P1 lifecycle and scale work, then verify P2 input, display, and storage changes. The tracker records the acceptance criteria and evidence for each finding.

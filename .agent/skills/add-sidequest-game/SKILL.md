@@ -9,6 +9,8 @@ description: >-
 
 Use this workflow whenever migrating or creating a new game (e.g., from `dev/<slug>/`) into `src/lib/games/<slug>/`.
 
+Start with the existing task tracker. For a new project copy [the game checklist](../../templates/game-checklist.md) into `tasks/<slug>-todo.md`, tailor it to the game and link it from `tasks/todo.md`. Reuse an existing checklist for the same game. Follow [the resume instructions](../../README.md#resume-a-phased-task) and run `node .agent/scripts/next-task.mjs tasks/<slug>-todo.md` before continuing. Record evidence for each gate and explain any inapplicable checks.
+
 ## 1. Register Manifests & Packs First (4 Touchpoints)
 
 1. **Catalog (`src/lib/platform/game-catalog.ts`)**: Add the `GameManifest` entry (`id`, `slug`, `route: '/games/<slug>'`, distinct non-neon `GAME_ACCENT_PRESETS` palette, `status: 'playable'`), add `static/og/<slug>.png` (1200×630), record provenance for the OG image & audio pack in `ASSET_LICENSES.md`, and provide card thumbnail artwork in `GameThumbnail.svelte` (or manifest `thumbnail`). (`/sitemap.xml` indexes playable routes automatically.)

@@ -1,5 +1,7 @@
 # Kerb Racing 2.0 Overhaul — Task Breakdown
 
+[Multi-game polish checklist](multi-game-polish-todo.md) covers the six-game expansion and final visual review.
+
 > **Execution Rule:** Work strictly **one phase (and one task) at a time** in dependency order, committing cleanly after each task/subphase passes verification. Do not start Phase `N + 1` until Phase `N`'s Checkpoint passes completely.
 > **Completed History:**
 >

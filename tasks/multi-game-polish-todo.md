@@ -1,0 +1,591 @@
+# Multi-game polish checklist
+
+[Roadmap and mandatory gates](multi-game-polish-plan.md) · [Rule 12](../.agent/rules/12-testing-and-release.md)
+
+Work in order. Run focused tests during edits and `npm run verify` at task completion. Finish every checkpoint before advancing. Record the revision, test results, skips and next action under the active heading. Replace stale handoff notes. Keep logs outside this file.
+
+## Phase 1: Shooter 2.0 (`src/lib/games/shooter/`)
+
+### Task 1.1: Add 2 New Arenas & Distinct Props
+
+**Description:** Expand `SHOOTER_ARENAS` from 2 (`warehouse`, `foundry`) to **4 distinct arenas** (`warehouse`, `foundry`, `reactor`, `courtyard`) with varied cover silhouettes, sightlines, explosive drum placements, spawn gates, and calibrated medal thresholds. Render distinct floor markings and cover/prop silhouettes in `pixi-arena.ts` and sync leaderboard board options across `game-catalog.ts` and `shooter-plugin.ts`.
+
+**Acceptance criteria:**
+
+- [ ] Verify existing arena IDs still load and an unknown board is rejected. Exercise both new selections through the Hub.
+- [ ] `SHOOTER_ARENAS` exposes 4 unique, validated arenas (`warehouse`, `foundry`, `reactor`, `courtyard`) with no overlapping spawns/covers.
+- [ ] `pixi-arena.ts` gives each arena distinct floor/prop silhouettes obeying Day/Night `--ka-*` non-neon palettes.
+- [ ] `game-catalog.ts` and `shooter-plugin.ts` recognize and validate all 4 arena board IDs cleanly.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/shooter/weapons-and-arenas.test.ts tests/unit/server/shooter-plugin.test.ts`
+- [ ] Final gate passes with `npm run verify`.
+- [ ] Manual check: Verify spawns/barrels are unobstructed inside both new arenas.
+
+**Dependencies:** Existing Warehouse and Foundry behavior covered by arena and plugin tests.
+
+**Files likely touched:**
+
+- `src/lib/games/shooter/game/types.ts`
+- `src/lib/games/shooter/game/arenas.ts`
+- `src/lib/games/shooter/renderer/pixi-arena.ts`
+- `src/lib/platform/game-catalog.ts`
+- `src/lib/server/games/shooter-plugin.ts`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+### Task 1.2: Add Shielder/Bomber Enemies & Wave-5 Boss (`juggernaut`)
+
+**Description:** Expand Shooter's enemy roster beyond `rusher`, `trooper`, and `bruiser` by adding a directional **`shielder`** (absorbs low-caliber frontal hits; flanking or Railgun pierces), an explosive **`bomber`** (rush + telegraphed blast ring), and a Wave-5/10/15 **`juggernaut`** boss (telegraphed lane charge + radial burst). Keep all entity and telegraph allocations strictly inside fixed pre-allocated pools.
+
+**Acceptance criteria:**
+
+- [ ] `shielder`, `bomber`, and `juggernaut` spawn on escalating waves without exceeding fixed pool caps or allocating inside the 60 Hz step loop.
+- [ ] `bomber` detonation and `juggernaut` charge both emit clear pre-action telegraphs (`>= 0.45s`) before dealing damage.
+- [ ] `shooter-plugin.ts` summary score bounds still accept valid high-wave boss runs and reject forged scores.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/shooter/simulation.test.ts tests/unit/server/shooter-plugin.test.ts`
+- [ ] Final gate passes with `npm run verify`.
+- [ ] Manual check: Confirm `shielder` directional dot-product check behaves deterministically in Node tests.
+
+**Dependencies:** Task 1.1
+
+**Files likely touched:**
+
+- `src/lib/games/shooter/game/types.ts`
+- `src/lib/games/shooter/game/weapons.ts`
+- `src/lib/games/shooter/game/waves.ts`
+- `src/lib/games/shooter/game/combat.ts`
+- `src/lib/games/shooter/renderer/pixi-entities.ts`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+### Task 1.3: Add Between-Wave Perk Drafts
+
+**Description:** Add a lightweight 3-choice upgrade draft during the `wave-clear` phase so players shape their run build (`Quick Mag` faster reload, `Extended Drum` larger magazines, `Hollow Points` crit boost, `Rapid Dash` shorter dodge cooldown, `Field Patch` instant HP restore). Persist active perk stacks inside the simulation run state only (reset cleanly on restart) and show compact perk badges in the HUD.
+
+**Acceptance criteria:**
+
+- [ ] While drafting, number keys select exactly one perk without also switching weapons. Restart clears perks.
+- [ ] Clearing each wave presents 3 deterministic choices (`1`–`3` keys or click/tap) that apply cleanly without stalling game shortcuts (`P`/`R`/`M`/`F`).
+- [ ] Perks stack safely with sensible hard caps (no zero reload time or negative cooldowns).
+- [ ] Active perk badges render compactly with zero mobile `390×844` overflow.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/shooter/simulation.test.ts tests/unit/shooter/progression.test.ts`
+- [ ] Final gate passes with `npm run verify`.
+- [ ] Manual check: Verify `restart()` clears all perk modifiers and resets weapon stats cleanly.
+
+**Dependencies:** Task 1.2
+
+**Files likely touched:**
+
+- `src/lib/games/shooter/game/types.ts`
+- `src/lib/games/shooter/game/engine.ts`
+- `src/lib/games/shooter/renderer/shooter-game.ts`
+- `src/lib/games/shooter/renderer/shooter-hud.ts`
+- `tests/unit/shooter/simulation.test.ts`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+### Task 1.4: Weapon Switch UX, Reticle Reload Arc & Combat Juice
+
+**Description:** Upgrade weapon selection usability with a crisp top/side weapon dock showing slot numbers (`1`–`4`), magazine count, active border highlight, and one-tap/click switching. Add a diegetic reload progress arc around the aim reticle, distinct muzzle flashes/shell casings, floating damage/crit numbers (pre-allocated pool), and subtle hitstop on heavy Shotgun/Railgun/Boss kills.
+
+**Acceptance criteria:**
+
+- [ ] Weapon switching works effortlessly via `1`–`4`, `Q`, mouse wheel, and clicking/tapping HUD slots on both desktop and touch devices.
+- [ ] Reticle reload arc accurately mirrors `reloadTimer / reloadDuration`, and floating damage pops pool cleanly with zero GC allocations.
+- [ ] `pixi-scene.ts` suspends mount-owned work while paused/hidden without changing the global Pixi ticker and disposes all new layers on destroy.
+
+**Verification:**
+
+- [ ] Final gate passes with `npm run verify`.
+- [ ] Manual check: Inspect Shooter HUD layout at `1280×720` and `390×844` (Day & Night).
+
+**Dependencies:** Task 1.3
+
+**Files likely touched:**
+
+- `src/lib/games/shooter/renderer/shooter-hud.ts`
+- `src/lib/games/shooter/renderer/pixi-entities.ts`
+- `src/lib/games/shooter/renderer/pixi-scene.ts`
+- `src/lib/games/shooter/renderer/shooter-touch.ts`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Checkpoint 1: Shooter 2.0 Verified
+
+- [ ] `npm run test:unit -- tests/unit/shooter/ tests/unit/server/shooter-plugin.test.ts` passes
+- [ ] Final task verification is green on this revision. Record cold requests, five `?perf=1` exit measurements, desktop/mobile Day and Night results and applicable rule 12 checks.
+- [ ] `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/shooter/` passes
+
+---
+
+## Phase 2: Neon Dash 2.0 (`src/lib/games/neon-dash/`)
+
+### Task 2.1: Add 4 New Stages & Speed Portal Mechanics
+
+**Description:** Expand `stages.ts` from 2 stages (`neon-pulse`, `gravity-shift`) to **6 stages** (`neon-pulse`, `gravity-shift`, `pulse-step`, `phase-shift`, `iron-tempo`, `hyper-grid`) with distinct BPMs, rhythms, and new `speed_fast` / `speed_normal` portal obstacles. Update `DashRun` and server replay verification (`neon-dash-plugin.ts`) together so every competitive clear stays 100% deterministic.
+
+**Acceptance criteria:**
+
+- [ ] Test minimum duration across both portal types and compare old and new fixtures in the replay worker via `tests/unit/server/replay-verification.test.ts`. Preserve v1 semantics or version incompatible changes.
+- [ ] All 6 stages are playable, clearable, and validated by `replayDashRun` identically in Node and browser.
+- [ ] `speed_fast` / `speed_normal` portals shift horizontal speed deterministically with zero tunneling through spikes or blocks.
+- [ ] `game-catalog.ts` and `neon-dash-plugin.ts` list all 6 stage boards cleanly.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/neon-dash/run.test.ts tests/unit/server/anti-cheat.test.ts`
+- [ ] Final gate passes with `npm run verify`.
+- [ ] Manual check: Confirm replay fixtures for all 6 stages pass end-to-end.
+
+**Dependencies:** Checkpoint 1
+
+**Files likely touched:**
+
+- `src/lib/games/neon-dash/game/stages.ts`
+- `src/lib/games/neon-dash/game/run.ts`
+- `src/lib/platform/game-catalog.ts`
+- `src/lib/server/games/neon-dash-plugin.ts`
+- `tests/fixtures/neon-dash-replays.ts`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+### Task 2.2: Practice Mode Checkpoints & Best-Attempt `%` Ghost Line
+
+**Description:** Add an optional Practice Mode toggle allowing players to drop/clear checkpoints during tough sections (strictly disabling competitive leaderboard score submission while active), and record each stage's best crash `%` so normal runs display a subtle vertical dashed marker showing the player's previous best reach.
+
+**Acceptance criteria:**
+
+- [ ] Observe zero token and score requests during practice, including after restart. Confirm normal ranked play still works.
+- [ ] Practice Mode respawns cleanly at the last dropped checkpoint without triggering leaderboard API calls.
+- [ ] Normal runs show a crisp `%` best-attempt vertical marker on the stage track without cluttering gameplay.
+- [ ] Existing `DashSave` JSON parses cleanly with backwards-compatible defaults.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/neon-dash/progression.test.ts tests/unit/neon-dash/run.test.ts`
+- [ ] Final gate passes with `npm run verify`.
+- [ ] Manual check: Verify switching from Practice back to Normal resets to start and re-enables verified runs.
+
+**Dependencies:** Task 2.1
+
+**Files likely touched:**
+
+- `src/lib/games/neon-dash/game/run.ts`
+- `src/lib/games/neon-dash/progression/save.ts`
+- `src/lib/games/neon-dash/ui/Playfield.svelte`
+- `src/lib/games/neon-dash/ui/NeonDash.svelte`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Task 2.3: Layered Parallax Silhouettes, Beat Pulse & Shatter FX
+
+**Description:** Upgrade the 89-line Canvas 2D renderer in `field.ts` with multi-layer horizon parallax silhouettes, a restrained beat-synced floor pulse (respecting `prefers-reduced-motion`), speed-portal telegraph cues, jump/land dust, and pooled death-shatter particles with full Day/Night `--ka-*` contrast.
+
+**Acceptance criteria:**
+
+- [ ] `field.ts` allocates zero objects/arrays inside the per-frame draw loop and stays cleanly readable in both Day and Night modes.
+- [ ] `prefers-reduced-motion` suppresses beat pulse flashes and camera shake cleanly.
+- [ ] Speed/gravity portals are visually distinguishable at a glance before contact.
+
+**Verification:**
+
+- [ ] Final gate passes with `npm run verify`.
+- [ ] Manual check: Verify crisp 60 fps pacing and zero overflow at `1280×720` and `390×844`.
+
+**Dependencies:** Task 2.2
+
+**Files likely touched:**
+
+- `src/lib/games/neon-dash/renderer/field.ts`
+- `src/lib/games/neon-dash/ui/Playfield.svelte`
+- `src/lib/games/neon-dash/ui/neon-dash.css`
+
+**Estimated scope:** Medium (3 files)
+
+---
+
+### Checkpoint 2: Neon Dash 2.0 Verified
+
+- [ ] `npm run test:unit -- tests/unit/neon-dash/ tests/unit/server/anti-cheat.test.ts` passes
+- [ ] Final task verification is green on this revision. Record cold requests, five `?perf=1` exit measurements, desktop/mobile Day and Night results and applicable rule 12 checks.
+- [ ] `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/neon-dash/` passes
+
+---
+
+## Phase 3: Skyhook 2.0 (`src/lib/games/skyhook/`)
+
+### Task 3.1: Add 3 New Courses, Moving Hazard Gates & Updraft Zones
+
+**Description:** Expand `SKYHOOK_COURSES` from 3 to **6 distinct courses** (`windmill-span`, `clockwork-viaduct`, `summit-relay`, `breeze-canyon`, `pendulum-foundry`, `spire-gauntlet`). Add deterministic oscillating moving hazard gates and updraft wind zones driven cleanly inside `rapier-world.ts` and validated across `game-catalog.ts` and `skyhook-plugin.ts`.
+
+**Acceptance criteria:**
+
+- [ ] All 6 courses run deterministically in Rapier2D with clean oscillating hazard motion (resetting identically on restart).
+- [ ] Updraft zones lift the player smoothly with crisp wind-streak visual cues.
+- [ ] `game-catalog.ts` and `skyhook-plugin.ts` recognize all 6 course IDs and realistic min completion times.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/skyhook/skyhook.test.ts`
+- [ ] Final gate passes with `npm run verify`.
+- [ ] Manual check: Confirm zero Rapier2D body leaks across repeated course switches.
+
+**Dependencies:** Checkpoint 2
+
+**Files likely touched:**
+
+- `src/lib/games/skyhook/game/courses.ts`
+- `src/lib/games/skyhook/game/rules.ts`
+- `src/lib/games/skyhook/renderer/rapier-world.ts`
+- `src/lib/platform/game-catalog.ts`
+- `src/lib/server/games/skyhook-plugin.ts`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+### Task 3.2: Breakaway Anchors & Hook-Range Anticipation Glow
+
+**Description:** Add optional breakaway/timed anchors that flash a crisp countdown arc once latched and release automatically after their duration (respawning on restart). Upgrade `pixi-scene.ts` to highlight the best in-range latchable anchor with a subtle target ring and tension-colored rope line.
+
+**Acceptance criteria:**
+
+- [ ] Breakaway anchors detach safely after their timer and restore cleanly on `restart()`.
+- [ ] Nearest valid anchor inside `hookRange` shows a clear anticipation ring before grappling.
+- [ ] All PixiJS graphics/objects reuse pooled nodes and dispose cleanly on unmount.
+
+**Verification:**
+
+- [ ] Final gate passes with `npm run verify`.
+- [ ] Manual check: Verify `pixi-scene.ts` stays `<= 450` lines after updates.
+
+**Dependencies:** Task 3.1
+
+**Files likely touched:**
+
+- `src/lib/games/skyhook/game/courses.ts`
+- `src/lib/games/skyhook/renderer/rapier-world.ts`
+- `src/lib/games/skyhook/renderer/pixi-scene.ts`
+
+**Estimated scope:** Medium (3 files)
+
+---
+
+### Task 3.3: Personal-Best Ghost Runner & Checkpoint Split Deltas
+
+**Description:** Record compact personal-best trajectory samples per course (stored via `replay-db.ts` IndexedDB for signed-in users and in-memory for guests) to render a translucent PB ghost runner alongside live green/amber checkpoint split deltas in `skyhook-hud.ts`.
+
+**Acceptance criteria:**
+
+- [ ] Test denied IndexedDB, account changes and stale writes. Never show a different owner’s ghost.
+- [ ] Finishing a new PB saves the bounded ghost trajectory cleanly without inflating MongoDB save docs (`< 64 KB`).
+- [ ] Subsequent runs play back the translucent PB ghost and show live split delta chips at course thirds.
+- [ ] Missing/corrupted ghost data degrades cleanly with zero console errors.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/skyhook/skyhook.test.ts`
+- [ ] Final gate passes with `npm run verify`.
+- [ ] Manual check: Verify ghost playback resets cleanly on `R` restart.
+
+**Dependencies:** Task 3.2
+
+**Files likely touched:**
+
+- `src/lib/games/skyhook/progression/types.ts`
+- `src/lib/games/skyhook/progression/save.ts`
+- `src/lib/games/skyhook/renderer/skyhook-game.ts`
+- `src/lib/games/skyhook/renderer/skyhook-hud.ts`
+- `src/lib/games/skyhook/renderer/pixi-scene.ts`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+### Checkpoint 3: Skyhook 2.0 Verified
+
+- [ ] `npm run test:unit -- tests/unit/skyhook/` passes
+- [ ] Final task verification is green on this revision. Record cold requests, five `?perf=1` exit measurements, desktop/mobile Day and Night results and applicable rule 12 checks.
+- [ ] `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/skyhook/` passes
+
+---
+
+## Phase 4: Ping Pong 2.0 (`src/lib/games/ping-pong/`)
+
+### Task 4.1: 4 Table Themes, Ball Spin Trail, Serve Arrow & Impact Juice
+
+**Description:** Add 4 clean non-neon table themes (`wood`, `slate`, `clay`, `glass`) persisted in `PongSave`, and upgrade `court.ts` with a tapered spin trail (pre-allocated ring buffer), subtle serve direction arrow before serve launch, brief smash impact hitstop, paddle recoil, and contact sparks.
+
+**Acceptance criteria:**
+
+- [ ] All 4 themes read cleanly in both Day and Night modes with high ball-to-table contrast.
+- [ ] Spin trail ring buffer allocates zero objects per frame and clears cleanly on point/restart.
+- [ ] Legacy `PongSave` payloads default safely to the default theme without data loss.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/ping-pong/progression.test.ts tests/unit/ping-pong/match.test.ts`
+- [ ] Final gate passes with `npm run verify`.
+- [ ] Manual check: Confirm serve arrow hides immediately once ball launches.
+
+**Dependencies:** Checkpoint 3
+
+**Files likely touched:**
+
+- `src/lib/games/ping-pong/progression/state.ts`
+- `src/lib/games/ping-pong/renderer/court.ts`
+- `src/lib/games/ping-pong/ui/Court.svelte`
+- `src/lib/games/ping-pong/ui/PongGame.svelte`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Task 4.2: 3-Tier Arcade Cup Mode & Post-Match Stats Recap
+
+**Description:** Add an optional **Arcade Cup** tournament progression (`Rookie → Pro → Overlord`) advancing cleanly on match wins, and upgrade the post-match summary to a flat hairline stats panel (`Winners`, `Smash Aces`, `Shield Saves`, `Longest Rally`) matching Side Quest's editorial UI.
+
+**Acceptance criteria:**
+
+- [ ] Check Cup loss, retry and final victory. Confirm no Solo or Duo score submission from Cup.
+- [ ] Completing a Cup match advances to the next tier or awards the Cup completion state cleanly without breaking normal Solo/Duo matches.
+- [ ] Post-match stats display accurate counters tracked in `Match` (`smashHits`, `shieldSaves`, `best`, `powerHits`).
+- [ ] `PongGame.svelte` stays `<= 450` lines (extract small stats helper if needed) with zero mobile overflow.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/ping-pong/match.test.ts`
+- [ ] Final gate passes with `npm run verify`.
+- [ ] Manual check: Inspect Cup progression & recap panel at `1280×720` and `390×844`.
+
+**Dependencies:** Task 4.1
+
+**Files likely touched:**
+
+- `src/lib/games/ping-pong/game/match.ts`
+- `src/lib/games/ping-pong/progression/state.ts`
+- `src/lib/games/ping-pong/ui/PongGame.svelte`
+- `tests/unit/ping-pong/match.test.ts`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+### Checkpoint 4: Ping Pong 2.0 Verified
+
+- [ ] `npm run test:unit -- tests/unit/ping-pong/` passes
+- [ ] Final task verification is green on this revision. Record cold requests, five `?perf=1` exit measurements, desktop/mobile Day and Night results and applicable rule 12 checks.
+- [ ] `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/ping-pong/` passes
+
+---
+
+## Phase 5: Nebula Dash Clean Modularity & Boss Rush (`src/lib/games/nebula-dash/`)
+
+### Task 5.1: Split `engine.ts` & `nebula-modals.ts` to 450 Lines or Fewer
+
+**Description:** Extract cohesive sub-responsibilities out of `engine.ts` into `engine-waves.ts` (or `engine-boss.ts`) and out of `nebula-modals.ts` into `nebula-pause-modal.ts` so every module in `src/lib/games/nebula-dash/` obeys the `<= 450` line architectural target with zero behavioral changes.
+
+**Acceptance criteria:**
+
+- [ ] Every `.ts` file inside `src/lib/games/nebula-dash/` is `<= 450` lines.
+- [ ] Zero simulation, audio, or replay behavior changes; all existing unit tests pass verbatim.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/`
+- [ ] Final gate passes with `npm run verify`.
+- [ ] Manual check: Run `wc -l src/lib/games/nebula-dash/*/*.ts` to confirm compliance.
+
+**Dependencies:** Checkpoint 4
+
+**Files likely touched:**
+
+- `src/lib/games/nebula-dash/game/engine.ts`
+- `src/lib/games/nebula-dash/game/engine-waves.ts`
+- `src/lib/games/nebula-dash/renderer/nebula-modals.ts`
+- `src/lib/games/nebula-dash/renderer/nebula-pause-modal.ts`
+
+**Estimated scope:** Small (4 files)
+
+---
+
+### Task 5.2: Optional Boss Rush Mode
+
+**Description:** Add an optional **Boss Rush** mode that chains Nebula Dash's 3 existing boss encounters back-to-back with brief Hangar upgrade breaks in between, tracked on an isolated `boss-rush` leaderboard board key validated by `nebula-dash-plugin.ts`.
+
+**Acceptance criteria:**
+
+- [ ] Reject mismatched board and mode pairs. Restart during a Hangar break clears the old attempt.
+- [ ] Boss Rush loads straight into `vanguard → citadel → omega` using existing boss specs and sector backdrops.
+- [ ] Isolated `boss-rush` board validates cleanly in `nebula-dash-plugin.ts` and `game-catalog.ts`.
+- [ ] Campaign and Daily Op modes stay completely unchanged.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/ tests/unit/server/nebula-dash-plugin.test.ts`
+- [ ] Final gate passes with `npm run verify`.
+- [ ] Manual check: Confirm clean restart and victory/gameover flow inside Boss Rush.
+
+**Dependencies:** Task 5.1
+
+**Files likely touched:**
+
+- `src/lib/games/nebula-dash/game/sectors.ts`
+- `src/lib/games/nebula-dash/game/engine.ts`
+- `src/lib/games/nebula-dash/renderer/nebula-game.ts`
+- `src/lib/platform/game-catalog.ts`
+- `src/lib/server/games/nebula-dash-plugin.ts`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+### Checkpoint 5: Nebula Dash Complete
+
+- [ ] `npm run test:unit -- tests/unit/nebula-dash/ tests/unit/server/nebula-dash-plugin.test.ts` passes
+- [ ] Final task verification is green on this revision. Record cold requests, five `?perf=1` exit measurements, desktop/mobile Day and Night results and applicable rule 12 checks.
+- [ ] `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/nebula-dash/` passes
+
+---
+
+## Phase 6: Pac-Man Optional Extras (`src/lib/games/pacman/`)
+
+### Task 6.1: Optional Alternate Maze Pack & Non-Neon Palette Themes
+
+**Description:** Keep `Classic 1980` 100% untouched as the default, while adding opt-in **`Remix`** and **`Speed`** maze layout options (strictly isolated from the `classic` leaderboard board) plus 3 restrained non-neon maze palette themes (`Arcade Carbon`, `Blueprint`, `Amber`).
+
+**Acceptance criteria:**
+
+- [ ] Verify all pellets are reachable and alternate runs leave Classic records unchanged.
+- [ ] Default `Classic 1980` maze and `classic` leaderboard behave identically to before (all existing arcade tests pass unchanged).
+- [ ] Alternate maze variants and themes persist safely in `save.ts` and rebuild the offscreen `maze-cache.ts` cleanly.
+- [ ] Non-classic mazes never pollute the `classic` high-score leaderboard.
+
+**Verification:**
+
+- [ ] Tests pass: `npm run test:unit -- tests/unit/pacman/`
+- [ ] Final gate passes with `npm run verify`.
+- [ ] Manual check: Verify dot/pellet counts and tunnel wrap work identically on alternate layouts.
+
+**Dependencies:** Checkpoint 5
+
+**Files likely touched:**
+
+- `src/lib/games/pacman/game/maze.ts`
+- `src/lib/games/pacman/game/types.ts`
+- `src/lib/games/pacman/progression/save.ts`
+- `src/lib/games/pacman/renderer/maze-cache.ts`
+- `src/lib/games/pacman/ui/PacmanGame.svelte`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+### Task 6.2: Ghost/Fruit Score Callout Polish & Flat Overlay Parity
+
+**Description:** Upgrade floating `200 / 400 / 800 / 1600` ghost-eat and fruit bonus callouts on the canvas for crisp legibility, and ensure `PacmanOverlays.svelte` uses clean flat `--ka-*` hairline styling with zero nested card boxes.
+
+**Acceptance criteria:**
+
+- [ ] Floating score popups read cleanly across all 3 maze themes with zero per-frame allocations.
+- [ ] `PacmanOverlays.svelte` matches Side Quest's Day/Night flat hairline style at desktop and mobile sizes.
+
+**Verification:**
+
+- [ ] Final gate passes with `npm run verify`.
+- [ ] Manual check: Confirm `PacmanGame.svelte` stays `<= 450` lines.
+
+**Dependencies:** Task 6.1
+
+**Files likely touched:**
+
+- `src/lib/games/pacman/renderer/entity-draw.ts`
+- `src/lib/games/pacman/ui/PacmanOverlays.svelte`
+
+**Estimated scope:** Small (2 files)
+
+---
+
+### Checkpoint 6: Pac-Man Extras Verified
+
+- [ ] `npm run test:unit -- tests/unit/pacman/` passes
+- [ ] Final task verification is green on this revision. Record cold requests, five `?perf=1` exit measurements, desktop/mobile Day and Night results and applicable rule 12 checks.
+- [ ] `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/pacman/` passes
+
+---
+
+## Phase 7: Platform-Wide Final Gate & Visual QA
+
+### Task 7.1: Full `verify:release`, Bundle Isolation & Memory Log Update
+
+**Description:** Confirm zero `any`/`@ts-ignore`/`eslint-disable`, verify `/` (`GameHub`) downloads `0` bytes of Three.js/PixiJS/Rapier2D, confirm every touched module obeys size limits, update `.agent/memory/{decisions,known-issues}.md`, and pass the full `verify:release` release gate.
+
+**Acceptance criteria:**
+
+- [ ] `npm run verify:release` with an explicit disposable replica-set `TEST_MONGODB_URI` exits `0` across Chromium, WebKit, and Mobile Chrome.
+- [ ] No new dependencies. Record both audit reports and investigate remaining advisories, including the prior development-only tar warning.
+- [ ] `.agent/memory/{decisions,known-issues}.md` updated concisely with major architecture changes and pitfalls.
+
+**Verification:**
+
+- [ ] Record guest, replica, authenticated, coverage and chunk results from the release run.
+- [ ] Manual check: Review `git status` and Vite chunk output for clean per-game isolation.
+
+**Dependencies:** Checkpoint 6
+
+**Files likely touched:**
+
+- `.agent/memory/decisions.md`
+- `.agent/memory/known-issues.md`
+
+**Estimated scope:** Small (2 files)
+
+---
+
+### Task 7.2: Desktop & Mobile Day/Night Visual QA Pass
+
+**Description:** Visually inspect real browser screenshots at desktop (`1280×720`) and mobile (`390×844`) across Day and Night modes for all 7 games — including the 2 carried-over Kerb Racing 2.0 checks (`club-circuit`, `kerbstone-gp` night, `monza-straights`). Fix any small contrast/spacing/overlap defect in targeted follow-up commits.
+
+**Acceptance criteria:**
+
+- [ ] All 7 games show zero horizontal overflow, HUD overlap, or clipped buttons on `1280×720` and `390×844`.
+- [ ] Day and Night modes maintain crisp contrast and non-neon editorial consistency across every menu, setup screen, and active play HUD.
+- [ ] Zero console/page errors during live browser navigation.
+
+**Verification:**
+
+- [ ] Manual check: Inspect real Chromium screenshots across all 7 games (Day & Night, desktop & mobile).
+
+**Dependencies:** Task 7.1
+
+**Files likely touched:** None (fixes spun out cleanly as targeted commits if found)
+
+**Estimated scope:** Medium (verification pass)
+
+---
+
+### Checkpoint 7: Release evidence reviewed
+
+- [ ] `npm run verify:release` with an explicit disposable replica-set `TEST_MONGODB_URI` exits `0`
+- [ ] Link the reviewed captures to the two open Kerb items in `tasks/todo.md`.
+- [ ] Desktop & mobile Day/Night visual QA signed off for all 7 games

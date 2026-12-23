@@ -2,6 +2,12 @@
 
 Shared workspace intelligence for **Antigravity**, **Codex**, and **Claude Code**.
 
+## Resume a phased task
+
+Use the linked project checklist in `tasks/todo.md`. For multi-game polish run `node .agent/scripts/next-task.mjs tasks/multi-game-polish-todo.md`. For a new game follow [the new-game workflow](skills/new-game/SKILL.md). The command reads Markdown with level-two phases, level-three tasks and checkpoints, and standard unchecked boxes.
+
+Keep one short handoff under the active heading with the last verified revision, changed paths, test results, blocker and next action. On resume compare against Git and read only the relevant rules, source and tests. Keep full logs outside the checklist. Resolve the first open checkpoint before moving forward.
+
 ## 1. Rules (`.agent/rules/`)
 
 `00-core-behavior.md` uses `trigger: always_on`; rules `01`–`14` use `trigger: model_decision` so agents load only what the current task touches:
