@@ -185,16 +185,16 @@ Verified in `de385cd`. All six stages cleared with identical fixtures in Chromiu
 
 **Acceptance criteria:**
 
-- [ ] Observe zero token and score requests during practice, including after restart. Confirm normal ranked play still works.
-- [ ] Practice Mode respawns cleanly at the last dropped checkpoint without triggering leaderboard API calls.
-- [ ] Normal runs show a crisp `%` best-attempt vertical marker on the stage track without cluttering gameplay.
-- [ ] Existing `DashSave` JSON parses cleanly with backwards-compatible defaults.
+- [x] Observe zero token and score requests during practice, including after restart. Confirm normal ranked play still works.
+- [x] Practice Mode respawns cleanly at the last dropped checkpoint without triggering leaderboard API calls.
+- [x] Normal runs show a crisp `%` best-attempt vertical marker on the stage track without cluttering gameplay.
+- [x] Existing `DashSave` JSON parses cleanly with backwards-compatible defaults.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/neon-dash/progression.test.ts tests/unit/neon-dash/run.test.ts`
-- [ ] Final gate passes with `npm run verify`.
-- [ ] Manual check: Verify switching from Practice back to Normal resets to start and re-enables verified runs.
+- [x] Tests pass: `npm run test:unit -- tests/unit/neon-dash/progression.test.ts tests/unit/neon-dash/run.test.ts`
+- [x] Final gate passes with `npm run verify`.
+- [x] Manual check: Verify switching from Practice back to Normal resets to start and re-enables verified runs.
 
 **Dependencies:** Task 2.1
 
@@ -206,6 +206,8 @@ Verified in `de385cd`. All six stages cleared with identical fixtures in Chromiu
 - `src/lib/games/neon-dash/ui/NeonDash.svelte`
 
 **Estimated scope:** Medium (4 files)
+
+Verified in `9ebf9d3`. npm run verify passed with 293 tests. All three authenticated Chromium checks passed, including zero session and score requests through practice retries, checkpoint clearing, zero saved practice progress and a replay-verified score on return to normal play.
 
 ---
 
