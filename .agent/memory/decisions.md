@@ -2,6 +2,8 @@
 
 Append major cross-cutting architectural choices here so future agents preserve rationale rather than reversing decisions accidentally.
 
+- **Storage enumeration** uses one deduplicated snapshot of native and fallback keys per bulk operation. Preserve readable entries when length or key access throws.
+
 - **Migration execution** uses the existing Jiti runtime as a direct dependency so the Node CLI can load the shared TypeScript migrator and game plugins. Ranking and state cursors fetch batches of 64 and 32 respectively.
 
 - **Game availability** waits up to 500 ms on a shared refresh. Reuse a successful decision for 15 seconds and during failures up to a total age of two minutes. With no usable database decision, allow local play subject to catalog and environment gates. Configured game APIs return 503 so queued writes can retry.

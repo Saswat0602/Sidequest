@@ -38,7 +38,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 - [x] [P1-12](#p1-12) Reject stale shell registrations from cancelled mounts.
 - [x] [P1-13](#p1-13) Coalesce availability refreshes and give outages a bounded policy.
 - [x] [P1-14](#p1-14) Exercise the deployed migration command against legacy data.
-- [ ] [P1-15](#p1-15) Enumerate browser save keys once per bulk operation.
+- [x] [P1-15](#p1-15) Enumerate browser save keys once per bulk operation.
 - [ ] [P1-16](#p1-16) Handle database failures after connection acquisition.
 - [ ] [P1-17](#p1-17) Align release checks with the build, database, and deployment contracts.
 
@@ -300,6 +300,10 @@ Fixing commit `4841859`.
 **Bulk storage cleanup rescans every key twice per iteration.** The resilient adapter rebuilds the complete key collection when reading `length` or `key(index)`. Logout cleanup repeatedly calls both. A probe with 120 keys measured 29,040 underlying key reads. Forty games can produce a similar key count from saves, metrics, and dirty markers alone. Because these reads are synchronous, this can stall logout and account changes on mobile. [Adapter enumeration](../src/lib/platform/storage/json-storage.ts#L46) · [StorageLike methods](../src/lib/platform/storage/json-storage.ts#L115) · [Bulk cleanup](../src/lib/platform/storage/json-storage.ts#L173) · [Logout call sites](../src/lib/platform/auth/client-auth.svelte.ts#L254)
 
 **Fix.** Snapshot keys once per bulk operation and iterate the snapshot. Preserve fallback visibility and prefix semantics. **Verify** a mixed store with hundreds of keys, failed primary enumeration, and isolated guest/account keys. Count native key reads and check that growth is linear.
+
+**Remediation evidence.** The mixed-store test measured 120 native key reads for 120 keys and 480 for 480 keys. A throwing length getter left fallback entries visible and cleanup preserved the other owner. Logout and deletion share one snapshot across both prefixes. Check, lint, build, 262 unit tests, 45 integration tests and three Chromium cases passed.
+
+Fixing commit `4d76a6b`.
 
 ### P1-16
 
