@@ -110,14 +110,14 @@ Verified in `9a7d4d0`. All 282 unit tests and npm run verify passed. A temporary
 
 **Acceptance criteria:**
 
-- [ ] Weapon switching works effortlessly via `1`–`4`, `Q`, mouse wheel, and clicking/tapping HUD slots on both desktop and touch devices.
-- [ ] Reticle reload arc accurately mirrors `reloadTimer / reloadDuration`, and floating damage pops pool cleanly with zero GC allocations.
-- [ ] `pixi-scene.ts` suspends mount-owned work while paused/hidden without changing the global Pixi ticker and disposes all new layers on destroy.
+- [x] Weapon switching works effortlessly via `1`–`4`, `Q`, mouse wheel, and clicking/tapping HUD slots on both desktop and touch devices.
+- [x] Reticle reload arc accurately mirrors `reloadTimer / reloadDuration`, and floating damage pops pool cleanly with zero GC allocations.
+- [x] `pixi-scene.ts` suspends mount-owned work while paused/hidden without changing the global Pixi ticker and disposes all new layers on destroy.
 
 **Verification:**
 
-- [ ] Final gate passes with `npm run verify`.
-- [ ] Manual check: Inspect Shooter HUD layout at `1280×720` and `390×844` (Day & Night).
+- [x] Final gate passes with `npm run verify`.
+- [x] Manual check: Inspect Shooter HUD layout at `1280×720` and `390×844` (Day & Night).
 
 **Dependencies:** Task 1.3
 
@@ -130,13 +130,17 @@ Verified in `9a7d4d0`. All 282 unit tests and npm run verify passed. A temporary
 
 **Estimated scope:** Medium (4 files)
 
+Verified in `d07622f`. Verified 283 unit tests and npm run verify, 24 focused tests including damage buffer reuse and reload timing. Inspected both themes at 1280×720 and 390×844 with no HUD overflow. Damage digits use preallocated sprites and atlas tiles.
+
 ---
 
 ### Checkpoint 1: Shooter 2.0 Verified
 
-- [ ] `npm run test:unit -- tests/unit/shooter/ tests/unit/server/shooter-plugin.test.ts` passes
-- [ ] Final task verification is green on this revision. Record cold requests, five `?perf=1` exit measurements, desktop/mobile Day and Night results and applicable rule 12 checks.
-- [ ] `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/shooter/` passes
+- [x] `npm run test:unit -- tests/unit/shooter/ tests/unit/server/shooter-plugin.test.ts` passes
+- [x] Final task verification is green on this revision. Record cold requests, five `?perf=1` exit measurements, desktop/mobile Day and Night results and applicable rule 12 checks.
+- [x] `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/shooter/` passes
+
+Verified in `d07622f`. All 18 Shooter, first-action audio and transfer checks passed across Chromium, WebKit and mobile Chrome, plus Chromium WebGL recovery, three authenticated checks and 45 replica tests. Chromium Hub and Shooter transfers were 101.8 and 344.4 KB compressed. Five Hub exits after warmup returned all seven resource counts to zero. Post-GC JS heap samples were 6.10, 6.36, 6.46, 6.71 and 6.76 MB from a 5.66 MB warm baseline. Physical GPU memory unmeasured. Playwright reported a NO_COLOR environment warning.
 
 ---
 
