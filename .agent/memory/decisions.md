@@ -2,6 +2,8 @@
 
 Append major cross-cutting architectural choices here so future agents preserve rationale rather than reversing decisions accidentally.
 
+- **Replay selection** validates both candidates before comparing timestamps. Legacy records without a timestamp rank oldest and memory wins ties.
+
 - **Pixi display changes** use a mount-scoped resolution query alongside host resize observation. Shooter inverts the current stage translation and zoom.
 
 - **Pointer ownership** belongs to each paddle or ship until release or interruption. Solo mouse hover remains available while the paddle is free.

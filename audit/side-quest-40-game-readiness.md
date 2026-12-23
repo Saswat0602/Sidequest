@@ -46,7 +46,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 
 - [x] [P2-1](#p2-1) Track pointer ownership through release and capture loss.
 - [x] [P2-2](#p2-2) Refresh DPR and match pointer mapping to the render transform.
-- [ ] [P2-3](#p2-3) Prefer the newest valid ghost and close late IndexedDB handles.
+- [x] [P2-3](#p2-3) Prefer the newest valid ghost and close late IndexedDB handles.
 - [ ] [P2-4](#p2-4) Stop background work and guard stale account and leaderboard requests.
 - [ ] [P2-5](#p2-5) Keep requests for personalized ranks out of the shared cache.
 - [ ] [P2-6](#p2-6) Version audio manifests and media together across deployments.
@@ -344,6 +344,10 @@ Fixing commit `289b486`.
 ### P2-3
 
 **Replay fallback can lose to older stored data.** A failed write can leave a newer record in memory while reads prefer an older IndexedDB record. An open request that succeeds after falling back can also leave an unused handle open. Compare validated timestamps and close late handles. Verify quota failure over an existing ghost and delayed success after a blocked open. [Open](../src/lib/platform/storage/replay-db.ts#L53) · [Fallback write](../src/lib/platform/storage/replay-db.ts#L127) · [Read priority](../src/lib/platform/storage/replay-db.ts#L159)
+
+**Remediation evidence.** Quota failure over an older lap, newer persisted data, invalid timestamps, malformed samples, mismatched owners and delayed success after a blocked open passed. Check, lint, build, chunk limits, 269 unit tests and the Kerb Chromium Time Trial case passed.
+
+Fixing commit `71acf4f`.
 
 ### P2-4
 
