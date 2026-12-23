@@ -45,15 +45,15 @@ Verified in `421b6c7`. All 275 unit tests, static checks, build, chunks, 45 repl
 
 **Acceptance criteria:**
 
-- [ ] `shielder`, `bomber`, and `juggernaut` spawn on escalating waves without exceeding fixed pool caps or allocating inside the 60 Hz step loop.
-- [ ] `bomber` detonation and `juggernaut` charge both emit clear pre-action telegraphs (`>= 0.45s`) before dealing damage.
-- [ ] `shooter-plugin.ts` summary score bounds still accept valid high-wave boss runs and reject forged scores.
+- [x] `shielder`, `bomber`, and `juggernaut` spawn on escalating waves without exceeding fixed pool caps or allocating inside the 60 Hz step loop.
+- [x] `bomber` detonation and `juggernaut` charge both emit clear pre-action telegraphs (`>= 0.45s`) before dealing damage.
+- [x] `shooter-plugin.ts` summary score bounds still accept valid high-wave boss runs and reject forged scores.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/shooter/simulation.test.ts tests/unit/server/shooter-plugin.test.ts`
-- [ ] Final gate passes with `npm run verify`.
-- [ ] Manual check: Confirm `shielder` directional dot-product check behaves deterministically in Node tests.
+- [x] Tests pass: `npm run test:unit -- tests/unit/shooter/simulation.test.ts tests/unit/server/shooter-plugin.test.ts`
+- [x] Final gate passes with `npm run verify`.
+- [x] Manual check: Confirm `shielder` directional dot-product check behaves deterministically in Node tests.
 
 **Dependencies:** Task 1.1
 
@@ -66,6 +66,8 @@ Verified in `421b6c7`. All 275 unit tests, static checks, build, chunks, 45 repl
 - `src/lib/games/shooter/renderer/pixi-entities.ts`
 
 **Estimated scope:** Medium (5 files)
+
+Verified in `a8bd165`. All 281 unit tests, static checks, build, chunks and four Chromium tests passed. Verified directional hits, 200 wave rosters, locked charge dodge, delayed attacks and score bounds in Node.
 
 ---
 
