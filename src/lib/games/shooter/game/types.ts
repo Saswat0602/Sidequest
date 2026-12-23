@@ -6,7 +6,7 @@ export type ShooterPhase = 'menu' | 'playing' | 'paused' | 'wave-clear' | 'gameo
 
 export type WeaponId = 'pistol' | 'smg' | 'shotgun' | 'railgun';
 
-export type EnemyKind = 'rusher' | 'trooper' | 'bruiser';
+export type EnemyKind = 'rusher' | 'trooper' | 'bruiser' | 'shielder' | 'bomber' | 'juggernaut';
 
 export type PickupKind = 'ammo' | 'medkit';
 

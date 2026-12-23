@@ -166,9 +166,54 @@ export const ENEMY_SPECS: Readonly<Record<EnemyKind, EnemySpec>> = {
 		projectileDamage: 19,
 		preferredRange: 215,
 		colorHex: 0x8f2421
+	},
+	shielder: {
+		kind: 'shielder',
+		label: 'Shielder',
+		radius: 18,
+		maxHp: 92,
+		speed: 112,
+		touchDamage: 17,
+		scoreValue: 220,
+		shootCooldownSec: 0,
+		projectileSpeed: 0,
+		projectileDamage: 0,
+		preferredRange: 0,
+		colorHex: 0x53768b
+	},
+	bomber: {
+		kind: 'bomber',
+		label: 'Bomber',
+		radius: 15,
+		maxHp: 54,
+		speed: 212,
+		touchDamage: 28,
+		scoreValue: 150,
+		shootCooldownSec: 0,
+		projectileSpeed: 0,
+		projectileDamage: 0,
+		preferredRange: 0,
+		colorHex: 0xc7642e
+	},
+	juggernaut: {
+		kind: 'juggernaut',
+		label: 'Juggernaut',
+		radius: 26,
+		maxHp: 580,
+		speed: 90,
+		touchDamage: 32,
+		scoreValue: 750,
+		shootCooldownSec: 3,
+		projectileSpeed: 280,
+		projectileDamage: 14,
+		preferredRange: 0,
+		colorHex: 0x943947
 	}
 };
 
 export function isWeaponId(value: unknown): value is WeaponId {
 	return value === 'pistol' || value === 'smg' || value === 'shotgun' || value === 'railgun';
 }
+
+export const BOMBER_RADIUS = 106;
+export const CHARGE_DISTANCE = 340;

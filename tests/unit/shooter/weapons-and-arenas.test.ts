@@ -44,7 +44,14 @@ describe('Shooter weapon specs & arena layouts', () => {
 		expect(WEAPON_SPECS.railgun.hitscan).toBe(true);
 		expect(WEAPON_SPECS.railgun.piercing).toBe(true);
 		expect(WEAPON_SPECS.shotgun.pellets).toBeGreaterThanOrEqual(5);
-		expect(Object.keys(ENEMY_SPECS)).toEqual(['rusher', 'trooper', 'bruiser']);
+		expect(Object.keys(ENEMY_SPECS)).toEqual([
+			'rusher',
+			'trooper',
+			'bruiser',
+			'shielder',
+			'bomber',
+			'juggernaut'
+		]);
 	});
 
 	it('keeps player spawn, barrels, and enemy spawns free of cover collisions', () => {

@@ -178,3 +178,23 @@ describe('Shooter server anti-cheat plugin', () => {
 		});
 	});
 });
+
+it('bounds boss points by the number of fifth waves reached', () => {
+	const run = createShooterScoreSubmission({
+		arenaId: 'reactor',
+		score: 45100,
+		wave: 6,
+		wavesCleared: 5,
+		kills: 74,
+		critKills: 4,
+		barrelKills: 0,
+		shotsFired: 300,
+		shotsHit: 160,
+		durationMs: 150000
+	});
+	expect(shooterServerPlugin.validateScore(run)).not.toBeNull();
+	expect(
+		shooterServerPlugin.validateScore({ ...run, meta: { ...run.meta, kills: 120 } })
+	).toBeNull();
+	expect(shooterServerPlugin.validateScore({ ...run, value: 47000 })).toBeNull();
+});

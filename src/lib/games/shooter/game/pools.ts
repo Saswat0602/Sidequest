@@ -31,6 +31,8 @@ export interface InternalEnemy extends EnemySnapshot {
 	knockVx: number;
 	knockVy: number;
 	shootTimer: number;
+	windup: number;
+	charge: number;
 }
 
 export interface InternalProjectile extends ProjectileSnapshot {
@@ -91,7 +93,9 @@ export function createShooterPools(): ShooterPools {
 			maxHp: 46,
 			knockVx: 0,
 			knockVy: 0,
-			shootTimer: 0
+			shootTimer: 0,
+			windup: 0,
+			charge: 0
 		});
 	}
 

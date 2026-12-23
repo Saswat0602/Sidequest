@@ -1,6 +1,8 @@
 import { Container, Sprite, Texture, type Renderer } from 'pixi.js';
 import type { ShooterSnapshot } from '#lib/games/shooter/game/types.js';
 import {
+	BOMBER_RADIUS,
+	CHARGE_DISTANCE,
 	MAX_BARRELS,
 	MAX_BEAMS,
 	MAX_ENEMIES,
@@ -64,6 +66,7 @@ export class ShooterActorSprites {
 	private readonly enemies = Array.from({ length: MAX_ENEMIES }, () => ({
 		body: createSprite(),
 		warning: createLineSprite(),
+		ring: createSprite(),
 		hp: createLineSprite(),
 		track: createLineSprite()
 	}));
@@ -91,7 +94,7 @@ export class ShooterActorSprites {
 		for (const explosion of this.explosions) this.root.addChild(explosion.root);
 		for (const beam of this.beams) this.root.addChild(beam.edge, beam.core);
 		for (const enemy of this.enemies)
-			this.root.addChild(enemy.warning, enemy.body, enemy.track, enemy.hp);
+			this.root.addChild(enemy.warning, enemy.ring, enemy.body, enemy.track, enemy.hp);
 		this.root.addChild(...this.bolts, ...this.sparkSprites, this.player.root);
 	}
 
@@ -209,10 +212,12 @@ export class ShooterActorSprites {
 		let visible = 0;
 		for (let i = 0; i < snap.enemies.length; i += 1) {
 			const enemy = snap.enemies[i];
-			const { body, hp, track, warning } = this.enemies[i];
+			const { body, hp, track, warning, ring } = this.enemies[i];
 			body.visible = enemy.active;
 			hp.visible = track.visible = enemy.active && enemy.hpRatio < 1;
-			warning.visible = enemy.active && enemy.telegraphRatio > 0;
+			const alert = enemy.active && enemy.telegraphRatio > 0;
+			ring.visible = alert && enemy.kind === 'bomber';
+			warning.visible = alert && !ring.visible;
 			if (!enemy.active) continue;
 			const x = enemy.prevX + (enemy.x - enemy.prevX) * alpha;
 			const y = enemy.prevY + (enemy.y - enemy.prevY) * alpha;
@@ -228,15 +233,22 @@ export class ShooterActorSprites {
 				positionLineSprite(track, x - radius, barY, x + radius, barY, 4);
 				positionLineSprite(hp, x - radius, barY, x - radius + 2 * radius * enemy.hpRatio, barY, 4);
 			}
+			if (ring.visible) {
+				placeSprite(ring, atlas.tiles[atlas.warningRing], x, y);
+				ring.scale.set(BOMBER_RADIUS / 30);
+				ring.tint = 0xe05a55;
+				ring.alpha = 0.5 + enemy.telegraphRatio * 0.5;
+			}
 			if (warning.visible) {
+				const length = enemy.kind === 'juggernaut' ? CHARGE_DISTANCE : 170;
 				warning.tint = 0xe05a55;
 				warning.alpha = 0.35 + enemy.telegraphRatio * 0.6;
 				positionLineSprite(
 					warning,
 					x,
 					y,
-					x + Math.cos(enemy.aimAngle) * 170,
-					y + Math.sin(enemy.aimAngle) * 170,
+					x + Math.cos(enemy.aimAngle) * length,
+					y + Math.sin(enemy.aimAngle) * length,
 					1.8
 				);
 			}

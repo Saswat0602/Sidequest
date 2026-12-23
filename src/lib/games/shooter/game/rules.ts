@@ -18,23 +18,37 @@ export function createMulberry32(seed: number): () => number {
 	};
 }
 
-export interface WaveRoster {
-	readonly rushers: number;
-	readonly troopers: number;
-	readonly bruisers: number;
+export type WaveRoster = Record<EnemyKind, number>;
+const WAVE_ORDER: readonly EnemyKind[] = [
+	'juggernaut',
+	'rusher',
+	'trooper',
+	'bruiser',
+	'shielder',
+	'bomber'
+];
+
+export function computeWaveRoster(
+	wave: number,
+	out: WaveRoster = { rusher: 0, trooper: 0, bruiser: 0, shielder: 0, bomber: 0, juggernaut: 0 }
+): WaveRoster {
+	const level = Math.max(1, Math.min(99, Math.floor(wave)));
+	// Replace existing slots to preserve historical kill totals and the pool cap.
+	out.juggernaut = wave % 5 === 0 ? 1 : 0;
+	out.bomber = level >= 4 ? Math.min(4, Math.floor(level / 4)) : 0;
+	out.shielder = Math.min(3, Math.floor(level / 3));
+	out.rusher = Math.min(18, 3 + level * 2) - out.bomber;
+	out.trooper = (level >= 2 ? Math.min(12, Math.floor(level * 1.15)) : 1) - out.shielder;
+	out.bruiser = Math.min(6, Math.floor((level - 1) / 2)) - out.juggernaut;
+	return out;
 }
 
-export function computeWaveRoster(wave: number): WaveRoster {
-	const clamped = Math.max(1, Math.min(99, Math.floor(wave)));
-	const rushers = Math.min(18, 3 + clamped * 2);
-	const troopers = clamped >= 2 ? Math.min(12, Math.floor(clamped * 1.15)) : 1;
-	const bruisers = clamped >= 3 ? Math.min(6, Math.floor((clamped - 1) / 2)) : 0;
-	return { rushers, troopers, bruisers };
+export function remainingEnemies(q: WaveRoster): number {
+	return q.rusher + q.trooper + q.bruiser + q.shielder + q.bomber + q.juggernaut;
 }
 
 export function computeWaveTotalEnemies(wave: number): number {
-	const roster = computeWaveRoster(wave);
-	return roster.rushers + roster.troopers + roster.bruisers;
+	return remainingEnemies(computeWaveRoster(wave));
 }
 
 export function computeComboMultiplier(comboCount: number): number {
@@ -85,7 +99,11 @@ export function computeShooterMaxPlausibleScore(
 	const maxBaseKillPoints = Math.round(
 		ENEMY_SPECS.bruiser.scoreValue * SHOOTER_MAX_COMBO_MULTIPLIER
 	);
-	const killScoreCap = Math.max(0, kills) * maxBaseKillPoints;
+	const bosses = Math.min(kills, Math.floor((wavesCleared + 1) / 5));
+	const bossPremium =
+		(ENEMY_SPECS.juggernaut.scoreValue - ENEMY_SPECS.bruiser.scoreValue) *
+		SHOOTER_MAX_COMBO_MULTIPLIER;
+	const killScoreCap = Math.max(0, kills) * maxBaseKillPoints + bosses * bossPremium;
 	const critCap = Math.max(0, Math.min(kills, critKills)) * SHOOTER_CRIT_SCORE_BONUS;
 	const barrelCap = Math.max(0, Math.min(kills, barrelKills)) * SHOOTER_BARREL_SCORE_BONUS;
 	const speedPacingCap = Math.ceil(Math.max(1, durationMs) / 1000) * 900;
@@ -93,21 +111,17 @@ export function computeShooterMaxPlausibleScore(
 	return Math.min(speedPacingCap + maxWaveBonus, killScoreCap + critCap + barrelCap + maxWaveBonus);
 }
 
-export function pickNextWaveEnemyKind(
-	remaining: { rushers: number; troopers: number; bruisers: number },
-	rng: () => number
-): EnemyKind | null {
-	const total = remaining.rushers + remaining.troopers + remaining.bruisers;
+export function pickNextWaveEnemyKind(remaining: WaveRoster, rng: () => number): EnemyKind | null {
+	const total = remainingEnemies(remaining);
 	if (total <= 0) return null;
-	const roll = rng() * total;
-	if (roll < remaining.rushers) {
-		remaining.rushers -= 1;
-		return 'rusher';
+	let roll = remaining.juggernaut ? 0 : rng() * total;
+	for (let i = 0; i < WAVE_ORDER.length; i++) {
+		const kind = WAVE_ORDER[i];
+		roll -= remaining[kind];
+		if (roll < 0) {
+			remaining[kind]--;
+			return kind;
+		}
 	}
-	if (roll < remaining.rushers + remaining.troopers) {
-		remaining.troopers -= 1;
-		return 'trooper';
-	}
-	remaining.bruisers -= 1;
-	return 'bruiser';
+	return null;
 }

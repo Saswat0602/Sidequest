@@ -72,7 +72,10 @@ export function bakeShooterAtlas(renderer: Renderer, palette: ShooterPalette) {
 		const enemies = {
 			rusher: drawEnemies('rusher'),
 			trooper: drawEnemies('trooper'),
-			bruiser: drawEnemies('bruiser')
+			bruiser: drawEnemies('bruiser'),
+			shielder: drawEnemies('shielder'),
+			bomber: drawEnemies('bomber'),
+			juggernaut: drawEnemies('juggernaut')
 		};
 		const player = {
 			pistol: drawPlayer('pistol'),
@@ -107,6 +110,7 @@ export function bakeShooterAtlas(renderer: Renderer, palette: ShooterPalette) {
 			);
 			projectiles.set(projectileTextureKey(fromPlayer, colorHex), tile);
 		}
+		const warningRing = drawTile((g) => g.circle(0, 0, 30).stroke({ width: 1.6, color: 0xffffff }));
 		const explosion = drawTile(drawExplosionFill);
 		const reticle = drawTile((g) => drawReticle(g, palette));
 		const reload = frames.length;
@@ -138,6 +142,7 @@ export function bakeShooterAtlas(renderer: Renderer, palette: ShooterPalette) {
 			pickups,
 			barrel,
 			projectiles,
+			warningRing,
 			explosion,
 			reticle,
 			reload,

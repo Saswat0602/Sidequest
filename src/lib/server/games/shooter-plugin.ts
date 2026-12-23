@@ -171,7 +171,9 @@ export const shooterServerPlugin: GameServerPlugin = {
 			return null;
 		}
 
-		if (wavesCleared > 0 && kills < minKillsThroughWaves(wavesCleared)) {
+		const clearedKills = minKillsThroughWaves(wavesCleared);
+		const maxKills = clearedKills + (wave > wavesCleared ? computeWaveTotalEnemies(wave) : 0);
+		if (wave > wavesCleared + 1 || kills < clearedKills || kills > maxKills) {
 			return null;
 		}
 

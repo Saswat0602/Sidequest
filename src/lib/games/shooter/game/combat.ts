@@ -1,4 +1,8 @@
-import { damageBarrelInPool, spawnBeamInPool } from '#lib/games/shooter/game/barrels.js';
+import {
+	damageBarrelInPool,
+	spawnBeamInPool,
+	spawnExplosionInPool
+} from '#lib/games/shooter/game/barrels.js';
 import {
 	clipRayToArenaAndCovers,
 	hasLineOfSight,
@@ -15,6 +19,8 @@ import type { EnemyKind, PlayerSnapshot, ShooterArenaDef } from '#lib/games/shoo
 import {
 	BARREL_RADIUS,
 	ENEMY_SPECS,
+	BOMBER_RADIUS,
+	CHARGE_DISTANCE,
 	MAX_BARRELS,
 	MAX_ENEMIES,
 	MAX_PROJECTILES,
@@ -213,6 +219,11 @@ function checkPlayerProjectileHits(
 			p.active = false;
 			cb.onShotLanded(p.shotSeq);
 			const speed = Math.hypot(p.vx, p.vy) || 1;
+			if (
+				e.kind === 'shielder' &&
+				p.vx * Math.cos(e.aimAngle) + p.vy * Math.sin(e.aimAngle) <= -0.5 * speed
+			)
+				return;
 			const isCrit = distSq <= e.radius * 0.42 * (e.radius * 0.42);
 			const dmg = isCrit ? Math.round(p.damage * p.critMultiplier) : p.damage;
 			applyDamageToEnemyAt(
@@ -252,9 +263,20 @@ export function stepEnemiesCombat(
 		const dist = Math.hypot(dx, dy) || 1;
 		const nx = dx / dist;
 		const ny = dy / dist;
-		e.aimAngle = Math.atan2(dy, dx);
+		if (e.kind === 'shielder') {
+			const delta = Math.atan2(dy, dx) - e.aimAngle;
+			e.aimAngle += Math.max(
+				-2 * dt,
+				Math.min(2 * dt, Math.atan2(Math.sin(delta), Math.cos(delta)))
+			);
+		} else if (!e.windup && !e.charge) e.aimAngle = Math.atan2(dy, dx);
 
 		const hasLos = hasLineOfSight(e.x, e.y, player.x, player.y, arena);
+		if (
+			(e.kind === 'bomber' || e.kind === 'juggernaut') &&
+			stepSpecial(pools, e, arena, dt, dist, hasLos, cb)
+		)
+			continue;
 		let speedScale = 1;
 		if (spec.preferredRange > 0 && dist < spec.preferredRange && hasLos) {
 			speedScale = dist < spec.preferredRange * 0.65 ? -0.35 : 0.15;
@@ -269,6 +291,7 @@ export function stepEnemiesCombat(
 		e.x = enemyPosScratch.x;
 		e.y = enemyPosScratch.y;
 
+		if (e.kind === 'bomber' || e.kind === 'juggernaut') continue;
 		if (dist <= e.radius + PLAYER_RADIUS) cb.onPlayerHit(spec.touchDamage);
 
 		if (spec.shootCooldownSec > 0) {
@@ -328,4 +351,66 @@ function fireEnemyBolts(
 		780,
 		0
 	);
+}
+
+const WINDUP_SEC = 0.65;
+const CHARGE_SEC = 0.4;
+
+function stepSpecial(
+	pools: ShooterPools,
+	e: InternalEnemy,
+	arena: ShooterArenaDef,
+	dt: number,
+	dist: number,
+	los: boolean,
+	cb: CombatCallbacks
+): boolean {
+	const bomber = e.kind === 'bomber';
+	const spec = ENEMY_SPECS[e.kind];
+	if (e.charge > 0) {
+		const step = (Math.min(dt, e.charge) * CHARGE_DISTANCE) / CHARGE_SEC;
+		e.x += Math.cos(e.aimAngle) * step;
+		e.y += Math.sin(e.aimAngle) * step;
+		resolveCircleArenaCollision(e, e.radius, arena);
+		if (dist <= e.radius + PLAYER_RADIUS) cb.onPlayerHit(spec.touchDamage);
+		e.charge = Math.max(0, e.charge - dt);
+		if (!e.charge) {
+			for (let i = 0; i < 12; i++) {
+				const angle = (i * Math.PI) / 6;
+				spawnProjectileInPool(
+					pools,
+					false,
+					e.x,
+					e.y,
+					Math.cos(angle) * spec.projectileSpeed,
+					Math.sin(angle) * spec.projectileSpeed,
+					5.2,
+					0xe05a55,
+					spec.projectileDamage,
+					1,
+					0,
+					650,
+					0
+				);
+			}
+			e.shootTimer = spec.shootCooldownSec;
+		}
+		return true;
+	}
+	if (!e.windup) {
+		e.shootTimer = Math.max(0, e.shootTimer - dt);
+		if (!los || e.shootTimer > 0 || dist > (bomber ? 80 : CHARGE_DISTANCE)) return false;
+		e.windup = WINDUP_SEC;
+	}
+	e.windup = Math.max(0, e.windup - dt);
+	e.telegraphRatio = 1 - e.windup / WINDUP_SEC;
+	if (e.windup > 0) return true;
+	e.telegraphRatio = 0;
+	if (bomber) {
+		spawnExplosionInPool(pools, e.x, e.y, BOMBER_RADIUS);
+		if (los && dist <= BOMBER_RADIUS) cb.onPlayerHit(spec.touchDamage);
+		e.active = false;
+		cb.onEnemyKilled(e.kind, e.x, e.y, false, false);
+	} else e.charge = CHARGE_SEC;
+	return true;
 }

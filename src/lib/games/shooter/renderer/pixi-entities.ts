@@ -113,7 +113,24 @@ export function drawEnemyActor(
 
 	g.ellipse(ex + 3, ey + 4, e.radius, e.radius * 0.78).fill({ color: p.wallShadow, alpha: 0.45 });
 
-	if (e.kind === 'rusher') {
+	if (e.kind === 'shielder') {
+		g.circle(ex, ey, 14).fill(fill).stroke({ width: 2, color: p.playerStroke });
+		g.arc(ex, ey, 19, -Math.PI / 3, Math.PI / 3).stroke({ width: 6, color: p.playerStroke });
+		g.arc(ex, ey, 19, -Math.PI / 3, Math.PI / 3).stroke({ width: 3, color: 0xb8d8e4 });
+	} else if (e.kind === 'bomber') {
+		g.circle(ex, ey, 15).fill(fill).stroke({ width: 2, color: p.playerStroke });
+		g.circle(ex, ey, 8).stroke({ width: 3, color: 0xffda8b });
+		g.circle(ex, ey, 3).fill(p.playerStroke);
+	} else if (e.kind === 'juggernaut') {
+		g.roundRect(ex - 23, ey - 23, 46, 46, 7)
+			.fill(fill)
+			.stroke({ width: 3, color: p.playerStroke });
+		for (let i = -1; i <= 1; i++)
+			g.moveTo(ex + i * 10 - 5, ey - 13)
+				.lineTo(ex + i * 10 + 3, ey)
+				.lineTo(ex + i * 10 - 5, ey + 13)
+				.stroke({ width: 4, color: 0xffd199 });
+	} else if (e.kind === 'rusher') {
 		// Swept delta blade-stalker chassis + twin mantis scythe blades
 		g.moveTo(rx(ex, 16, 0, cos, sin), ry(ey, 16, 0, cos, sin))
 			.lineTo(rx(ex, -13, -13, cos, sin), ry(ey, -13, -13, cos, sin))

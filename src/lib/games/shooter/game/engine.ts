@@ -29,6 +29,7 @@ import {
 	computeComboMultiplier,
 	computeWaveClearBonus,
 	computeWaveRoster,
+	remainingEnemies,
 	createMulberry32
 } from '#lib/games/shooter/game/rules.js';
 import type {
@@ -88,7 +89,7 @@ export class ShooterSimulation {
 	private waveIntermissionTimer = 0;
 	private spawnIntervalTimer = 0;
 	private spawnGateCursor = 0;
-	private readonly waveRemaining = { rushers: 0, troopers: 0, bruisers: 0 };
+	private readonly waveRemaining = computeWaveRoster(1);
 
 	private readonly combatCallbacks: CombatCallbacks;
 	private readonly summary: ShooterHudSummary;
@@ -267,12 +268,9 @@ export class ShooterSimulation {
 
 	private beginWave(wave: number): void {
 		this.wave = wave;
-		const roster = computeWaveRoster(wave);
-		this.waveRemaining.rushers = roster.rushers;
-		this.waveRemaining.troopers = roster.troopers;
-		this.waveRemaining.bruisers = roster.bruisers;
+		const roster = computeWaveRoster(wave, this.waveRemaining);
 		this.spawnIntervalTimer = 0.05;
-		const initialBurst = Math.min(4, roster.rushers + roster.troopers + roster.bruisers);
+		const initialBurst = Math.min(4, remainingEnemies(roster));
 		for (let i = 0; i < initialBurst; i++) this.spawnNextEnemy();
 	}
 
@@ -372,8 +370,7 @@ export class ShooterSimulation {
 			return;
 		}
 
-		const queued =
-			this.waveRemaining.rushers + this.waveRemaining.troopers + this.waveRemaining.bruisers;
+		const queued = remainingEnemies(this.waveRemaining);
 		if (queued > 0) {
 			this.spawnIntervalTimer -= dt;
 			if (this.spawnIntervalTimer <= 0) {
@@ -397,8 +394,7 @@ export class ShooterSimulation {
 		const weaponId = this.player.activeWeapon;
 		const spec = WEAPON_SPECS[weaponId];
 		const state = this.pools.weaponMags[weaponId];
-		const queued =
-			this.waveRemaining.rushers + this.waveRemaining.troopers + this.waveRemaining.bruisers;
+		const queued = remainingEnemies(this.waveRemaining);
 
 		this.summary.phase = this.phase;
 		this.summary.arenaId = this.arena.id;
