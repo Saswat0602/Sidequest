@@ -8,6 +8,8 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
 
 ## Resolved pitfalls
 
+- A user ID alone cannot distinguish successive sessions for the same account. Abort pending overview reads and verify the generation before publishing.
+
 - An IndexedDB read could mask a newer fallback after quota failure. Compare both records and close a handle delivered after a blocked open.
 
 - A CSS resize alone misses display density changes. Re-arm the resolution query on change and pass the current capped DPR to Pixi resize.

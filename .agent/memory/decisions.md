@@ -2,6 +2,8 @@
 
 Append major cross-cutting architectural choices here so future agents preserve rationale rather than reversing decisions accidentally.
 
+- **Background work** follows focus, visibility, leaderboard selection and account generation. Only resume a context suspended by visibility handling.
+
 - **Replay selection** validates both candidates before comparing timestamps. Legacy records without a timestamp rank oldest and memory wins ties.
 
 - **Pixi display changes** use a mount-scoped resolution query alongside host resize observation. Shooter inverts the current stage translation and zoom.

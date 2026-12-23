@@ -47,7 +47,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 - [x] [P2-1](#p2-1) Track pointer ownership through release and capture loss.
 - [x] [P2-2](#p2-2) Refresh DPR and match pointer mapping to the render transform.
 - [x] [P2-3](#p2-3) Prefer the newest valid ghost and close late IndexedDB handles.
-- [ ] [P2-4](#p2-4) Stop background work and guard stale account and leaderboard requests.
+- [x] [P2-4](#p2-4) Stop background work and guard stale account and leaderboard requests.
 - [ ] [P2-5](#p2-5) Keep requests for personalized ranks out of the shared cache.
 - [ ] [P2-6](#p2-6) Version audio manifests and media together across deployments.
 
@@ -352,6 +352,10 @@ Fixing commit `71acf4f`.
 ### P2-4
 
 **Work can continue after its UI context changes.** Hiding a game zeros gain while the audio graph runs. Leaderboard selection ignores stale responses but leaves fetches active. Account overview applies a response without checking whether the account changed. Suspend or pause game audio and abort superseded fetches. Recheck account generation before publishing overview data. Verify blur, visibility, quick tab changes, and account switches with delayed responses. [Audio visibility](../src/lib/platform/audio/audio-engine.ts#L311) · [Leaderboard fetch](../src/lib/platform/ui/LeaderboardSection.svelte#L87) · [Overview fetch](../src/lib/platform/auth/client-auth.svelte.ts#L195)
+
+**Remediation evidence.** Check, lint, build, chunk limits, 270 unit tests and three Chromium cases passed. Audio suspended on blur and hidden state, tab changes aborted both leaderboard requests and delayed overview data could not overwrite a later sign-in to the same account.
+
+Fixing commit `f4a9850`.
 
 ### P2-5
 

@@ -37,6 +37,7 @@
 - [x] [P2-1](../audit/side-quest-40-game-readiness.md#p2-1) Track pointer ownership through release and capture loss.
 - [x] [P2-2](../audit/side-quest-40-game-readiness.md#p2-2) Refresh DPR and match pointer mapping to the render transform.
 - [x] [P2-3](../audit/side-quest-40-game-readiness.md#p2-3) Prefer the newest valid ghost and close late IndexedDB handles.
+- [x] [P2-4](../audit/side-quest-40-game-readiness.md#p2-4) Stop background work and guard stale account and leaderboard requests.
 - [ ] [P2](../audit/side-quest-40-game-readiness.md#p2--input-display-and-storage) Verify input, display, and storage fixes.
 
 ---
