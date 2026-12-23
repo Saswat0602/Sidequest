@@ -8,6 +8,9 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
 
 ## Resolved pitfalls
 
+- **A cancelled runtime published controls after its replacement started**
+  - Abort the mount before destroying the game. Dispose both registration callbacks and ignore late cleanup releases from an older registration.
+
 - **Fresh Pixi metrics hid abandoned mounts**
   - In a `?perf=1` session inspect `window.sideQuestResources()` on the Hub. The probe spans SPA navigation. A delayed Nebula ownership assignment reproduced a surviving renderer and WebGL context.
 

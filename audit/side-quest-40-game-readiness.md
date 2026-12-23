@@ -35,7 +35,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 - [x] [P1-9](#p1-9) Reduce MongoDB work from account operations, saves, and telemetry.
 - [x] [P1-10](#p1-10) Establish a bounded verification contract for ranked games.
 - [x] [P1-11](#p1-11) Measure resources owned by previous mounts and frame-time percentiles.
-- [ ] [P1-12](#p1-12) Reject stale shell registrations from cancelled mounts.
+- [x] [P1-12](#p1-12) Reject stale shell registrations from cancelled mounts.
 - [ ] [P1-13](#p1-13) Coalesce availability refreshes and give outages a bounded policy.
 - [ ] [P1-14](#p1-14) Exercise the deployed migration command against legacy data.
 - [ ] [P1-15](#p1-15) Enumerate browser save keys once per bulk operation.
@@ -270,6 +270,10 @@ Fixing commit `e42100c`.
 **Cancelled runtimes can still publish shell callbacks.** The mount helper guards progress, resize, and the start decision. It passes metrics, control registration, and notification callbacks directly to the runtime. A cancelled game that resolves late can publish a provider or bridge after the replacement mounts. A controlled unit probe observed metrics registration and notification after the old game was destroyed. [Mount context and guards](../src/lib/platform/engine/imperative-lifecycle.ts#L24) · [Shell registration](../src/lib/platform/ui/GameShell.svelte#L85)
 
 **Fix.** Bind every shell publication and cleanup to the same mount generation and signal. Reject late registrations and unregister by identity for both runtime types. **Verify** a cancelled mount A resolves behind B and tries every callback while B continues handling controls.
+
+**Remediation evidence.** A delayed imperative mount attempted metrics and control registration, cleanup, progress, notification and failure after cancellation. Only the replacement received restart. Both runtime types use the same scoped registrations. Check, lint, production build, 257 unit tests and 31 browser cases passed with two Chromium-only skips.
+
+Fixing commit `7e17422`.
 
 ### P1-13
 

@@ -2,6 +2,8 @@
 
 Append major cross-cutting architectural choices here so future agents preserve rationale rather than reversing decisions accidentally.
 
+- **Shell registrations** belong to the individual imperative instance or keyed Svelte mount. Each gets a fresh abort signal, scoped metrics and bridge registrations, and idempotent cleanup by identity.
+
 - **Runtime diagnostics** track Pixi renderer lifetime, live WebGL contexts through weak references, owned texture sources, imperative resize and theme observers, scheduled game frames, platform voices and Rapier worlds. Report p50, p95 and p99 over the latest 300 RAF intervals.
 
 - **Ranked replay verification** binds the simulation version to a signed board session and uses its server-generated run ID as the seed. Neon Dash v1 has fixed stage geometry. The Node worker shares the pure game simulation and limits work to two active jobs per process, 500 ms per job, 2,000 events and the stage tick budget.
