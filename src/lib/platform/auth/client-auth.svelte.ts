@@ -48,6 +48,7 @@ class ClientAuthStore {
 	private guestSync: Promise<boolean> = Promise.resolve(false);
 	private scoreRetryTimer: ReturnType<typeof setTimeout> | null = null;
 	private accountSyncGeneration = 0;
+	private overviewRequest: AbortController | null = null;
 	private accountSyncPaused = false;
 
 	user = $state<PublicUser | null>(null);
@@ -157,7 +158,11 @@ class ClientAuthStore {
 			const data = (await res.json()) as AuthSessionResponse;
 			this.online = Boolean(data.online);
 			this.googleEnabled = Boolean(data.googleEnabled);
-			if (this.user?.id !== data.user?.id) this.cancelScoreRetries();
+			if (this.user?.id !== data.user?.id) {
+				this.cancelScoreRetries();
+				this.summaries = {};
+				this.globalPoints = 0;
+			}
 			this.user = data.user ?? null;
 			if (this.user) {
 				this.guestActive = false;
@@ -211,15 +216,22 @@ class ClientAuthStore {
 	async refreshAccountOverview(): Promise<void> {
 		const userId = this.user?.id;
 		if (!userId || !this.online || typeof fetch === 'undefined') return;
+		const isCurrent = this.accountSyncGuard(userId);
+		if (!isCurrent()) return;
+		this.overviewRequest?.abort();
+		const request = new AbortController();
+		this.overviewRequest = request;
 		try {
-			const res = await fetch('/api/account/overview');
+			const res = await fetch('/api/account/overview', { signal: request.signal });
 			if (!res.ok) return;
 			const data = (await res.json()) as AccountOverviewResponse;
-			if (this.user?.id !== userId) return;
+			if (request.signal.aborted || !isCurrent()) return;
 			this.summaries = data.summaries ?? {};
 			this.globalPoints = data.globalPoints ?? 0;
 		} catch {
 			// Ignore transient overview errors
+		} finally {
+			if (this.overviewRequest === request) this.overviewRequest = null;
 		}
 	}
 
@@ -253,7 +265,11 @@ class ClientAuthStore {
 			}
 			if (isPlainRecord(body) && isPlainRecord(body.user)) {
 				const user = body.user as unknown as PublicUser;
-				if (this.user?.id !== user.id) this.cancelScoreRetries();
+				if (this.user?.id !== user.id) {
+					this.cancelScoreRetries();
+					this.summaries = {};
+					this.globalPoints = 0;
+				}
 				this.user = user;
 				this.guestActive = false;
 				this.writeGuestFlag(false);
@@ -375,6 +391,8 @@ class ClientAuthStore {
 
 	private cancelScoreRetries(): void {
 		this.accountSyncGeneration += 1;
+		this.overviewRequest?.abort();
+		this.overviewRequest = null;
 		if (this.scoreRetryTimer !== null) clearTimeout(this.scoreRetryTimer);
 		this.scoreRetryTimer = null;
 	}
@@ -453,12 +471,12 @@ class ClientAuthStore {
 
 export const authState = new ClientAuthStore();
 
-export async function fetchGlobalRankings(): Promise<{
+export async function fetchGlobalRankings(signal?: AbortSignal): Promise<{
 	online: boolean;
 	entries: GlobalRankingRow[];
 }> {
 	try {
-		const res = await fetch('/api/leaderboards/global?limit=15');
+		const res = await fetch('/api/leaderboards/global?limit=15', { signal });
 		if (!res.ok) return { online: false, entries: [] };
 		return (await res.json()) as { online: boolean; entries: GlobalRankingRow[] };
 	} catch {
@@ -468,11 +486,13 @@ export async function fetchGlobalRankings(): Promise<{
 
 export async function fetchUnifiedGameLeaderboard(
 	slug: string,
-	boardKey: string
+	boardKey: string,
+	signal?: AbortSignal
 ): Promise<{ online: boolean; entries: GameScoreRow[] }> {
 	try {
 		const res = await fetch(
-			`/api/games/${encodeURIComponent(slug)}/scores?boardKey=${encodeURIComponent(boardKey)}&limit=15`
+			`/api/games/${encodeURIComponent(slug)}/scores?boardKey=${encodeURIComponent(boardKey)}&limit=15`,
+			{ signal }
 		);
 		if (!res.ok) return { online: false, entries: [] };
 		return (await res.json()) as { online: boolean; entries: GameScoreRow[] };

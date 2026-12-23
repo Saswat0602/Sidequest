@@ -46,6 +46,7 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 	private currentBgm: ActiveLoopVoice | null = null;
 	private bgmSequence = 0;
 	private hiddenSilenced = false;
+	private visibilitySuspended = false;
 	private outputSuspensions = 0;
 	private boundStateCtx: AudioContext | null = null;
 	private pendingBgm: DeferredBgmRequest | null = null;
@@ -102,12 +103,15 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 			this.bgmFilter = g.bgmFilter;
 			this.bgmGain = g.bgmGain;
 			this.sfxGain = g.sfxGain;
+			if (this.hiddenSilenced) this.suspendForVisibility(this.ctx);
 		}
 		if (this.boundStateCtx !== this.ctx) {
 			const targetCtx = this.ctx;
 			this.boundStateCtx = targetCtx;
 			targetCtx.addEventListener?.('statechange', () => {
-				if (this.ctx === targetCtx && targetCtx.state === 'running') this.flushDeferredAudio();
+				if (this.ctx !== targetCtx || targetCtx.state !== 'running') return;
+				if (this.hiddenSilenced) this.suspendForVisibility(targetCtx);
+				else this.flushDeferredAudio();
 			});
 		}
 		return this.ctx;
@@ -130,6 +134,7 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 	}
 
 	unlock(): void {
+		if (this.hiddenSilenced) return;
 		const ctx = this.ensureContext();
 		if (!ctx) return;
 		if (ctx.state === 'running') {
@@ -330,9 +335,25 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 		};
 	}
 
+	private suspendForVisibility(ctx: AudioContext): void {
+		if (this.visibilitySuspended || ctx.state !== 'running') return;
+		this.visibilitySuspended = true;
+		void ctx.suspend().catch(() => {
+			this.visibilitySuspended = false;
+		});
+	}
+
 	setHiddenSilenced(hidden: boolean): void {
 		this.hiddenSilenced = hidden;
 		this.applyEffectiveMasterGain(hidden);
+		const ctx = this.ctx;
+		if (!ctx) return;
+		if (hidden) this.suspendForVisibility(ctx);
+		else if (this.visibilitySuspended) {
+			this.visibilitySuspended = false;
+			// Queue resume even if suspend has not yet changed the reported state.
+			void ctx.resume().catch(() => undefined);
+		}
 	}
 
 	isHiddenSilenced(): boolean {

@@ -45,7 +45,6 @@
 	let hasFetched = $state(false);
 	let globalRows = $state<GlobalRankingRow[]>([]);
 	let gameRows = $state<GameScoreRow[]>([]);
-	let requestCounter = 0;
 
 	const activeGame = $derived(
 		tab === 'global' ? null : (leaderboardGames.find((g) => g.slug === tab) ?? null)
@@ -87,14 +86,14 @@
 	async function loadBoards(
 		currentTab: string,
 		boardSlug: string | null,
-		boardKey: string | null
+		boardKey: string | null,
+		signal: AbortSignal
 	): Promise<void> {
-		const seq = ++requestCounter;
 		loading = true;
 
 		if (currentTab === 'global' || !boardSlug || !boardKey) {
-			const globalRes = await fetchGlobalRankings();
-			if (seq !== requestCounter) return;
+			const globalRes = await fetchGlobalRankings(signal);
+			if (signal.aborted) return;
 			dbOnline = globalRes.online;
 			globalRows = globalRes.entries;
 			hasFetched = true;
@@ -102,8 +101,8 @@
 			return;
 		}
 
-		const res = await fetchUnifiedGameLeaderboard(boardSlug, boardKey);
-		if (seq !== requestCounter) return;
+		const res = await fetchUnifiedGameLeaderboard(boardSlug, boardKey, signal);
+		if (signal.aborted) return;
 		dbOnline = res.online;
 		gameRows = res.entries;
 		hasFetched = true;
@@ -134,7 +133,9 @@
 		const boardSlug = activeGame?.slug ?? null;
 		const boardKey = activeBoardKey;
 		if (!activated) return;
-		void loadBoards(currentTab, boardSlug, boardKey);
+		const request = new AbortController();
+		void loadBoards(currentTab, boardSlug, boardKey, request.signal);
+		return () => request.abort();
 	});
 </script>
 

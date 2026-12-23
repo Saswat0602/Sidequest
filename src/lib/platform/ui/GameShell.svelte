@@ -216,11 +216,15 @@
 		const handleFullscreenChange = (): void => {
 			isFullscreen = Boolean(document.fullscreenElement);
 		};
+		let blurred = false;
 		const handleVisibilityChange = (): void => {
-			platformAudio.setHiddenSilenced(document.hidden);
+			platformAudio.setHiddenSilenced(blurred || document.hidden);
 		};
-
-		platformAudio.setHiddenSilenced(document.hidden);
+		const handleFocus = (event: Event) => {
+			blurred = event.type === 'blur';
+			handleVisibilityChange();
+		};
+		handleVisibilityChange();
 		const unsubscribeAudio = platformAudio.subscribe((prefs) => {
 			audioMutedFallback = prefs.muted;
 		});
@@ -230,6 +234,8 @@
 		window.addEventListener('keydown', handleShellKeyDown);
 		document.addEventListener('fullscreenchange', handleFullscreenChange);
 		document.addEventListener('visibilitychange', handleVisibilityChange);
+		window.addEventListener('blur', handleFocus);
+		window.addEventListener('focus', handleFocus);
 
 		return () => {
 			unsubscribeAudio();
@@ -239,6 +245,8 @@
 			window.removeEventListener('keydown', handleShellKeyDown);
 			document.removeEventListener('fullscreenchange', handleFullscreenChange);
 			document.removeEventListener('visibilitychange', handleVisibilityChange);
+			window.removeEventListener('blur', handleFocus);
+			window.removeEventListener('focus', handleFocus);
 			platformAudio.setHiddenSilenced(false);
 			platformAudio.releaseGame(slug);
 		};

@@ -22,6 +22,7 @@ function createFakeAudioEnv() {
 		state: 'running' as AudioContextState,
 		currentTime: 10,
 		destination: {},
+		suspend: vi.fn(() => Promise.resolve()),
 		resume: vi.fn(() => Promise.resolve()),
 		decodeAudioData: vi.fn(() => Promise.resolve({ duration: 0.5 } as AudioBuffer)),
 		createGain: vi.fn(() => ({
@@ -355,6 +356,7 @@ describe('Side Quest Platform AudioEngine', () => {
 		const masterGainNode = createdGains[0]?.value as { gain: { value: number } };
 		engine.setHiddenSilenced(true);
 		expect(engine.isHiddenSilenced()).toBe(true);
+		expect(fakeCtx.suspend).toHaveBeenCalledOnce();
 		expect(engine.muted).toBe(false);
 		expect(masterGainNode.gain.value).toBe(0);
 		expect(engine.play('shared', 'ui_click')).toBe(false);
@@ -362,6 +364,7 @@ describe('Side Quest Platform AudioEngine', () => {
 
 		engine.setHiddenSilenced(false);
 		expect(engine.isHiddenSilenced()).toBe(false);
+		expect(fakeCtx.resume).toHaveBeenCalledOnce();
 		expect(engine.muted).toBe(false);
 		expect(filterFreq.value).toBe(650);
 		expect(engine.play('shared', 'ui_click')).toBe(true);
