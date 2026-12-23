@@ -46,7 +46,7 @@ jobs:
           docker logs sidequest-ci-mongo
           exit 1
 
-      - name: Typecheck, Lint, Unit Tests & Production Build
+      - name: Typecheck, lint, unit tests, production build and client chunk budget
         run: npm run verify
 
       - name: Enforce Vitest V8 coverage thresholds
@@ -56,7 +56,7 @@ jobs:
         env:
           TEST_MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=sidequestCI
           REQUIRE_MONGO_INTEGRATION: '1'
-        run: npm run test:integration
+        run: npm run verify:replica
 
       - name: Audit production dependencies (high+) and all packages (critical)
         run: |
@@ -72,13 +72,13 @@ jobs:
           MONGODB_URI: mongodb://application.example.invalid:27017/fixture
           MONGODB_DB_NAME: application_fixture
           ENABLE_RUNTIME_INDEX_SYNC: 'true'
-        run: npm run test:e2e
+        run: npm run verify:guest
 
       - name: Run Unmocked MongoDB Auth Sync E2E
         env:
           TEST_MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=sidequestCI
           REQUIRE_MONGO_INTEGRATION: '1'
-        run: npm run test:e2e -- tests/e2e/authenticated-sync.spec.ts tests/e2e/database-mode.spec.ts --project=chromium
+        run: npm run verify:authenticated
 
       - name: Upload Playwright report on failure
         if: failure()

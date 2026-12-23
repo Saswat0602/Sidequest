@@ -27,16 +27,21 @@ Use separate databases for development, testing, and production. Score submissio
 
 Set `CRON_SECRET` in the Vercel project before deploying. The account deletion job uses it to authorize scheduled retries of unfinished deletions. [Vercel Cron security](https://vercel.com/docs/cron-jobs/manage-cron-jobs#securing-cron-jobs)
 
-The unified game API stores one career per account and game in `game_states` and one personal best per account, game, and board in `game_scores`. Public standings use the score records. Uploaded career medals and unlocks remain personal. Signed-in score submissions queue locally after a failed upload and retry on reconnection or sign-in. The queue is scoped to the original account. Current score validation checks plausibility, and ranked play with server-verified results is a separate milestone.
+The unified game API stores one career per account and game in `game_states` and one personal best per account, game, and board in `game_scores`. Public standings use the score records. Uploaded career medals and unlocks remain personal. Signed-in score submissions queue locally after a failed upload and retry on reconnection or sign-in. The queue is scoped to the original account. Neon Dash replays verified inputs in a bounded server worker. Leaderboards label scores backed only by a summary.
 
 The old Kerb `/career` and `/records` endpoints have been retired. The configured database was checked before removal and both legacy collections were empty. For another environment, check those collections before deploying and migrate any existing data. Older global ranking rows are hidden until regenerated from a score submission.
 
 ## Verification
 
+`npm run verify` checks types, lint, unit tests, the production build and the 500,000-byte limit per client JavaScript file. `npm run verify:full` adds dependency audits and the guest browser matrix, including route transfer budgets.
+
+Run the release gate against a disposable MongoDB replica set. Replace the example URI with the test primary and replica set name.
+
 ```sh
-npm run verify
-npx playwright install chromium
-MONGODB_URI= npm run test:e2e
+npx playwright install chromium webkit
+TEST_MONGODB_URI='mongodb://127.0.0.1:27017/?replicaSet=sidequestCI' npm run verify:release
 ```
 
-The browser suite uses guest flows and mocked account responses. Use a separate test database for a live authenticated save and restore check before deployment. See the [platform blueprint](game-engine/multi_game_web_platform_architecture.md) and [task checklist](tasks/todo.md) for the remaining milestones.
+The release command checks the replica set and runs transaction recovery and live migration fixtures, full guest verification, coverage and authenticated Chromium tests. CI reports these gates separately. The migration fixture runs `npm run db:migrate -- --dry-run`, resumes interrupted data and verifies that a second live run finds no eligible rows.
+
+Before deployment, run `npm run db:indexes` on the target database, review the migration dry run and run `npm run db:migrate` for legacy rankings and save metrics.

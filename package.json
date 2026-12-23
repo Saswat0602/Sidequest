@@ -25,8 +25,13 @@
 		"test:e2e": "playwright test",
 		"db:indexes": "node scripts/db-indexes.mjs",
 		"db:migrate": "node scripts/migrate.ts",
-		"verify": "npm run check && npm run lint && npm run test:unit && npm run build",
-		"verify:full": "npm run verify && npm audit --omit=dev --audit-level=high && npm audit --audit-level=critical && TEST_MONGODB_URI= REQUIRE_MONGO_INTEGRATION= npm run test:e2e"
+		"verify": "npm run check && npm run lint && npm run test:unit && npm run build && npm run check:chunks",
+		"verify:full": "npm run verify && npm audit --omit=dev --audit-level=high && npm audit --audit-level=critical && npm run verify:guest",
+		"check:chunks": "node scripts/check-client-chunks.mjs",
+		"verify:guest": "TEST_MONGODB_URI= REQUIRE_MONGO_INTEGRATION= npm run test:e2e",
+		"verify:replica": "node scripts/check-test-replica.mjs && REQUIRE_MONGO_INTEGRATION=1 npm run test:integration",
+		"verify:authenticated": "REQUIRE_MONGO_INTEGRATION=1 npm run test:e2e -- tests/e2e/authenticated-sync.spec.ts tests/e2e/database-mode.spec.ts --project=chromium",
+		"verify:release": "npm run verify:replica && npm run verify:full && npm run test:coverage && npm run verify:authenticated"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
