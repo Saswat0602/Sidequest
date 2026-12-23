@@ -12,16 +12,16 @@ Work in order. Run focused tests during edits and `npm run verify` at task compl
 
 **Acceptance criteria:**
 
-- [ ] Verify existing arena IDs still load and an unknown board is rejected. Exercise both new selections through the Hub.
-- [ ] `SHOOTER_ARENAS` exposes 4 unique, validated arenas (`warehouse`, `foundry`, `reactor`, `courtyard`) with no overlapping spawns/covers.
-- [ ] `pixi-arena.ts` gives each arena distinct floor/prop silhouettes obeying Day/Night `--ka-*` non-neon palettes.
-- [ ] `game-catalog.ts` and `shooter-plugin.ts` recognize and validate all 4 arena board IDs cleanly.
+- [x] Verify existing arena IDs still load and an unknown board is rejected. Exercise both new selections through the Hub.
+- [x] `SHOOTER_ARENAS` exposes 4 unique, validated arenas (`warehouse`, `foundry`, `reactor`, `courtyard`) with no overlapping spawns/covers.
+- [x] `pixi-arena.ts` gives each arena distinct floor/prop silhouettes obeying Day/Night `--ka-*` non-neon palettes.
+- [x] `game-catalog.ts` and `shooter-plugin.ts` recognize and validate all 4 arena board IDs cleanly.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/shooter/weapons-and-arenas.test.ts tests/unit/server/shooter-plugin.test.ts`
-- [ ] Final gate passes with `npm run verify`.
-- [ ] Manual check: Verify spawns/barrels are unobstructed inside both new arenas.
+- [x] Tests pass: `npm run test:unit -- tests/unit/shooter/weapons-and-arenas.test.ts tests/unit/server/shooter-plugin.test.ts`
+- [x] Final gate passes with `npm run verify`.
+- [x] Manual check: Verify spawns/barrels are unobstructed inside both new arenas.
 
 **Dependencies:** Existing Warehouse and Foundry behavior covered by arena and plugin tests.
 
@@ -34,6 +34,8 @@ Work in order. Run focused tests during edits and `npm run verify` at task compl
 - `src/lib/server/games/shooter-plugin.ts`
 
 **Estimated scope:** Medium (5 files)
+
+Verified in `421b6c7`. All 275 unit tests, static checks, build, chunks, 45 replica tests, six Hub deployments and three authenticated checks passed. Reviewed both maps in Chromium. The snapshot regression failed on Foundry before the fix.
 
 ---
 
