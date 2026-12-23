@@ -2,6 +2,8 @@
 
 Append major cross-cutting architectural choices here so future agents preserve rationale rather than reversing decisions accidentally.
 
+- **Leaderboard positions** use ordinal ranks and v2 cursors with the last user ID and rank. Read the current score on every personalized request. Reuse up to 512 count promises per database client for five seconds, keyed by namespace and the full ranking predicate.
+
 - **Ranked attempts** share the platform request guard with Kerb. Each mount owns its attempt and each completed result retains its own token promise through a restart. Check the mount and owner again when the promise settles.
 
 - **Canvas interpolation** uses the simulation as the current pose. Capture the previous pose before each fixed tick and reset it on resume. Keep the Neon Dash draw order in a separate index so replay and pickup IDs stay stable.

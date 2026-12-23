@@ -8,6 +8,9 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
 
 ## Resolved pitfalls
 
+- **Exact leaderboard ties fell between pages**
+  - Use `userId` after the timestamp in both sort directions, the count predicate and the cursor. Run `npm run db:indexes` to install all three extended indexes.
+
 - **A restarted attempt inherited a late score token**
   - Shooter, Skyhook and Nebula now claim a board-specific token promise when recording a result. A missing token leaves the local save intact and skips the ranked outbox.
 

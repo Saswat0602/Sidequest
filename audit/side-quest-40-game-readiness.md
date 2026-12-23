@@ -31,7 +31,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 - [x] [P1-5](#p1-5) Shorten Skyhook’s cold start and defer optional audio.
 - [x] [P1-6](#p1-6) Interpolate Ping Pong and Neon Dash and bound obstacle rendering.
 - [x] [P1-7](#p1-7) Bind run tokens to attempts across rapid restart.
-- [ ] [P1-8](#p1-8) Make leaderboard pagination deterministic and measure rank queries.
+- [x] [P1-8](#p1-8) Make leaderboard pagination deterministic and measure rank queries.
 - [ ] [P1-9](#p1-9) Reduce MongoDB work from account operations, saves, and telemetry.
 - [ ] [P1-10](#p1-10) Establish a bounded verification contract for ranked games.
 - [ ] [P1-11](#p1-11) Measure resources owned by previous mounts and frame-time percentiles.
@@ -230,6 +230,10 @@ Fixing commit `db25f99`.
 **Leaderboard cursors omit exact ties and exact personalized rank costs grow.** Game and global cursors end at a timestamp. Exact ties at a page boundary can be skipped, and displayed row ranks restart at one. Personalized rank counts entries ahead, which becomes more expensive near the bottom of a large board. [Game rank and cursor](../src/lib/server/repositories/mongo-game-repository.ts#L36) · [Global cursor](../src/lib/server/repositories/mongo-global-repository.ts#L37) · [Cursor construction](../src/lib/server/services/leaderboard-query-service.ts#L114)
 
 **Fix.** Add `userId` as the final sort key in indexes, predicates, and versioned cursors. Align rank and tie semantics and project only response fields. Measure the cost of personalized exact rank and use short-lived results or periodic rank snapshots if needed. **Verify** tied boundaries and stable pagination with `explain('executionStats')` across large boards.
+
+**Remediation evidence.** New v2 cursors carry user ID and ordinal rank. Older cursors retain their timestamp boundary. Install the three extended indexes with `npm run db:indexes`. On 100,000 tied records per board, `explain('executionStats')` at user 099900 examined 51 keys and 51 documents for a 51-row page on each board (game 3 ms, global 2 ms). Cold rank counts examined 99,900 and 100,000 documents respectively (50 and 35 ms). Repeated game pages shared one count, and a score change triggered a fresh count. Other players can affect cached rank for up to five seconds. Check, lint, production build, 253 unit tests, 43 replica-set integration tests and two authenticated Chromium cases passed.
+
+Fixing commit `c80599d`.
 
 ### P1-9
 
