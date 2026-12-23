@@ -39,7 +39,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 - [x] [P1-13](#p1-13) Coalesce availability refreshes and give outages a bounded policy.
 - [x] [P1-14](#p1-14) Exercise the deployed migration command against legacy data.
 - [x] [P1-15](#p1-15) Enumerate browser save keys once per bulk operation.
-- [ ] [P1-16](#p1-16) Handle database failures after connection acquisition.
+- [x] [P1-16](#p1-16) Handle database failures after connection acquisition.
 - [ ] [P1-17](#p1-17) Align release checks with the build, database, and deployment contracts.
 
 ### P2 · Input, display, and storage
@@ -310,6 +310,10 @@ Fixing commit `4d76a6b`.
 **Repository acquisition is guarded, but warm database operation failures escape the request hook.** The cooldown catches connection and repository construction failures. Session and user lookups run outside it, before the request resolves. A failed query on a warm client can therefore turn an otherwise guest-playable page into an error for a visitor carrying a session cookie. The pool bounds connect and server selection time without an application operation deadline for those lookups. At 40 games this affects route and API traffic across the portal. [Request hook](../src/hooks.server.ts#L43) · [Session lookup](../src/lib/server/services/auth-service.ts#L360) · [Acquisition cooldown](../src/lib/server/db/container.ts#L48) · [Pool options](../src/lib/server/db/mongo.ts#L38)
 
 **Fix.** Bound database operation budgets and model database-unavailable separately from unauthenticated. Preserve anonymous/guest launch in a transient outage, and make account writes fail with a retryable response without mutating ownership or marking pending changes complete. **Verify** a warm client whose session lookup throws or times out, including public pages, authenticated mutations, and subsequent recovery.
+
+**Remediation evidence.** Warm session lookup failures and deadlines preserved guest launches. Account mutations returned retryable 503 responses, late lookups could not change ownership, and a later request recovered. Chromium verified a failed logout preserved the account and pending score. Check, lint, production build, 264 unit tests, 45 replica-set integration tests and three Chromium cases passed.
+
+Fixing commit `a31d623`.
 
 ### P1-17
 

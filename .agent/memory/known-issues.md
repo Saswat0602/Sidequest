@@ -8,6 +8,9 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
 
 ## Resolved pitfalls
 
+- **A failed session lookup looked like a signed-out account**
+  - Preserve the cookie and client state on transient failures. Only clear owner data after the sign-out endpoint confirms success.
+
 - **Logout repeatedly enumerated the entire storage adapter**
   - Snapshot keys before mutating storage. The 120-key regression now performs 120 native reads, including both cleanup prefixes.
 
