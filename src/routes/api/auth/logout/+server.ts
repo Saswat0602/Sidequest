@@ -11,14 +11,20 @@ import { revokeSessionToken } from '#lib/server/services/auth-service.js';
 export const POST: RequestHandler = async ({ cookies, url }) => {
 	const config = getServerConfig();
 	const rawToken = readSessionTokenFromCookies(cookies, config.sessionSecret);
-	clearSessionCookie(cookies, url.protocol === 'https:');
-
-	if (rawToken) {
+	if (rawToken && config.mongoUri) {
 		const repos = await getServerRepositories();
-		if (repos) {
-			await revokeSessionToken(repos.users, rawToken);
-		}
+		const revoked =
+			repos &&
+			(await revokeSessionToken(repos.users, rawToken).then(
+				() => true,
+				() => false
+			));
+		if (!revoked)
+			return json(
+				{ error: 'Sign out temporarily unavailable.', retryable: true },
+				{ status: 503, headers: { 'Retry-After': '5', 'Cache-Control': 'no-store' } }
+			);
 	}
-
+	clearSessionCookie(cookies, url.protocol === 'https:');
 	return json({ ok: true });
 };

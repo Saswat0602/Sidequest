@@ -150,7 +150,10 @@ class ClientAuthStore {
 		if (typeof fetch === 'undefined') return;
 		try {
 			const res = await fetch('/api/auth/me');
-			if (!res.ok) return;
+			if (!res.ok) {
+				if (res.status === 503) this.online = false;
+				return;
+			}
 			const data = (await res.json()) as AuthSessionResponse;
 			this.online = Boolean(data.online);
 			this.googleEnabled = Boolean(data.googleEnabled);
@@ -269,13 +272,14 @@ class ClientAuthStore {
 		}
 	}
 
-	async logout(): Promise<void> {
+	async logout(): Promise<boolean> {
 		const prevUserId = this.user?.id ?? null;
 		this.loading = true;
 		this.accountSyncPaused = true;
 		this.cancelScoreRetries();
 		try {
-			await fetch('/api/auth/logout', { method: 'POST' });
+			const response = await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null);
+			if (!response?.ok || prevUserId !== (this.user?.id ?? null)) return false;
 			this.user = null;
 			this.guestActive = false;
 			this.writeGuestFlag(false);
@@ -287,6 +291,7 @@ class ClientAuthStore {
 			this.globalPoints = 0;
 			this.error = null;
 			this.updateSaveSyncStatus();
+			return true;
 		} finally {
 			this.accountSyncPaused = false;
 			if (this.user) {

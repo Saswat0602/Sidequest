@@ -17,7 +17,7 @@ import {
 
 export function createMongoUserRepository(cols: SideQuestCollections): UserRepository {
 	return {
-		findById: (id) => cols.users.findOne({ _id: id, ...ACTIVE_ACCOUNT }),
+		findById: (id) => cols.users.findOne({ _id: id, ...ACTIVE_ACCOUNT }, { timeoutMS: 1000 }),
 		findByHandleLower: (handleLower) => cols.users.findOne({ handleLower, ...ACTIVE_ACCOUNT }),
 		findByGoogleSubHash: (googleSubHash) =>
 			cols.users.findOne({ googleSubHash, ...ACTIVE_ACCOUNT }),
@@ -56,7 +56,7 @@ export function createMongoUserRepository(cols: SideQuestCollections): UserRepos
 			);
 		},
 		findValidSessionByTokenHash: (tokenHash, now) =>
-			cols.sessions.findOne({ tokenHash, expiresAt: { $gt: now } }),
+			cols.sessions.findOne({ tokenHash, expiresAt: { $gt: now } }, { timeoutMS: 1000 }),
 		deleteSessionByTokenHash: async (tokenHash) => {
 			await cols.sessions.deleteOne({ tokenHash });
 		},

@@ -40,6 +40,36 @@ function applySecurityHeaders(
 	return response;
 }
 
+// A slow warm connection must not hold up a local game launch.
+async function readSession(token: string) {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const deadline = new Promise<undefined>((resolve) => {
+		timer = setTimeout(() => resolve(undefined), 2000);
+	});
+	const lookup = async () => {
+		const repos = await getServerRepositories();
+		if (!repos) return undefined;
+		return resolveUserBySessionToken(repos.users, token);
+	};
+	try {
+		return await Promise.race([lookup(), deadline]);
+	} catch {
+		return undefined;
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+function sessionUnavailable() {
+	return Response.json(
+		{ online: false, retryable: true, error: 'Session service unavailable. Please retry.' },
+		{
+			status: 503,
+			headers: { 'Cache-Control': 'no-store', 'Retry-After': '5' }
+		}
+	);
+}
+
 export const handle: Handle = async ({ event, resolve }) => {
 	const config = getServerConfig();
 	event.locals.user = null;
@@ -49,15 +79,21 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (event.locals.dbOnline) {
 		const rawToken = readSessionTokenFromCookies(event.cookies, config.sessionSecret);
 		if (rawToken) {
-			const repos = await getServerRepositories();
-			event.locals.dbOnline = repos !== null;
-			if (repos) {
-				event.locals.user = await resolveUserBySessionToken(repos.users, rawToken);
-			}
+			const session = await readSession(rawToken);
+			event.locals.dbOnline = session !== undefined;
+			event.locals.user = session ?? null;
 		}
 	}
 
-	const response = await resolve(event);
+	const path = event.url.pathname;
+	const needsSession =
+		path.startsWith('/api/') &&
+		(path.startsWith('/api/account') ||
+			path.startsWith('/api/auth/') ||
+			path.startsWith('/api/games/') ||
+			event.url.searchParams.get('includeMe') === '1');
+	const unavailable = isMongoConfigured(config) && !event.locals.dbOnline;
+	const response = unavailable && needsSession ? sessionUnavailable() : await resolve(event);
 	return applySecurityHeaders(
 		response,
 		event.url.pathname,

@@ -6,10 +6,18 @@
 		handle: string;
 		loading?: boolean;
 		onCancel: () => void;
-		onConfirm: () => void;
+		onConfirm: () => Promise<boolean>;
 	}
 
 	let { open, handle, loading = false, onCancel, onConfirm }: Props = $props();
+	let failed = $state(false);
+	$effect(() => {
+		if (!open) failed = false;
+	});
+	async function confirm() {
+		failed = false;
+		failed = !(await onConfirm());
+	}
 </script>
 
 {#if open}
@@ -49,6 +57,9 @@
 				cleared.
 			</p>
 
+			{#if failed}<p role="alert" class="mt-2 text-sm text-(--ka-ink)">
+					Sign out failed. Please try again.
+				</p>{/if}
 			<div class="mt-5 flex items-center justify-end gap-2.5">
 				<button
 					type="button"
@@ -63,7 +74,7 @@
 					type="button"
 					data-testid="signout-confirm-btn"
 					disabled={loading}
-					onclick={onConfirm}
+					onclick={confirm}
 					class="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-lg bg-[#b92b27] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#9f221f] disabled:opacity-50"
 				>
 					{loading ? 'Signing out...' : 'Sign Out'}

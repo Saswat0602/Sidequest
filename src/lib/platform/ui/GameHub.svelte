@@ -72,11 +72,12 @@
 		authState.openSignInModal(game.route, true);
 	}
 
-	async function handleConfirmSignOut(): Promise<void> {
-		await authState.logout();
+	async function handleConfirmSignOut(): Promise<boolean> {
+		if (!(await authState.logout())) return false;
 		signOutConfirmOpen = false;
 		refreshLocalStatsSummary();
 		boardRefreshNonce += 1;
+		return true;
 	}
 
 	onMount(() => {
@@ -299,8 +300,6 @@
 		onCancel={() => {
 			signOutConfirmOpen = false;
 		}}
-		onConfirm={() => {
-			void handleConfirmSignOut();
-		}}
+		onConfirm={handleConfirmSignOut}
 	/>
 </div>

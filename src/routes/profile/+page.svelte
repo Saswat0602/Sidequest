@@ -176,11 +176,12 @@
 		}
 	}
 
-	async function confirmLogout(): Promise<void> {
-		await authState.logout();
+	async function confirmLogout(): Promise<boolean> {
+		if (!(await authState.logout())) return false;
 		signOutOpen = false;
 		profile = null;
 		void goto(resolve('/'));
+		return true;
 	}
 
 	async function handleExportData(): Promise<void> {
@@ -850,6 +851,6 @@
 		handle={profile?.handle ?? authState.user?.handle ?? ''}
 		loading={authState.loading}
 		onCancel={() => (signOutOpen = false)}
-		onConfirm={() => void confirmLogout()}
+		onConfirm={confirmLogout}
 	/>
 </div>

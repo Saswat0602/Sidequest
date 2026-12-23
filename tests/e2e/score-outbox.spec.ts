@@ -38,7 +38,12 @@ test('retains an unsent score on sign-out and uploads it only on the original ac
 	await page.route('**/api/auth/me', (route) =>
 		route.fulfill({ json: { online: true, user: signedIn } })
 	);
+	let failLogout = true;
 	await page.route('**/api/auth/logout', (route) => {
+		if (failLogout) {
+			failLogout = false;
+			return route.fulfill({ status: 503, json: { retryable: true } });
+		}
 		signedIn = null;
 		return route.fulfill({ json: { ok: true } });
 	});
@@ -65,6 +70,14 @@ test('retains an unsent score on sign-out and uploads it only on the original ac
 	await expect
 		.poll(() => page.evaluate((storageKey) => localStorage.getItem(storageKey), key))
 		.toContain('retryAt');
+	await page.getByTestId('auth-button').click();
+	await page.getByTestId('signout-confirm-btn').click();
+	await expect(page.getByRole('alert')).toContainText('Sign out failed');
+	await expect(page.getByTestId('auth-button')).toContainText(original.handle);
+	await expect
+		.poll(() => page.evaluate((storageKey) => localStorage.getItem(storageKey), key))
+		.toContain('retryAt');
+	await page.getByTestId('signout-cancel-btn').click();
 	await signOut(page);
 	await signIn(page, other.handle);
 	await page.clock.fastForward(21_000);

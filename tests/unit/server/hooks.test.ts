@@ -109,6 +109,45 @@ describe('hooks.server.ts lazy DB session resolution and handleError', () => {
 		expect(response.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
 	});
 
+	it.each(['throw', 'timeout'])(
+		'preserves guest access and blocks mutations on a warm session %s',
+		async (mode) => {
+			const { handle } = await import('../../../src/hooks.server.js');
+			const cookie = signCookieValue('valid-session', TEST_SESSION_SECRET);
+			getServerRepositoriesMock.mockResolvedValue({ users: {} });
+			vi.useFakeTimers();
+			try {
+				const late = Promise.withResolvers<PublicUser | null>();
+				if (mode === 'timeout') resolveUserBySessionTokenMock.mockReturnValue(late.promise);
+				else resolveUserBySessionTokenMock.mockRejectedValue(new Error('database offline'));
+				const resolve = vi.fn(() => Promise.resolve(new Response('ok')));
+				const page = createMockEvent(cookie, 'http://localhost/games/neon-dash');
+				const write = createMockEvent(cookie, 'http://localhost/api/games/neon-dash/state');
+				Object.assign(write, { request: new Request(write.url, { method: 'PUT' }) });
+				const responses = Promise.all([
+					handle({ event: page, resolve }),
+					handle({ event: write, resolve })
+				]);
+				await vi.advanceTimersByTimeAsync(2001);
+				const [guest, mutation] = await responses;
+				expect(guest.status).toBe(200);
+				expect(page.locals).toMatchObject({ dbOnline: false, user: null });
+				expect(mutation.status).toBe(503);
+				expect(mutation.headers.get('Retry-After')).toBe('5');
+				expect(mutation.headers.get('Cache-Control')).toBe('no-store');
+				expect(resolve).toHaveBeenCalledOnce();
+				late.resolve({ id: 'late' } as PublicUser);
+				resolveUserBySessionTokenMock.mockResolvedValue({ id: 'restored' });
+				const restored = createMockEvent(cookie);
+				await handle({ event: restored, resolve });
+				expect(restored.locals.user?.id).toBe('restored');
+				expect(write.locals.user).toBeNull();
+			} finally {
+				vi.useRealTimers();
+			}
+		}
+	);
+
 	it('applies no-referrer on reset-password and HSTS over HTTPS', async () => {
 		const { handle } = await import('../../../src/hooks.server.js');
 		const event = createMockEvent(undefined, 'https://sidequest.example/reset-password?token=abc');
