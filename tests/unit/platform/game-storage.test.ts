@@ -168,7 +168,10 @@ describe('Unified Game Progress Client (Guest Session Isolation & SDK)', () => {
 			return Promise.resolve(Response.json({ envelope: { state: { level: 2, score: 150 } } }));
 		});
 		try {
-			const synced = await userCtrl.sync();
+			const first = userCtrl.sync();
+			expect(userCtrl.sync()).toBe(first);
+			const synced = await first;
+			expect(fetchSpy).toHaveBeenCalledOnce();
 			expect(synced).toBeNull();
 			expect(userCtrl.load()).toEqual({ level: 3, score: 400 });
 			expect(readPendingSave(activeUser, demoDescriptor.slug, pendingStorage)?.revision).not.toBe(

@@ -9,6 +9,7 @@ import {
 export type { SideQuestCollections } from '#lib/server/db/mongo-collections.js';
 
 const CLIENT_SYM = Symbol.for('side_quest_mongo_client');
+const TELEMETRY_SYM = Symbol.for('side_quest_telemetry_client');
 const INDEXED_SYM = Symbol.for('side_quest_mongo_indexed');
 
 export const SERVERLESS_MONGO_POOL_OPTIONS = {
@@ -24,21 +25,26 @@ interface MongoCacheState {
 	promise: Promise<MongoClient>;
 }
 
-async function getConnectedClient(uri: string): Promise<MongoClient> {
+async function getConnectedClient(uri: string, pool = CLIENT_SYM): Promise<MongoClient> {
 	const g = globalThis as Record<symbol, MongoCacheState | boolean | undefined>;
-	const existing = g[CLIENT_SYM] as MongoCacheState | undefined;
+	const existing = g[pool] as MongoCacheState | undefined;
 	if (existing && existing.uri === uri) {
 		return existing.promise;
 	}
 
-	const client = new MongoClient(uri, SERVERLESS_MONGO_POOL_OPTIONS);
+	const client = new MongoClient(
+		uri,
+		pool === TELEMETRY_SYM
+			? { ...SERVERLESS_MONGO_POOL_OPTIONS, maxPoolSize: 1, waitQueueTimeoutMS: 250 }
+			: SERVERLESS_MONGO_POOL_OPTIONS
+	);
 	let promise: Promise<MongoClient> | null = null;
 
 	const evictCache = (): void => {
-		const current = g[CLIENT_SYM] as MongoCacheState | undefined;
+		const current = g[pool] as MongoCacheState | undefined;
 		if (promise && current?.promise === promise) {
-			delete g[CLIENT_SYM];
-			delete g[INDEXED_SYM];
+			delete g[pool];
+			if (pool === CLIENT_SYM) delete g[INDEXED_SYM];
 		}
 	};
 
@@ -49,7 +55,7 @@ async function getConnectedClient(uri: string): Promise<MongoClient> {
 		evictCache();
 		throw err;
 	});
-	g[CLIENT_SYM] = { uri, promise };
+	g[pool] = { uri, promise };
 	return promise;
 }
 
@@ -75,6 +81,13 @@ export async function getMongoCollections(): Promise<SideQuestCollections | null
 	const db = client.db(config.mongoDbName);
 	await ensureIndexesInDevIfRequested(db);
 	return bindMongoCollections(db);
+}
+
+export async function getTelemetryCollection() {
+	const config = getServerConfig();
+	if (!config.mongoUri) return null;
+	const client = await getConnectedClient(config.mongoUri, TELEMETRY_SYM);
+	return bindMongoCollections(client.db(config.mongoDbName)).gameTelemetryDaily;
 }
 
 export type MongoReadinessStatus = 'disabled' | 'connected' | 'unreachable';

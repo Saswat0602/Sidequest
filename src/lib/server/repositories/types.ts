@@ -299,11 +299,11 @@ export interface GameTelemetryDailyDoc {
 export interface AccountRawExportSnapshot {
 	readonly user: UserDoc;
 	readonly globalRanking: GlobalRankingDoc | null;
-	readonly gameStates: readonly GameStateDoc[];
-	readonly gameScores: readonly GameScoreDoc[];
-	readonly scoreReceipts: readonly ScoreReceiptDoc[];
-	readonly progressWrites?: readonly GameProgressWrite[];
-	readonly supportTickets: readonly SupportTicketDoc[];
+	readonly gameStates: readonly GameStateDoc[] | AsyncIterable<GameStateDoc>;
+	readonly gameScores: readonly GameScoreDoc[] | AsyncIterable<GameScoreDoc>;
+	readonly scoreReceipts: readonly ScoreReceiptDoc[] | AsyncIterable<ScoreReceiptDoc>;
+	readonly progressWrites?: readonly GameProgressWrite[] | AsyncIterable<GameProgressWrite>;
+	readonly supportTickets: readonly SupportTicketDoc[] | AsyncIterable<SupportTicketDoc>;
 }
 
 export interface AccountProfileRepository {

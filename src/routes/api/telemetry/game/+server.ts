@@ -2,7 +2,7 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { readBoundedJsonBody } from '#lib/server/auth/request-helpers.js';
 import { isMongoConfigured } from '#lib/server/config/env.js';
-import { getMongoCollections } from '#lib/server/db/mongo.js';
+import { getTelemetryCollection } from '#lib/server/db/mongo.js';
 import {
 	recordCookielessGameTelemetry,
 	validateGameTelemetryPayload
@@ -24,8 +24,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	let collection = null;
 	if (isMongoConfigured()) {
 		try {
-			const cols = await getMongoCollections();
-			collection = cols?.gameTelemetryDaily ?? null;
+			collection = await getTelemetryCollection();
 		} catch {
 			collection = null;
 		}

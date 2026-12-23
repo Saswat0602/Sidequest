@@ -56,6 +56,12 @@ export function validateGameTelemetryPayload(raw: unknown): ValidatedGameTelemet
 	return { gameSlug: slug, event };
 }
 
+interface DailyBatch {
+	totals: Record<string, number>;
+	flushed: Promise<void>;
+}
+const batches = new Map<string, DailyBatch>();
+
 /**
  * Atomically increments cookieless daily per-game aggregate telemetry counters.
  */
@@ -81,20 +87,29 @@ export async function recordCookielessGameTelemetry(input: {
 
 	if (!input.collection) return;
 
-	const incPatch: Record<string, number> = {};
-	if (event === 'game_start') incPatch.starts = 1;
-	if (event === 'game_crash') incPatch.crashes = 1;
-	if (event === 'game_load_ms' && durationMs !== undefined) {
-		incPatch.loadSamples = 1;
-		incPatch.totalLoadMs = durationMs;
+	const collection = input.collection;
+	const id = gameSlug + ':' + day;
+	const key = collection.namespace + ':' + id;
+	let batch = batches.get(key);
+	if (!batch) {
+		const totals: Record<string, number> = {};
+		const flushed = new Promise<void>((resolve) => setTimeout(resolve, 40)).then(async () => {
+			batches.delete(key);
+			await collection.updateOne(
+				{ _id: id },
+				{ $inc: totals, $set: { gameSlug, day, updatedAt: now } },
+				{ upsert: true }
+			);
+		});
+		batch = { totals, flushed };
+		batches.set(key, batch);
 	}
-
-	await input.collection.updateOne(
-		{ _id: `${gameSlug}:${day}` },
-		{
-			$inc: incPatch,
-			$set: { gameSlug, day, updatedAt: now }
-		},
-		{ upsert: true }
-	);
+	const totals = batch.totals;
+	if (event === 'game_start') totals.starts = (totals.starts ?? 0) + 1;
+	if (event === 'game_crash') totals.crashes = (totals.crashes ?? 0) + 1;
+	if (event === 'game_load_ms' && durationMs !== undefined) {
+		totals.loadSamples = (totals.loadSamples ?? 0) + 1;
+		totals.totalLoadMs = (totals.totalLoadMs ?? 0) + durationMs;
+	}
+	await batch.flushed;
 }

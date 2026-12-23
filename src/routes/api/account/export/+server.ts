@@ -1,6 +1,6 @@
 import type { RequestHandler } from './$types';
 import { getServerRepositories } from '#lib/server/db/container.js';
-import { exportUserAccountData } from '#lib/server/services/profile-service.js';
+import { streamUserAccountData } from '#lib/server/services/account-export.js';
 
 export const GET: RequestHandler = async ({ locals }) => {
 	if (!locals.user) {
@@ -18,7 +18,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 		});
 	}
 
-	const archive = await exportUserAccountData({
+	const archive = await streamUserAccountData({
 		profileRepo: repos.profiles,
 		config: repos.config,
 		userId: locals.user.id
@@ -31,7 +31,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 	}
 
 	const safeHandle = locals.user.handle.replace(/[^a-zA-Z0-9_-]/g, '_');
-	return new Response(JSON.stringify(archive, null, 2), {
+	return new Response(archive, {
 		status: 200,
 		headers: {
 			'Content-Type': 'application/json; charset=utf-8',

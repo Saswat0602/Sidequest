@@ -2,6 +2,11 @@ export const SUPPORT_TICKET_TTL_SECONDS = 60 * 60 * 24 * 90;
 
 /** @type {readonly import('./index-specs.js').CollectionIndexSpec[]} */
 export const SIDEQUEST_INDEX_SPECS = [
+	{
+		collection: 'game_telemetry_daily',
+		key: { updatedAt: 1 },
+		options: { expireAfterSeconds: 90 * 86400 }
+	},
 	{ collection: 'users', key: { handleLower: 1 }, options: { unique: true } },
 	{
 		collection: 'users',

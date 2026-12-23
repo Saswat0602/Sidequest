@@ -1,3 +1,5 @@
+import { streamUserAccountData } from '#lib/server/services/account-export.js';
+import { encryptSensitiveText } from '#lib/server/auth/crypto.js';
 import {
 	queryGlobalLeaderboard,
 	queryUnifiedGameLeaderboard
@@ -326,6 +328,16 @@ describe.skipIf(!testMongoUri)(
 				mailSent: false,
 				createdAt: now
 			});
+			await profiles.cascadeHandleUpdate('u-occ-1', 'Updated');
+			expect(await cols.gamePeriodScores.findOne({ userId: 'u-occ-1' })).toMatchObject({
+				handle: 'Updated',
+				updatedAt: now
+			});
+			const plan = await cols.gamePeriodScores
+				.find({ userId: 'u-occ-1' })
+				.explain('executionStats');
+			const planner: unknown = plan.queryPlanner;
+			expect(planner).toMatchObject({ winningPlan: { inputStage: { indexName: 'userId_1' } } });
 			await profiles.deleteAccountCascade?.('u-occ-1', 'occ-email-hash');
 			expect(await cols.gameStates.findOne({ userId: 'u-occ-1' })).toBeNull();
 			expect(await cols.gamePeriodScores.findOne({ userId: 'u-occ-1' })).toBeNull();
@@ -525,6 +537,37 @@ describe.skipIf(!testMongoUri)(
 			expect((await game(null)).playerRank?.rank).toBe(1);
 			expect(counts).toHaveBeenCalledTimes(2);
 			counts.mockRestore();
+		});
+		it('streams every support batch using only the public archive fields', async () => {
+			const userId = 'export-pages';
+			await seedAccount(cols, userId);
+			const encryptionKey = 'integration-encryption-key-0123456789abcd';
+			const replyEmailEncrypted = encryptSensitiveText('export@example.com', encryptionKey);
+			await cols.supportTickets.insertMany(
+				Array.from({ length: 129 }, (_, i) => ({
+					_id: 'page-' + i,
+					userId,
+					category: 'Bug Report',
+					subject: 'Test',
+					replyEmailEncrypted,
+					replyEmailHash: 'export-hash',
+					message: 'test',
+					mailSent: false,
+					createdAt: new Date(Date.now() + i)
+				}))
+			);
+			const stream = await streamUserAccountData({
+				profileRepo: createMongoProfileRepository(cols),
+				config: { encryptionKey },
+				userId
+			});
+			const archive = await new Response(stream).text();
+			expect(archive).not.toContain('replyEmailEncrypted');
+			expect(archive).not.toContain('passwordHash');
+			const parsed: unknown = JSON.parse(archive);
+			expect(parsed).toHaveProperty('supportTickets.128.id', 'page-0');
+			expect(parsed).toHaveProperty('supportTickets.128.replyEmail', 'export@example.com');
+			expect(archive.match(/"id":"page-/g)).toHaveLength(129);
 		});
 	}
 );

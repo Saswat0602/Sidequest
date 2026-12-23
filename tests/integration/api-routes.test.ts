@@ -23,6 +23,7 @@ vi.mock('#lib/server/db/container.js', () => ({
 
 vi.mock('#lib/server/db/mongo.js', () => ({
 	pingMongoDatabase: () => Promise.resolve(mongoPingStatus),
+	getTelemetryCollection: () => Promise.resolve(null),
 	getMongoCollections: () => Promise.resolve(null)
 }));
 
@@ -533,6 +534,9 @@ describe('API route handlers integrated with hooks.server.ts & repository store'
 			).status
 		).toBe(200);
 		const storedRevision = [...store.gameStatesMap.values()][0]?.revision;
+		expect(
+			[...store.rateLimitsMap.keys()].some((key) => key.startsWith('game_state:' + userId))
+		).toBe(true);
 		const repeated = await callEndpoint(routes.gameState.PUT, jar, {
 			method: 'PUT',
 			path: '/api/games/kerb-racing/state',

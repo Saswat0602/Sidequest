@@ -240,7 +240,8 @@ export function createAccountStateController<TState>(
 	let state = base.loadLocal(scopedStorage);
 	let observedRevision = readRevision();
 	let version = 0;
-	let pending: Promise<TState | null> = Promise.resolve(null);
+	let pending: Promise<TState | null> | null = null;
+	let requestedVersion = -1;
 
 	function readRevision(): number | undefined {
 		const raw = readRawStorage(revisionKey, rawStorage);
@@ -324,7 +325,22 @@ export function createAccountStateController<TState>(
 		load: () => state,
 		save,
 		sync: () => {
-			pending = pending.then(syncOnce);
+			requestedVersion = version;
+			if (pending) return pending;
+			pending = Promise.resolve().then(async () => {
+				try {
+					let result: TState | null;
+					let start: number;
+					do {
+						start = version;
+						requestedVersion = start;
+						result = await syncOnce();
+					} while (requestedVersion !== start);
+					return result;
+				} finally {
+					pending = null;
+				}
+			});
 			return pending;
 		}
 	};

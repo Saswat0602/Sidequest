@@ -15,6 +15,7 @@ export const RATE_LIMIT_POLICIES = {
 	authRecovery: { id: 'auth_recovery', limit: 5, windowMs: 15 * 60_000 },
 	supportTicket: { id: 'support_ticket', limit: 5, windowMs: 60 * 60_000 },
 	gameSession: { id: 'game_session', limit: 30, windowMs: 60_000 },
+	gameState: { id: 'game_state', limit: 60, windowMs: 60_000 },
 	gameScore: { id: 'game_score', limit: 30, windowMs: 60_000 }
 } as const satisfies Record<string, RateLimitPolicy>;
 

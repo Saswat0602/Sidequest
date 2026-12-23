@@ -1,3 +1,4 @@
+import { enforceRateLimit, RATE_LIMIT_POLICIES } from '#lib/server/auth/rate-limit.js';
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { MAX_STATE_BODY_BYTES, readBoundedJsonBody } from '#lib/server/auth/request-helpers.js';
@@ -72,6 +73,12 @@ export const PUT: RequestHandler = async ({ request, locals, params }) => {
 	}
 
 	const user = locals.user;
+	const limited = await enforceRateLimit({
+		rateLimiter: repos.rateLimits,
+		policy: RATE_LIMIT_POLICIES.gameState,
+		subjectKey: user.id
+	});
+	if (limited) return limited;
 	const res = await repos
 		.writeGameState(user.id, (games) =>
 			syncUnifiedGameState(games, user, params.slug, bodyResult.text, saveRevision)

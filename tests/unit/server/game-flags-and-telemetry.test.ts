@@ -224,11 +224,15 @@ describe('cookieless game telemetry validation, aggregation & API route', () => 
 		const mockCollection = { updateOne } as unknown as Collection<GameTelemetryDailyDoc>;
 		const fixedDate = new Date('2026-12-11T15:30:00.000Z');
 
-		await recordCookielessGameTelemetry({
-			telemetry: { gameSlug: 'neon-dash', event: 'game_load_ms', durationMs: 340 },
-			collection: mockCollection,
-			now: fixedDate
-		});
+		await Promise.all(
+			Array.from({ length: 10 }, () =>
+				recordCookielessGameTelemetry({
+					telemetry: { gameSlug: 'neon-dash', event: 'game_load_ms', durationMs: 340 },
+					collection: mockCollection,
+					now: fixedDate
+				})
+			)
+		);
 
 		expect(updateOne).toHaveBeenCalledOnce();
 		const [filter, update, opts] = updateOne.mock.calls[0] as [
@@ -238,7 +242,7 @@ describe('cookieless game telemetry validation, aggregation & API route', () => 
 		];
 		expect(filter).toEqual({ _id: 'neon-dash:2026-12-11' });
 		expect(update).toEqual({
-			$inc: { loadSamples: 1, totalLoadMs: 340 },
+			$inc: { loadSamples: 10, totalLoadMs: 3400 },
 			$set: { gameSlug: 'neon-dash', day: '2026-12-11', updatedAt: fixedDate }
 		});
 		expect(opts).toEqual({ upsert: true });

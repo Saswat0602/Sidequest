@@ -144,7 +144,11 @@ describe('serverless MongoDB pooling, cache eviction, and out-of-band index sync
 		const summary = await ensureSideQuestIndexes(fakeDb);
 
 		expect(summary.indexCount).toBe(SIDEQUEST_INDEX_SPECS.length);
-		expect(summary.collectionCount).toBe(13);
+		expect(summary.collectionCount).toBe(14);
+		expect(recordedIndexCalls.find((c) => c.collection === 'game_telemetry_daily')).toMatchObject({
+			key: { updatedAt: 1 },
+			options: { expireAfterSeconds: 90 * 86400 }
+		});
 		expect(recordedIndexCalls).toHaveLength(SIDEQUEST_INDEX_SPECS.length);
 		expect(recordedIndexCalls.find((c) => c.collection === 'score_receipts')).toMatchObject({
 			key: { userId: 1, gameSlug: 1, submissionId: 1 },

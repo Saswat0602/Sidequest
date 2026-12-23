@@ -38,9 +38,9 @@ export function createMongoProfileRepository(
 		},
 		cascadeHandleUpdate: async (userId: string, handle: string): Promise<void> => {
 			await Promise.all([
-				cols.globalRankings.updateMany({ userId }, { $set: { handle, updatedAt: new Date() } }),
-				cols.gameScores.updateMany({ userId }, { $set: { handle, updatedAt: new Date() } }),
-				cols.gamePeriodScores.updateMany({ userId }, { $set: { handle, updatedAt: new Date() } })
+				cols.globalRankings.updateMany({ userId }, { $set: { handle } }),
+				cols.gameScores.updateMany({ userId }, { $set: { handle } }),
+				cols.gamePeriodScores.updateMany({ userId }, { $set: { handle } })
 			]);
 		},
 		exportAccountData: async (userId: string): Promise<AccountRawExportSnapshot | null> => {
@@ -49,15 +49,21 @@ export function createMongoProfileRepository(
 			const ticketFilter = user.emailHash
 				? { $or: [{ userId }, { replyEmailHash: user.emailHash }] }
 				: { userId };
-			const [globalRanking, gameStates, gameScores, scoreReceipts, progressWrites, supportTickets] =
-				await Promise.all([
-					cols.globalRankings.findOne({ userId }),
-					cols.gameStates.find({ userId }).toArray(),
-					cols.gameScores.find({ userId }).toArray(),
-					cols.scoreReceipts.find({ userId }).sort({ gameSlug: 1, submissionId: 1 }).toArray(),
-					cols.progressWrites.find({ userId }).sort({ gameSlug: 1, streamId: 1 }).toArray(),
-					cols.supportTickets.find(ticketFilter).sort({ createdAt: -1 }).limit(100).toArray()
-				]);
+			const globalRanking = await cols.globalRankings.findOne({ userId });
+			const gameStates = cols.gameStates.find({ userId }).batchSize(16);
+			const gameScores = cols.gameScores.find({ userId }).batchSize(32);
+			const scoreReceipts = cols.scoreReceipts
+				.find({ userId })
+				.sort({ gameSlug: 1, submissionId: 1 })
+				.batchSize(64);
+			const progressWrites = cols.progressWrites
+				.find({ userId })
+				.sort({ gameSlug: 1, streamId: 1 })
+				.batchSize(64);
+			const supportTickets = cols.supportTickets
+				.find(ticketFilter)
+				.sort({ createdAt: -1 })
+				.batchSize(32);
 			return {
 				user,
 				globalRanking,
