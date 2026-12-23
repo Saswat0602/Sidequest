@@ -2,6 +2,8 @@
 
 Append major cross-cutting architectural choices here so future agents preserve rationale rather than reversing decisions accidentally.
 
+- **Background database traffic** uses one dedicated telemetry connection with a 250 ms queue timeout. Aggregate each game and day for 40 ms and await the flush before responding. Expire daily totals after 90 days. Coalesce sync requests by save version and limit state PUTs to 60 per account per minute.
+
 - **Leaderboard positions** use ordinal ranks and v2 cursors with the last user ID and rank. Read the current score on every personalized request. Reuse up to 512 count promises per database client for five seconds, keyed by namespace and the full ranking predicate.
 
 - **Ranked attempts** share the platform request guard with Kerb. Each mount owns its attempt and each completed result retains its own token promise through a restart. Check the mount and owner again when the promise settles.

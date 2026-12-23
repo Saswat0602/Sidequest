@@ -8,6 +8,9 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
 
 ## Resolved pitfalls
 
+- **Export history stopped at 100 support tickets**
+  - Stream the public archive fields from bounded MongoDB cursor batches. Updating an account handle must preserve the achievement timestamp used to order tied rows.
+
 - **Exact leaderboard ties fell between pages**
   - Use `userId` after the timestamp in both sort directions, the count predicate and the cursor. Run `npm run db:indexes` to install all three extended indexes.
 

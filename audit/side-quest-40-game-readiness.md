@@ -32,7 +32,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 - [x] [P1-6](#p1-6) Interpolate Ping Pong and Neon Dash and bound obstacle rendering.
 - [x] [P1-7](#p1-7) Bind run tokens to attempts across rapid restart.
 - [x] [P1-8](#p1-8) Make leaderboard pagination deterministic and measure rank queries.
-- [ ] [P1-9](#p1-9) Reduce MongoDB work from account operations, saves, and telemetry.
+- [x] [P1-9](#p1-9) Reduce MongoDB work from account operations, saves, and telemetry.
 - [ ] [P1-10](#p1-10) Establish a bounded verification contract for ranked games.
 - [ ] [P1-11](#p1-11) Measure resources owned by previous mounts and frame-time percentiles.
 - [ ] [P1-12](#p1-12) Reject stale shell registrations from cancelled mounts.
@@ -240,6 +240,10 @@ Fixing commit `c80599d`.
 **Account operations, saves, and telemetry add avoidable database work.** Period-score indexes lack a `userId`-leading key for account-wide rename and deletion. Rename updates the ranking tie-break timestamp. Exports buffer saves and scores and silently cap support history at 100. Launch telemetry increments a document per game per day, while state writes lack a rate limiter. These paths can compete with leaderboard writes at greater volume. [Period indexes](../src/lib/server/db/index-specs.js#L47) · [Account operations](../src/lib/server/repositories/mongo-account-repository.ts#L30) · [State PUT](../src/routes/api/games/%5Bslug%5D/state/+server.ts#L45) · [Telemetry update](../src/lib/server/observability/game-telemetry-service.ts#L92)
 
 **Fix.** Add a `userId`-leading period index and separate achievement timestamps from profile edits. Stream or cursor-page complete exports. Coalesce and rate-limit state writes. Batch or sample telemetry outside score-write capacity and define retention. **Verify** account queries use indexes, renames preserve tie order, exports include all pages, and score p95 holds while telemetry and saves run concurrently.
+
+**Remediation evidence.** MongoDB used the existing `userId_1` period index. Rename preserved the achievement timestamp and a streamed export contained all 129 tickets. State sync coalesces repeated requests with a 60 PUT per account per minute limit. Telemetry uses 40 ms batches on a separate single-connection pool. Run `npm run db:indexes` for the 90-day TTL. In alternating local replica-set trials after warm-up (120 observations per condition), score transaction p95 was 13.90 ms alone and 11.93 ms alongside a save and a burst of 20 events. The run recorded all 2,600 events and completed 130 saves including warm-up. Check, lint, production build, 253 unit tests, 44 replica-set integration tests and two authenticated Chromium cases passed.
+
+Fixing commit `f04b427`.
 
 ### P1-10
 
