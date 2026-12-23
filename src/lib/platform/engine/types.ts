@@ -30,6 +30,7 @@ export interface GameShellControlsBridge {
 }
 
 export interface GameShellContext {
+	readonly signal?: AbortSignal;
 	readonly owner: string | null;
 	readonly registerMetricsProvider?: (provider: () => GameRenderMetrics | null) => void;
 	readonly registerShellBridge?: (bridge: GameShellControlsBridge) => () => void;

@@ -5,7 +5,7 @@
 <script lang="ts">
 	import { enableResourceTracking } from '#lib/platform/engine/runtime-resources.js';
 	import { resolve } from '$app/paths';
-	import { onMount, setContext } from 'svelte';
+	import { onMount } from 'svelte';
 	import { platformAudio } from '#lib/platform/audio/audio-engine.js';
 	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
 	import { mountImperativeGame } from '#lib/platform/engine/imperative-lifecycle.js';
@@ -36,7 +36,7 @@
 
 	let shellRootEl = $state<HTMLElement | null>(null);
 	let metricsProvider = $state<(() => GameRenderMetrics | null) | undefined>(undefined);
-	let shellBridge = $state<GameShellControlsBridge | null>(null);
+	let shellBridge = $state.raw<GameShellControlsBridge | null>(null);
 	let bridgeVersion = $state(0);
 	let containerEl = $state<HTMLElement | null>(null);
 	let loadError = $state<string | null>(null);
@@ -98,8 +98,11 @@
 		bridgeVersion += 1;
 	}
 
-	function registerMetricsProvider(provider: () => GameRenderMetrics | null): void {
+	function registerMetricsProvider(provider: () => GameRenderMetrics | null): () => void {
 		metricsProvider = provider;
+		return () => {
+			if (metricsProvider === provider) metricsProvider = undefined;
+		};
 	}
 
 	function registerShellBridge(bridge: GameShellControlsBridge): () => void {
@@ -114,8 +117,11 @@
 		};
 	}
 
-	setContext('sidequest:registerMetrics', registerMetricsProvider);
-	setContext('sidequest:shellBridge', registerShellBridge);
+	const publications = {
+		registerMetricsProvider,
+		registerShellBridge,
+		notifyStateChange: notifyShellChange
+	};
 
 	function handleMuteAction(): void {
 		platformAudio.unlock();
@@ -258,9 +264,7 @@
 			host,
 			owner,
 			createGame: entry.createGame,
-			registerMetricsProvider,
-			registerShellBridge,
-			notifyStateChange: notifyShellChange,
+			...publications,
 			onProgress: (pct) => {
 				imperativeProgressPct = pct;
 			},
@@ -273,8 +277,6 @@
 				imperativeLoading = false;
 				imperativeProgressPct = null;
 				loadError = `${game.title} stopped unexpectedly.`;
-				metricsProvider = undefined;
-				shellBridge = null;
 				host.replaceChildren();
 				reportMountFailure(slug, err);
 			}
@@ -284,8 +286,6 @@
 			cleanup();
 			imperativeLoading = false;
 			imperativeProgressPct = null;
-			metricsProvider = undefined;
-			shellBridge = null;
 		};
 	});
 </script>
@@ -354,6 +354,7 @@
 						<svelte:boundary onerror={(err) => reportMountFailure(game.slug, err)}>
 							<SvelteGameMount
 								component={GameComponent}
+								{publications}
 								owner={authState.user?.id ?? null}
 								title={game.title}
 								onFailure={(err) => reportMountFailure(game.slug, err)}

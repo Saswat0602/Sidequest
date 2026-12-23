@@ -1,18 +1,12 @@
 import { changeResource } from '#lib/platform/engine/runtime-resources.js';
-import type {
-	GameRenderMetrics,
-	GameShellControlsBridge,
-	PlayableGame
-} from '#lib/platform/engine/types.js';
+import type { PlayableGame } from './types.js';
+import { mountPublications, type ShellPublications } from './mount-publications.js';
 import { guardGameCallback } from '#lib/platform/engine/runtime-recovery.js';
 
-export interface ImperativeMountOptions {
+export interface ImperativeMountOptions extends ShellPublications {
 	readonly host: HTMLElement;
 	readonly owner: string | null;
 	readonly createGame: () => Promise<PlayableGame>;
-	readonly registerMetricsProvider?: (provider: () => GameRenderMetrics | null) => void;
-	readonly registerShellBridge?: (bridge: GameShellControlsBridge) => () => void;
-	readonly notifyStateChange?: () => void;
 	readonly onProgress?: (pct: number) => void;
 	readonly onReady?: () => void;
 	readonly onError?: (err: unknown) => void;
@@ -24,7 +18,8 @@ export interface ImperativeMountOptions {
  * interfere with replacement mounts.
  */
 export function mountImperativeGame(options: ImperativeMountOptions): () => void {
-	let cancelled = false;
+	const publications = mountPublications(options);
+	const { signal } = publications;
 	let ownedInstance: PlayableGame | null = null;
 	let observer: ResizeObserver | null = null;
 
@@ -42,8 +37,8 @@ export function mountImperativeGame(options: ImperativeMountOptions): () => void
 	};
 
 	const fail = (error: unknown): void => {
-		if (cancelled) return;
-		cancelled = true;
+		if (signal.aborted) return;
+		publications.dispose();
 		try {
 			disposeOwned();
 		} catch {
@@ -55,7 +50,7 @@ export function mountImperativeGame(options: ImperativeMountOptions): () => void
 	void (async () => {
 		try {
 			const instance = await options.createGame();
-			if (cancelled) {
+			if (signal.aborted) {
 				instance.destroy();
 				return;
 			}
@@ -65,19 +60,20 @@ export function mountImperativeGame(options: ImperativeMountOptions): () => void
 				options.host,
 				{
 					owner: options.owner,
-					registerMetricsProvider: options.registerMetricsProvider,
-					registerShellBridge: options.registerShellBridge,
-					notifyStateChange: options.notifyStateChange,
+					signal,
+					registerMetricsProvider: publications.registerMetricsProvider,
+					registerShellBridge: publications.registerShellBridge,
+					notifyStateChange: publications.notifyStateChange,
 					reportFailure: fail
 				},
 				(pct) => {
-					if (!cancelled && Number.isFinite(pct)) {
+					if (!signal.aborted && Number.isFinite(pct)) {
 						options.onProgress?.(Math.max(0, Math.min(100, Math.round(pct))));
 					}
 				}
 			);
 
-			if (cancelled) {
+			if (signal.aborted) {
 				disposeOwned();
 				return;
 			}
@@ -86,7 +82,7 @@ export function mountImperativeGame(options: ImperativeMountOptions): () => void
 				observer = new ResizeObserver(
 					guardGameCallback((entries: ResizeObserverEntry[]) => {
 						const rect = entries[0]?.contentRect;
-						if (rect && !cancelled && ownedInstance === instance) {
+						if (rect && !signal.aborted && ownedInstance === instance) {
 							instance.resize(rect.width, rect.height);
 						}
 					}, fail)
@@ -96,14 +92,14 @@ export function mountImperativeGame(options: ImperativeMountOptions): () => void
 			}
 
 			instance.start();
-			if (!cancelled) options.onReady?.();
+			if (!signal.aborted) options.onReady?.();
 		} catch (err: unknown) {
 			fail(err);
 		}
 	})();
 
 	return () => {
-		cancelled = true;
+		publications.dispose();
 		disposeOwned();
 	};
 }

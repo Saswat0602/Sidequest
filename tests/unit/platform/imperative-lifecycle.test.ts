@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { mountImperativeGame } from '#lib/platform/engine/imperative-lifecycle.js';
 import { guardGameCallback } from '#lib/platform/engine/runtime-recovery.js';
-import type { PlayableGame } from '#lib/platform/engine/types.js';
+import type {
+	GameShellContext,
+	GameShellControlsBridge,
+	PlayableGame
+} from '#lib/platform/engine/types.js';
 import { FIXED_DT, FixedStepAccumulator } from '#lib/platform/loop.js';
 
 function createDeferred<T>() {
@@ -44,6 +48,76 @@ function createFakeGame(
 }
 
 describe('mountImperativeGame per-mount cancellation & disposal', () => {
+	it('blocks every late publication and cleanup from A while B controls the shell', async () => {
+		const delayed = createDeferred<void>();
+		const old = createFakeGame('A');
+		const next = createFakeGame('B');
+		const restart = vi.fn();
+		const notifyStateChange = vi.fn();
+		const onProgress = vi.fn();
+		const onError = vi.fn();
+		const onReady = vi.fn();
+		const release = vi.fn();
+		const registerMetricsProvider = vi.fn(() => release);
+		const registerShellBridge = vi
+			.fn<(bridge: GameShellControlsBridge) => () => void>()
+			.mockReturnValue(release);
+		const options = {
+			host: {} as HTMLElement,
+			owner: null,
+			notifyStateChange,
+			onProgress,
+			onError,
+			onReady,
+			registerMetricsProvider,
+			registerShellBridge
+		};
+		let oldContext: GameShellContext | undefined;
+		old.game.init = async (_, ctx, progress) => {
+			oldContext = ctx;
+			const unregister = ctx.registerShellBridge?.({});
+			ctx.registerMetricsProvider?.(() => null);
+			await delayed.promise;
+			ctx.registerMetricsProvider?.(() => null);
+			ctx.registerShellBridge?.({})?.();
+			ctx.notifyStateChange?.();
+			ctx.reportFailure?.(new Error('late'));
+			progress?.(97);
+			unregister?.();
+		};
+		next.game.init = (_, ctx) => {
+			ctx.registerShellBridge?.({ onRestart: restart });
+			ctx.registerMetricsProvider?.(() => null);
+			ctx.notifyStateChange?.();
+			return Promise.resolve();
+		};
+		const disposeA = mountImperativeGame({
+			...options,
+			createGame: () => Promise.resolve(old.game)
+		});
+		await Promise.resolve();
+		disposeA();
+		expect(oldContext?.signal?.aborted).toBe(true);
+		const disposeB = mountImperativeGame({
+			...options,
+			createGame: () => Promise.resolve(next.game)
+		});
+		await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
+		delayed.resolve();
+		await delayed.promise;
+		await Promise.resolve();
+		expect(registerMetricsProvider).toHaveBeenCalledTimes(2);
+		expect(registerShellBridge).toHaveBeenCalledTimes(2);
+		expect(release).toHaveBeenCalledTimes(2);
+		expect(notifyStateChange).toHaveBeenCalledOnce();
+		expect(onProgress).not.toHaveBeenCalled();
+		expect(onError).not.toHaveBeenCalled();
+		expect(old.counts.start).toBe(0);
+		registerShellBridge.mock.calls[1][0].onRestart?.();
+		expect(restart).toHaveBeenCalledOnce();
+		disposeB();
+		expect(release).toHaveBeenCalledTimes(4);
+	});
 	it('destroys stale A without touching replacement B when createGame resolves out of order', async () => {
 		const deferredCreateA = createDeferred<PlayableGame>();
 		const fakeA = createFakeGame('game-a');
