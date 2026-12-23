@@ -8,6 +8,9 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
 
 ## Resolved pitfalls
 
+- **Compact score summaries cannot prove a replay**
+  - Only a server-derived result receives `verifiedVersion`. The Hub and stage picker show older and summary-checked scores as Summary only. A worker timeout returns a retryable response before the database transaction opens.
+
 - **Export history stopped at 100 support tickets**
   - Stream the public archive fields from bounded MongoDB cursor batches. Updating an account handle must preserve the achievement timestamp used to order tied rows.
 

@@ -25,6 +25,7 @@
 - [x] [P1-7](../audit/side-quest-40-game-readiness.md#p1-7) Verify per-attempt score tokens across restarts and board changes.
 - [x] [P1-8](../audit/side-quest-40-game-readiness.md#p1-8) Verify exact ties, rank continuity and repeated rank costs.
 - [x] [P1-9](../audit/side-quest-40-game-readiness.md#p1-9) Verify streamed exports, rename ordering, save limits and telemetry under load.
+- [x] [P1-10](../audit/side-quest-40-game-readiness.md#p1-10) Verify bounded Neon Dash replays and identify summary-only rows.
 - [ ] [P1](../audit/side-quest-40-game-readiness.md#p1--lifecycle-frame-pacing-and-scale) Verify lifecycle, frame pacing, and scale fixes.
 - [ ] [P2](../audit/side-quest-40-game-readiness.md#p2--input-display-and-storage) Verify input, display, and storage fixes.
 

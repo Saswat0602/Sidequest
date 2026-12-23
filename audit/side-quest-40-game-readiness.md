@@ -33,7 +33,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 - [x] [P1-7](#p1-7) Bind run tokens to attempts across rapid restart.
 - [x] [P1-8](#p1-8) Make leaderboard pagination deterministic and measure rank queries.
 - [x] [P1-9](#p1-9) Reduce MongoDB work from account operations, saves, and telemetry.
-- [ ] [P1-10](#p1-10) Establish a bounded verification contract for ranked games.
+- [x] [P1-10](#p1-10) Establish a bounded verification contract for ranked games.
 - [ ] [P1-11](#p1-11) Measure resources owned by previous mounts and frame-time percentiles.
 - [ ] [P1-12](#p1-12) Reject stale shell registrations from cancelled mounts.
 - [ ] [P1-13](#p1-13) Coalesce availability refreshes and give outages a bounded policy.
@@ -250,6 +250,10 @@ Fixing commit `f04b427`.
 **Ranked verification is inconsistent between games.** Shooter and Nebula compare compact numeric summaries with submitted metadata. This checks field consistency but does not simulate the submitted run. Copying that contract into more ranked games makes board trust depend on each integration. [Shooter verification](../src/lib/server/games/shooter-plugin.ts#L207) · [Nebula verification](../src/lib/server/games/nebula-dash-plugin.ts#L185) · [Submission service](../src/lib/server/services/game-sync-service.ts#L387)
 
 **Fix.** Require a server-issued seed, a versioned deterministic simulation, and a bounded input log for verified boards. Derive results in a time-budgeted verification worker. Distinguish summary-only submissions in the product until a title implements that contract. **Verify** valid deterministic fixtures, event and tick bounds, and worker time limits.
+
+**Remediation evidence.** Neon Dash v1 uses the signed session ID as its server seed and deterministic fixed stages. The worker checks up to 2,000 input events within the stage tick bound and a 500 ms deadline before opening the transaction. Tests covered a valid replay, score mismatch, version mismatch, invalid event counts and ticks, timeout and recovery. An authenticated Chromium attempt produced a Replay verified row after reload. Other games and historical results display Summary only. Check, lint, build, 256 unit tests, 44 replica-set tests, nine guest browser cases and three Chromium cases in the database run passed.
+
+Fixing commit `2d0781f`.
 
 ### P1-11
 
