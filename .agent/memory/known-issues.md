@@ -8,6 +8,8 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
 
 ## Resolved pitfalls
 
+- A cached guest result could suppress the signed-in player rank on the same URL. Both routes now exclude all personalized results from shared caching.
+
 - A user ID alone cannot distinguish successive sessions for the same account. Abort pending overview reads and verify the generation before publishing.
 
 - An IndexedDB read could mask a newer fallback after quota failure. Compare both records and close a handle delivered after a blocked open.

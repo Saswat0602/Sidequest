@@ -48,7 +48,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 - [x] [P2-2](#p2-2) Refresh DPR and match pointer mapping to the render transform.
 - [x] [P2-3](#p2-3) Prefer the newest valid ghost and close late IndexedDB handles.
 - [x] [P2-4](#p2-4) Stop background work and guard stale account and leaderboard requests.
-- [ ] [P2-5](#p2-5) Keep requests for personalized ranks out of the shared cache.
+- [x] [P2-5](#p2-5) Keep requests for personalized ranks out of the shared cache.
 - [ ] [P2-6](#p2-6) Version audio manifests and media together across deployments.
 
 ## Findings
@@ -360,6 +360,10 @@ Fixing commit `f4a9850`.
 ### P2-5
 
 **Anonymous responses to personalized leaderboard URLs are shared-cacheable.** Both leaderboard endpoints decide cacheability from the presence of a resolved user. When `includeMe` is requested by an anonymous client, the resulting public cache entry can be reused for a signed-in request to the same URL, omitting the player rank. The signed-in rank response itself is already private. Set `private, no-store` for every request that asks for personalized results, or give personal rank a separate account endpoint. Verify across an anonymous-to-signed-in cache transition. [Global leaderboard response](../src/routes/api/leaderboards/global/+server.ts#L18) · [Game leaderboard response](../src/routes/api/games/%5Bslug%5D/scores/+server.ts#L33)
+
+**Remediation evidence.** Guest and signed-in requests to identical global and game includeMe URLs returned private, no-store. Signed-in results included rank one. Public listings retained shared caching. Check, lint, build, chunk limits, 270 unit tests, 45 replica-set integration tests and three authenticated/database browser cases passed.
+
+Fixing commit `5cce0fd`.
 
 ### P2-6
 
