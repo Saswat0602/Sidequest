@@ -30,14 +30,19 @@ function normalizeReplayRecord<TSample>(raw: unknown): StoredReplayRecord<TSampl
 		typeof raw.boardKey !== 'string' ||
 		typeof raw.lapTimeSeconds !== 'number' ||
 		!Number.isFinite(raw.lapTimeSeconds) ||
+		raw.lapTimeSeconds <= 0 ||
 		!Array.isArray(raw.samples)
 	) {
 		return null;
 	}
-	const updatedAt =
-		typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt)
-			? raw.updatedAt
-			: Date.now();
+	const updatedAt = raw.updatedAt === undefined ? 0 : raw.updatedAt;
+	if (
+		typeof updatedAt !== 'number' ||
+		!Number.isSafeInteger(updatedAt) ||
+		updatedAt < 0 ||
+		updatedAt > Date.now()
+	)
+		return null;
 	return {
 		schemaVersion: REPLAY_SCHEMA_VERSION,
 		key: raw.key,
@@ -55,7 +60,10 @@ function openReplayDb(): Promise<IDBDatabase | null> {
 	return new Promise((resolve) => {
 		let settled = false;
 		const finish = (db: IDBDatabase | null): void => {
-			if (settled) return;
+			if (settled) {
+				db?.close();
+				return;
+			}
 			settled = true;
 			resolve(db);
 		};
@@ -102,9 +110,13 @@ export async function saveReplayRecord<TSample>(
 		updatedAt: Date.now()
 	};
 
+	const remember = () => {
+		if ((fallbackReplays.get(key)?.updatedAt ?? 0) <= entry.updatedAt)
+			fallbackReplays.set(key, entry);
+	};
 	const db = await openReplayDb();
 	if (!db) {
-		fallbackReplays.set(key, entry);
+		remember();
 		return true;
 	}
 
@@ -125,19 +137,16 @@ export async function saveReplayRecord<TSample>(
 			const store = tx.objectStore(STORE_NAME);
 			store.put(entry);
 			tx.oncomplete = () => {
-				fallbackReplays.delete(key);
+				if ((fallbackReplays.get(key)?.updatedAt ?? 0) < entry.updatedAt)
+					fallbackReplays.delete(key);
 				finish(true);
 			};
-			tx.onerror = () => {
-				fallbackReplays.set(key, entry);
-				finish(true);
-			};
-			tx.onabort = () => {
-				fallbackReplays.set(key, entry);
+			tx.onerror = tx.onabort = () => {
+				if (!settled) remember();
 				finish(true);
 			};
 		} catch {
-			fallbackReplays.set(key, entry);
+			remember();
 			finish(true);
 		}
 	});
@@ -146,12 +155,24 @@ export async function saveReplayRecord<TSample>(
 export async function loadReplayRecord<TSample>(
 	ownerId: string,
 	gameSlug: string,
-	boardKey: string
+	boardKey: string,
+	validate?: (samples: unknown, lapTimeSeconds: number) => boolean
 ): Promise<StoredReplayRecord<TSample> | null> {
 	if (!ownerId) return null;
 	const key = buildReplayKey(ownerId, gameSlug, boardKey);
-	const readFallback = (): StoredReplayRecord<TSample> | null =>
-		normalizeReplayRecord<TSample>(fallbackReplays.get(key) ?? null);
+	const candidate = (raw: unknown) => {
+		const record = normalizeReplayRecord<TSample>(raw);
+		if (
+			!record ||
+			record.key !== key ||
+			record.ownerId !== ownerId ||
+			record.gameSlug !== gameSlug ||
+			record.boardKey !== boardKey
+		)
+			return null;
+		return !validate || validate(record.samples, record.lapTimeSeconds) ? record : null;
+	};
+	const readFallback = () => candidate(fallbackReplays.get(key));
 
 	const db = await openReplayDb();
 	if (!db) return readFallback();
@@ -166,13 +187,14 @@ export async function loadReplayRecord<TSample>(
 			} catch {
 				// Ignore double-close on aborted/closing handles
 			}
-			resolve(record ?? readFallback());
+			const memory = readFallback();
+			resolve(memory && (!record || memory.updatedAt >= record.updatedAt) ? memory : record);
 		};
 		try {
 			const tx = db.transaction(STORE_NAME, 'readonly');
 			const req = tx.objectStore(STORE_NAME).get(key);
 			req.onsuccess = () => {
-				finish(normalizeReplayRecord<TSample>(req.result));
+				finish(candidate(req.result));
 			};
 			req.onerror = () => finish(null);
 			tx.onabort = () => finish(null);

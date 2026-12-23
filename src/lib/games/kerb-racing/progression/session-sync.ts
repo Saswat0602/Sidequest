@@ -40,12 +40,13 @@ export async function fetchOwnerTimeTrialGhost(
 	mode: SessionMode
 ): Promise<readonly GhostSample[] | null> {
 	if (!owner || owner !== authState.user?.id || mode !== 'time-trial') return null;
-	const stored = await loadReplayRecord<GhostSample>(owner, 'kerb-racing', `${trackId}:time-trial`);
-	return stored &&
-		owner === authState.user?.id &&
-		isValidGhostReplay(stored.samples, stored.lapTimeSeconds)
-		? stored.samples
-		: null;
+	const stored = await loadReplayRecord<GhostSample>(
+		owner,
+		'kerb-racing',
+		`${trackId}:time-trial`,
+		isValidGhostReplay
+	);
+	return stored && owner === authState.user?.id ? stored.samples : null;
 }
 
 export function saveOwnerTimeTrialGhost(

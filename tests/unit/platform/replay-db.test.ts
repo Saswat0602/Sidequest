@@ -6,7 +6,7 @@ import {
 	saveReplayRecord
 } from '#lib/platform/storage/replay-db.js';
 
-function stubIndexedDbMode(mode: 'blocked' | 'abort' | 'legacy') {
+function stubIndexedDbMode(mode: 'blocked' | 'abort' | 'legacy' | 'quota') {
 	const storeData = new Map<string, unknown>();
 
 	if (mode === 'legacy') {
@@ -56,6 +56,7 @@ function stubIndexedDbMode(mode: 'blocked' | 'abort' | 'legacy') {
 							onabort: null,
 							objectStore: () => ({
 								put: (value: { key: string }) => {
+									if (mode === 'quota') throw new DOMException('full', 'QuotaExceededError');
 									queueMicrotask(() => {
 										if (mode === 'abort') {
 											tx.onabort?.();
@@ -112,6 +113,7 @@ function stubIndexedDbMode(mode: 'blocked' | 'abort' | 'legacy') {
 
 	vi.stubGlobal('indexedDB', fakeIndexedDb);
 	vi.stubGlobal('IDBKeyRange', { only: (value: unknown) => value });
+	return { storeData, open: fakeIndexedDb.open };
 }
 
 describe('Platform ReplayDB IndexedDB fallbacks and schema migration', () => {
@@ -169,4 +171,54 @@ describe('Platform ReplayDB IndexedDB fallbacks and schema migration', () => {
 		expect(migrated?.lapTimeSeconds).toBe(48.12);
 		expect(typeof migrated?.updatedAt).toBe('number');
 	});
+});
+
+it('closes a handle delivered after a blocked open', async () => {
+	const { open } = stubIndexedDbMode('blocked');
+	expect(await loadReplayRecord('late', 'game', 'board')).toBeNull();
+	const req = open.mock.results[0].value as ReturnType<typeof open>;
+	const close = vi.fn();
+	req.result = { close };
+	req.onsuccess?.();
+	expect(close).toHaveBeenCalledOnce();
+});
+
+it('compares valid stored and in-memory ghosts after quota failure', async () => {
+	const { storeData } = stubIndexedDbMode('quota');
+	const key = 'driver::game::board';
+	const entry = {
+		ownerId: 'driver',
+		gameSlug: 'game',
+		boardKey: 'board',
+		lapTimeSeconds: 45,
+		samples: [1]
+	};
+	const read = () =>
+		loadReplayRecord(
+			'driver',
+			'game',
+			'board',
+			(samples) => Array.isArray(samples) && samples.length > 0
+		);
+	storeData.set(key, { ...entry, key, updatedAt: 1 });
+	await saveReplayRecord({ ...entry, lapTimeSeconds: 42 });
+	expect((await read())?.lapTimeSeconds).toBe(42);
+	const later = Date.now() + 100;
+	vi.useFakeTimers();
+	try {
+		vi.setSystemTime(later);
+		storeData.set(key, { ...entry, key, updatedAt: later });
+		expect((await read())?.lapTimeSeconds).toBe(45);
+		for (const bad of [
+			{ updatedAt: Infinity },
+			{ updatedAt: later + 1 },
+			{ samples: [] },
+			{ ownerId: 'other' }
+		]) {
+			storeData.set(key, { ...entry, key, updatedAt: later, ...bad });
+			expect((await read())?.lapTimeSeconds).toBe(42);
+		}
+	} finally {
+		vi.useRealTimers();
+	}
 });
