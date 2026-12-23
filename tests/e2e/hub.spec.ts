@@ -818,15 +818,18 @@ test.describe('Multi-game Hub launcher', () => {
 			const releaseAudio = Promise.withResolvers<void>();
 			let audioRequested = false;
 			const musicRequests: string[] = [];
-			const musicPath = new RegExp(`/audio/${slug}/${music}\\.(ogg|mp3)$`);
+			const musicPath = new RegExp(`/audio/${slug}/${music}\\.(ogg|mp3)[?]v=[a-f0-9]{16}$`);
 			page.on('request', (request) => {
 				if (musicPath.test(request.url())) musicRequests.push(request.url());
 			});
-			await page.route(new RegExp(`/audio/${slug}/${earlyCue}\\.(ogg|mp3)$`), async (route) => {
-				audioRequested = true;
-				await releaseAudio.promise;
-				await route.continue();
-			});
+			await page.route(
+				new RegExp(`/audio/${slug}/${earlyCue}\\.(ogg|mp3)[?]v=[a-f0-9]{16}$`),
+				async (route) => {
+					audioRequested = true;
+					await releaseAudio.promise;
+					await route.continue();
+				}
+			);
 
 			try {
 				await page.goto(`/games/${slug}`);

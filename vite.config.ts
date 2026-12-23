@@ -1,3 +1,4 @@
+import { audioVersion } from './scripts/audio-version.js';
 import { replayWorkerPlugin } from './scripts/replay-worker-plugin.js';
 import tailwindcss from '@tailwindcss/vite';
 import adapter from '@sveltejs/adapter-vercel';
@@ -29,6 +30,7 @@ function serveRapierWasm(): Plugin {
 }
 
 export default defineConfig({
+	define: { __SQ_AUDIO_VERSION__: JSON.stringify(audioVersion('static/audio')) },
 	plugins: [
 		serveRapierWasm(),
 		replayWorkerPlugin(),

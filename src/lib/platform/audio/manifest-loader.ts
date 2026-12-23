@@ -11,6 +11,13 @@ import {
 	writeRawStorage
 } from '#lib/platform/storage/json-storage.js';
 
+declare const __SQ_AUDIO_VERSION__: string;
+
+function audioUrl(url: string): string {
+	if (!url.startsWith('/audio/') || typeof __SQ_AUDIO_VERSION__ === 'undefined') return url;
+	return url + (url.includes('?') ? '&' : '?') + 'v=' + __SQ_AUDIO_VERSION__;
+}
+
 export const AUDIO_PREFS_KEY = 'side_quest_audio_prefs_v1';
 
 export function clampAudio(value: number, min: number, max: number): number {
@@ -105,7 +112,7 @@ async function fetchAndDecodeCandidateBuffer(
 	for (const url of candidates) {
 		if (!isStillCurrent()) return null;
 		try {
-			const res = await fetch(url, signal ? { signal } : undefined);
+			const res = await fetch(audioUrl(url), signal ? { signal } : undefined);
 			if (!res.ok || !isStillCurrent()) continue;
 			const ab = await res.arrayBuffer();
 			if (!isStillCurrent()) return null;
@@ -121,7 +128,7 @@ async function fetchAndDecodeCandidateBuffer(
 
 export async function fetchManifestFromUrl(url: string): Promise<RawAudioManifest | null> {
 	try {
-		const res = await fetch(url);
+		const res = await fetch(audioUrl(url));
 		return res.ok ? parseManifestJson(await res.json()) : null;
 	} catch {
 		return null;
@@ -132,7 +139,7 @@ export async function fetchPackEntriesFromUrl(
 	packId: string
 ): Promise<Record<string, ManifestSoundEntry> | null> {
 	try {
-		const res = await fetch(`/audio/${packId}/manifest.json`);
+		const res = await fetch(audioUrl(`/audio/${packId}/manifest.json`));
 		return res.ok ? parsePackEntriesJson(await res.json()) : null;
 	} catch {
 		return null;
