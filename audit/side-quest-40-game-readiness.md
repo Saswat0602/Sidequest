@@ -36,7 +36,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 - [x] [P1-10](#p1-10) Establish a bounded verification contract for ranked games.
 - [x] [P1-11](#p1-11) Measure resources owned by previous mounts and frame-time percentiles.
 - [x] [P1-12](#p1-12) Reject stale shell registrations from cancelled mounts.
-- [ ] [P1-13](#p1-13) Coalesce availability refreshes and give outages a bounded policy.
+- [x] [P1-13](#p1-13) Coalesce availability refreshes and give outages a bounded policy.
 - [ ] [P1-14](#p1-14) Exercise the deployed migration command against legacy data.
 - [ ] [P1-15](#p1-15) Enumerate browser save keys once per bulk operation.
 - [ ] [P1-16](#p1-16) Handle database failures after connection acquisition.
@@ -280,6 +280,10 @@ Fixing commit `7e17422`.
 **The availability cache fans out concurrent database misses and retries each failed refresh.** The cache stores the resolved map only. Sixteen concurrent calls on a cold worker triggered sixteen flag lookups in the injected probe. After a failed refresh it returns stale or empty data without advancing a retry window. Launch and game API requests both hit this path, which can compete with save writes for the five-connection pool. API plugin loading also precedes the runtime flag lookup. [Flag cache and fallback](../src/lib/server/games/availability.ts#L36) · [API resolution order](../src/lib/server/games/availability.ts#L123) · [Game route gate](../src/routes/games/+layout.server.ts#L29) · [Mongo pool](../src/lib/server/db/mongo.ts#L38)
 
 **Fix.** Share one refresh promise per configured database, back off after failure, and preserve the last known decision within an explicit stale window. Define the cold-cache outage policy for guests and score writes. Check static registration and availability before loading plugins when the caller needs only that decision. **Verify** concurrent expiry, a slow DB, cached disabled titles during outage, and recovery.
+
+**Remediation evidence.** Tests observed a single database lookup for 16 simultaneous cold requests and another for 16 concurrent expired requests. The caller wait is 500 ms and failed refreshes back off for five seconds. Decisions expire after two minutes including stale time. Without a decision, local play follows catalog and environment gates and configured game APIs return 503. Static registration and availability precede plugin imports. Check, lint, build, 259 unit tests, 44 replica-set tests and three Chromium cases passed.
+
+Fixing commit `0b818ba`.
 
 ### P1-14
 

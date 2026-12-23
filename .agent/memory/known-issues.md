@@ -8,6 +8,9 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
 
 ## Resolved pitfalls
 
+- **Concurrent flag misses exhausted the connection pool**
+  - Keep one refresh per configured database, including after the request wait deadline. A failed lookup delays the next refresh by five seconds.
+
 - **A cancelled runtime published controls after its replacement started**
   - Abort the mount before destroying the game. Dispose both registration callbacks and ignore late cleanup releases from an older registration.
 

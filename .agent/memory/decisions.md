@@ -2,6 +2,8 @@
 
 Append major cross-cutting architectural choices here so future agents preserve rationale rather than reversing decisions accidentally.
 
+- **Game availability** waits up to 500 ms on a shared refresh. Reuse a successful decision for 15 seconds and during failures up to a total age of two minutes. With no usable database decision, allow local play subject to catalog and environment gates. Configured game APIs return 503 so queued writes can retry.
+
 - **Shell registrations** belong to the individual imperative instance or keyed Svelte mount. Each gets a fresh abort signal, scoped metrics and bridge registrations, and idempotent cleanup by identity.
 
 - **Runtime diagnostics** track Pixi renderer lifetime, live WebGL contexts through weak references, owned texture sources, imperative resize and theme observers, scheduled game frames, platform voices and Rapier worlds. Report p50, p95 and p99 over the latest 300 RAF intervals.

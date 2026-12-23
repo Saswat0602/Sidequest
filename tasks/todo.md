@@ -28,6 +28,7 @@
 - [x] [P1-10](../audit/side-quest-40-game-readiness.md#p1-10) Verify bounded Neon Dash replays and identify summary-only rows.
 - [x] [P1-11](../audit/side-quest-40-game-readiness.md#p1-11) Verify live ownership after five Pixi exits and frame percentiles.
 - [x] [P1-12](../audit/side-quest-40-game-readiness.md#p1-12) Verify stale publications and cleanup after runtime replacement.
+- [x] [P1-13](../audit/side-quest-40-game-readiness.md#p1-13) Verify concurrent availability refreshes, outage policy and recovery.
 - [ ] [P1](../audit/side-quest-40-game-readiness.md#p1--lifecycle-frame-pacing-and-scale) Verify lifecycle, frame pacing, and scale fixes.
 - [ ] [P2](../audit/side-quest-40-game-readiness.md#p2--input-display-and-storage) Verify input, display, and storage fixes.
 
