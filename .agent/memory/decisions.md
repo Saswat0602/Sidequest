@@ -2,6 +2,8 @@
 
 Append major cross-cutting architectural choices here so future agents preserve rationale rather than reversing decisions accidentally.
 
+- **Release verification** uses `verify:release` with a disposable writable replica set. CI separates guest, transaction and authenticated checks.
+
 - **Warm session lookup** has a two-second overall wait and a one-second driver budget per lookup. The hook distinguishes an unavailable database from a missing session. Public pages can render while account and game APIs return retryable 503 responses.
 
 - **Storage enumeration** uses one deduplicated snapshot of native and fallback keys per bulk operation. Preserve readable entries when length or key access throws.

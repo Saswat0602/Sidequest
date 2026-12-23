@@ -40,7 +40,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 - [x] [P1-14](#p1-14) Exercise the deployed migration command against legacy data.
 - [x] [P1-15](#p1-15) Enumerate browser save keys once per bulk operation.
 - [x] [P1-16](#p1-16) Handle database failures after connection acquisition.
-- [ ] [P1-17](#p1-17) Align release checks with the build, database, and deployment contracts.
+- [x] [P1-17](#p1-17) Align release checks with the build, database, and deployment contracts.
 
 ### P2 · Input, display, and storage
 
@@ -320,6 +320,10 @@ Fixing commit `a31d623`.
 **A green convenience verification command does not cover every documented release gate.** `verify` has no chunk-budget assertion, so the existing 3.40 MB Rapier chunk yields a warning and a successful exit, despite the written zero-warning criterion. `verify:full` invokes the guest browser suite with application Mongo disabled and omits the integration command. CI adds integration and authenticated browser coverage separately against a standalone Mongo instance. These checks cannot demonstrate replica-set recovery for the transaction-backed changes proposed in this report. [Package scripts](../package.json#L22) · [Release rule](../.agent/rules/12-testing-and-release.md) · [CI Mongo and test steps](../.github/workflows/ci.yml#L21)
 
 **Fix.** Keep fast verification, release evidence, and feature-specific gates explicit. Add an executable route/chunk budget check or document a measured exception with an owner. Run the shipped migration command on legacy fixtures, and use a disposable replica set for transaction failure and retry coverage when those changes land. **Verify** the gate rejects a deliberate budget regression and records distinct results for guest, live DB, and replica-set checks.
+
+**Remediation evidence.** The release command passed check, lint, build, 264 unit tests, coverage, 45 disposable replica-set tests including migration, 167 guest browser cases (22 expected skips) and three authenticated/database Chromium cases. The largest client JS file was 352,362 bytes. A 500,001-byte probe and missing replica URI each failed as expected. Production audit was clean. The critical gate passed with one high development dependency warning for tar.
+
+Fixing commit `6e53035`.
 
 ### P2-1
 

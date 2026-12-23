@@ -8,6 +8,8 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
 
 ## Resolved pitfalls
 
+- A successful build could hide oversized client chunks. `check:chunks` fails on an empty output or any client JS file above 500,000 bytes.
+
 - **A failed session lookup looked like a signed-out account**
   - Preserve the cookie and client state on transient failures. Only clear owner data after the sign-out endpoint confirms success.
 
