@@ -23,7 +23,6 @@ export class NebulaInputController {
 	private readonly keys = new Set<string>();
 	private readonly detachSurfaceGuards: () => void;
 
-	private pointerDown = false;
 	private pointerId: number | null = null;
 	private pointerTargetX = 380;
 	private pointerTargetY = 760;
@@ -91,7 +90,7 @@ export class NebulaInputController {
 			return;
 		}
 		if (e.button !== 0 && e.pointerType !== 'touch') return;
-		this.pointerDown = true;
+		if (this.pointerId !== null) return;
 		this.pointerId = e.pointerId;
 		trySetPointerCapture(this.surface, e.pointerId);
 		const world = this.screenToWorld(e.clientX, e.clientY);
@@ -102,7 +101,7 @@ export class NebulaInputController {
 	};
 
 	private readonly handlePointerMove = (e: PointerEvent): void => {
-		if (!this.pointerDown || (this.pointerId !== null && e.pointerId !== this.pointerId)) return;
+		if (e.pointerId !== this.pointerId) return;
 		const world = this.screenToWorld(e.clientX, e.clientY);
 		if (world) {
 			this.pointerTargetX = world.x;
@@ -111,8 +110,7 @@ export class NebulaInputController {
 	};
 
 	private readonly handlePointerUp = (e: PointerEvent): void => {
-		if (this.pointerId === null || e.pointerId === this.pointerId) {
-			this.pointerDown = false;
+		if (e.pointerId === this.pointerId) {
 			this.pointerId = null;
 		}
 	};
@@ -134,6 +132,7 @@ export class NebulaInputController {
 		this.surface.addEventListener('pointermove', this.handlePointerMove);
 		window.addEventListener('pointerup', this.handlePointerUp);
 		window.addEventListener('pointercancel', this.handlePointerUp);
+		this.surface.addEventListener('lostpointercapture', this.handlePointerUp);
 		this.surface.addEventListener('wheel', this.handleWheel, { passive: true });
 	}
 
@@ -159,7 +158,6 @@ export class NebulaInputController {
 
 	resetPressedKeys(): void {
 		this.keys.clear();
-		this.pointerDown = false;
 		this.pointerId = null;
 		this.queuedDash = false;
 		this.queuedEmp = false;
@@ -209,10 +207,11 @@ export class NebulaInputController {
 		const f = this.frame;
 		f.moveX = mx;
 		f.moveY = my;
-		f.pointerActive = this.pointerDown;
+		f.pointerActive = this.pointerId !== null;
 		f.pointerTargetX = this.pointerTargetX;
 		f.pointerTargetY = this.pointerTargetY;
-		f.firing = this.pointerDown || this.keys.has('KeyJ') || this.keys.has('Enter') || padFire;
+		f.firing =
+			this.pointerId !== null || this.keys.has('KeyJ') || this.keys.has('Enter') || padFire;
 		f.autoFireTogglePressed = this.queuedAutoFireToggle;
 		f.dashPressed = this.queuedDash;
 		f.empPressed = this.queuedEmp;
@@ -236,6 +235,7 @@ export class NebulaInputController {
 		this.surface.removeEventListener('pointermove', this.handlePointerMove);
 		window.removeEventListener('pointerup', this.handlePointerUp);
 		window.removeEventListener('pointercancel', this.handlePointerUp);
+		this.surface.removeEventListener('lostpointercapture', this.handlePointerUp);
 		this.surface.removeEventListener('wheel', this.handleWheel);
 	}
 }

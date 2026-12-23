@@ -70,15 +70,17 @@
 			if (!muted) sound.enable();
 			const side =
 				match.settings.mode === 'duo' && event.clientX > bounds.left + bounds.width / 2 ? 1 : 0;
-			pointers.set(event.pointerId, side);
+			if (!pointers.claim(event.pointerId, side)) return;
 			trySetPointerCapture(canvas, event.pointerId);
 			if (match.smash(side) && !muted) sound.smash();
 		}
-		const side = pointers.get(event.pointerId);
-		if (side === undefined && (event.pointerType !== 'mouse' || match.settings.mode === 'duo'))
-			return;
+		const side = pointers.sideFor(
+			event.pointerId,
+			event.pointerType === 'mouse' && match.settings.mode !== 'duo'
+		);
+		if (side === undefined) return;
 		if (viewportHandle) {
-			match.pointer[side ?? 0] = mapClientToLogical(
+			match.pointer[side] = mapClientToLogical(
 				event.clientX,
 				event.clientY,
 				bounds,
@@ -86,13 +88,12 @@
 				viewportOptions
 			).y;
 		} else {
-			match.pointer[side ?? 0] = ((event.clientY - bounds.top) * COURT_HEIGHT) / bounds.height;
+			match.pointer[side] = ((event.clientY - bounds.top) * COURT_HEIGHT) / bounds.height;
 		}
 	}
 
 	function release(event: PointerEvent) {
-		const side = pointers.get(event.pointerId);
-		pointers.delete(event.pointerId);
+		const side = pointers.release(event.pointerId);
 		if (side !== undefined) match.pointer[side] = NaN;
 	}
 
@@ -148,7 +149,7 @@
 	});
 
 	$effect(() => {
-		void playing;
+		if (!playing) clearInput();
 		void themeState.mode;
 		syncCourtLoop?.();
 	});
