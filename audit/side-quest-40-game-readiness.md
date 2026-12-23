@@ -37,7 +37,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 - [x] [P1-11](#p1-11) Measure resources owned by previous mounts and frame-time percentiles.
 - [x] [P1-12](#p1-12) Reject stale shell registrations from cancelled mounts.
 - [x] [P1-13](#p1-13) Coalesce availability refreshes and give outages a bounded policy.
-- [ ] [P1-14](#p1-14) Exercise the deployed migration command against legacy data.
+- [x] [P1-14](#p1-14) Exercise the deployed migration command against legacy data.
 - [ ] [P1-15](#p1-15) Enumerate browser save keys once per bulk operation.
 - [ ] [P1-16](#p1-16) Handle database failures after connection acquisition.
 - [ ] [P1-17](#p1-17) Align release checks with the build, database, and deployment contracts.
@@ -290,6 +290,10 @@ Fixing commit `0b818ba`.
 **The release migration command and its tests exercise different behavior.** `npm run db:migrate` executes a CLI that upgrades rankings. The service tested in the integration suite also backfills state metrics. Running the real CLI on a seeded local MongoDB upgraded the legacy ranking and left the legacy save without metrics. Both paths materialize legacy rows in memory, making migration cost grow with all saved games. [Migration command](../package.json#L27) · [CLI](../scripts/migrate.ts#L39) · [Service backfill](../src/lib/server/db/migrations.ts#L55) · [Integration test](../tests/integration/mongo-repositories.test.ts#L296)
 
 **Fix.** Have the deployed CLI and tests exercise one migrator. Use bounded cursor batches, versioned predicates or checkpoints, and an explicit dry run. **Verify** the real command on legacy rankings and saves, interruption and restart, and idempotent rerun. Include the live CLI result in the release record.
+
+**Remediation evidence.** On a disposable replica set, `npm run db:migrate -- --dry-run` counted one ranking and 65 saves with zero writes. An injected interruption stopped the shared migrator at the first save after the ranking upgrade. With one additional legacy ranking, the live CLI upgraded one ranking and backfilled all 65 saves across three batches. A second run matched zero rows. Check, lint, build, 259 unit tests, 45 integration tests and three Chromium cases passed.
+
+Fixing commit `4841859`.
 
 ### P1-15
 

@@ -29,6 +29,7 @@
 - [x] [P1-11](../audit/side-quest-40-game-readiness.md#p1-11) Verify live ownership after five Pixi exits and frame percentiles.
 - [x] [P1-12](../audit/side-quest-40-game-readiness.md#p1-12) Verify stale publications and cleanup after runtime replacement.
 - [x] [P1-13](../audit/side-quest-40-game-readiness.md#p1-13) Verify concurrent availability refreshes, outage policy and recovery.
+- [x] [P1-14](../audit/side-quest-40-game-readiness.md#p1-14) Verify the shipped migration command against interrupted legacy data.
 - [ ] [P1](../audit/side-quest-40-game-readiness.md#p1--lifecycle-frame-pacing-and-scale) Verify lifecycle, frame pacing, and scale fixes.
 - [ ] [P2](../audit/side-quest-40-game-readiness.md#p2--input-display-and-storage) Verify input, display, and storage fixes.
 

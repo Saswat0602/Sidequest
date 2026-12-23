@@ -8,6 +8,9 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
 
 ## Resolved pitfalls
 
+- **The CLI skipped save metrics**
+  - `npm run db:migrate -- --dry-run` counts both collections without creating indexes. The live command applies the same version and revision guards as the service, so rerunning after interruption picks up eligible records.
+
 - **Concurrent flag misses exhausted the connection pool**
   - Keep one refresh per configured database, including after the request wait deadline. A failed lookup delays the next refresh by five seconds.
 
