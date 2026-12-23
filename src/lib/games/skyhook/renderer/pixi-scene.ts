@@ -1,3 +1,4 @@
+import { getCappedDevicePixelRatio } from '#lib/platform/display/canvas-viewport.js';
 import { Container, Graphics } from 'pixi.js';
 import type { SkyhookCourseDefinition } from '#lib/games/skyhook/game/courses.js';
 import type { SkyhookPhysicsSnapshot } from '#lib/games/skyhook/renderer/rapier-world.js';
@@ -109,16 +110,6 @@ export class SkyhookPixiScene {
 		callbacks: WebGLContextCallbacks = {}
 	): Promise<void> {
 		this.palette = isNight ? NIGHT_PALETTE : DAY_PALETTE;
-		const isCoarse =
-			typeof window !== 'undefined' &&
-			typeof window.matchMedia === 'function' &&
-			window.matchMedia('(any-pointer: coarse)').matches;
-		const maxDpr = isCoarse ? 1.5 : 2;
-		const resolution = Math.min(
-			typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1,
-			maxDpr
-		);
-
 		this.width = Math.max(320, host.clientWidth || 1280);
 		this.height = Math.max(240, host.clientHeight || 720);
 
@@ -128,7 +119,7 @@ export class SkyhookPixiScene {
 			backgroundColor: this.palette.background,
 			antialias: true,
 			preference: ['webgl', 'canvas'],
-			resolution,
+			resolution: getCappedDevicePixelRatio(),
 			autoDensity: true
 		});
 
@@ -231,7 +222,7 @@ export class SkyhookPixiScene {
 		this.width = Math.max(320, Math.round(width));
 		this.height = Math.max(240, Math.round(height));
 		if (this.initialized && !this.isContextLost()) {
-			this.app.renderer.resize(this.width, this.height);
+			this.app.renderer.resize(this.width, this.height, getCappedDevicePixelRatio());
 		}
 	}
 

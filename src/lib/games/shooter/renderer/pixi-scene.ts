@@ -1,3 +1,4 @@
+import { mapArenaAim } from './arena-aim.js';
 import { Graphics } from 'pixi.js';
 import type { ShooterArenaDef, ShooterSnapshot } from '#lib/games/shooter/game/types.js';
 import { ShooterActorSprites } from '#lib/games/shooter/renderer/pixi-actors.js';
@@ -116,7 +117,7 @@ export class ShooterPixiScene {
 		this.width = Math.max(320, Math.round(width));
 		this.height = Math.max(240, Math.round(height));
 		if (this.initialized && !this.isContextLost()) {
-			this.app.renderer.resize(this.width, this.height);
+			this.app.renderer.resize(this.width, this.height, getCappedDevicePixelRatio());
 		}
 	}
 
@@ -137,10 +138,7 @@ export class ShooterPixiScene {
 	screenToWorld(clientX: number, clientY: number, out: { x: number; y: number }): void {
 		if (!this.initialized) return;
 		const rect = this.app.canvas.getBoundingClientRect();
-		const localX = clientX - rect.left;
-		const localY = clientY - rect.top;
-		out.x = this.camX + localX / (this.camScale || 1);
-		out.y = this.camY + localY / (this.camScale || 1);
+		mapArenaAim(clientX, clientY, rect, this.app.screen, this.app.stage, out);
 	}
 
 	render(snap: ShooterSnapshot, alpha: number, dt: number, shakeAllowed: boolean): void {

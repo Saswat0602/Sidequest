@@ -78,6 +78,20 @@ export function mountImperativeGame(options: ImperativeMountOptions): () => void
 				return;
 			}
 
+			if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+				const onDisplayChange = guardGameCallback(() => {
+					if (signal.aborted) return;
+					watchResolution();
+					instance.resize(options.host.clientWidth, options.host.clientHeight);
+				}, fail);
+				function watchResolution() {
+					window
+						.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`)
+						.addEventListener('change', onDisplayChange, { once: true, signal });
+				}
+				watchResolution();
+			}
+
 			if (typeof ResizeObserver !== 'undefined') {
 				observer = new ResizeObserver(
 					guardGameCallback((entries: ResizeObserverEntry[]) => {
