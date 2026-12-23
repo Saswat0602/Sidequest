@@ -3,7 +3,7 @@
 	import { platformAudio } from '#lib/platform/audio/audio-engine.js';
 	import { authState } from '#lib/platform/auth/client-auth.svelte.js';
 	import type { GameShellControlsBridge } from '#lib/platform/engine/types.js';
-	import { queueGameScore } from '#lib/platform/progression/score-outbox.js';
+	import { createRankedRun } from '#lib/platform/progression/ranked-run.js';
 	import NextGameActions from '#lib/platform/ui/NextGameActions.svelte';
 	import { RhythmAudio } from '../audio/rhythm.js';
 	import { DashRun } from '../game/run.js';
@@ -33,7 +33,7 @@
 	let beat = $state(false);
 	let ready = $state(false);
 	let boardsOpen = $state(false);
-	let activeRunToken: string | null = null;
+	let ranked: ReturnType<typeof createRankedRun> | undefined;
 	const audio = new RhythmAudio();
 	let saves: ReturnType<typeof createDashProgress> | undefined;
 	let mounted = false;
@@ -50,6 +50,7 @@
 	onMount(() => {
 		mounted = true;
 		const account = owner;
+		ranked = createRankedRun('neon-dash', account, authState);
 		saves = createDashProgress(account, () => (authState.user?.id ?? null) === account);
 		save = saves.load();
 		void sync().finally(() => {
@@ -87,6 +88,7 @@
 		window.addEventListener('online', retrySync);
 		return () => {
 			mounted = false;
+			ranked?.dispose();
 			unsubscribeAudio();
 			unregisterBridge?.();
 			window.removeEventListener('online', retrySync);
@@ -115,13 +117,7 @@
 		crashed = false;
 		beat = false;
 		phase = 'play';
-		activeRunToken = null;
-		const runRef = run;
-		void authState.requestRunToken('neon-dash', stage.id).then((token) => {
-			if (mounted && run === runRef && token) {
-				activeRunToken = token;
-			}
-		});
+		ranked?.start(stage.id);
 	}
 
 	function update() {
@@ -139,12 +135,7 @@
 		const value = run.percent;
 		if (value <= save.records[stageId]) return;
 		commit({ ...save, records: { ...save.records, [stageId]: value } });
-		if (owner && owner === authState.user?.id) {
-			const token = activeRunToken ?? undefined;
-			activeRunToken = null;
-			queueGameScore(owner, 'neon-dash', dashScore(stageId, value, token, run.inputEvents));
-			void authState.retryPendingScores();
-		}
+		void ranked?.finish(dashScore(stageId, value, undefined, run.inputEvents));
 	}
 
 	function retry() {

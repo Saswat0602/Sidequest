@@ -79,4 +79,24 @@ test.describe('Unmocked MongoDB authenticated registration, sync & cross-context
 			await freshContext.close();
 		}
 	});
+
+	test('publishes a replay-verified Neon Dash score after a real attempt', async ({ page }) => {
+		const handle = 'Dash_' + Date.now().toString(36);
+		const registration = await page.request.post('/api/auth/register', {
+			data: { handle, password: 'FixturePassword9!', termsAccepted: true, ageConfirmed: true }
+		});
+		expect(registration.status()).toBe(201);
+		await page.goto('/games/neon-dash');
+		const posted = page.waitForResponse(
+			(response) =>
+				response.url().endsWith('/neon-dash/scores') && response.request().method() === 'POST'
+		);
+		await page.getByRole('button', { name: /Neon Pulse/ }).click();
+		expect((await posted).status()).toBe(200);
+		await page.reload();
+		await page.getByText('Public stage leaderboards').click();
+		await expect(page.getByRole('row').filter({ hasText: handle })).toContainText(
+			'Replay verified'
+		);
+	});
 });

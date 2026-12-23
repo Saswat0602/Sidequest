@@ -1,7 +1,12 @@
 import type { GameScoreRow, PublicUser } from '#lib/platform/leaderboard/types.js';
 import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
-import { consumeRunToken, releaseRunToken, verifyRunToken } from '#lib/server/games/anti-cheat.js';
-import type { GameServerPlugin } from '#lib/server/games/types.js';
+import {
+	type SignedRunClaims,
+	consumeRunToken,
+	releaseRunToken,
+	verifyRunToken
+} from '#lib/server/games/anti-cheat.js';
+import type { GameServerPlugin, ValidatedScoreInput } from '#lib/server/games/types.js';
 import { getGameServerPlugin } from '#lib/server/games/registry.js';
 import {
 	type GamePeriodScoreDoc,
@@ -104,9 +109,9 @@ export type UnifiedScoreResult =
 
 export interface ScoreSubmissionError {
 	readonly ok: false;
-	readonly status: 400 | 404 | 409;
+	readonly status: 400 | 404 | 409 | 503;
 	readonly error: string;
-	readonly retryable?: false;
+	readonly retryable?: boolean;
 }
 
 export interface ScoreAntiCheatOptions {
@@ -296,10 +301,36 @@ export async function submitUnifiedGameScore(
 	rawScore: unknown,
 	antiCheat?: ScoreAntiCheatOptions
 ): Promise<UnifiedScoreResult> {
+	const prepared = await prepareGameScore(user, slug, rawScore, antiCheat);
+	if (!prepared.ok) return prepared;
+	return commitGameScore(gamesRepo, globalRepo, prepared, antiCheat?.runTokenRepo);
+}
+
+interface PreparedScore {
+	readonly ok: true;
+	readonly user: PublicUser;
+	readonly slug: string;
+	readonly plugin: GameServerPlugin;
+	readonly validated: ValidatedScoreInput;
+	readonly submissionId: string | null;
+	readonly claims: SignedRunClaims | null;
+	readonly nowMs?: number;
+}
+
+export async function prepareGameScore(
+	user: PublicUser,
+	slug: string,
+	rawScore: unknown,
+	antiCheat?: ScoreAntiCheatOptions
+): Promise<PreparedScore | ScoreSubmissionError> {
 	const plugin = await getGameServerPlugin(slug);
 	if (!plugin) return { ok: false, status: 404, error: 'Unknown game slug.' };
 
-	const validated = plugin.validateScore(rawScore);
+	const simulation = plugin.replaySimulation;
+	let validated =
+		simulation && antiCheat?.requireRunToken
+			? simulation.validateSummary(rawScore)
+			: plugin.validateScore(rawScore);
 	if (!validated) {
 		return { ok: false, status: 400, error: 'Score submission failed validation checks.' };
 	}
@@ -311,12 +342,12 @@ export async function submitUnifiedGameScore(
 	const { submissionId } = parsedSubmission;
 
 	let claimedClaims: ReturnType<typeof verifyRunToken> | null = null;
-	if (antiCheat?.requireRunToken && plugin.getMinRunDurationMs) {
-		if (plugin.verifyReplay && !plugin.verifyReplay(rawScore, validated)) {
+	if (antiCheat?.requireRunToken && (simulation || plugin.getMinRunDurationMs)) {
+		if (!simulation && plugin.verifyReplay && !plugin.verifyReplay(rawScore, validated)) {
 			return { ok: false, status: 400, error: 'Run replay verification failed.' };
 		}
 		const token = isPlainRecord(rawScore) ? rawScore.runToken : undefined;
-		const minDurationMs = plugin.getMinRunDurationMs(validated);
+		const minDurationMs = plugin.getMinRunDurationMs?.(validated) ?? 0;
 		claimedClaims = verifyRunToken(token, user.id, slug, antiCheat.secret, minDurationMs, {
 			nowMs: antiCheat.nowMs,
 			consume: false,
@@ -325,8 +356,55 @@ export async function submitUnifiedGameScore(
 		if (!claimedClaims.ok) {
 			return { ok: false, status: 400, error: claimedClaims.reason };
 		}
-	}
 
+		if (simulation) {
+			const claims = claimedClaims.claims;
+			if (
+				claims.boardKey !== validated.boardKey ||
+				claims.simulationVersion !== simulation.version ||
+				!claims.runId
+			) {
+				return { ok: false, status: 400, error: 'This run needs a current stage session.' };
+			}
+			let result: number | null;
+			try {
+				result = await simulation.deriveValue(rawScore, validated.boardKey, claims.runId);
+			} catch {
+				return {
+					ok: false,
+					status: 503,
+					retryable: true,
+					error: 'Replay verification is busy. Retry shortly.'
+				};
+			}
+			if (result !== validated.value)
+				return { ok: false, status: 400, error: 'Run replay verification failed.' };
+			validated = {
+				...validated,
+				value: result,
+				meta: { ...validated.meta, verifiedVersion: simulation.version }
+			};
+		}
+	}
+	return {
+		ok: true,
+		user,
+		slug,
+		plugin,
+		validated,
+		submissionId,
+		claims: claimedClaims?.claims ?? null,
+		nowMs: antiCheat?.nowMs
+	};
+}
+
+export async function commitGameScore(
+	gamesRepo: UnifiedGameRepository,
+	globalRepo: GlobalLeaderboardRepository,
+	prepared: PreparedScore,
+	runTokenRepo?: RunTokenRepository
+): Promise<UnifiedScoreResult> {
+	const { user, slug, plugin, validated, submissionId, claims, nowMs } = prepared;
 	if (submissionId) {
 		const recorded = await gamesRepo.getUserScore(user.id, slug, validated.boardKey);
 		if (recorded?.recentSubmissionIds?.includes(submissionId)) {
@@ -343,8 +421,8 @@ export async function submitUnifiedGameScore(
 	}
 
 	let claimedRunId: string | null = null;
-	if (claimedClaims?.ok) {
-		if (!(await consumeRunToken(claimedClaims.claims, antiCheat?.runTokenRepo))) {
+	if (claims) {
+		if (!(await consumeRunToken(claims, runTokenRepo))) {
 			return {
 				ok: false,
 				status: 409,
@@ -352,7 +430,7 @@ export async function submitUnifiedGameScore(
 				retryable: false
 			};
 		}
-		claimedRunId = claimedClaims.claims.runId;
+		claimedRunId = claims.runId;
 	}
 
 	return persistScoreWithOccRetry({
@@ -364,7 +442,7 @@ export async function submitUnifiedGameScore(
 		validated,
 		submissionId,
 		claimedRunId,
-		runTokenRepo: antiCheat?.runTokenRepo,
-		nowMs: antiCheat?.nowMs
+		runTokenRepo,
+		nowMs
 	});
 }

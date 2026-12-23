@@ -1,4 +1,4 @@
-import { replayDashRun } from '#lib/games/neon-dash/game/run.js';
+import { MAX_REPLAY_EVENTS, replayDashRun } from '#lib/games/neon-dash/game/run.js';
 import { isStageId, stages } from '#lib/games/neon-dash/game/stages.js';
 import {
 	dashSaveDescriptor,
@@ -21,7 +21,7 @@ function getStageMinDurationMs(stageId: string, percent: number): number {
 }
 
 function parseReplayEvents(raw: unknown): readonly number[] | null {
-	if (!Array.isArray(raw) || raw.length > 2000) return null;
+	if (!Array.isArray(raw) || raw.length > MAX_REPLAY_EVENTS) return null;
 	const events: number[] = [];
 	for (const entry of raw) {
 		if (typeof entry !== 'number' || !Number.isInteger(entry) || entry < 0) return null;
@@ -75,6 +75,31 @@ function reconcileDashRecords(
 	};
 }
 
+function validateSummary(raw: unknown): ValidatedScoreInput | null {
+	if (!isPlainRecord(raw) || !isPlainRecord(raw.meta)) return null;
+	const { stageId } = raw.meta;
+	const value = raw.value;
+	if (
+		!isStageId(stageId) ||
+		raw.boardKey !== stageId ||
+		typeof value !== 'number' ||
+		!Number.isInteger(value) ||
+		value < 1 ||
+		value > 100
+	) {
+		return null;
+	}
+	const validated: ValidatedScoreInput = {
+		boardKey: stageId,
+		direction: 'desc',
+		value,
+		formattedValue: `${value}%`,
+		pointsEarned: 0,
+		meta: { stageId }
+	};
+	return validated;
+}
+
 export const neonDashPlugin: GameServerPlugin = {
 	slug: dashSaveDescriptor.slug,
 	schemaVersion: dashSaveDescriptor.schemaVersion,
@@ -90,28 +115,20 @@ export const neonDashPlugin: GameServerPlugin = {
 		envelope(reconcileDashRecords(incoming, existing, scores)),
 	affectsGlobalRanking: false,
 	extractMetrics: (state) => extractDashMetrics(dashSaveDescriptor.parse(state)),
-	validateScore: (raw) => {
-		if (!isPlainRecord(raw) || !isPlainRecord(raw.meta)) return null;
-		const { stageId } = raw.meta;
-		const value = raw.value;
-		if (
-			!isStageId(stageId) ||
-			raw.boardKey !== stageId ||
-			typeof value !== 'number' ||
-			!Number.isInteger(value) ||
-			value < 1 ||
-			value > 100
-		) {
-			return null;
+	replaySimulation: {
+		version: 1,
+		validateSummary,
+		async deriveValue(raw, board, seed) {
+			if (!isStageId(board) || !isPlainRecord(raw)) return null;
+			const events = parseReplayEvents(raw.replay);
+			if (!events) return null;
+			const { runReplayJob } = await import('./replay-verification.js');
+			return runReplayJob({ version: 1, stage: board, events, seed });
 		}
-		const validated: ValidatedScoreInput = {
-			boardKey: stageId,
-			direction: 'desc',
-			value,
-			formattedValue: `${value}%`,
-			pointsEarned: 0,
-			meta: { stageId }
-		};
+	},
+	validateScore: (raw) => {
+		const validated = validateSummary(raw);
+		if (!validated || !isPlainRecord(raw)) return null;
 		if (raw.replay !== undefined && !matchesDeterministicReplay(raw, validated, false)) {
 			return null;
 		}

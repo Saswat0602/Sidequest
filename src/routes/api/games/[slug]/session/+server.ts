@@ -68,7 +68,8 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 		getServerConfig().sessionSecret,
 		nowMs,
 		undefined,
-		parsedBoard.boardKey
+		parsedBoard.boardKey,
+		resolved.plugin.replaySimulation?.version
 	);
 	return json({
 		online: true,

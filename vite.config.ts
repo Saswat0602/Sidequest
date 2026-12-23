@@ -1,3 +1,4 @@
+import { replayWorkerPlugin } from './scripts/replay-worker-plugin.js';
 import tailwindcss from '@tailwindcss/vite';
 import adapter from '@sveltejs/adapter-vercel';
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -30,6 +31,7 @@ function serveRapierWasm(): Plugin {
 export default defineConfig({
 	plugins: [
 		serveRapierWasm(),
+		replayWorkerPlugin(),
 		tailwindcss(),
 		sveltekit({
 			compilerOptions: {

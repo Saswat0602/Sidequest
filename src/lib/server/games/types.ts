@@ -36,6 +36,11 @@ export interface GameServerPlugin<
 	};
 	readonly affectsGlobalRanking?: boolean;
 	readonly validateScore: (raw: unknown) => ValidatedScoreInput | null;
+	readonly replaySimulation?: {
+		readonly version: number;
+		readonly validateSummary: (raw: unknown) => ValidatedScoreInput | null;
+		readonly deriveValue: (raw: unknown, board: string, seed: string) => Promise<number | null>;
+	};
 	readonly verifyReplay?: (raw: unknown, validated: ValidatedScoreInput) => boolean;
 	readonly reconcileState?: (
 		incoming: TState,

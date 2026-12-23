@@ -182,7 +182,7 @@ export interface DashReplayResult {
 	readonly tick: number;
 }
 
-const MAX_REPLAY_EVENTS = 2000;
+export const MAX_REPLAY_EVENTS = 2000;
 
 /**
  * Deterministically simulates encoded `[tick*2+1=press, tick*2=release]` input events on a stage.
@@ -206,7 +206,7 @@ export function replayDashRun(
 	}
 
 	let cursor = 0;
-	while (sim.tick <= maxTicks && sim.status === 'running') {
+	while (sim.tick < maxTicks && sim.status === 'running') {
 		while (cursor < inputEvents.length) {
 			const ev = inputEvents[cursor];
 			if (Math.floor(ev / 2) > sim.tick) break;
@@ -217,5 +217,6 @@ export function replayDashRun(
 		sim.step(FIXED_DT);
 	}
 
+	if (cursor !== inputEvents.length) return null;
 	return { status: sim.status, percent: sim.percent, tick: sim.tick };
 }

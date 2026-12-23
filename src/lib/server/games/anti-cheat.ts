@@ -8,6 +8,7 @@ export interface SignedRunClaims {
 	readonly userId: string;
 	readonly gameSlug: string;
 	readonly boardKey?: string;
+	readonly simulationVersion?: number;
 	readonly startedAtMs: number;
 	readonly expiresAtMs: number;
 }
@@ -39,11 +40,13 @@ export function issueRunToken(
 	secret: string,
 	nowMs: number = Date.now(),
 	ttlMs: number = DEFAULT_RUN_TTL_MS,
-	boardKey?: string
+	boardKey?: string,
+	simulationVersion?: number
 ): string {
 	const normalizedBoardKey = boardKey?.trim();
 	const claims: SignedRunClaims = {
 		runId: randomUUID(),
+		simulationVersion,
 		userId,
 		gameSlug,
 		...(normalizedBoardKey ? { boardKey: normalizedBoardKey } : {}),
@@ -98,11 +101,13 @@ export function verifyRunToken(
 		userId: claimUser,
 		gameSlug: claimSlug,
 		boardKey: claimBoardKey,
+		simulationVersion,
 		startedAtMs,
 		expiresAtMs
 	} = raw;
 	if (
 		typeof runId !== 'string' ||
+		(simulationVersion !== undefined && typeof simulationVersion !== 'number') ||
 		typeof claimUser !== 'string' ||
 		typeof claimSlug !== 'string' ||
 		(claimBoardKey !== undefined && typeof claimBoardKey !== 'string') ||
@@ -142,6 +147,7 @@ export function verifyRunToken(
 		claims: {
 			runId,
 			userId: claimUser,
+			simulationVersion,
 			gameSlug: claimSlug,
 			...(claimBoardKey !== undefined ? { boardKey: claimBoardKey } : {}),
 			startedAtMs,

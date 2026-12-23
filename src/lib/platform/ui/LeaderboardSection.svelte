@@ -318,6 +318,9 @@
 											></span>
 										{/if}
 										{row.handle}
+										<small class="text-(--ka-ink-secondary)">
+											{row.meta?.verifiedVersion === 1 ? 'Replay verified' : 'Summary only'}
+										</small>
 									</span>
 								</td>
 								{#if activeSpec.metaColumns}

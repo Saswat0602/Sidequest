@@ -60,9 +60,12 @@
 		<tbody class="divide-y divide-(--ka-border)">
 			{#each rows as row (row.userId)}
 				<tr>
-					<td class="px-4 py-2.5">#{row.rank}</td><td class="px-4 py-2.5">{row.handle}</td><td
-						class="px-4 py-2.5 text-right font-semibold tabular-nums"
-					>
+					<td class="px-4 py-2.5">#{row.rank}</td><td class="px-4 py-2.5">
+						{row.handle}
+						<small class="text-(--ka-ink-secondary)">
+							{row.meta?.verifiedVersion === 1 ? 'Replay verified' : 'Summary only'}
+						</small>
+					</td><td class="px-4 py-2.5 text-right font-semibold tabular-nums">
 						{row.formattedValue}
 					</td>
 				</tr>

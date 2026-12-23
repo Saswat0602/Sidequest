@@ -6,7 +6,8 @@ import type {
 } from '#lib/server/repositories/types.js';
 import {
 	parseSubmissionId,
-	submitUnifiedGameScore,
+	prepareGameScore,
+	commitGameScore,
 	type ScoreAntiCheatOptions,
 	type ScoreSubmissionError,
 	type UnifiedScoreResult
@@ -51,6 +52,8 @@ export async function submitScoreTransaction(input: {
 		if (prior) return acknowledgedScore(games, prior);
 	}
 
+	const prepared = await prepareGameScore(user, gameSlug, submission, { ...antiCheat, nowMs });
+	if (!prepared.ok) return prepared;
 	try {
 		return await transactions.transact(async (scope) => {
 			if (key) {
@@ -58,18 +61,7 @@ export async function submitScoreTransaction(input: {
 				if (prior) return acknowledgedScore(scope.games, prior);
 			}
 			await scope.fenceUser(user.id);
-			const result = await submitUnifiedGameScore(
-				scope.games,
-				scope.rankings,
-				user,
-				gameSlug,
-				submission,
-				{
-					...antiCheat,
-					nowMs,
-					runTokenRepo: scope.runTokens
-				}
-			);
+			const result = await commitGameScore(scope.games, scope.rankings, prepared, scope.runTokens);
 			if (!result.ok) throw new RejectedScoreSubmission(result);
 			if (key && result.acceptedAt) {
 				await scope.insertReceipt({
