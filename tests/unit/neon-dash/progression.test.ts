@@ -16,7 +16,11 @@ it('merges best completion independently and uses the latest preferences', () =>
 		schemaVersion: 1,
 		color: 'mint',
 		muted: true,
-		records: { 'neon-pulse': 99, 'gravity-shift': 86 }
+		records: {
+			...dashSaveDescriptor.createDefault().records,
+			'neon-pulse': 99,
+			'gravity-shift': 86
+		}
 	});
 	expect(fromCloud.schemaVersion).toBe(1);
 });
@@ -77,6 +81,21 @@ it('migrates legacy unversioned Neon Dash saves onto schemaVersion 1 cleanly', (
 		schemaVersion: 1,
 		color: 'rose',
 		muted: false,
-		records: { 'neon-pulse': 85, 'gravity-shift': 40 }
+		records: {
+			'pulse-step': 0,
+			'phase-shift': 0,
+			'iron-tempo': 0,
+			'hyper-grid': 0,
+			'neon-pulse': 85,
+			'gravity-shift': 40
+		}
 	});
+});
+
+it('applies speed gates to ranked timing without scaling the earlier section', () => {
+	const raw = dashScore('pulse-step', 100);
+	const full = neonDashPlugin.validateScore(raw);
+	const partial = neonDashPlugin.validateScore({ ...raw, value: 10 });
+	expect(full && neonDashPlugin.getMinRunDurationMs?.(full)).toBe(18250);
+	expect(partial && neonDashPlugin.getMinRunDurationMs?.(partial)).toBe(1716);
 });

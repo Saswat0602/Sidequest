@@ -1,3 +1,5 @@
+import { stages } from '#lib/games/neon-dash/game/stages.js';
+import { getGameBySlug } from '#lib/platform/game-catalog.js';
 import { it, expect } from 'vitest';
 import { clearInputs } from '../../fixtures/neon-dash-replays.js';
 import { issueRunToken } from '#lib/server/games/anti-cheat.js';
@@ -52,4 +54,16 @@ it('terminates a worker over budget and releases capacity', async () => {
 	const job = { stage: 'neon-pulse', seed: 'attempt', version: 1, events } as const;
 	await expect(runReplayJob(job, 0)).rejects.toThrow('timeout');
 	await expect(runReplayJob(job)).resolves.toBe(100);
+});
+
+it('derives every catalog stage clear in the replay worker', async () => {
+	expect(getGameBySlug('neon-dash')?.leaderboard?.primaryOptions).toEqual(
+		stages.map((s) => ({ id: s.id, label: s.name }))
+	);
+	for (const [i, stage] of stages.entries()) {
+		const events = clearInputs[i].flatMap((tick) => [tick * 2 + 1, tick * 2]);
+		await expect(
+			runReplayJob({ stage: stage.id, version: 1, seed: 'attempt', events })
+		).resolves.toBe(100);
+	}
 });

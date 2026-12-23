@@ -176,7 +176,9 @@
 				<h2 id="dash-stages">Choose a stage</h2>
 				{#each stages as stage, index (stage.id)}
 					<button class="dash-stage" disabled={!ready} onclick={() => begin(stage)}>
-						<span class="dash-bpm">{index === 0 ? 'Normal' : 'Hard'} · {stage.bpm} BPM</span>
+						<span class="dash-bpm">
+							{index === 0 || index === 2 ? 'Normal' : index >= 4 ? 'Expert' : 'Hard'} · {stage.bpm} BPM
+						</span>
 						<strong>{stage.name}</strong>
 						<span class="dash-best">Best {save.records[stage.id]}%</span>
 						<meter
@@ -256,8 +258,13 @@
 							<div class="dash-actions">
 								{#if phase === 'pause'}
 									<button class="dash-primary" onclick={() => (phase = 'play')}>Resume</button>
-								{:else if run.stage.id === stages[0].id}
-									<button class="dash-primary" onclick={() => begin(stages[1])}>Next stage</button>
+								{:else if stages.indexOf(run.stage) < stages.length - 1}
+									<button
+										class="dash-primary"
+										onclick={() => run && begin(stages[stages.indexOf(run.stage) + 1])}
+									>
+										Next stage
+									</button>
 								{/if}
 								<button onclick={phase === 'clear' ? () => run && begin(run.stage) : retry}>
 									{phase === 'clear' ? 'Replay' : 'Restart'}

@@ -1,6 +1,15 @@
-export type StageId = 'neon-pulse' | 'gravity-shift';
+export type StageId =
+	'neon-pulse' | 'gravity-shift' | 'pulse-step' | 'phase-shift' | 'iron-tempo' | 'hyper-grid';
 export type ObstacleKind =
-	'spike' | 'spike_down' | 'block' | 'ring' | 'pad' | 'portal_up' | 'portal_down';
+	| 'spike'
+	| 'spike_down'
+	| 'block'
+	| 'ring'
+	| 'pad'
+	| 'portal_up'
+	| 'portal_down'
+	| 'speed_fast'
+	| 'speed_normal';
 export interface Obstacle {
 	readonly type: ObstacleKind;
 	readonly x: number;
@@ -15,7 +24,20 @@ export interface Stage {
 	readonly length: number;
 	readonly obstacles: readonly Obstacle[];
 }
-export const stages: readonly [Stage, Stage] = [
+function speed(x: number, fast: boolean): Obstacle {
+	return { type: fast ? 'speed_fast' : 'speed_normal', x, y: 0, h: 7 };
+}
+function spikes(x: number, count = 1, ceiling = false): Obstacle[] {
+	return Array.from({ length: count }, (_, i) => ({
+		type: ceiling ? 'spike_down' : 'spike',
+		x: x + i,
+		y: ceiling ? 6 : 0
+	}));
+}
+function ledge(x: number, w: number): Obstacle {
+	return { type: 'block', x, y: 0, w, h: 1 };
+}
+export const stages: readonly Stage[] = [
 	{
 		id: 'neon-pulse',
 		name: 'Neon Pulse',
@@ -153,8 +175,118 @@ export const stages: readonly [Stage, Stage] = [
 			{ type: 'spike', x: 187, y: 0 },
 			{ type: 'spike', x: 188, y: 0 }
 		]
+	},
+	{
+		id: 'pulse-step',
+		name: 'Pulse Step',
+		bpm: 120,
+		length: 164,
+		obstacles: [
+			...spikes(12),
+			...spikes(20),
+			...spikes(28, 2),
+			speed(36, true),
+			...spikes(46, 2),
+			...spikes(56),
+			...spikes(66, 2),
+			...spikes(76),
+			speed(84, false),
+			ledge(92, 4),
+			...spikes(102),
+			ledge(110, 4),
+			...spikes(120, 2),
+			speed(128, true),
+			...spikes(138, 2),
+			...spikes(148, 2),
+			speed(156, false)
+		]
+	},
+	{
+		id: 'phase-shift',
+		name: 'Phase Shift',
+		bpm: 132,
+		length: 188,
+		obstacles: [
+			...spikes(14, 2),
+			...spikes(22),
+			{ type: 'portal_up', x: 30, y: 0 },
+			...spikes(40, 1, true),
+			speed(48, true),
+			...spikes(58, 2, true),
+			...spikes(68, 2, true),
+			{ type: 'portal_down', x: 78, y: 4.5 },
+			...spikes(88, 2),
+			...spikes(98, 2),
+			speed(108, false),
+			ledge(116, 5),
+			{ type: 'portal_up', x: 128, y: 0 },
+			...spikes(138, 2, true),
+			...spikes(146, 1, true),
+			{ type: 'portal_down', x: 154, y: 4.5 },
+			...spikes(164, 2),
+			...spikes(172, 2)
+		]
+	},
+	{
+		id: 'iron-tempo',
+		name: 'Iron Tempo',
+		bpm: 144,
+		length: 202,
+		obstacles: [
+			ledge(12, 4),
+			...spikes(22, 2),
+			ledge(30, 4),
+			...spikes(40, 2),
+			speed(48, true),
+			ledge(58, 6),
+			...spikes(70, 3),
+			ledge(80, 5),
+			...spikes(92, 2),
+			{ type: 'pad', x: 102, y: 0 },
+			...spikes(104, 3),
+			speed(114, false),
+			...spikes(122, 2),
+			ledge(130, 5),
+			...spikes(140, 2),
+			ledge(148, 5),
+			speed(158, true),
+			...spikes(168, 3),
+			...spikes(178, 3),
+			...spikes(188, 3)
+		]
+	},
+	{
+		id: 'hyper-grid',
+		name: 'Hyper Grid',
+		bpm: 156,
+		length: 232,
+		obstacles: [
+			...spikes(16, 2),
+			...spikes(24, 2),
+			speed(32, true),
+			...spikes(42, 3),
+			...spikes(52, 2),
+			{ type: 'portal_up', x: 62, y: 0 },
+			...spikes(72, 3, true),
+			...spikes(82, 2, true),
+			speed(92, false),
+			...spikes(100, 2, true),
+			{ type: 'portal_down', x: 108, y: 4.5 },
+			ledge(118, 5),
+			...spikes(130, 2),
+			speed(138, true),
+			{ type: 'pad', x: 148, y: 0 },
+			...spikes(150, 4),
+			...spikes(162, 3),
+			{ type: 'portal_up', x: 172, y: 0 },
+			...spikes(182, 3, true),
+			...spikes(192, 3, true),
+			{ type: 'portal_down', x: 202, y: 4.5 },
+			speed(210, false),
+			...spikes(218, 2)
+		]
 	}
 ];
 export function isStageId(id: unknown): id is StageId {
-	return id === 'neon-pulse' || id === 'gravity-shift';
+	return stages.some((stage) => stage.id === id);
 }

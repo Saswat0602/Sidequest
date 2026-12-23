@@ -150,3 +150,5 @@ Append major cross-cutting architectural choices here so future agents preserve 
   - **Why**: Replaces cloned track loops and scalar car multipliers with production sim-cade depth while keeping every runtime buffer pre-allocated, strictly disposed, and aligned with Side Quest's non-neon Day/Night `--ka-*` design system.
 
 - **Shooter arena compatibility** — Keep summary codes stable in `ARENA_CODE` independently of menu order. Existing Warehouse and Foundry results use 0 and 1. Reactor and Courtyard use 2 and 3. Missing arena records default to empty when loading older saves.
+
+- **Neon Dash speed gates** — All speed gates span the full field and change speed on the tick after leading-edge contact. Keep gates sorted in travel order. Server duration uses the same fixed-step integration to each percent. Preserve the two existing v1 inputs and add a worker and browser clear fixture for every new stage.

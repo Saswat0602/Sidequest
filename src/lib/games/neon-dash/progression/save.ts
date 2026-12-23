@@ -4,7 +4,7 @@ import type {
 	GameScoreSubmission,
 	UnifiedGameMetrics
 } from '#lib/platform/progression/types.js';
-import type { StageId } from '../game/stages.js';
+import { stages, type StageId } from '../game/stages.js';
 
 export const runnerColors = {
 	sky: { label: 'Glacier', hex: '#8cd6e2' },
@@ -28,6 +28,12 @@ export type DashSave = {
 	records: Record<StageId, number>;
 };
 
+export function stageRecords(read: (id: StageId) => number): Record<StageId, number> {
+	const records = {} as Record<StageId, number>;
+	for (const stage of stages) records[stage.id] = read(stage.id);
+	return records;
+}
+
 export function parseDashSave(value: unknown): DashSave {
 	const data = isPlainRecord(value) ? value : {};
 	const records = isPlainRecord(data.records) ? data.records : {};
@@ -37,10 +43,7 @@ export function parseDashSave(value: unknown): DashSave {
 		schemaVersion: DASH_SAVE_SCHEMA_VERSION,
 		color: color === 'gold' || color === 'rose' || color === 'mint' ? color : 'sky',
 		muted: data.muted === true,
-		records: {
-			'neon-pulse': percent(records['neon-pulse']),
-			'gravity-shift': percent(records['gravity-shift'])
-		}
+		records: stageRecords((id) => percent(records[id]))
 	};
 }
 
@@ -52,16 +55,13 @@ export const dashSaveDescriptor: GameSaveDescriptor<DashSave> = {
 	merge: (incoming, existing) => ({
 		...incoming,
 		schemaVersion: DASH_SAVE_SCHEMA_VERSION,
-		records: {
-			'neon-pulse': Math.max(incoming.records['neon-pulse'], existing.records['neon-pulse']),
-			'gravity-shift': Math.max(
-				incoming.records['gravity-shift'],
-				existing.records['gravity-shift']
-			)
-		}
+		records: stageRecords((id) => Math.max(incoming.records[id], existing.records[id]))
 	}),
 	summarize: (save) =>
-		`Neon Pulse ${save.records['neon-pulse']}% · Gravity Shift ${save.records['gravity-shift']}%`,
+		stages
+			.filter((stage) => save.records[stage.id] > 0)
+			.map((stage) => stage.name + ' ' + save.records[stage.id] + '%')
+			.join(' · ') || 'No stage records',
 	extractMetrics: (save) => extractDashMetrics(save)
 };
 
@@ -69,13 +69,18 @@ export function extractDashMetrics(
 	save: DashSave,
 	lastPlayed: string | null = null
 ): UnifiedGameMetrics {
-	const pulse = save.records['neon-pulse'];
-	const shift = save.records['gravity-shift'];
-	const peak = Math.max(pulse, shift);
-	const stageStars = (pct: number): number => (pct >= 100 ? 3 : pct >= 60 ? 2 : pct >= 25 ? 1 : 0);
-	const stars = stageStars(pulse) + stageStars(shift);
-	const unlockedLevel = pulse >= 100 ? 2 : 1;
-	const plays = (pulse > 0 ? 1 : 0) + (shift > 0 ? 1 : 0);
+	let peak = 0,
+		stars = 0,
+		plays = 0,
+		clears = 0;
+	for (const { id } of stages) {
+		const pct = save.records[id] ?? 0;
+		peak = Math.max(peak, pct);
+		stars += pct >= 100 ? 3 : pct >= 60 ? 2 : pct >= 25 ? 1 : 0;
+		if (pct > 0) plays++;
+		if (pct === 100) clears++;
+	}
+	const unlockedLevel = Math.min(stages.length, 1 + clears);
 	return {
 		bestScore: peak > 0 ? `${peak}%` : null,
 		stars,

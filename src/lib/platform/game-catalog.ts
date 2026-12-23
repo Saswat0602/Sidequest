@@ -241,7 +241,7 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		thumbnailSrc: '/thumbnails/neon-dash.svg',
 		ogImage: '/og/neon-dash.png',
 		audioPack: 'neon-dash',
-		tagline: 'Jump to the beat, chain bounce rings, and flip gravity in two timed stages.',
+		tagline: 'Jump to the beat, chain bounce rings, and flip gravity across six timed stages.',
 		theme: GAME_ACCENT_PRESETS.indigo,
 		accentColor: GAME_ACCENT_PRESETS.indigo.accent,
 		inputSupport: {
@@ -250,7 +250,7 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			touch: true,
 			gamepad: false
 		},
-		highlights: ['2 rhythm stages', 'Gravity flips', 'Stage leaderboards'],
+		highlights: ['6 rhythm stages', 'Gravity flips', 'Stage leaderboards'],
 		controlsSummary: 'Space / W / ↑ or tap to jump',
 		controls: [
 			{ keys: ['Space', 'W', '↑'], action: 'Jump / Hold to Chain' },
@@ -262,7 +262,11 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			tableLabel: 'Stage completion rankings',
 			primaryOptions: [
 				{ id: 'neon-pulse', label: 'Neon Pulse' },
-				{ id: 'gravity-shift', label: 'Gravity Shift' }
+				{ id: 'gravity-shift', label: 'Gravity Shift' },
+				{ id: 'pulse-step', label: 'Pulse Step' },
+				{ id: 'phase-shift', label: 'Phase Shift' },
+				{ id: 'iron-tempo', label: 'Iron Tempo' },
+				{ id: 'hyper-grid', label: 'Hyper Grid' }
 			],
 			playerColumnLabel: 'Player',
 			scoreColumnLabel: 'Best completion',

@@ -1,7 +1,7 @@
 import { FieldView } from '#lib/games/neon-dash/renderer/field.js';
 import { clearInputs } from '../../fixtures/neon-dash-replays.js';
 import { describe, expect, it } from 'vitest';
-import { DashRun } from '#lib/games/neon-dash/game/run.js';
+import { DashRun, stageDurationMs } from '#lib/games/neon-dash/game/run.js';
 import { stages, type Obstacle } from '#lib/games/neon-dash/game/stages.js';
 import { FIXED_DT, FixedStepAccumulator } from '#lib/platform/loop.js';
 
@@ -42,26 +42,30 @@ describe('Neon Dash simulation', () => {
 	});
 });
 
-it.each([0, 1] as const)('clears stage %i with the same inputs at 60 and 144 Hz', (index) => {
-	function replay(hz: number) {
-		const run = new DashRun(stages[index]);
-		const accumulator = new FixedStepAccumulator();
-		const taps = new Set<number>(clearInputs[index]);
-		for (let frame = 0; frame < hz * 25 && run.status === 'running'; frame++) {
-			accumulator.advance(1 / hz, (dt, tick) => {
-				if (taps.has(tick - 1)) {
-					run.press();
-					run.release();
-				}
-				run.step(dt);
-			});
+it.each(stages.map((_, index) => index))(
+	'clears stage %i with the same inputs at 60 and 144 Hz',
+	(index) => {
+		function replay(hz: number) {
+			const run = new DashRun(stages[index]);
+			const accumulator = new FixedStepAccumulator();
+			const taps = new Set<number>(clearInputs[index]);
+			for (let frame = 0; frame < hz * 25 && run.status === 'running'; frame++) {
+				accumulator.advance(1 / hz, (dt, tick) => {
+					if (taps.has(tick - 1)) {
+						run.press();
+						run.release();
+					}
+					run.step(dt);
+				});
+			}
+			expect(run.status).toBe('cleared');
+			expect(run.percent).toBe(100);
+			expect(stageDurationMs(run.stage, 100)).toBeCloseTo(run.tick * FIXED_DT * 1000);
+			return { elapsed: run.elapsed, used: [...run.used] };
 		}
-		expect(run.status).toBe('cleared');
-		expect(run.percent).toBe(100);
-		return { elapsed: run.elapsed, used: [...run.used] };
+		expect(replay(144)).toEqual(replay(60));
 	}
-	expect(replay(144)).toEqual(replay(60));
-});
+);
 
 it.each([60, 120, 144])('scrolls smoothly across a long stage at %i Hz', (hz) => {
 	const run = new DashRun({ ...stages[0], length: 2000, obstacles: [] });
@@ -93,4 +97,22 @@ it('retains original IDs and overlapping blocks when seeking deep into an unorde
 	expect(view.ids[view.firstVisible(9007)]).toBe(0);
 	expect(view.ids[view.firstVisible(9009)]).toBe(9009);
 	expect(view.firstVisible(10001)).toBe(view.ids.length);
+});
+
+it.each(['spike', 'block'] as const)('sweeps a fast runner through a thin %s', (type) => {
+	const run = runWith({ type: 'speed_fast', x: 1, y: 0, h: 7 }, { type, x: 2, y: 0, w: 0.05 });
+	run.step(FIXED_DT);
+	expect(run.speed).toBeCloseTo((run.stage.bpm / 15) * 1.25);
+	run.step(0.35);
+	expect(run.status).toBe('crashed');
+});
+it('restores base speed after a fast section and keeps timing local to the section', () => {
+	const run = runWith(
+		{ type: 'speed_fast', x: 2, y: 0, h: 7 },
+		{ type: 'speed_normal', x: 12, y: 0, h: 7 }
+	);
+	for (let i = 0; i < 90; i++) run.step(FIXED_DT);
+	expect(run.speed).toBeCloseTo(run.stage.bpm / 15);
+	expect([...run.used]).toEqual([1, 1]);
+	expect(stageDurationMs(run.stage, 10)).toBeLessThan((run.stage.length * 100) / run.speed);
 });

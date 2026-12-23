@@ -1,6 +1,11 @@
-import { MAX_REPLAY_EVENTS, replayDashRun } from '#lib/games/neon-dash/game/run.js';
+import {
+	stageDurationMs,
+	MAX_REPLAY_EVENTS,
+	replayDashRun
+} from '#lib/games/neon-dash/game/run.js';
 import { isStageId, stages } from '#lib/games/neon-dash/game/stages.js';
 import {
+	stageRecords,
 	dashSaveDescriptor,
 	extractDashMetrics,
 	type DashSave
@@ -16,8 +21,8 @@ function envelope(state: DashSave) {
 function getStageMinDurationMs(stageId: string, percent: number): number {
 	const stage = stages.find((entry) => entry.id === stageId);
 	if (!stage) return 4_000;
-	const exactFullMs = (stage.length / (stage.bpm / 15)) * 1000;
-	return Math.max(500, Math.floor((percent / 100) * exactFullMs) - 350);
+
+	return Math.max(500, Math.floor(stageDurationMs(stage, percent)) - 350);
 }
 
 function parseReplayEvents(raw: unknown): readonly number[] | null {
@@ -61,17 +66,14 @@ function reconcileDashRecords(
 ): DashSave {
 	const incoming = dashSaveDescriptor.parse(incomingRaw);
 	const existing = existingRaw ? dashSaveDescriptor.parse(existingRaw) : null;
-	const scorePulse = scores.find((s) => s.boardKey === 'neon-pulse')?.value ?? 0;
-	const scoreShift = scores.find((s) => s.boardKey === 'gravity-shift')?.value ?? 0;
-
 	return {
-		schemaVersion: dashSaveDescriptor.schemaVersion,
-		color: incoming.color,
-		muted: incoming.muted,
-		records: {
-			'neon-pulse': Math.min(100, Math.max(existing?.records['neon-pulse'] ?? 0, scorePulse)),
-			'gravity-shift': Math.min(100, Math.max(existing?.records['gravity-shift'] ?? 0, scoreShift))
-		}
+		...incoming,
+		records: stageRecords((id) =>
+			Math.min(
+				100,
+				Math.max(existing?.records[id] ?? 0, scores.find((row) => row.boardKey === id)?.value ?? 0)
+			)
+		)
 	};
 }
 

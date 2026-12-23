@@ -85,7 +85,11 @@ describe('Owner-scoped Hub metrics caching & runtime loadMetrics', () => {
 		});
 		dashGuest.save({
 			...dashSaveDescriptor.createDefault(),
-			records: { 'neon-pulse': 72, 'gravity-shift': 0 }
+			records: {
+				...dashSaveDescriptor.createDefault().records,
+				'neon-pulse': 72,
+				'gravity-shift': 0
+			}
 		});
 
 		const pongUserB = createAccountStateController(pongSaveDescriptor, 'user-b', () => true, {

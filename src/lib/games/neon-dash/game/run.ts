@@ -31,6 +31,34 @@ function overlapsSweep(
 	return Math.max(enterX, enterY, 0) < Math.min(exitX, exitY, 1);
 }
 
+const FAST_MULTIPLIER = 1.25;
+function portalSpeed(stage: Stage, obstacle: Obstacle): number {
+	return (stage.bpm / 15) * (obstacle.type === 'speed_fast' ? FAST_MULTIPLIER : 1);
+}
+
+// Full-height gates affect every path on the first tick after the runner's leading edge crosses.
+export function stageDurationMs(stage: Stage, percent: number): number {
+	const end = (stage.length * percent) / 100;
+	let x = 0,
+		ticks = 0,
+		speed = stage.bpm / 15;
+	for (const obstacle of stage.obstacles) {
+		if (obstacle.type !== 'speed_fast' && obstacle.type !== 'speed_normal') continue;
+		const crossing = obstacle.x - 0.92;
+		if (crossing >= end) break;
+		while (x <= crossing && x < end) {
+			x += speed * FIXED_DT;
+			ticks++;
+		}
+		speed = portalSpeed(stage, obstacle);
+	}
+	while (x < end) {
+		x += speed * FIXED_DT;
+		ticks++;
+	}
+	return 1000 * ticks * FIXED_DT;
+}
+
 export class DashRun {
 	x = 0;
 	y = 0;
@@ -45,7 +73,7 @@ export class DashRun {
 	tick = 0;
 	readonly inputEvents: number[] = [];
 	readonly used: Uint8Array;
-	readonly speed: number;
+	speed: number;
 
 	constructor(readonly stage: Stage) {
 		this.used = new Uint8Array(stage.obstacles.length);
@@ -163,6 +191,10 @@ export class DashRun {
 	}
 
 	private activate(obstacle: Obstacle): void {
+		if (obstacle.type === 'speed_fast' || obstacle.type === 'speed_normal') {
+			this.speed = portalSpeed(this.stage, obstacle);
+			return;
+		}
 		if (obstacle.type === 'pad') {
 			this.launch(25, 'bounce');
 			return;

@@ -59,7 +59,24 @@ function paintObstacle(
 	used: boolean
 ) {
 	const y = floor - o.y * tile;
-	if (o.type === 'block') {
+	if (o.type === 'speed_fast' || o.type === 'speed_normal') {
+		const fast = o.type === 'speed_fast';
+		ctx.globalAlpha = used ? 0.25 : 0.9;
+		ctx.strokeStyle = fast ? '#f5cc86' : '#a7b0d5';
+		ctx.lineWidth = tile * 0.08;
+		ctx.beginPath();
+		for (let row = 0; row < CEILING; row++) {
+			const top = floor - (row + 0.8) * tile;
+			for (let k = 0; k < (fast ? 2 : 1); k++) {
+				const left = x + (0.15 + k * 0.43) * tile;
+				ctx.moveTo(left, top);
+				ctx.lineTo(left + tile * 0.28, top + tile * 0.3);
+				ctx.lineTo(left, top + tile * 0.6);
+			}
+		}
+		ctx.stroke();
+		ctx.globalAlpha = 1;
+	} else if (o.type === 'block') {
 		ctx.fillStyle = '#4d5984';
 		ctx.fillRect(x, y - (o.h ?? 1) * tile, (o.w ?? 1) * tile, (o.h ?? 1) * tile);
 		ctx.strokeStyle = '#a7b0d5';

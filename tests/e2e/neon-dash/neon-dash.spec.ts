@@ -1,69 +1,84 @@
 import { expect, test } from '@playwright/test';
 import { clearInputs } from '../../fixtures/neon-dash-replays.js';
 
-test('clears a stage through real keyboard events and offers the next stage', async ({ page }) => {
-	await page.goto('/');
-	await page.getByTestId('play-game-neon-dash').click();
-	await page.getByTestId('guest-continue-btn').click();
-	await expect(page).toHaveURL(/\/games\/neon-dash$/);
-	await page.evaluate(() => {
-		const queue = new Map<number, FrameRequestCallback>();
-		let nextId = 0;
-		let time = 10;
-		const request = window.requestAnimationFrame.bind(window);
-		const cancel = window.cancelAnimationFrame.bind(window);
-		window.requestAnimationFrame = (callback) => {
-			queue.set(++nextId, callback);
-			return nextId;
-		};
-		window.cancelAnimationFrame = (id) => {
-			queue.delete(id);
-		};
-		Object.assign(window, {
-			restoreDashFrame: () => {
-				window.requestAnimationFrame = request;
-				window.cancelAnimationFrame = cancel;
-			},
-			dashFrame: () => {
-				time += 1000 / 60;
-				const callbacks = [...queue.values()];
-				queue.clear();
-				for (const callback of callbacks) callback(time);
-			}
-		});
-	});
-	await page
-		.getByRole('button', { name: /Neon Pulse/ })
-		.evaluate((button: HTMLButtonElement) => button.click());
-	await expect(page.getByLabel('Neon Dash playfield')).toBeVisible();
-	await page.evaluate(
-		(ticks) => {
-			const clock = window as Window & { dashFrame?: () => void; restoreDashFrame?: () => void };
-			const jumps = new Set<number>(ticks);
-			clock.dashFrame?.(); // First paint establishes the clock.
-			for (let tick = 0; tick < 1162; tick++) {
-				if (jumps.has(tick)) {
-					window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
-					window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
+const stageNames = [
+	'Neon Pulse',
+	'Gravity Shift',
+	'Pulse Step',
+	'Phase Shift',
+	'Iron Tempo',
+	'Hyper Grid'
+];
+for (const [index, name] of stageNames.entries()) {
+	test('clears ' + name + ' through keyboard events', async ({ page }) => {
+		await page.goto('/');
+		await page.getByTestId('play-game-neon-dash').click();
+		await page.getByTestId('guest-continue-btn').click();
+		await expect(page).toHaveURL(/\/games\/neon-dash$/);
+		await page.evaluate(() => {
+			const queue = new Map<number, FrameRequestCallback>();
+			let nextId = 0;
+			let time = 10;
+			const request = window.requestAnimationFrame.bind(window);
+			const cancel = window.cancelAnimationFrame.bind(window);
+			window.requestAnimationFrame = (callback) => {
+				queue.set(++nextId, callback);
+				return nextId;
+			};
+			window.cancelAnimationFrame = (id) => {
+				queue.delete(id);
+			};
+			Object.assign(window, {
+				restoreDashFrame: () => {
+					window.requestAnimationFrame = request;
+					window.cancelAnimationFrame = cancel;
+				},
+				dashFrame: () => {
+					time += 1000 / 60;
+					const callbacks = [...queue.values()];
+					queue.clear();
+					for (const callback of callbacks) callback(time);
 				}
-				clock.dashFrame?.();
-			}
-		},
-		[...clearInputs[0]]
-	);
-	await expect(page.getByRole('heading', { name: 'Stage clear' })).toBeVisible();
-	await page.getByRole('button', { name: 'Next stage' }).click();
-	await expect(page.getByRole('region', { name: 'Stage', exact: true })).toContainText(
-		'Gravity Shift'
-	);
-	await page.getByTestId('shell-restart-btn').click();
-	await expect(page.getByRole('region', { name: 'Stage', exact: true })).toContainText('Attempt 2');
-	await page.getByRole('button', { name: 'Stage select' }).click();
-	await expect(page.getByRole('button', { name: /Neon Pulse.*Best 100%/ })).toBeVisible();
-	await page.getByRole('link', { name: 'Game Library' }).click();
-	await expect(page.getByTestId('game-card-neon-dash')).toBeVisible();
-});
-
+			});
+		});
+		await page
+			.getByRole('button', { name: new RegExp(name) })
+			.evaluate((button: HTMLButtonElement) => button.click());
+		await expect(page.getByLabel('Neon Dash playfield')).toBeVisible();
+		await page.evaluate(
+			(ticks) => {
+				const clock = window as Window & { dashFrame?: () => void; restoreDashFrame?: () => void };
+				const jumps = new Set<number>(ticks);
+				clock.dashFrame?.(); // First paint establishes the clock.
+				for (let tick = 0; tick < 1320; tick++) {
+					if (jumps.has(tick)) {
+						window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+						window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
+					}
+					clock.dashFrame?.();
+				}
+			},
+			[...clearInputs[index]]
+		);
+		await expect(page.getByRole('heading', { name: 'Stage clear' })).toBeVisible();
+		if (index < stageNames.length - 1) {
+			await page.getByRole('button', { name: 'Next stage' }).click();
+			await expect(page.getByRole('region', { name: 'Stage', exact: true })).toContainText(
+				stageNames[index + 1]
+			);
+			await page.getByTestId('shell-restart-btn').click();
+			await expect(page.getByRole('region', { name: 'Stage', exact: true })).toContainText(
+				'Attempt 2'
+			);
+		}
+		await page.getByRole('button', { name: 'Stage select' }).click();
+		await expect(
+			page.getByRole('button', { name: new RegExp(name + '.*Best 100%') })
+		).toBeVisible();
+		await page.getByRole('link', { name: 'Game Library' }).click();
+		await expect(page.getByTestId('game-card-neon-dash')).toBeVisible();
+	});
+}
 test('supports mobile tap, pause, retry, and both themes', async ({ browser }) => {
 	const context = await browser.newContext({
 		viewport: { width: 390, height: 844 },
