@@ -1,3 +1,4 @@
+import { RunPerks } from './perks.js';
 import type {
 	BarrelSnapshot,
 	BeamTraceSnapshot,
@@ -70,6 +71,7 @@ export interface ShooterPools {
 	readonly pickups: InternalPickup[];
 	readonly beams: InternalBeam[];
 	readonly explosions: InternalExplosion[];
+	readonly perks: RunPerks;
 	readonly weaponMags: Record<WeaponId, WeaponInventoryState>;
 	readonly events: ShooterStepEvents;
 }
@@ -174,6 +176,7 @@ export function createShooterPools(): ShooterPools {
 		pickups,
 		beams,
 		explosions,
+		perks: new RunPerks(),
 		weaponMags: {
 			pistol: { mag: WEAPON_SPECS.pistol.magSize, reserve: 0 },
 			smg: { mag: WEAPON_SPECS.smg.magSize, reserve: WEAPON_SPECS.smg.startingReserve },
@@ -223,6 +226,7 @@ export function createInitialPlayerSnapshot(arena: ShooterArenaDef): PlayerSnaps
 }
 
 export function resetPoolsForArena(pools: ShooterPools, arena: ShooterArenaDef): void {
+	pools.perks.reset();
 	for (const id of WEAPON_ORDER) {
 		pools.weaponMags[id].mag = WEAPON_SPECS[id].magSize;
 		pools.weaponMags[id].reserve = WEAPON_SPECS[id].startingReserve;

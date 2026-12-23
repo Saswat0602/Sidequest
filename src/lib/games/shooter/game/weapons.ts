@@ -17,7 +17,7 @@ export const BARREL_CHAIN_DELAY_SEC = 0.08;
 export const PICKUP_RADIUS = 19;
 export const PICKUP_LIFETIME_SEC = 14;
 export const PICKUP_MEDKIT_HEAL = 28;
-export const WAVE_INTERMISSION_SEC = 1.6;
+
 export const COMBO_WINDOW_SEC = 3.2;
 
 export const MAX_ENEMIES = 36;

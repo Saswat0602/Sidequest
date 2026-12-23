@@ -44,11 +44,11 @@ export function tryStartReloadForPlayer(
 	if (player.reloading) return;
 	const spec = WEAPON_SPECS[player.activeWeapon];
 	const state = pools.weaponMags[player.activeWeapon];
-	if (state.mag >= spec.magSize) return;
+	if (state.mag >= pools.perks.capacity(spec.magSize)) return;
 	if (!spec.infiniteReserve && state.reserve <= 0) return;
 
-	rt.reloadTotal = spec.reloadDurationSec;
-	rt.reloadTimer = spec.reloadDurationSec;
+	rt.reloadTotal = spec.reloadDurationSec * pools.perks.reloadScale;
+	rt.reloadTimer = rt.reloadTotal;
 	player.reloading = true;
 	player.reloadProgress = 0;
 	pools.events.reloaded = true;
@@ -87,9 +87,9 @@ export function stepWeaponAndReload(
 
 	const spec = WEAPON_SPECS[player.activeWeapon];
 	const state = pools.weaponMags[player.activeWeapon];
-	const needed = spec.magSize - state.mag;
+	const needed = pools.perks.capacity(spec.magSize) - state.mag;
 	if (spec.infiniteReserve) {
-		state.mag = spec.magSize;
+		state.mag = pools.perks.capacity(spec.magSize);
 	} else {
 		const take = Math.min(needed, state.reserve);
 		state.mag += take;
@@ -129,7 +129,7 @@ export function stepPlayerMovement(
 
 	if (input.dodgePressed && !player.rolling && rt.rollCooldown <= 0) {
 		rt.rollTimer = DODGE_DURATION_SEC;
-		rt.rollCooldown = DODGE_COOLDOWN_SEC;
+		rt.rollCooldown = DODGE_COOLDOWN_SEC * pools.perks.dashScale;
 		rt.iframesTimer = DODGE_IFRAMES_SEC;
 		player.rolling = true;
 		rt.rollDirX = moveLen > 0.15 ? moveX / moveLen : Math.cos(player.aimAngle);
@@ -154,7 +154,10 @@ export function stepPlayerMovement(
 	player.x = posScratch.x;
 	player.y = posScratch.y;
 	player.invulnerable = rt.iframesTimer > 0;
-	player.rollCooldownRatio = 1 - rt.rollCooldown / DODGE_COOLDOWN_SEC;
+	player.rollCooldownRatio = Math.max(
+		0,
+		1 - rt.rollCooldown / (DODGE_COOLDOWN_SEC * pools.perks.dashScale)
+	);
 }
 
 export function stepPlayerFire(
@@ -206,7 +209,7 @@ export function stepPlayerFire(
 			player.aimAngle,
 			spec.range,
 			spec.damage,
-			spec.critMultiplier,
+			spec.critMultiplier + pools.perks.critBonus,
 			spec.knockback,
 			rt.shotsFired,
 			combatCb
@@ -231,7 +234,7 @@ export function stepPlayerFire(
 			weaponId === 'shotgun' ? 3.8 : 4.2,
 			colorHex,
 			spec.damage,
-			spec.critMultiplier,
+			spec.critMultiplier + pools.perks.critBonus,
 			spec.knockback,
 			spec.range,
 			rt.shotsFired

@@ -51,7 +51,6 @@ import {
 	MAX_BEAMS,
 	MAX_EXPLOSIONS,
 	PLAYER_MAX_HP,
-	WAVE_INTERMISSION_SEC,
 	WEAPON_SPECS
 } from '#lib/games/shooter/game/weapons.js';
 
@@ -86,7 +85,7 @@ export class ShooterSimulation {
 	private elapsedMs = 0;
 	private comboCount = 0;
 	private comboTimer = 0;
-	private waveIntermissionTimer = 0;
+
 	private spawnIntervalTimer = 0;
 	private spawnGateCursor = 0;
 	private readonly waveRemaining = computeWaveRoster(1);
@@ -159,7 +158,7 @@ export class ShooterSimulation {
 		if (paused && (this.phase === 'playing' || this.phase === 'wave-clear')) {
 			this.phase = 'paused';
 		} else if (!paused && this.phase === 'paused') {
-			this.phase = this.waveIntermissionTimer > 0 ? 'wave-clear' : 'playing';
+			this.phase = this.pools.perks.pending ? 'wave-clear' : 'playing';
 		}
 		this.syncSummary();
 	}
@@ -185,16 +184,25 @@ export class ShooterSimulation {
 		this.elapsedMs = 0;
 		this.comboCount = 0;
 		this.comboTimer = 0;
-		this.waveIntermissionTimer = 0;
+
 		this.spawnGateCursor = 0;
 		this.resetArenaState(false);
 		this.beginWave(1);
 		this.syncSummary();
 	}
 
+	choosePerk(slot: number): boolean {
+		if (this.phase !== 'wave-clear' || !this.pools.perks.choose(slot, this.player)) return false;
+		this.phase = 'playing';
+		if (this.wave % 2 === 1) resetBarrelsInPool(this.pools.barrels, this.arena);
+		this.beginWave(this.wave + 1);
+		this.syncSummary();
+		return true;
+	}
+
 	stepFixed(dt: number, input: ShooterInputFrame): ShooterStepEvents {
 		clearEventsInPlace(this.pools.events);
-		if (this.phase !== 'playing' && this.phase !== 'wave-clear') return this.pools.events;
+		if (this.phase !== 'playing') return this.pools.events;
 
 		this.elapsedMs += Math.round(dt * 1000);
 		this.decayTimers(dt);
@@ -244,7 +252,7 @@ export class ShooterSimulation {
 			reloading: false,
 			reloadProgress: 0,
 			rollReadyRatio: 1,
-			waveIntermissionSec: 0,
+			perks: this.pools.perks,
 			comboCount: 0,
 			weaponMags: this.pools.weaponMags
 		};
@@ -360,16 +368,6 @@ export class ShooterSimulation {
 
 	private updateWaveProgression(dt: number): void {
 		if (this.phase === 'gameover') return;
-		if (this.waveIntermissionTimer > 0) {
-			this.waveIntermissionTimer = Math.max(0, this.waveIntermissionTimer - dt);
-			if (this.waveIntermissionTimer === 0) {
-				this.phase = 'playing';
-				if (this.wave % 2 === 1) resetBarrelsInPool(this.pools.barrels, this.arena);
-				this.beginWave(this.wave + 1);
-			}
-			return;
-		}
-
 		const queued = remainingEnemies(this.waveRemaining);
 		if (queued > 0) {
 			this.spawnIntervalTimer -= dt;
@@ -385,7 +383,8 @@ export class ShooterSimulation {
 			this.score += computeWaveClearBonus(this.wave);
 			refillAmmoInPool(this.pools, 0.35);
 			this.pools.events.waveCleared = true;
-			this.waveIntermissionTimer = WAVE_INTERMISSION_SEC;
+			this.pools.perks.offer(this.rng);
+			for (const bolt of this.pools.projectiles) bolt.active = false;
 			this.phase = 'wave-clear';
 		}
 	}
@@ -412,13 +411,13 @@ export class ShooterSimulation {
 		this.summary.maxHp = this.player.maxHp;
 		this.summary.activeWeapon = weaponId;
 		this.summary.mag = state.mag;
-		this.summary.magSize = spec.magSize;
+		this.summary.magSize = this.pools.perks.capacity(spec.magSize);
 		this.summary.reserve = state.reserve;
 		this.summary.infiniteReserve = spec.infiniteReserve;
 		this.summary.reloading = this.player.reloading;
 		this.summary.reloadProgress = this.player.reloadProgress;
 		this.summary.rollReadyRatio = this.player.rollCooldownRatio;
-		this.summary.waveIntermissionSec = this.waveIntermissionTimer;
+
 		this.summary.comboCount = this.comboCount;
 	}
 }

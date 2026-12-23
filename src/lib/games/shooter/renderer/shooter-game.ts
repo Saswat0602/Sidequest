@@ -1,11 +1,7 @@
 import { requestGameFrame, retireGameFrame } from '#lib/platform/engine/runtime-resources.js';
 import { createRankedRun } from '#lib/platform/progression/ranked-run.js';
 import { guardGameCallback } from '#lib/platform/engine/runtime-recovery.js';
-import type {
-	ShooterArenaId,
-	ShooterInputFrame,
-	ShooterMedal
-} from '#lib/games/shooter/game/types.js';
+import type { ShooterArenaId, ShooterMedal } from '#lib/games/shooter/game/types.js';
 import { WEAPON_SPECS } from '#lib/games/shooter/game/weapons.js';
 import { ShooterSimulation } from '#lib/games/shooter/game/engine.js';
 import {
@@ -17,7 +13,10 @@ import {
 import type { ShooterSaveData } from '#lib/games/shooter/progression/types.js';
 import { ShooterPixiScene } from '#lib/games/shooter/renderer/pixi-scene.js';
 import { ShooterHudOverlay } from '#lib/games/shooter/renderer/shooter-hud.js';
-import { ShooterInputController } from '#lib/games/shooter/renderer/shooter-input.js';
+import {
+	createInputFrame,
+	ShooterInputController
+} from '#lib/games/shooter/renderer/shooter-input.js';
 import {
 	EMPTY_SHOOTER_TOUCH_STATE,
 	ShooterTouchControls
@@ -54,19 +53,7 @@ export function createShooterGame(): PlayableGame {
 		null;
 	const accumulator = new FixedStepAccumulator();
 
-	const inputScratch: ShooterInputFrame = {
-		moveX: 0,
-		moveY: 0,
-		aimX: 600,
-		aimY: 400,
-		firing: false,
-		firePressed: false,
-		reloadPressed: false,
-		dodgePressed: false,
-		switchWeapon: null,
-		cycleWeaponDelta: 0
-	};
-
+	const inputScratch = createInputFrame();
 	let rafId = 0;
 	let lastHudSyncMs = 0;
 	let lastTimeMs = 0;
@@ -85,6 +72,15 @@ export function createShooterGame(): PlayableGame {
 		return p === 'playing' || p === 'wave-clear';
 	}
 
+	function choosePerk(slot: number): boolean {
+		if (sim.getPhase() !== 'wave-clear') return false;
+		if (sim.choosePerk(slot)) {
+			inputCtrl.resetAll();
+			renderOverlay();
+			startLoop();
+		}
+		return true;
+	}
 	function stopLoop(): void {
 		if (rafId !== 0) {
 			cancelAnimationFrame(rafId);
@@ -106,7 +102,7 @@ export function createShooterGame(): PlayableGame {
 			medal: lastMedal,
 			isNewBest: lastIsNewBest
 		});
-		touch?.syncVisibility(phase === 'playing' || phase === 'wave-clear');
+		touch?.syncVisibility(phase === 'playing');
 		notifyShell?.();
 	}
 
@@ -218,7 +214,7 @@ export function createShooterGame(): PlayableGame {
 
 		const snapBefore = sim.getSnapshot();
 		const stepResult = accumulator.advance(dt, (fixedDt) => {
-			if (!isActivePlay()) return;
+			if (sim.getPhase() !== 'playing') return;
 			inputCtrl.poll(
 				snapBefore.player.x,
 				snapBefore.player.y,
@@ -229,6 +225,13 @@ export function createShooterGame(): PlayableGame {
 			dispatchAudioAndFx(events, snapBefore.arena.width);
 		});
 
+		if (sim.getPhase() === 'wave-clear') {
+			stopLoop();
+			inputCtrl.resetAll();
+			scene.render(sim.getSnapshot(), 1, 0, false);
+			renderOverlay();
+			return;
+		}
 		if (isActivePlay()) {
 			const snap = sim.getSnapshot();
 			if (nowMs - lastHudSyncMs >= 48) {
@@ -241,7 +244,7 @@ export function createShooterGame(): PlayableGame {
 	}
 
 	function startLoop(): void {
-		if (destroyed || !isActivePlay() || rafId !== 0 || scene?.isContextLost()) return;
+		if (destroyed || sim.getPhase() !== 'playing' || rafId !== 0 || scene?.isContextLost()) return;
 		scene?.setTickerActive(true);
 		lastTimeMs = performance.now();
 		accumulator.reset();
@@ -282,6 +285,7 @@ export function createShooterGame(): PlayableGame {
 			});
 
 			hud = new ShooterHudOverlay(container, {
+				choosePerk,
 				onSelectArena: (arenaId) => {
 					save = { ...save, selectedArenaId: arenaId };
 					stateController?.save(save);
@@ -375,11 +379,12 @@ export function createShooterGame(): PlayableGame {
 				}) ?? null;
 
 			cleanupListeners = inputCtrl.attach(hud.canvasSlot, {
+				choosePerk,
 				isPlaying: isActivePlay,
 				onAutoPause: () => this.pause(),
 				onThemeToggle: () => {
 					scene?.setTheme(isNightTheme());
-					if (!isActivePlay()) scene?.render(sim.getSnapshot(), 1, 0, false);
+					if (sim.getPhase() !== 'playing') scene?.render(sim.getSnapshot(), 1, 0, false);
 				}
 			});
 		},
@@ -410,7 +415,7 @@ export function createShooterGame(): PlayableGame {
 		},
 		resize(width: number, height: number) {
 			scene?.resize(width, height);
-			if (!isActivePlay()) scene?.render(sim.getSnapshot(), 1, 0, false);
+			if (sim.getPhase() !== 'playing') scene?.render(sim.getSnapshot(), 1, 0, false);
 		},
 		destroy() {
 			destroyed = true;

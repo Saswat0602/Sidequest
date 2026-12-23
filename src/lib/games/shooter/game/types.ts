@@ -226,7 +226,7 @@ export interface ShooterHudSummary {
 	reloading: boolean;
 	reloadProgress: number;
 	rollReadyRatio: number;
-	waveIntermissionSec: number;
+	perks: import('./perks.js').RunPerks;
 	comboCount: number;
 	weaponMags: Readonly<Record<WeaponId, WeaponInventoryState>>;
 }

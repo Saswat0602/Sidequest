@@ -1,3 +1,4 @@
+import { perkDraft, updatePerkBadges } from './perk-draft.js';
 import { getShooterArena, SHOOTER_ARENAS } from '#lib/games/shooter/game/arenas.js';
 import { formatShooterScore } from '#lib/games/shooter/game/rules.js';
 import type {
@@ -13,6 +14,7 @@ import { createWeaponIconSvg } from '#lib/games/shooter/renderer/weapon-icons.js
 import { setTextIfChanged } from '#lib/platform/ui/dom-text.js';
 
 export interface ShooterHudCallbacks {
+	readonly choosePerk: (slot: number) => void;
 	readonly onSelectArena: (arenaId: ShooterArenaId) => void;
 	readonly onSelectMenuWeapon: (weaponId: WeaponId) => void;
 	readonly onStartPlay: () => void;
@@ -46,6 +48,7 @@ export class ShooterHudOverlay {
 	>();
 	private readonly panelHost: HTMLDivElement;
 	private readonly callbacks: ShooterHudCallbacks;
+	private readonly badges = document.createElement('div');
 	private renderedKey = '';
 
 	constructor(container: HTMLElement, callbacks: ShooterHudCallbacks) {
@@ -120,7 +123,8 @@ export class ShooterHudOverlay {
 		reloadBtn.textContent = 'E Reload';
 		this.weaponBar.appendChild(reloadBtn);
 
-		this.topBar.append(leftPill, this.weaponBar, rightPill);
+		this.badges.className = 'order-4 flex w-full flex-wrap justify-center gap-1';
+		this.topBar.append(leftPill, this.weaponBar, rightPill, this.badges);
 
 		this.panelHost = document.createElement('div');
 		this.panelHost.className =
@@ -207,10 +211,17 @@ export class ShooterHudOverlay {
 		this.renderedKey = key;
 
 		this.panelHost.replaceChildren();
-		const inPlay = input.phase === 'playing' || input.phase === 'wave-clear';
+		updatePerkBadges(this.badges, input.summary.perks);
+		const inPlay = input.phase === 'playing';
 		this.panelHost.classList.toggle('pointer-events-none', inPlay);
 
 		if (inPlay) return;
+		if (input.phase === 'wave-clear') {
+			this.panelHost.appendChild(
+				perkDraft(input.summary.perks, input.summary.wave, this.callbacks.choosePerk)
+			);
+			return;
+		}
 		if (input.phase === 'menu') {
 			this.panelHost.appendChild(this.buildMenuCard(input.save));
 			return;

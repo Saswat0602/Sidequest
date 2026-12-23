@@ -16,6 +16,7 @@ export interface ShooterTouchInputState {
 }
 
 export interface ShooterInputCallbacks {
+	readonly choosePerk: (slot: number) => boolean;
 	readonly isPlaying: () => boolean;
 	readonly onAutoPause: () => void;
 	readonly onThemeToggle: () => void;
@@ -102,6 +103,10 @@ export class ShooterInputController {
 			}
 			if (!e.repeat && cb.isPlaying()) {
 				const slot = weaponFromCode(e.code);
+				if (slot && cb.choosePerk(Number(e.code.slice(-1)) - 1)) {
+					e.preventDefault();
+					return;
+				}
 				if (slot) this.switchWeaponQueued = slot;
 				else if (e.code === 'KeyQ') this.cycleDeltaQueued = 1;
 				else if (e.code === 'KeyE') this.reloadQueued = true;
@@ -290,4 +295,19 @@ export class ShooterInputController {
 		}
 		return null;
 	}
+}
+
+export function createInputFrame(): ShooterInputFrame {
+	return {
+		moveX: 0,
+		moveY: 0,
+		aimX: 600,
+		aimY: 400,
+		firing: false,
+		firePressed: false,
+		reloadPressed: false,
+		dodgePressed: false,
+		switchWeapon: null,
+		cycleWeaponDelta: 0
+	};
 }

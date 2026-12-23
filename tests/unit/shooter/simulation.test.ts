@@ -157,6 +157,24 @@ describe('Shooter 60 Hz deterministic simulation', () => {
 		expect(sim.getSummary().wavesCleared).toBe(1);
 		expect(sim.getSummary().kills).toBeGreaterThanOrEqual(4);
 		expect(sim.getSummary().score).toBeGreaterThan(400);
+		const draft = sim.getSummary().perks;
+		expect(new Set(draft.choices).size).toBe(3);
+		const before = sim.getSummary().activeWeapon;
+		const time = sim.getSummary().elapsedMs;
+		sim.stepFixed(FIXED_DT, emptyInput({ switchWeapon: 'shotgun' }));
+		expect(sim.getSummary().elapsedMs).toBe(time);
+		sim.setPaused(true);
+		expect(sim.choosePerk(0)).toBe(false);
+		sim.setPaused(false);
+		expect(sim.choosePerk(3)).toBe(false);
+		const slot = draft.choices.findIndex((id) => id !== 'heal');
+		expect(sim.choosePerk(slot)).toBe(true);
+		expect(sim.choosePerk(slot)).toBe(false);
+		expect(draft.levels[draft.choices[slot]]).toBe(1);
+		expect(sim.getSummary().wave).toBe(2);
+		expect(sim.getSummary().activeWeapon).toBe(before);
+		sim.startRun();
+		expect(Object.values(draft.levels).every((level) => level === 0)).toBe(true);
 	});
 
 	it('equips the chosen menu weapon before and upon starting a run', () => {
