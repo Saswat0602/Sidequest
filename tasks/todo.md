@@ -39,7 +39,8 @@
 - [x] [P2-3](../audit/side-quest-40-game-readiness.md#p2-3) Prefer the newest valid ghost and close late IndexedDB handles.
 - [x] [P2-4](../audit/side-quest-40-game-readiness.md#p2-4) Stop background work and guard stale account and leaderboard requests.
 - [x] [P2-5](../audit/side-quest-40-game-readiness.md#p2-5) Keep requests for personalized ranks out of the shared cache.
-- [ ] [P2](../audit/side-quest-40-game-readiness.md#p2--input-display-and-storage) Verify input, display, and storage fixes.
+- [x] [P2-6](../audit/side-quest-40-game-readiness.md#p2-6) Version audio manifests and media together across deployments.
+- [x] [P2](../audit/side-quest-40-game-readiness.md#p2--input-display-and-storage) Verify input, display, and storage fixes.
 
 ---
 

@@ -4,6 +4,10 @@ The audit covers commit `0506374`. Source links point to line numbers in that ba
 
 ## Readiness verdict
 
+**All 32 tracked findings passed their local regression checks.** The final release gate covered the seven shipped games, a disposable MongoDB replica set and authenticated browser sessions. This run did not measure a live 40-game deployment, physical GPU memory or sustained device performance. Before rollout, follow the [index and migration instructions](../README.md#verification). See [P2-6](#p2-6) for the final gate results.
+
+### Original assessment at `0506374`
+
 **Fix and verify all nine P0 items before adding game #8.** The seven playable games comprise three PixiJS titles, three Canvas 2D titles, and one Three.js title. The lazy registry and 97.5 kB gzipped Hub cold load support catalog growth. The largest risks are renderer ownership during cancellation and context loss, inconsistent score and progression writes, and unbounded work that current diagnostics miss. [Catalog](../src/lib/platform/game-catalog.ts#L135) · [Lazy registry](../src/lib/platform/registry/client-registry.ts#L124)
 
 ## Remediation checklist
@@ -49,7 +53,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 - [x] [P2-3](#p2-3) Prefer the newest valid ghost and close late IndexedDB handles.
 - [x] [P2-4](#p2-4) Stop background work and guard stale account and leaderboard requests.
 - [x] [P2-5](#p2-5) Keep requests for personalized ranks out of the shared cache.
-- [ ] [P2-6](#p2-6) Version audio manifests and media together across deployments.
+- [x] [P2-6](#p2-6) Version audio manifests and media together across deployments.
 
 ## Findings
 
@@ -369,7 +373,11 @@ Fixing commit `5cce0fd`.
 
 **Audio manifests and media can be cached independently across deployments.** The runtime uses stable manifest URLs, and Vercel applies a seven-day freshness policy to all audio paths, including manifests and media. A replacement under the same path can leave older manifest or audio content in browsers after a rollout. Version manifests and assets together or serve mutable manifests with revalidation while using immutable URLs for content-versioned assets. Verify rollout and rollback with a warm cache. [Manifest URLs](../src/lib/platform/audio/manifest-loader.ts#L131) · [Pack fallback](../src/lib/platform/audio/manifest-loader.ts#L214) · [Deployment cache headers](../vercel.json#L4)
 
-## Per-game matrix
+**Remediation evidence.** A warm cache served matching pack and fallback URLs and both codec candidates through rollout and rollback. Changing only media or only the manifest changed the build version. The production preview requested versioned cues. Final `verify:release` passed type checks, lint, production build, the 500,000-byte client limit, coverage (79.78% lines), 271 unit tests, 45 replica-set integration tests, 175 guest browser cases (26 expected skips) and three authenticated/database Chromium cases. Production audit was clean. One high-severity development dependency warning for tar remains below the critical gate. Live CDN rollout was not exercised.
+
+Fixing commit `aafe334`.
+
+## Per-game matrix at the audit baseline
 
 All seven use fixed-step simulation with a 50 ms frame clamp. The Pixi games cap initial DPR, use Pixi v8 GC defaults, and have no game-scoped Pixi asset bundles, custom filter chains, or game-created render targets. The shared audio engine uses one browser audio context. MongoDB uses a cached connection promise and pool. Score submission is event-driven with authentication, rate limiting, and a bounded body reader. [Loop](../src/lib/platform/loop.ts#L1) · [Pixi GC](https://pixijs.download/v8.23.0/docs/core-concepts-6.html) · [Audio](../src/lib/platform/audio/audio-engine.ts#L85) · [Mongo](../src/lib/server/db/mongo.ts#L35) · [Score route](../src/routes/api/games/%5Bslug%5D/scores/+server.ts#L62)
 
@@ -403,4 +411,4 @@ All seven use fixed-step simulation with a 50 ms frame clamp. The Pixi games cap
 - Five isolated probes observed late shell publication, loss of unsynced progress on a fresh tab, lost Pac-Man totals across devices, 29,040 native key reads for 120 stored keys, and 16 flag loads for 16 concurrent lookups. The probes asserted current behavior and were removed after the audit.
 - In Chromium against local production preview, an injected render exception after Nebula launch left an active canvas and no retry UI.
 - The documented migration command upgraded one seeded legacy ranking in disposable MongoDB and left the seeded legacy save's metrics missing. No production database or deployment was changed.
-- The root instructions, Pixi ownership rules, onboarding, and release workflows were updated from these findings. The checkboxes are implementation work and remain open.
+- The root instructions, Pixi ownership rules, onboarding, and release workflows were updated from these findings. The checklist above records the subsequent implementation and verification results.

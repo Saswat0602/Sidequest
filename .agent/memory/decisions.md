@@ -2,6 +2,8 @@
 
 Append major cross-cutting architectural choices here so future agents preserve rationale rather than reversing decisions accidentally.
 
+- **Audio deployment** uses one content digest for shipped manifests and media. Apply the version after codec selection and revalidate mutable audio paths.
+
 - **Leaderboard caching** follows the validated request for personalization regardless of session state.
 
 - **Background work** follows focus, visibility, leaderboard selection and account generation. Only resume a context suspended by visibility handling.
