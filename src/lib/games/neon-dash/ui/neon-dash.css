@@ -374,3 +374,23 @@
 		background: transparent;
 	}
 }
+
+.dash-practice {
+	grid-column: 1/-1;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 0.875rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+.dash-practice input {
+	accent-color: var(--dash-accent);
+	width: 1rem;
+	height: 1rem;
+}
+.dash-practice small {
+	color: var(--ka-ink-secondary);
+	font-weight: 400;
+}

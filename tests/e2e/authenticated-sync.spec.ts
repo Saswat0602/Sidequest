@@ -87,6 +87,25 @@ test.describe('Unmocked MongoDB authenticated registration, sync & cross-context
 		});
 		expect(registration.status()).toBe(201);
 		await page.goto('/games/neon-dash');
+		const rankedRequests: string[] = [];
+		page.on('request', (request) => {
+			if (/neon-dash\/(session|scores)$/.test(request.url())) rankedRequests.push(request.url());
+		});
+		const practice = page.getByRole('checkbox', { name: /Practice mode/ });
+		await practice.check();
+		await page.getByRole('button', { name: /Neon Pulse/ }).click();
+		const stage = page.getByRole('region', { name: 'Stage', exact: true });
+		await expect(stage).toContainText(/[1-7]%/);
+		await page.getByRole('button', { name: 'Set checkpoint' }).click();
+		await expect(stage).toContainText('Attempt 2');
+		await page.getByTestId('shell-restart-btn').click();
+		await expect(stage).toContainText('Attempt 3');
+		await page.getByRole('button', { name: 'Clear checkpoint' }).click();
+		await expect(stage).toContainText('Practice · No scores');
+		await page.getByRole('button', { name: 'Stage select' }).click();
+		expect(rankedRequests).toEqual([]);
+		await practice.uncheck();
+		await expect(page.getByRole('button', { name: /Neon Pulse.*Best 0%/ })).toBeVisible();
 		const posted = page.waitForResponse(
 			(response) =>
 				response.url().endsWith('/neon-dash/scores') && response.request().method() === 'POST'

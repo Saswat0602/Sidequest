@@ -27,6 +27,8 @@
 	let muted = $state(platformAudio.muted);
 	let phase = $state<'menu' | 'play' | 'pause' | 'clear'>('menu');
 	let run = $state.raw<DashRun | null>(null);
+	let practice = $state(false);
+	let checkpoint = $state.raw<DashRun | null>(null);
 	let attempt = $state(1);
 	let progress = $state(0);
 	let crashed = $state(false);
@@ -112,12 +114,13 @@
 	function begin(stage: Stage, nextAttempt = 1) {
 		audio.enable();
 		attempt = nextAttempt;
-		run = new DashRun(stage);
-		progress = 0;
+		if (nextAttempt === 1 || !practice || checkpoint?.stage !== stage) checkpoint = null;
+		run = checkpoint?.checkpoint() ?? new DashRun(stage, practice);
+		progress = run.percent;
 		crashed = false;
 		beat = false;
 		phase = 'play';
-		ranked?.start(stage.id);
+		if (!run.practice) ranked?.start(stage.id);
 	}
 
 	function update() {
@@ -131,6 +134,7 @@
 		update();
 		crashed = run.status === 'crashed';
 		if (!crashed) phase = 'clear';
+		if (run.practice) return;
 		const stageId = run.stage.id;
 		const value = run.percent;
 		if (value <= save.records[stageId]) return;
@@ -149,7 +153,12 @@
 		retry();
 	}
 
+	function mark(event: MouseEvent) {
+		if (event.currentTarget instanceof HTMLButtonElement) event.currentTarget.blur();
+		if (run?.practice && run.status === 'running') checkpoint = run.checkpoint();
+	}
 	function exit() {
+		checkpoint = null;
 		run = null;
 		phase = 'menu';
 	}
@@ -174,6 +183,10 @@
 			</div>
 			<section class="dash-setup" aria-labelledby="dash-stages">
 				<h2 id="dash-stages">Choose a stage</h2>
+				<label class="dash-practice">
+					<input type="checkbox" bind:checked={practice} /> Practice mode
+					<small>Checkpoints · No scores</small>
+				</label>
 				{#each stages as stage, index (stage.id)}
 					<button class="dash-stage" disabled={!ready} onclick={() => begin(stage)}>
 						<span class="dash-bpm">
@@ -242,6 +255,7 @@
 					<Playfield
 						{run}
 						{audio}
+						best={run.practice ? 0 : save.records[run.stage.id]}
 						color={runnerColors[save.color].hex}
 						running={phase === 'play'}
 						onupdate={update}
@@ -281,9 +295,21 @@
 				{/if}
 			</div>
 			<div class="dash-run-controls">
-				<span>Best {save.records[run.stage.id]}%</span>
+				<span>
+					{run.practice
+						? checkpoint
+							? 'Practice · ' + checkpoint.percent + '% checkpoint'
+							: 'Practice · No scores'
+						: 'Best ' + save.records[run.stage.id] + '%'}
+				</span>
 				{#if phase === 'play'}
 					<div class="dash-actions">
+						{#if run.practice}
+							<button disabled={crashed} onclick={mark}>Set checkpoint</button>
+							{#if checkpoint}<button onclick={() => (checkpoint = null)}>
+									Clear checkpoint
+								</button>{/if}
+						{/if}
 						<button onclick={() => (phase = 'pause')}>Pause</button>
 						<button onclick={handleRestartClick}>Restart</button>
 						<button onclick={exit}>Stage select</button>

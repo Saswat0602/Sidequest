@@ -23,6 +23,7 @@
 
 	let {
 		run,
+		best,
 		running,
 		color,
 		audio,
@@ -32,6 +33,7 @@
 		onpause
 	}: {
 		run: DashRun;
+		best: number;
 		running: boolean;
 		color: string;
 		audio: RhythmAudio;
@@ -110,7 +112,7 @@
 		let wasRunning = false;
 		const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 		const loop = new FixedStepAccumulator();
-		const view = new FieldView(run);
+		const view = new FieldView(run, best);
 		let viewportHandle: ReturnType<typeof observeCanvasViewport> | null = null;
 
 		function drawStaticFrame(): void {

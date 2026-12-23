@@ -116,3 +116,33 @@ it('restores base speed after a fast section and keeps timing local to the secti
 	expect([...run.used]).toEqual([1, 1]);
 	expect(stageDurationMs(run.stage, 10)).toBeLessThan((run.stage.length * 100) / run.speed);
 });
+
+it('restores independent practice snapshots with speed, gravity and consumed portals', () => {
+	const run = new DashRun(
+		{
+			...stages[0],
+			obstacles: [
+				{ type: 'speed_fast', x: 1, y: 0, h: 7 },
+				{ type: 'portal_up', x: 1, y: 0 }
+			]
+		},
+		true
+	);
+	run.press();
+	for (let i = 0; i < 12; i++) run.step(FIXED_DT);
+	const mark = run.checkpoint();
+	expect(mark.held).toBe(false);
+	expect(mark.inputEvents).toHaveLength(0);
+	expect(mark.gravity).toBe(-1);
+	expect(mark.speed).toBe(run.speed);
+	expect([...mark.used]).toEqual([1, 1]);
+	const retry = mark.checkpoint();
+	expect(retry).toEqual(mark);
+	retry.used.fill(0);
+	retry.step(FIXED_DT);
+	expect(mark.x).toBe(run.x);
+	expect([...mark.used]).toEqual([1, 1]);
+	expect(new FieldView(mark, 50).markerX).toBe(-Infinity);
+	expect(new FieldView(new DashRun(stages[0]), 50).markerX).toBe(stages[0].length / 2);
+	expect(() => new DashRun(stages[0]).checkpoint()).toThrow();
+});

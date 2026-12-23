@@ -75,9 +75,29 @@ export class DashRun {
 	readonly used: Uint8Array;
 	speed: number;
 
-	constructor(readonly stage: Stage) {
+	constructor(
+		readonly stage: Stage,
+		readonly practice = false
+	) {
 		this.used = new Uint8Array(stage.obstacles.length);
 		this.speed = stage.bpm / 15;
+	}
+
+	// A practice retry owns its own consumed gates and never carries held input or a ranked replay.
+	checkpoint(): DashRun {
+		if (!this.practice || this.status !== 'running')
+			throw new Error('Checkpoint requires a live practice run');
+		const copy = new DashRun(this.stage, true);
+		copy.x = this.x;
+		copy.y = this.y;
+		copy.vy = this.vy;
+		copy.gravity = this.gravity;
+		copy.speed = this.speed;
+		copy.grounded = this.grounded;
+		copy.elapsed = this.elapsed;
+		copy.tick = this.tick;
+		copy.used.set(this.used);
+		return copy;
 	}
 
 	get percent(): number {
@@ -87,14 +107,14 @@ export class DashRun {
 	}
 
 	press(): void {
-		if (!this.held) {
+		if (!this.held && !this.practice) {
 			this.inputEvents.push(this.tick * 2 + 1);
 		}
 		this.held = true;
 		this.buffer = 0.16;
 	}
 	release(): void {
-		if (this.held) {
+		if (this.held && !this.practice) {
 			this.inputEvents.push(this.tick * 2);
 		}
 		this.held = false;

@@ -11,7 +11,12 @@ export class FieldView {
 	y = 0;
 	elapsed = 0;
 
-	constructor(run: DashRun) {
+	readonly markerX: number;
+	readonly markerLabel: string;
+	constructor(run: DashRun, best = 0) {
+		this.markerX =
+			!run.practice && best > 0 && best < 100 ? (run.stage.length * best) / 100 : -Infinity;
+		this.markerLabel = 'Best ' + best + '%';
 		const obstacles = run.stage.obstacles;
 		this.ids = obstacles.map((_, id) => id).sort((a, b) => obstacles[a].x - obstacles[b].x);
 		// Prefix maxima keep wide blocks visible after their left edge scrolls away.
@@ -138,6 +143,15 @@ export function drawField(
 		if (x > width + tile) break;
 		if (x < -tile * (obstacle.w ?? 1)) continue;
 		paintObstacle(ctx, obstacle, x, floor, tile, run.used[i] === 1);
+	}
+	const marker = (view.markerX - viewX) * tile;
+	if (marker >= 0 && marker < width) {
+		ctx.fillStyle = '#d5dbea';
+		ctx.globalAlpha = 0.7;
+		for (let y = floor - CEILING * tile; y < floor; y += 10) ctx.fillRect(marker, y, 2, 5);
+		ctx.font = '600 12px system-ui';
+		ctx.fillText(view.markerLabel, Math.min(width - 72, marker + 5), floor - CEILING * tile + 16);
+		ctx.globalAlpha = 1;
 	}
 	const finish = (run.stage.length - viewX) * tile;
 	if (finish <= width) {
