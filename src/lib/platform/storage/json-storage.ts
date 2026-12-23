@@ -4,6 +4,7 @@ export interface StorageLike {
 	removeItem?: (key: string) => void;
 	key?: (index: number) => string | null;
 	readonly length?: number;
+	snapshotKeys?: () => readonly string[];
 }
 
 export const GAME_SESSION_KEY_PREFIX = 'sq_game_v1_';
@@ -43,23 +44,25 @@ export function getBrowserSessionStorage(): StorageLike | null {
 	}
 }
 
-function collectStorageKeys(
+export function snapshotStorageKeys(
 	primary: StorageLike | null,
-	fallback: ReadonlyMap<string, string>
+	fallback?: ReadonlyMap<string, string>
 ): string[] {
-	const seen = new Set<string>(fallback.keys());
-	if (primary && typeof primary.key === 'function' && typeof primary.length === 'number') {
-		try {
-			const len = primary.length;
-			for (let i = 0; i < len; i += 1) {
-				const k = primary.key(i);
-				if (k) seen.add(k);
+	const keys = new Set(fallback?.keys());
+	try {
+		if (primary?.snapshotKeys) {
+			for (const key of primary.snapshotKeys()) keys.add(key);
+		} else if (primary?.key) {
+			const length = primary.length ?? 0;
+			for (let index = 0; index < length; index++) {
+				const key = primary.key(index);
+				if (key !== null) keys.add(key);
 			}
-		} catch {
-			// Ignore primary storage enumeration errors gracefully
 		}
+	} catch {
+		// Keep fallback entries and any primary keys enumerated before access failed.
 	}
-	return Array.from(seen);
+	return [...keys];
 }
 
 function safeGetPrimary(getPrimary: () => StorageLike | null): StorageLike | null {
@@ -112,10 +115,11 @@ export function createResilientStorage(
 				// Ignore primary storage removal errors gracefully
 			}
 		},
+		snapshotKeys: () => snapshotStorageKeys(safeGetPrimary(getPrimary), fallback),
 		key: (index: number): string | null =>
-			collectStorageKeys(safeGetPrimary(getPrimary), fallback)[index] ?? null,
+			snapshotStorageKeys(safeGetPrimary(getPrimary), fallback)[index] ?? null,
 		get length(): number {
-			return collectStorageKeys(safeGetPrimary(getPrimary), fallback).length;
+			return snapshotStorageKeys(safeGetPrimary(getPrimary), fallback).length;
 		}
 	};
 }
@@ -171,22 +175,12 @@ export function removeStorageKey(
 }
 
 export function clearPrefixedStorage(
-	prefix: string,
+	prefix: string | readonly string[],
 	storage: StorageLike | null = getResilientSessionStorage()
 ): void {
-	if (!storage || typeof storage.removeItem !== 'function') return;
-	try {
-		if (typeof storage.key === 'function' && typeof storage.length === 'number') {
-			const keys: string[] = [];
-			for (let i = 0; i < storage.length; i += 1) {
-				const k = storage.key(i);
-				if (k && k.startsWith(prefix)) keys.push(k);
-			}
-			for (const k of keys) {
-				storage.removeItem(k);
-			}
-		}
-	} catch {
-		// Ignore storage traversal errors gracefully
+	if (!storage?.removeItem) return;
+	const prefixes = typeof prefix === 'string' ? [prefix] : prefix;
+	for (const key of snapshotStorageKeys(storage)) {
+		if (prefixes.some((value) => key.startsWith(value))) removeStorageKey(key, storage);
 	}
 }

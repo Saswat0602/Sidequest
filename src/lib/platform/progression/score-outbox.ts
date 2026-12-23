@@ -1,6 +1,7 @@
 import type { GameScoreSubmission } from '#lib/platform/progression/types.js';
 import {
 	getBrowserLocalStorage,
+	snapshotStorageKeys,
 	isPlainRecord,
 	readRawStorage,
 	removeStorageKey,
@@ -103,17 +104,7 @@ export function queueGameScore(
 }
 
 function listKeys(prefix: string, storage: StorageLike | null): string[] {
-	const keys = new Set(Array.from(fallback.keys()).filter((key) => key.startsWith(prefix)));
-	try {
-		const length = storage?.length ?? 0;
-		for (let index = 0; index < length; index += 1) {
-			const key = storage?.key?.(index);
-			if (key?.startsWith(prefix)) keys.add(key);
-		}
-	} catch {
-		// The in-memory queue can still be retried.
-	}
-	return [...keys];
+	return snapshotStorageKeys(storage, fallback).filter((key) => key.startsWith(prefix));
 }
 
 function nextAttempt(entry: QueuedScore, retryAfter?: string | null): QueuedScore {

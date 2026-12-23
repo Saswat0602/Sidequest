@@ -7,6 +7,8 @@ import type { GameSaveDescriptor } from '#lib/platform/progression/types.js';
 import { readPendingSave } from '#lib/platform/progression/save-outbox.js';
 import {
 	clearPrefixedStorage,
+	createResilientStorage,
+	snapshotStorageKeys,
 	clearTabSessionMemoryForTest,
 	GAME_SESSION_KEY_PREFIX,
 	getBrowserSessionStorage,
@@ -351,4 +353,40 @@ describe('Blocked & Quota-Limited Session Storage Fallbacks', () => {
 		});
 		expect(ctrl2.load()).toEqual({ level: 5, score: 800 });
 	});
+});
+
+it.each([120, 480])('reads each of %i native keys once during mixed-prefix cleanup', (size) => {
+	const primary = createInspectableMemoryStorage();
+	for (let i = 0; i < size; i++)
+		primary.setItem(['save/guest/', 'metrics/guest/', 'save/member/'][i % 3] + i, 'value');
+	const key = vi.fn(primary.key);
+	const fallback = new Map([
+		['save/guest/0', 'new'],
+		['metrics/guest/extra', 'extra'],
+		['save/member/extra', 'keep']
+	]);
+	const storage = createResilientStorage(() => ({ ...primary, length: size, key }), fallback);
+	clearPrefixedStorage(['save/guest/', 'metrics/guest/'], storage);
+	expect(key).toHaveBeenCalledTimes(size);
+	expect(primary.keys()).toHaveLength(size / 3);
+	expect(primary.keys().every((name) => name.startsWith('save/member/'))).toBe(true);
+	expect([...fallback.keys()]).toEqual(['save/member/extra']);
+});
+
+it('preserves fallback visibility when the native length getter throws', () => {
+	const primary = createInspectableMemoryStorage();
+	Object.defineProperty(primary, 'length', {
+		get() {
+			throw new Error('blocked');
+		}
+	});
+	const storage = createResilientStorage(
+		() => primary,
+		new Map([
+			['guest/1', 'value'],
+			['member/1', 'keep']
+		])
+	);
+	clearPrefixedStorage('guest/', storage);
+	expect(snapshotStorageKeys(storage)).toEqual(['member/1']);
 });

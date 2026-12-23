@@ -279,8 +279,7 @@ class ClientAuthStore {
 			this.user = null;
 			this.guestActive = false;
 			this.writeGuestFlag(false);
-			clearPrefixedStorage(GAME_SESSION_KEY_PREFIX, getResilientSessionStorage());
-			clearPrefixedStorage(GAME_METRICS_KEY_PREFIX, getResilientSessionStorage());
+			clearPrefixedStorage([GAME_SESSION_KEY_PREFIX, GAME_METRICS_KEY_PREFIX]);
 			if (prevUserId) {
 				void clearAccountReplays(prevUserId);
 			}
@@ -318,8 +317,7 @@ class ClientAuthStore {
 			this.user = null;
 			this.guestActive = false;
 			this.writeGuestFlag(false);
-			clearPrefixedStorage(GAME_SESSION_KEY_PREFIX, getResilientSessionStorage());
-			clearPrefixedStorage(GAME_METRICS_KEY_PREFIX, getResilientSessionStorage());
+			clearPrefixedStorage([GAME_SESSION_KEY_PREFIX, GAME_METRICS_KEY_PREFIX]);
 			if (prevUserId) {
 				clearQueuedScoresForUser(prevUserId);
 				clearPendingAccountSaves(prevUserId);

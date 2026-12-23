@@ -6,6 +6,7 @@ import {
 } from '#lib/platform/progression/save-operations.js';
 import {
 	getBrowserLocalStorage,
+	snapshotStorageKeys,
 	getOwnerGameStateKey,
 	getResilientSessionStorage,
 	isPlainRecord,
@@ -39,18 +40,9 @@ function keyFor(owner: string, slug: string): string {
 
 function listKeys(owner: string, storage: StorageLike | null): Set<string> {
 	const ownerPrefix = prefix(owner);
-	const keys = new Set<string>();
-	for (const key of fallback.keys()) if (key.startsWith(ownerPrefix)) keys.add(key);
-	try {
-		const length = storage?.length ?? 0;
-		for (let i = 0; i < length; i += 1) {
-			const key = storage?.key?.(i);
-			if (key?.startsWith(ownerPrefix)) keys.add(key);
-		}
-	} catch {
-		// Retain any readable entries and tab-memory fallback entries.
-	}
-	return keys;
+	return new Set(
+		snapshotStorageKeys(storage, fallback).filter((key) => key.startsWith(ownerPrefix))
+	);
 }
 
 function notify(): void {
