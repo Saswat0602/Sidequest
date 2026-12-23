@@ -77,16 +77,16 @@ Verified in `a8bd165`. All 281 unit tests, static checks, build, chunks and four
 
 **Acceptance criteria:**
 
-- [ ] While drafting, number keys select exactly one perk without also switching weapons. Restart clears perks.
-- [ ] Clearing each wave presents 3 deterministic choices (`1`–`3` keys or click/tap) that apply cleanly without stalling game shortcuts (`P`/`R`/`M`/`F`).
-- [ ] Perks stack safely with sensible hard caps (no zero reload time or negative cooldowns).
-- [ ] Active perk badges render compactly with zero mobile `390×844` overflow.
+- [x] While drafting, number keys select exactly one perk without also switching weapons. Restart clears perks.
+- [x] Clearing each wave presents 3 deterministic choices (`1`–`3` keys or click/tap) that apply cleanly without stalling game shortcuts (`P`/`R`/`M`/`F`).
+- [x] Perks stack safely with sensible hard caps (no zero reload time or negative cooldowns).
+- [x] Active perk badges render compactly with zero mobile `390×844` overflow.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/shooter/simulation.test.ts tests/unit/shooter/progression.test.ts`
-- [ ] Final gate passes with `npm run verify`.
-- [ ] Manual check: Verify `restart()` clears all perk modifiers and resets weapon stats cleanly.
+- [x] Tests pass: `npm run test:unit -- tests/unit/shooter/simulation.test.ts tests/unit/shooter/progression.test.ts`
+- [x] Final gate passes with `npm run verify`.
+- [x] Manual check: Verify `restart()` clears all perk modifiers and resets weapon stats cleanly.
 
 **Dependencies:** Task 1.2
 
@@ -99,6 +99,8 @@ Verified in `a8bd165`. All 281 unit tests, static checks, build, chunks and four
 - `tests/unit/shooter/simulation.test.ts`
 
 **Estimated scope:** Medium (5 files)
+
+Verified in `9a7d4d0`. All 282 unit tests and npm run verify passed. A temporary Chromium wave-clear fixture exercised keyboard and touch at 1280×720 and 390×844, pause/resume, restart, unchanged pistol and HUD width. The simulation test cleared wave one through actual combat.
 
 ---
 
