@@ -34,7 +34,7 @@ Fixing commit for [P0-1](#p0-1) through [P0-6](#p0-6) is `00109f8`. [P0-7](#p0-7
 - [x] [P1-8](#p1-8) Make leaderboard pagination deterministic and measure rank queries.
 - [x] [P1-9](#p1-9) Reduce MongoDB work from account operations, saves, and telemetry.
 - [x] [P1-10](#p1-10) Establish a bounded verification contract for ranked games.
-- [ ] [P1-11](#p1-11) Measure resources owned by previous mounts and frame-time percentiles.
+- [x] [P1-11](#p1-11) Measure resources owned by previous mounts and frame-time percentiles.
 - [ ] [P1-12](#p1-12) Reject stale shell registrations from cancelled mounts.
 - [ ] [P1-13](#p1-13) Coalesce availability refreshes and give outages a bounded policy.
 - [ ] [P1-14](#p1-14) Exercise the deployed migration command against legacy data.
@@ -260,6 +260,10 @@ Fixing commit `2d0781f`.
 **Current Pixi counters cannot detect abandoned mounts.** Shooter reports entity count as geometries, Skyhook reports trail length as textures, and Nebula uses a constant texture count while its bank exists. Its stress test compares one mount’s counters to a later mount. The perf overlay reports the last sampled RAF interval, which can miss intermittent stalls. [Shooter metrics](../src/lib/games/shooter/renderer/pixi-scene.ts#L310) · [Skyhook metrics](../src/lib/games/skyhook/renderer/pixi-scene.ts#L355) · [Nebula metrics](../src/lib/games/nebula-dash/renderer/pixi-scene.ts#L221) · [Existing stress assertion](../tests/e2e/nebula-dash/nebula-dash.spec.ts#L81) · [PerfMonitor](../src/lib/platform/ui/PerfMonitor.svelte#L26)
 
 **Fix.** Instrument renderer, WebGL context, texture source, observer, RAF, audio voice, and WASM world ownership. Assert counts at the Hub after teardown and report frame percentiles. **Verify** the counters flag the P0-1 reproduction before the fix and return to baseline after it.
+
+**Remediation evidence.** In Chromium, delaying Nebula scene assignment until sprite loading completed recreated P0-1 and left one renderer and one WebGL context at the Hub. Immediate ownership returned every counter to zero. The five-exit tests inspect renderer, context, texture source, observer, RAF, voice and WASM world counts at the Hub. PerfMonitor shows p50, p95 and p99 across 300 recent frame intervals. Check, lint, production build and 256 unit tests passed. The three-browser Pixi run passed 11 cases with four Chromium-only skips. The wider transfer and stress run passed 17 with four skips.
+
+Fixing commit `e42100c`.
 
 ### P1-12
 

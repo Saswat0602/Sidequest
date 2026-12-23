@@ -8,6 +8,9 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
 
 ## Resolved pitfalls
 
+- **Fresh Pixi metrics hid abandoned mounts**
+  - In a `?perf=1` session inspect `window.sideQuestResources()` on the Hub. The probe spans SPA navigation. A delayed Nebula ownership assignment reproduced a surviving renderer and WebGL context.
+
 - **Compact score summaries cannot prove a replay**
   - Only a server-derived result receives `verifiedVersion`. The Hub and stage picker show older and summary-checked scores as Summary only. A worker timeout returns a retryable response before the database transaction opens.
 

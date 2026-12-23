@@ -26,6 +26,7 @@
 - [x] [P1-8](../audit/side-quest-40-game-readiness.md#p1-8) Verify exact ties, rank continuity and repeated rank costs.
 - [x] [P1-9](../audit/side-quest-40-game-readiness.md#p1-9) Verify streamed exports, rename ordering, save limits and telemetry under load.
 - [x] [P1-10](../audit/side-quest-40-game-readiness.md#p1-10) Verify bounded Neon Dash replays and identify summary-only rows.
+- [x] [P1-11](../audit/side-quest-40-game-readiness.md#p1-11) Verify live ownership after five Pixi exits and frame percentiles.
 - [ ] [P1](../audit/side-quest-40-game-readiness.md#p1--lifecycle-frame-pacing-and-scale) Verify lifecycle, frame pacing, and scale fixes.
 - [ ] [P2](../audit/side-quest-40-game-readiness.md#p2--input-display-and-storage) Verify input, display, and storage fixes.
 
