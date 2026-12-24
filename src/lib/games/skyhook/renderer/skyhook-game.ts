@@ -9,27 +9,31 @@ import {
 } from '#lib/games/skyhook/game/courses.js';
 import type { SkyhookPhase } from '#lib/games/skyhook/game/rules.js';
 import {
-	createDefaultSkyhookSave,
-	createSkyhookScoreSubmission,
-	recordSkyhookCourseClear,
-	skyhookSaveDescriptor
-} from '#lib/games/skyhook/progression/save.js';
+	SkyhookGhostController,
+	type SkyhookGhostPose
+} from '#lib/games/skyhook/progression/ghost.js';
+import { createDefaultSkyhookSave } from '#lib/games/skyhook/progression/save.js';
 import type { SkyhookSaveData } from '#lib/games/skyhook/progression/types.js';
 import { SkyhookPixiScene } from '#lib/games/skyhook/renderer/pixi-scene.js';
-import {
-	ensureRapier2dReady,
-	type SkyhookPhysicsSnapshot,
-	SkyhookRapierWorld,
-	type SkyhookStepEvents
-} from '#lib/games/skyhook/renderer/rapier-world.js';
+import { SkyhookRapierWorld } from '#lib/games/skyhook/renderer/rapier-world.js';
 import { SkyhookHudOverlay } from '#lib/games/skyhook/renderer/skyhook-hud.js';
-import { loadAssetBatch } from '#lib/platform/assets/asset-loader.js';
+import {
+	bindSkyhookShellBridge,
+	createSkyhookShakeWatcher,
+	createSkyhookSnapshot,
+	createSkyhookStateController,
+	createSkyhookStepEvents,
+	handleSkyhookStepFeedback,
+	isSkyhookNightTheme,
+	loadSkyhookRuntimeAssets,
+	recordSkyhookClearedRun,
+	startSkyhookPlayAudio,
+	stopSkyhookPlayAudio
+} from '#lib/games/skyhook/renderer/skyhook-runtime.js';
 import { platformAudio } from '#lib/platform/audio/audio-engine.js';
 import { authState } from '#lib/platform/auth/client-auth.svelte.js';
 import type { GameShellContext, PlayableGame } from '#lib/platform/engine/types.js';
-import { FixedStepAccumulator, MAX_FRAME_DT } from '#lib/platform/loop.js';
-import { platformPrefs } from '#lib/platform/preferences.svelte.js';
-import { createAccountStateController } from '#lib/platform/progression/game-storage.js';
+import { FIXED_DT, FixedStepAccumulator, MAX_FRAME_DT } from '#lib/platform/loop.js';
 
 export function createSkyhookGame(): PlayableGame {
 	let destroyed = false;
@@ -38,12 +42,13 @@ export function createSkyhookGame(): PlayableGame {
 	let world: SkyhookRapierWorld | null = null;
 	let scene: SkyhookPixiScene | null = null;
 	let hud: SkyhookHudOverlay | null = null;
-	let stateController: ReturnType<typeof createAccountStateController<SkyhookSaveData>> | null =
-		null;
+	let ghost: SkyhookGhostController | null = null;
+	let stateController: ReturnType<typeof createSkyhookStateController> | null = null;
 	const accumulator = new FixedStepAccumulator();
 	let rafId = 0;
 	let lastHudSyncMs = 0;
 	let lastTimeMs = 0;
+	let splitBannerUntilMs = 0;
 	let hookHeld = false;
 	let ranked: ReturnType<typeof createRankedRun> | undefined;
 	let lastMedal: SkyhookMedal = 'none';
@@ -54,43 +59,12 @@ export function createSkyhookGame(): PlayableGame {
 	let initAbort: AbortController | null = null;
 	let cleanupListeners: (() => void) | null = null;
 	let unregisterBridge: (() => void) | null = null;
+	let shakeWatcher: ReturnType<typeof createSkyhookShakeWatcher> | null = null;
 	let notifyShell: (() => void) | null = null;
 
-	const snapshot: SkyhookPhysicsSnapshot = {
-		prevX: 0,
-		prevY: 0,
-		currX: 0,
-		currY: 0,
-		vx: 0,
-		vy: 0,
-		speedMps: 0,
-		elapsedSeconds: 0,
-		hookChains: 0,
-		activeAnchor: null,
-		candidateAnchor: null,
-		ropeLength: 0,
-		bodyCount: 0
-	};
-	const events: SkyhookStepEvents = {
-		latchedAnchorId: null,
-		releasedHook: false,
-		boosted: false,
-		bounced: false,
-		crashed: false,
-		finished: false
-	};
-
-	function isNightTheme(): boolean {
-		return typeof document !== 'undefined' && document.documentElement.dataset.theme === 'night';
-	}
-
-	function shakeEnabled(): boolean {
-		const reduced =
-			typeof window !== 'undefined' &&
-			typeof window.matchMedia === 'function' &&
-			window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-		return platformPrefs.screenShake && !reduced;
-	}
+	const ghostPose: SkyhookGhostPose = { visible: false, x: 0, y: 0 };
+	const snapshot = createSkyhookSnapshot();
+	const events = createSkyhookStepEvents();
 
 	function stopLoop(): void {
 		if (rafId !== 0) {
@@ -100,6 +74,15 @@ export function createSkyhookGame(): PlayableGame {
 		}
 		scene?.setTickerActive(false);
 		accumulator.reset();
+	}
+
+	function syncHud(): void {
+		hud?.updateStats(
+			save.selectedCourseId,
+			snapshot.elapsedSeconds,
+			snapshot.speedMps,
+			snapshot.hookChains
+		);
 	}
 
 	function renderOverlay(): void {
@@ -115,68 +98,59 @@ export function createSkyhookGame(): PlayableGame {
 		notifyShell?.();
 	}
 
-	function syncHud(): void {
-		hud?.updateStats(
-			save.selectedCourseId,
-			snapshot.elapsedSeconds,
-			snapshot.speedMps,
-			snapshot.hookChains
-		);
-	}
-
-	function rebuildWorld(courseId: SkyhookCourseId): void {
+	function rebuildWorld(courseId: SkyhookCourseId, reloadGhost = false): void {
 		world?.dispose();
 		const course = getSkyhookCourse(courseId);
 		world = new SkyhookRapierWorld(course);
 		scene?.setCourse(course);
 		world.readSnapshot(snapshot);
+		ghostPose.visible = false;
+		if (reloadGhost) void ghost?.loadCourseGhost(course);
 		syncHud();
-		scene?.render(snapshot, 1, 0, false);
+		scene?.render(snapshot, 1, 0, false, ghostPose);
 	}
 
-	function startCourse(courseId: SkyhookCourseId): void {
+	function startCourse(courseId: SkyhookCourseId, reloadGhost = false): void {
 		if (scene?.isContextLost()) return;
 		hookHeld = false;
 		lastMedal = 'none';
 		lastIsNewBest = false;
 		runTime = 0;
 		hitstopRemaining = 0;
-		rebuildWorld(courseId);
+		splitBannerUntilMs = 0;
+		hud?.clearSplitDelta();
+		rebuildWorld(courseId, reloadGhost);
+		ghost?.startRun(getSkyhookCourse(courseId));
 		ranked?.start(courseId);
 		phase = 'playing';
 		renderOverlay();
-		if (!save.muted && !platformAudio.muted) {
-			platformAudio.unlock();
-			platformAudio.setSlowMo(false);
-			void platformAudio.preloadLaterSfx('skyhook');
-			void platformAudio.playBgm('skyhook', 'bgm_skyhook', 0.45);
-			void platformAudio.playLoop('skyhook', 'wind_loop');
-		}
+		startSkyhookPlayAudio(save.muted);
 		startLoop();
 	}
 
 	function finishRun(cleared: boolean): void {
 		stopLoop();
 		hookHeld = false;
-		platformAudio.stopLoop('skyhook', 'wind_loop', 0.15);
+		splitBannerUntilMs = 0;
+		hud?.clearSplitDelta();
+		ghostPose.visible = false;
+		stopSkyhookPlayAudio(0.15);
 		runTime = snapshot.elapsedSeconds;
 
 		if (cleared) {
-			const courseId = save.selectedCourseId;
-			const outcome = recordSkyhookCourseClear(save, courseId, runTime);
+			const outcome = recordSkyhookClearedRun({
+				save,
+				courseId: save.selectedCourseId,
+				runTime,
+				snapshot,
+				saveState: (next) => stateController?.save(next),
+				syncState: () => stateController?.sync(),
+				ghost,
+				ranked
+			});
 			save = outcome.save;
 			lastMedal = outcome.medal;
 			lastIsNewBest = outcome.isNewBest;
-			stateController?.save(save);
-			void stateController?.sync();
-			void ranked?.finish(
-				createSkyhookScoreSubmission({
-					courseId,
-					timeSeconds: runTime,
-					hookChains: snapshot.hookChains
-				})
-			);
-			if (!save.muted) platformAudio.play('skyhook', 'finish_portal');
 			phase = 'cleared';
 		} else {
 			if (!save.muted) platformAudio.play('skyhook', 'hazard_zap');
@@ -199,44 +173,46 @@ export function createSkyhookGame(): PlayableGame {
 		lastTimeMs = nowMs;
 		if (hitstopRemaining > 0) {
 			hitstopRemaining = Math.max(0, hitstopRemaining - dt);
-			scene.render(snapshot, 1, dt, shakeEnabled());
+			scene.render(snapshot, 1, dt, shakeWatcher?.isEnabled() ?? false, ghostPose);
 			rafId = requestGameFrame(runFrame);
 			return;
 		}
 
 		const stepResult = accumulator.advance(dt, (fixedDt) => {
 			if (phase !== 'playing' || !world) return;
+			const prevElapsed = snapshot.elapsedSeconds;
 			world.step(fixedDt, hookHeld, events);
 			world.readSnapshot(snapshot);
 			scene?.sampleTrail(snapshot.currX, snapshot.currY);
-			if (events.latchedAnchorId) {
-				if (!save.muted) platformAudio.play('skyhook', 'hook_latch');
-				if (snapshot.activeAnchor)
-					scene?.triggerBurst(snapshot.activeAnchor.x, snapshot.activeAnchor.y, 'latch');
-			} else if (events.releasedHook && !save.muted) {
-				platformAudio.play('skyhook', 'hook_release');
+			const split = ghost?.recordStep(
+				prevElapsed,
+				snapshot.elapsedSeconds,
+				snapshot.prevX,
+				snapshot.currX,
+				snapshot.currY
+			);
+			if (split) {
+				splitBannerUntilMs = nowMs + 2500;
+				hud?.showSplitDelta(split.splitIndex, split.splitTimeSeconds, split.deltaSeconds);
 			}
-			if (events.boosted) {
-				if (!save.muted) platformAudio.play('skyhook', 'boost_ring');
-				scene?.triggerBurst(snapshot.currX, snapshot.currY, 'boost');
-				scene?.triggerShake(7, 0.14);
-				hitstopRemaining = 0.025;
-			}
-			if (events.bounced) {
-				if (!save.muted) platformAudio.play('skyhook', 'bounce_pad');
-				scene?.triggerBurst(snapshot.currX, snapshot.currY, 'bounce');
-			}
+			const nextHitstop = handleSkyhookStepFeedback(events, snapshot, scene, save.muted);
+			if (nextHitstop > 0) hitstopRemaining = nextHitstop;
 			if (events.finished || events.crashed) {
 				finishRun(events.finished);
 			}
 		});
 
 		if (phase === 'playing') {
+			if (splitBannerUntilMs > 0 && nowMs >= splitBannerUntilMs) {
+				splitBannerUntilMs = 0;
+				hud?.clearSplitDelta();
+			}
 			if (nowMs - lastHudSyncMs >= 48) {
 				lastHudSyncMs = nowMs;
 				syncHud();
 			}
-			scene.render(snapshot, stepResult.alpha, dt, shakeEnabled());
+			ghost?.samplePose(snapshot.elapsedSeconds + stepResult.alpha * FIXED_DT, ghostPose);
+			scene.render(snapshot, stepResult.alpha, dt, shakeWatcher?.isEnabled() ?? false, ghostPose);
 			rafId = requestGameFrame(runFrame);
 		}
 	}
@@ -265,20 +241,22 @@ export function createSkyhookGame(): PlayableGame {
 			destroyed = false;
 			activeAccount = ctx.owner;
 			ranked = createRankedRun('skyhook', activeAccount, authState);
+			ghost = new SkyhookGhostController(activeAccount, {
+				getCurrentUserId: () => authState.user?.id ?? null,
+				isGuestActive: () => authState.guestActive
+			});
+			shakeWatcher = createSkyhookShakeWatcher();
 			notifyShell = ctx.notifyStateChange ?? null;
 			initAbort = new AbortController();
 
-			stateController = createAccountStateController(
-				skyhookSaveDescriptor,
-				activeAccount,
-				() => (authState.user?.id ?? null) === activeAccount,
-				{ online: () => authState.online }
-			);
+			stateController = createSkyhookStateController(activeAccount);
 			save = stateController.load();
 			save.muted = platformAudio.muted;
 			void stateController.sync().then((merged) => {
 				if (!destroyed && merged) {
+					const courseChanged = merged.selectedCourseId !== save.selectedCourseId;
 					save = merged;
+					if (phase === 'menu' && courseChanged) rebuildWorld(save.selectedCourseId, true);
 					renderOverlay();
 				}
 			});
@@ -287,7 +265,7 @@ export function createSkyhookGame(): PlayableGame {
 				onSelectCourse: (courseId) => {
 					save = { ...save, selectedCourseId: courseId };
 					stateController?.save(save);
-					rebuildWorld(courseId);
+					rebuildWorld(courseId, true);
 					renderOverlay();
 				},
 				onStartPlay: () => startCourse(save.selectedCourseId),
@@ -297,7 +275,9 @@ export function createSkyhookGame(): PlayableGame {
 					stopLoop();
 					phase = 'menu';
 					hookHeld = false;
-					platformAudio.stopLoop('skyhook', 'wind_loop', 0.12);
+					splitBannerUntilMs = 0;
+					hud?.clearSplitDelta();
+					stopSkyhookPlayAudio(0.12);
 					platformAudio.setSlowMo(false);
 					rebuildWorld(save.selectedCourseId);
 					renderOverlay();
@@ -307,63 +287,51 @@ export function createSkyhookGame(): PlayableGame {
 					const next = SKYHOOK_COURSES[(idx + 1) % SKYHOOK_COURSES.length];
 					save = { ...save, selectedCourseId: next.id };
 					stateController?.save(save);
-					startCourse(next.id);
+					startCourse(next.id, true);
 				}
 			});
 
 			const nextScene = new SkyhookPixiScene();
 			scene = nextScene;
 
-			await loadAssetBatch(
-				[
-					{ id: 'rapier-wasm', weight: 4, load: () => ensureRapier2dReady() },
-					{
-						id: 'pixi-renderer',
-						weight: 3,
-						load: () =>
-							nextScene.init(hud?.canvasSlot ?? container, isNightTheme(), {
-								onRuntimeError: ctx.reportFailure,
-								onContextLost: () => {
-									this.pause();
-									notifyShell?.();
-								},
-								onContextRestored: () => {
-									nextScene.render(snapshot, 1, 0, false);
-									notifyShell?.();
-								}
-							})
-					}
-				],
-				{ signal: initAbort.signal, onProgress }
-			);
+			await loadSkyhookRuntimeAssets({
+				scene: nextScene,
+				target: hud?.canvasSlot ?? container,
+				signal: initAbort.signal,
+				onProgress,
+				onRuntimeError: ctx.reportFailure,
+				onContextLost: () => {
+					this.pause();
+					notifyShell?.();
+				},
+				onContextRestored: () => {
+					nextScene.render(snapshot, 1, 0, false, ghostPose);
+					notifyShell?.();
+				}
+			});
 
 			if (destroyed) return;
-			rebuildWorld(save.selectedCourseId);
+			rebuildWorld(save.selectedCourseId, true);
 			renderOverlay();
-			unregisterBridge =
-				ctx.registerShellBridge?.({
-					canPause: () => !nextScene.isContextLost() && (phase === 'playing' || phase === 'paused'),
-					isPaused: () => phase === 'paused',
-					canRestart: () => !nextScene.isContextLost() && phase !== 'menu',
-					isMuted: () => platformAudio.muted,
-					onPauseToggle: () => (phase === 'playing' ? this.pause() : this.resume()),
-					onRestart: () => this.restart(),
-					onMuteToggle: () => {
-						const next = !platformAudio.muted;
-						platformAudio.setMuted(next);
-						save = { ...save, muted: next };
-						stateController?.save(save);
-						notifyShell?.();
-					}
-				}) ?? null;
+			unregisterBridge = bindSkyhookShellBridge(ctx, nextScene, {
+				getPhase: () => phase,
+				pause: () => this.pause(),
+				resume: () => this.resume(),
+				restart: () => this.restart(),
+				onMuteChange: (next) => {
+					save = { ...save, muted: next };
+					stateController?.save(save);
+					notifyShell?.();
+				}
+			});
 
 			cleanupListeners = hud.attachPlayListeners({
 				isPlaying: () => phase === 'playing',
 				setHook,
 				onAutoPause: () => this.pause(),
 				onThemeToggle: () => {
-					scene?.setTheme(isNightTheme());
-					if (phase !== 'playing') scene?.render(snapshot, 1, 0, false);
+					scene?.setTheme(isSkyhookNightTheme());
+					if (phase !== 'playing') scene?.render(snapshot, 1, 0, false, ghostPose);
 				}
 			});
 		},
@@ -376,8 +344,8 @@ export function createSkyhookGame(): PlayableGame {
 			hookHeld = false;
 			stopLoop();
 			platformAudio.setSlowMo(true);
-			platformAudio.stopLoop('skyhook', 'wind_loop', 0.12);
-			scene?.render(snapshot, 1, 0, false);
+			stopSkyhookPlayAudio(0.12);
+			scene?.render(snapshot, 1, 0, false, ghostPose);
 			renderOverlay();
 		},
 		resume() {
@@ -395,11 +363,13 @@ export function createSkyhookGame(): PlayableGame {
 		},
 		resize(width: number, height: number) {
 			scene?.resize(width, height);
-			if (phase !== 'playing') scene?.render(snapshot, 1, 0, false);
+			if (phase !== 'playing') scene?.render(snapshot, 1, 0, false, ghostPose);
 		},
 		destroy() {
 			destroyed = true;
 			ranked?.dispose();
+			ghost?.dispose();
+			ghost = null;
 			initAbort?.abort();
 			initAbort = null;
 			stopLoop();
@@ -408,9 +378,10 @@ export function createSkyhookGame(): PlayableGame {
 			cleanupListeners = null;
 			unregisterBridge?.();
 			unregisterBridge = null;
+			shakeWatcher?.dispose();
+			shakeWatcher = null;
 			notifyShell = null;
-			platformAudio.stopLoop('skyhook', 'wind_loop', 0.1);
-			platformAudio.stopBgm(0.15);
+			stopSkyhookPlayAudio(0.1, true);
 			world?.dispose();
 			world = null;
 			scene?.destroy();

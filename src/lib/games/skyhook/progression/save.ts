@@ -55,7 +55,10 @@ export function createDefaultSkyhookSave(): SkyhookSaveData {
 		records: {
 			'windmill-span': { bestTimeSeconds: null, medal: 'none', clears: 0 },
 			'clockwork-viaduct': { bestTimeSeconds: null, medal: 'none', clears: 0 },
-			'summit-relay': { bestTimeSeconds: null, medal: 'none', clears: 0 }
+			'summit-relay': { bestTimeSeconds: null, medal: 'none', clears: 0 },
+			'breeze-canyon': { bestTimeSeconds: null, medal: 'none', clears: 0 },
+			'pendulum-foundry': { bestTimeSeconds: null, medal: 'none', clears: 0 },
+			'spire-gauntlet': { bestTimeSeconds: null, medal: 'none', clears: 0 }
 		}
 	};
 }
@@ -73,7 +76,10 @@ export function parseSkyhookSave(raw: unknown): SkyhookSaveData {
 		records: {
 			'windmill-span': parseCourseRecord(rawRecords['windmill-span']),
 			'clockwork-viaduct': parseCourseRecord(rawRecords['clockwork-viaduct']),
-			'summit-relay': parseCourseRecord(rawRecords['summit-relay'])
+			'summit-relay': parseCourseRecord(rawRecords['summit-relay']),
+			'breeze-canyon': parseCourseRecord(rawRecords['breeze-canyon']),
+			'pendulum-foundry': parseCourseRecord(rawRecords['pendulum-foundry']),
+			'spire-gauntlet': parseCourseRecord(rawRecords['spire-gauntlet'])
 		}
 	};
 }
@@ -108,6 +114,18 @@ export function mergeSkyhookSaves(local: SkyhookSaveData, cloud: SkyhookSaveData
 			'summit-relay': mergeCourseRecord(
 				local.records['summit-relay'],
 				cloud.records['summit-relay']
+			),
+			'breeze-canyon': mergeCourseRecord(
+				local.records['breeze-canyon'],
+				cloud.records['breeze-canyon']
+			),
+			'pendulum-foundry': mergeCourseRecord(
+				local.records['pendulum-foundry'],
+				cloud.records['pendulum-foundry']
+			),
+			'spire-gauntlet': mergeCourseRecord(
+				local.records['spire-gauntlet'],
+				cloud.records['spire-gauntlet']
 			)
 		}
 	};

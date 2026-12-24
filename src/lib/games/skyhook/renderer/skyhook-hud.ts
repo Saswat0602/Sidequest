@@ -5,7 +5,11 @@ import {
 	type SkyhookCourseId,
 	type SkyhookMedal
 } from '#lib/games/skyhook/game/courses.js';
-import { formatSkyhookTime, type SkyhookPhase } from '#lib/games/skyhook/game/rules.js';
+import {
+	formatSkyhookSplitDelta,
+	formatSkyhookTime,
+	type SkyhookPhase
+} from '#lib/games/skyhook/game/rules.js';
 import type { SkyhookSaveData } from '#lib/games/skyhook/progression/types.js';
 import { attachPlaySurfaceGuards } from '#lib/platform/input/surface-guards.js';
 import { setTextIfChanged } from '#lib/platform/ui/dom-text.js';
@@ -26,10 +30,12 @@ export class SkyhookHudOverlay {
 	private readonly timerEl: HTMLSpanElement;
 	private readonly speedEl: HTMLSpanElement;
 	private readonly chainEl: HTMLSpanElement;
+	private readonly splitDeltaEl: HTMLSpanElement;
 	private readonly courseTitleEl: HTMLSpanElement;
 	private readonly panelHost: HTMLDivElement;
 	private readonly callbacks: SkyhookHudCallbacks;
 	private renderedKey = '';
+	private splitVisible = false;
 
 	constructor(container: HTMLElement, callbacks: SkyhookHudCallbacks) {
 		this.callbacks = callbacks;
@@ -53,6 +59,14 @@ export class SkyhookHudOverlay {
 		this.courseTitleEl = document.createElement('span');
 		leftPill.appendChild(this.courseTitleEl);
 
+		const statsGroup = document.createElement('div');
+		statsGroup.className = 'flex flex-wrap items-center gap-2';
+
+		this.splitDeltaEl = document.createElement('span');
+		this.splitDeltaEl.setAttribute('data-testid', 'skyhook-split-delta');
+		this.splitDeltaEl.className =
+			'hidden rounded-lg border border-(--ka-border) bg-(--ka-surface)/92 px-2.5 py-1.5 font-mono text-xs font-semibold backdrop-blur-sm';
+
 		const statsPill = document.createElement('div');
 		statsPill.className =
 			'flex items-center gap-3 rounded-lg border border-(--ka-border) bg-(--ka-surface)/92 px-3 py-1.5 font-mono text-xs text-(--ka-ink) backdrop-blur-sm';
@@ -61,11 +75,12 @@ export class SkyhookHudOverlay {
 		this.speedEl = document.createElement('span');
 		this.chainEl = document.createElement('span');
 		statsPill.append(this.timerEl, this.speedEl, this.chainEl);
-		this.topBar.append(leftPill, statsPill);
+		statsGroup.append(this.splitDeltaEl, statsPill);
+		this.topBar.append(leftPill, statsGroup);
 
 		this.panelHost = document.createElement('div');
 		this.panelHost.className =
-			'pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-4';
+			'pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-3 sm:p-4';
 
 		this.root.append(this.canvasSlot, this.topBar, this.panelHost);
 		container.replaceChildren(this.root);
@@ -76,6 +91,36 @@ export class SkyhookHudOverlay {
 		setTextIfChanged(this.timerEl, formatSkyhookTime(elapsed > 0 ? elapsed : null));
 		setTextIfChanged(this.speedEl, `${Math.round(speedMps * 3.6)} km/h`);
 		setTextIfChanged(this.chainEl, `Hooks: ${chains}`);
+	}
+
+	showSplitDelta(splitIndex: 0 | 1, splitTimeSeconds: number, deltaSeconds: number | null): void {
+		const isNight =
+			typeof document !== 'undefined' && document.documentElement.dataset.theme === 'night';
+		const label =
+			deltaSeconds !== null
+				? `S${splitIndex + 1} ${formatSkyhookSplitDelta(deltaSeconds)}`
+				: `S${splitIndex + 1} ${formatSkyhookTime(splitTimeSeconds)}`;
+		setTextIfChanged(this.splitDeltaEl, label);
+		if (deltaSeconds === null) {
+			this.splitDeltaEl.style.color = '';
+			this.splitDeltaEl.style.borderColor = '';
+		} else if (deltaSeconds <= 0) {
+			this.splitDeltaEl.style.color = isNight ? '#62b38a' : '#1f6e4a';
+			this.splitDeltaEl.style.borderColor = isNight ? '#62b38a' : '#1f6e4a';
+		} else {
+			this.splitDeltaEl.style.color = isNight ? '#db8c5a' : '#a95826';
+			this.splitDeltaEl.style.borderColor = isNight ? '#db8c5a' : '#a95826';
+		}
+		if (!this.splitVisible) {
+			this.splitDeltaEl.classList.remove('hidden');
+			this.splitVisible = true;
+		}
+	}
+
+	clearSplitDelta(): void {
+		if (!this.splitVisible) return;
+		this.splitDeltaEl.classList.add('hidden');
+		this.splitVisible = false;
 	}
 
 	renderPhase(input: {
@@ -129,7 +174,7 @@ export class SkyhookHudOverlay {
 		const card = document.createElement('div');
 		card.setAttribute('data-testid', 'skyhook-menu');
 		card.className =
-			'pointer-events-auto w-full max-w-lg rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5 text-(--ka-ink) shadow-xl';
+			'pointer-events-auto max-h-[calc(100%-0.5rem)] w-full max-w-2xl overflow-y-auto rounded-xl border border-(--ka-border) bg-(--ka-surface) p-4 text-(--ka-ink) shadow-xl sm:p-5';
 
 		const eyebrow = document.createElement('p');
 		eyebrow.className =
@@ -137,11 +182,11 @@ export class SkyhookHudOverlay {
 		eyebrow.textContent = 'Rapier2D Pendulum Arcade · Hold Space or Tap to Grapple';
 
 		const heading = document.createElement('h1');
-		heading.className = 'mt-1 text-2xl font-bold tracking-tight';
+		heading.className = 'mt-1 text-xl font-bold tracking-tight sm:text-2xl';
 		heading.textContent = 'Skyhook';
 
 		const grid = document.createElement('div');
-		grid.className = 'mt-4 grid gap-2';
+		grid.className = 'mt-3 grid grid-cols-1 gap-2 sm:mt-4 sm:grid-cols-2';
 		for (const course of SKYHOOK_COURSES) {
 			const selected = save.selectedCourseId === course.id;
 			const rec = save.records[course.id];
@@ -149,19 +194,20 @@ export class SkyhookHudOverlay {
 			btn.type = 'button';
 			btn.setAttribute('data-testid', `skyhook-course-${course.id}`);
 			btn.className = selected
-				? 'flex cursor-pointer items-center justify-between rounded-lg border-2 border-[#a95826] bg-(--ka-subtle) px-3 py-2.5 text-left'
-				: 'flex cursor-pointer items-center justify-between rounded-lg border border-(--ka-border) bg-(--ka-canvas) px-3 py-2.5 text-left hover:border-(--ka-border-strong)';
+				? 'flex min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lg border-2 border-[#a95826] bg-(--ka-subtle) px-3 py-2 text-left'
+				: 'flex min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lg border border-(--ka-border) bg-(--ka-canvas) px-3 py-2 text-left hover:border-(--ka-border-strong)';
 			const metaWrap = document.createElement('span');
+			metaWrap.className = 'min-w-0';
 			const title = document.createElement('strong');
-			title.className = 'block text-sm font-semibold';
+			title.className = 'block truncate text-sm font-semibold';
 			title.textContent = `${course.levelNumber}. ${course.name}`;
 			const desc = document.createElement('span');
-			desc.className = 'block text-xs text-(--ka-ink-secondary)';
+			desc.className = 'block line-clamp-2 text-xs text-(--ka-ink-secondary)';
 			desc.textContent = course.tagline;
 			metaWrap.append(title, desc);
 
 			const bestBadge = document.createElement('span');
-			bestBadge.className = 'font-mono text-xs text-(--ka-ink-secondary)';
+			bestBadge.className = 'shrink-0 font-mono text-xs text-(--ka-ink-secondary)';
 			bestBadge.textContent = rec.bestTimeSeconds
 				? formatSkyhookTime(rec.bestTimeSeconds)
 				: `Gold ${course.parTimes.gold}s`;
@@ -174,7 +220,8 @@ export class SkyhookHudOverlay {
 		}
 
 		const actions = document.createElement('div');
-		actions.className = 'mt-4 flex flex-wrap items-center justify-between gap-2';
+		actions.className =
+			'mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-(--ka-border) pt-3 sm:mt-4';
 		const hint = document.createElement('p');
 		hint.className = 'text-xs text-(--ka-ink-secondary)';
 		hint.textContent = 'Release at bottom of swing to slingshot forward.';

@@ -6,6 +6,12 @@ export interface SkyhookCourseRecord {
 	clears: number;
 }
 
+export interface SkyhookGhostSample {
+	readonly t: number;
+	readonly x: number;
+	readonly y: number;
+}
+
 export interface SkyhookSaveData extends Record<string, unknown> {
 	schemaVersion: number;
 	selectedCourseId: SkyhookCourseId;

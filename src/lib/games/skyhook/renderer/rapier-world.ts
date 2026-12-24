@@ -5,6 +5,7 @@ import {
 	type SkyhookCourseDefinition
 } from '#lib/games/skyhook/game/courses.js';
 import {
+	evalHazardCenter,
 	selectBestAnchorCandidate,
 	SKYHOOK_MAX_SPEED_MPS,
 	SKYHOOK_SWING_PUMP_ACCEL
@@ -26,6 +27,8 @@ export interface SkyhookStepEvents {
 	releasedHook: boolean;
 	boosted: boolean;
 	bounced: boolean;
+	inUpdraft: boolean;
+	anchorBroke: boolean;
 	crashed: boolean;
 	finished: boolean;
 }
@@ -41,9 +44,13 @@ export interface SkyhookPhysicsSnapshot {
 	elapsedSeconds: number;
 	hookChains: number;
 	activeAnchor: SkyhookAnchorNode | null;
+	activeAnchorIndex: number;
 	candidateAnchor: SkyhookAnchorNode | null;
 	ropeLength: number;
 	bodyCount: number;
+	inUpdraft: boolean;
+	anchorTimers: Float64Array;
+	anchorBroken: Uint8Array;
 }
 
 export class SkyhookRapierWorld {
@@ -51,8 +58,13 @@ export class SkyhookRapierWorld {
 	private world: RAPIER.World | null;
 	private readonly playerBody: RAPIER.RigidBody;
 	private readonly anchorBodies = new Map<string, RAPIER.RigidBody>();
+	private readonly anchorTimers: Float64Array;
+	private readonly anchorBroken: Uint8Array;
+	private readonly usedBoostRings: Uint8Array;
+	private readonly hazardScratch = { x: 0, y: 0 };
 	private activeJoint: RAPIER.ImpulseJoint | null = null;
 	private activeAnchor: SkyhookAnchorNode | null = null;
+	private activeAnchorIndex = -1;
 	private ropeLength = 0;
 	private prevX: number;
 	private prevY: number;
@@ -62,13 +74,17 @@ export class SkyhookRapierWorld {
 	private hookChains = 0;
 	private boostCooldown = 0;
 	private bounceCooldown = 0;
-	private usedBoostRings = new Set<string>();
+	private inUpdraft = false;
 	private lastHookHeld = false;
 
 	constructor(course: SkyhookCourseDefinition) {
 		this.course = course;
 		this.world = new RAPIER.World({ x: 0, y: 17.5 });
 		changeResource('worlds', 1);
+
+		this.anchorTimers = new Float64Array(course.anchors.length);
+		this.anchorBroken = new Uint8Array(course.anchors.length);
+		this.usedBoostRings = new Uint8Array(course.boostRings.length);
 
 		const playerDesc = RAPIER.RigidBodyDesc.dynamic()
 			.setTranslation(course.start.x, course.start.y)
@@ -81,7 +97,9 @@ export class SkyhookRapierWorld {
 			this.playerBody
 		);
 
-		for (const anchor of course.anchors) {
+		for (let i = 0; i < course.anchors.length; i += 1) {
+			const anchor = course.anchors[i];
+			this.anchorTimers[i] = anchor.breakawaySec ?? 0;
 			const body = this.world.createRigidBody(
 				RAPIER.RigidBodyDesc.fixed().setTranslation(anchor.x, anchor.y)
 			);
@@ -108,7 +126,7 @@ export class SkyhookRapierWorld {
 		if (!this.world) return null;
 		const pos = this.playerBody.translation();
 		const vel = this.playerBody.linvel();
-		const pick = selectBestAnchorCandidate(this.course, pos.x, pos.y, vel.x);
+		const pick = selectBestAnchorCandidate(this.course, pos.x, pos.y, vel.x, this.anchorBroken);
 		if (!pick) return null;
 
 		const anchorBody = this.anchorBodies.get(pick.anchor.id);
@@ -118,6 +136,7 @@ export class SkyhookRapierWorld {
 		const jointData = RAPIER.JointData.rope(length, { x: 0, y: 0 }, { x: 0, y: 0 });
 		this.activeJoint = this.world.createImpulseJoint(jointData, anchorBody, this.playerBody, true);
 		this.activeAnchor = pick.anchor;
+		this.activeAnchorIndex = pick.index;
 		this.ropeLength = length;
 		this.hookChains += 1;
 		return pick.anchor;
@@ -128,6 +147,7 @@ export class SkyhookRapierWorld {
 		this.world.removeImpulseJoint(this.activeJoint, true);
 		this.activeJoint = null;
 		this.activeAnchor = null;
+		this.activeAnchorIndex = -1;
 		this.ropeLength = 0;
 		return true;
 	}
@@ -156,6 +176,16 @@ export class SkyhookRapierWorld {
 			vx += 2.2 * dt;
 		}
 
+		let inUpdraft = false;
+		for (let i = 0; i < this.course.updrafts.length; i += 1) {
+			const zone = this.course.updrafts[i];
+			if (Math.abs(pos.x - zone.x) <= zone.halfW && Math.abs(pos.y - zone.y) <= zone.halfH) {
+				vy = Math.max(-SKYHOOK_MAX_SPEED_MPS, vy - zone.liftAccel * dt);
+				inUpdraft = true;
+			}
+		}
+		this.inUpdraft = inUpdraft;
+
 		const speed = Math.hypot(vx, vy);
 		if (speed > SKYHOOK_MAX_SPEED_MPS) {
 			const scale = SKYHOOK_MAX_SPEED_MPS / speed;
@@ -170,6 +200,8 @@ export class SkyhookRapierWorld {
 		eventsOut.releasedHook = false;
 		eventsOut.boosted = false;
 		eventsOut.bounced = false;
+		eventsOut.inUpdraft = false;
+		eventsOut.anchorBroke = false;
 		eventsOut.crashed = false;
 		eventsOut.finished = false;
 		if (!this.world) return;
@@ -180,10 +212,7 @@ export class SkyhookRapierWorld {
 		this.boostCooldown = Math.max(0, this.boostCooldown - dt);
 		this.bounceCooldown = Math.max(0, this.bounceCooldown - dt);
 
-		if (hookHeld && !this.lastHookHeld && !this.activeJoint) {
-			const attached = this.attachToCandidate();
-			if (attached) eventsOut.latchedAnchorId = attached.id;
-		} else if (hookHeld && !this.activeJoint && this.lastHookHeld) {
+		if (hookHeld && !this.activeJoint) {
 			const attached = this.attachToCandidate();
 			if (attached) eventsOut.latchedAnchorId = attached.id;
 		} else if (!hookHeld && this.activeJoint) {
@@ -191,7 +220,22 @@ export class SkyhookRapierWorld {
 		}
 		this.lastHookHeld = hookHeld;
 
+		if (
+			this.activeAnchor &&
+			this.activeAnchorIndex >= 0 &&
+			(this.activeAnchor.breakawaySec ?? 0) > 0
+		) {
+			this.anchorTimers[this.activeAnchorIndex] -= dt;
+			if (this.anchorTimers[this.activeAnchorIndex] <= 0) {
+				this.anchorTimers[this.activeAnchorIndex] = 0;
+				this.anchorBroken[this.activeAnchorIndex] = 1;
+				this.detachHook();
+				eventsOut.anchorBroke = true;
+			}
+		}
+
 		this.applySwingAndSpeedClamp(dt);
+		eventsOut.inUpdraft = this.inUpdraft;
 		this.world.integrationParameters.dt = dt;
 		this.world.step();
 
@@ -201,10 +245,11 @@ export class SkyhookRapierWorld {
 		this.currX = pos.x;
 		this.currY = pos.y;
 
-		for (const ring of this.course.boostRings) {
-			if (this.usedBoostRings.has(ring.id)) continue;
+		for (let i = 0; i < this.course.boostRings.length; i += 1) {
+			if (this.usedBoostRings[i] === 1) continue;
+			const ring = this.course.boostRings[i];
 			if (Math.hypot(pos.x - ring.x, pos.y - ring.y) <= ring.radius + 0.55) {
-				this.usedBoostRings.add(ring.id);
+				this.usedBoostRings[i] = 1;
 				this.boostCooldown = 0.25;
 				this.playerBody.setLinvel(
 					{
@@ -217,7 +262,8 @@ export class SkyhookRapierWorld {
 			}
 		}
 
-		for (const pad of this.course.bouncePads) {
+		for (let i = 0; i < this.course.bouncePads.length; i += 1) {
+			const pad = this.course.bouncePads[i];
 			const nearX = Math.abs(pos.x - pad.x) <= pad.halfW + 0.45;
 			const nearY = Math.abs(pos.y - pad.y) <= pad.halfH + 0.65;
 			if (nearX && nearY && this.bounceCooldown <= 0) {
@@ -233,10 +279,12 @@ export class SkyhookRapierWorld {
 			}
 		}
 
-		for (const hazard of this.course.hazards) {
+		for (let i = 0; i < this.course.hazards.length; i += 1) {
+			const hazard = this.course.hazards[i];
+			evalHazardCenter(hazard, this.elapsedSeconds, this.hazardScratch);
 			if (
-				Math.abs(pos.x - hazard.x) <= hazard.halfW + 0.42 &&
-				Math.abs(pos.y - hazard.y) <= hazard.halfH + 0.42
+				Math.abs(pos.x - this.hazardScratch.x) <= hazard.halfW + 0.42 &&
+				Math.abs(pos.y - this.hazardScratch.y) <= hazard.halfH + 0.42
 			) {
 				eventsOut.crashed = true;
 				return;
@@ -258,10 +306,31 @@ export class SkyhookRapierWorld {
 	}
 
 	readSnapshot(out: SkyhookPhysicsSnapshot): SkyhookPhysicsSnapshot {
+		if (!this.world) {
+			out.prevX = this.prevX;
+			out.prevY = this.prevY;
+			out.currX = this.currX;
+			out.currY = this.currY;
+			out.vx = 0;
+			out.vy = 0;
+			out.speedMps = 0;
+			out.elapsedSeconds = this.elapsedSeconds;
+			out.hookChains = this.hookChains;
+			out.activeAnchor = null;
+			out.activeAnchorIndex = -1;
+			out.candidateAnchor = null;
+			out.ropeLength = 0;
+			out.bodyCount = 0;
+			out.inUpdraft = false;
+			out.anchorTimers = this.anchorTimers;
+			out.anchorBroken = this.anchorBroken;
+			return out;
+		}
 		const vel = this.playerBody.linvel();
 		const candidate = this.activeAnchor
 			? null
-			: (selectBestAnchorCandidate(this.course, this.currX, this.currY, vel.x)?.anchor ?? null);
+			: (selectBestAnchorCandidate(this.course, this.currX, this.currY, vel.x, this.anchorBroken)
+					?.anchor ?? null);
 		out.prevX = this.prevX;
 		out.prevY = this.prevY;
 		out.currX = this.currX;
@@ -272,15 +341,20 @@ export class SkyhookRapierWorld {
 		out.elapsedSeconds = this.elapsedSeconds;
 		out.hookChains = this.hookChains;
 		out.activeAnchor = this.activeAnchor;
+		out.activeAnchorIndex = this.activeAnchorIndex;
 		out.candidateAnchor = candidate;
 		out.ropeLength = this.ropeLength;
 		out.bodyCount = this.world?.bodies.len() ?? 0;
+		out.inUpdraft = this.inUpdraft;
+		out.anchorTimers = this.anchorTimers;
+		out.anchorBroken = this.anchorBroken;
 		return out;
 	}
 
 	dispose(): void {
 		this.activeJoint = null;
 		this.activeAnchor = null;
+		this.activeAnchorIndex = -1;
 		this.anchorBodies.clear();
 		if (this.world) {
 			try {

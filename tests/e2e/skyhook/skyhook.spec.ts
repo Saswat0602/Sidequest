@@ -108,4 +108,123 @@ test.describe('Skyhook (Game #4 — PixiJS v8 + Rapier2D WASM imperative lifecyc
 		expect(errors).toEqual([]);
 		await context.close();
 	});
+
+	test('exposes all 6 courses, supports Day/Night desktop & mobile layout without overflow, and restarts cleanly via R', async ({
+		browser
+	}) => {
+		const courseIds = [
+			'windmill-span',
+			'clockwork-viaduct',
+			'summit-relay',
+			'breeze-canyon',
+			'pendulum-foundry',
+			'spire-gauntlet'
+		] as const;
+
+		// Desktop 1280x720 Day & Night + new courses + clean R restart
+		const desktopCtx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+		const page = await desktopCtx.newPage();
+		const desktopErrors: string[] = [];
+		page.on('console', (msg) => {
+			if (msg.type() === 'error') desktopErrors.push(msg.text());
+		});
+		page.on('pageerror', (err) => desktopErrors.push(err.message));
+
+		await page.goto('/games/skyhook');
+		await page.getByTestId('guest-continue-btn').click();
+		await expect(page.getByTestId('skyhook-menu')).toBeVisible({ timeout: 15_000 });
+
+		for (const id of courseIds) {
+			await expect(page.getByTestId(`skyhook-course-${id}`)).toBeVisible();
+		}
+
+		const desktopOverflowNight = await page.evaluate(
+			() => document.documentElement.scrollWidth <= window.innerWidth
+		);
+		expect(desktopOverflowNight).toBe(true);
+
+		await page.getByTestId('shell-theme-toggle').click();
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'day');
+		const desktopOverflowDay = await page.evaluate(
+			() => document.documentElement.scrollWidth <= window.innerWidth
+		);
+		expect(desktopOverflowDay).toBe(true);
+
+		// Select new course (Pendulum Foundry), run briefly, and restart cleanly via R
+		await page.getByTestId('skyhook-course-pendulum-foundry').click();
+		await page.getByTestId('skyhook-start-btn').click();
+		await expect(page.getByTestId('skyhook-menu')).toHaveCount(0);
+		await expect(page.getByTestId('skyhook-hud-bar')).toContainText('Pendulum Foundry');
+
+		await page.keyboard.down('Space');
+		await expect
+			.poll(async () => {
+				const txt = (await page.getByTestId('skyhook-timer').textContent()) ?? '--.--s';
+				const val = Number.parseFloat(txt);
+				return Number.isFinite(val) ? val : 0;
+			})
+			.toBeGreaterThan(0.25);
+		await page.keyboard.up('Space');
+
+		await page.keyboard.press('KeyR');
+		await expect(page.getByTestId('skyhook-menu')).toHaveCount(0);
+		await expect(page.getByTestId('skyhook-hud-bar')).toContainText('Pendulum Foundry');
+		await expect
+			.poll(async () => {
+				const txt = (await page.getByTestId('skyhook-timer').textContent()) ?? '--.--s';
+				const val = Number.parseFloat(txt);
+				return Number.isFinite(val) ? val : 0;
+			})
+			.toBeGreaterThan(0);
+
+		// Switch via pause menu to Breeze Canyon
+		await page.keyboard.press('KeyP');
+		await expect(page.getByTestId('skyhook-pause-modal')).toBeVisible();
+		await page.getByTestId('skyhook-pause-menu-btn').click();
+		await expect(page.getByTestId('skyhook-menu')).toBeVisible();
+		await page.getByTestId('skyhook-course-breeze-canyon').click();
+		await page.getByTestId('skyhook-start-btn').click();
+		await expect(page.getByTestId('skyhook-hud-bar')).toContainText('Breeze Canyon');
+
+		expect(desktopErrors).toEqual([]);
+		await desktopCtx.close();
+
+		// Mobile 390x844 Day & Night 6-course setup fit
+		const mobileCtx = await browser.newContext({
+			viewport: { width: 390, height: 844 },
+			hasTouch: true,
+			isMobile: true
+		});
+		const mobilePage = await mobileCtx.newPage();
+		const mobileErrors: string[] = [];
+		mobilePage.on('console', (msg) => {
+			if (msg.type() === 'error') mobileErrors.push(msg.text());
+		});
+		mobilePage.on('pageerror', (err) => mobileErrors.push(err.message));
+
+		await mobilePage.goto('/games/skyhook');
+		await mobilePage.getByTestId('guest-continue-btn').click();
+		await expect(mobilePage.getByTestId('skyhook-menu')).toBeVisible({ timeout: 15_000 });
+
+		for (const id of courseIds) {
+			await expect(mobilePage.getByTestId(`skyhook-course-${id}`)).toBeAttached();
+		}
+		await mobilePage.getByTestId('skyhook-course-spire-gauntlet').scrollIntoViewIfNeeded();
+		await expect(mobilePage.getByTestId('skyhook-course-spire-gauntlet')).toBeVisible();
+
+		const mobileOverflowNight = await mobilePage.evaluate(
+			() => document.documentElement.scrollWidth <= window.innerWidth
+		);
+		expect(mobileOverflowNight).toBe(true);
+
+		await mobilePage.getByTestId('shell-theme-toggle').click();
+		await expect(mobilePage.locator('html')).toHaveAttribute('data-theme', 'day');
+		const mobileOverflowDay = await mobilePage.evaluate(
+			() => document.documentElement.scrollWidth <= window.innerWidth
+		);
+		expect(mobileOverflowDay).toBe(true);
+
+		expect(mobileErrors).toEqual([]);
+		await mobileCtx.close();
+	});
 });

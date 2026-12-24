@@ -275,7 +275,7 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		tagline: 'Swing between aerial pylons, slingshot through boost rings, and beat the par clock.',
 		theme: GAME_ACCENT_PRESETS.ochre,
 		inputSupport: touchAndKeyboard(false),
-		highlights: ['Rapier2D rope physics', '3 timed courses', 'One-tap momentum'],
+		highlights: ['Rapier2D rope physics', '6 timed courses', 'One-tap momentum'],
 		controlsSummary: 'Hold Space / W / ↑ or Tap & Hold to grapple',
 		controls: [
 			{ keys: ['Space', 'W', '↑'], action: 'Hold to Grapple' },
@@ -288,7 +288,10 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			primaryOptions: [
 				{ id: 'windmill-span', label: 'Windmill Span' },
 				{ id: 'clockwork-viaduct', label: 'Clockwork Viaduct' },
-				{ id: 'summit-relay', label: 'Summit Relay' }
+				{ id: 'summit-relay', label: 'Summit Relay' },
+				{ id: 'breeze-canyon', label: 'Breeze Canyon' },
+				{ id: 'pendulum-foundry', label: 'Pendulum Foundry' },
+				{ id: 'spire-gauntlet', label: 'Spire Gauntlet' }
 			],
 			playerColumnLabel: 'Runner',
 			scoreColumnLabel: 'Best time',

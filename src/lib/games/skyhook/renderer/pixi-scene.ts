@@ -1,6 +1,16 @@
 import { getCappedDevicePixelRatio } from '#lib/platform/display/canvas-viewport.js';
 import { Container, Graphics } from 'pixi.js';
 import type { SkyhookCourseDefinition } from '#lib/games/skyhook/game/courses.js';
+import { getCourseSplitX, SKYHOOK_MAX_SPEED_MPS } from '#lib/games/skyhook/game/rules.js';
+import type { SkyhookGhostPose } from '#lib/games/skyhook/progression/ghost.js';
+import {
+	DAY_PALETTE,
+	lerpRgbColor,
+	NIGHT_PALETTE,
+	PIXELS_PER_METER,
+	SkyhookCourseLayers,
+	type SkyhookPalette
+} from '#lib/games/skyhook/renderer/pixi-course-layers.js';
 import type { SkyhookPhysicsSnapshot } from '#lib/games/skyhook/renderer/rapier-world.js';
 import { PixiHost } from '#lib/platform/engine/pixi-host.js';
 import { createLineSprite, positionLineSprite } from '#lib/platform/engine/pixi-line.js';
@@ -9,59 +19,15 @@ import {
 	type WebGLContextCallbacks
 } from '#lib/platform/engine/webgl-context.js';
 
-const PIXELS_PER_METER = 28;
 const TRAIL_POINTS = 18;
 const TRAIL_STRIDE = 2;
-
-interface ThemePalette {
-	readonly background: number;
-	readonly grid: number;
-	readonly anchorFill: number;
-	readonly anchorStroke: number;
-	readonly boost: number;
-	readonly pad: number;
-	readonly hazard: number;
-	readonly finish: number;
-	readonly pod: number;
-	readonly podRim: number;
-	readonly rope: number;
-	readonly reticle: number;
-}
-
-const DAY_PALETTE: ThemePalette = {
-	background: 0xf5f5f2,
-	grid: 0xdcdcd6,
-	anchorFill: 0xffffff,
-	anchorStroke: 0x141413,
-	boost: 0x1f6e4a,
-	pad: 0x255387,
-	hazard: 0xb92b27,
-	finish: 0xa95826,
-	pod: 0xa95826,
-	podRim: 0x141413,
-	rope: 0x141413,
-	reticle: 0xa95826
-};
-
-const NIGHT_PALETTE: ThemePalette = {
-	background: 0x121211,
-	grid: 0x262622,
-	anchorFill: 0x1e1e1b,
-	anchorStroke: 0xf4f4f1,
-	boost: 0x62b38a,
-	pad: 0x7caae0,
-	hazard: 0xe05a55,
-	finish: 0xdb8c5a,
-	pod: 0xdb8c5a,
-	podRim: 0xf4f4f1,
-	rope: 0xf4f4f1,
-	reticle: 0xdb8c5a
-};
+const HIDDEN_GHOST: SkyhookGhostPose = { visible: false, x: 0, y: 0 };
 
 export class SkyhookPixiScene {
 	private readonly pixi = new PixiHost();
 	private readonly app = this.pixi.app;
 	private readonly staticLayer = new Graphics();
+	private readonly layers = new SkyhookCourseLayers();
 	private readonly trailLayer = new Container();
 	private readonly trailSegments = Array.from({ length: TRAIL_POINTS - 1 }, createLineSprite);
 	private readonly rope = createLineSprite();
@@ -79,7 +45,7 @@ export class SkyhookPixiScene {
 	private trailHead = 0;
 	private trailCount = 0;
 	private course: SkyhookCourseDefinition | null = null;
-	private palette: ThemePalette = DAY_PALETTE;
+	private palette: SkyhookPalette = DAY_PALETTE;
 	private width = 1280;
 	private height = 720;
 	private shakeTime = 0;
@@ -95,6 +61,7 @@ export class SkyhookPixiScene {
 		for (const segment of this.trailSegments) this.trailLayer.addChild(segment);
 		this.app.stage.addChild(
 			this.staticLayer,
+			this.layers.root,
 			this.trailLayer,
 			this.rope,
 			this.candidateRing,
@@ -170,6 +137,7 @@ export class SkyhookPixiScene {
 		this.rope.alpha = 0.92;
 		this.candidateRing.tint = palette.reticle;
 		this.anchorRing.tint = palette.finish;
+		this.layers.setPalette(palette);
 		this.pod
 			.clear()
 			.circle(0, 0, 13.5)
@@ -182,6 +150,7 @@ export class SkyhookPixiScene {
 	setCourse(course: SkyhookCourseDefinition): void {
 		this.course = course;
 		this.resetTrail();
+		this.layers.setCourse(course);
 		if (this.initialized) this.redrawStaticCourse();
 	}
 
@@ -251,6 +220,15 @@ export class SkyhookPixiScene {
 			.lineTo(maxX, course.floorY * PIXELS_PER_METER)
 			.stroke({ width: 3, color: p.hazard, alpha: 0.65 });
 
+		// Subtle checkpoint split gate hairlines (course thirds)
+		const split1X = getCourseSplitX(course, 0) * PIXELS_PER_METER;
+		const split2X = getCourseSplitX(course, 1) * PIXELS_PER_METER;
+		g.moveTo(split1X, minY)
+			.lineTo(split1X, course.floorY * PIXELS_PER_METER)
+			.moveTo(split2X, minY)
+			.lineTo(split2X, course.floorY * PIXELS_PER_METER)
+			.stroke({ width: 1.5, color: p.finish, alpha: 0.28 });
+
 		for (const pad of course.bouncePads) {
 			g.roundRect(
 				(pad.x - pad.halfW) * PIXELS_PER_METER,
@@ -259,18 +237,6 @@ export class SkyhookPixiScene {
 				pad.halfH * 2 * PIXELS_PER_METER,
 				6
 			).fill({ color: p.pad });
-		}
-
-		for (const hazard of course.hazards) {
-			g.roundRect(
-				(hazard.x - hazard.halfW) * PIXELS_PER_METER,
-				(hazard.y - hazard.halfH) * PIXELS_PER_METER,
-				hazard.halfW * 2 * PIXELS_PER_METER,
-				hazard.halfH * 2 * PIXELS_PER_METER,
-				4
-			)
-				.fill({ color: p.hazard, alpha: 0.88 })
-				.stroke({ width: 2, color: p.anchorStroke, alpha: 0.45 });
 		}
 
 		for (const ring of course.boostRings) {
@@ -300,7 +266,13 @@ export class SkyhookPixiScene {
 		g.circle(fx, fy, fr * 0.45).fill({ color: p.finish, alpha: 0.85 });
 	}
 
-	render(snap: SkyhookPhysicsSnapshot, alpha: number, dt: number, shakeAllowed: boolean): void {
+	render(
+		snap: SkyhookPhysicsSnapshot,
+		alpha: number,
+		dt: number,
+		shakeAllowed: boolean,
+		ghostPose: SkyhookGhostPose = HIDDEN_GHOST
+	): void {
 		if (!this.initialized || this.isContextLost()) return;
 		const px = (snap.prevX + (snap.currX - snap.prevX) * alpha) * PIXELS_PER_METER;
 		const py = (snap.prevY + (snap.currY - snap.prevY) * alpha) * PIXELS_PER_METER;
@@ -320,6 +292,7 @@ export class SkyhookPixiScene {
 		const camX = px - this.width * 0.34 + shakeX;
 		const camY = py - this.height * 0.5 + shakeY;
 		this.app.stage.position.set(-camX, -camY);
+		this.layers.update(this.course, snap, dt, ghostPose);
 		this.updateTrail(px, py);
 		this.updateGrapple(snap, px, py);
 		this.updateBurst(dt);
@@ -352,15 +325,22 @@ export class SkyhookPixiScene {
 		const candidate = anchor ? null : snap.candidateAnchor;
 		this.candidateRing.visible = Boolean(candidate);
 		if (candidate) {
+			const pulse = Math.sin(snap.elapsedSeconds * 7);
 			this.candidateRing.position.set(
 				candidate.x * PIXELS_PER_METER,
 				candidate.y * PIXELS_PER_METER
 			);
+			this.candidateRing.scale.set(1 + 0.08 * pulse);
+			this.candidateRing.alpha = 0.65 + 0.25 * pulse;
 		}
-		this.rope.visible = this.anchorRing.visible = Boolean(anchor);
+		const isBreakawayAnchor = Boolean(anchor && (anchor.breakawaySec ?? 0) > 0);
+		this.rope.visible = Boolean(anchor);
+		this.anchorRing.visible = Boolean(anchor) && !isBreakawayAnchor;
 		if (!anchor) return;
 		const anchorX = anchor.x * PIXELS_PER_METER;
 		const anchorY = anchor.y * PIXELS_PER_METER;
+		const tension = Math.min(1, snap.speedMps / SKYHOOK_MAX_SPEED_MPS);
+		this.rope.tint = lerpRgbColor(this.palette.rope, this.palette.hazard, tension);
 		positionLineSprite(this.rope, x, y, anchorX, anchorY, 3);
 		this.anchorRing.position.set(anchorX, anchorY);
 	}

@@ -1,4 +1,10 @@
-export type SkyhookCourseId = 'windmill-span' | 'clockwork-viaduct' | 'summit-relay';
+export type SkyhookCourseId =
+	| 'windmill-span'
+	| 'clockwork-viaduct'
+	| 'summit-relay'
+	| 'breeze-canyon'
+	| 'pendulum-foundry'
+	| 'spire-gauntlet';
 
 export type SkyhookMedal = 'none' | 'bronze' | 'silver' | 'gold';
 
@@ -12,6 +18,7 @@ export interface SkyhookAnchorNode {
 	readonly x: number;
 	readonly y: number;
 	readonly radius?: number;
+	readonly breakawaySec?: number;
 }
 
 export interface SkyhookBoostRing {
@@ -38,6 +45,19 @@ export interface SkyhookHazardBeam {
 	readonly y: number;
 	readonly halfW: number;
 	readonly halfH: number;
+	readonly ampX?: number;
+	readonly ampY?: number;
+	readonly freqHz?: number;
+	readonly phaseOffset?: number;
+}
+
+export interface SkyhookUpdraftZone {
+	readonly id: string;
+	readonly x: number;
+	readonly y: number;
+	readonly halfW: number;
+	readonly halfH: number;
+	readonly liftAccel: number;
 }
 
 export interface SkyhookParTimes {
@@ -64,6 +84,21 @@ export interface SkyhookCourseDefinition {
 	readonly boostRings: readonly SkyhookBoostRing[];
 	readonly bouncePads: readonly SkyhookBouncePad[];
 	readonly hazards: readonly SkyhookHazardBeam[];
+	readonly updrafts: readonly SkyhookUpdraftZone[];
+}
+
+function beam(
+	id: string,
+	x: number,
+	y: number,
+	halfW: number,
+	halfH: number,
+	ampX: number,
+	ampY: number,
+	freqHz: number,
+	phaseOffset: number
+): SkyhookHazardBeam {
+	return { id, x, y, halfW, halfH, ampX, ampY, freqHz, phaseOffset };
 }
 
 export const SKYHOOK_COURSES: readonly SkyhookCourseDefinition[] = [
@@ -102,7 +137,8 @@ export const SKYHOOK_COURSES: readonly SkyhookCourseDefinition[] = [
 		hazards: [
 			{ id: 'wh1', x: 39, y: 15.8, halfW: 1.2, halfH: 1.8 },
 			{ id: 'wh2', x: 71, y: 15.6, halfW: 1.3, halfH: 1.9 }
-		]
+		],
+		updrafts: []
 	},
 	{
 		id: 'clockwork-viaduct',
@@ -142,7 +178,8 @@ export const SKYHOOK_COURSES: readonly SkyhookCourseDefinition[] = [
 			{ id: 'ch1', x: 32, y: 13.8, halfW: 1.15, halfH: 2.2 },
 			{ id: 'ch2', x: 65, y: 13.5, halfW: 1.15, halfH: 2.4 },
 			{ id: 'ch3', x: 99, y: 13.8, halfW: 1.2, halfH: 2.2 }
-		]
+		],
+		updrafts: []
 	},
 	{
 		id: 'summit-relay',
@@ -185,12 +222,155 @@ export const SKYHOOK_COURSES: readonly SkyhookCourseDefinition[] = [
 			{ id: 'sh2', x: 68, y: 13.0, halfW: 1.15, halfH: 2.6 },
 			{ id: 'sh3', x: 104, y: 13.2, halfW: 1.15, halfH: 2.5 },
 			{ id: 'sh4', x: 139, y: 13.6, halfW: 1.15, halfH: 2.3 }
+		],
+		updrafts: []
+	},
+	{
+		id: 'breeze-canyon',
+		levelNumber: 4,
+		name: 'Breeze Canyon',
+		tagline: 'Ride rising canyon thermals across wide aerial gaps.',
+		start: { x: 4, y: 10 },
+		initialVelocity: { x: 12.4, y: -2.1 },
+		finishX: 172,
+		finishY: 7.5,
+		finishRadius: 3.0,
+		floorY: 23,
+		ceilingY: -9.5,
+		hookRange: 18.5,
+		parTimes: { gold: 11.2, silver: 14.6, bronze: 20.5 },
+		anchors: [
+			{ id: 'b1', x: 16, y: 2.2 },
+			{ id: 'b2', x: 51, y: 1.4 },
+			{ id: 'b3', x: 69, y: 2.0 },
+			{ id: 'b4', x: 106, y: 1.2 },
+			{ id: 'b5', x: 124, y: 1.8 },
+			{ id: 'b6', x: 156, y: 1.4 }
+		],
+		boostRings: [
+			{ id: 'bb1', x: 24, y: 8.8, radius: 1.8, impulseX: 7.2, impulseY: -2.6 },
+			{ id: 'bb2', x: 78, y: 8.6, radius: 1.8, impulseX: 7.6, impulseY: -2.8 },
+			{ id: 'bb3', x: 133, y: 8.2, radius: 1.85, impulseX: 8.0, impulseY: -2.4 }
+		],
+		bouncePads: [
+			{ id: 'bp1', x: 60, y: 18.2, halfW: 3.2, halfH: 0.45, bounceSpeed: 16.4 },
+			{ id: 'bp2', x: 115, y: 18.2, halfW: 3.2, halfH: 0.45, bounceSpeed: 16.6 }
+		],
+		hazards: [
+			beam('bh1', 52, 13.0, 1.15, 2.1, 0, 2.2, 0.45, 0),
+			beam('bh2', 107, 12.8, 1.15, 2.2, 0, 2.4, 0.5, 1.5),
+			beam('bh3', 149, 13.2, 1.2, 2.1, 0, 2.2, 0.52, 3.1)
+		],
+		updrafts: [
+			{ id: 'bu1', x: 35, y: 11.0, halfW: 6.0, halfH: 8.5, liftAccel: 27 },
+			{ id: 'bu2', x: 89, y: 10.5, halfW: 6.2, halfH: 8.8, liftAccel: 28 },
+			{ id: 'bu3', x: 140, y: 10.2, halfW: 6.0, halfH: 8.8, liftAccel: 28 }
+		]
+	},
+	{
+		id: 'pendulum-foundry',
+		levelNumber: 5,
+		name: 'Pendulum Foundry',
+		tagline: 'Release off breakaway pylons before timers snap past swaying beams.',
+		start: { x: 4, y: 9.5 },
+		initialVelocity: { x: 12.8, y: -2.3 },
+		finishX: 186,
+		finishY: 8.0,
+		finishRadius: 3.0,
+		floorY: 23.5,
+		ceilingY: -9.5,
+		hookRange: 18.5,
+		parTimes: { gold: 12.0, silver: 15.8, bronze: 22.0 },
+		anchors: [
+			{ id: 'p1', x: 16, y: 2.0 },
+			{ id: 'p2', x: 34, y: 1.0, breakawaySec: 1.35 },
+			{ id: 'p3', x: 52, y: 2.1 },
+			{ id: 'p4', x: 70, y: 0.9, breakawaySec: 1.2 },
+			{ id: 'p5', x: 89, y: 1.8 },
+			{ id: 'p6', x: 108, y: 0.8, breakawaySec: 1.15 },
+			{ id: 'p7', x: 127, y: 1.9 },
+			{ id: 'p8', x: 146, y: 1.0, breakawaySec: 1.1 },
+			{ id: 'p9', x: 166, y: 1.5 }
+		],
+		boostRings: [
+			{ id: 'pb1', x: 25, y: 8.8, radius: 1.75, impulseX: 7.5, impulseY: -3.0 },
+			{ id: 'pb2', x: 61, y: 8.4, radius: 1.75, impulseX: 7.8, impulseY: -3.2 },
+			{ id: 'pb3', x: 99, y: 8.4, radius: 1.75, impulseX: 8.0, impulseY: -3.2 },
+			{ id: 'pb4', x: 137, y: 8.2, radius: 1.75, impulseX: 8.2, impulseY: -3.0 },
+			{ id: 'pb5', x: 174, y: 8.2, radius: 1.85, impulseX: 8.2, impulseY: -2.0 }
+		],
+		bouncePads: [
+			{ id: 'pp1', x: 43, y: 18.2, halfW: 3.0, halfH: 0.45, bounceSpeed: 16.8 },
+			{ id: 'pp2', x: 80, y: 18.2, halfW: 3.0, halfH: 0.45, bounceSpeed: 17.0 },
+			{ id: 'pp3', x: 118, y: 18.2, halfW: 3.0, halfH: 0.45, bounceSpeed: 17.0 },
+			{ id: 'pp4', x: 156, y: 18.2, halfW: 3.0, halfH: 0.45, bounceSpeed: 16.8 }
+		],
+		hazards: [
+			beam('ph1', 35, 13.5, 1.1, 2.3, 1.8, 0, 0.55, 0),
+			beam('ph2', 71, 13.0, 1.1, 2.4, 0, 2.4, 0.6, 1.2),
+			beam('ph3', 109, 13.2, 1.15, 2.3, 2.0, 0, 0.62, 2.4),
+			beam('ph4', 147, 13.4, 1.15, 2.4, 0, 2.5, 0.65, 0.7)
+		],
+		updrafts: []
+	},
+	{
+		id: 'spire-gauntlet',
+		levelNumber: 6,
+		name: 'Spire Gauntlet',
+		tagline: 'Thread thermals, timed pylons, and sweeping turbine gates.',
+		start: { x: 4, y: 9.5 },
+		initialVelocity: { x: 13.0, y: -2.4 },
+		finishX: 204,
+		finishY: 7.5,
+		finishRadius: 3.0,
+		floorY: 23.5,
+		ceilingY: -10.0,
+		hookRange: 19.0,
+		parTimes: { gold: 13.2, silver: 17.2, bronze: 24.0 },
+		anchors: [
+			{ id: 'g1', x: 16, y: 2.0 },
+			{ id: 'g2', x: 34, y: 0.9, breakawaySec: 1.2 },
+			{ id: 'g3', x: 69, y: 1.6 },
+			{ id: 'g4', x: 88, y: 0.7, breakawaySec: 1.05 },
+			{ id: 'g5', x: 107, y: 1.8 },
+			{ id: 'g6', x: 142, y: 0.8, breakawaySec: 1.0 },
+			{ id: 'g7', x: 162, y: 1.7 },
+			{ id: 'g8', x: 184, y: 1.0, breakawaySec: 1.1 }
+		],
+		boostRings: [
+			{ id: 'gb1', x: 25, y: 8.6, radius: 1.7, impulseX: 7.8, impulseY: -3.2 },
+			{ id: 'gb2', x: 78, y: 8.4, radius: 1.7, impulseX: 8.0, impulseY: -3.4 },
+			{ id: 'gb3', x: 116, y: 8.2, radius: 1.75, impulseX: 8.2, impulseY: -2.8 },
+			{ id: 'gb4', x: 172, y: 8.0, radius: 1.75, impulseX: 8.4, impulseY: -2.8 }
+		],
+		bouncePads: [
+			{ id: 'gp1', x: 61, y: 18.4, halfW: 2.9, halfH: 0.45, bounceSpeed: 17.0 },
+			{ id: 'gp2', x: 98, y: 18.4, halfW: 2.9, halfH: 0.45, bounceSpeed: 17.2 },
+			{ id: 'gp3', x: 152, y: 18.4, halfW: 2.9, halfH: 0.45, bounceSpeed: 17.2 }
+		],
+		hazards: [
+			beam('gh1', 35, 13.2, 1.1, 2.4, 0, 2.5, 0.62, 0),
+			beam('gh2', 71, 12.8, 1.1, 2.4, 2.1, 0, 0.65, 1.1),
+			beam('gh3', 99, 13.0, 1.15, 2.5, 0, 2.6, 0.68, 2.2),
+			beam('gh4', 143, 12.8, 1.15, 2.4, 2.2, 0, 0.7, 0.6),
+			beam('gh5', 184, 13.0, 1.15, 2.3, 0, 2.4, 0.72, 1.9)
+		],
+		updrafts: [
+			{ id: 'gu1', x: 52, y: 10.6, halfW: 6.2, halfH: 8.8, liftAccel: 28 },
+			{ id: 'gu2', x: 126, y: 10.2, halfW: 6.2, halfH: 8.8, liftAccel: 29 }
 		]
 	}
 ];
 
 export function isSkyhookCourseId(value: unknown): value is SkyhookCourseId {
-	return value === 'windmill-span' || value === 'clockwork-viaduct' || value === 'summit-relay';
+	return (
+		value === 'windmill-span' ||
+		value === 'clockwork-viaduct' ||
+		value === 'summit-relay' ||
+		value === 'breeze-canyon' ||
+		value === 'pendulum-foundry' ||
+		value === 'spire-gauntlet'
+	);
 }
 
 export function getSkyhookCourse(id: SkyhookCourseId): SkyhookCourseDefinition {

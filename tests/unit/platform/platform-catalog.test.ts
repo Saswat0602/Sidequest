@@ -68,6 +68,18 @@ describe('Platform game catalog, theme & storage helpers', () => {
 			'ace',
 			'nightmare'
 		]);
+
+		const skyhook = getGameBySlug('skyhook');
+		expect(skyhook).not.toBeNull();
+		expect(skyhook?.engine).toBe('pixi-rapier2d');
+		expect(skyhook?.leaderboard?.primaryOptions.map((o) => o.id)).toEqual([
+			'windmill-span',
+			'clockwork-viaduct',
+			'summit-relay',
+			'breeze-canyon',
+			'pendulum-foundry',
+			'spire-gauntlet'
+		]);
 	});
 
 	it('persists and recovers Day / Night theme modes safely', () => {

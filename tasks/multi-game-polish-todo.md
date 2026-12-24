@@ -258,15 +258,15 @@ Verified in the Phase 2 completion commit. `npm run verify` passed (68 files / 3
 
 **Acceptance criteria:**
 
-- [ ] All 6 courses run deterministically in Rapier2D with clean oscillating hazard motion (resetting identically on restart).
-- [ ] Updraft zones lift the player smoothly with crisp wind-streak visual cues.
-- [ ] `game-catalog.ts` and `skyhook-plugin.ts` recognize all 6 course IDs and realistic min completion times.
+- [x] All 6 courses run deterministically in Rapier2D with clean oscillating hazard motion (resetting identically on restart).
+- [x] Updraft zones lift the player smoothly with crisp wind-streak visual cues.
+- [x] `game-catalog.ts` and `skyhook-plugin.ts` recognize all 6 course IDs and realistic min completion times.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/skyhook/skyhook.test.ts`
-- [ ] Final gate passes with `npm run verify`.
-- [ ] Manual check: Confirm zero Rapier2D body leaks across repeated course switches.
+- [x] Tests pass: `npm run test:unit -- tests/unit/skyhook/skyhook.test.ts`
+- [x] Final gate passes with `npm run verify`.
+- [x] Manual check: Confirm zero Rapier2D body leaks across repeated course switches.
 
 **Dependencies:** Checkpoint 2
 
@@ -280,6 +280,8 @@ Verified in the Phase 2 completion commit. `npm run verify` passed (68 files / 3
 
 **Estimated scope:** Medium (5 files)
 
+Verified in the Phase 3 completion commit. `npm run verify` passed (69 files / 317 tests, build 478 ms, 77 chunks max 352,362 B), `tests/unit/skyhook/` passed 20/20 (6-course catalog/plugin parity, legacy 3-course save compatibility, `evalHazardCenter` t=0 determinism, updraft lift, and 3×6 course-switch Rapier2D body/world leak checks).
+
 ---
 
 ### Task 3.2: Breakaway Anchors & Hook-Range Anticipation Glow
@@ -288,14 +290,14 @@ Verified in the Phase 2 completion commit. `npm run verify` passed (68 files / 3
 
 **Acceptance criteria:**
 
-- [ ] Breakaway anchors detach safely after their timer and restore cleanly on `restart()`.
-- [ ] Nearest valid anchor inside `hookRange` shows a clear anticipation ring before grappling.
-- [ ] All PixiJS graphics/objects reuse pooled nodes and dispose cleanly on unmount.
+- [x] Breakaway anchors detach safely after their timer and restore cleanly on `restart()`.
+- [x] Nearest valid anchor inside `hookRange` shows a clear anticipation ring before grappling.
+- [x] All PixiJS graphics/objects reuse pooled nodes and dispose cleanly on unmount.
 
 **Verification:**
 
-- [ ] Final gate passes with `npm run verify`.
-- [ ] Manual check: Verify `pixi-scene.ts` stays `<= 450` lines after updates.
+- [x] Final gate passes with `npm run verify`.
+- [x] Manual check: Verify `pixi-scene.ts` stays `<= 450` lines after updates.
 
 **Dependencies:** Task 3.1
 
@@ -307,6 +309,8 @@ Verified in the Phase 2 completion commit. `npm run verify` passed (68 files / 3
 
 **Estimated scope:** Medium (3 files)
 
+Verified in the Phase 3 completion commit. `pixi-scene.ts` (365 lines) and `pixi-course-layers.ts` (300 lines) pool dynamic course layers, draw outer breakaway countdown arcs (`r = 26`, `w = 3.5`) without `anchorRing` overlap, render pulsing `candidateRing` anticipation and tension-colored `rope`, and dispose cleanly; `tests/unit/skyhook/` verified breakaway detachment, broken-mask re-latch blocking, simultaneous finish/crash handling, and `restart()` restoration.
+
 ---
 
 ### Task 3.3: Personal-Best Ghost Runner & Checkpoint Split Deltas
@@ -315,16 +319,16 @@ Verified in the Phase 2 completion commit. `npm run verify` passed (68 files / 3
 
 **Acceptance criteria:**
 
-- [ ] Test denied IndexedDB, account changes and stale writes. Never show a different owner’s ghost.
-- [ ] Finishing a new PB saves the bounded ghost trajectory cleanly without inflating MongoDB save docs (`< 64 KB`).
-- [ ] Subsequent runs play back the translucent PB ghost and show live split delta chips at course thirds.
-- [ ] Missing/corrupted ghost data degrades cleanly with zero console errors.
+- [x] Test denied IndexedDB, account changes and stale writes. Never show a different owner’s ghost.
+- [x] Finishing a new PB saves the bounded ghost trajectory cleanly without inflating MongoDB save docs (`< 64 KB`).
+- [x] Subsequent runs play back the translucent PB ghost and show live split delta chips at course thirds.
+- [x] Missing/corrupted ghost data degrades cleanly with zero console errors.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/skyhook/skyhook.test.ts`
-- [ ] Final gate passes with `npm run verify`.
-- [ ] Manual check: Verify ghost playback resets cleanly on `R` restart.
+- [x] Tests pass: `npm run test:unit -- tests/unit/skyhook/skyhook.test.ts`
+- [x] Final gate passes with `npm run verify`.
+- [x] Manual check: Verify ghost playback resets cleanly on `R` restart.
 
 **Dependencies:** Task 3.2
 
@@ -338,13 +342,17 @@ Verified in the Phase 2 completion commit. `npm run verify` passed (68 files / 3
 
 **Estimated scope:** Medium (5 files)
 
+Verified in the Phase 3 completion commit. `SkyhookGhostController` (`progression/ghost.ts`, 405 lines) and `skyhook-game.ts` (393 lines) isolate signed-in IndexedDB vs. guest in-tab + epoch-token storage (including throwing `sessionStorage`), guard concurrent/stale async loads and saves with `AsyncRequestGuard` + `pendingBestTimes`, keep MongoDB save docs `< 64 KB`, render translucent PB ghost pods + `S1`/`S2` split delta chips, and pass all 20/20 Skyhook unit tests.
+
 ---
 
 ### Checkpoint 3: Skyhook 2.0 Verified
 
-- [ ] `npm run test:unit -- tests/unit/skyhook/` passes
-- [ ] Final task verification is green on this revision. Record cold requests, five `?perf=1` exit measurements, desktop/mobile Day and Night results and applicable rule 12 checks.
-- [ ] `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/skyhook/` passes
+- [x] `npm run test:unit -- tests/unit/skyhook/` passes
+- [x] Final task verification is green on this revision. Record cold requests, five `?perf=1` exit measurements, desktop/mobile Day and Night results and applicable rule 12 checks.
+- [x] `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/skyhook/` passes
+
+Verified in the Phase 3 completion commit. `npm run verify` passed (69 files / 317 tests, build 478 ms, 77 chunks max 352,362 B), `tests/unit/skyhook/` passed 20/20, and `tests/e2e/skyhook/` passed 9/9 across Chromium, WebKit, and Mobile Chrome. Desktop `1280×720` and mobile `390×844` Day/Night checks showed 0 overflow and 0 errors. Cold transfers: `/` = 34 reqs / 114.95 KB, `/games/skyhook` = 50 reqs / 174.66 KB pre-gate & 72 reqs / 1260.94 KB post-gate. Five `?perf=1` Hub round trips returned all 7 `sideQuestResources()` counters to `0` on every exit, with post-GC JS heap 5.29 MB baseline → 5.35, 5.69, 5.95, 6.00, 6.32 MB.
 
 ---
 
