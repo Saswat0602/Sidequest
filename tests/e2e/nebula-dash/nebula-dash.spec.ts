@@ -135,4 +135,29 @@ test.describe('Nebula Dash (Game #7 — PixiJS v8 Vertical Tactical Space Combat
 			await context.close();
 		}
 	});
+
+	test('launches Boss Rush straight into Iron Vanguard Dreadnought and restarts cleanly', async ({
+		page
+	}) => {
+		const errors: string[] = [];
+		page.on('console', (msg) => {
+			if (msg.type() === 'error') errors.push(msg.text());
+		});
+		page.on('pageerror', (err) => errors.push(err.message));
+
+		await page.goto('/games/nebula-dash');
+		await page.getByTestId('guest-continue-btn').click();
+		await expect(page.getByTestId('nebula-boss-rush-toggle')).toBeVisible({ timeout: 15_000 });
+		await page.getByTestId('nebula-boss-rush-toggle').click();
+		await expect(page.getByTestId('nebula-boss-rush-toggle')).toHaveAttribute(
+			'data-active',
+			'true'
+		);
+		await page.getByTestId('nebula-deploy-btn').click();
+		await expect(page.getByTestId('nebula-boss-bar')).toBeVisible({ timeout: 8_000 });
+		await expect(page.getByTestId('nebula-boss-bar')).toContainText('Iron Vanguard');
+		await page.getByTestId('shell-restart-btn').click();
+		await expect(page.getByTestId('nebula-boss-bar')).toBeVisible({ timeout: 8_000 });
+		expect(errors).toEqual([]);
+	});
 });

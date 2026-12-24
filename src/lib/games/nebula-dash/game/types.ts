@@ -143,6 +143,7 @@ export interface WaveDefinition {
 
 export interface SectorSpec {
 	readonly num: number;
+	readonly backdropTier?: number;
 	readonly name: string;
 	readonly accent: string;
 	readonly waves: readonly WaveDefinition[];

@@ -149,6 +149,38 @@ export const CAMPAIGN_SECTORS: readonly SectorSpec[] = [
 	}
 ];
 
+export const BOSS_RUSH_SECTORS: readonly SectorSpec[] = [
+	{
+		num: 1,
+		backdropTier: CAMPAIGN_SECTORS[1].num,
+		name: 'Boss Rush · Blockade',
+		accent: CAMPAIGN_SECTORS[1].accent,
+		waves: [],
+		boss: CAMPAIGN_SECTORS[1].boss
+	},
+	{
+		num: 2,
+		backdropTier: CAMPAIGN_SECTORS[3].num,
+		name: 'Boss Rush · Citadel',
+		accent: CAMPAIGN_SECTORS[3].accent,
+		waves: [],
+		boss: CAMPAIGN_SECTORS[3].boss
+	},
+	{
+		num: 3,
+		backdropTier: CAMPAIGN_SECTORS[5].num,
+		name: 'Boss Rush · Singularity',
+		accent: CAMPAIGN_SECTORS[5].accent,
+		waves: [],
+		boss: CAMPAIGN_SECTORS[5].boss
+	}
+];
+
+export function buildBossRushSector(sectorIndex: number): SectorSpec {
+	const safeIdx = Math.max(0, Math.min(BOSS_RUSH_SECTORS.length - 1, Math.floor(sectorIndex)));
+	return BOSS_RUSH_SECTORS[safeIdx];
+}
+
 export function buildSectorSpec(sectorIndex: number): SectorSpec {
 	const safeIdx = Math.max(0, Math.floor(sectorIndex));
 	if (safeIdx < CAMPAIGN_SECTORS.length) {

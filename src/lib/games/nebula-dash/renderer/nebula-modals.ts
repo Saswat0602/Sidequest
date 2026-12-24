@@ -1,12 +1,8 @@
 import {
 	DIFFICULTIES,
 	DIFFICULTY_ORDER,
-	MODULES,
-	MODULE_ORDER,
 	SHIP_CLASSES,
-	SHIP_ORDER,
-	SHOP_UPGRADES,
-	SHOP_UPGRADE_ORDER
+	SHIP_ORDER
 } from '#lib/games/nebula-dash/game/catalog.js';
 import { formatDailyLabel } from '#lib/games/nebula-dash/game/engine-spawn.js';
 import type { NebulaRunSummary } from '#lib/games/nebula-dash/game/events.js';
@@ -18,10 +14,16 @@ import type {
 	ShipClassId
 } from '#lib/games/nebula-dash/game/types.js';
 import type { NebulaSaveData } from '#lib/games/nebula-dash/progression/types.js';
+import { NebulaPauseModal } from '#lib/games/nebula-dash/renderer/nebula-pause-modal.js';
 import { createSpriteDataUri } from '#lib/games/nebula-dash/renderer/svg-defs.js';
 
 export interface NebulaModalCallbacks {
-	readonly onDeploy: (difficulty: DifficultyId, ship: ShipClassId, dailyMode: boolean) => void;
+	readonly onDeploy: (
+		difficulty: DifficultyId,
+		ship: ShipClassId,
+		dailyMode: boolean,
+		bossRush: boolean
+	) => void;
 	readonly onResume: () => void;
 	readonly onRestart: () => void;
 	readonly onMainMenu: () => void;
@@ -41,15 +43,15 @@ function node<K extends keyof HTMLElementTagNameMap>(
 
 export class NebulaModals {
 	readonly menuOverlay: HTMLDivElement;
-	readonly pauseOverlay: HTMLDivElement;
+	private readonly pauseModal: NebulaPauseModal;
 	readonly resultOverlay: HTMLDivElement;
 
 	private selectedShip: ShipClassId = 'valkyrie';
 	private selectedDiff: DifficultyId = 'ace';
 	private dailyMode = false;
+	private bossRush = false;
 	private readonly dailyBtn: HTMLButtonElement;
-	private readonly pauseMetaEl: HTMLParagraphElement;
-	private readonly pauseLoadoutEl: HTMLDivElement;
+	private readonly bossRushBtn: HTMLButtonElement;
 	private readonly shipBtns: Map<ShipClassId, HTMLButtonElement> = new Map();
 	private readonly diffBtns: Map<DifficultyId, HTMLButtonElement> = new Map();
 	private readonly diffBestEls: Map<DifficultyId, HTMLSpanElement> = new Map();
@@ -173,7 +175,7 @@ export class NebulaModals {
 				'WASD / Drag · Space Dash · E EMP · 1-3 / Q Swap · T Auto-Fire'
 			)
 		);
-		const actionWrap = node('div', 'flex items-center gap-2');
+		const actionWrap = node('div', 'flex flex-wrap items-center gap-2');
 		this.dailyBtn = node(
 			'button',
 			'border border-(--ka-border) bg-(--ka-subtle) px-3 py-2.5 text-xs font-semibold text-(--ka-ink-secondary) transition hover:border-(--ka-border-strong)',
@@ -183,10 +185,22 @@ export class NebulaModals {
 		this.dailyBtn.dataset.active = 'false';
 		this.dailyBtn.addEventListener('click', () => {
 			this.dailyMode = !this.dailyMode;
-			this.dailyBtn.dataset.active = this.dailyMode ? 'true' : 'false';
-			this.dailyBtn.style.borderColor = this.dailyMode ? '#68c3c9' : '';
-			this.dailyBtn.style.color = this.dailyMode ? '#68c3c9' : '';
+			if (this.dailyMode) this.bossRush = false;
+			this.refreshModeButtons();
 			this.dailyBtn.blur();
+		});
+		this.bossRushBtn = node(
+			'button',
+			'border border-(--ka-border) bg-(--ka-subtle) px-3 py-2.5 text-xs font-semibold text-(--ka-ink-secondary) transition hover:border-(--ka-border-strong)',
+			'Boss Rush'
+		);
+		this.bossRushBtn.dataset.testid = 'nebula-boss-rush-toggle';
+		this.bossRushBtn.dataset.active = 'false';
+		this.bossRushBtn.addEventListener('click', () => {
+			this.bossRush = !this.bossRush;
+			if (this.bossRush) this.dailyMode = false;
+			this.refreshModeButtons();
+			this.bossRushBtn.blur();
 		});
 		const deployBtn = node(
 			'button',
@@ -195,69 +209,20 @@ export class NebulaModals {
 		);
 		deployBtn.dataset.testid = 'nebula-deploy-btn';
 		deployBtn.addEventListener('click', () => {
-			callbacks.onDeploy(this.selectedDiff, this.selectedShip, this.dailyMode);
+			callbacks.onDeploy(this.selectedDiff, this.selectedShip, this.dailyMode, this.bossRush);
 			deployBtn.blur();
 		});
-		actionWrap.append(this.dailyBtn, deployBtn);
+		actionWrap.append(this.dailyBtn, this.bossRushBtn, deployBtn);
 		footer.append(actionWrap);
 		menuCard.append(titleWrap, shipSection, diffSection, footer);
 		this.menuOverlay.append(menuCard);
+		host.append(this.menuOverlay);
 
-		// PAUSE OVERLAY
-		this.pauseOverlay = node(
-			'div',
-			'absolute inset-0 z-30 hidden items-center justify-center bg-black/58 p-4 backdrop-blur-xs'
-		);
-		this.pauseOverlay.dataset.testid = 'nebula-pause-overlay';
-		const pauseCard = node(
-			'div',
-			'flex w-full max-w-sm flex-col gap-3 border border-(--ka-border) bg-(--ka-surface) p-6 text-center text-(--ka-ink)'
-		);
-		pauseCard.append(
-			node(
-				'p',
-				'text-[11px] font-semibold tracking-[0.14em] text-(--ka-ink-muted) uppercase',
-				'Suspended'
-			),
-			node('h2', 'text-xl font-semibold', 'Flight Paused')
-		);
-		this.pauseMetaEl = node('p', 'font-mono text-[11px] text-(--ka-ink-secondary)', '');
-		this.pauseLoadoutEl = node(
-			'div',
-			'flex flex-wrap justify-center gap-1 border-y border-(--ka-border) py-2.5 empty:hidden'
-		);
-		this.pauseLoadoutEl.dataset.testid = 'nebula-pause-loadout';
-		pauseCard.append(this.pauseMetaEl, this.pauseLoadoutEl);
-		const resumeBtn = node(
-			'button',
-			'mt-2 border border-[#136f75] bg-[#136f75] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0f595e]',
-			'Resume'
-		);
-		resumeBtn.dataset.testid = 'nebula-resume-btn';
-		resumeBtn.addEventListener('click', () => {
-			callbacks.onResume();
-			resumeBtn.blur();
+		this.pauseModal = new NebulaPauseModal(host, {
+			onResume: callbacks.onResume,
+			onRestart: callbacks.onRestart,
+			onMainMenu: callbacks.onMainMenu
 		});
-		const pRestartBtn = node(
-			'button',
-			'border border-(--ka-border) bg-(--ka-subtle) px-4 py-2 text-sm font-medium hover:border-(--ka-border-strong)',
-			'Restart Sortie'
-		);
-		pRestartBtn.addEventListener('click', () => {
-			callbacks.onRestart();
-			pRestartBtn.blur();
-		});
-		const pMenuBtn = node(
-			'button',
-			'border border-(--ka-border) bg-(--ka-canvas) px-4 py-2 text-sm font-medium text-(--ka-ink-secondary) hover:text-(--ka-ink)',
-			'Main Menu'
-		);
-		pMenuBtn.addEventListener('click', () => {
-			callbacks.onMainMenu();
-			pMenuBtn.blur();
-		});
-		pauseCard.append(resumeBtn, pRestartBtn, pMenuBtn);
-		this.pauseOverlay.append(pauseCard);
 
 		// GAME OVER / VICTORY
 		this.resultOverlay = node(
@@ -327,18 +292,37 @@ export class NebulaModals {
 		resCard.append(resHead, scoreRow, this.resultStats, resActions);
 		this.resultOverlay.append(resCard);
 
-		host.append(this.menuOverlay, this.pauseOverlay, this.resultOverlay);
+		host.append(this.resultOverlay);
 		this.refreshSelectionStyles();
 	}
 
-	getSelection(): { difficulty: DifficultyId; ship: ShipClassId; dailyMode: boolean } {
-		return { difficulty: this.selectedDiff, ship: this.selectedShip, dailyMode: this.dailyMode };
+	getSelection(): {
+		difficulty: DifficultyId;
+		ship: ShipClassId;
+		dailyMode: boolean;
+		bossRush: boolean;
+	} {
+		return {
+			difficulty: this.selectedDiff,
+			ship: this.selectedShip,
+			dailyMode: this.dailyMode,
+			bossRush: this.bossRush
+		};
 	}
 
 	setSelection(difficulty: DifficultyId, ship: ShipClassId): void {
 		this.selectedDiff = difficulty;
 		this.selectedShip = ship;
 		this.refreshSelectionStyles();
+	}
+
+	private refreshModeButtons(): void {
+		this.dailyBtn.dataset.active = this.dailyMode ? 'true' : 'false';
+		this.dailyBtn.style.borderColor = this.dailyMode ? '#68c3c9' : '';
+		this.dailyBtn.style.color = this.dailyMode ? '#68c3c9' : '';
+		this.bossRushBtn.dataset.active = this.bossRush ? 'true' : 'false';
+		this.bossRushBtn.style.borderColor = this.bossRush ? '#d66970' : '';
+		this.bossRushBtn.style.color = this.bossRush ? '#d66970' : '';
 	}
 
 	private refreshSelectionStyles(): void {
@@ -352,6 +336,7 @@ export class NebulaModals {
 			btn.style.borderColor = active ? '#68c3c9' : '';
 			btn.dataset.selected = active ? 'true' : 'false';
 		}
+		this.refreshModeButtons();
 	}
 
 	sync(
@@ -366,41 +351,11 @@ export class NebulaModals {
 
 		this.menuOverlay.classList.toggle('hidden', !isMenu);
 		this.menuOverlay.classList.toggle('flex', isMenu);
-		this.pauseOverlay.classList.toggle('hidden', !isPaused);
-		this.pauseOverlay.classList.toggle('flex', isPaused);
+		this.pauseModal.sync(isPaused, summary, player);
 		this.resultOverlay.classList.toggle('hidden', !isResult);
 		this.resultOverlay.classList.toggle('flex', isResult);
 
-		if (isPaused) {
-			const modeTag = summary.dailyMode ? 'Daily Op' : DIFFICULTIES[summary.difficulty].label;
-			this.pauseMetaEl.textContent = `${modeTag} · Sector ${summary.sectorNum} · W${summary.waveNum}/${summary.waveTotal}`;
-			this.pauseLoadoutEl.replaceChildren();
-			for (let i = 0; i < MODULE_ORDER.length; i += 1) {
-				const id = MODULE_ORDER[i];
-				const r = player.modules[id];
-				if (r <= 0) continue;
-				this.pauseLoadoutEl.append(
-					node(
-						'span',
-						'border border-[#68c3c9]/45 bg-(--ka-subtle) px-2 py-0.5 text-[10px] font-medium text-[#68c3c9]',
-						`${MODULES[id].name} R${r}`
-					)
-				);
-			}
-			for (let i = 0; i < SHOP_UPGRADE_ORDER.length; i += 1) {
-				const id = SHOP_UPGRADE_ORDER[i];
-				const lvl = player.shopLevels[id];
-				if (lvl <= 0 || id === 'repair') continue;
-				this.pauseLoadoutEl.append(
-					node(
-						'span',
-						'border border-(--ka-border) bg-(--ka-canvas) px-2 py-0.5 text-[10px] font-medium text-(--ka-ink-secondary)',
-						`${SHOP_UPGRADES[id].name} L${lvl}`
-					)
-				);
-			}
-			return;
-		}
+		if (isPaused) return;
 
 		if (isMenu) {
 			for (const id of DIFFICULTY_ORDER) {
@@ -414,21 +369,22 @@ export class NebulaModals {
 			return;
 		}
 
-		const key = `${phase}|${summary.score}|${summary.kills}|${summary.bossesDefeated}`;
+		const key = `${phase}|${summary.score}|${summary.kills}|${summary.bossesDefeated}|${summary.bossRush}`;
 		if (key === this.lastResultKey) return;
 		this.lastResultKey = key;
 
 		const isWin = phase === 'victory';
+		const modePrefix = summary.bossRush ? 'Boss Rush' : DIFFICULTIES[summary.difficulty].label;
 		this.resultKicker.textContent = isWin
-			? `${DIFFICULTIES[summary.difficulty].label} · Campaign Cleared`
-			: `${DIFFICULTIES[summary.difficulty].label} · Sector ${summary.sectorNum}`;
+			? `${modePrefix} · ${summary.bossRush ? 'Gauntlet Cleared' : 'Campaign Cleared'}`
+			: `${modePrefix} · ${summary.bossRush ? 'Encounter' : 'Sector'} ${summary.sectorNum}`;
 		this.resultTitle.textContent = isWin ? 'Singularity Neutralized' : 'Signal Lost';
 		this.resultScore.textContent = summary.score.toLocaleString();
 		this.resultMedal.textContent = evaluateNebulaMedal(
 			summary.score,
 			summary.difficulty
 		).toUpperCase();
-		this.endlessBtn.classList.toggle('hidden', !isWin);
+		this.endlessBtn.classList.toggle('hidden', !isWin || summary.bossRush);
 
 		this.resultStats.replaceChildren();
 		const rows: [string, string][] = [
@@ -449,7 +405,7 @@ export class NebulaModals {
 
 	destroy(): void {
 		this.menuOverlay.remove();
-		this.pauseOverlay.remove();
+		this.pauseModal.destroy();
 		this.resultOverlay.remove();
 	}
 }

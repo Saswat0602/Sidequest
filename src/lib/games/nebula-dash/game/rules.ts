@@ -25,8 +25,14 @@ export function evaluateNebulaMedal(score: number, difficulty: DifficultyId): Ne
 	return 'none';
 }
 
-export function computeMinNebulaRunMs(sectorReached: number): number {
+export function computeMinNebulaRunMs(
+	sectorReached: number,
+	mode: 'campaign' | 'boss-rush' = 'campaign'
+): number {
 	const s = Math.max(1, Math.min(50, Math.floor(sectorReached)));
+	if (mode === 'boss-rush') {
+		return NEBULA_MIN_RUN_DURATION_MS + (Math.min(3, s) - 1) * 10_000;
+	}
 	return NEBULA_MIN_RUN_DURATION_MS + (s - 1) * 14_000;
 }
 

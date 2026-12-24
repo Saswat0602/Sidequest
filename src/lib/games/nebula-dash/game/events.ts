@@ -85,6 +85,7 @@ export interface NebulaRunSummary {
 	readonly elapsedMs: number;
 	readonly endlessMode: boolean;
 	readonly dailyMode: boolean;
+	readonly bossRush: boolean;
 	readonly victory: boolean;
 	readonly hull: number;
 	readonly maxHull: number;

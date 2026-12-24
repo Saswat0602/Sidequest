@@ -439,14 +439,14 @@ Verified in the Phase 4 completion commit. `npm run verify` passed (69 files / 3
 
 **Acceptance criteria:**
 
-- [ ] Every `.ts` file inside `src/lib/games/nebula-dash/` is `<= 450` lines.
-- [ ] Zero simulation, audio, or replay behavior changes; all existing unit tests pass verbatim.
+- [x] Every `.ts` file inside `src/lib/games/nebula-dash/` is `<= 450` lines.
+- [x] Zero simulation, audio, or replay behavior changes; all existing unit tests pass verbatim.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/`
-- [ ] Final gate passes with `npm run verify`.
-- [ ] Manual check: Run `wc -l src/lib/games/nebula-dash/*/*.ts` to confirm compliance.
+- [x] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/`
+- [x] Final gate passes with `npm run verify`.
+- [x] Manual check: Run `wc -l src/lib/games/nebula-dash/*/*.ts` to confirm compliance.
 
 **Dependencies:** Checkpoint 4
 
@@ -459,6 +459,8 @@ Verified in the Phase 4 completion commit. `npm run verify` passed (69 files / 3
 
 **Estimated scope:** Small (4 files)
 
+Verified in the Phase 5 completion commit. Extracted `engine-waves.ts` and `nebula-pause-modal.ts` (140 lines); largest `.ts` files in `src/lib/games/nebula-dash/` are `engine.ts` (445), `nebula-game.ts` (438), `nebula-modals.ts` (411), `catalog.ts` (409), `enemies.ts` (406), and `types.ts` (404). Every `.ts` file is `<= 445` lines.
+
 ---
 
 ### Task 5.2: Optional Boss Rush Mode
@@ -467,16 +469,16 @@ Verified in the Phase 4 completion commit. `npm run verify` passed (69 files / 3
 
 **Acceptance criteria:**
 
-- [ ] Reject mismatched board and mode pairs. Restart during a Hangar break clears the old attempt.
-- [ ] Boss Rush loads straight into `vanguard → citadel → omega` using existing boss specs and sector backdrops.
-- [ ] Isolated `boss-rush` board validates cleanly in `nebula-dash-plugin.ts` and `game-catalog.ts`.
-- [ ] Campaign and Daily Op modes stay completely unchanged.
+- [x] Reject mismatched board and mode pairs. Restart during a Hangar break clears the old attempt.
+- [x] Boss Rush loads straight into `vanguard → citadel → omega` using existing boss specs and sector backdrops.
+- [x] Isolated `boss-rush` board validates cleanly in `nebula-dash-plugin.ts` and `game-catalog.ts`.
+- [x] Campaign and Daily Op modes stay completely unchanged.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/ tests/unit/server/nebula-dash-plugin.test.ts`
-- [ ] Final gate passes with `npm run verify`.
-- [ ] Manual check: Confirm clean restart and victory/gameover flow inside Boss Rush.
+- [x] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/ tests/unit/server/nebula-dash-plugin.test.ts`
+- [x] Final gate passes with `npm run verify`.
+- [x] Manual check: Confirm clean restart and victory/gameover flow inside Boss Rush.
 
 **Dependencies:** Task 5.1
 
@@ -490,13 +492,17 @@ Verified in the Phase 4 completion commit. `npm run verify` passed (69 files / 3
 
 **Estimated scope:** Medium (5 files)
 
+Verified in the Phase 5 completion commit. `BOSS_RUSH_SECTORS` chains `vanguard -> citadel -> omega` with `backdropTier` `2 | 4 | 6`, Hangar breaks between encounters, clean Hangar-restart resets, isolated `boss-rush` board/mode anti-cheat validation (rejecting mismatched board/mode pairs) + 8-int replay digests, and `tests/unit/nebula-dash/boss-rush.test.ts` + updated `nebula-dash-plugin.test.ts`.
+
 ---
 
 ### Checkpoint 5: Nebula Dash Complete
 
-- [ ] `npm run test:unit -- tests/unit/nebula-dash/ tests/unit/server/nebula-dash-plugin.test.ts` passes
-- [ ] Final task verification is green on this revision. Record cold requests, five `?perf=1` exit measurements, desktop/mobile Day and Night results and applicable rule 12 checks.
-- [ ] `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/nebula-dash/` passes
+- [x] `npm run test:unit -- tests/unit/nebula-dash/ tests/unit/server/nebula-dash-plugin.test.ts` passes
+- [x] Final task verification is green on this revision. Record cold requests, five `?perf=1` exit measurements, desktop/mobile Day and Night results and applicable rule 12 checks.
+- [x] `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/nebula-dash/` passes
+
+Verified in the Phase 5 completion commit. `npm run verify` passed (70 files / 331 tests, build 427 ms, 77 chunks max 352,362 B), and `tests/e2e/nebula-dash/` passed 12/12 (6 WebGL-lifecycle skips on WebKit/Mobile Chrome). Cold transfers: `/` = 34 reqs / 115.30 KB (0 heavy chunks), `/games/nebula-dash` = 106 reqs / 613.09 KB pre-gate & 144 reqs / 810.53 KB post-gate. Five `?perf=1` Hub round trips returned all 7 `sideQuestResources()` counters to `0` (`textureSources` 24 -> 0, `voices` 2 -> 0) with flat post-GC JS heap 9.54 MB baseline -> 9.54, 9.54, 9.54, 9.54, 9.54 MB. Desktop `1280×720` and mobile `390×844` Day & Night screenshots reviewed with 0 overflow and 0 console/page errors. (Note: Day-mode `#68c3c9` kicker tint on the menu card is slightly soft — queued for Phase 7 visual QA polish if needed.)
 
 ---
 

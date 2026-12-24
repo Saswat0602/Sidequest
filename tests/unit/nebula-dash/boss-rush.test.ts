@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest';
+import { markEnemyDamaged } from '#lib/games/nebula-dash/game/combat.js';
+import { NebulaSimulation } from '#lib/games/nebula-dash/game/engine.js';
+import { BOSS_RUSH_SECTORS } from '#lib/games/nebula-dash/game/sectors.js';
+import type { NebulaInputFrame } from '#lib/games/nebula-dash/game/types.js';
+import {
+	createDefaultNebulaSave,
+	createNebulaScoreSubmission,
+	mergeNebulaSaves,
+	recordNebulaRun
+} from '#lib/games/nebula-dash/progression/save.js';
+
+function idleInput(): NebulaInputFrame {
+	return {
+		moveX: 0,
+		moveY: 0,
+		pointerActive: false,
+		pointerTargetX: 0,
+		pointerTargetY: 0,
+		firing: false,
+		autoFireTogglePressed: false,
+		dashPressed: false,
+		empPressed: false,
+		swapShip: null,
+		cycleShipDelta: 0
+	};
+}
+
+describe('Nebula Dash Boss Rush mode', () => {
+	it('chains vanguard -> citadel -> omega with Hangar breaks, resets cleanly from Hangar, and ends on victory', () => {
+		expect(BOSS_RUSH_SECTORS.map((s) => s.boss?.id)).toEqual(['vanguard', 'citadel', 'omega']);
+		expect(BOSS_RUSH_SECTORS.map((s) => s.backdropTier)).toEqual([2, 4, 6]);
+		const sim = new NebulaSimulation();
+		const input = idleInput();
+		sim.autoFire = false;
+
+		sim.startRun('ace', 'valkyrie', 42, true, true);
+		expect(sim.bossRush).toBe(true);
+		expect(sim.dailyMode).toBe(false);
+		expect(sim.currentSector.boss?.id).toBe('vanguard');
+
+		// Advance past boss-warning -> spawn-boss
+		for (let i = 0; i < 120; i += 1) sim.step(input, 1 / 60);
+		expect(sim.bossSlot?.bossId).toBe('vanguard');
+		expect(sim.getSummary().bossRush).toBe(true);
+
+		// Kill Vanguard -> enters Hangar break
+		if (sim.bossSlot) {
+			markEnemyDamaged(sim.bossSlot, 99_999, '#fff', sim.pools, () => 0.5, sim.events);
+		}
+		for (let i = 0; i < 110; i += 1) {
+			if (sim.phase === 'hangar') break;
+			sim.step(input, 1 / 60);
+		}
+		expect(sim.phase).toBe('hangar');
+		expect(sim.bossesDefeated).toBe(1);
+
+		// Restart during Hangar break clears the old attempt completely
+		sim.startRun('veteran', 'titan', 99, false, true);
+		expect(sim.phase).toBe('playing');
+		expect(sim.score).toBe(0);
+		expect(sim.scrap).toBe(0);
+		expect(sim.bossesDefeated).toBe(0);
+		expect(sim.hangarDraftChoices).toEqual([]);
+		expect(sim.sectorIndex).toBe(0);
+		expect(sim.currentSector.boss?.id).toBe('vanguard');
+
+		// Progress Vanguard -> Hangar -> Citadel -> Hangar -> Omega -> Victory
+		for (const expectedBoss of ['vanguard', 'citadel', 'omega'] as const) {
+			for (let i = 0; i < 180; i += 1) {
+				if (sim.bossSlot) break;
+				sim.step(input, 1 / 60);
+			}
+			expect(sim.bossSlot?.bossId).toBe(expectedBoss);
+			if (sim.bossSlot) {
+				sim.bossSlot.turret0.hp = 0;
+				sim.bossSlot.turret1.hp = 0;
+				markEnemyDamaged(sim.bossSlot, 99_999, '#fff', sim.pools, () => 0.5, sim.events);
+			}
+			for (let i = 0; i < 120; i += 1) {
+				if (sim.phase === 'hangar' || sim.phase === 'victory') break;
+				sim.step(input, 1 / 60);
+			}
+			if (expectedBoss !== 'omega') {
+				expect(sim.phase).toBe('hangar');
+				sim.launchNextSector();
+			} else {
+				expect(sim.phase).toBe('victory');
+				expect(sim.bossesDefeated).toBe(3);
+			}
+		}
+		// Endless mode stays disabled after Boss Rush victory
+		sim.continueEndless();
+		expect(sim.phase).toBe('victory');
+	});
+
+	it('isolates Boss Rush save records and emits 8-int replay payloads', () => {
+		const base = createDefaultNebulaSave();
+		const res = recordNebulaRun(base, {
+			difficulty: 'ace',
+			startShip: 'spectre',
+			score: 36_000,
+			sectorReached: 3,
+			kills: 3,
+			elitesDestroyed: 0,
+			bossesDefeated: 3,
+			maxCombo: 2.5,
+			durationMs: 42_000,
+			victory: true,
+			bossRush: true
+		});
+		expect(res.save.records.ace.bestScore).toBe(0);
+		expect(res.save.bossRushBestScore).toBe(36_000);
+		expect(res.save.bossRushVictories).toBe(1);
+		const merged = mergeNebulaSaves(res.save, base);
+		expect(merged.bossRushBestScore).toBe(36_000);
+
+		const sub = createNebulaScoreSubmission(
+			{
+				difficulty: 'ace',
+				startShip: 'spectre',
+				score: 36_000,
+				sectorReached: 3,
+				kills: 3,
+				elitesDestroyed: 0,
+				bossesDefeated: 3,
+				maxCombo: 2.5,
+				durationMs: 42_000,
+				victory: true,
+				bossRush: true
+			},
+			'tok-br'
+		);
+		expect(sub.boardKey).toBe('boss-rush');
+		expect(sub.replay).toEqual([1, 2, 42_000, 3, 3, 3, 25, 1]);
+		expect(sub.meta?.mode).toBe('boss-rush');
+	});
+});

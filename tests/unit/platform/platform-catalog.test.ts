@@ -66,7 +66,8 @@ describe('Platform game catalog, theme & storage helpers', () => {
 		expect(nebula?.leaderboard?.primaryOptions.map((o) => o.id)).toEqual([
 			'veteran',
 			'ace',
-			'nightmare'
+			'nightmare',
+			'boss-rush'
 		]);
 
 		const skyhook = getGameBySlug('skyhook');

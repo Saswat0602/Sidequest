@@ -16,6 +16,8 @@ export interface NebulaSaveData {
 	readonly autoFire: boolean;
 	readonly muted: boolean;
 	readonly records: Readonly<Record<DifficultyId, NebulaDifficultyRecord>>;
+	readonly bossRushBestScore?: number;
+	readonly bossRushVictories?: number;
 }
 
 export interface NebulaRunReport {
@@ -29,4 +31,5 @@ export interface NebulaRunReport {
 	readonly maxCombo: number;
 	readonly durationMs: number;
 	readonly victory: boolean;
+	readonly bossRush?: boolean;
 }

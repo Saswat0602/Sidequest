@@ -9,17 +9,17 @@ import {
 	stepEnemyBulletsAndBeams,
 	stepPlayerBullets
 } from '#lib/games/nebula-dash/game/combat.js';
-import { stepEnemyAI } from '#lib/games/nebula-dash/game/enemies.js';
 import {
 	clearSpawnTelegraphs,
 	countActiveTelegraphs,
 	createSpawnTelegraphPool,
-	evaluateWaveClear,
-	spawnNextFromQueue,
-	spawnSectorBoss,
-	stepSpawnTelegraphs,
 	type SpawnTelegraph
 } from '#lib/games/nebula-dash/game/engine-spawn.js';
+import {
+	buildSimSummary,
+	stepSimEncounter,
+	sweepSimKills
+} from '#lib/games/nebula-dash/game/engine-waves.js';
 import {
 	createEmptyFrameEvents,
 	resetFrameEvents,
@@ -44,14 +44,15 @@ import { NebulaPools } from '#lib/games/nebula-dash/game/pools.js';
 import {
 	applyPlayerDamage,
 	collectRemainingScrapPickups,
-	sweepKilledEnemiesInPools,
 	type SweepMetrics
 } from '#lib/games/nebula-dash/game/resolution.js';
-import { buildSectorSpec, CAMPAIGN_SECTOR_COUNT } from '#lib/games/nebula-dash/game/sectors.js';
-import { buildNebulaRunSummary } from '#lib/games/nebula-dash/game/summary.js';
+import {
+	BOSS_RUSH_SECTORS,
+	buildBossRushSector,
+	buildSectorSpec
+} from '#lib/games/nebula-dash/game/sectors.js';
 import {
 	createMulberry32,
-	NEBULA_WORLD_H,
 	type DifficultyId,
 	type EnemySlot,
 	type ModuleId,
@@ -75,6 +76,7 @@ export class NebulaSimulation {
 	startShip: ShipClassId = 'valkyrie';
 	autoFire = true;
 	dailyMode = false;
+	bossRush = false;
 	simTime = 0;
 	elapsedMs = 0;
 	score = 0;
@@ -127,7 +129,7 @@ export class NebulaSimulation {
 	}
 
 	getSectorProgress(): number {
-		if (this.bossSlot) return 1;
+		if (this.bossSlot || this.currentSector.waves.length === 0) return 1;
 		const pending =
 			this.spawnQueue.length +
 			countActiveTelegraphs(this.telegraphs) +
@@ -135,7 +137,13 @@ export class NebulaSimulation {
 		return Math.min(1, Math.max(0.05, 1 - pending / Math.max(1, this.waveTotalEnemies)));
 	}
 
-	startRun(difficulty: DifficultyId, shipId: ShipClassId, seed = 1337, dailyMode = false): void {
+	startRun(
+		difficulty: DifficultyId,
+		shipId: ShipClassId,
+		seed = 1337,
+		dailyMode = false,
+		bossRush = false
+	): void {
 		this.rng = createMulberry32(seed);
 		this.nextEnemyUid = 1;
 		this.pools.clearAll();
@@ -143,7 +151,8 @@ export class NebulaSimulation {
 		resetFrameEvents(this.events);
 		this.difficulty = difficulty;
 		this.startShip = shipId;
-		this.dailyMode = dailyMode;
+		this.dailyMode = bossRush ? false : dailyMode;
+		this.bossRush = bossRush;
 		this.player = createFreshPlayer(shipId);
 		this.simTime = 0;
 		this.elapsedMs = 0;
@@ -173,6 +182,8 @@ export class NebulaSimulation {
 		clearSpawnTelegraphs(this.telegraphs);
 		this.bossSlot = null;
 		this.bannerRemaining = 0;
+		this.hangarDraftChoices = [];
+		this.selectedDraftModule = null;
 		resetFrameEvents(this.events);
 	}
 
@@ -209,7 +220,7 @@ export class NebulaSimulation {
 	}
 
 	continueEndless(): void {
-		if (this.phase !== 'victory') return;
+		if (this.phase !== 'victory' || this.bossRush) return;
 		this.endlessMode = true;
 		this.openHangar();
 	}
@@ -297,7 +308,7 @@ export class NebulaSimulation {
 			(dmg) => this.damagePlayer(dmg),
 			() => this.onGraze()
 		);
-		this.stepWaveAndEnemies(dt, effDt, activeEnemies);
+		this.stepEncounter(dt, effDt, activeEnemies);
 		this.sweepKilledEnemies();
 		stepPickupsAndFx(
 			this.pools,
@@ -312,27 +323,35 @@ export class NebulaSimulation {
 
 	private beginSector(index: number): void {
 		this.sectorIndex = index;
-		this.currentSector = buildSectorSpec(index);
+		this.currentSector = this.bossRush ? buildBossRushSector(index) : buildSectorSpec(index);
 		this.waveIndex = 0;
 		this.waveClearDelay = 0;
 		this.bossSpawned = false;
 		this.bossWarningIssued = false;
 		this.bossSlot = null;
+		this.spawnQueue = [];
 		this.pools.clearPool(this.pools.beams);
 		clearSpawnTelegraphs(this.telegraphs);
-		const tag = this.dailyMode ? 'DAILY OP' : DIFFICULTIES[this.difficulty].label.toUpperCase();
+		const tag = this.bossRush
+			? 'BOSS RUSH'
+			: this.dailyMode
+				? 'DAILY OP'
+				: DIFFICULTIES[this.difficulty].label.toUpperCase();
 		this.setBanner(
-			`SECTOR ${String(this.currentSector.num).padStart(2, '0')} · ${tag}`,
+			this.bossRush
+				? `ENCOUNTER ${this.currentSector.num} / ${BOSS_RUSH_SECTORS.length} · ${tag}`
+				: `SECTOR ${String(this.currentSector.num).padStart(2, '0')} · ${tag}`,
 			this.currentSector.name.toUpperCase(),
-			false,
+			this.bossRush,
 			1.9
 		);
-		this.queueWave(0, false);
+		if (this.currentSector.waves.length > 0) this.queueWave(0, false);
 	}
 
 	private queueWave(waveIdx: number, announce = true): void {
 		this.waveIndex = waveIdx;
 		const waveDef = this.currentSector.waves[waveIdx];
+		if (!waveDef) return;
 		this.spawnQueue = buildWaveQueue(waveDef, DIFFICULTIES[this.difficulty], this.rng);
 		this.waveTotalEnemies = Math.max(1, this.spawnQueue.length);
 		this.spawnTimer = 0.5;
@@ -346,141 +365,27 @@ export class NebulaSimulation {
 		}
 	}
 
-	private stepWaveAndEnemies(dt: number, effDt: number, activeCount: number): void {
-		const diff = DIFFICULTIES[this.difficulty];
-		const allocUid = (): number => this.nextEnemyUid++;
-		stepSpawnTelegraphs(
-			this.telegraphs,
-			this.pools,
-			effDt,
-			this.sectorIndex,
-			diff,
-			this.rng,
-			allocUid
-		);
-
-		if (this.spawnQueue.length > 0) {
-			this.spawnTimer -= effDt;
-			if (this.spawnTimer <= 0) {
-				const next = this.spawnQueue.pop();
-				const waveDef = this.currentSector.waves[this.waveIndex];
-				if (next) {
-					spawnNextFromQueue(
-						next,
-						waveDef.formation,
-						this.telegraphs,
-						this.pools,
-						this.sectorIndex,
-						diff,
-						this.rng,
-						allocUid
-					);
-				}
-				this.spawnTimer = waveDef.interval / Math.sqrt(diff.spawnMult);
-			}
-		} else if (activeCount === 0 && countActiveTelegraphs(this.telegraphs) === 0) {
-			this.advanceClearedWave(dt, diff, allocUid);
-		}
-
-		for (let i = 0; i < this.pools.enemies.length; i += 1) {
-			const e = this.pools.enemies[i];
-			if (!e.active || e.pendingKill) continue;
-			stepEnemyAI(
-				e,
-				this.player,
-				diff,
-				dt,
-				effDt,
-				this.pools,
-				this.rng,
-				this.events,
-				allocUid,
-				this.sectorIndex,
-				activeCount,
-				(name, phase) => this.setBanner(name.toUpperCase(), `PHASE ${phase} OVERDRIVE`, true, 1.7)
-			);
-			if (!e.isBoss && e.y > NEBULA_WORLD_H + 72) {
-				e.active = false;
-				continue;
-			}
-			const hitR = e.radius + this.player.radius * 0.78;
-			const dx = e.x - this.player.x;
-			const dy = e.y - this.player.y;
-			if (dx * dx + dy * dy <= hitR * hitR) {
-				this.damagePlayer(e.isBoss ? 30 : 22);
-				if (!e.isBoss) markEnemyDamaged(e, 50, '#d66970', this.pools, this.rng, this.events);
-			}
-		}
-	}
-
-	private advanceClearedWave(
-		dt: number,
-		diff: (typeof DIFFICULTIES)[DifficultyId],
-		allocUid: () => number
-	): void {
-		const dec = evaluateWaveClear(
-			this.waveClearDelay,
-			dt,
-			this.waveIndex,
-			this.currentSector.waves.length,
-			this.currentSector.boss !== null,
-			this.bossSpawned,
-			this.bossWarningIssued
-		);
-		this.waveClearDelay = dec.nextDelay;
-		if (dec.action === 'next-wave') {
-			this.queueWave(this.waveIndex + 1, true);
-		} else if (dec.action === 'boss-warning' && this.currentSector.boss) {
-			this.bossWarningIssued = true;
-			this.events.bossWarning = true;
-			this.setBanner(
-				'WARNING · HOSTILE DREADNOUGHT',
-				this.currentSector.boss.name.toUpperCase(),
-				true,
-				1.8
-			);
-		} else if (dec.action === 'spawn-boss') {
-			this.bossSpawned = true;
-			this.bossSlot = spawnSectorBoss(
-				this.pools,
-				this.currentSector,
-				this.sectorIndex,
-				diff,
-				this.events,
-				allocUid
-			);
-		} else if (dec.action === 'sector-done') {
-			this.collectRemainingScrap();
-			if (this.sectorIndex === CAMPAIGN_SECTOR_COUNT - 1 && !this.endlessMode) {
+	private stepEncounter(dt: number, effDt: number, activeCount: number): void {
+		stepSimEncounter(this, dt, effDt, activeCount, {
+			rng: this.rng,
+			allocUid: (): number => this.nextEnemyUid++,
+			onBanner: (k, t, d, dur) => this.setBanner(k, t, d, dur),
+			onDamagePlayer: (dmg) => this.damagePlayer(dmg),
+			onQueueWave: (idx, ann) => this.queueWave(idx, ann),
+			onSectorCleared: (isFinal) => {
+				this.collectRemainingScrap();
+				if (!isFinal) this.openHangar();
+			},
+			onCampaignVictory: () => {
 				this.victory = true;
 				this.phase = 'victory';
 				this.events.victory = true;
-			} else {
-				this.openHangar();
 			}
-		}
+		});
 	}
 
 	private sweepKilledEnemies(): void {
-		const s = this.sweepScratch;
-		s.kills = this.kills;
-		s.elitesDestroyed = this.elitesDestroyed;
-		s.bossesDefeated = this.bossesDefeated;
-		s.score = this.score;
-		s.combo = this.combo;
-		s.maxCombo = this.maxCombo;
-		s.comboTimer = this.comboTimer;
-		s.lastComboMilestone = this.lastComboMilestone;
-		sweepKilledEnemiesInPools(this.pools, this.player, this.stats, this.rng, this.events, s);
-		this.kills = s.kills;
-		this.elitesDestroyed = s.elitesDestroyed;
-		this.bossesDefeated = s.bossesDefeated;
-		this.score = s.score;
-		this.combo = s.combo;
-		this.maxCombo = s.maxCombo;
-		this.comboTimer = s.comboTimer;
-		this.lastComboMilestone = s.lastComboMilestone;
-		if (s.bossCleared) this.bossSlot = null;
+		sweepSimKills(this, this.stats, this.rng, this.sweepScratch);
 	}
 
 	private damagePlayer(rawAmount: number): void {
@@ -535,38 +440,6 @@ export class NebulaSimulation {
 	}
 
 	getSummary(): NebulaRunSummary {
-		const nextSector = buildSectorSpec(this.sectorIndex + 1);
-		return buildNebulaRunSummary({
-			difficulty: this.difficulty,
-			startShip: this.startShip,
-			autoFire: this.autoFire,
-			score: this.score,
-			scrap: this.scrap,
-			kills: this.kills,
-			elitesDestroyed: this.elitesDestroyed,
-			bossesDefeated: this.bossesDefeated,
-			grazeCount: this.grazeCount,
-			combo: this.combo,
-			maxCombo: this.maxCombo,
-			comboTimer: this.comboTimer,
-			currentSector: this.currentSector,
-			nextSectorName: nextSector.name,
-			nextSectorHasBoss: nextSector.boss !== null,
-			waveIndex: this.waveIndex,
-			waveProgress: this.getSectorProgress(),
-			elapsedMs: this.elapsedMs,
-			endlessMode: this.endlessMode,
-			dailyMode: this.dailyMode,
-			victory: this.victory,
-			player: this.player,
-			stats: this.stats,
-			bossSlot: this.bossSlot,
-			bannerKicker: this.bannerKicker,
-			bannerTitle: this.bannerTitle,
-			bannerDanger: this.bannerDanger,
-			bannerRemaining: this.bannerRemaining,
-			hangarDraftChoices: this.hangarDraftChoices,
-			selectedDraftModule: this.selectedDraftModule
-		});
+		return buildSimSummary(this, this.stats);
 	}
 }

@@ -90,13 +90,25 @@ function reconcileNebulaRecords(
 		nextRecords[diff] = derived;
 	}
 
+	let bossRushBestScore = existing?.bossRushBestScore ?? 0;
+	let bossRushVictories = existing?.bossRushVictories ?? 0;
+	for (const row of scores) {
+		if (row.boardKey !== 'boss-rush') continue;
+		if (row.value > bossRushBestScore && row.value <= NEBULA_MAX_SCORE) {
+			bossRushBestScore = row.value;
+		}
+		if (row.meta.victory === true) bossRushVictories = Math.max(bossRushVictories, 1);
+	}
+
 	return {
 		schemaVersion: NEBULA_SAVE_SCHEMA_VERSION,
 		selectedShipId: incoming.selectedShipId,
 		selectedDifficulty: incoming.selectedDifficulty,
 		autoFire: incoming.autoFire,
 		muted: incoming.muted,
-		records: nextRecords
+		records: nextRecords,
+		...(bossRushBestScore > 0 ? { bossRushBestScore } : {}),
+		...(bossRushVictories > 0 ? { bossRushVictories } : {})
 	};
 }
 
@@ -125,6 +137,8 @@ export const nebulaDashServerPlugin: GameServerPlugin = {
 	validateScore(raw: unknown): ValidatedScoreInput | null {
 		if (!isPlainRecord(raw) || !isPlainRecord(raw.meta)) return null;
 		const {
+			mode,
+			bossRush,
 			difficulty,
 			startShip,
 			sectorReached,
@@ -136,19 +150,40 @@ export const nebulaDashServerPlugin: GameServerPlugin = {
 			victory
 		} = raw.meta;
 
-		if (!isDifficultyId(difficulty) || raw.boardKey !== difficulty) return null;
+		const isBossRushBoard = raw.boardKey === 'boss-rush';
+		const declaredBossRush = mode === 'boss-rush' || bossRush === true;
+		if (isBossRushBoard && (mode !== 'boss-rush' || bossRush === false)) return null;
+		if (!isBossRushBoard && (declaredBossRush || (mode !== undefined && mode !== 'campaign'))) {
+			return null;
+		}
+		if (!isDifficultyId(difficulty)) return null;
+		if (!isBossRushBoard && raw.boardKey !== difficulty) return null;
 		if (!isShipClassId(startShip) || typeof victory !== 'boolean') return null;
 
 		const score = raw.value;
+		const maxSector = isBossRushBoard ? 3 : 50;
+		const minKills = isBossRushBoard ? 0 : 1;
+		const maxKills = isBossRushBoard ? 500 : 25_000;
+		const runMode = isBossRushBoard ? 'boss-rush' : 'campaign';
 		if (!isIntInRange(score, 50, NEBULA_MAX_SCORE)) return null;
-		if (!isIntInRange(sectorReached, 1, 50)) return null;
-		if (!isIntInRange(kills, 1, 25_000)) return null;
+		if (!isIntInRange(sectorReached, 1, maxSector)) return null;
+		const maxBosses = isBossRushBoard
+			? Math.min(3, sectorReached)
+			: Math.min(30, Math.floor(sectorReached / 2));
+		if (!isIntInRange(kills, minKills, maxKills)) return null;
 		if (!isIntInRange(elitesDestroyed, 0, kills)) return null;
-		if (!isIntInRange(bossesDefeated, 0, Math.min(30, Math.floor(sectorReached / 2)))) return null;
+		if (!isIntInRange(bossesDefeated, 0, maxBosses)) return null;
 		if (!isIntInRange(maxComboX10, 10, 60)) return null;
 		if (!isIntInRange(durationMs, NEBULA_MIN_RUN_DURATION_MS, NEBULA_MAX_SESSION_MS)) return null;
-		if (victory && (sectorReached < 6 || bossesDefeated < 3)) return null;
-		if (durationMs < computeMinNebulaRunMs(sectorReached)) return null;
+		if (
+			victory &&
+			(isBossRushBoard
+				? sectorReached < 3 || bossesDefeated < 3
+				: sectorReached < 6 || bossesDefeated < 3)
+		) {
+			return null;
+		}
+		if (durationMs < computeMinNebulaRunMs(sectorReached, runMode)) return null;
 
 		const maxPossible = computeNebulaMaxPlausibleScore(
 			difficulty,
@@ -161,12 +196,14 @@ export const nebulaDashServerPlugin: GameServerPlugin = {
 
 		const medal = evaluateNebulaMedal(score, difficulty);
 		return {
-			boardKey: difficulty,
+			boardKey: isBossRushBoard ? 'boss-rush' : difficulty,
 			direction: 'desc',
 			value: score,
 			formattedValue: formatNebulaScore(score),
 			pointsEarned: medalPoints(medal),
 			meta: {
+				mode: runMode,
+				bossRush: isBossRushBoard,
 				difficulty,
 				startShip,
 				sector: sectorReached,
@@ -186,31 +223,36 @@ export const nebulaDashServerPlugin: GameServerPlugin = {
 		if (!isPlainRecord(raw)) return false;
 		const difficulty = validated.meta.difficulty;
 		if (!isDifficultyId(difficulty)) return false;
+		const isBossRush = validated.boardKey === 'boss-rush';
 		const requireReplay = validated.value >= NEBULA_MEDAL_THRESHOLDS[difficulty].bronze;
 		if (raw.replay === undefined) return !requireReplay;
-		if (!Array.isArray(raw.replay) || raw.replay.length !== 7) return false;
+		const expectedLen = isBossRush ? 8 : 7;
+		if (!Array.isArray(raw.replay) || raw.replay.length !== expectedLen) return false;
 		for (const item of raw.replay) {
 			if (typeof item !== 'number' || !Number.isInteger(item) || item < 0) return false;
 		}
-		const [diffIdx, shipIdx, durationMs, sectorReached, kills, bossesDefeated, maxComboX10] =
-			raw.replay as number[];
+		const r = raw.replay as number[];
 		const expectedShip = validated.meta.startShip;
 		if (!isShipClassId(expectedShip)) return false;
 		return (
-			diffIdx === getDifficultyIndex(difficulty) &&
-			shipIdx === getShipIndex(expectedShip) &&
-			durationMs === validated.meta.durationMs &&
-			sectorReached === validated.meta.sectorReached &&
-			kills === validated.meta.kills &&
-			bossesDefeated === validated.meta.bossesDefeated &&
-			maxComboX10 === validated.meta.maxComboX10
+			r[0] === getDifficultyIndex(difficulty) &&
+			r[1] === getShipIndex(expectedShip) &&
+			r[2] === validated.meta.durationMs &&
+			r[3] === validated.meta.sectorReached &&
+			r[4] === validated.meta.kills &&
+			r[5] === validated.meta.bossesDefeated &&
+			r[6] === validated.meta.maxComboX10 &&
+			(!isBossRush || r[7] === 1)
 		);
 	},
 
 	getMinRunDurationMs(validated) {
 		const sector =
 			typeof validated.meta.sectorReached === 'number' ? validated.meta.sectorReached : 1;
-		return computeMinNebulaRunMs(sector);
+		return computeMinNebulaRunMs(
+			sector,
+			validated.boardKey === 'boss-rush' ? 'boss-rush' : 'campaign'
+		);
 	},
 
 	computeRankingContribution(scores: readonly GameScoreDoc[]) {

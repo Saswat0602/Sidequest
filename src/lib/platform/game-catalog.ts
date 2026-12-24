@@ -411,7 +411,8 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			primaryOptions: [
 				{ id: 'veteran', label: 'Veteran (1.0×)' },
 				{ id: 'ace', label: 'Ace Pilot (1.4×)' },
-				{ id: 'nightmare', label: 'Nightmare (1.9×)' }
+				{ id: 'nightmare', label: 'Nightmare (1.9×)' },
+				{ id: 'boss-rush', label: 'Boss Rush' }
 			],
 			playerColumnLabel: 'Pilot',
 			scoreColumnLabel: 'High Score',

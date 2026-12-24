@@ -107,7 +107,8 @@ export function createNebulaDashGame(): PlayableGame {
 			bossesDefeated: summary.bossesDefeated,
 			maxCombo: summary.maxCombo,
 			durationMs: summary.elapsedMs,
-			victory: isVictory
+			victory: isVictory,
+			bossRush: summary.bossRush
 		};
 		const outcome = recordNebulaRun(save, report);
 		save = outcome.save;
@@ -117,7 +118,12 @@ export function createNebulaDashGame(): PlayableGame {
 		if (summary.score > 0) void ranked?.finish(createNebulaScoreSubmission(report));
 	}
 
-	function startSortie(difficulty: DifficultyId, ship: ShipClassId, dailyMode = false): void {
+	function startSortie(
+		difficulty: DifficultyId,
+		ship: ShipClassId,
+		dailyMode = false,
+		bossRush = false
+	): void {
 		if (scene?.isContextLost()) return;
 		runReported = false;
 		hitstopRemaining = 0;
@@ -125,14 +131,21 @@ export function createNebulaDashGame(): PlayableGame {
 		save = { ...save, selectedDifficulty: difficulty, selectedShipId: ship };
 		stateController?.save(save);
 		sim.autoFire = save.autoFire;
-		const seed = dailyMode ? computeDailyChallengeSeed() : Date.now() & 0x7fffffff;
-		sim.startRun(difficulty, ship, seed, dailyMode);
-		ranked?.start(difficulty);
+		const seed = dailyMode && !bossRush ? computeDailyChallengeSeed() : Date.now() & 0x7fffffff;
+		sim.startRun(difficulty, ship, seed, dailyMode, bossRush);
+		ranked?.start(bossRush ? 'boss-rush' : difficulty);
 		audio.playUi('difficulty_select', save.muted);
 		audio.syncMusicAndAmbience(sim, save.muted);
 		scene?.render(sim, 1, 0);
 		syncHud(true);
 		startLoop();
+	}
+
+	function restartCurrent(): void {
+		const sel = hud?.getSelection();
+		const diff = sel?.difficulty ?? save.selectedDifficulty;
+		const ship = sel?.ship ?? save.selectedShipId;
+		startSortie(diff, ship, sel?.dailyMode ?? sim.dailyMode, sel?.bossRush ?? sim.bossRush);
 	}
 
 	function pauseGame(playCue = true): void {
@@ -284,16 +297,9 @@ export function createNebulaDashGame(): PlayableGame {
 			});
 
 			hud = new NebulaHud(host, {
-				onDeploy: (diff, ship, dailyMode) => startSortie(diff, ship, dailyMode),
+				onDeploy: (diff, ship, dailyMode, bossRush) => startSortie(diff, ship, dailyMode, bossRush),
 				onResume: () => resumeGame(),
-				onRestart: () => {
-					const sel = hud?.getSelection() ?? {
-						difficulty: save.selectedDifficulty,
-						ship: save.selectedShipId,
-						dailyMode: sim.dailyMode
-					};
-					startSortie(sel.difficulty, sel.ship, sel.dailyMode);
-				},
+				onRestart: () => restartCurrent(),
 				onMainMenu: () => returnToMenu(),
 				onContinueEndless: () => {
 					if (sim.phase !== 'victory' || scene?.isContextLost()) return;
@@ -348,14 +354,7 @@ export function createNebulaDashGame(): PlayableGame {
 						if (sim.phase === 'paused') resumeGame();
 						else pauseGame();
 					},
-					onRestart: () => {
-						const sel = hud?.getSelection() ?? {
-							difficulty: save.selectedDifficulty,
-							ship: save.selectedShipId,
-							dailyMode: sim.dailyMode
-						};
-						startSortie(sel.difficulty, sel.ship, sel.dailyMode);
-					},
+					onRestart: () => restartCurrent(),
 					onMuteToggle: () => {
 						const next = !save.muted;
 						save = { ...save, muted: next };
@@ -408,12 +407,7 @@ export function createNebulaDashGame(): PlayableGame {
 			resumeGame();
 		},
 		restart() {
-			const sel = hud?.getSelection() ?? {
-				difficulty: save.selectedDifficulty,
-				ship: save.selectedShipId,
-				dailyMode: sim.dailyMode
-			};
-			startSortie(sel.difficulty, sel.ship, sel.dailyMode);
+			restartCurrent();
 		},
 		resize(width: number, height: number) {
 			scene?.resize(width, height);

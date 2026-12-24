@@ -32,6 +32,7 @@ export interface SummarySource {
 	readonly elapsedMs: number;
 	readonly endlessMode: boolean;
 	readonly dailyMode: boolean;
+	readonly bossRush: boolean;
 	readonly victory: boolean;
 	readonly player: PlayerState;
 	readonly stats: ComputedPlayerStats;
@@ -80,6 +81,7 @@ export function buildNebulaRunSummary(src: SummarySource): NebulaRunSummary {
 		elapsedMs: Math.round(src.elapsedMs),
 		endlessMode: src.endlessMode,
 		dailyMode: src.dailyMode,
+		bossRush: src.bossRush,
 		victory: src.victory,
 		hull: Math.ceil(src.player.hull),
 		maxHull: src.player.maxHull,

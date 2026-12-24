@@ -138,4 +138,61 @@ describe('nebulaDashServerPlugin anti-cheat validation & reconciliation', () => 
 			bronzeMedals: 0
 		});
 	});
+
+	it('validates isolated boss-rush runs and rejects mismatched board/mode pairs', () => {
+		const validBossRush = createNebulaScoreSubmission({
+			difficulty: 'ace',
+			startShip: 'valkyrie',
+			score: 28_000,
+			sectorReached: 3,
+			kills: 3,
+			elitesDestroyed: 0,
+			bossesDefeated: 3,
+			maxCombo: 2.4,
+			durationMs: 45_000,
+			victory: true,
+			bossRush: true
+		});
+		const validated = nebulaDashServerPlugin.validateScore(validBossRush);
+		expect(validated).not.toBeNull();
+		if (validated) {
+			expect(validated.boardKey).toBe('boss-rush');
+			expect(nebulaDashServerPlugin.verifyReplay?.(validBossRush, validated)).toBe(true);
+			expect(
+				nebulaDashServerPlugin.verifyReplay?.(
+					{ ...validBossRush, replay: (validBossRush.replay as number[]).slice(0, 7) },
+					validated
+				)
+			).toBe(false);
+		}
+
+		// Reject mismatched boardKey vs mode
+		expect(
+			nebulaDashServerPlugin.validateScore({
+				...validBossRush,
+				boardKey: 'ace'
+			})
+		).toBeNull();
+		expect(
+			nebulaDashServerPlugin.validateScore({
+				...validBossRush,
+				meta: { ...validBossRush.meta, mode: 'campaign', bossRush: false }
+			})
+		).toBeNull();
+		// Reject Boss Rush victory without all 3 bosses
+		expect(
+			nebulaDashServerPlugin.validateScore({
+				...validBossRush,
+				meta: { ...validBossRush.meta, bossesDefeated: 2 }
+			})
+		).toBeNull();
+		// Reject campaign board tagged boss-rush
+		expect(
+			nebulaDashServerPlugin.validateScore({
+				...validBossRush,
+				boardKey: 'veteran',
+				meta: { ...validBossRush.meta, difficulty: 'veteran', mode: 'boss-rush', bossRush: true }
+			})
+		).toBeNull();
+	});
 });

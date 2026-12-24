@@ -14,7 +14,12 @@ import { NebulaModals } from '#lib/games/nebula-dash/renderer/nebula-modals.js';
 import { NebulaPowerupStrip } from '#lib/games/nebula-dash/renderer/nebula-powerup-strip.js';
 
 export interface NebulaHudCallbacks {
-	readonly onDeploy: (difficulty: DifficultyId, ship: ShipClassId, dailyMode: boolean) => void;
+	readonly onDeploy: (
+		difficulty: DifficultyId,
+		ship: ShipClassId,
+		dailyMode: boolean,
+		bossRush: boolean
+	) => void;
 	readonly onResume: () => void;
 	readonly onRestart: () => void;
 	readonly onMainMenu: () => void;
@@ -226,7 +231,12 @@ export class NebulaHud {
 		});
 	}
 
-	getSelection(): { difficulty: DifficultyId; ship: ShipClassId; dailyMode: boolean } {
+	getSelection(): {
+		difficulty: DifficultyId;
+		ship: ShipClassId;
+		dailyMode: boolean;
+		bossRush: boolean;
+	} {
 		return this.modals.getSelection();
 	}
 
@@ -290,9 +300,11 @@ export class NebulaHud {
 		this.comboEl.textContent = `×${summary.combo.toFixed(1)}`;
 		this.comboFill.style.width = summary.combo > 1.0 ? `${comboPct}%` : '0%';
 		this.scrapEl.textContent = `${summary.scrap} SCR`;
-		this.sectorEl.textContent = summary.bossActive
-			? `S${summary.sectorNum} · BOSS`
-			: `S${summary.sectorNum} · W${summary.waveNum}/${summary.waveTotal}`;
+		this.sectorEl.textContent = summary.bossRush
+			? `BR ${summary.sectorNum}/3`
+			: summary.bossActive
+				? `S${summary.sectorNum} · BOSS`
+				: `S${summary.sectorNum} · W${summary.waveNum}/${summary.waveTotal}`;
 		this.waveFill.style.width = summary.bossActive
 			? `${Math.round(Math.max(0, (summary.bossHp / Math.max(1, summary.bossMaxHp)) * 100))}%`
 			: `${Math.round(summary.waveProgress * 100)}%`;

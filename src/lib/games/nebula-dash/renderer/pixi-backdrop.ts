@@ -143,7 +143,7 @@ export class NebulaBackdrop {
 	): void {
 		const g = this.sectorOverlay;
 		g.clear();
-		const sNum = sim.currentSector.num;
+		const sNum = sim.currentSector.backdropTier ?? sim.currentSector.num;
 		if (sNum <= 2 && !sim.endlessMode) return;
 
 		if (sNum === 3) {

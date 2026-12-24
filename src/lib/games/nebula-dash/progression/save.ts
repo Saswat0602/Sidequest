@@ -82,6 +82,8 @@ export function createDefaultNebulaSave(): NebulaSaveData {
 export function parseNebulaSave(raw: unknown): NebulaSaveData {
 	if (!isPlainRecord(raw)) return createDefaultNebulaSave();
 	const recs = isPlainRecord(raw.records) ? raw.records : {};
+	const bossRushBestScore = clampInt(raw.bossRushBestScore, 0, NEBULA_MAX_SCORE, 0);
+	const bossRushVictories = clampInt(raw.bossRushVictories, 0, 10_000, 0);
 	return {
 		schemaVersion: NEBULA_SAVE_SCHEMA_VERSION,
 		selectedShipId: isShipClassId(raw.selectedShipId) ? raw.selectedShipId : 'valkyrie',
@@ -92,7 +94,9 @@ export function parseNebulaSave(raw: unknown): NebulaSaveData {
 			veteran: parseDifficultyRecord(recs.veteran, 'veteran'),
 			ace: parseDifficultyRecord(recs.ace, 'ace'),
 			nightmare: parseDifficultyRecord(recs.nightmare, 'nightmare')
-		}
+		},
+		...(bossRushBestScore > 0 ? { bossRushBestScore } : {}),
+		...(bossRushVictories > 0 ? { bossRushVictories } : {})
 	};
 }
 
@@ -114,6 +118,8 @@ function mergeRecord(
 }
 
 export function mergeNebulaSaves(local: NebulaSaveData, cloud: NebulaSaveData): NebulaSaveData {
+	const bossRushBestScore = Math.max(local.bossRushBestScore ?? 0, cloud.bossRushBestScore ?? 0);
+	const bossRushVictories = Math.max(local.bossRushVictories ?? 0, cloud.bossRushVictories ?? 0);
 	return {
 		schemaVersion: NEBULA_SAVE_SCHEMA_VERSION,
 		selectedShipId: local.selectedShipId,
@@ -124,7 +130,9 @@ export function mergeNebulaSaves(local: NebulaSaveData, cloud: NebulaSaveData): 
 			veteran: mergeRecord(local.records.veteran, cloud.records.veteran, 'veteran'),
 			ace: mergeRecord(local.records.ace, cloud.records.ace, 'ace'),
 			nightmare: mergeRecord(local.records.nightmare, cloud.records.nightmare, 'nightmare')
-		}
+		},
+		...(bossRushBestScore > 0 ? { bossRushBestScore } : {}),
+		...(bossRushVictories > 0 ? { bossRushVictories } : {})
 	};
 }
 
@@ -132,11 +140,25 @@ export function recordNebulaRun(
 	save: NebulaSaveData,
 	report: NebulaRunReport
 ): { readonly save: NebulaSaveData; readonly medal: NebulaMedal; readonly isNewBest: boolean } {
-	const prev = save.records[report.difficulty];
 	const score = clampInt(report.score, 0, NEBULA_MAX_SCORE, 0);
+	const medal = evaluateNebulaMedal(score, report.difficulty);
+	if (report.bossRush) {
+		const prevBest = save.bossRushBestScore ?? 0;
+		const nextBest = Math.max(prevBest, score);
+		const nextWins = (save.bossRushVictories ?? 0) + (report.victory ? 1 : 0);
+		return {
+			save: {
+				...save,
+				...(nextBest > 0 ? { bossRushBestScore: nextBest } : {}),
+				...(nextWins > 0 ? { bossRushVictories: nextWins } : {})
+			},
+			medal,
+			isNewBest: score > prevBest
+		};
+	}
+	const prev = save.records[report.difficulty];
 	const sector = clampInt(report.sectorReached, 1, 50, 1);
 	const kills = clampInt(report.kills, 0, 25_000, 0);
-	const medal = evaluateNebulaMedal(score, report.difficulty);
 	const isNewBest = score > prev.bestScore;
 	const nextRecord: NebulaDifficultyRecord = {
 		bestScore: Math.max(prev.bestScore, score),
@@ -191,31 +213,45 @@ export function createNebulaScoreSubmission(
 	runToken?: string
 ): GameScoreSubmission {
 	const score = clampInt(report.score, 0, NEBULA_MAX_SCORE, 0);
-	const sectorReached = clampInt(report.sectorReached, 1, 50, 1);
+	const isBossRush = report.bossRush === true;
+	const sectorReached = clampInt(report.sectorReached, 1, isBossRush ? 3 : 50, 1);
 	const kills = clampInt(report.kills, 0, 25_000, 0);
 	const elitesDestroyed = clampInt(report.elitesDestroyed, 0, kills, 0);
-	const bossesDefeated = clampInt(report.bossesDefeated, 0, 30, 0);
+	const bossesDefeated = clampInt(report.bossesDefeated, 0, isBossRush ? 3 : 30, 0);
 	const durationMs = clampInt(report.durationMs, 0, 7_200_000, 0);
 	const maxComboX10 = clampInt(Math.round(report.maxCombo * 10), 10, 60, 10);
 	const medal = evaluateNebulaMedal(score, report.difficulty);
-	const replay = [
-		getDifficultyIndex(report.difficulty),
-		getShipIndex(report.startShip),
-		durationMs,
-		sectorReached,
-		kills,
-		bossesDefeated,
-		maxComboX10
-	] as const;
+	const replay = isBossRush
+		? ([
+				getDifficultyIndex(report.difficulty),
+				getShipIndex(report.startShip),
+				durationMs,
+				sectorReached,
+				kills,
+				bossesDefeated,
+				maxComboX10,
+				1
+			] as const)
+		: ([
+				getDifficultyIndex(report.difficulty),
+				getShipIndex(report.startShip),
+				durationMs,
+				sectorReached,
+				kills,
+				bossesDefeated,
+				maxComboX10
+			] as const);
 
 	return {
-		boardKey: report.difficulty,
+		boardKey: isBossRush ? 'boss-rush' : report.difficulty,
 		direction: 'desc',
 		value: score,
 		formattedValue: formatNebulaScore(score),
 		runToken,
 		replay,
 		meta: {
+			mode: isBossRush ? 'boss-rush' : 'campaign',
+			bossRush: isBossRush,
 			difficulty: report.difficulty,
 			startShip: report.startShip,
 			sector: sectorReached,
