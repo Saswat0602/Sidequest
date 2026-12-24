@@ -80,7 +80,7 @@ export class NebulaModals {
 		titleWrap.append(
 			node(
 				'p',
-				'text-[11px] font-semibold tracking-[0.16em] text-[#68c3c9] uppercase',
+				'text-[11px] font-semibold tracking-[0.16em] text-(--ka-ink-secondary) uppercase',
 				'Side Quest · Tactical Bullet-Hell'
 			),
 			node('h1', 'text-2xl font-semibold tracking-tight sm:text-3xl', 'Nebula Dash'),
@@ -237,7 +237,7 @@ export class NebulaModals {
 		const resHead = node('div', 'space-y-1 border-b border-(--ka-border) pb-3');
 		this.resultKicker = node(
 			'p',
-			'text-[11px] font-semibold tracking-[0.14em] text-[#68c3c9] uppercase',
+			'text-[11px] font-semibold tracking-[0.14em] text-(--ka-ink-secondary) uppercase',
 			''
 		);
 		this.resultTitle = node('h2', 'text-2xl font-semibold tracking-tight', '');

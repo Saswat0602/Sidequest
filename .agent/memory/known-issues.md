@@ -174,3 +174,7 @@ Use the [40-game readiness tracker](../../audit/side-quest-40-game-readiness.md)
   - **Fix**: Re-project `preVx/preVz` onto `(nextF, nextR)` right after updating `state.yaw` and before lateral tyre damping (`src/lib/games/kerb-racing/physics/vehicle.ts`).
 
 - **Shooter arena mismatch** — The reused renderer snapshot retained Warehouse after sector changes, while collision and HUD used the new sector. Refresh its arena during reset. Test menu selection and direct restarts, then inspect actual cover against barrel and spawn positions. HUD text alone missed the defect.
+
+- **Nebula Dash `markEnemyDamaged` vs Direct `hp = 0` & Pac-Man Remix Row Alignment** — In headless Nebula Dash tests, setting `bossSlot.hp = 0` directly bypasses `pendingKill = true` (use `markEnemyDamaged` so `sweepKilledEnemiesInPools` triggers Hangar/Victory). In Pac-Man alternate 28×31 mazes, keep rows `10`/`11` and `17`/`18` open at cols `6` and `21` alongside ghost-house rows `12–16`, guarded by the BFS reachability test (`tests/unit/pacman/variants.test.ts`).
+
+- **Dev-Only `tar@7.5.24` Audit Advisory**: `npm audit --omit=dev --audit-level=critical` reports `0` vulnerabilities; the full `npm audit` flags 1 high advisory on `tar@7.5.24` pulled strictly through build-time `@sveltejs/adapter-vercel@7.0.5 -> @vercel/nft@1.11.22 -> @mapbox/node-pre-gyp@2.0.3`. Do not bump blindly during feature/polish tasks.
