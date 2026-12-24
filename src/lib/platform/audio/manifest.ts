@@ -279,7 +279,7 @@ export type ActiveAudioPackId = (typeof ACTIVE_AUDIO_PACKS)[number];
 
 /** Cues left out of menu preloads. Loops load on first playback. */
 export const DEFERRED_AUDIO_CUES: Readonly<Partial<Record<AudioPackId, readonly string[]>>> = {
-	pacman: ['siren_tier2', 'siren_eyes'],
+	pacman: ['siren_tier2', 'siren_eyes', 'siren_fright', 'fruit_bonus', 'extra_life', 'death'],
 	skyhook: ['boost_ring', 'bounce_pad', 'hazard_zap', 'finish_portal', 'bgm_skyhook', 'wind_loop'],
 	shooter: ['crit_kill', 'barrel_explode', 'pickup_ammo', 'wave_clear', 'bgm_combat'],
 	'nebula-dash': [

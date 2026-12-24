@@ -50,6 +50,7 @@ export class PacmanAudio {
 
 	playIntro(): void {
 		platformAudio.unlock();
+		void platformAudio.preloadLaterSfx('pacman');
 		if (!platformAudio.play('pacman', 'intro_jingle')) {
 			this.tone(494, 622, 0.14, 0.055, 'square');
 		}

@@ -381,7 +381,7 @@
 ### Checkpoint 5: UI & Telemetry Complete
 
 - [x] `npm run format && npm run verify` passes with `0` errors
-- [ ] Desktop & mobile Day/Night screenshots verified visually
+- [x] Desktop & mobile Day/Night screenshots verified visually — reviewed `kerb-racing-{desktop,mobile}-{night,day}.png` and `kerb-level-select-desktop.png` in `/Users/saswatranjan/.gemini/antigravity/brain/941a6233-bf85-4f65-aa3e-d0a17aa5ed2f/scratch/shots/qa/` (`0` overflow, `0` console/page errors).
 
 ---
 
@@ -401,7 +401,7 @@
 
 - [x] Tests pass: `MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/kerb-racing/`
 - [x] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Inspect real Chromium screenshots for `club-circuit`, `kerbstone-gp` night, and `monza-straights`.
+- [x] Manual check: Inspect real Chromium screenshots for `club-circuit`, `kerbstone-gp` night, and `monza-straights` — reviewed `kerb-club-circuit.png`, `kerb-kerbstone-gp-night.png`, and `kerb-monza-straights.png` in `/Users/saswatranjan/.gemini/antigravity/brain/941a6233-bf85-4f65-aa3e-d0a17aa5ed2f/scratch/shots/qa/` (distinct minimap silhouettes, matte carbon night palette with crimson/ivory edges & headlights, physical 5-light gantry, dynamic racing line, telemetry HUD, `0` overflow, `0` errors).
 
 **Dependencies:** Checkpoint 5
 
