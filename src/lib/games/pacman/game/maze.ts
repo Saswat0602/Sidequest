@@ -1,3 +1,8 @@
+import {
+	REMIX_MAZE_TEMPLATE,
+	SPEED_MAZE_TEMPLATE,
+	type PacmanMazeId
+} from '#lib/games/pacman/game/maze-variants.js';
 import type { GhostState } from '#lib/games/pacman/game/types.js';
 
 export const PACMAN_COLS = 28;
@@ -93,17 +98,27 @@ function charToCellCode(ch: string): number {
 	}
 }
 
-export function createMazeGrid(target?: Uint8Array): {
+export function getMazeTemplate(mazeId: PacmanMazeId = 'classic'): readonly string[] {
+	if (mazeId === 'remix') return REMIX_MAZE_TEMPLATE;
+	if (mazeId === 'speed') return SPEED_MAZE_TEMPLATE;
+	return MAZE_TEMPLATE;
+}
+
+export function createMazeGrid(
+	target?: Uint8Array,
+	mazeId: PacmanMazeId = 'classic'
+): {
 	readonly grid: Uint8Array;
 	readonly smallDots: number;
 	readonly powerPellets: number;
 	readonly totalDots: number;
 } {
 	const grid = target ?? new Uint8Array(PACMAN_COLS * PACMAN_ROWS);
+	const template = getMazeTemplate(mazeId);
 	let smallDots = 0;
 	let powerPellets = 0;
 	for (let r = 0; r < PACMAN_ROWS; r += 1) {
-		const row = MAZE_TEMPLATE[r];
+		const row = template[r];
 		for (let c = 0; c < PACMAN_COLS; c += 1) {
 			const code = charToCellCode(row[c] ?? ' ');
 			grid[r * PACMAN_COLS + c] = code;

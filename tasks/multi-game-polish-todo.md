@@ -514,16 +514,16 @@ Verified in the Phase 5 completion commit. `npm run verify` passed (70 files / 3
 
 **Acceptance criteria:**
 
-- [ ] Verify all pellets are reachable and alternate runs leave Classic records unchanged.
-- [ ] Default `Classic 1980` maze and `classic` leaderboard behave identically to before (all existing arcade tests pass unchanged).
-- [ ] Alternate maze variants and themes persist safely in `save.ts` and rebuild the offscreen `maze-cache.ts` cleanly.
-- [ ] Non-classic mazes never pollute the `classic` high-score leaderboard.
+- [x] Verify all pellets are reachable and alternate runs leave Classic records unchanged.
+- [x] Default `Classic 1980` maze and `classic` leaderboard behave identically to before (all existing arcade tests pass unchanged).
+- [x] Alternate maze variants and themes persist safely in `save.ts` and rebuild the offscreen `maze-cache.ts` cleanly.
+- [x] Non-classic mazes never pollute the `classic` high-score leaderboard.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/pacman/`
-- [ ] Final gate passes with `npm run verify`.
-- [ ] Manual check: Verify dot/pellet counts and tunnel wrap work identically on alternate layouts.
+- [x] Tests pass: `npm run test:unit -- tests/unit/pacman/`
+- [x] Final gate passes with `npm run verify`.
+- [x] Manual check: Verify dot/pellet counts and tunnel wrap work identically on alternate layouts.
 
 **Dependencies:** Checkpoint 5
 
@@ -537,6 +537,8 @@ Verified in the Phase 5 completion commit. `npm run verify` passed (70 files / 3
 
 **Estimated scope:** Medium (5 files)
 
+Verified in the Phase 6 completion commit. Added `maze-variants.ts` (`REMIX_MAZE_TEMPLATE`, `SPEED_MAZE_TEMPLATE` at 1.15× pace, and `carbon`/`blueprint`/`amber` palettes) leaving `Classic 1980` `MAZE_TEMPLATE` untouched. `tests/unit/pacman/variants.test.ts` verified 28×31 geometry, 4 power pellets, 100% BFS pellet reachability, row-14 tunnel wrap, and strict `classic` leaderboard/save isolation (throwing on non-classic submissions; zero `/runs` or `/scores` traffic on alternate runs).
+
 ---
 
 ### Task 6.2: Ghost/Fruit Score Callout Polish & Flat Overlay Parity
@@ -545,13 +547,13 @@ Verified in the Phase 5 completion commit. `npm run verify` passed (70 files / 3
 
 **Acceptance criteria:**
 
-- [ ] Floating score popups read cleanly across all 3 maze themes with zero per-frame allocations.
-- [ ] `PacmanOverlays.svelte` matches Side Quest's Day/Night flat hairline style at desktop and mobile sizes.
+- [x] Floating score popups read cleanly across all 3 maze themes with zero per-frame allocations.
+- [x] `PacmanOverlays.svelte` matches Side Quest's Day/Night flat hairline style at desktop and mobile sizes.
 
 **Verification:**
 
-- [ ] Final gate passes with `npm run verify`.
-- [ ] Manual check: Confirm `PacmanGame.svelte` stays `<= 450` lines.
+- [x] Final gate passes with `npm run verify`.
+- [x] Manual check: Confirm `PacmanGame.svelte` stays `<= 450` lines.
 
 **Dependencies:** Task 6.1
 
@@ -562,13 +564,17 @@ Verified in the Phase 5 completion commit. `npm run verify` passed (70 files / 3
 
 **Estimated scope:** Small (2 files)
 
+Verified in the Phase 6 completion commit. Added `drawScoreCallout` in `entity-draw.ts` (pill backdrop/border + crisp ink for `carbon`/`blueprint`/`amber`), flattened `PacmanOverlays.svelte` (239 lines) onto `--ka-*` hairline cards, and extracted `PacmanHudPanel.svelte` (124 lines) bringing `PacmanGame.svelte` to 356 lines (`<= 450`).
+
 ---
 
 ### Checkpoint 6: Pac-Man Extras Verified
 
-- [ ] `npm run test:unit -- tests/unit/pacman/` passes
-- [ ] Final task verification is green on this revision. Record cold requests, five `?perf=1` exit measurements, desktop/mobile Day and Night results and applicable rule 12 checks.
-- [ ] `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/pacman/` passes
+- [x] `npm run test:unit -- tests/unit/pacman/` passes
+- [x] Final task verification is green on this revision. Record cold requests, five `?perf=1` exit measurements, desktop/mobile Day and Night results and applicable rule 12 checks.
+- [x] `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/pacman/` passes
+
+Verified in the Phase 6 completion commit. `npm run verify` passed (71 files / 336 tests, build 416 ms, 77 chunks max 352,362 B), and `tests/e2e/pacman/` passed 12/12 across Chromium, WebKit, and Mobile Chrome. Cold transfers: `/` = 34 reqs / 115.25 KB (0 heavy chunks), `/games/pacman` = 57 reqs / 241.95 KB pre-gate & 63 reqs / 266.20 KB post-gate. Five `?perf=1` Hub round trips returned all 7 `sideQuestResources()` counters to `0` at 60 FPS (`p50 16.7 ms`) with flat post-GC JS heap 9.54 MB baseline -> 9.54, 9.54, 9.54, 9.54, 9.54 MB. Desktop `1280×720` and mobile `390×844` Day & Night screenshots reviewed with 0 overflow and 0 console/page errors.
 
 ---
 

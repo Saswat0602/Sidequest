@@ -277,3 +277,29 @@ export function drawAiVisualizerOverlay(
 	}
 	ctx.restore();
 }
+
+export function drawScoreCallout(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	value: number,
+	ink: string,
+	bg: string,
+	border: string
+): void {
+	const label = String(value);
+	const halfW = label.length >= 4 ? 21 : 17;
+	ctx.fillStyle = bg;
+	ctx.strokeStyle = border;
+	ctx.lineWidth = 1.25;
+	ctx.beginPath();
+	ctx.roundRect(x - halfW, y - 9, halfW * 2, 18, 4);
+	ctx.fill();
+	ctx.stroke();
+	ctx.fillStyle = ink;
+	ctx.font = 'bold 11px monospace';
+	ctx.textAlign = 'center';
+	ctx.textBaseline = 'middle';
+	ctx.fillText(label, x, y + 0.5);
+	ctx.textBaseline = 'alphabetic';
+}

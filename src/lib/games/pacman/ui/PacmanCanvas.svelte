@@ -8,6 +8,7 @@
 	import type { PacmanAudio } from '#lib/games/pacman/audio/arcade-sound.js';
 	import type { PacmanSimulation } from '#lib/games/pacman/game/engine.js';
 	import { PACMAN_HEIGHT, PACMAN_WIDTH } from '#lib/games/pacman/game/maze.js';
+	import type { PacmanMazeId, PacmanThemeId } from '#lib/games/pacman/game/maze-variants.js';
 	import type { Direction } from '#lib/games/pacman/game/types.js';
 	import { PacmanCanvasRenderer } from '#lib/games/pacman/renderer/maze-cache.js';
 	import {
@@ -29,6 +30,8 @@
 		sim: PacmanSimulation;
 		active: boolean;
 		aiDebug: boolean;
+		mazeId: PacmanMazeId;
+		themeId: PacmanThemeId;
 		audio: PacmanAudio;
 		onHudSync: () => void;
 		onToggleAi: () => void;
@@ -36,8 +39,18 @@
 		onGameOver: () => void;
 	}
 
-	let { sim, active, aiDebug, audio, onHudSync, onToggleAi, onAutoPause, onGameOver }: Props =
-		$props();
+	let {
+		sim,
+		active,
+		aiDebug,
+		mazeId,
+		themeId,
+		audio,
+		onHudSync,
+		onToggleAi,
+		onAutoPause,
+		onGameOver
+	}: Props = $props();
 
 	let canvasEl: HTMLCanvasElement;
 	let swipePointerId: number | null = null;
@@ -142,6 +155,8 @@
 	$effect(() => {
 		void active;
 		void aiDebug;
+		void mazeId;
+		void themeId;
 		void themeState.mode;
 		syncLoopFn?.();
 	});
@@ -168,7 +183,9 @@
 			renderer.render(ctx!, sim, 1, {
 				night: themeState.mode === 'night',
 				aiDebug,
-				dpr: viewportHandle.metrics.dpr
+				dpr: viewportHandle.metrics.dpr,
+				themeId,
+				mazeId
 			});
 		}
 
@@ -235,7 +252,9 @@
 				renderer.render(ctx!, sim, stepRes.alpha, {
 					night: themeState.mode === 'night',
 					aiDebug,
-					dpr: viewportHandle.metrics.dpr
+					dpr: viewportHandle.metrics.dpr,
+					themeId,
+					mazeId
 				});
 			}
 

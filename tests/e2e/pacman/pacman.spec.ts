@@ -261,4 +261,44 @@ test.describe('Pac-Man (Game #5 — 1980 Canvas 2D Arcade)', () => {
 		expect(stats.decodedAfterExit).toBe(0);
 		expect(errors).toEqual([]);
 	});
+
+	test('supports optional Remix/Speed mazes and Blueprint/Amber palettes without affecting Classic board', async ({
+		page
+	}) => {
+		const errors: string[] = [];
+		const tokenOrScoreReqs: string[] = [];
+		page.on('console', (msg) => {
+			if (msg.type() === 'error') errors.push(msg.text());
+		});
+		page.on('pageerror', (err) => errors.push(err.message));
+		page.on('request', (req) => {
+			if (req.url().includes('/scores') || req.url().includes('/runs')) {
+				tokenOrScoreReqs.push(`${req.method()} ${req.url()}`);
+			}
+		});
+
+		await page.goto('/games/pacman');
+		await page.getByTestId('guest-continue-btn').click();
+		await expect(page.getByTestId('pacman-menu')).toBeVisible();
+
+		await page.getByTestId('pacman-theme-blueprint').click();
+		await expect(page.getByTestId('pacman-theme-blueprint')).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
+		await page.getByTestId('pacman-theme-amber').click();
+		await expect(page.getByTestId('pacman-theme-amber')).toHaveAttribute('aria-pressed', 'true');
+
+		await page.getByTestId('pacman-maze-remix').click();
+		await expect(page.getByTestId('pacman-maze-remix')).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.getByTestId('pacman-start-btn')).toContainText('Remix');
+
+		await page.getByTestId('pacman-maze-speed').click();
+		await expect(page.getByTestId('pacman-start-btn')).toContainText('Speed');
+		await page.getByTestId('pacman-start-btn').click();
+		await expect(page.getByTestId('pacman-menu')).toHaveCount(0);
+		await expect(page.getByTestId('pacman-hud')).toContainText('speed Best');
+		expect(tokenOrScoreReqs).toEqual([]);
+		expect(errors).toEqual([]);
+	});
 });

@@ -1,4 +1,10 @@
 import {
+	isPacmanMazeId,
+	isPacmanThemeId,
+	type PacmanMazeId,
+	type PacmanThemeId
+} from '#lib/games/pacman/game/maze-variants.js';
+import {
 	evaluatePacmanMedal,
 	formatPacmanScore,
 	PACMAN_MAX_SCORE
@@ -21,6 +27,12 @@ export interface PacmanSave {
 	readonly gamesPlayed: number;
 	readonly muted: boolean;
 	readonly showAiDebug: boolean;
+	readonly mazeId?: PacmanMazeId;
+	readonly themeId?: PacmanThemeId;
+	readonly altHighScores?: {
+		readonly remix?: number;
+		readonly speed?: number;
+	};
 }
 
 function clampInt(raw: unknown, min: number, max: number, fallback: number): number {
@@ -46,6 +58,19 @@ export function createDefaultPacmanSave(): PacmanSave {
 
 export function parsePacmanSave(raw: unknown): PacmanSave {
 	if (!isPlainRecord(raw)) return createDefaultPacmanSave();
+	const mazeId = isPacmanMazeId(raw.mazeId) ? raw.mazeId : undefined;
+	const themeId = isPacmanThemeId(raw.themeId) ? raw.themeId : undefined;
+	let altHighScores: { remix?: number; speed?: number } | undefined;
+	if (isPlainRecord(raw.altHighScores)) {
+		const remix = clampInt(raw.altHighScores.remix, 0, PACMAN_MAX_SCORE, 0);
+		const speed = clampInt(raw.altHighScores.speed, 0, PACMAN_MAX_SCORE, 0);
+		if (remix > 0 || speed > 0) {
+			altHighScores = {
+				...(remix > 0 ? { remix } : {}),
+				...(speed > 0 ? { speed } : {})
+			};
+		}
+	}
 	return {
 		schemaVersion: PACMAN_SAVE_SCHEMA_VERSION,
 		highScore: clampInt(raw.highScore, 0, PACMAN_MAX_SCORE, 0),
@@ -54,11 +79,20 @@ export function parsePacmanSave(raw: unknown): PacmanSave {
 		totalGhostsEaten: clampInt(raw.totalGhostsEaten, 0, 1_000_000, 0),
 		gamesPlayed: clampInt(raw.gamesPlayed, 0, 1_000_000, 0),
 		muted: raw.muted === true,
-		showAiDebug: raw.showAiDebug === true
+		showAiDebug: raw.showAiDebug === true,
+		...(mazeId && mazeId !== 'classic' ? { mazeId } : {}),
+		...(themeId && themeId !== 'carbon' ? { themeId } : {}),
+		...(altHighScores ? { altHighScores } : {})
 	};
 }
 
 export function mergePacmanSave(incoming: PacmanSave, existing: PacmanSave): PacmanSave {
+	const remix = Math.max(incoming.altHighScores?.remix ?? 0, existing.altHighScores?.remix ?? 0);
+	const speed = Math.max(incoming.altHighScores?.speed ?? 0, existing.altHighScores?.speed ?? 0);
+	const altHighScores =
+		remix > 0 || speed > 0
+			? { ...(remix > 0 ? { remix } : {}), ...(speed > 0 ? { speed } : {}) }
+			: undefined;
 	return {
 		schemaVersion: PACMAN_SAVE_SCHEMA_VERSION,
 		highScore: Math.max(incoming.highScore, existing.highScore),
@@ -67,7 +101,10 @@ export function mergePacmanSave(incoming: PacmanSave, existing: PacmanSave): Pac
 		totalGhostsEaten: Math.max(incoming.totalGhostsEaten, existing.totalGhostsEaten),
 		gamesPlayed: Math.max(incoming.gamesPlayed, existing.gamesPlayed),
 		muted: incoming.muted,
-		showAiDebug: incoming.showAiDebug
+		showAiDebug: incoming.showAiDebug,
+		...(incoming.mazeId && incoming.mazeId !== 'classic' ? { mazeId: incoming.mazeId } : {}),
+		...(incoming.themeId && incoming.themeId !== 'carbon' ? { themeId: incoming.themeId } : {}),
+		...(altHighScores ? { altHighScores } : {})
 	};
 }
 
@@ -78,12 +115,29 @@ export function recordPacmanRun(
 		readonly level: number;
 		readonly dotsEaten: number;
 		readonly ghostsEaten: number;
+		readonly mazeId?: PacmanMazeId;
 	}
 ): PacmanSave {
 	const safeScore = clampInt(run.score, 0, PACMAN_MAX_SCORE, 0);
 	const safeLevel = clampInt(run.level, 1, 255, 1);
 	const safeDots = clampInt(run.dotsEaten, 0, 100_000, 0);
 	const safeGhosts = clampInt(run.ghostsEaten, 0, 10_000, 0);
+	const maze = run.mazeId ?? 'classic';
+	if (maze !== 'classic') {
+		const prevAlt = save.altHighScores?.[maze] ?? 0;
+		const nextAlt = Math.max(prevAlt, safeScore);
+		return {
+			...save,
+			schemaVersion: PACMAN_SAVE_SCHEMA_VERSION,
+			totalDotsEaten: save.totalDotsEaten + safeDots,
+			totalGhostsEaten: save.totalGhostsEaten + safeGhosts,
+			gamesPlayed: save.gamesPlayed + 1,
+			altHighScores: {
+				...save.altHighScores,
+				[maze]: nextAlt
+			}
+		};
+	}
 	return {
 		...save,
 		schemaVersion: PACMAN_SAVE_SCHEMA_VERSION,
@@ -129,8 +183,12 @@ export function createPacmanScoreSubmission(input: {
 	readonly dotsEaten: number;
 	readonly ghostsEaten: number;
 	readonly fruitsEaten: number;
+	readonly mazeId?: PacmanMazeId;
 	readonly runToken?: string;
 }): GameScoreSubmission {
+	if (input.mazeId && input.mazeId !== 'classic') {
+		throw new Error('Alternate Pac-Man mazes are isolated from the Classic 1980 leaderboard.');
+	}
 	const score = clampInt(input.score, 0, PACMAN_MAX_SCORE, 0);
 	const level = clampInt(input.level, 1, 255, 1);
 	const dotsEaten = clampInt(input.dotsEaten, 0, level * 244, 0);

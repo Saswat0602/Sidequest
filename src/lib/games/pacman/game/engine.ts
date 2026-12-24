@@ -15,6 +15,7 @@ import {
 	PACMAN_COLS,
 	PACMAN_ROWS
 } from '#lib/games/pacman/game/maze.js';
+import type { PacmanMazeId } from '#lib/games/pacman/game/maze-variants.js';
 import {
 	createInitialFreezeInfo,
 	createInitialFruitState,
@@ -84,6 +85,7 @@ export class PacmanSimulation {
 
 	phase: GamePhase = 'MENU';
 	phaseBeforePause: GamePhase = 'PLAYING';
+	mazeId: PacmanMazeId = 'classic';
 	score = 0;
 	lives = 3;
 	extraLifeAwarded = false;
@@ -130,17 +132,26 @@ export class PacmanSimulation {
 		this.resetToAttract();
 	}
 
-	resetToAttract(): void {
+	resetToAttract(mazeId?: PacmanMazeId): void {
+		if (mazeId !== undefined) this.mazeId = mazeId;
 		this.initRunState('MENU');
 	}
 
-	startNewGame(seed?: number): void {
+	setMaze(mazeId: PacmanMazeId): void {
+		this.mazeId = mazeId;
+		if (this.phase === 'MENU') {
+			this.initRunState('MENU');
+		}
+	}
+
+	startNewGame(seed?: number, mazeId?: PacmanMazeId): void {
 		if (seed !== undefined) this.rng = createSeededRng(seed);
+		if (mazeId !== undefined) this.mazeId = mazeId;
 		this.initRunState('INTRO');
 	}
 
 	private initRunState(initialPhase: 'MENU' | 'INTRO'): void {
-		const parsed = createMazeGrid(this.grid);
+		const parsed = createMazeGrid(this.grid, this.mazeId);
 		this.totalDots = parsed.totalDots;
 		this.remainingDots = parsed.totalDots;
 		this.dotsEatenLevel = 0;
@@ -235,7 +246,7 @@ export class PacmanSimulation {
 
 	private startNextLevel(): void {
 		this.level += 1;
-		const parsed = createMazeGrid(this.grid);
+		const parsed = createMazeGrid(this.grid, this.mazeId);
 		this.totalDots = parsed.totalDots;
 		this.dotsEatenLevel = 0;
 		this.remainingDots = parsed.totalDots;
@@ -410,14 +421,15 @@ export class PacmanSimulation {
 			return;
 		}
 
-		this.updateTimers(dt);
+		const stepDt = this.mazeId === 'speed' ? dt * 1.15 : dt;
+		this.updateTimers(stepDt);
 		this.checkGhostHouseRelease();
 
-		if (stepPacMovement(this.pac, this.grid, this.level, this.frightTimer > 0, dt)) {
+		if (stepPacMovement(this.pac, this.grid, this.level, this.frightTimer > 0, stepDt)) {
 			const pc = Math.floor(this.pac.x);
 			const pr = Math.floor(this.pac.y);
 			if (pc >= 0 && pc < PACMAN_COLS && pr >= 0 && pr < PACMAN_ROWS) this.consumeCell(pc, pr);
-			const fruitPts = stepFruitEntity(this.pac, this.fruit, this.fruitPopup, dt);
+			const fruitPts = stepFruitEntity(this.pac, this.fruit, this.fruitPopup, stepDt);
 			if (fruitPts > 0) {
 				this.addScore(fruitPts);
 				this.fruitsEatenRun += 1;
@@ -432,7 +444,7 @@ export class PacmanSimulation {
 		this.ghostCtx.elroyLevel = this.getElroyLevel();
 		this.ghostCtx.rng = this.rng;
 		for (let i = 0; i < 4; i += 1) {
-			if (stepSingleGhost(this.ghosts[i], dt, this.ghostCtx)) this.elroySuspended = false;
+			if (stepSingleGhost(this.ghosts[i], stepDt, this.ghostCtx)) this.elroySuspended = false;
 		}
 		this.checkCollisions();
 	}

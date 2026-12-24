@@ -12,21 +12,29 @@ import {
 	PACMAN_WIDTH
 } from '#lib/games/pacman/game/maze.js';
 import {
+	PACMAN_THEME_PALETTES,
+	type PacmanMazeId,
+	type PacmanThemeId
+} from '#lib/games/pacman/game/maze-variants.js';
+import {
 	drawAiVisualizerOverlay,
 	drawFruitVector,
 	drawGhostSprite,
-	drawPacManSprite
+	drawPacManSprite,
+	drawScoreCallout
 } from '#lib/games/pacman/renderer/entity-draw.js';
 
 export interface PacmanRenderOptions {
 	readonly night: boolean;
 	readonly aiDebug: boolean;
 	readonly dpr: number;
+	readonly themeId?: PacmanThemeId;
+	readonly mazeId?: PacmanMazeId;
 }
 
 /**
  * Offscreen wall cache + zero-GC 2D renderer for Pac-Man.
- * Rebuilds static maze walls only when DPR, theme, or level-clear flash state changes.
+ * Rebuilds static maze walls only when DPR, theme, maze variant, or flash state changes.
  */
 export class PacmanCanvasRenderer {
 	private wallCanvas: HTMLCanvasElement | null = null;
@@ -34,12 +42,16 @@ export class PacmanCanvasRenderer {
 	private cachedDpr = 0;
 	private cachedNight = false;
 	private cachedFlashWhite = false;
+	private cachedThemeId: PacmanThemeId = 'carbon';
+	private cachedMazeId: PacmanMazeId = 'classic';
 
 	private ensureWallBuffer(
 		sim: PacmanSimulation,
 		dpr: number,
 		night: boolean,
-		flashWhite: boolean
+		flashWhite: boolean,
+		themeId: PacmanThemeId,
+		mazeId: PacmanMazeId
 	): HTMLCanvasElement | null {
 		if (typeof document === 'undefined') return null;
 		if (!this.wallCanvas) {
@@ -52,27 +64,32 @@ export class PacmanCanvasRenderer {
 		if (
 			this.cachedDpr === safeDpr &&
 			this.cachedNight === night &&
-			this.cachedFlashWhite === flashWhite
+			this.cachedFlashWhite === flashWhite &&
+			this.cachedThemeId === themeId &&
+			this.cachedMazeId === mazeId
 		) {
 			return this.wallCanvas;
 		}
 
+		const palette = PACMAN_THEME_PALETTES[themeId];
 		this.cachedDpr = safeDpr;
 		this.cachedNight = night;
 		this.cachedFlashWhite = flashWhite;
+		this.cachedThemeId = themeId;
+		this.cachedMazeId = mazeId;
 		this.wallCanvas.width = Math.round(PACMAN_WIDTH * safeDpr);
 		this.wallCanvas.height = Math.round(PACMAN_HEIGHT * safeDpr);
 
 		const wCtx = this.wallCtx;
 		wCtx.setTransform(safeDpr, 0, 0, safeDpr, 0, 0);
-		wCtx.fillStyle = night ? '#0b0e16' : '#121824';
+		wCtx.fillStyle = night ? palette.bgNight : palette.bgDay;
 		wCtx.fillRect(0, 0, PACMAN_WIDTH, PACMAN_HEIGHT);
 
 		wCtx.fillStyle = flashWhite
 			? 'rgba(244, 244, 241, 0.28)'
 			: night
-				? 'rgba(37, 83, 135, 0.24)'
-				: 'rgba(56, 105, 184, 0.22)';
+				? palette.wallFillNight
+				: palette.wallFillDay;
 		for (let r = 0; r < PACMAN_ROWS; r += 1) {
 			for (let c = 0; c < PACMAN_COLS; c += 1) {
 				if (getMazeCell(sim.grid, c, r) === CELL_WALL) {
@@ -81,7 +98,11 @@ export class PacmanCanvasRenderer {
 			}
 		}
 
-		wCtx.strokeStyle = flashWhite ? '#f4f4f1' : night ? '#4380e3' : '#3568bd';
+		wCtx.strokeStyle = flashWhite
+			? '#f4f4f1'
+			: night
+				? palette.wallStrokeNight
+				: palette.wallStrokeDay;
 		wCtx.lineWidth = 2.2;
 		wCtx.lineCap = 'round';
 		wCtx.lineJoin = 'round';
@@ -112,7 +133,7 @@ export class PacmanCanvasRenderer {
 		}
 		wCtx.stroke();
 
-		wCtx.fillStyle = '#e594d4';
+		wCtx.fillStyle = palette.door;
 		for (let r = 0; r < PACMAN_ROWS; r += 1) {
 			for (let c = 0; c < PACMAN_COLS; c += 1) {
 				if (getMazeCell(sim.grid, c, r) === CELL_DOOR) {
@@ -130,17 +151,20 @@ export class PacmanCanvasRenderer {
 		alpha: number,
 		opts: PacmanRenderOptions
 	): void {
+		const themeId = opts.themeId ?? 'carbon';
+		const mazeId = opts.mazeId ?? sim.mazeId;
+		const palette = PACMAN_THEME_PALETTES[themeId];
 		const flashWhite = sim.phase === 'LEVEL_CLEAR' && Math.floor(sim.clearFlash) % 2 === 1;
-		const wallBuf = this.ensureWallBuffer(sim, opts.dpr, opts.night, flashWhite);
+		const wallBuf = this.ensureWallBuffer(sim, opts.dpr, opts.night, flashWhite, themeId, mazeId);
 		if (wallBuf) {
 			ctx.drawImage(wallBuf, 0, 0, PACMAN_WIDTH, PACMAN_HEIGHT);
 		} else {
-			ctx.fillStyle = opts.night ? '#101319' : '#171c26';
+			ctx.fillStyle = opts.night ? palette.bgNight : palette.bgDay;
 			ctx.fillRect(0, 0, PACMAN_WIDTH, PACMAN_HEIGHT);
 		}
 
 		// Batch small dots
-		ctx.fillStyle = '#f2c6a0';
+		ctx.fillStyle = palette.dot;
 		const grid = sim.grid;
 		for (let r = 0; r < PACMAN_ROWS; r += 1) {
 			const rowOffset = r * PACMAN_COLS;
@@ -174,13 +198,18 @@ export class PacmanCanvasRenderer {
 			drawFruitVector(ctx, sim.fruit.id, 14.0 * PACMAN_TILE, 17.5 * PACMAN_TILE, 1.1);
 		}
 		if (sim.fruitPopup.active) {
-			ctx.fillStyle = '#e594d4';
-			ctx.font = 'bold 11px monospace';
-			ctx.textAlign = 'center';
-			ctx.fillText(String(sim.fruitPopup.pts), 14.0 * PACMAN_TILE, 17.8 * PACMAN_TILE);
+			drawScoreCallout(
+				ctx,
+				14.0 * PACMAN_TILE,
+				17.5 * PACMAN_TILE,
+				sim.fruitPopup.pts,
+				palette.fruitCalloutInk,
+				palette.calloutBg,
+				palette.calloutBorder
+			);
 		}
 		if (sim.phase === 'INTRO' || sim.phase === 'READY') {
-			ctx.fillStyle = '#f5c948';
+			ctx.fillStyle = palette.readyInk;
 			ctx.font = 'bold 15px monospace';
 			ctx.textAlign = 'center';
 			ctx.fillText('READY!', 14.0 * PACMAN_TILE, 17.85 * PACMAN_TILE);
@@ -203,10 +232,15 @@ export class PacmanCanvasRenderer {
 		}
 
 		if (sim.freezeInfo.active) {
-			ctx.fillStyle = '#7cd7ef';
-			ctx.font = 'bold 13px monospace';
-			ctx.textAlign = 'center';
-			ctx.fillText(String(sim.freezeInfo.pts), sim.freezeInfo.x, sim.freezeInfo.y + 4);
+			drawScoreCallout(
+				ctx,
+				sim.freezeInfo.x,
+				sim.freezeInfo.y,
+				sim.freezeInfo.pts,
+				palette.ghostCalloutInk,
+				palette.calloutBg,
+				palette.calloutBorder
+			);
 		}
 	}
 
