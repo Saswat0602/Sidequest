@@ -21,6 +21,7 @@
 	import { CabinetSound } from '../audio/cabinet-sound.js';
 	import { createCourtInputTracker } from '../game/court-input.js';
 	import { COURT_HEIGHT, COURT_WIDTH, type Match } from '../game/match.js';
+	import { DEFAULT_TABLE_THEME, type TableTheme } from '../progression/state.js';
 	import { CourtPose, drawCourt } from '../renderer/court.js';
 
 	const reportFailure = getContext<RuntimeFailureHandler | undefined>(GAME_RUNTIME_FAILURE);
@@ -29,12 +30,14 @@
 		match,
 		playing,
 		muted,
+		theme = DEFAULT_TABLE_THEME,
 		onchange,
 		onpause
 	}: {
 		match: Match;
 		playing: boolean;
 		muted: boolean;
+		theme?: TableTheme;
 		onchange: () => void;
 		onpause: () => void;
 	} = $props();
@@ -151,6 +154,7 @@
 	$effect(() => {
 		if (!playing) clearInput();
 		void themeState.mode;
+		void theme;
 		syncCourtLoop?.();
 	});
 
@@ -184,7 +188,7 @@
 				beginViewportFrame(context!, viewportHandle.metrics, 0, 0);
 			}
 			pose.capture(match);
-			drawCourt(context!, match, themeState.mode === 'night', pose);
+			drawCourt(context!, match, themeState.mode === 'night', pose, theme);
 		}
 
 		function suspendLoop(paintStatic: boolean): void {
@@ -196,6 +200,7 @@
 				loop.reset();
 				hitstop.reset();
 				shake.reset();
+				pose.resetPose(match);
 				clearInput();
 				wasPlaying = false;
 			}
@@ -220,30 +225,53 @@
 				const { alpha } = loop.advance(frameDt, step);
 				pose.interpolate(previous, match, alpha);
 			}
+			const smashed = smashHits !== match.smashHits;
+			const saved = shieldSaves !== match.shieldSaves;
+			const hit = hits !== match.hits;
 			const pointScored = score !== match.pads[0].score + match.pads[1].score;
+			if (hit) {
+				pose.triggerRecoil(match.lastHitSide, smashed);
+				pose.spawnSparks(
+					match.lastHitX,
+					match.lastHitY,
+					match.lastHitSide === 0 ? 1 : -1,
+					smashed ? 10 : 6,
+					smashed ? 1 : 0
+				);
+			}
+			if (saved) {
+				pose.spawnSparks(
+					match.lastShieldSide === 0 ? 14 : 986,
+					match.lastShieldY,
+					match.lastShieldSide === 0 ? 1 : -1,
+					9,
+					2
+				);
+			}
 			if (pointScored) {
 				hitstop.trigger(0.045);
 				shake.trigger(8);
-			} else if (smashHits !== match.smashHits || shieldSaves !== match.shieldSaves) {
+			} else if (smashed || saved) {
 				hitstop.trigger(0.032);
 				shake.trigger(5);
 			}
 			if (!muted) {
 				if (pointScored) sound.scorePoint(match.pads[0].score > prevLeftScore);
 				else if (powerHits !== match.powerHits) sound.powerPickup();
-				else if (shieldSaves !== match.shieldSaves) sound.shieldSave();
-				else if (smashHits !== match.smashHits) sound.smash();
-				else if (hits !== match.hits) sound.hitPaddle(match.rally);
+				else if (saved) sound.shieldSave();
+				else if (smashed) sound.smash();
+				else if (hit) sound.hitPaddle(match.rally);
 			}
 			if (pointScored || powerHits !== match.powerHits || time >= hudAt) {
 				hudAt = time + 50;
 				onchange();
 			}
+			pose.stepEffects(frameDt);
 			shake.step(frameDt, platformPrefs.screenShake);
 			if (viewportHandle) {
 				beginViewportFrame(ctx, viewportHandle.metrics, shake.offsetX, shake.offsetY);
 			}
-			drawCourt(ctx, match, themeState.mode === 'night', pose);
+			drawCourt(ctx, match, themeState.mode === 'night', pose, theme);
 			last = time;
 			wasPlaying = true;
 			frame = active && playing && !document.hidden ? requestAnimationFrame(tick) : 0;
@@ -256,6 +284,7 @@
 				if (frame === 0) {
 					last = performance.now();
 					wasPlaying = false;
+					pose.resetPose(match);
 					previous.capture(match);
 					frame = requestAnimationFrame(tick);
 				}

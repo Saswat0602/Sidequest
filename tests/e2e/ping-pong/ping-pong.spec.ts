@@ -90,3 +90,55 @@ test('shows a collected Overdrive pickup on the live court', async ({ page }) =>
 		timeout: 12_000
 	});
 });
+
+test('switches table themes, shows post-match stats, and enforces Arcade Cup isolation', async ({
+	page
+}) => {
+	const errors: string[] = [];
+	const scorePosts: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	page.on('request', (req) => {
+		if (req.url().includes('/scores') || req.url().includes('/runs')) {
+			scorePosts.push(`${req.method()} ${req.url()}`);
+		}
+	});
+	await page.goto('/games/ping-pong');
+	await page.getByTestId('guest-continue-btn').click();
+	for (const theme of ['Wood', 'Clay', 'Glass', 'Slate'] as const) {
+		await page.getByRole('button', { name: theme, exact: true }).click();
+		await expect(page.locator('.pong-cabinet')).toHaveAttribute(
+			'data-table-theme',
+			theme.toLowerCase()
+		);
+	}
+	await page.getByRole('button', { name: 'Arcade Cup' }).click();
+	await page.getByRole('button', { name: 'Classic', exact: true }).click();
+	await page.getByRole('button', { name: '5', exact: true }).click();
+	await expect(page.getByText('1. Rookie')).toBeVisible();
+	await expect(page.getByText('2. Pro')).toBeVisible();
+	await expect(page.getByText('3. Overlord')).toBeVisible();
+
+	// Make serves head left so holding W guarantees a fast loss at Tier 1 (Rookie)
+	await page.evaluate(() => {
+		Math.random = () => 0;
+	});
+	await page.getByRole('button', { name: 'Start match' }).click();
+	await expect(page.getByLabel('Scoreboard')).toContainText('Cup · Rookie');
+	await page.keyboard.down('KeyW');
+	await expect(page.getByTestId('pong-cup-retry')).toBeVisible({ timeout: 25_000 });
+	await page.keyboard.up('KeyW');
+	const dialog = page.getByRole('dialog');
+	await expect(dialog).toContainText('Total Hits');
+	await expect(dialog).toContainText('Smash Hits');
+	await expect(dialog).toContainText('Smash Aces');
+	await expect(dialog).toContainText('Shield Saves');
+	await expect(dialog).toContainText('Longest Rally');
+	await page.getByTestId('pong-cup-retry').click();
+	await expect(page.getByLabel('Scoreboard')).toContainText('Cup · Rookie');
+	await page.keyboard.press('KeyP');
+	await page.getByRole('button', { name: 'Match setup' }).click();
+	await expect(page.getByRole('region', { name: 'Personal records' })).toContainText('0 Solo wins');
+	await expect(page.getByRole('region', { name: 'Personal records' })).toContainText('0 Cup wins');
+	expect(scorePosts).toEqual([]);
+	expect(errors).toEqual([]);
+});

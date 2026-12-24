@@ -174,6 +174,30 @@
 		0 0.55rem 0 #14382b,
 		0 1.5rem 2rem #07170eb3;
 }
+[data-table-theme='wood'] .pong-preview-table {
+	border-color: #d6b892;
+	background: linear-gradient(145deg, #754e34, #5c3c27 65%, #462c1c);
+	box-shadow:
+		inset 0 0 0 1px #362115,
+		0 0.55rem 0 #2e1c11,
+		0 1.5rem 2rem #0e0703b3;
+}
+[data-table-theme='clay'] .pong-preview-table {
+	border-color: #e0bfb0;
+	background: linear-gradient(145deg, #8e4633, #733727 65%, #5b2a1d);
+	box-shadow:
+		inset 0 0 0 1px #421e14,
+		0 0.55rem 0 #381911,
+		0 1.5rem 2rem #120604b3;
+}
+[data-table-theme='glass'] .pong-preview-table {
+	border-color: #b4cce0;
+	background: linear-gradient(145deg, #344c63, #273b4e 65%, #1d2d3d);
+	box-shadow:
+		inset 0 0 0 1px #192634,
+		0 0.55rem 0 #14202c,
+		0 1.5rem 2rem #060b10b3;
+}
 .pong-preview-table::before {
 	content: '';
 	position: absolute;
@@ -253,10 +277,33 @@
 }
 .pong-options {
 	display: flex;
+	flex-wrap: wrap;
 	gap: 0.25rem;
 	padding: 0.2rem;
 	border-radius: 0.6rem;
 	background: var(--ka-subtle);
+}
+.pong-cup-ladder {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 0.25rem;
+	padding: 0.2rem;
+	border-radius: 0.6rem;
+	background: var(--ka-subtle);
+	font-size: 0.76rem;
+	font-weight: 650;
+	text-align: center;
+}
+.pong-cup-ladder span {
+	padding: 0.35rem 0.25rem;
+	border-radius: 0.43rem;
+	border: 1px solid transparent;
+	color: var(--ka-ink-secondary);
+}
+.pong-cup-ladder span.pong-cup-active {
+	background: var(--selection);
+	color: var(--accent-text);
+	border-color: var(--selection-line);
 }
 .pong-options button {
 	flex: 1;
@@ -375,6 +422,7 @@
 	inset: 0;
 	display: grid;
 	place-items: center;
+	overflow-y: auto;
 	background: #0f1913c9;
 	padding: 0.5rem;
 }
@@ -384,9 +432,12 @@
 	border-radius: 0.75rem;
 	background: var(--ka-surface);
 	color: var(--ka-ink);
-	padding: clamp(0.65rem, 2.5vw, 1.4rem);
+	padding: clamp(0.75rem, 2.5vw, 1.35rem);
 }
-.pong-dialog p {
+.pong-result-panel {
+	text-align: left;
+}
+.pong-dialog > p {
 	margin-top: 0.5rem;
 }
 .pong-dialog-actions {
@@ -395,6 +446,10 @@
 	justify-content: center;
 	gap: 0.4rem;
 	margin-top: 0.7rem;
+}
+.pong-result-panel .pong-dialog-actions {
+	justify-content: flex-start;
+	margin-top: 0;
 }
 .pong-control-deck {
 	display: grid;
@@ -502,6 +557,12 @@
 	}
 	.pong-arena {
 		aspect-ratio: 1.55;
+	}
+	.pong-overlay-result {
+		position: fixed;
+		inset: 0;
+		z-index: 40;
+		padding: 1rem;
 	}
 }
 

@@ -50,6 +50,7 @@ export class Match {
 	powerTimer = 0;
 	powerHits = 0;
 	smashHits = 0;
+	smashAces = 0;
 	shieldSaves = 0;
 	rally = 0;
 	best = 0;
@@ -57,6 +58,11 @@ export class Match {
 	serve = 0.85;
 	direction = 1;
 	hits = 0;
+	lastHitSide = 0;
+	lastHitX = 500;
+	lastHitY = 310;
+	lastShieldSide = 0;
+	lastShieldY = 310;
 	private spawn = 5;
 	private reaction = 0;
 	private aim = 310;
@@ -169,6 +175,9 @@ export class Match {
 			this.rally++;
 			this.best = Math.max(this.best, this.rally);
 			this.hits++;
+			this.lastHitSide = side;
+			this.lastHitX = face;
+			this.lastHitY = clamp(contactY, 24, 596);
 		}
 		for (const orb of this.orbs) {
 			if (orb.life > 0 && Math.hypot(b.x - orb.x, b.y - orb.y) < 30) this.power(b, orb);
@@ -176,6 +185,8 @@ export class Match {
 		if (b.x >= -8 && b.x <= 1008) return;
 		if (p.shield) {
 			this.shieldSaves++;
+			this.lastShieldSide = side;
+			this.lastShieldY = clamp(b.y, 24, 596);
 			p.shield = false;
 			b.vx = sign * Math.abs(b.vx);
 			b.x = side === 0 ? 9 : 991;
@@ -183,6 +194,7 @@ export class Match {
 		}
 		b.active = false;
 		const scorer = 1 - side;
+		if (b.charged) this.smashAces++;
 		if (++this.pads[scorer].score >= this.settings.target) {
 			this.winner = scorer;
 			return;

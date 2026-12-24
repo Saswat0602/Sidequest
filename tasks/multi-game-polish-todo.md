@@ -364,15 +364,15 @@ Verified in the Phase 3 completion commit. `npm run verify` passed (69 files / 3
 
 **Acceptance criteria:**
 
-- [ ] All 4 themes read cleanly in both Day and Night modes with high ball-to-table contrast.
-- [ ] Spin trail ring buffer allocates zero objects per frame and clears cleanly on point/restart.
-- [ ] Legacy `PongSave` payloads default safely to the default theme without data loss.
+- [x] All 4 themes read cleanly in both Day and Night modes with high ball-to-table contrast.
+- [x] Spin trail ring buffer allocates zero objects per frame and clears cleanly on point/restart.
+- [x] Legacy `PongSave` payloads default safely to the default theme without data loss.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/ping-pong/progression.test.ts tests/unit/ping-pong/match.test.ts`
-- [ ] Final gate passes with `npm run verify`.
-- [ ] Manual check: Confirm serve arrow hides immediately once ball launches.
+- [x] Tests pass: `npm run test:unit -- tests/unit/ping-pong/progression.test.ts tests/unit/ping-pong/match.test.ts`
+- [x] Final gate passes with `npm run verify`.
+- [x] Manual check: Confirm serve arrow hides immediately once ball launches.
 
 **Dependencies:** Checkpoint 3
 
@@ -385,6 +385,8 @@ Verified in the Phase 3 completion commit. `npm run verify` passed (69 files / 3
 
 **Estimated scope:** Medium (4 files)
 
+Verified in the Phase 4 completion commit. `court-themes.ts` (139 lines) + `court.ts` (363 lines) + `Court.svelte` (340 lines) add `wood`/`slate`/`clay`/`glass` palettes, zero-allocation typed-array spin trails (`Float64Array`/`Int32Array`), serve direction arrow clearing immediately when `match.serve <= 0`, recoil, hitstop, and sparks. `tests/unit/ping-pong/` passed 24/24.
+
 ---
 
 ### Task 4.2: 3-Tier Arcade Cup Mode & Post-Match Stats Recap
@@ -393,16 +395,16 @@ Verified in the Phase 3 completion commit. `npm run verify` passed (69 files / 3
 
 **Acceptance criteria:**
 
-- [ ] Check Cup loss, retry and final victory. Confirm no Solo or Duo score submission from Cup.
-- [ ] Completing a Cup match advances to the next tier or awards the Cup completion state cleanly without breaking normal Solo/Duo matches.
-- [ ] Post-match stats display accurate counters tracked in `Match` (`smashHits`, `shieldSaves`, `best`, `powerHits`).
-- [ ] `PongGame.svelte` stays `<= 450` lines (extract small stats helper if needed) with zero mobile overflow.
+- [x] Check Cup loss, retry and final victory. Confirm no Solo or Duo score submission from Cup.
+- [x] Completing a Cup match advances to the next tier or awards the Cup completion state cleanly without breaking normal Solo/Duo matches.
+- [x] Post-match stats display accurate counters tracked in `Match` (`smashHits`, `shieldSaves`, `best`, `powerHits`).
+- [x] `PongGame.svelte` stays `<= 450` lines (extract small stats helper if needed) with zero mobile overflow.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/ping-pong/match.test.ts`
-- [ ] Final gate passes with `npm run verify`.
-- [ ] Manual check: Inspect Cup progression & recap panel at `1280×720` and `390×844`.
+- [x] Tests pass: `npm run test:unit -- tests/unit/ping-pong/match.test.ts`
+- [x] Final gate passes with `npm run verify`.
+- [x] Manual check: Inspect Cup progression & recap panel at `1280×720` and `390×844`.
 
 **Dependencies:** Task 4.1
 
@@ -415,13 +417,17 @@ Verified in the Phase 3 completion commit. `npm run verify` passed (69 files / 3
 
 **Estimated scope:** Medium (4 files)
 
+Verified in the Phase 4 completion commit. `PongGame.svelte` (419 lines) and `PongResultOverlay.svelte` (147 lines) wire 3-tier Arcade Cup (`Rookie -> Pro -> Overlord`) with zero `/scores` or `/runs` submissions, Cup loss/retry/final-victory states without mutating `soloWins`, and flat hairline stats (`Total Hits`, `Smash Hits`, `Smash Aces`, `Shield Saves`, `Longest Rally`, plus `Power Hits` in Overdrive).
+
 ---
 
 ### Checkpoint 4: Ping Pong 2.0 Verified
 
-- [ ] `npm run test:unit -- tests/unit/ping-pong/` passes
-- [ ] Final task verification is green on this revision. Record cold requests, five `?perf=1` exit measurements, desktop/mobile Day and Night results and applicable rule 12 checks.
-- [ ] `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/ping-pong/` passes
+- [x] `npm run test:unit -- tests/unit/ping-pong/` passes
+- [x] Final task verification is green on this revision. Record cold requests, five `?perf=1` exit measurements, desktop/mobile Day and Night results and applicable rule 12 checks.
+- [x] `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/ping-pong/` passes
+
+Verified in the Phase 4 completion commit. `npm run verify` passed (69 files / 328 tests, build 418 ms, 77 chunks max 352,362 B), `tests/unit/ping-pong/` passed 24/24, `tests/unit/server/` passed 83/83, and `tests/e2e/ping-pong/` passed 12/12 across Chromium, WebKit, and Mobile Chrome. Cold transfers: `/` = 34 reqs / 115.27 KB (0 heavy chunks), `/games/ping-pong` = 56 reqs / 231.33 KB pre-gate & 62 reqs / 249.59 KB post-gate. Five `?perf=1` Hub round trips returned all 7 `sideQuestResources()` counters to `0` on every exit with flat post-GC JS heap 9.54 MB baseline -> 9.54, 9.54, 9.54, 9.54, 9.54 MB. Desktop `1280×720` and mobile `390×844` Day & Night screenshots reviewed with 0 overflow and 0 console/page errors.
 
 ---
 
