@@ -17,7 +17,15 @@
 	import { themeState } from '#lib/platform/theme.svelte.js';
 	import type { RhythmAudio } from '../audio/rhythm.js';
 	import type { DashRun } from '../game/run.js';
+	import type { StageId } from '../game/stages.js';
 	import { drawField, FieldView } from '../renderer/field.js';
+
+	const ADVANCED_STAGE_IDS: ReadonlySet<StageId> = new Set([
+		'gravity-shift',
+		'phase-shift',
+		'iron-tempo',
+		'hyper-grid'
+	]);
 
 	const reportFailure = getContext<RuntimeFailureHandler | undefined>(GAME_RUNTIME_FAILURE);
 
@@ -111,6 +119,7 @@
 			retryWait = 0;
 		let wasRunning = false;
 		const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+		const isAdvancedStage = ADVANCED_STAGE_IDS.has(run.stage.id);
 		const loop = new FixedStepAccumulator();
 		const view = new FieldView(run, best);
 		let viewportHandle: ReturnType<typeof observeCanvasViewport> | null = null;
@@ -152,6 +161,9 @@
 			if (document.hidden) pause();
 			syncPlayfieldLoop?.();
 		};
+		const handleMotionChange = () => {
+			if (!running) drawStaticFrame();
+		};
 		viewportHandle = observeCanvasViewport(
 			canvas,
 			ctx,
@@ -164,14 +176,16 @@
 		function step(dt: number) {
 			if (run.status === 'crashed') {
 				retryWait += dt;
+				view.effects.step(run, dt, false, calm.matches);
 				return;
 			}
 			if (run.status !== 'running') return;
 			view.capture(run);
+			const grounded = run.grounded;
 			run.step(dt);
+			view.effects.step(run, dt, !grounded && run.grounded, calm.matches);
 			if (run.effect) audio.effect(run.effect);
-			if (run.status === 'running')
-				audio.beat(run.elapsed, run.stage.bpm, run.stage.id === 'gravity-shift');
+			if (run.status === 'running') audio.beat(run.elapsed, run.stage.bpm, isAdvancedStage);
 			else {
 				clearInput();
 				onend();
@@ -227,6 +241,7 @@
 			}
 		};
 		const detachSurfaceGuards = attachPlaySurfaceGuards(canvas);
+		calm.addEventListener('change', handleMotionChange);
 		window.addEventListener('keydown', keyboard);
 		window.addEventListener('keyup', keyboard);
 		window.addEventListener('blur', pause);
@@ -240,6 +255,7 @@
 			viewportHandle = null;
 			if (frame !== 0) cancelAnimationFrame(frame);
 			frame = 0;
+			calm.removeEventListener('change', handleMotionChange);
 			window.removeEventListener('keydown', keyboard);
 			window.removeEventListener('keyup', keyboard);
 			window.removeEventListener('blur', pause);

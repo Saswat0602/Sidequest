@@ -217,14 +217,14 @@ Verified in `9ebf9d3`. npm run verify passed with 293 tests. All three authentic
 
 **Acceptance criteria:**
 
-- [ ] `field.ts` allocates zero objects/arrays inside the per-frame draw loop and stays cleanly readable in both Day and Night modes.
-- [ ] `prefers-reduced-motion` suppresses beat pulse flashes and camera shake cleanly.
-- [ ] Speed/gravity portals are visually distinguishable at a glance before contact.
+- [x] `field.ts` allocates zero objects/arrays inside the per-frame draw loop and stays cleanly readable in both Day and Night modes.
+- [x] `prefers-reduced-motion` suppresses beat pulse flashes and camera shake cleanly.
+- [x] Speed/gravity portals are visually distinguishable at a glance before contact.
 
 **Verification:**
 
-- [ ] Final gate passes with `npm run verify`.
-- [ ] Manual check: Verify crisp 60 fps pacing and zero overflow at `1280×720` and `390×844`.
+- [x] Final gate passes with `npm run verify`.
+- [x] Manual check: Verify crisp 60 fps pacing and zero overflow at `1280×720` and `390×844`.
 
 **Dependencies:** Task 2.2
 
@@ -236,13 +236,17 @@ Verified in `9ebf9d3`. npm run verify passed with 293 tests. All three authentic
 
 **Estimated scope:** Medium (3 files)
 
+Verified in the Phase 2 completion commit. `npm run verify` passed (68 files / 300 tests, build 479 ms, 77 chunks max 352,362 B), and Playwright verified 60 fps pacing (61 FPS), dynamic `prefers-reduced-motion` toggling, Day/Night contrast, and zero overflow at `1280×720`, `390×844`, and `844×390` with 0 errors.
+
 ---
 
 ### Checkpoint 2: Neon Dash 2.0 Verified
 
-- [ ] `npm run test:unit -- tests/unit/neon-dash/ tests/unit/server/anti-cheat.test.ts` passes
-- [ ] Final task verification is green on this revision. Record cold requests, five `?perf=1` exit measurements, desktop/mobile Day and Night results and applicable rule 12 checks.
-- [ ] `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/neon-dash/` passes
+- [x] `npm run test:unit -- tests/unit/neon-dash/ tests/unit/server/anti-cheat.test.ts` passes
+- [x] Final task verification is green on this revision. Record cold requests, five `?perf=1` exit measurements, desktop/mobile Day and Night results and applicable rule 12 checks.
+- [x] `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/neon-dash/` passes
+
+Verified in the Phase 2 completion commit. `npm run verify` passed (68 files / 300 tests, build 479 ms, 77 chunks max 352,362 B) and `tests/e2e/neon-dash/` passed 24/24 across Chromium, WebKit, and Mobile Chrome. Desktop `1280×720` and mobile `390×844` / `844×390` Day & Night checks showed zero overflow and 0 errors, plus dynamic `prefers-reduced-motion` toggle pass. Cold transfers: `/` = 34 reqs / 101.8 KB gz, `/games/neon-dash` = 62 reqs / 228.3 KB gz. Five `?perf=1` Hub round trips returned all 7 `sideQuestResources()` counters to `0` at 61 FPS with post-GC JS heap 3.23 MB baseline → 3.99, 4.12, 4.17, 4.34, 4.37 MB.
 
 ---
 

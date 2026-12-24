@@ -146,3 +146,28 @@ it('restores independent practice snapshots with speed, gravity and consumed por
 	expect(new FieldView(new DashRun(stages[0]), 50).markerX).toBe(stages[0].length / 2);
 	expect(() => new DashRun(stages[0]).checkpoint()).toThrow();
 });
+
+it('emits a single bounded shatter and suppresses fragments with reduced motion', () => {
+	const run = runWith({ type: 'spike', x: 1, y: 0 });
+	while (run.status === 'running') run.step(FIXED_DT);
+	const { effects } = new FieldView(run);
+	let draws = 0;
+	const ctx = {
+		fillRect() {
+			draws++;
+		}
+	} as unknown as CanvasRenderingContext2D;
+	function paint() {
+		draws = 0;
+		effects.paint(ctx, 0, 300, 30, 'white');
+		return draws;
+	}
+	effects.step(run, FIXED_DT, false, false);
+	expect(paint()).toBe(20);
+	for (let i = 0; i < 15; i++) effects.step(run, FIXED_DT, false, false);
+	expect(paint()).toBe(0);
+	const calm = new FieldView(run);
+	calm.effects.step(run, FIXED_DT, false, true);
+	calm.effects.paint(ctx, 0, 300, 30, 'white');
+	expect(draws).toBe(0);
+});

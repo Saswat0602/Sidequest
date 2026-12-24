@@ -129,9 +129,26 @@ export interface GameManifest {
 	readonly leaderboard?: GameLeaderboardSpec;
 }
 
+function touchAndKeyboard(gamepad: boolean): GameInputSupport {
+	return { badge: 'Touch & Keyboard', keyboard: true, touch: true, gamepad };
+}
+
+function defineGame(
+	game: Omit<GameManifest, 'id' | 'route' | 'thumbnailSrc' | 'ogImage' | 'accentColor'>
+): GameManifest {
+	const { slug } = game;
+	return {
+		...game,
+		id: slug,
+		route: `/games/${slug}`,
+		thumbnailSrc: `/thumbnails/${slug}.svg`,
+		ogImage: `/og/${slug}.png`,
+		accentColor: game.theme.accent
+	};
+}
+
 export const GAME_CATALOG: readonly GameManifest[] = [
-	{
-		id: 'kerb-racing',
+	defineGame({
 		slug: 'kerb-racing',
 		title: 'Kerb Racing',
 		version: '2.0.0',
@@ -142,17 +159,8 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		categories: ['Racing', 'Action'],
 		viewportMode: 'fill',
 		status: 'playable',
-		route: '/games/kerb-racing',
-		thumbnailSrc: '/thumbnails/kerb-racing.svg',
-		ogImage: '/og/kerb-racing.png',
-		accentColor: GAME_ACCENT_PRESETS.crimson.accent,
 		theme: GAME_ACCENT_PRESETS.crimson,
-		inputSupport: {
-			badge: 'Touch & Keyboard',
-			keyboard: true,
-			touch: true,
-			gamepad: true
-		},
+		inputSupport: touchAndKeyboard(true),
 		highlights: [
 			'6 Forward & Reverse Circuits',
 			'3 Distinct Chassis & Manual Shift',
@@ -192,9 +200,8 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			],
 			emptyText: 'No records yet for this circuit and mode.'
 		}
-	},
-	{
-		id: 'ping-pong',
+	}),
+	defineGame({
 		slug: 'ping-pong',
 		title: 'Ping Pong',
 		version: '1.0.0',
@@ -204,19 +211,10 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		categories: ['Arcade', '2-Player', 'Physics'],
 		viewportMode: 'flow',
 		status: 'playable',
-		route: '/games/ping-pong',
-		thumbnailSrc: '/thumbnails/ping-pong.svg',
-		ogImage: '/og/ping-pong.png',
 		audioPack: 'pingpong',
 		tagline: 'Curve a return down the line or challenge a friend across the same table.',
 		theme: GAME_ACCENT_PRESETS.forest,
-		accentColor: GAME_ACCENT_PRESETS.forest.accent,
-		inputSupport: {
-			badge: 'Touch & Keyboard',
-			keyboard: true,
-			touch: true,
-			gamepad: false
-		},
+		inputSupport: touchAndKeyboard(false),
 		highlights: ['Solo or local versus', 'Classic & Overdrive', 'Touch controls'],
 		controlsSummary: 'W/S or drag · Space to smash',
 		controls: [
@@ -225,9 +223,8 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			{ keys: ['Space'], action: 'Power Smash' },
 			{ keys: ['R'], action: 'Quick Rematch' }
 		]
-	},
-	{
-		id: 'neon-dash',
+	}),
+	defineGame({
 		slug: 'neon-dash',
 		title: 'Neon Dash',
 		version: '1.0.0',
@@ -237,19 +234,10 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		categories: ['Platformer', 'Arcade', 'Action'],
 		viewportMode: 'flow',
 		status: 'playable',
-		route: '/games/neon-dash',
-		thumbnailSrc: '/thumbnails/neon-dash.svg',
-		ogImage: '/og/neon-dash.png',
 		audioPack: 'neon-dash',
 		tagline: 'Jump to the beat, chain bounce rings, and flip gravity across six timed stages.',
 		theme: GAME_ACCENT_PRESETS.indigo,
-		accentColor: GAME_ACCENT_PRESETS.indigo.accent,
-		inputSupport: {
-			badge: 'Touch & Keyboard',
-			keyboard: true,
-			touch: true,
-			gamepad: false
-		},
+		inputSupport: touchAndKeyboard(false),
 		highlights: ['6 rhythm stages', 'Gravity flips', 'Stage leaderboards'],
 		controlsSummary: 'Space / W / ↑ or tap to jump',
 		controls: [
@@ -272,9 +260,8 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			scoreColumnLabel: 'Best completion',
 			emptyText: 'No records for this stage yet.'
 		}
-	},
-	{
-		id: 'skyhook',
+	}),
+	defineGame({
 		slug: 'skyhook',
 		title: 'Skyhook',
 		version: '1.0.0',
@@ -284,19 +271,10 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		categories: ['Physics', 'Action', 'Arcade'],
 		viewportMode: 'fill',
 		status: 'playable',
-		route: '/games/skyhook',
-		thumbnailSrc: '/thumbnails/skyhook.svg',
-		ogImage: '/og/skyhook.png',
 		audioPack: 'skyhook',
 		tagline: 'Swing between aerial pylons, slingshot through boost rings, and beat the par clock.',
 		theme: GAME_ACCENT_PRESETS.ochre,
-		accentColor: GAME_ACCENT_PRESETS.ochre.accent,
-		inputSupport: {
-			badge: 'Touch & Keyboard',
-			keyboard: true,
-			touch: true,
-			gamepad: false
-		},
+		inputSupport: touchAndKeyboard(false),
 		highlights: ['Rapier2D rope physics', '3 timed courses', 'One-tap momentum'],
 		controlsSummary: 'Hold Space / W / ↑ or Tap & Hold to grapple',
 		controls: [
@@ -317,9 +295,8 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			metaColumns: [{ key: 'medal', label: 'Medal', fallback: 'none' }],
 			emptyText: 'No course clears recorded yet.'
 		}
-	},
-	{
-		id: 'pacman',
+	}),
+	defineGame({
 		slug: 'pacman',
 		title: 'Pac-Man',
 		version: '1.0.0',
@@ -329,19 +306,10 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		categories: ['Arcade', 'Action'],
 		viewportMode: 'fill',
 		status: 'playable',
-		route: '/games/pacman',
-		thumbnailSrc: '/thumbnails/pacman.svg',
-		ogImage: '/og/pacman.png',
 		audioPack: 'pacman',
 		tagline: 'Outsmart Blinky, Pinky, Inky, and Clyde across the canonical 28×31 maze.',
 		theme: GAME_ACCENT_PRESETS.cobalt,
-		accentColor: GAME_ACCENT_PRESETS.cobalt.accent,
-		inputSupport: {
-			badge: 'Touch & Keyboard',
-			keyboard: true,
-			touch: true,
-			gamepad: true
-		},
+		inputSupport: touchAndKeyboard(true),
 		highlights: [
 			'Authentic 1980 Ghost AI',
 			'Live AI Target Visualizer',
@@ -367,9 +335,8 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			],
 			emptyText: 'No arcade high scores posted yet.'
 		}
-	},
-	{
-		id: 'shooter',
+	}),
+	defineGame({
 		slug: 'shooter',
 		title: 'Shooter',
 		version: '1.0.0',
@@ -379,20 +346,11 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		categories: ['Action', 'Arcade'],
 		viewportMode: 'fill',
 		status: 'playable',
-		route: '/games/shooter',
-		thumbnailSrc: '/thumbnails/shooter.svg',
-		ogImage: '/og/shooter.png',
 		audioPack: 'shooter',
 		tagline:
 			'Switch between 4 weapons, dodge-roll fire, trigger explosive barrels, and clear waves.',
 		theme: GAME_ACCENT_PRESETS.gunmetal,
-		accentColor: GAME_ACCENT_PRESETS.gunmetal.accent,
-		inputSupport: {
-			badge: 'Touch & Keyboard',
-			keyboard: true,
-			touch: true,
-			gamepad: true
-		},
+		inputSupport: touchAndKeyboard(true),
 		highlights: ['4 tactical weapons', 'Explosive barrel chains', 'Dual-stick touch & gamepad'],
 		controlsSummary: 'WASD Move · Mouse Aim/Fire · E Reload · Space Dodge Roll · 1-4 Swap',
 		controls: [
@@ -419,9 +377,8 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			],
 			emptyText: 'No combat runs posted yet.'
 		}
-	},
-	{
-		id: 'nebula-dash',
+	}),
+	defineGame({
 		slug: 'nebula-dash',
 		title: 'Nebula Dash',
 		version: '1.0.0',
@@ -431,20 +388,11 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		categories: ['Action', 'Arcade'],
 		viewportMode: 'fill',
 		status: 'playable',
-		route: '/games/nebula-dash',
-		thumbnailSrc: '/thumbnails/nebula-dash.svg',
-		ogImage: '/og/nebula-dash.png',
 		audioPack: 'nebula-dash',
 		tagline:
 			'Hot-swap 3 starfighters across 6 escalating sectors, draft tactical modules, and break capital bosses.',
 		theme: GAME_ACCENT_PRESETS.teal,
-		accentColor: GAME_ACCENT_PRESETS.teal.accent,
-		inputSupport: {
-			badge: 'Touch & Keyboard',
-			keyboard: true,
-			touch: true,
-			gamepad: true
-		},
+		inputSupport: touchAndKeyboard(true),
 		highlights: ['3 hot-swap starfighters', '6 sectors & 3-phase boss', 'Hangar module drafts'],
 		controlsSummary: 'WASD / Drag Pilot · Space Dash · E EMP · 1-3 Swap · T Auto-Fire',
 		controls: [
@@ -470,7 +418,7 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			],
 			emptyText: 'No sorties logged for this difficulty yet.'
 		}
-	}
+	})
 ];
 
 export function isGameAvailableInCatalog(game: GameManifest | null): boolean {

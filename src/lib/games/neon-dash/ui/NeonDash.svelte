@@ -239,6 +239,12 @@
 				<span>↕</span>
 				<div><strong>Gravity portals</strong><small>Switch between floor and ceiling</small></div>
 			</li>
+			<li>
+				<span>»</span>
+				<div>
+					<strong>Speed gates</strong><small>Double arrows speed up. Single arrows reset.</small>
+				</div>
+			</li>
 		</ul>
 	{:else if run}
 		<section class="dash-run" aria-label="Stage">
