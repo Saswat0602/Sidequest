@@ -1,3 +1,9 @@
+import {
+	createDefaultGarageUpgrades,
+	createDefaultKerbWallet,
+	STARTER_CARS,
+	STARTER_LIVERIES
+} from '#lib/games/kerb-racing/progression/economy.js';
 import type {
 	CareerSaveData,
 	LapProgressionOutcome,
@@ -19,7 +25,7 @@ export function createDefaultCareerSave(catalog: readonly TrackDefinition[]): Ca
 		records[track.id] = { bestLapSeconds: null, medal: 'none', completedLaps: 0 };
 	}
 	return {
-		version: 1,
+		version: 2,
 		selectedTrackId: catalog[0]?.id ?? 'club-circuit',
 		selectedCarId: 'gt3',
 		selectedLiveryId: 'crimson',
@@ -33,6 +39,12 @@ export function createDefaultCareerSave(catalog: readonly TrackDefinition[]): Ca
 		racingLineEnabled: true,
 		transmission: 'auto',
 		muted: false,
+		wallet: createDefaultKerbWallet(),
+		unlockedCars: [...STARTER_CARS],
+		unlockedLiveries: [...STARTER_LIVERIES],
+		carUpgrades: createDefaultGarageUpgrades(),
+		lastDailyWinDay: null,
+		recentPurchaseIds: [],
 		records
 	};
 }
@@ -180,8 +192,22 @@ export function mergeCareerData(
 		};
 	}
 
+	// Keep cloud economy snapshot authoritative to prevent local balance inflation.
 	return {
 		...localSave,
+		selectedCarId: cloudSave.unlockedCars.includes(localSave.selectedCarId)
+			? localSave.selectedCarId
+			: cloudSave.selectedCarId,
+		selectedLiveryId: cloudSave.unlockedLiveries.includes(localSave.selectedLiveryId)
+			? localSave.selectedLiveryId
+			: cloudSave.selectedLiveryId,
+		wallet: cloudSave.wallet,
+		unlockedCars: cloudSave.unlockedCars,
+		unlockedLiveries: cloudSave.unlockedLiveries,
+		carUpgrades: cloudSave.carUpgrades,
+		lastDailyWinDay: cloudSave.lastDailyWinDay,
+		recentPurchaseIds: cloudSave.recentPurchaseIds,
+		grandfatheredLegacy: cloudSave.grandfatheredLegacy ?? localSave.grandfatheredLegacy,
 		records: mergedRecords
 	};
 }
@@ -198,7 +224,8 @@ export function summarizeCareerProgress(
 		if (rec.medal !== 'none') medals += 1;
 		totalLaps += rec.completedLaps;
 	}
+	const base = `Lv.${save.wallet.level} · ${save.unlockedCars.length}/3 Cars · ${save.wallet.coins} Cr`;
 	return totalLaps === 0 && medals === 0
-		? 'Club Circuit Ready'
-		: `${medals}/${catalog.length} Medals · ${totalLaps} Laps`;
+		? `${base} · Club Circuit Ready`
+		: `${base} · ${medals}/${catalog.length} Medals · ${totalLaps} Laps`;
 }

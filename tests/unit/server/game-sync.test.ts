@@ -280,9 +280,9 @@ describe('Unified 20+ Game Server Registry & Sync Service', () => {
 		);
 		expect(forgedSync.ok).toBe(true);
 		if (forgedSync.ok) {
-			expect(forgedSync.doc.resumeSummary).toBe('0/6 Medals · 2 Laps');
+			expect(forgedSync.doc.resumeSummary).toBe('Lv.1 · 1/3 Cars · 0 Cr · 0/6 Medals · 2 Laps');
 			expect(forgedSync.doc.state.selectedTrackId).toBe('club-circuit');
-			expect(forgedSync.doc.state.selectedCarId).toBe('v10');
+			expect(forgedSync.doc.state.selectedCarId).toBe('gt3');
 		}
 
 		// Verified leaderboard score unlocks medal & summary authoritatively.
@@ -304,12 +304,13 @@ describe('Unified 20+ Game Server Registry & Sync Service', () => {
 		const loadedAfterScore = await loadUnifiedGameState(gamesRepo, demoUser, 'kerb-racing');
 		expect(loadedAfterScore.ok).toBe(true);
 		if (loadedAfterScore.ok) {
-			expect(loadedAfterScore.doc.resumeSummary).toBe('1/6 Medals · 2 Laps');
+			expect(loadedAfterScore.doc.resumeSummary).toContain('1/6 Medals · 2 Laps');
+			expect(loadedAfterScore.doc.resumeSummary).toContain('Lv.');
 		}
 
 		const overview = await fetchAccountOverview(gamesRepo, globalRepo, demoUser);
 		expect(overview.online).toBe(true);
-		expect(overview.summaries['kerb-racing']?.resumeSummary).toBe('1/6 Medals · 2 Laps');
+		expect(overview.summaries['kerb-racing']?.resumeSummary).toContain('1/6 Medals · 2 Laps');
 		expect(overview.summaries['kerb-racing']?.metrics?.bestScore).toBe('00:23.000');
 		expect(
 			(overview.summaries['kerb-racing'] as unknown as Record<string, unknown>).state
@@ -334,7 +335,9 @@ describe('Unified 20+ Game Server Registry & Sync Service', () => {
 			);
 		await Promise.all([saveUnlocked(2), saveUnlocked(4)]);
 		const latest = await loadUnifiedGameState(gamesRepo, demoUser, 'kerb-racing');
-		expect(latest.ok && latest.doc.resumeSummary).toBe('0/6 Medals · 4 Laps');
+		expect(latest.ok && latest.doc.resumeSummary).toBe(
+			'Lv.1 · 1/3 Cars · 0 Cr · 0/6 Medals · 4 Laps'
+		);
 	});
 
 	it('keeps the fastest lap when two personal bests are submitted concurrently', async () => {

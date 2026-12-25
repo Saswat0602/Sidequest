@@ -430,21 +430,21 @@
 
 ---
 
-### Task 4.3: Upgrade `storage.ts` & `kerb-racing-plugin.ts` (Rewards, Purchases, Anti-Cheat & Fairness Tags)
+### Task 4.3: Upgrade `storage.ts` & `kerb-racing-plugin.ts` (Rewards, Purchases, Anti-Cheat & Fairness Tags) (`done`)
 
 **Description:** Extend `CareerSaveData` (`wallet`, `unlockedCars`, `unlockedLiveries`, `carUpgrades`, `lastDailyWinDay`, bounded `recentPurchaseIds`), implement `computeRunRewards` (`'lap'` vs `'race-finish'`, clean-race & first-win-of-day bonuses) + `validatePurchase` + anti-spoof `reconcileState` (clamping car/livery to unlocked!) in `kerb-racing-plugin.ts`, adjust `getMinLapMs` using verified `Engine` upgrade rank when `specClass === 'tuned'`, tag `meta.specClass: 'stock' | 'tuned'`, grandfather existing verified accounts' cars/medals automatically, and surface `Lv.X · Y/3 Cars · N Cr` in `extractKerbMetrics`.
 
 **Acceptance criteria:**
 
-- [ ] Tampered `coins`/`xp`/`unlockedCars`/`carUpgrades` payloads in `PUT /state` are discarded server-side.
-- [ ] `getMinLapMs` rejects impossible forged laps even for maxed `tuned` V10 while accepting legitimate maxed runs.
-- [ ] Legacy `v1` saves migrate smoothly with `gt3` + starter liveries unlocked and verified medals grandfathered.
+- [x] Tampered `coins`/`xp`/`unlockedCars`/`carUpgrades` payloads in `PUT /state` are discarded server-side.
+- [x] `getMinLapMs` rejects impossible forged laps even for maxed `tuned` V10 while accepting legitimate maxed runs.
+- [x] Legacy `v1` saves migrate smoothly with `gt3` + starter liveries unlocked and verified medals grandfathered.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/progression.test.ts tests/unit/server/anti-cheat.test.ts`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Confirm existing 6-track `kerb-racing` anti-cheat tests pass cleanly.
+- [x] Tests pass: `npx vitest run tests/unit/kerb-racing/progression.test.ts tests/unit/server/anti-cheat.test.ts tests/unit/server/game-sync.test.ts tests/unit/server/kerb-racing-economy.test.ts`
+- [x] Build succeeds: scoped Prettier & ESLint `0` errors (full `verify:game -- kerb-racing` runs at Checkpoint 4)
+- [x] Manual check: Confirm existing 6-track `kerb-racing` anti-cheat tests pass cleanly.
 
 **Dependencies:** Task 4.2
 

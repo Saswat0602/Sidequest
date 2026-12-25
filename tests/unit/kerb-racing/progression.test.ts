@@ -100,7 +100,7 @@ describe('Car specs, handling presets & career progression', () => {
 		const storage = createMemoryStorage();
 		storage.setItem(CAREER_STORAGE_KEY, '{corrupt json!!!');
 		const recovered = loadCareerSave(storage, TRACK_CATALOG);
-		expect(recovered.version).toBe(1);
+		expect(recovered.version).toBe(2);
 		expect(recovered.selectedTrackId).toBe(TRACK_CATALOG[0].id);
 
 		const badSchema = parseCareerSave(
@@ -113,6 +113,7 @@ describe('Car specs, handling presets & career progression', () => {
 		saveCareerSave(
 			{
 				...updated,
+				unlockedCars: ['gt3', 'v10'],
 				selectedCarId: 'v10',
 				selectedLiveryId: 'cobalt',
 				atmosphere: 'night',
@@ -158,6 +159,8 @@ describe('Car specs, handling presets & career progression', () => {
 			}),
 			TRACK_CATALOG
 		);
+		expect(legacy.version).toBe(2);
+		expect(legacy.unlockedCars).toEqual(['gt3']);
 		expect(legacy.raceLaps).toBe(3);
 		expect(legacy.aiDifficulty).toBe('club');
 		expect(legacy.gridRivals).toBe(5);

@@ -1,7 +1,11 @@
 import { isValidGhostReplay, type GhostSample } from '#lib/games/kerb-racing/game/ghost.js';
 import type { CarId, HandlingPresetId, LiveryId } from '#lib/games/kerb-racing/physics/catalog.js';
 import { createKerbScoreSubmission } from '#lib/games/kerb-racing/progression/storage.js';
-import type { SessionMode } from '#lib/games/kerb-racing/progression/types.js';
+import type {
+	AiDifficultyId,
+	SessionMode,
+	SpecClass
+} from '#lib/games/kerb-racing/progression/types.js';
 import { authState } from '#lib/platform/auth/client-auth.svelte.js';
 import { loadReplayRecord, saveReplayRecord } from '#lib/platform/storage/replay-db.js';
 
@@ -14,6 +18,13 @@ export interface KerbRunScoreParams {
 	readonly handling: HandlingPresetId;
 	readonly lapTimeSeconds: number;
 	readonly playerPosition?: number;
+	readonly aiDifficulty?: AiDifficultyId;
+	readonly wallHits?: number;
+	readonly rewardKind?: 'lap' | 'race-finish';
+	readonly completedLaps?: number;
+	readonly targetLaps?: number;
+	readonly specClass?: SpecClass;
+	readonly engineRank?: number;
 	readonly runToken: string | null;
 }
 
@@ -29,6 +40,13 @@ export function submitVerifiedKerbScore(params: KerbRunScoreParams): void {
 			handling: params.handling,
 			lapTimeSeconds: params.lapTimeSeconds,
 			...(params.playerPosition !== undefined ? { playerPosition: params.playerPosition } : {}),
+			...(params.aiDifficulty ? { aiDifficulty: params.aiDifficulty } : {}),
+			...(params.wallHits !== undefined ? { wallHits: params.wallHits } : {}),
+			...(params.rewardKind ? { rewardKind: params.rewardKind } : {}),
+			...(params.completedLaps !== undefined ? { completedLaps: params.completedLaps } : {}),
+			...(params.targetLaps !== undefined ? { targetLaps: params.targetLaps } : {}),
+			...(params.specClass ? { specClass: params.specClass } : {}),
+			...(params.engineRank !== undefined ? { engineRank: params.engineRank } : {}),
 			...(params.runToken ? { runToken: params.runToken } : {})
 		})
 	);

@@ -14,6 +14,12 @@ import {
 	summarizeCareerProgress
 } from '#lib/games/kerb-racing/progression/career.js';
 import {
+	KERB_MAX_DRIVER_LEVEL,
+	sanitizeGarageUpgrades,
+	sanitizeUnlockedCars,
+	sanitizeUnlockedLiveries
+} from '#lib/games/kerb-racing/progression/economy.js';
+import {
 	MAX_GRID_RIVALS,
 	RACE_LAP_OPTIONS,
 	type AiDifficultyId,
@@ -22,10 +28,12 @@ import {
 	type RaceConfig,
 	type RaceLapOption,
 	type SessionMode,
+	type SpecClass,
 	type TrackAtmosphereMode,
 	type TrackRecord,
 	type TransmissionMode
 } from '#lib/games/kerb-racing/progression/types.js';
+import { normalizeWallet, sanitizePurchaseIdList } from '#lib/platform/progression/economy.js';
 import { TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 import type { TrackDefinition, TrackDirection } from '#lib/games/kerb-racing/track/types.js';
 import { createGameProgressClient } from '#lib/platform/progression/game-storage.js';
@@ -140,7 +148,7 @@ export function parseCareerSave(
 		return fallback;
 	}
 
-	if (!isPlainRecord(parsed) || parsed.version !== 1) {
+	if (!isPlainRecord(parsed) || (parsed.version !== 1 && parsed.version !== 2)) {
 		return fallback;
 	}
 
@@ -156,11 +164,22 @@ export function parseCareerSave(
 		records[track.id] = parseTrackRecord(rawRecords[track.id]);
 	}
 
+	const isLegacyV1 = parsed.version === 1;
+	const unlockedCars = sanitizeUnlockedCars(parsed.unlockedCars);
+	const unlockedLiveries = sanitizeUnlockedLiveries(parsed.unlockedLiveries);
+	const requestedCar = parseCarId(parsed.selectedCarId);
+	const requestedLivery = parseLiveryId(parsed.selectedLiveryId);
+	const lastDailyWinDay =
+		typeof parsed.lastDailyWinDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.lastDailyWinDay)
+			? parsed.lastDailyWinDay
+			: null;
+
 	return {
-		version: 1,
+		version: 2,
 		selectedTrackId,
-		selectedCarId: parseCarId(parsed.selectedCarId),
-		selectedLiveryId: parseLiveryId(parsed.selectedLiveryId),
+		selectedCarId: isLegacyV1 || unlockedCars.includes(requestedCar) ? requestedCar : 'gt3',
+		selectedLiveryId:
+			isLegacyV1 || unlockedLiveries.includes(requestedLivery) ? requestedLivery : 'crimson',
 		selectedHandling: parseHandlingId(parsed.selectedHandling),
 		atmosphere: parseAtmosphereMode(parsed.atmosphere),
 		selectedMode: parseSessionMode(parsed.selectedMode),
@@ -172,6 +191,13 @@ export function parseCareerSave(
 			typeof parsed.racingLineEnabled === 'boolean' ? parsed.racingLineEnabled : true,
 		transmission: parseTransmission(parsed.transmission),
 		muted: typeof parsed.muted === 'boolean' ? parsed.muted : false,
+		wallet: normalizeWallet(parsed.wallet, KERB_MAX_DRIVER_LEVEL),
+		unlockedCars,
+		unlockedLiveries,
+		carUpgrades: sanitizeGarageUpgrades(parsed.carUpgrades),
+		lastDailyWinDay,
+		recentPurchaseIds: sanitizePurchaseIdList(parsed.recentPurchaseIds),
+		...(parsed.grandfatheredLegacy === true ? { grandfatheredLegacy: true } : {}),
 		records
 	};
 }
@@ -213,7 +239,7 @@ export function extractKerbMetrics(
 
 export const kerbSaveDescriptor: GameSaveDescriptor<CareerSaveData> = {
 	slug: 'kerb-racing',
-	schemaVersion: 1,
+	schemaVersion: 2,
 	createDefault: () => createDefaultCareerSave(TRACK_CATALOG),
 	parse: (raw: unknown) =>
 		isPlainRecord(raw)
@@ -233,6 +259,13 @@ export interface KerbScoreSubmissionInput {
 	readonly handling: HandlingPresetId;
 	readonly lapTimeSeconds: number;
 	readonly playerPosition?: number;
+	readonly aiDifficulty?: AiDifficultyId;
+	readonly wallHits?: number;
+	readonly rewardKind?: 'lap' | 'race-finish';
+	readonly completedLaps?: number;
+	readonly targetLaps?: number;
+	readonly specClass?: SpecClass;
+	readonly engineRank?: number;
 	readonly runToken?: string;
 }
 
@@ -249,7 +282,14 @@ export function createKerbScoreSubmission(payload: KerbScoreSubmissionInput): Ga
 			carId: payload.carId,
 			liveryId: payload.liveryId,
 			handling: payload.handling,
-			playerPosition: payload.playerPosition ?? 0
+			playerPosition: payload.playerPosition ?? 0,
+			...(payload.aiDifficulty ? { aiDifficulty: payload.aiDifficulty } : {}),
+			...(payload.wallHits !== undefined ? { wallHits: payload.wallHits } : {}),
+			...(payload.rewardKind ? { rewardKind: payload.rewardKind } : {}),
+			...(payload.completedLaps !== undefined ? { completedLaps: payload.completedLaps } : {}),
+			...(payload.targetLaps !== undefined ? { targetLaps: payload.targetLaps } : {}),
+			...(payload.specClass ? { specClass: payload.specClass } : {}),
+			...(payload.engineRank !== undefined ? { engineRank: payload.engineRank } : {})
 		}
 	};
 }

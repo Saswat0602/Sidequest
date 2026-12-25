@@ -1,3 +1,4 @@
+import type { WalletState } from '#lib/platform/progression/economy.js';
 import type { CarId, HandlingPresetId, LiveryId } from '#lib/games/kerb-racing/physics/catalog.js';
 import type { TrackDirection } from '#lib/games/kerb-racing/track/types.js';
 
@@ -37,7 +38,7 @@ export interface TrackRecord {
 }
 
 export interface CareerSaveData {
-	readonly version: 1;
+	readonly version: 2;
 	readonly selectedTrackId: string;
 	readonly selectedCarId: CarId;
 	readonly selectedLiveryId: LiveryId;
@@ -51,6 +52,13 @@ export interface CareerSaveData {
 	readonly racingLineEnabled: boolean;
 	readonly transmission: TransmissionMode;
 	readonly muted: boolean;
+	readonly wallet: WalletState;
+	readonly unlockedCars: readonly CarId[];
+	readonly unlockedLiveries: readonly LiveryId[];
+	readonly carUpgrades: GarageUpgrades;
+	readonly lastDailyWinDay: string | null;
+	readonly recentPurchaseIds: readonly string[];
+	readonly grandfatheredLegacy?: boolean;
 	readonly records: Readonly<Record<string, TrackRecord>>;
 }
 
