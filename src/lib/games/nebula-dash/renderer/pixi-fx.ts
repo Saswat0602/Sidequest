@@ -90,20 +90,25 @@ export function drawVectorFx(
 	// Diegetic Dash (left arc) and EMP (right arc) around the fighter so eyes stay on bullets
 	const dashReady = Math.max(0, Math.min(1, 1 - p.dashCooldown / 1.4));
 	if (dashReady < 0.995) {
-		g.arc(px, py, 37, Math.PI * 0.72, Math.PI * 0.72 + Math.PI * 0.56 * dashReady).stroke({
-			color: 0xa8dce0,
-			width: 2,
-			alpha: 0.55
-		});
+		const dashStart = Math.PI * 0.72;
+		g.moveTo(px + Math.cos(dashStart) * 37, py + Math.sin(dashStart) * 37)
+			.arc(px, py, 37, dashStart, dashStart + Math.PI * 0.56 * dashReady)
+			.stroke({
+				color: 0xa8dce0,
+				width: 2,
+				alpha: 0.55
+			});
 	}
 	const empFrac = Math.max(0, Math.min(1, p.empCharge / 100));
 	if (empFrac > 0.04) {
 		const empEnd = Math.PI * 0.28 - Math.PI * 0.56 * empFrac;
-		g.arc(px, py, 37, empEnd, Math.PI * 0.28).stroke({
-			color: palette.shieldRing,
-			width: empFrac >= 1 ? 2.8 : 2,
-			alpha: empFrac >= 1 ? 0.55 + 0.35 * Math.sin(sim.simTime * 10) : 0.42
-		});
+		g.moveTo(px + Math.cos(empEnd) * 37, py + Math.sin(empEnd) * 37)
+			.arc(px, py, 37, empEnd, Math.PI * 0.28)
+			.stroke({
+				color: palette.shieldRing,
+				width: empFrac >= 1 ? 2.8 : 2,
+				alpha: empFrac >= 1 ? 0.55 + 0.35 * Math.sin(sim.simTime * 10) : 0.42
+			});
 	}
 
 	// Enemy spawn telegraphing chevrons (0.45s lead-in before pincer/sniper/heavy spawns)

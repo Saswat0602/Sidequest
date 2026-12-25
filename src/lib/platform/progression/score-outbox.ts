@@ -55,14 +55,17 @@ function readScore(key: string, storage: StorageLike | null): QueuedScore | null
 			const { body, attempts, retryAt } = parsed;
 			if (
 				typeof body !== 'string' ||
-				typeof attempts !== 'number' ||
 				!Number.isInteger(attempts) ||
-				attempts < 0 ||
-				typeof retryAt !== 'number' ||
+				(attempts as number) < 0 ||
 				!Number.isFinite(retryAt)
 			)
 				return null;
-			return { schemaVersion: SCHEMA_VERSION, body, attempts, retryAt };
+			return {
+				schemaVersion: SCHEMA_VERSION,
+				body,
+				attempts: attempts as number,
+				retryAt: retryAt as number
+			};
 		}
 		if (parsed.schemaVersion !== undefined) return null;
 		const submissionId =
@@ -133,47 +136,34 @@ function removeScore(key: string, storage: StorageLike | null): void {
 	removeStorageKey(key, storage);
 }
 
-function parseRunRewardSummary(raw: unknown): RunRewardSummary | null {
-	if (!isPlainRecord(raw) || !isPlainRecord(raw.wallet)) return null;
-	const { xpEarned, coinsEarned, previousLevel, newLevel, leveledUp, wallet, unlockedMilestones } =
-		raw;
-	if (
-		typeof xpEarned !== 'number' ||
-		!Number.isFinite(xpEarned) ||
-		typeof coinsEarned !== 'number' ||
-		!Number.isFinite(coinsEarned) ||
-		typeof previousLevel !== 'number' ||
-		!Number.isFinite(previousLevel) ||
-		typeof newLevel !== 'number' ||
-		!Number.isFinite(newLevel) ||
-		typeof leveledUp !== 'boolean' ||
-		typeof wallet.xp !== 'number' ||
-		!Number.isFinite(wallet.xp) ||
-		typeof wallet.level !== 'number' ||
-		!Number.isFinite(wallet.level) ||
-		typeof wallet.coins !== 'number' ||
-		!Number.isFinite(wallet.coins) ||
-		typeof wallet.lifetimeCoins !== 'number' ||
-		!Number.isFinite(wallet.lifetimeCoins)
-	) {
-		return null;
+const REWARD_KEYS = ['xpEarned', 'coinsEarned', 'previousLevel', 'newLevel'] as const;
+const WALLET_KEYS = ['xp', 'level', 'coins', 'lifetimeCoins'] as const;
+
+function pickNums(
+	src: Record<string, unknown>,
+	keys: readonly string[]
+): Record<string, number> | null {
+	const out: Record<string, number> = {};
+	for (const key of keys) {
+		const value = src[key];
+		if (!Number.isFinite(value)) return null;
+		out[key] = value as number;
 	}
-	const milestones = Array.isArray(unlockedMilestones)
-		? unlockedMilestones.filter((item): item is string => typeof item === 'string')
-		: [];
+	return out;
+}
+
+function parseRunRewardSummary(raw: unknown): RunRewardSummary | null {
+	if (!isPlainRecord(raw) || typeof raw.leveledUp !== 'boolean') return null;
+	const base = pickNums(raw, REWARD_KEYS);
+	const wallet = isPlainRecord(raw.wallet) ? pickNums(raw.wallet, WALLET_KEYS) : null;
+	if (!base || !wallet) return null;
 	return {
-		xpEarned,
-		coinsEarned,
-		previousLevel,
-		newLevel,
-		leveledUp,
-		wallet: {
-			xp: wallet.xp,
-			level: wallet.level,
-			coins: wallet.coins,
-			lifetimeCoins: wallet.lifetimeCoins
-		},
-		unlockedMilestones: milestones
+		...(base as unknown as Pick<RunRewardSummary, (typeof REWARD_KEYS)[number]>),
+		leveledUp: raw.leveledUp,
+		wallet: wallet as unknown as RunRewardSummary['wallet'],
+		unlockedMilestones: Array.isArray(raw.unlockedMilestones)
+			? raw.unlockedMilestones.filter((item): item is string => typeof item === 'string')
+			: []
 	};
 }
 
@@ -209,16 +199,17 @@ async function flushPending(
 		if (!isCurrent() || response?.status === 401 || response?.status === 403) {
 			return { synced, retryAt: null };
 		}
-		const terminal = response && (response.ok || (await isTerminal(response)));
+		const ok = response?.ok === true;
+		const terminal = response && (ok || (await isTerminal(response)));
 		const rewardBody: unknown =
 			response?.ok && onRewards ? await response.json().catch(() => null) : null;
 		if (!isCurrent()) return { synced, retryAt: null };
 		if (terminal) {
-			if (response?.ok && onRewards && isPlainRecord(rewardBody)) {
+			if (onRewards && isPlainRecord(rewardBody)) {
 				const rewards = parseRunRewardSummary(rewardBody.rewards);
 				if (rewards) onRewards(decodeURIComponent(slug), rewards);
 			}
-			synced ||= response?.ok === true;
+			synced ||= ok;
 			removeScore(key, storage);
 			continue;
 		}

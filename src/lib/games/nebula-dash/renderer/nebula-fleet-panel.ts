@@ -116,17 +116,18 @@ export class NebulaFleetPanel {
 		img.alt = spec.name;
 		img.className = 'h-9 w-9 shrink-0 object-contain';
 
-		const meta = el('div', 'min-w-0 flex-1');
-		meta.append(
-			el('div', 'truncate text-xs font-semibold text-(--ka-ink)', spec.shortName),
-			el('div', 'truncate text-[10px] text-(--ka-ink-muted)', spec.role)
-		);
+		const meta = el('div', 'min-w-0 flex-1 space-y-0.5');
 		const lockBadge = el(
 			'span',
-			'shrink-0 border border-(--ka-border) bg-(--ka-canvas) px-1.5 py-0.5 font-mono text-[10px] text-(--ka-ink-secondary)',
+			'mt-0.5 inline-flex w-fit border border-(--ka-border) bg-(--ka-canvas) px-1.5 py-0.5 font-mono text-[9.5px] leading-none text-(--ka-ink-secondary)',
 			''
 		);
-		top.append(img, meta, lockBadge);
+		meta.append(
+			el('div', 'truncate text-xs font-semibold text-(--ka-ink)', spec.shortName),
+			el('div', 'truncate text-[10px] text-(--ka-ink-muted)', spec.role),
+			lockBadge
+		);
+		top.append(img, meta);
 
 		const details = el('div', 'space-y-0.5 text-[10px] leading-snug text-(--ka-ink-secondary)');
 		details.append(

@@ -51,8 +51,7 @@ class ClientAuthStore {
 	private accountSyncGeneration = 0;
 	private overviewRequest: AbortController | null = null;
 	private accountSyncPaused = false;
-	private readonly rewardListeners: Record<string, ((rewards: RunRewardSummary) => void)[]> =
-		Object.create(null) as Record<string, ((rewards: RunRewardSummary) => void)[]>;
+	private rewardListeners: (readonly [string, (rewards: RunRewardSummary) => void])[] = [];
 
 	user = $state<PublicUser | null>(null);
 	online = $state(false);
@@ -380,12 +379,13 @@ class ClientAuthStore {
 	}
 
 	onGameRewards(slug: string, listener: (rewards: RunRewardSummary) => void): () => void {
-		const list = (this.rewardListeners[slug] ??= []);
-		if (!list.includes(listener)) list.push(listener);
+		if (!this.rewardListeners.some(([s, fn]) => s === slug && fn === listener)) {
+			this.rewardListeners.push([slug, listener]);
+		}
 		return () => {
-			const idx = list.indexOf(listener);
-			if (idx >= 0) list.splice(idx, 1);
-			if (list.length === 0) delete this.rewardListeners[slug];
+			this.rewardListeners = this.rewardListeners.filter(
+				([s, fn]) => s !== slug || fn !== listener
+			);
 		};
 	}
 
@@ -393,7 +393,7 @@ class ClientAuthStore {
 		const sync = this.activeUserSync();
 		if (!sync) return;
 		const onRewards = (slug: string, rewards: RunRewardSummary): void => {
-			for (const listener of [...(this.rewardListeners[slug] ?? [])]) listener(rewards);
+			for (const [s, fn] of [...this.rewardListeners]) if (s === slug) fn(rewards);
 		};
 		const result = await flushGameScores(sync.userId, undefined, sync.isCurrent, onRewards);
 		if (!sync.isCurrent()) return;

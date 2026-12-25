@@ -144,7 +144,7 @@ export class NebulaHud {
 
 		this.bossWrap = makeEl(
 			'div',
-			'pointer-events-none absolute top-29 left-1/2 z-20 hidden w-[min(460px,90vw)] -translate-x-1/2 flex-col gap-1 border border-(--ka-border) bg-(--ka-hud-panel)/92 px-3 py-2 text-(--ka-hud-ink) sm:top-14'
+			'pointer-events-none absolute top-37 left-1/2 z-20 hidden w-[min(460px,90vw)] -translate-x-1/2 flex-col gap-1 border border-(--ka-border) bg-(--ka-hud-panel)/92 px-3 py-2 text-(--ka-hud-ink) sm:top-14'
 		);
 		this.bossWrap.dataset.testid = 'nebula-boss-bar';
 		const bRow = makeEl('div', 'flex items-center justify-between text-[11px] font-semibold');
@@ -158,7 +158,7 @@ export class NebulaHud {
 
 		this.bannerWrap = makeEl(
 			'div',
-			'pointer-events-none absolute top-42 left-1/2 z-20 hidden w-[min(420px,90vw)] -translate-x-1/2 flex-col items-center gap-0.5 border border-(--ka-border) bg-(--ka-hud-panel)/92 px-5 py-2.5 text-center text-(--ka-hud-ink) transition-opacity duration-75 sm:top-24'
+			'pointer-events-none absolute top-51 left-1/2 z-20 hidden w-[min(420px,90vw)] -translate-x-1/2 flex-col items-center gap-0.5 border border-(--ka-border) bg-(--ka-hud-panel)/92 px-5 py-2.5 text-center text-(--ka-hud-ink) transition-opacity duration-75 sm:top-24'
 		);
 		this.bannerKickerEl = makeEl('p', 'text-[10px] font-semibold tracking-[0.18em] uppercase', '');
 		this.bannerTitleEl = makeEl('h2', 'text-lg font-semibold tracking-tight', '');

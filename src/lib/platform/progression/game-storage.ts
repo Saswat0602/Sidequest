@@ -260,22 +260,23 @@ export function createAccountStateController<TState>(
 		);
 	}
 
-	function save(value: TState): void {
-		const before = state;
+	function commitLocal(value: TState, bumpVersion = true): void {
 		state = value;
-		version += 1;
+		if (bumpVersion) version += 1;
 		base.saveLocal(value, scopedStorage);
 		cacheMetrics(value);
+	}
+
+	function save(value: TState): void {
+		const before = state;
+		commitLocal(value);
 		if (owner && isCurrent()) {
 			queueAccountSave(owner, descriptor.slug, value, pendingStorage, before, observedRevision);
 		}
 	}
 
 	function applyAuthoritativeState(value: TState, revision?: number): void {
-		state = value;
-		version += 1;
-		base.saveLocal(value, scopedStorage);
-		cacheMetrics(value);
+		commitLocal(value);
 		if (isSaveStateRevision(revision)) {
 			observedRevision = revision;
 			writeRawStorage(revisionKey, revision, rawStorage);
@@ -288,9 +289,7 @@ export function createAccountStateController<TState>(
 		if (queued) {
 			try {
 				const pendingState = descriptor.parse(JSON.parse(queued.body));
-				state = legacyDirty ? descriptor.merge(state, pendingState) : pendingState;
-				base.saveLocal(state, scopedStorage);
-				cacheMetrics(state);
+				commitLocal(legacyDirty ? descriptor.merge(state, pendingState) : pendingState, false);
 			} catch {
 				// A malformed pending record must not prevent loading the tab's existing save.
 			}

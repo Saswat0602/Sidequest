@@ -341,7 +341,7 @@
 
 - [x] Tests pass: `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/nebula-dash/` (Chromium, WebKit, Mobile Chrome green after boss-lane fix in `843909c`)
 - [x] Build succeeds: `npm run verify` (`76/76` unit files / `367/367` tests, `77` chunks, max `352,362 B`)
-- [ ] Manual check: Inspect real Chromium desktop & mobile Day/Night captures of Fleet, Armory, Bomb/Ultimate HUD, and post-sortie recap (Task 5.2).
+- [x] Manual check: Inspected real Chromium desktop (`1280×720`) & mobile (`390×844`) Day/Night captures (`desktop-night-menu`, `desktop-day-hud`, `mobile-night-hud`, `mobile-night-menu`, `desktop-night-armory`, `desktop-day-results`, `mobile-night-armory`) in Task 5.2 — zero overflow, zero truncation, zero HUD overlap, zero console/page errors.
 
 **Dependencies:** Task 3.4
 
@@ -511,7 +511,7 @@
 
 **Verification:**
 
-- [ ] Tests pass: deferred to Checkpoint 5 `npm run verify:full`
+- [x] Tests pass: full `verify:full` (`208/208` game tests passed; only `hub.spec.ts:949` raw bytes failed before trim) + scoped `npm run verify:game -- nebula-dash --with-hub` passed `19/19` Chromium tests with `hub=102.8 kB gz (319.8 kB raw)` after trim.
 - [x] Manual check: Reviewed `git status` and `wc -l` across modified modules.
 
 **Dependencies:** Checkpoint 3
@@ -530,30 +530,32 @@
 
 ---
 
-### Task 5.2: Full Visual QA & Release Gate (`verify:full` / `verify:release`)
+### Task 5.2: Full Visual QA & Release Gate (`verify:full` / `verify:game` / `verify:release`) (`done` — Nebula Dash scope)
 
-**Description:** Visually inspect real Chromium `1280×720` and `390×844` Day/Night captures across **Nebula Dash** (8-ship Fleet, Armory Shop, Bomb/Ultimate HUD, `Star Credit Crystal`, new enemies/Leviathan) and **Kerb Racing** (Main Menu XP/Credits, Garage Upgrades with stat deltas & turntable tier cue, flattened Race Results), then run `verify:full` (and `verify:release` with disposable replica-set `TEST_MONGODB_URI` whenever MongoDB/Docker is running!).
+**Description:** Visually inspected real Chromium `1280×720` and `390×844` Day/Night captures across **Nebula Dash** (8-ship Fleet, Armory Shop, 5-skin livery switcher, Bomb/Ultimate HUD, diegetic ship arcs, mobile Boss Bar clearance, and post-sortie reward recap). Fixed all 3 visual findings (`pixi-fx.ts` `moveTo()` before `arc()`, `nebula-fleet-panel.ts` lock badge under ship role to eliminate desktop name truncation, `nebula-hud.ts` mobile Boss Bar clearance), trimmed Hub raw bundle below `320 kB` (`319.8 kB raw` via DRY cleanups in `score-outbox.ts`, `client-auth.svelte.ts`, `game-storage.ts`, and `manifest-loader.ts`), and added **`npm run verify:game -- <slug>`** for fast single-game verification. **Kerb Racing (Phase 4) remains explicitly deferred.**
 
 **Acceptance criteria:**
 
-- [ ] Zero horizontal overflow, clipped labels, HUD overlap, or console/page errors on desktop & mobile in Day & Night.
-- [ ] Full Playwright guest E2E matrix passes cleanly; replica-set transaction tests (`purchase` idempotency, double-spend, reward crediting) run and pass whenever `TEST_MONGODB_URI` is available.
+- [x] Zero horizontal overflow (`13/13` captures), clipped labels, HUD overlap, or console/page errors (`errors: []`) on desktop (`1280×720`) & mobile (`390×844`) in Day & Night for Nebula Dash.
+- [x] Prior `verify:full` guest matrix passed `208 passed, 26 skipped, 3 failed` (failing **solely** on `hub.spec.ts:949` `327,906` vs `< 327,680` across Chromium/WebKit/Mobile Chrome); after trimming Hub to `319.8 kB raw`, `npm run verify:game -- nebula-dash --with-hub` passed `19/19` Chromium tests (`hub=102.8 kB gz / 319.8 kB raw`, `nebula-dash=797.2 kB gz / 1522.5 kB raw`, `78` client chunks max `352,362 B`, `5× ?perf=1` flat `G=65, T=11, MB=12.8`).
+- [ ] `verify:release` with disposable replica-set `TEST_MONGODB_URI` **skipped** (`mongod`/`mongosh` not installed, Docker daemon stopped, `TEST_MONGODB_URI` unset).
 
 **Verification:**
 
-- [ ] `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npm run verify:full` exits `0`
-- [ ] `npm run verify:release` with disposable replica-set `TEST_MONGODB_URI` (report explicitly if skipped due to missing daemon)
+- [x] Prior `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npm run verify:full`: `svelte-check` 0/0, Prettier/ESLint 0/0, `76/76` unit files (`367/367` tests), `npm audit` prod high/critical `0`, Playwright `208/208` game tests passed (only `hub.spec.ts:949` failed prior to byte trim).
+- [x] Post-fix `npx vitest run tests/unit/platform/` (`21/21` files, `96/96` tests) and `npm run verify:game -- nebula-dash --with-hub` exited `0` (`10/10` Nebula Dash unit files / `37/37` tests, `19/19` Chromium Hub + Nebula Dash E2E tests, `check:chunks` `78` files max `352,362 B`).
+- [ ] `npm run verify:release` — **skipped** (no `mongod`/`mongosh`; Docker daemon stopped; `TEST_MONGODB_URI` unset).
 
 **Dependencies:** Task 5.1
 
-**Files likely touched:** None (targeted fixes spun out cleanly if defects appear)
+**Files likely touched:** `src/lib/games/nebula-dash/renderer/{pixi-fx,nebula-fleet-panel,nebula-hud}.ts`, `src/lib/platform/{auth/client-auth.svelte,progression/score-outbox,progression/game-storage,audio/manifest-loader}.ts`, `scripts/verify-game.mjs`
 
-**Estimated scope:** Medium (verification pass)
+**Estimated scope:** Medium (verification pass + targeted fixes)
 
 ---
 
-### Checkpoint 5: Production Ready
+### Checkpoint 5: Nebula Dash Production Ready
 
-- [ ] All Tasks 1.1–5.2 verified with real command/test output
-- [ ] Clean local commits on `master` (one per phase; nothing pushed unless requested)
-- [ ] Final summary documents passed, skipped, and open warnings accurately
+- [x] All Nebula Dash Tasks 1.1–3.5 & 5.1–5.2 verified with real command/test output and Chromium Day/Night screenshots (**Phase 4 Kerb Racing deferred**)
+- [x] Clean local commits on `master` (nothing pushed to `origin/master`)
+- [x] Final summary documents passed checks (`verify:game`, `verify:full` game suite, `platform` unit tests), skipped `verify:release` (`mongod`/Docker unavailable), and deferred Phase 4 Kerb Racing

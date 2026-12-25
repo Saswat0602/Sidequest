@@ -42,19 +42,24 @@ export function buildCodecFallbackCandidates(src: string, preferOgg: boolean): r
 	return preferOgg ? [src, mp3] : [mp3, src];
 }
 
+const DEFAULT_AUDIO_PREFS: AudioPrefs = {
+	muted: false,
+	masterVolume: 1,
+	bgmVolume: 1,
+	sfxVolume: 1
+};
+
+function clampedOr(value: unknown, fallback: number, max = 1): number {
+	return typeof value === 'number' && Number.isFinite(value) ? clampAudio(value, 0, max) : fallback;
+}
+
 export function parseAudioEntry(raw: unknown): ManifestSoundEntry | null {
 	if (!isPlainRecord(raw) || typeof raw.src !== 'string') return null;
 	return {
 		src: raw.src,
 		loop: raw.loop === true,
-		volume:
-			typeof raw.volume === 'number' && Number.isFinite(raw.volume)
-				? clampAudio(raw.volume, 0, 1)
-				: 0.7,
-		jitter:
-			typeof raw.jitter === 'number' && Number.isFinite(raw.jitter)
-				? clampAudio(raw.jitter, 0, 0.5)
-				: 0,
+		volume: clampedOr(raw.volume, 0.7),
+		jitter: clampedOr(raw.jitter, 0, 0.5),
 		description: typeof raw.description === 'string' ? raw.description : ''
 	};
 }
@@ -81,21 +86,18 @@ export function parseManifestJson(raw: unknown): RawAudioManifest | null {
 
 export function loadAudioPrefs(): AudioPrefs {
 	const raw = readRawStorage(AUDIO_PREFS_KEY, getBrowserLocalStorage());
-	if (!raw) return { muted: false, masterVolume: 1, bgmVolume: 1, sfxVolume: 1 };
+	if (!raw) return { ...DEFAULT_AUDIO_PREFS };
 	try {
 		const parsed: unknown = JSON.parse(raw);
-		if (!isPlainRecord(parsed)) {
-			return { muted: false, masterVolume: 1, bgmVolume: 1, sfxVolume: 1 };
-		}
+		if (!isPlainRecord(parsed)) return { ...DEFAULT_AUDIO_PREFS };
 		return {
 			muted: parsed.muted === true,
-			masterVolume:
-				typeof parsed.masterVolume === 'number' ? clampAudio(parsed.masterVolume, 0, 1) : 1,
-			bgmVolume: typeof parsed.bgmVolume === 'number' ? clampAudio(parsed.bgmVolume, 0, 1) : 1,
-			sfxVolume: typeof parsed.sfxVolume === 'number' ? clampAudio(parsed.sfxVolume, 0, 1) : 1
+			masterVolume: clampedOr(parsed.masterVolume, 1),
+			bgmVolume: clampedOr(parsed.bgmVolume, 1),
+			sfxVolume: clampedOr(parsed.sfxVolume, 1)
 		};
 	} catch {
-		return { muted: false, masterVolume: 1, bgmVolume: 1, sfxVolume: 1 };
+		return { ...DEFAULT_AUDIO_PREFS };
 	}
 }
 
