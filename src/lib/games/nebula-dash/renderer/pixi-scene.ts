@@ -12,6 +12,7 @@ import {
 	createNebulaTextureBank,
 	type NebulaTextureBank
 } from '#lib/games/nebula-dash/renderer/sprites.js';
+import type { ShipSkinId } from '#lib/games/nebula-dash/renderer/assets/skins.js';
 import { getCappedDevicePixelRatio } from '#lib/platform/display/canvas-viewport.js';
 import { PixiHost } from '#lib/platform/engine/pixi-host.js';
 import {
@@ -88,6 +89,10 @@ export class NebulaPixiScene {
 			this.mountCanvas(host);
 			this.initialized = true;
 			this.layoutWorld();
+			// Incrementally bake boss, projectile, VFX, and env sprites off the initial paint.
+			void bank.bakeCombatExtras(this.pixi.signal).catch((error: unknown) => {
+				if (error instanceof DOMException && error.name === 'AbortError') return;
+			});
 		} catch (error: unknown) {
 			if (this.pixi.signal.aborted) return;
 			this.destroy();
@@ -123,6 +128,14 @@ export class NebulaPixiScene {
 		if (!this.initialized) return;
 		this.app.renderer.background.color = this.palette.surround;
 		this.rig?.applyPalette(this.palette);
+	}
+
+	async setSkin(skinId: ShipSkinId): Promise<void> {
+		if (!this.initialized || !this.bank) return;
+		const replaced = await this.bank.applySkin(skinId, this.pixi.signal);
+		if (replaced.length === 0 || !this.bank || this.pixi.signal.aborted) return;
+		this.rig?.rebindPlayerTextures();
+		this.bank.releaseTextures(replaced);
 	}
 
 	resize(width: number, height: number): void {

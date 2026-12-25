@@ -113,10 +113,9 @@ export class NebulaLayerRig {
 		this.actorLayer.addChild(this.playerThruster, w0, w1, this.playerSprite);
 
 		for (let i = 0; i < DRONE_SPRITE_CAP; i += 1) {
-			const d = new Sprite(bank.bulletOrb);
+			const d = new Sprite(bank.sprites.ally_wingman);
 			d.anchor.set(0.5);
 			d.tint = palette.shieldRing;
-			d.scale.set(0.45);
 			d.visible = false;
 			this.actorLayer.addChild(d);
 			this.drones.push(d);
@@ -128,6 +127,15 @@ export class NebulaLayerRig {
 	applyPalette(palette: NebulaPalette): void {
 		this.backdrop.applyPalette(palette);
 		this.drawCorridor(palette);
+	}
+
+	/** Re-binds sprites away from replaced player textures before disposing old sources. */
+	rebindPlayerTextures(): void {
+		for (let i = 0; i < this.afterimages.length; i += 1) {
+			this.afterimages[i].texture = this.bank.sparkDot;
+			this.afterimages[i].visible = false;
+		}
+		this.playerSprite.texture = this.bank.sprites.player_valkyrie;
 	}
 
 	drawCorridor(palette: NebulaPalette): void {
@@ -272,8 +280,9 @@ export class NebulaLayerRig {
 			if (i < droneCount) {
 				const a = dAngle + (i * Math.PI * 2) / Math.max(1, droneCount);
 				d.position.set(px + Math.cos(a) * 46, py + Math.sin(a) * 46);
-				d.width = 12;
-				d.height = 12;
+				d.texture = this.bank.sprites.ally_wingman;
+				d.width = 20;
+				d.height = 20;
 				drawCount += 1;
 			}
 		}
@@ -295,7 +304,8 @@ export class NebulaLayerRig {
 			drawCount += 1;
 		}
 
-		// Enemy bullets
+		// Enemy bullets & armed space mines
+		const mineReady = this.bank.hasSprite('haz_space_mine');
 		for (let i = 0; i < pools.enemyBullets.length; i += 1) {
 			const b = pools.enemyBullets[i];
 			const sp = this.enemyBullets[i];
@@ -305,10 +315,21 @@ export class NebulaLayerRig {
 			}
 			sp.visible = true;
 			sp.position.set(lerpNum(b.prevX, b.x, alpha), lerpNum(b.prevY, b.y, alpha));
-			const sz = b.radius * (b.isMine ? 3.2 : 2.6);
-			sp.width = sz;
-			sp.height = sz;
-			sp.tint = hexToPixiColor(b.color);
+			if (b.isMine && mineReady) {
+				sp.texture = this.bank.sprites.haz_space_mine;
+				const sz = b.radius * 3.8;
+				sp.width = sz;
+				sp.height = sz;
+				sp.rotation = sim.simTime * 1.6 + i;
+				sp.tint = 0xffffff;
+			} else {
+				sp.texture = this.bank.bulletOrb;
+				const sz = b.radius * (b.isMine ? 3.2 : 2.6);
+				sp.width = sz;
+				sp.height = sz;
+				sp.rotation = 0;
+				sp.tint = hexToPixiColor(b.color);
+			}
 			drawCount += 1;
 		}
 

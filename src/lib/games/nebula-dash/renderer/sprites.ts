@@ -1,15 +1,26 @@
 import { trackTexture } from '#lib/platform/engine/runtime-resources.js';
 import { Texture } from 'pixi.js';
 import type { SpriteKey } from '#lib/games/nebula-dash/game/types.js';
-import { createSpriteDataUri, NEBULA_SVG_DEFS } from '#lib/games/nebula-dash/renderer/svg-defs.js';
+import type { ShipSkinId } from '#lib/games/nebula-dash/renderer/assets/skins.js';
+import {
+	COMBAT_EXTRA_SPRITES,
+	CORE_MENU_SPRITES,
+	createSpriteDataUri,
+	isPlayerSpriteKey,
+	NEBULA_SVG_DEFS
+} from '#lib/games/nebula-dash/renderer/svg-defs.js';
 
 export interface NebulaTextureBank {
-	readonly sprites: Readonly<Record<SpriteKey, Texture>>;
+	readonly sprites: Record<SpriteKey, Texture>;
 	readonly glowHalo: Texture;
 	readonly bulletBolt: Texture;
 	readonly bulletOrb: Texture;
 	readonly scrapDiamond: Texture;
 	readonly sparkDot: Texture;
+	readonly hasSprite: (key: SpriteKey) => boolean;
+	readonly bakeCombatExtras: (signal: AbortSignal) => Promise<void>;
+	readonly applySkin: (skinId: ShipSkinId, signal: AbortSignal) => Promise<readonly Texture[]>;
+	readonly releaseTextures: (textures: readonly Texture[]) => void;
 	readonly destroy: () => void;
 }
 
@@ -91,7 +102,11 @@ function bakeSparkDot(): Texture {
 	return Texture.from(c);
 }
 
-function loadSvg(key: SpriteKey, signal: AbortSignal): Promise<HTMLImageElement | null> {
+function loadSvg(
+	key: SpriteKey,
+	skinId: ShipSkinId,
+	signal: AbortSignal
+): Promise<HTMLImageElement | null> {
 	signal.throwIfAborted();
 	const img = new Image();
 	return new Promise((resolve, reject) => {
@@ -116,7 +131,7 @@ function loadSvg(key: SpriteKey, signal: AbortSignal): Promise<HTMLImageElement 
 		img.addEventListener('load', onLoad);
 		img.addEventListener('error', onError);
 		signal.addEventListener('abort', onAbort);
-		img.src = createSpriteDataUri(key);
+		img.src = createSpriteDataUri(key, skinId);
 	});
 }
 
@@ -131,42 +146,99 @@ function rasterizeSvgTexture(key: SpriteKey, img: HTMLImageElement | null): Text
 	return Texture.from(c);
 }
 
-export async function createNebulaTextureBank(signal: AbortSignal): Promise<NebulaTextureBank> {
+export async function createNebulaTextureBank(
+	signal: AbortSignal,
+	initialSkin: ShipSkinId = 'factory'
+): Promise<NebulaTextureBank> {
 	const loading = new AbortController();
 	const loadSignal = AbortSignal.any([signal, loading.signal]);
-	const spriteMap: Partial<Record<SpriteKey, Texture>> = {};
-	const allTextures: Texture[] = [];
+	const owned = new Set<Texture>();
+	const bakedKeys = new Set<SpriteKey>();
+	let destroyed = false;
+	let currentSkin: ShipSkinId = initialSkin;
+
 	const own = (texture: Texture): Texture => {
-		allTextures.push(texture);
+		owned.add(texture);
 		trackTexture(texture.source);
 		return texture;
 	};
+	const releaseTextures = (textures: readonly Texture[]): void => {
+		for (const texture of textures) {
+			if (owned.delete(texture)) {
+				texture.destroy(true);
+			}
+		}
+	};
 	const destroy = (): void => {
-		for (const texture of allTextures) texture.destroy(true);
-		allTextures.length = 0;
+		if (destroyed) return;
+		destroyed = true;
+		loading.abort();
+		for (const texture of owned) texture.destroy(true);
+		owned.clear();
+		bakedKeys.clear();
 	};
 
-	try {
-		const keys = Object.keys(NEBULA_SVG_DEFS) as SpriteKey[];
+	const sparkDot = own(bakeSparkDot());
+	const spriteMap = {} as Record<SpriteKey, Texture>;
+	for (const key of Object.keys(NEBULA_SVG_DEFS) as SpriteKey[]) {
+		spriteMap[key] = sparkDot;
+	}
+
+	async function bakeKeyList(keys: readonly SpriteKey[], skinId: ShipSkinId, sig: AbortSignal) {
+		const merged = AbortSignal.any([sig, loading.signal]);
+		const replaced: Texture[] = [];
 		await Promise.all(
 			keys.map(async (key) => {
-				const image = await loadSvg(key, loadSignal);
-				loadSignal.throwIfAborted();
+				const image = await loadSvg(key, skinId, merged);
+				merged.throwIfAborted();
+				if (destroyed) return;
+				const prev = spriteMap[key];
 				spriteMap[key] = own(rasterizeSvgTexture(key, image));
+				bakedKeys.add(key);
+				if (prev !== sparkDot) replaced.push(prev);
 			})
 		);
+		return replaced;
+	}
+
+	try {
+		await bakeKeyList(CORE_MENU_SPRITES, currentSkin, loadSignal);
 		loadSignal.throwIfAborted();
+		const glowHalo = own(bakeGlowHalo());
+		const bulletBolt = own(bakeBulletBolt());
+		const bulletOrb = own(bakeBulletOrb());
+		const scrapDiamond = own(bakeScrapDiamond());
+
 		return {
-			sprites: spriteMap as Record<SpriteKey, Texture>,
-			glowHalo: own(bakeGlowHalo()),
-			bulletBolt: own(bakeBulletBolt()),
-			bulletOrb: own(bakeBulletOrb()),
-			scrapDiamond: own(bakeScrapDiamond()),
-			sparkDot: own(bakeSparkDot()),
+			sprites: spriteMap,
+			glowHalo,
+			bulletBolt,
+			bulletOrb,
+			scrapDiamond,
+			sparkDot,
+			hasSprite: (key) => bakedKeys.has(key),
+			async bakeCombatExtras(extraSignal) {
+				if (destroyed) return;
+				const pending = COMBAT_EXTRA_SPRITES.filter((k) => !bakedKeys.has(k));
+				if (pending.length === 0) return;
+				// Batch in two small waves so mobile UI stays responsive during run start.
+				const mid = Math.ceil(pending.length / 2);
+				const replacedA = await bakeKeyList(pending.slice(0, mid), currentSkin, extraSignal);
+				releaseTextures(replacedA);
+				if (destroyed) return;
+				const replacedB = await bakeKeyList(pending.slice(mid), currentSkin, extraSignal);
+				releaseTextures(replacedB);
+			},
+			async applySkin(skinId, skinSignal) {
+				if (destroyed || skinId === currentSkin) return [];
+				currentSkin = skinId;
+				const activePlayerKeys = [...bakedKeys].filter((k) => isPlayerSpriteKey(k));
+				return bakeKeyList(activePlayerKeys, skinId, skinSignal);
+			},
+			releaseTextures,
 			destroy
 		};
 	} catch (error: unknown) {
-		loading.abort();
 		destroy();
 		throw error;
 	}

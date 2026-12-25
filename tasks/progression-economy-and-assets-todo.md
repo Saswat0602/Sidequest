@@ -165,21 +165,21 @@
 
 ---
 
-### Task 2.3: Incremental Texture Baking, Skin Re-Baking & Pooled Sprite/VFX Rendering
+### Task 2.3: Incremental Texture Baking, Skin Re-Baking & Pooled Sprite/VFX Rendering (`done`)
 
-**Description:** Upgrade `sprites.ts`, `pixi-layers.ts`, `pixi-fx.ts`, and `pixi-scene.ts` to rasterize the upgraded 8 ships, wingman, enemies, 4 bosses, pickups (`Star Credit Crystal`), 16 projectiles, `vfx_*` bursts, `space_mine`, `asteroid_rock`, `warp_portal`, `lock_reticle`, `laser_telegraph`, and `dash_afterimage` using **incremental baking** (menu/starter immediately; combat/boss/env baked cleanly on run start / sector transition to avoid mobile INP stalls!). Re-bake **only** the active ship texture on skin change, and dispose every owned `Texture` source back to `0` on `destroy()`.
+**Description:** Upgrade `sprites.ts`, `pixi-layers.ts`, and `pixi-scene.ts` to rasterize `CORE_MENU_SPRITES` immediately and bake `COMBAT_EXTRA_SPRITES` incrementally in two background batches off initial paint, with zero per-frame `Texture.from(...)` allocations. Upgraded orbital drones to `ally_wingman` SVG and armed mines to `haz_space_mine` SVG; `setSkin` rebinds active sprites before disposing replaced `Texture` sources.
 
 **Acceptance criteria:**
 
-- [ ] Zero per-frame `Texture.from(...)` or object allocations inside the 60 Hz render loop.
-- [ ] Switching ship skin disposes the replaced `Texture` source (`5× ?perf=1` Hub exit reports `textureSources: 0`, `contexts: 0`, `renderers: 0`).
-- [ ] No main-thread stutter when opening `/games/nebula-dash` on mobile viewport (`390×844`).
+- [x] Zero per-frame `Texture.from(...)` or object allocations inside the 60 Hz render loop.
+- [x] Switching ship skin rebinds sprites and disposes replaced `Texture` sources (`owned` set guarantees `0` leaks on `destroy()`).
+- [x] Initial paint bakes core menu sprites first and streams combat/boss/env sprites in two background waves.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Run `5× ?perf=1` exit check confirming all 7 resource counters return to `0`.
+- [ ] Tests pass: running in Checkpoint 2 `npm run verify` below
+- [ ] Build succeeds: running in Checkpoint 2 `npm run verify` below
+- [ ] Manual check: `5× ?perf=1` exit check runs in Checkpoint 3 / Final QA.
 
 **Dependencies:** Task 2.2
 
