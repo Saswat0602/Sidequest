@@ -14,7 +14,14 @@ const POLICIES: Readonly<Record<string, SavePolicy | undefined>> = {
 	shooter: { recordCounter: 'runs', preferences: ['muted', 'selectedArenaId', 'selectedWeaponId'] },
 	'nebula-dash': {
 		recordCounter: 'runs',
-		preferences: ['muted', 'selectedShipId', 'selectedSkinId', 'selectedDifficulty', 'autoFire']
+		preferences: [
+			'muted',
+			'selectedShipId',
+			'selectedSkinId',
+			'selectedFleetShip',
+			'selectedDifficulty',
+			'autoFire'
+		]
 	},
 	skyhook: { recordCounter: 'clears', preferences: ['muted', 'selectedCourseId'] },
 	'kerb-racing': {

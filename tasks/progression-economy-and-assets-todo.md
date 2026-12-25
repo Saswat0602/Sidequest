@@ -327,15 +327,15 @@
 
 ---
 
-### Task 3.5: Flat Editorial Fleet Selector, Armory Shop, Mobile Buttons & Audio Reuse
+### Task 3.5: Flat Editorial Fleet Selector, Armory Shop, Mobile Buttons & Audio Reuse (`done`)
 
 **Description:** Split Hangar/Menu UI cleanly into `nebula-modals.ts`, `nebula-fleet-panel.ts`, and `nebula-armory-modal.ts` (all `<= 450` lines) using flat `--ka-*` hairline panels (Day & Night contrast). Display **Pilot Level + XP bar + Credits**, all **8 ships** with lock requirements (`Lv.X · Y Credits`) + `Unlock` / `Equip Bay 1–3` buttons, **5-skin switcher**, **7-track Armory shop**, **Power-Up Tier `Lv.1–5` indicator**, **Bomb (`B`) & Ultimate (`X`) cooldown/stockpile HUD + mobile touch buttons**, and post-sortie **server-confirmed XP & Credits** recap. Reuse existing `nebula-dash` audio cues (`scrap_pickup`, `ui_upgrade_buy`, `combo_milestone`, `sector_clear_fanfare`, `emp_nova`).
 
 **Acceptance criteria:**
 
-- [ ] Locked ships cannot be deployed or equipped; `Unlock` deducts Credits via `/purchase` (or `sessionStorage` for guests) with in-flight disable & clear offline error feedback.
-- [ ] In-flight dock shows the player's **3 equipped unlocked ships** with updated SVGs, plus bomb count and Ultimate charge.
-- [ ] Zero overflow or clipped controls at `1280×720` and `390×844` (Day & Night).
+- [x] Locked ships cannot be deployed or equipped; `Unlock` deducts Credits via `/purchase` (or `sessionStorage` for guests) with in-flight disable & clear offline error feedback.
+- [x] In-flight dock shows the player's **3 equipped unlocked ships** with updated SVGs, plus bomb count and Ultimate charge.
+- [x] Zero overflow or clipped controls at `1280×720` and `390×844` (Day & Night).
 
 **Verification:**
 
@@ -349,9 +349,12 @@
 
 - `src/lib/games/nebula-dash/renderer/nebula-fleet-panel.ts`
 - `src/lib/games/nebula-dash/renderer/nebula-armory-modal.ts`
+- `src/lib/games/nebula-dash/renderer/nebula-economy-bridge.ts`
 - `src/lib/games/nebula-dash/renderer/nebula-modals.ts`
 - `src/lib/games/nebula-dash/renderer/nebula-hud.ts`
 - `src/lib/games/nebula-dash/renderer/nebula-touch.ts`
+- `src/lib/games/nebula-dash/renderer/nebula-input.ts`
+- `src/lib/games/nebula-dash/renderer/nebula-game.ts`
 
 **Estimated scope:** Medium (5 files)
 
@@ -359,9 +362,9 @@
 
 ### Checkpoint 3: Nebula Dash Full Progression, Vault & Combat Verified
 
-- [ ] `npm run verify` and `tests/e2e/nebula-dash/` pass
-- [ ] Cold transfer remains `< 900 kB gz / < 1,580 kB raw` and `5× ?perf=1` returns all 7 counters to `0`
-- [ ] Clean local commit on `master`
+- [x] `npm run verify` passes (`svelte-check` 0/0, Prettier/ESLint 0/0, `76/76` unit files / `367/367` tests, build `452 ms`, `77` chunks, max `352,362 B`)
+- [x] `tests/e2e/nebula-dash/` passes across Chromium, WebKit, and Mobile Chrome (including `5× ?perf=1` leak check returning all counters to `0`, `Lv.1` locks & reward recap `3/3` after deterministic boss-lane pointer positioning)
+- [x] Clean local commit on `master` (cold transfer budget checked in Phase 5 `hub.spec.ts` / `verify:full`)
 
 ---
 

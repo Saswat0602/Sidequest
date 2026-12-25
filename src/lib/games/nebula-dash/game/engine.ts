@@ -12,6 +12,7 @@ import {
 	applyRunEconomyStats,
 	collectStarCrystal,
 	createDefaultRunEconomyState,
+	fleetShipToLegacyClass,
 	resetRunEconomy,
 	stepRunInputsAndEconomy,
 	type RunEconomyConfig
@@ -148,6 +149,7 @@ export class NebulaSimulation {
 		this.startShip = effectiveShip;
 		this.player = createFreshPlayer(effectiveShip);
 		resetRunEconomy(this.economy, this.dailyMode, effectiveShip, economyConfig);
+		this.player.shipId = fleetShipToLegacyClass(this.economy.activeFleetShip);
 		applyPermHullShieldBonuses(this.player, this.economy);
 		this.simTime = 0;
 		this.elapsedMs = 0;

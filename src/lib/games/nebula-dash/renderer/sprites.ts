@@ -156,6 +156,7 @@ export async function createNebulaTextureBank(
 	const bakedKeys = new Set<SpriteKey>();
 	let destroyed = false;
 	let currentSkin: ShipSkinId = initialSkin;
+	let skinEpoch = 0;
 
 	const own = (texture: Texture): Texture => {
 		owned.add(texture);
@@ -186,12 +187,16 @@ export async function createNebulaTextureBank(
 
 	async function bakeKeyList(keys: readonly SpriteKey[], skinId: ShipSkinId, sig: AbortSignal) {
 		const merged = AbortSignal.any([sig, loading.signal]);
+		const batchEpoch = skinEpoch;
+		const batchSkin = currentSkin;
+		const targetSkin = skinId ?? batchSkin;
 		const replaced: Texture[] = [];
 		await Promise.all(
 			keys.map(async (key) => {
-				const image = await loadSvg(key, skinId, merged);
+				const image = await loadSvg(key, targetSkin, merged);
 				merged.throwIfAborted();
 				if (destroyed) return;
+				if (isPlayerSpriteKey(key) && batchEpoch !== skinEpoch) return;
 				const prev = spriteMap[key];
 				spriteMap[key] = own(rasterizeSvgTexture(key, image));
 				bakedKeys.add(key);
@@ -221,6 +226,7 @@ export async function createNebulaTextureBank(
 				if (destroyed) return;
 				const pending = COMBAT_EXTRA_SPRITES.filter((k) => !bakedKeys.has(k));
 				if (pending.length === 0) return;
+				let lastEpoch = skinEpoch;
 				// Batch in two small waves so mobile UI stays responsive during run start.
 				const mid = Math.ceil(pending.length / 2);
 				const replacedA = await bakeKeyList(pending.slice(0, mid), currentSkin, extraSignal);
@@ -228,10 +234,17 @@ export async function createNebulaTextureBank(
 				if (destroyed) return;
 				const replacedB = await bakeKeyList(pending.slice(mid), currentSkin, extraSignal);
 				releaseTextures(replacedB);
+				while (!destroyed && skinEpoch !== lastEpoch) {
+					lastEpoch = skinEpoch;
+					const playerExtras = COMBAT_EXTRA_SPRITES.filter((k) => isPlayerSpriteKey(k));
+					const stale = await bakeKeyList(playerExtras, currentSkin, extraSignal);
+					releaseTextures(stale);
+				}
 			},
 			async applySkin(skinId, skinSignal) {
 				if (destroyed || skinId === currentSkin) return [];
 				currentSkin = skinId;
+				skinEpoch += 1;
 				const activePlayerKeys = [...bakedKeys].filter((k) => isPlayerSpriteKey(k));
 				return bakeKeyList(activePlayerKeys, skinId, skinSignal);
 			},

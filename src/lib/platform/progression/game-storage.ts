@@ -206,6 +206,7 @@ export function createGameProgressClient<TState>(
 export interface AccountStateController<TState> {
 	readonly load: () => TState;
 	readonly save: (value: TState) => void;
+	readonly applyAuthoritativeState: (value: TState, revision?: number) => void;
 	readonly sync: () => Promise<TState | null>;
 }
 
@@ -270,6 +271,17 @@ export function createAccountStateController<TState>(
 		}
 	}
 
+	function applyAuthoritativeState(value: TState, revision?: number): void {
+		state = value;
+		version += 1;
+		base.saveLocal(value, scopedStorage);
+		cacheMetrics(value);
+		if (isSaveStateRevision(revision)) {
+			observedRevision = revision;
+			writeRawStorage(revisionKey, revision, rawStorage);
+		}
+	}
+
 	if (owner && isCurrent()) {
 		const queued = readPendingSave(owner, descriptor.slug, pendingStorage);
 		const legacyDirty = readRawStorage(dirtyKey, rawStorage) === 'true';
@@ -324,6 +336,7 @@ export function createAccountStateController<TState>(
 	return {
 		load: () => state,
 		save,
+		applyAuthoritativeState,
 		sync: () => {
 			requestedVersion = version;
 			if (pending) return pending;

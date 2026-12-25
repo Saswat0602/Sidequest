@@ -10,11 +10,28 @@ export interface NebulaInputOptions {
 	readonly isGameplayActive: () => boolean;
 }
 
-const KEY_TO_SHIP: Readonly<Record<string, ShipClassId>> = {
-	Digit1: 'valkyrie',
-	Digit2: 'titan',
-	Digit3: 'spectre'
+const KEY_TO_BAY: Readonly<Record<string, 0 | 1 | 2>> = {
+	Digit1: 0,
+	Digit2: 1,
+	Digit3: 2
 };
+
+interface MutableNebulaInputFrame {
+	moveX: number;
+	moveY: number;
+	pointerActive: boolean;
+	pointerTargetX: number;
+	pointerTargetY: number;
+	firing: boolean;
+	autoFireTogglePressed: boolean;
+	dashPressed: boolean;
+	empPressed: boolean;
+	bombPressed: boolean;
+	ultimatePressed: boolean;
+	swapShip: ShipClassId | null;
+	swapBayIndex: number | null;
+	cycleShipDelta: number;
+}
 
 export class NebulaInputController {
 	private readonly surface: HTMLElement;
@@ -33,13 +50,14 @@ export class NebulaInputController {
 	private queuedUltimate = false;
 	private queuedAutoFireToggle = false;
 	private queuedSwapShip: ShipClassId | null = null;
+	private queuedSwapBayIndex: number | null = null;
 	private queuedCycleDelta = 0;
 
 	private prevPadDash = false;
 	private prevPadEmp = false;
 	private prevPadCycle = false;
 
-	private readonly frame: NebulaInputFrame = {
+	private readonly frame: MutableNebulaInputFrame = {
 		moveX: 0,
 		moveY: 0,
 		pointerActive: false,
@@ -52,6 +70,7 @@ export class NebulaInputController {
 		bombPressed: false,
 		ultimatePressed: false,
 		swapShip: null,
+		swapBayIndex: null,
 		cycleShipDelta: 0
 	};
 
@@ -82,8 +101,8 @@ export class NebulaInputController {
 			this.queuedAutoFireToggle = true;
 		} else if (code === 'KeyQ') {
 			this.queuedCycleDelta = 1;
-		} else if (code in KEY_TO_SHIP) {
-			this.queuedSwapShip = KEY_TO_SHIP[code];
+		} else if (code in KEY_TO_BAY) {
+			this.queuedSwapBayIndex = KEY_TO_BAY[code];
 		}
 	};
 
@@ -160,6 +179,12 @@ export class NebulaInputController {
 		this.queuedUltimate = true;
 	}
 
+	requestBaySwap(bayIndex: number): void {
+		if (bayIndex >= 0 && bayIndex <= 2) {
+			this.queuedSwapBayIndex = bayIndex;
+		}
+	}
+
 	requestShipSwap(shipId: ShipClassId): void {
 		this.queuedSwapShip = shipId;
 	}
@@ -181,6 +206,7 @@ export class NebulaInputController {
 		this.queuedUltimate = false;
 		this.queuedAutoFireToggle = false;
 		this.queuedSwapShip = null;
+		this.queuedSwapBayIndex = null;
 		this.queuedCycleDelta = 0;
 	}
 
@@ -236,6 +262,7 @@ export class NebulaInputController {
 		f.bombPressed = this.queuedBomb;
 		f.ultimatePressed = this.queuedUltimate;
 		f.swapShip = this.queuedSwapShip;
+		f.swapBayIndex = this.queuedSwapBayIndex;
 		f.cycleShipDelta = this.queuedCycleDelta;
 
 		this.queuedAutoFireToggle = false;
@@ -244,6 +271,7 @@ export class NebulaInputController {
 		this.queuedBomb = false;
 		this.queuedUltimate = false;
 		this.queuedSwapShip = null;
+		this.queuedSwapBayIndex = null;
 		this.queuedCycleDelta = 0;
 		return f;
 	}

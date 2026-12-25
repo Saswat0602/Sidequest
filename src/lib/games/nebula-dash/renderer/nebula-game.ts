@@ -1,48 +1,40 @@
-import {
-	observeGameTheme,
-	requestGameFrame,
-	retireGameFrame
-} from '#lib/platform/engine/runtime-resources.js';
-import { createRankedRun } from '#lib/platform/progression/ranked-run.js';
-import { guardGameCallback } from '#lib/platform/engine/runtime-recovery.js';
 import { NebulaSimulation } from '#lib/games/nebula-dash/game/engine.js';
-import { computeDailyChallengeSeed } from '#lib/games/nebula-dash/game/engine-spawn.js';
-import type {
-	DifficultyId,
-	ModuleId,
-	ShipClassId,
-	ShopUpgradeId
-} from '#lib/games/nebula-dash/game/types.js';
-import {
-	createDefaultNebulaSave,
-	createNebulaScoreSubmission,
-	nebulaSaveDescriptor,
-	recordNebulaRun
-} from '#lib/games/nebula-dash/progression/save.js';
+import type { FleetShipId } from '#lib/games/nebula-dash/game/fleet-catalog.js';
+import type { DifficultyId, ModuleId, ShopUpgradeId } from '#lib/games/nebula-dash/game/types.js';
+import { readNebulaEconomy } from '#lib/games/nebula-dash/progression/economy.js';
+import { createDefaultNebulaSave } from '#lib/games/nebula-dash/progression/save.js';
 import type { NebulaSaveData } from '#lib/games/nebula-dash/progression/types.js';
+import type { ShipSkinId } from '#lib/games/nebula-dash/renderer/assets/skins.js';
 import { NebulaAudioDirector } from '#lib/games/nebula-dash/renderer/nebula-audio.js';
-import { NebulaHud } from '#lib/games/nebula-dash/renderer/nebula-hud.js';
-import { NebulaInputController } from '#lib/games/nebula-dash/renderer/nebula-input.js';
-import { NebulaTouchControls } from '#lib/games/nebula-dash/renderer/nebula-touch.js';
-import { NebulaPixiScene } from '#lib/games/nebula-dash/renderer/pixi-scene.js';
+import {
+	allowNebulaScreenShake,
+	applyServerRunRewards,
+	bindNebulaSessionLifecycle,
+	createNebulaAccountController,
+	executeNebulaPurchase,
+	mountNebulaPixiScene,
+	prepareNebulaSortie,
+	resolveRunOutcome,
+	selectUnlockedFleetShip,
+	selectUnlockedSkin,
+	toggleFleetBayEquip,
+	type RunRewardViewState
+} from '#lib/games/nebula-dash/renderer/nebula-economy-bridge.js';
+import { NebulaHud, type NebulaHudCallbacks } from '#lib/games/nebula-dash/renderer/nebula-hud.js';
+import type { NebulaInputController } from '#lib/games/nebula-dash/renderer/nebula-input.js';
+import {
+	createNebulaInputAndTouch,
+	type NebulaTouchControls
+} from '#lib/games/nebula-dash/renderer/nebula-touch.js';
+import type { NebulaPixiScene } from '#lib/games/nebula-dash/renderer/pixi-scene.js';
 import { platformAudio } from '#lib/platform/audio/audio-engine.js';
 import { authState } from '#lib/platform/auth/client-auth.svelte.js';
+import { guardGameCallback } from '#lib/platform/engine/runtime-recovery.js';
+import { requestGameFrame, retireGameFrame } from '#lib/platform/engine/runtime-resources.js';
 import type { GameShellContext, PlayableGame } from '#lib/platform/engine/types.js';
 import { FixedStepAccumulator, MAX_FRAME_DT } from '#lib/platform/loop.js';
-import { platformPrefs } from '#lib/platform/preferences.svelte.js';
-import { createAccountStateController } from '#lib/platform/progression/game-storage.js';
-
-function isNightTheme(): boolean {
-	return typeof document !== 'undefined' && document.documentElement.dataset.theme !== 'day';
-}
-
-function allowScreenShake(): boolean {
-	const reduced =
-		typeof window !== 'undefined' &&
-		typeof window.matchMedia === 'function' &&
-		window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-	return platformPrefs.screenShake && !reduced;
-}
+import type { AccountStateController } from '#lib/platform/progression/game-storage.js';
+import { createRankedRun } from '#lib/platform/progression/ranked-run.js';
 
 export function createNebulaDashGame(): PlayableGame {
 	let destroyed = false;
@@ -55,8 +47,7 @@ export function createNebulaDashGame(): PlayableGame {
 	let hud: NebulaHud | null = null;
 	let touch: NebulaTouchControls | null = null;
 	let input: NebulaInputController | null = null;
-	let stateController: ReturnType<typeof createAccountStateController<NebulaSaveData>> | null =
-		null;
+	let stateController: AccountStateController<NebulaSaveData> | null = null;
 
 	let rafId = 0;
 	let lastTimeMs = 0;
@@ -64,13 +55,21 @@ export function createNebulaDashGame(): PlayableGame {
 	let lastHudSyncMs = 0;
 	let runReported = false;
 	let activeAccount: string | null = null;
+	let purchasePending = false;
+	let economyError: string | null = null;
+	let appliedSkin: ShipSkinId = 'factory';
+	let rewardView: RunRewardViewState = { status: 'idle', summary: null };
 	let ranked: ReturnType<typeof createRankedRun> | undefined;
 	let notifyShell: (() => void) | null = null;
-	let unregisterBridge: (() => void) | null = null;
-	let stopThemeObserver: (() => void) | null = null;
-	let cleanupListeners: (() => void) | null = null;
+	const cleanups: (() => void)[] = [];
 
 	const isRunningPhase = (): boolean => sim.phase === 'playing' || sim.phase === 'warping';
+	const syncAudio = () => !scene?.isContextLost() && audio.syncMusicAndAmbience(sim, save.muted);
+	const syncSceneHud = () => {
+		syncAudio();
+		scene?.render(sim, 1, 0);
+		syncHud(true);
+	};
 
 	function stopLoop(): void {
 		if (rafId !== 0) {
@@ -88,64 +87,104 @@ export function createNebulaDashGame(): PlayableGame {
 		if (!force && now - lastHudSyncMs < 48) return;
 		lastHudSyncMs = now;
 		const summary = sim.getSummary();
-		hud.sync(sim.phase, summary, sim.player, save);
+		hud.sync(sim.phase, summary, sim.player, save, rewardView, {
+			purchasePending,
+			error: economyError
+		});
 		touch?.sync(sim.phase, summary);
 		if (force) notifyShell?.();
+	}
+
+	async function applyLiveSkin(skinId: ShipSkinId): Promise<void> {
+		appliedSkin = skinId;
+		await scene?.setSkin(skinId);
+		if (destroyed) return;
+		if (sim.phase === 'menu' || sim.phase === 'hangar' || sim.phase === 'paused')
+			scene?.render(sim, 1, 0);
+		syncHud(true);
+	}
+
+	async function handlePurchase(kind: 'ship' | 'skin' | 'upgrade', itemId: string): Promise<void> {
+		if (purchasePending || destroyed) return;
+		purchasePending = true;
+		economyError = null;
+		syncHud(true);
+		try {
+			const res = await executeNebulaPurchase({
+				save,
+				activeAccount,
+				kind,
+				itemId,
+				stateController
+			});
+			if (destroyed) return;
+			if (!res.ok) {
+				economyError = res.error;
+				return;
+			}
+			save = res.save;
+			if (!res.duplicate) audio.playUi('ui_upgrade_buy', save.muted);
+			const econ = readNebulaEconomy(save);
+			if (kind === 'ship') hud?.setSelection(save.selectedDifficulty, econ.selectedFleetShip);
+			if (kind === 'skin' && econ.selectedSkinId !== appliedSkin)
+				await applyLiveSkin(econ.selectedSkinId);
+		} finally {
+			purchasePending = false;
+			if (!destroyed) syncHud(true);
+		}
 	}
 
 	function persistRunOutcome(isVictory: boolean): void {
 		if (runReported) return;
 		runReported = true;
-		const summary = sim.getSummary();
-		const report = {
-			difficulty: summary.difficulty,
-			startShip: summary.startShip,
-			score: summary.score,
-			sectorReached: summary.sectorNum,
-			kills: summary.kills,
-			elitesDestroyed: summary.elitesDestroyed,
-			bossesDefeated: summary.bossesDefeated,
-			maxCombo: summary.maxCombo,
-			durationMs: summary.elapsedMs,
-			victory: isVictory,
-			bossRush: summary.bossRush
-		};
-		const outcome = recordNebulaRun(save, report);
-		save = outcome.save;
+		const out = resolveRunOutcome({
+			save,
+			summary: sim.getSummary(),
+			dailyMode: sim.dailyMode,
+			activeFleetShip: sim.economy.activeFleetShip,
+			isVictory,
+			isGuest: activeAccount === null,
+			isOnline: authState.online
+		});
+		save = out.save;
+		rewardView = out.rewardView;
+		if (out.leveledUp) audio.playUi('sector_clear_fanfare', save.muted);
 		stateController?.save(save);
-		void stateController?.sync();
-
-		if (summary.score > 0) void ranked?.finish(createNebulaScoreSubmission(report));
+		if (activeAccount !== null) void stateController?.sync();
+		if (out.submission) void ranked?.finish(out.submission);
 	}
 
 	function startSortie(
-		difficulty: DifficultyId,
-		ship: ShipClassId,
-		dailyMode = false,
-		bossRush = false
+		diff: DifficultyId,
+		fleetShip: FleetShipId,
+		daily = false,
+		rush = false
 	): void {
 		if (scene?.isContextLost()) return;
 		runReported = false;
 		hitstopRemaining = 0;
+		economyError = null;
+		rewardView = { status: 'idle', summary: null };
 		input?.resetPressedKeys();
-		save = { ...save, selectedDifficulty: difficulty, selectedShipId: ship };
+		const prep = prepareNebulaSortie(save, diff, daily, rush, fleetShip);
+		save = prep.save;
 		stateController?.save(save);
 		sim.autoFire = save.autoFire;
-		const seed = dailyMode && !bossRush ? computeDailyChallengeSeed() : Date.now() & 0x7fffffff;
-		sim.startRun(difficulty, ship, seed, dailyMode, bossRush);
-		ranked?.start(bossRush ? 'boss-rush' : difficulty);
+		sim.startRun(diff, prep.startShip, prep.seed, daily, rush, prep.economyConfig);
+		ranked?.start(rush ? 'boss-rush' : diff);
 		audio.playUi('difficulty_select', save.muted);
-		audio.syncMusicAndAmbience(sim, save.muted);
-		scene?.render(sim, 1, 0);
-		syncHud(true);
+		syncSceneHud();
 		startLoop();
 	}
 
 	function restartCurrent(): void {
 		const sel = hud?.getSelection();
-		const diff = sel?.difficulty ?? save.selectedDifficulty;
-		const ship = sel?.ship ?? save.selectedShipId;
-		startSortie(diff, ship, sel?.dailyMode ?? sim.dailyMode, sel?.bossRush ?? sim.bossRush);
+		startSortie(
+			sel?.difficulty ?? save.selectedDifficulty,
+			sel?.fleetShip ?? readNebulaEconomy(save).selectedFleetShip,
+			sel?.dailyMode ?? sim.dailyMode,
+			sel?.bossRush ?? sim.bossRush
+		);
 	}
 
 	function pauseGame(playCue = true): void {
@@ -162,7 +201,7 @@ export function createNebulaDashGame(): PlayableGame {
 		sim.setPaused(false);
 		input?.resetPressedKeys();
 		audio.playUi('game_resume', save.muted);
-		audio.syncMusicAndAmbience(sim, save.muted);
+		syncAudio();
 		syncHud(true);
 		startLoop();
 	}
@@ -170,10 +209,10 @@ export function createNebulaDashGame(): PlayableGame {
 	function returnToMenu(): void {
 		input?.resetPressedKeys();
 		stopLoop();
+		economyError = null;
+		rewardView = { status: 'idle', summary: null };
 		sim.returnToMenu();
-		if (!scene?.isContextLost()) audio.syncMusicAndAmbience(sim, save.muted);
-		scene?.render(sim, 1, 0);
-		syncHud(true);
+		syncSceneHud();
 	}
 
 	let runFrame: FrameRequestCallback = frame;
@@ -186,46 +225,33 @@ export function createNebulaDashGame(): PlayableGame {
 		}
 		const dt = Math.min(MAX_FRAME_DT, Math.max(0, (nowMs - lastTimeMs) / 1000));
 		lastTimeMs = nowMs;
-
 		if (hitstopRemaining > 0) {
 			hitstopRemaining = Math.max(0, hitstopRemaining - dt);
 			scene.render(sim, 1, dt * 0.25);
 			rafId = requestGameFrame(runFrame);
 			return;
 		}
-
-		const allowShake = allowScreenShake();
+		const allowShake = allowNebulaScreenShake();
 		let ended = false;
 		const stepResult = accumulator.advance(dt, (fixedDt) => {
 			if (ended || !isRunningPhase() || !input || !scene) return;
-			const inputFrame = input.pollFrame();
-			const ev = sim.step(inputFrame, fixedDt);
+			const ev = sim.step(input.pollFrame(), fixedDt);
 			if (ev.hitStop > 0) hitstopRemaining = Math.max(hitstopRemaining, ev.hitStop);
-			if (ev.shakeMag > 0 || ev.flashAlpha > 0) {
+			if (ev.shakeMag > 0 || ev.flashAlpha > 0)
 				scene.addEffects(ev.shakeMag, ev.shakeDuration, ev.flashAlpha, ev.flashColor, allowShake);
-			}
 			audio.dispatchFrameEvents(ev, save.muted);
-			if (ev.victory || ev.gameOver) {
+			if (ev.victory || ev.gameOver || sim.phase === 'hangar') {
 				ended = true;
-				persistRunOutcome(ev.victory);
+				if (ev.victory || ev.gameOver) persistRunOutcome(ev.victory);
+				else input.resetPressedKeys();
 				stopLoop();
-				audio.syncMusicAndAmbience(sim, save.muted);
-				scene.render(sim, 1, dt);
-				syncHud(true);
-				return;
-			}
-			if (sim.phase === 'hangar') {
-				ended = true;
-				input.resetPressedKeys();
-				stopLoop();
-				audio.syncMusicAndAmbience(sim, save.muted);
+				syncAudio();
 				scene.render(sim, 1, dt);
 				syncHud(true);
 			}
 		});
 		if (ended) return;
-
-		audio.syncMusicAndAmbience(sim, save.muted);
+		syncAudio();
 		scene.render(sim, stepResult.alpha, dt);
 		syncHud(false);
 		rafId = requestGameFrame(runFrame);
@@ -240,6 +266,118 @@ export function createNebulaDashGame(): PlayableGame {
 		rafId = requestGameFrame(runFrame);
 	}
 
+	function buildHudCallbacks(): NebulaHudCallbacks {
+		const edit = (
+			res:
+				| { readonly ok: true; readonly save: NebulaSaveData }
+				| { readonly ok: false; readonly error: string }
+		): boolean => {
+			economyError = res.ok ? null : res.error;
+			if (res.ok) {
+				save = res.save;
+				stateController?.save(save);
+				audio.playUi('ship_switch', save.muted);
+			}
+			syncHud(true);
+			return res.ok;
+		};
+		const cueHud = (cue: 'warp_sector_jump' | 'ui_module_draft' | 'ui_upgrade_buy') => {
+			audio.playUi(cue, save.muted);
+			if (cue === 'warp_sector_jump') syncAudio();
+			syncHud(true);
+		};
+		return {
+			onDeploy: (d, f, daily, rush) => startSortie(d, f, daily, rush),
+			onSelectShip: (id) => edit(selectUnlockedFleetShip(save, id)),
+			onToggleBay: (id) => edit(toggleFleetBayEquip(save, id)),
+			onSelectSkin: (skinId) =>
+				edit(selectUnlockedSkin(save, skinId)) && void applyLiveSkin(skinId),
+			onPurchase: (kind, itemId) => void handlePurchase(kind, itemId),
+			onResume: resumeGame,
+			onRestart: restartCurrent,
+			onMainMenu: returnToMenu,
+			onContinueEndless: () => {
+				if (sim.phase !== 'victory' || scene?.isContextLost()) return;
+				sim.continueEndless();
+				cueHud('warp_sector_jump');
+			},
+			onSwapBay: (bay) => input?.requestBaySwap(bay),
+			onCycleShip: () => input?.requestCycleShip(1),
+			onToggleAutoFire: () => {
+				save = { ...save, autoFire: sim.toggleAutoFire() };
+				stateController?.save(save);
+				syncHud(true);
+			},
+			onBomb: () => input?.triggerBomb(),
+			onUltimate: () => input?.triggerUltimate(),
+			onSelectModule: (id: ModuleId) => {
+				sim.selectDraftModule(id);
+				cueHud('ui_module_draft');
+			},
+			onBuyUpgrade: (id: ShopUpgradeId) => sim.buyUpgrade(id) && cueHud('ui_upgrade_buy'),
+			onLaunchNext: () => {
+				if (sim.phase !== 'hangar' || scene?.isContextLost()) return;
+				sim.launchNextSector();
+				runReported = false;
+				cueHud('warp_sector_jump');
+				startLoop();
+			}
+		};
+	}
+
+	function mountControls(
+		host: HTMLElement,
+		nextScene: NebulaPixiScene,
+		ctx: GameShellContext,
+		fleetShip: FleetShipId
+	): void {
+		({ input, touch } = createNebulaInputAndTouch(
+			nextScene.getCanvas() ?? host,
+			host,
+			(cx, cy) => nextScene.screenToWorld(cx, cy),
+			isRunningPhase
+		));
+		hud = new NebulaHud(host, buildHudCallbacks());
+		hud.setSelection(save.selectedDifficulty, fleetShip);
+		if (!stateController) return;
+		cleanups.push(
+			bindNebulaSessionLifecycle(ctx, {
+				stateController,
+				isDestroyed: () => destroyed,
+				isContextLost: () => nextScene.isContextLost(),
+				isRunning: isRunningPhase,
+				isPaused: () => sim.phase === 'paused',
+				isMenu: () => sim.phase === 'menu',
+				isMuted: () => save.muted || platformAudio.muted,
+				onPause: pauseGame,
+				onResume: resumeGame,
+				onRestart: restartCurrent,
+				onThemeChange: (isNight) => nextScene.setTheme(isNight),
+				onMuteToggle: () => {
+					save = { ...save, muted: !save.muted };
+					platformAudio.setMuted(save.muted);
+					stateController?.save(save);
+					syncAudio();
+					notifyShell?.();
+				},
+				onRewards: (rewards) => {
+					save = applyServerRunRewards(save, rewards);
+					stateController?.applyAuthoritativeState(save);
+					rewardView = { status: 'confirmed', summary: rewards };
+					if (rewards.leveledUp) audio.playUi('sector_clear_fanfare', save.muted);
+					syncHud(true);
+				},
+				onCloudMerged: (merged) => {
+					save = merged;
+					const econ = readNebulaEconomy(save);
+					hud?.setSelection(save.selectedDifficulty, econ.selectedFleetShip);
+					if (econ.selectedSkinId !== appliedSkin) void applyLiveSkin(econ.selectedSkinId);
+					syncHud(true);
+				}
+			})
+		);
+	}
+
 	return {
 		slug: 'nebula-dash',
 		async init(container: HTMLElement, ctx: GameShellContext, onProgress?: (pct: number) => void) {
@@ -249,25 +387,17 @@ export function createNebulaDashGame(): PlayableGame {
 			ranked = createRankedRun('nebula-dash', activeAccount, authState);
 			notifyShell = ctx.notifyStateChange ?? null;
 			onProgress?.(10);
-
-			stateController = createAccountStateController(
-				nebulaSaveDescriptor,
-				activeAccount,
-				() => !destroyed && (authState.user?.id ?? null) === activeAccount,
-				{ online: () => authState.online }
-			);
-			save = stateController.load();
-			save = { ...save, muted: platformAudio.muted };
+			stateController = createNebulaAccountController(activeAccount, () => destroyed);
+			save = { ...stateController.load(), muted: platformAudio.muted };
 			sim.autoFire = save.autoFire;
+			const initialEcon = readNebulaEconomy(save);
+			appliedSkin = initialEcon.selectedSkinId;
 			onProgress?.(30);
-
-			const host = document.createElement('div');
-			host.className = 'relative h-full w-full overflow-hidden bg-(--ka-canvas) select-none';
-			container.appendChild(host);
-
-			const nextScene = new NebulaPixiScene();
-			scene = nextScene;
-			await nextScene.init(host, isNightTheme(), {
+			const mounted = await mountNebulaPixiScene({
+				container,
+				initialSkin: appliedSkin,
+				isDestroyed: () => destroyed,
+				onSceneCreated: (created) => (scene = created),
 				onRuntimeError: ctx.reportFailure,
 				onContextLost: () => {
 					pauseGame(false);
@@ -275,142 +405,27 @@ export function createNebulaDashGame(): PlayableGame {
 					notifyShell?.();
 				},
 				onContextRestored: () => {
-					nextScene.render(sim, 1, 0);
-					if (sim.phase === 'menu' || sim.phase === 'hangar') {
-						audio.syncMusicAndAmbience(sim, save.muted);
-					}
+					scene?.render(sim, 1, 0);
+					if (sim.phase === 'menu' || sim.phase === 'hangar') syncAudio();
 					notifyShell?.();
 				}
 			});
-			if (destroyed) {
-				nextScene.destroy();
-				host.remove();
+			if (!mounted) {
+				scene = null;
 				return;
 			}
 			onProgress?.(70);
-
-			const canvas = nextScene.getCanvas() ?? host;
-			input = new NebulaInputController({
-				surface: canvas,
-				screenToWorld: (cx, cy) => nextScene.screenToWorld(cx, cy),
-				isGameplayActive: () => isRunningPhase()
-			});
-
-			hud = new NebulaHud(host, {
-				onDeploy: (diff, ship, dailyMode, bossRush) => startSortie(diff, ship, dailyMode, bossRush),
-				onResume: () => resumeGame(),
-				onRestart: () => restartCurrent(),
-				onMainMenu: () => returnToMenu(),
-				onContinueEndless: () => {
-					if (sim.phase !== 'victory' || scene?.isContextLost()) return;
-					sim.continueEndless();
-					audio.playUi('warp_sector_jump', save.muted);
-					audio.syncMusicAndAmbience(sim, save.muted);
-					syncHud(true);
-				},
-				onSwapShip: (ship) => input?.requestShipSwap(ship),
-				onCycleShip: () => input?.requestCycleShip(1),
-				onToggleAutoFire: () => {
-					const nextAuto = sim.toggleAutoFire();
-					save = { ...save, autoFire: nextAuto };
-					stateController?.save(save);
-					syncHud(true);
-				},
-				onSelectModule: (id: ModuleId) => {
-					sim.selectDraftModule(id);
-					audio.playUi('ui_module_draft', save.muted);
-					syncHud(true);
-				},
-				onBuyUpgrade: (id: ShopUpgradeId) => {
-					if (sim.buyUpgrade(id)) {
-						audio.playUi('ui_upgrade_buy', save.muted);
-						syncHud(true);
-					}
-				},
-				onLaunchNext: () => {
-					if (sim.phase !== 'hangar' || scene?.isContextLost()) return;
-					sim.launchNextSector();
-					runReported = false;
-					audio.playUi('warp_sector_jump', save.muted);
-					audio.syncMusicAndAmbience(sim, save.muted);
-					syncHud(true);
-					startLoop();
-				}
-			});
-			hud.setSelection(save.selectedDifficulty, save.selectedShipId);
-
-			touch = new NebulaTouchControls(host, {
-				onDash: () => input?.triggerDash(),
-				onEmp: () => input?.triggerEmp()
-			});
-			unregisterBridge =
-				ctx.registerShellBridge?.({
-					canPause: () =>
-						!nextScene.isContextLost() && (isRunningPhase() || sim.phase === 'paused'),
-					isPaused: () => sim.phase === 'paused',
-					canRestart: () => !nextScene.isContextLost() && sim.phase !== 'menu',
-					isMuted: () => save.muted || platformAudio.muted,
-					onPauseToggle: () => {
-						if (sim.phase === 'paused') resumeGame();
-						else pauseGame();
-					},
-					onRestart: () => restartCurrent(),
-					onMuteToggle: () => {
-						const next = !save.muted;
-						save = { ...save, muted: next };
-						platformAudio.setMuted(next);
-						stateController?.save(save);
-						if (!nextScene.isContextLost()) audio.syncMusicAndAmbience(sim, next);
-						notifyShell?.();
-					}
-				}) ?? null;
-
-			stopThemeObserver = observeGameTheme(
-				guardGameCallback(() => {
-					nextScene.setTheme(isNightTheme());
-				}, ctx.reportFailure)
-			);
-
-			const onVisChange = (): void => {
-				if (document.hidden && isRunningPhase()) pauseGame();
-			};
-			const onBlur = (): void => {
-				if (isRunningPhase()) pauseGame();
-			};
-			document.addEventListener('visibilitychange', onVisChange);
-			window.addEventListener('blur', onBlur);
-			cleanupListeners = () => {
-				document.removeEventListener('visibilitychange', onVisChange);
-				window.removeEventListener('blur', onBlur);
-			};
-
+			mountControls(mounted.host, mounted.scene, ctx, initialEcon.selectedFleetShip);
 			onProgress?.(92);
-			nextScene.render(sim, 1, 0);
-			syncHud(true);
-			void stateController.sync().then((merged) => {
-				if (destroyed || !merged) return;
-				save = merged;
-				hud?.setSelection(save.selectedDifficulty, save.selectedShipId);
-				syncHud(true);
-			});
+			syncSceneHud();
 			onProgress?.(100);
 		},
-		start() {
-			if (!scene?.isContextLost()) audio.syncMusicAndAmbience(sim, save.muted);
-			scene?.render(sim, 1, 0);
-			syncHud(true);
-		},
-		pause() {
-			pauseGame();
-		},
-		resume() {
-			resumeGame();
-		},
-		restart() {
-			restartCurrent();
-		},
-		resize(width: number, height: number) {
-			scene?.resize(width, height);
+		start: syncSceneHud,
+		pause: () => pauseGame(),
+		resume: () => resumeGame(),
+		restart: () => restartCurrent(),
+		resize: (w: number, h: number) => {
+			scene?.resize(w, h);
 			scene?.render(sim, 1, 0);
 		},
 		destroy() {
@@ -418,21 +433,14 @@ export function createNebulaDashGame(): PlayableGame {
 			destroyed = true;
 			ranked?.dispose();
 			stopLoop();
-			cleanupListeners?.();
-			cleanupListeners = null;
-			stopThemeObserver?.();
-			stopThemeObserver = null;
-			unregisterBridge?.();
-			unregisterBridge = null;
+			for (const fn of cleanups) fn();
+			cleanups.length = 0;
 			input?.destroy();
-			input = null;
 			touch?.destroy();
-			touch = null;
 			hud?.destroy();
-			hud = null;
 			audio.destroy();
 			scene?.destroy();
-			scene = null;
+			[input, touch, hud, scene] = [null, null, null, null];
 		}
 	};
 }

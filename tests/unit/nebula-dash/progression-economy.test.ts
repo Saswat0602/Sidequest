@@ -14,6 +14,25 @@ import {
 	getFleetReplayIndex,
 	resolveCanonicalShipId
 } from '#lib/games/nebula-dash/game/fleet-catalog.js';
+import { NEBULA_WORLD_W, type NebulaInputFrame } from '#lib/games/nebula-dash/game/types.js';
+
+function createIdleInput(overrides: Partial<NebulaInputFrame> = {}): NebulaInputFrame {
+	return {
+		moveX: 0,
+		moveY: 0,
+		pointerActive: false,
+		pointerTargetX: NEBULA_WORLD_W * 0.5,
+		pointerTargetY: 600,
+		firing: false,
+		autoFireTogglePressed: false,
+		dashPressed: false,
+		empPressed: false,
+		swapShip: null,
+		swapBayIndex: null,
+		cycleShipDelta: 0,
+		...overrides
+	};
+}
 
 describe('nebula-dash 8-ship fleet and Armory economy catalog', () => {
 	it('escalates unlock levels and prices monotonically with only MK-I Viper free at Lv.1', () => {
@@ -126,5 +145,98 @@ describe('nebula-dash 8-ship fleet and Armory economy catalog', () => {
 		expect(sim.economy.loadout).toEqual(['mk5_aegis', 'mk2_falcon']);
 		expect(sim.economy.pilotLevel).toBe(10);
 		expect(sim.player.maxHull).toBe(FLEET_SHIPS.mk5_aegis.hullBase + 36);
+	});
+});
+
+describe('nebula-dash in-flight 3-bay loadout swapping', () => {
+	it('swaps equipped bays, preserves hull/shield ratios and Armory/shop bonuses, and enforces 3.5s cooldown', () => {
+		const sim = new NebulaSimulation();
+		const dt = 1 / 60;
+		sim.startRun('ace', 'valkyrie', 99, false, false, {
+			pilotLevel: 12,
+			permUpgrades: { ...createZeroPermUpgrades(), hull_plating: 2, shield_matrix: 3 },
+			loadout: ['mk1_viper', 'mk5_aegis', 'mk4_phantom'],
+			startFleetShip: 'mk1_viper'
+		});
+
+		// Simulate in-run Hangar shop hull & shield upgrades on top of Armory bonuses
+		sim.player.shopLevels.maxhull = 2;
+		sim.player.shopLevels.shield = 1;
+		sim.player.maxHull = FLEET_SHIPS.mk1_viper.hullBase + 2 * 18 + 2 * 35;
+		sim.player.maxShield = FLEET_SHIPS.mk1_viper.shieldBase + 3 * 14 + 1 * 25;
+		sim.player.hull = Math.round(sim.player.maxHull * 0.5);
+		sim.player.shield = Math.round(sim.player.maxShield * 0.4);
+		sim.player.shieldRegenDelay = 5;
+
+		const hullRatio = sim.player.hull / sim.player.maxHull;
+		const shieldRatio = sim.player.shield / sim.player.maxShield;
+
+		const ev1 = sim.step(createIdleInput({ swapBayIndex: 1 }), dt);
+		expect(ev1.shipSwapped).toBe(true);
+		expect(sim.economy.activeFleetShip).toBe('mk5_aegis');
+		expect(sim.player.shipId).toBe('titan');
+		expect(sim.getSummary().activeFleetShip).toBe('mk5_aegis');
+
+		const expectedMaxHull = FLEET_SHIPS.mk5_aegis.hullBase + 2 * 18 + 2 * 35;
+		const expectedMaxShield = FLEET_SHIPS.mk5_aegis.shieldBase + 3 * 14 + 1 * 25;
+		expect(sim.player.maxHull).toBe(expectedMaxHull);
+		expect(sim.player.maxShield).toBe(expectedMaxShield);
+		expect(sim.player.hull).toBe(Math.round(hullRatio * expectedMaxHull));
+		expect(sim.player.shield).toBe(Math.round(shieldRatio * expectedMaxShield));
+		expect(sim.player.hull).toBeLessThan(expectedMaxHull);
+		expect(sim.player.shield).toBeLessThan(expectedMaxShield);
+		expect(sim.player.swapCooldown).toBeCloseTo(3.5 - dt, 4);
+
+		// Cooldown blocks both direct bay swap and Q-cycle swap until 3.5s elapses
+		const evBlocked = sim.step(createIdleInput({ swapBayIndex: 2 }), dt);
+		expect(evBlocked.shipSwapped).toBe(false);
+		expect(sim.economy.activeFleetShip).toBe('mk5_aegis');
+
+		for (let i = 0; i < 200; i += 1) {
+			sim.step(createIdleInput(), dt);
+		}
+		expect(sim.player.swapCooldown).toBeGreaterThan(0);
+		expect(sim.step(createIdleInput({ cycleShipDelta: 1 }), dt).shipSwapped).toBe(false);
+
+		for (let i = 0; i < 20; i += 1) {
+			sim.step(createIdleInput(), dt);
+		}
+		expect(sim.player.swapCooldown).toBe(0);
+
+		const ev2 = sim.step(createIdleInput({ swapBayIndex: 2 }), dt);
+		expect(ev2.shipSwapped).toBe(true);
+		expect(sim.economy.activeFleetShip).toBe('mk4_phantom');
+		expect(sim.player.shipId).toBe('spectre');
+		expect(sim.player.maxHull).toBe(FLEET_SHIPS.mk4_phantom.hullBase + 2 * 18 + 2 * 35);
+		expect(sim.player.maxShield).toBe(FLEET_SHIPS.mk4_phantom.shieldBase + 3 * 14 + 1 * 25);
+	});
+
+	it('prevents swapping to unequipped, out-of-range, same-bay, or Daily Op locked bays', () => {
+		const sim = new NebulaSimulation();
+		const dt = 1 / 60;
+		sim.startRun('ace', 'valkyrie', 77, false, false, {
+			pilotLevel: 5,
+			permUpgrades: createZeroPermUpgrades(),
+			loadout: ['mk1_viper', 'mk2_falcon'],
+			startFleetShip: 'mk1_viper'
+		});
+
+		for (const invalidBay of [-1, 0, 2, 5]) {
+			const ev = sim.step(createIdleInput({ swapBayIndex: invalidBay }), dt);
+			expect(ev.shipSwapped).toBe(false);
+			expect(sim.economy.activeFleetShip).toBe('mk1_viper');
+			expect(sim.player.swapCooldown).toBe(0);
+		}
+
+		// Daily Op restricts loadout to single stock bay ['mk1_viper']
+		sim.startRun('ace', 'spectre', 20261225, true, false, {
+			pilotLevel: 20,
+			permUpgrades: createZeroPermUpgrades(),
+			loadout: ['mk8_valkyrie', 'mk6_seraphim', 'mk4_phantom'],
+			startFleetShip: 'mk8_valkyrie'
+		});
+		expect(sim.step(createIdleInput({ swapBayIndex: 1 }), dt).shipSwapped).toBe(false);
+		expect(sim.step(createIdleInput({ swapBayIndex: 2 }), dt).shipSwapped).toBe(false);
+		expect(sim.economy.activeFleetShip).toBe('mk1_viper');
 	});
 });

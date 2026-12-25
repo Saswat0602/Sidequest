@@ -1,6 +1,7 @@
 import {
 	spawnBurst,
 	spawnFloatingText,
+	spawnShockwave,
 	triggerEmpNova,
 	triggerPhaseDash
 } from '#lib/games/nebula-dash/game/abilities.js';
@@ -24,7 +25,8 @@ import type {
 	ComputedPlayerStats,
 	EnemySlot,
 	NebulaInputFrame,
-	PlayerState
+	PlayerState,
+	ShipClassId
 } from '#lib/games/nebula-dash/game/types.js';
 import {
 	fireFleetUltimate,
@@ -204,6 +206,52 @@ export function grantBonusBomb(state: RunEconomyState): boolean {
 	return true;
 }
 
+export function fleetShipToLegacyClass(id: FleetShipId): ShipClassId {
+	if (id === 'mk5_aegis') return 'titan';
+	if (id === 'mk4_phantom' || id === 'mk7_chronos' || id === 'mk8_valkyrie') return 'spectre';
+	return 'valkyrie';
+}
+
+export function swapFleetBay(
+	economy: RunEconomyState,
+	player: PlayerState,
+	bayIndex: number,
+	pools: NebulaPools,
+	rng: () => number,
+	ev: NebulaFrameEvents
+): boolean {
+	if (!Number.isInteger(bayIndex) || bayIndex < 0 || bayIndex >= economy.loadout.length) {
+		return false;
+	}
+	const target = economy.loadout[bayIndex];
+	if (target === economy.activeFleetShip || player.swapCooldown > 0) return false;
+
+	const hullRatio = player.hull / Math.max(1, player.maxHull);
+	const shieldRatio = player.shield / Math.max(1, player.maxShield);
+	economy.activeFleetShip = target;
+	player.shipId = fleetShipToLegacyClass(target);
+
+	const spec = FLEET_SHIPS[target];
+	const nextMaxHull = Math.round(
+		spec.hullBase + economy.permUpgrades.hull_plating * 18 + player.shopLevels.maxhull * 35
+	);
+	const nextMaxShield = Math.round(
+		spec.shieldBase + economy.permUpgrades.shield_matrix * 14 + player.shopLevels.shield * 25
+	);
+	player.maxHull = nextMaxHull;
+	player.maxShield = nextMaxShield;
+	player.hull = Math.min(nextMaxHull, Math.max(1, Math.round(hullRatio * nextMaxHull)));
+	player.shield = Math.min(nextMaxShield, Math.round(shieldRatio * nextMaxShield));
+	player.swapCooldown = 3.5;
+	player.invulnTimer = Math.max(player.invulnTimer, 0.35);
+
+	ev.shipSwapped = true;
+	spawnShockwave(pools, player.x, player.y, 70, spec.accent, 0.3, 3.5);
+	spawnBurst(pools, rng, player.x, player.y, spec.accent, 14, 170);
+	spawnFloatingText(pools, player.x, player.y - 28, spec.name.toUpperCase(), spec.accent);
+	return true;
+}
+
 /** Handles swap across equipped hangar bays (or legacy 3-ship cycle when un-economied). */
 export function resolveLoadoutSwap(state: RunEconomyState, delta: number): FleetShipId {
 	const list: readonly FleetShipId[] = state.loadout.length > 0 ? state.loadout : ['mk1_viper'];
@@ -248,6 +296,48 @@ export function stepEconomyWithDamage(
 	});
 }
 
+function handleRunShipSwap(
+	sim: RunInputEconomyHost,
+	input: NebulaInputFrame,
+	rng: () => number
+): void {
+	if (input.swapBayIndex != null && input.swapBayIndex >= 0) {
+		swapFleetBay(sim.economy, sim.player, input.swapBayIndex, sim.pools, rng, sim.events);
+		return;
+	}
+	if (input.swapShip) {
+		if (sim.economy.loadout.length > 1) {
+			const canonical = resolveCanonicalShipId(input.swapShip);
+			let bay = sim.economy.loadout.indexOf(canonical);
+			if (bay < 0) {
+				bay = sim.economy.loadout.findIndex(
+					(id) =>
+						fleetShipToLegacyClass(id) === input.swapShip && id !== sim.economy.activeFleetShip
+				);
+			}
+			if (bay >= 0) swapFleetBay(sim.economy, sim.player, bay, sim.pools, rng, sim.events);
+		} else {
+			swapPlayerFighter(sim.player, input.swapShip, sim.pools, rng, sim.events);
+		}
+		return;
+	}
+	if (input.cycleShipDelta !== 0) {
+		if (sim.economy.loadout.length > 1) {
+			const next = resolveLoadoutSwap(sim.economy, input.cycleShipDelta);
+			const bay = sim.economy.loadout.indexOf(next);
+			if (bay >= 0) swapFleetBay(sim.economy, sim.player, bay, sim.pools, rng, sim.events);
+		} else {
+			swapPlayerFighter(
+				sim.player,
+				resolveCycleShip(sim.player.shipId, input.cycleShipDelta),
+				sim.pools,
+				rng,
+				sim.events
+			);
+		}
+	}
+}
+
 export function stepRunInputsAndEconomy(
 	sim: RunInputEconomyHost,
 	input: NebulaInputFrame,
@@ -256,17 +346,7 @@ export function stepRunInputsAndEconomy(
 	rng: () => number
 ): void {
 	if (input.autoFireTogglePressed) sim.autoFire = !sim.autoFire;
-	if (input.swapShip) {
-		swapPlayerFighter(sim.player, input.swapShip, sim.pools, rng, sim.events);
-	} else if (input.cycleShipDelta !== 0) {
-		swapPlayerFighter(
-			sim.player,
-			resolveCycleShip(sim.player.shipId, input.cycleShipDelta),
-			sim.pools,
-			rng,
-			sim.events
-		);
-	}
+	handleRunShipSwap(sim, input, rng);
 	const hurt = (e: EnemySlot, d: number, c: string) =>
 		markEnemyDamaged(e, d, c, sim.pools, rng, sim.events);
 	if (input.dashPressed)

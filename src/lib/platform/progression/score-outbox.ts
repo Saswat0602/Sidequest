@@ -1,3 +1,4 @@
+import type { RunRewardSummary } from '#lib/platform/progression/economy.js';
 import type { GameScoreSubmission } from '#lib/platform/progression/types.js';
 import {
 	getBrowserLocalStorage,
@@ -132,10 +133,55 @@ function removeScore(key: string, storage: StorageLike | null): void {
 	removeStorageKey(key, storage);
 }
 
+function parseRunRewardSummary(raw: unknown): RunRewardSummary | null {
+	if (!isPlainRecord(raw) || !isPlainRecord(raw.wallet)) return null;
+	const { xpEarned, coinsEarned, previousLevel, newLevel, leveledUp, wallet, unlockedMilestones } =
+		raw;
+	if (
+		typeof xpEarned !== 'number' ||
+		!Number.isFinite(xpEarned) ||
+		typeof coinsEarned !== 'number' ||
+		!Number.isFinite(coinsEarned) ||
+		typeof previousLevel !== 'number' ||
+		!Number.isFinite(previousLevel) ||
+		typeof newLevel !== 'number' ||
+		!Number.isFinite(newLevel) ||
+		typeof leveledUp !== 'boolean' ||
+		typeof wallet.xp !== 'number' ||
+		!Number.isFinite(wallet.xp) ||
+		typeof wallet.level !== 'number' ||
+		!Number.isFinite(wallet.level) ||
+		typeof wallet.coins !== 'number' ||
+		!Number.isFinite(wallet.coins) ||
+		typeof wallet.lifetimeCoins !== 'number' ||
+		!Number.isFinite(wallet.lifetimeCoins)
+	) {
+		return null;
+	}
+	const milestones = Array.isArray(unlockedMilestones)
+		? unlockedMilestones.filter((item): item is string => typeof item === 'string')
+		: [];
+	return {
+		xpEarned,
+		coinsEarned,
+		previousLevel,
+		newLevel,
+		leveledUp,
+		wallet: {
+			xp: wallet.xp,
+			level: wallet.level,
+			coins: wallet.coins,
+			lifetimeCoins: wallet.lifetimeCoins
+		},
+		unlockedMilestones: milestones
+	};
+}
+
 async function flushPending(
 	userId: string,
 	storage: StorageLike | null,
-	isCurrent: () => boolean
+	isCurrent: () => boolean,
+	onRewards?: (slug: string, rewards: RunRewardSummary) => void
 ): Promise<ScoreFlushResult> {
 	let synced = false;
 	let earliestRetry = Infinity;
@@ -164,8 +210,14 @@ async function flushPending(
 			return { synced, retryAt: null };
 		}
 		const terminal = response && (response.ok || (await isTerminal(response)));
+		const rewardBody: unknown =
+			response?.ok && onRewards ? await response.json().catch(() => null) : null;
 		if (!isCurrent()) return { synced, retryAt: null };
 		if (terminal) {
+			if (response?.ok && onRewards && isPlainRecord(rewardBody)) {
+				const rewards = parseRunRewardSummary(rewardBody.rewards);
+				if (rewards) onRewards(decodeURIComponent(slug), rewards);
+			}
 			synced ||= response?.ok === true;
 			removeScore(key, storage);
 			continue;
@@ -181,10 +233,11 @@ async function flushPending(
 export function flushGameScores(
 	userId: string,
 	storage: StorageLike | null = getBrowserLocalStorage(),
-	isCurrent: () => boolean = () => true
+	isCurrent: () => boolean = () => true,
+	onRewards?: (slug: string, rewards: RunRewardSummary) => void
 ): Promise<ScoreFlushResult> {
 	const previous = activeFlushes.get(userId) ?? Promise.resolve();
-	const current = previous.then(() => flushPending(userId, storage, isCurrent));
+	const current = previous.then(() => flushPending(userId, storage, isCurrent, onRewards));
 	activeFlushes.set(userId, current);
 	return current.finally(() => {
 		if (activeFlushes.get(userId) === current) activeFlushes.delete(userId);

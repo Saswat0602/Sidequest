@@ -390,3 +390,57 @@ it('preserves fallback visibility when the native length getter throws', () => {
 	clearPrefixedStorage('guest/', storage);
 	expect(snapshotStorageKeys(storage)).toEqual(['member/1']);
 });
+
+it('applyAuthoritativeState updates load(), storage, metrics, and revision without PUT /state and cancels stale syncs', async () => {
+	const storage = createInspectableMemoryStorage();
+	const pendingStorage = createInspectableMemoryStorage();
+	const extractMetrics = (s: DemoPuzzleState) => ({
+		bestScore: String(s.score),
+		stars: 1,
+		unlockedLevel: s.level,
+		plays: 1,
+		lastPlayed: null
+	});
+	const ctrl = createAccountStateController(
+		{ ...demoDescriptor, slug: 'nebula-dash', extractMetrics },
+		'pilot-1',
+		() => true,
+		{ storage, pendingStorage }
+	);
+	const stale = Promise.withResolvers<Response>();
+	const started = Promise.withResolvers<void>();
+	const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementationOnce(() => {
+		started.resolve();
+		return stale.promise;
+	});
+	try {
+		const syncPromise = ctrl.sync();
+		await started.promise;
+		const next: DemoPuzzleState = { level: 6, score: 4200 };
+		ctrl.applyAuthoritativeState(next, 7);
+		expect(ctrl.load()).toEqual(next);
+		expect(storage.getItem('sq_game_v1_nebula-dash/pilot-1')).toBe(JSON.stringify(next));
+		expect(storage.getItem('sq_game_v1_nebula-dash/pilot-1/revision')).toBe('7');
+		expect(storage.getItem('sq_game_metrics_v1_nebula-dash/pilot-1')).toContain(
+			'"unlockedLevel":6'
+		);
+		expect(pendingStorage.keys()).toEqual([]);
+		expect(fetchSpy).toHaveBeenCalledTimes(1);
+		expect(fetchSpy).toHaveBeenCalledWith(
+			'/api/games/nebula-dash/state',
+			expect.objectContaining({ method: 'GET' })
+		);
+		stale.resolve(Response.json({ envelope: { state: { level: 2, score: 50 }, revision: 2 } }));
+		await expect(syncPromise).resolves.toBeNull();
+		expect(ctrl.load()).toEqual(next);
+		expect(storage.getItem('sq_game_v1_nebula-dash/pilot-1/revision')).toBe('7');
+		ctrl.applyAuthoritativeState({ level: 7, score: 5000 });
+		expect(storage.getItem('sq_game_v1_nebula-dash/pilot-1/revision')).toBe('7');
+		ctrl.save({ level: 7, score: 5100 });
+		expect(
+			readPendingSave('pilot-1', 'nebula-dash', pendingStorage)?.operations?.baseRevision
+		).toBe(7);
+	} finally {
+		fetchSpy.mockRestore();
+	}
+});

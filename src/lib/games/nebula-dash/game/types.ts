@@ -1,3 +1,7 @@
+import type { SpriteKey } from '#lib/games/nebula-dash/game/sprite-keys.js';
+
+export type { SpriteKey } from '#lib/games/nebula-dash/game/sprite-keys.js';
+
 export const NEBULA_WORLD_W = 760;
 export const NEBULA_WORLD_H = 920;
 
@@ -38,80 +42,6 @@ export type EnemyKind =
 export type BossKind = 'vanguard' | 'citadel' | 'leviathan' | 'omega';
 export type FormationKind = 'line' | 'chevron' | 'pincer' | 'stagger';
 export type NebulaMedal = 'none' | 'bronze' | 'silver' | 'gold';
-
-export type SpriteKey =
-	| 'player_valkyrie'
-	| 'player_titan'
-	| 'player_spectre'
-	| 'player_mk1_viper'
-	| 'player_mk2_falcon'
-	| 'player_mk3_striker'
-	| 'player_mk4_phantom'
-	| 'player_mk5_aegis'
-	| 'player_mk6_seraphim'
-	| 'player_mk7_chronos'
-	| 'player_mk8_valkyrie'
-	| 'ally_wingman'
-	| 'enemy_scout'
-	| 'enemy_dart'
-	| 'enemy_interceptor'
-	| 'enemy_swarmer'
-	| 'enemy_gunship'
-	| 'enemy_sniper'
-	| 'enemy_sentinel'
-	| 'enemy_minelayer'
-	| 'enemy_carrier'
-	| 'boss_vanguard'
-	| 'boss_citadel'
-	| 'boss_leviathan'
-	| 'boss_omega'
-	| 'pu_overdrive'
-	| 'pu_beam'
-	| 'pu_shield'
-	| 'pu_wingmen'
-	| 'pu_chrono'
-	| 'pu_repair'
-	| 'pu_star_crystal'
-	| 'pu_weapon_power'
-	| 'pu_mega_nuke'
-	| 'pu_magnet'
-	| 'pu_spread_shot'
-	| 'pu_missile_pod'
-	| 'wpn_vulcan_bolt'
-	| 'wpn_twin_plasma'
-	| 'wpn_spread_shard'
-	| 'wpn_homing_missile'
-	| 'wpn_railgun_beam'
-	| 'wpn_sonic_wave'
-	| 'wpn_nova_orb'
-	| 'wpn_nuke_torpedo'
-	| 'wpn_cryo_shard'
-	| 'wpn_gravity_well'
-	| 'wpn_tesla_coil'
-	| 'wpn_hyper_beam'
-	| 'wpn_enemy_orb'
-	| 'wpn_enemy_needle'
-	| 'wpn_enemy_chakram'
-	| 'wpn_boss_laser'
-	| 'vfx_emp_ring'
-	| 'vfx_exp_01'
-	| 'vfx_exp_02'
-	| 'vfx_exp_03'
-	| 'vfx_muzzle_flash'
-	| 'vfx_shield_dome'
-	| 'vfx_thruster_jet'
-	| 'env_boss_turret'
-	| 'env_boss_warning'
-	| 'env_dash_afterimage'
-	| 'env_laser_telegraph'
-	| 'env_lock_reticle'
-	| 'env_nebula_rift'
-	| 'env_orbital_station'
-	| 'env_planet_ringed'
-	| 'env_warp_gate'
-	| 'haz_asteroid'
-	| 'haz_space_mine'
-	| 'haz_warp_portal';
 
 export interface ShipClassSpec {
 	readonly id: ShipClassId;
@@ -225,6 +155,7 @@ export interface NebulaInputFrame {
 	bombPressed?: boolean;
 	ultimatePressed?: boolean;
 	swapShip: ShipClassId | null;
+	readonly swapBayIndex?: number | null;
 	cycleShipDelta: number;
 }
 
