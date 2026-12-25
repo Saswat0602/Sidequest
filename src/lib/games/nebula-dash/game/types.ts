@@ -25,8 +25,17 @@ export type ModuleId =
 	| 'overclock';
 export type ShopUpgradeId =
 	'repair' | 'damage' | 'firerate' | 'maxhull' | 'shield' | 'speed' | 'magnet';
-export type EnemyKind = 'scout' | 'interceptor' | 'swarmer' | 'gunship' | 'sniper' | 'carrier';
-export type BossKind = 'vanguard' | 'citadel' | 'omega';
+export type EnemyKind =
+	| 'scout'
+	| 'dart'
+	| 'interceptor'
+	| 'swarmer'
+	| 'gunship'
+	| 'sniper'
+	| 'sentinel'
+	| 'minelayer'
+	| 'carrier';
+export type BossKind = 'vanguard' | 'citadel' | 'leviathan' | 'omega';
 export type FormationKind = 'line' | 'chevron' | 'pincer' | 'stagger';
 export type NebulaMedal = 'none' | 'bronze' | 'silver' | 'gold';
 
@@ -349,6 +358,10 @@ export interface EnemySlot {
 	turretCount: number;
 	turret0: TurretState;
 	turret1: TurretState;
+	armorMeltStacks?: number;
+	armorMeltTimer?: number;
+	burnTimer?: number;
+	burnDps?: number;
 }
 
 export interface PickupSlot {

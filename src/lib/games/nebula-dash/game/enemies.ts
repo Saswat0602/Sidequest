@@ -1,6 +1,7 @@
 import { spawnBurst } from '#lib/games/nebula-dash/game/abilities.js';
 import { spawnEnemyBullet, stepBossAI } from '#lib/games/nebula-dash/game/bosses.js';
 import { ENEMY_ARCHETYPES } from '#lib/games/nebula-dash/game/catalog.js';
+import { stepSpecialEnemyAI } from '#lib/games/nebula-dash/game/enemy-ai-special.js';
 import type { NebulaFrameEvents } from '#lib/games/nebula-dash/game/events.js';
 import type { NebulaPools } from '#lib/games/nebula-dash/game/pools.js';
 import {
@@ -215,6 +216,10 @@ export function stepEnemyAI(
 		return;
 	}
 
+	if (stepSpecialEnemyAI(e, player, diff, effDt, slowMult, pools, ev)) {
+		e.x = clamp(e.x, e.radius + 14, NEBULA_WORLD_W - e.radius - 14);
+		return;
+	}
 	moveStandardEnemy(e, player, effDt, slowMult);
 	e.x = clamp(e.x, e.radius + 14, NEBULA_WORLD_W - e.radius - 14);
 	fireStandardEnemy(

@@ -389,6 +389,42 @@ export const ENEMY_ARCHETYPES: Readonly<Record<EnemyKind, EnemyArchetypeSpec>> =
 		scrap: 20,
 		color: '#5fb4ad',
 		fireRate: 3.0
+	},
+	dart: {
+		kind: 'dart',
+		sprite: 'enemy_dart',
+		size: 46,
+		radius: 17,
+		hp: 42,
+		speed: 245,
+		score: 150,
+		scrap: 7,
+		color: '#d98c5a',
+		fireRate: 99
+	},
+	sentinel: {
+		kind: 'sentinel',
+		sprite: 'enemy_sentinel',
+		size: 62,
+		radius: 25,
+		hp: 165,
+		speed: 98,
+		score: 360,
+		scrap: 18,
+		color: '#68c3c9',
+		fireRate: 2.1
+	},
+	minelayer: {
+		kind: 'minelayer',
+		sprite: 'enemy_minelayer',
+		size: 58,
+		radius: 23,
+		hp: 135,
+		speed: 108,
+		score: 310,
+		scrap: 15,
+		color: '#d49a4c',
+		fireRate: 2.6
 	}
 };
 

@@ -116,7 +116,18 @@ export const CAMPAIGN_SECTORS: readonly SectorSpec[] = [
 				interval: 0.31
 			}
 		],
-		boss: null
+		boss: {
+			id: 'leviathan',
+			sprite: 'boss_leviathan',
+			name: 'Cyber Leviathan',
+			hp: 3650,
+			color: '#a98cc9',
+			width: 212,
+			height: 142,
+			scrapReward: 185,
+			phases: 3,
+			hasTurrets: true
+		}
 	},
 	{
 		num: 6,

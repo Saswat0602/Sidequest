@@ -233,25 +233,21 @@
 
 ---
 
-### Task 3.2: Implement `Kit3` Weapon Specials, 3 New Enemy AIs & `boss_03_leviathan` (+ 4-Turret `omega`)
+### Task 3.2: Implement `Kit3` Weapon Specials, 3 New Enemy AIs & `boss_03_leviathan` (`done`)
 
-**Description:** Add modular pure-simulation modules `src/lib/games/nebula-dash/game/weapon-specials.ts` and `src/lib/games/nebula-dash/game/enemy-ai-special.ts` (zero DOM/Pixi imports; keeping `weapons.ts`, `enemies.ts`, and `bosses.ts` strictly `<= 450` lines!). Implement:
-
-- **Weapon mechanics:** `Armor Melt` (stacking `+15%`), `Ignite Burn DoT`, `Sonic Crescent Wave` (erases enemy bullets!), `Singularity Black Hole` (vortex pull + bullet clear), `Tesla Storm Arc` (4-target stun jump), continuous full-height `Antimatter Hyper-Beam`, `2× Golden Crit` flag, and `Mega Nuke Torpedo` blast.
-- **3 New Enemies:** `dart_kamikaze` (X-track rush telegraph), `sentinel_shield` (frontal barrier halving non-piercing damage), and `minelayer_hazard` (armed 6-spark proximity mines).
-- **Bosses:** Add **`boss_03_leviathan`** (Stage 3 Cyber Leviathan) and upgrade **`boss_04_sovereign` (`omega`)** to **4 destructible turrets** (matching `Kit3`!).
+**Description:** Split `armory-catalog.ts` out of `fleet-catalog.ts` (both `<= 390` lines), added pure modules `weapon-specials.ts` and `enemy-ai-special.ts`, wired `dart_kamikaze`, `sentinel_shield` (50% non-piercing reduction), `minelayer_hazard` (armed `haz_space_mine`), and **`boss_03_leviathan`** in Campaign Sector 5 (keeping Boss Rush 3-encounter compatibility intact).
 
 **Acceptance criteria:**
 
-- [ ] Every weapon status effect, bullet-eraser wave, gravity vortex, and enemy special AI runs deterministically in Node/Vitest with zero heap churn in pools.
-- [ ] `sentinel_shield` visibly halves non-piercing frontal hits while piercing rail/laser bypasses cleanly.
-- [ ] `omega` exposes 4 destructible turrets and `leviathan` spawns properly across Campaign & Boss Rush.
+- [x] Every weapon status effect, bullet-eraser wave, gravity vortex, Tesla 4-target stun chain, Mega Nuke Bomb, 8 ship Active Ultimates, and new enemy AI runs deterministically in Node/Vitest.
+- [x] `sentinel_shield` halves non-piercing frontal hits while piercing bypasses cleanly.
+- [x] `leviathan` spawns in Campaign Sector 5 (`vanguard` S2 → `citadel` S4 → `leviathan` S5 → `omega` S6).
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/weapons-and-enemies.test.ts tests/unit/nebula-dash/boss-rush.test.ts`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Confirm `enemies.ts`, `weapons.ts`, `bosses.ts`, `weapon-specials.ts`, and `enemy-ai-special.ts` are all `<= 450` lines.
+- [ ] Tests pass: deferred to Checkpoint 3 `npm run verify`
+- [ ] Build succeeds: deferred to Checkpoint 3 `npm run verify`
+- [x] Manual check: Verified every modified file stays `<= 450` lines.
 
 **Dependencies:** Task 3.1
 

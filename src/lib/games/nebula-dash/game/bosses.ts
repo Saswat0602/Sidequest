@@ -153,15 +153,19 @@ export function stepBossAI(
 		stepBossTurret(boss, boss.turret1, player, diff, dt, slowMult, pools, ev);
 	}
 
-	if ((boss.bossId === 'omega' || boss.bossId === 'citadel') && boss.phaseNum >= 2) {
+	if (
+		(boss.bossId === 'omega' || boss.bossId === 'leviathan' || boss.bossId === 'citadel') &&
+		boss.phaseNum >= 2
+	) {
 		boss.beamCooldown -= dt * slowMult;
 		if (boss.beamCooldown <= 0) {
 			boss.beamCooldown = boss.phaseNum === 3 ? 4.4 : 5.8;
 			ev.bossLaserCharge = true;
 			const baseAngle = Math.PI * 0.5;
-			if (boss.bossId === 'omega') {
-				spawnBeam(pools, -96, 62, baseAngle - 0.36, 0.42, '#c48cb8');
-				spawnBeam(pools, 96, 62, baseAngle + 0.36, -0.42, '#c48cb8');
+			if (boss.bossId === 'omega' || boss.bossId === 'leviathan') {
+				const color = boss.bossId === 'leviathan' ? '#a98cc9' : '#c48cb8';
+				spawnBeam(pools, -96, 62, baseAngle - 0.36, 0.42, color);
+				spawnBeam(pools, 96, 62, baseAngle + 0.36, -0.42, color);
 			} else {
 				spawnBeam(pools, 0, 52, baseAngle - 0.45, 0.65, '#d4ab4e');
 			}

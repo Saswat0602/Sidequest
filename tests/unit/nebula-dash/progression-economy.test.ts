@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
 	computePilotRunReward,
 	computePowerupScaling,
+	getPermUpgradeCost,
+	PERM_UPGRADE_ORDER,
+	PERM_UPGRADES
+} from '#lib/games/nebula-dash/game/armory-catalog.js';
+import {
 	FLEET_SHIP_ORDER,
 	FLEET_SHIPS,
 	getFleetReplayIndex,
-	getPermUpgradeCost,
-	PERM_UPGRADE_ORDER,
-	PERM_UPGRADES,
 	resolveCanonicalShipId
 } from '#lib/games/nebula-dash/game/fleet-catalog.js';
 
