@@ -1,16 +1,21 @@
 import {
 	DIFFICULTY_ORDER,
 	getDifficultyIndex,
-	getShipIndex,
 	isDifficultyId,
 	isShipClassId
 } from '#lib/games/nebula-dash/game/catalog.js';
+import { getFleetReplayIndex } from '#lib/games/nebula-dash/game/fleet-catalog.js';
 import {
 	evaluateNebulaMedal,
 	formatNebulaScore,
 	NEBULA_MAX_SCORE
 } from '#lib/games/nebula-dash/game/rules.js';
 import type { DifficultyId, NebulaMedal } from '#lib/games/nebula-dash/game/types.js';
+import {
+	createDefaultNebulaEconomy,
+	readNebulaEconomy,
+	sanitizeNebulaEconomy
+} from '#lib/games/nebula-dash/progression/economy.js';
 import type {
 	NebulaDifficultyRecord,
 	NebulaRunReport,
@@ -23,7 +28,7 @@ import type {
 } from '#lib/platform/progression/types.js';
 import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
 
-export const NEBULA_SAVE_SCHEMA_VERSION = 1;
+export const NEBULA_SAVE_SCHEMA_VERSION = 2;
 
 const MEDAL_RANK: Readonly<Record<NebulaMedal, number>> = {
 	none: 0,
@@ -75,7 +80,8 @@ export function createDefaultNebulaSave(): NebulaSaveData {
 			veteran: createEmptyRecord(),
 			ace: createEmptyRecord(),
 			nightmare: createEmptyRecord()
-		}
+		},
+		...createDefaultNebulaEconomy()
 	};
 }
 
@@ -84,6 +90,7 @@ export function parseNebulaSave(raw: unknown): NebulaSaveData {
 	const recs = isPlainRecord(raw.records) ? raw.records : {};
 	const bossRushBestScore = clampInt(raw.bossRushBestScore, 0, NEBULA_MAX_SCORE, 0);
 	const bossRushVictories = clampInt(raw.bossRushVictories, 0, 10_000, 0);
+	const econ = sanitizeNebulaEconomy(raw);
 	return {
 		schemaVersion: NEBULA_SAVE_SCHEMA_VERSION,
 		selectedShipId: isShipClassId(raw.selectedShipId) ? raw.selectedShipId : 'valkyrie',
@@ -96,7 +103,8 @@ export function parseNebulaSave(raw: unknown): NebulaSaveData {
 			nightmare: parseDifficultyRecord(recs.nightmare, 'nightmare')
 		},
 		...(bossRushBestScore > 0 ? { bossRushBestScore } : {}),
-		...(bossRushVictories > 0 ? { bossRushVictories } : {})
+		...(bossRushVictories > 0 ? { bossRushVictories } : {}),
+		...econ
 	};
 }
 
@@ -120,6 +128,19 @@ function mergeRecord(
 export function mergeNebulaSaves(local: NebulaSaveData, cloud: NebulaSaveData): NebulaSaveData {
 	const bossRushBestScore = Math.max(local.bossRushBestScore ?? 0, cloud.bossRushBestScore ?? 0);
 	const bossRushVictories = Math.max(local.bossRushVictories ?? 0, cloud.bossRushVictories ?? 0);
+	// Economy balances and unlocks are strictly authoritative on cloud/server (anti-inflation).
+	const cloudEcon = readNebulaEconomy(cloud);
+	const chosenShip =
+		local.selectedFleetShip && cloudEcon.unlockedShips.includes(local.selectedFleetShip)
+			? local.selectedFleetShip
+			: cloudEcon.selectedFleetShip;
+	const chosenSkin =
+		local.selectedSkinId && cloudEcon.unlockedSkins.includes(local.selectedSkinId)
+			? local.selectedSkinId
+			: cloudEcon.selectedSkinId;
+	const chosenLoadout = (local.loadout ?? cloudEcon.loadout).filter((id) =>
+		cloudEcon.unlockedShips.includes(id)
+	);
 	return {
 		schemaVersion: NEBULA_SAVE_SCHEMA_VERSION,
 		selectedShipId: local.selectedShipId,
@@ -132,7 +153,11 @@ export function mergeNebulaSaves(local: NebulaSaveData, cloud: NebulaSaveData): 
 			nightmare: mergeRecord(local.records.nightmare, cloud.records.nightmare, 'nightmare')
 		},
 		...(bossRushBestScore > 0 ? { bossRushBestScore } : {}),
-		...(bossRushVictories > 0 ? { bossRushVictories } : {})
+		...(bossRushVictories > 0 ? { bossRushVictories } : {}),
+		...cloudEcon,
+		selectedFleetShip: chosenShip,
+		selectedSkinId: chosenSkin,
+		loadout: chosenLoadout.length > 0 ? chosenLoadout.slice(0, 3) : cloudEcon.loadout
 	};
 }
 
@@ -204,8 +229,10 @@ export function extractNebulaMetrics(save: NebulaSaveData): UnifiedGameMetrics {
 
 export function summarizeNebulaSave(save: NebulaSaveData): string {
 	const metrics = extractNebulaMetrics(save);
-	if (!metrics.bestScore) return 'No sorties logged';
-	return `Best ${metrics.bestScore} · Sector ${metrics.unlockedLevel}`;
+	const econ = readNebulaEconomy(save);
+	const fleetInfo = `Lv.${econ.wallet.level} · ${econ.unlockedShips.length}/8 Ships · ${econ.wallet.coins.toLocaleString('en-US')} Cr`;
+	if (!metrics.bestScore) return fleetInfo;
+	return `Best ${metrics.bestScore} · ${fleetInfo}`;
 }
 
 export function createNebulaScoreSubmission(
@@ -221,10 +248,11 @@ export function createNebulaScoreSubmission(
 	const durationMs = clampInt(report.durationMs, 0, 7_200_000, 0);
 	const maxComboX10 = clampInt(Math.round(report.maxCombo * 10), 10, 60, 10);
 	const medal = evaluateNebulaMedal(score, report.difficulty);
+	const shipIndex = getFleetReplayIndex(report.fleetShip ?? report.startShip);
 	const replay = isBossRush
 		? ([
 				getDifficultyIndex(report.difficulty),
-				getShipIndex(report.startShip),
+				shipIndex,
 				durationMs,
 				sectorReached,
 				kills,
@@ -234,7 +262,7 @@ export function createNebulaScoreSubmission(
 			] as const)
 		: ([
 				getDifficultyIndex(report.difficulty),
-				getShipIndex(report.startShip),
+				shipIndex,
 				durationMs,
 				sectorReached,
 				kills,
@@ -252,8 +280,11 @@ export function createNebulaScoreSubmission(
 		meta: {
 			mode: isBossRush ? 'boss-rush' : 'campaign',
 			bossRush: isBossRush,
+			dailyMode: report.dailyMode === true,
 			difficulty: report.difficulty,
 			startShip: report.startShip,
+			...(report.fleetShip ? { fleetShip: report.fleetShip } : {}),
+			starCrystalsCollected: clampInt(report.starCrystalsCollected ?? 0, 0, 25, 0),
 			sector: sectorReached,
 			sectorReached,
 			kills,

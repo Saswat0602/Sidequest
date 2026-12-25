@@ -1,7 +1,15 @@
 import {
+	spawnBurst,
+	spawnFloatingText,
+	triggerEmpNova,
+	triggerPhaseDash
+} from '#lib/games/nebula-dash/game/abilities.js';
+import {
 	computePowerupScaling,
 	createZeroPermUpgrades
 } from '#lib/games/nebula-dash/game/armory-catalog.js';
+import { markEnemyDamaged } from '#lib/games/nebula-dash/game/combat.js';
+import type { NebulaFrameEvents } from '#lib/games/nebula-dash/game/events.js';
 import {
 	FLEET_SHIPS,
 	MAX_HANGAR_LOADOUT_SIZE,
@@ -10,14 +18,18 @@ import {
 	type FleetShipId,
 	type PermUpgradeId
 } from '#lib/games/nebula-dash/game/fleet-catalog.js';
-import type { NebulaFrameEvents } from '#lib/games/nebula-dash/game/events.js';
+import { resolveCycleShip, swapPlayerFighter } from '#lib/games/nebula-dash/game/player.js';
 import type { NebulaPools } from '#lib/games/nebula-dash/game/pools.js';
-import type { ComputedPlayerStats, PlayerState } from '#lib/games/nebula-dash/game/types.js';
+import type {
+	ComputedPlayerStats,
+	EnemySlot,
+	NebulaInputFrame,
+	PlayerState
+} from '#lib/games/nebula-dash/game/types.js';
 import {
 	fireFleetUltimate,
 	triggerMegaNukeBomb
 } from '#lib/games/nebula-dash/game/weapon-specials.js';
-import { spawnBurst, spawnFloatingText } from '#lib/games/nebula-dash/game/abilities.js';
 
 export interface RunEconomyConfig {
 	readonly pilotLevel: number;
@@ -61,20 +73,26 @@ export function resetRunEconomy(
 	fallbackShipId: string,
 	config?: RunEconomyConfig
 ): void {
-	const chosen = config?.startFleetShip ?? resolveCanonicalShipId(fallbackShipId);
+	const chosen: FleetShipId = dailyMode
+		? 'mk1_viper'
+		: (config?.startFleetShip ?? resolveCanonicalShipId(fallbackShipId));
 	const spec = FLEET_SHIPS[chosen];
-	// Daily Op normalizes pilot level & Armory upgrades so skill strictly decides the daily ladder.
+	// Daily Op normalizes pilot level, Armory upgrades, and loadout so skill decides the daily ladder.
 	state.pilotLevel = dailyMode ? 1 : Math.max(1, Math.min(30, Math.floor(config?.pilotLevel ?? 1)));
 	state.permUpgrades = dailyMode
 		? createZeroPermUpgrades()
 		: { ...createZeroPermUpgrades(), ...(config?.permUpgrades ?? {}) };
-	const rawLoadout = config?.loadout?.length ? config.loadout : [chosen];
-	const deduped: FleetShipId[] = [];
-	for (const id of rawLoadout) {
-		if (!deduped.includes(id) && deduped.length < MAX_HANGAR_LOADOUT_SIZE) deduped.push(id);
+	if (dailyMode) {
+		state.loadout = ['mk1_viper'];
+	} else {
+		const rawLoadout = config?.loadout?.length ? config.loadout : [chosen];
+		const deduped: FleetShipId[] = [];
+		for (const id of rawLoadout) {
+			if (!deduped.includes(id) && deduped.length < MAX_HANGAR_LOADOUT_SIZE) deduped.push(id);
+		}
+		if (!deduped.includes(chosen)) deduped.unshift(chosen);
+		state.loadout = deduped.slice(0, MAX_HANGAR_LOADOUT_SIZE);
 	}
-	if (!deduped.includes(chosen)) deduped.unshift(chosen);
-	state.loadout = deduped.slice(0, MAX_HANGAR_LOADOUT_SIZE);
 	state.activeFleetShip = chosen;
 	state.weaponPowerLevel = 1;
 	state.nukeBombs = 1;
@@ -188,10 +206,18 @@ export function grantBonusBomb(state: RunEconomyState): boolean {
 
 /** Handles swap across equipped hangar bays (or legacy 3-ship cycle when un-economied). */
 export function resolveLoadoutSwap(state: RunEconomyState, delta: number): FleetShipId {
-	const list = state.loadout.length > 0 ? state.loadout : (['mk1_viper'] as const);
+	const list: readonly FleetShipId[] = state.loadout.length > 0 ? state.loadout : ['mk1_viper'];
 	const idx = list.indexOf(state.activeFleetShip);
 	const step = delta >= 0 ? 1 : -1;
 	return list[(idx + step + list.length) % list.length];
+}
+
+export interface RunInputEconomyHost {
+	autoFire: boolean;
+	readonly economy: RunEconomyState;
+	readonly player: PlayerState;
+	readonly pools: NebulaPools;
+	readonly events: NebulaFrameEvents;
 }
 
 export function stepEconomyWithDamage(
@@ -206,11 +232,7 @@ export function stepEconomyWithDamage(
 	rng: () => number,
 	bombPressed: boolean,
 	ultimatePressed: boolean,
-	onDamageEnemy: (
-		enemy: import('#lib/games/nebula-dash/game/types.js').EnemySlot,
-		dmg: number,
-		color: string
-	) => void
+	onDamageEnemy: (enemy: EnemySlot, dmg: number, color: string) => void
 ): void {
 	stepEconomyTimersAndInputs({
 		state: sim.economy,
@@ -224,4 +246,39 @@ export function stepEconomyWithDamage(
 		ultimatePressed,
 		onDamageEnemy
 	});
+}
+
+export function stepRunInputsAndEconomy(
+	sim: RunInputEconomyHost,
+	input: NebulaInputFrame,
+	stats: ComputedPlayerStats,
+	dt: number,
+	rng: () => number
+): void {
+	if (input.autoFireTogglePressed) sim.autoFire = !sim.autoFire;
+	if (input.swapShip) {
+		swapPlayerFighter(sim.player, input.swapShip, sim.pools, rng, sim.events);
+	} else if (input.cycleShipDelta !== 0) {
+		swapPlayerFighter(
+			sim.player,
+			resolveCycleShip(sim.player.shipId, input.cycleShipDelta),
+			sim.pools,
+			rng,
+			sim.events
+		);
+	}
+	const hurt = (e: EnemySlot, d: number, c: string) =>
+		markEnemyDamaged(e, d, c, sim.pools, rng, sim.events);
+	if (input.dashPressed)
+		triggerPhaseDash(sim.player, input, stats, sim.pools, rng, sim.events, hurt);
+	if (input.empPressed) triggerEmpNova(sim.player, stats, sim.pools, rng, sim.events, hurt);
+	stepEconomyWithDamage(
+		sim,
+		stats,
+		dt,
+		rng,
+		input.bombPressed === true,
+		input.ultimatePressed === true,
+		hurt
+	);
 }

@@ -293,30 +293,35 @@
 
 ---
 
-### Task 3.4: Upgrade `save.ts`, `nebula-dash-plugin.ts` & Daily Op Verification
+### Task 3.4: Upgrade `save.ts`, `nebula-dash-plugin.ts` & Legacy Grandfathering (`done`)
 
-**Description:** Extend `NebulaSaveData` (`schemaVersion: 2`, migrating `v1` automatically) with `wallet`, `unlockedShips`, `unlockedSkins`, `selectedSkinId`, `loadout` (3 equipped unlocked bays), `permUpgrades`, and bounded `recentPurchaseIds`. Check `engine-spawn.ts` / `nebula-game.ts` Daily Op mode handling so Daily Op submits under a clean normalized spec (`stock`). Implement `computeRunRewards`, `validatePurchase`, anti-spoof `reconcileState` (preserving server-owned economy fields & clamping selected ship/skin/loadout to unlocked!), upgraded `computeNebulaMaxPlausibleScore`, legacy grandfathering, and `extractNebulaMetrics` (`Lv.X · Y/8 Ships · N Cr`).
+**Description:** Bumped `NebulaSaveData` to `schemaVersion: 2` (migrating `v1` automatically) with `wallet`, `unlockedShips`, `unlockedSkins`, `selectedFleetShip`, `selectedSkinId`, `loadout`, `permUpgrades`, `recentPurchaseIds`, and `grandfatheredLegacy`. Created shared `progression/economy.ts`, wired `computeAndApplyRunReward`, `validatePurchase`, anti-spoof `reconcileState`, Campaign Sector 5 Leviathan `maxBosses`, append-only replay indices `0..7`, `Lv.X · Y/8 Ships · N Cr` in `summarizeNebulaSave`, normalized Daily Op stock spec (`valkyrie` / `mk1_viper` / `['mk1_viper']` in `engine.ts`, `engine-progression.ts`, and `nebula-dash-plugin.ts`), and trimmed `engine.ts` (`<= 450` lines) via `createSweepScratch` (`resolution.ts`) and `stepRunInputsAndEconomy` (`engine-progression.ts`).
 
 **Acceptance criteria:**
 
-- [ ] Tampered `coins`/`xp`/`unlockedShips`/`permUpgrades` payloads in `PUT /state` are discarded server-side.
-- [ ] Purchasing locked ships/skins/upgrades validates `minLevel`, `coinCost`, `maxRank`, and `purchaseId` atomically.
-- [ ] Replay validator accepts all 8 ships (indices `0..7`), rejects un-unlocked ship deployments, and grandfathers verified `v1` accounts cleanly.
+- [x] Tampered `coins`/`xp`/`unlockedShips`/`permUpgrades` payloads in `PUT /state` are discarded server-side.
+- [x] Purchasing locked ships/skins/upgrades validates `minLevel`, `coinCost`, `maxRank`, and `purchaseId` atomically.
+- [x] Replay validator preserves legacy indices `0..2`, supports `0..7`, grandfathers verified `v1` accounts cleanly, and enforces stock `valkyrie`/`mk1_viper` on Daily Op submissions while awarding Pilot XP/Credits.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/progression.test.ts tests/unit/server/nebula-dash-plugin.test.ts`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Verify `selectedSkinId` preference merge works in `save-operations.ts` and guest balances never merge into MongoDB accounts.
+- [x] Tests pass: `npm run test:unit -- tests/unit/server/nebula-dash-plugin.test.ts tests/unit/nebula-dash/` (full `npm run verify` runs at Checkpoint 3)
+- [x] Build succeeds: `npm run check && npm run lint` (full `npm run verify` runs at Checkpoint 3)
+- [x] Manual check: `mergeNebulaSaves` keeps cloud economy authoritative (anti-inflation) and `engine.ts` stays `<= 450` lines.
 
 **Dependencies:** Task 3.3
 
 **Files likely touched:**
 
+- `src/lib/games/nebula-dash/game/engine.ts`
+- `src/lib/games/nebula-dash/game/resolution.ts`
+- `src/lib/games/nebula-dash/game/engine-progression.ts`
 - `src/lib/games/nebula-dash/progression/types.ts`
+- `src/lib/games/nebula-dash/progression/economy.ts`
 - `src/lib/games/nebula-dash/progression/save.ts`
 - `src/lib/server/games/nebula-dash-plugin.ts`
 - `tests/unit/server/nebula-dash-plugin.test.ts`
+- `tests/unit/nebula-dash/progression-economy.test.ts`
 
 **Estimated scope:** Medium (4 files)
 

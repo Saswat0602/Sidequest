@@ -1,10 +1,23 @@
 import {
 	DIFFICULTY_ORDER,
 	getDifficultyIndex,
-	getShipIndex,
 	isDifficultyId,
 	isShipClassId
 } from '#lib/games/nebula-dash/game/catalog.js';
+import { computePilotRunReward } from '#lib/games/nebula-dash/game/armory-catalog.js';
+import {
+	getFleetReplayIndex,
+	isFleetShipId,
+	MAX_HANGAR_LOADOUT_SIZE,
+	PILOT_MAX_LEVEL
+} from '#lib/games/nebula-dash/game/fleet-catalog.js';
+import {
+	applyLegacyGrandfathering,
+	applyNebulaPurchase,
+	createDefaultNebulaEconomy,
+	readNebulaEconomy
+} from '#lib/games/nebula-dash/progression/economy.js';
+import { applyRunRewardToWallet } from '#lib/platform/progression/economy.js';
 import {
 	computeMinNebulaRunMs,
 	computeNebulaMaxPlausibleScore,
@@ -48,6 +61,17 @@ function medalPoints(medal: NebulaMedal): number {
 
 function isIntInRange(value: unknown, min: number, max: number): value is number {
 	return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
+}
+
+function isValidDailyStockSpec(
+	isBossRushBoard: boolean,
+	dailyMode: unknown,
+	startShip: unknown,
+	fleetShip: unknown
+): boolean {
+	if (dailyMode !== true) return true;
+	if (isBossRushBoard || startShip !== 'valkyrie') return false;
+	return fleetShip === undefined || fleetShip === 'mk1_viper';
 }
 
 function reconcileNebulaRecords(
@@ -100,6 +124,19 @@ function reconcileNebulaRecords(
 		if (row.meta.victory === true) bossRushVictories = Math.max(bossRushVictories, 1);
 	}
 
+	const serverEcon = existing ? readNebulaEconomy(existing) : createDefaultNebulaEconomy();
+	const econ = applyLegacyGrandfathering(serverEcon, scores.length > 0);
+	const incomingEcon = readNebulaEconomy(incoming);
+	const selectedFleetShip = econ.unlockedShips.includes(incomingEcon.selectedFleetShip)
+		? incomingEcon.selectedFleetShip
+		: econ.selectedFleetShip;
+	const selectedSkinId = econ.unlockedSkins.includes(incomingEcon.selectedSkinId)
+		? incomingEcon.selectedSkinId
+		: econ.selectedSkinId;
+	const loadout = incomingEcon.loadout
+		.filter((id) => econ.unlockedShips.includes(id))
+		.slice(0, MAX_HANGAR_LOADOUT_SIZE);
+
 	return {
 		schemaVersion: NEBULA_SAVE_SCHEMA_VERSION,
 		selectedShipId: incoming.selectedShipId,
@@ -108,7 +145,11 @@ function reconcileNebulaRecords(
 		muted: incoming.muted,
 		records: nextRecords,
 		...(bossRushBestScore > 0 ? { bossRushBestScore } : {}),
-		...(bossRushVictories > 0 ? { bossRushVictories } : {})
+		...(bossRushVictories > 0 ? { bossRushVictories } : {}),
+		...econ,
+		selectedFleetShip,
+		selectedSkinId,
+		loadout: loadout.length > 0 ? loadout : econ.loadout
 	};
 }
 
@@ -132,6 +173,58 @@ export const nebulaDashServerPlugin: GameServerPlugin = {
 
 	extractMetrics(state) {
 		return extractNebulaMetrics(parseNebulaSave(state));
+	},
+
+	computeAndApplyRunReward(validated, rawState) {
+		const save = parseNebulaSave(rawState);
+		const econ = readNebulaEconomy(save);
+		const difficulty = validated.meta.difficulty;
+		if (!isDifficultyId(difficulty)) return null;
+		const sectorReached =
+			typeof validated.meta.sectorReached === 'number' ? validated.meta.sectorReached : 1;
+		const kills = typeof validated.meta.kills === 'number' ? validated.meta.kills : 0;
+		const bossesDefeated =
+			typeof validated.meta.bossesDefeated === 'number' ? validated.meta.bossesDefeated : 0;
+		const victory = validated.meta.victory === true;
+		const bossRush = validated.boardKey === 'boss-rush';
+		const rawCrystals = validated.meta.starCrystalsCollected;
+		const starCrystalsCollected =
+			typeof rawCrystals === 'number' && Number.isInteger(rawCrystals)
+				? Math.max(0, Math.min(25, rawCrystals))
+				: 0;
+		const delta = computePilotRunReward({
+			difficulty,
+			score: validated.value,
+			sectorReached,
+			kills,
+			bossesDefeated,
+			victory,
+			bossRush,
+			starCrystalsCollected,
+			currentXp: econ.wallet.xp,
+			creditMagnetRank: econ.permUpgrades.credit_magnet
+		});
+		const summary = applyRunRewardToWallet(econ.wallet, delta, PILOT_MAX_LEVEL);
+		const nextSave: NebulaSaveData = { ...save, wallet: summary.wallet };
+		return {
+			state: nextSave as unknown as Record<string, unknown>,
+			resumeSummary: nebulaSaveDescriptor.summarize(nextSave),
+			summary
+		};
+	},
+
+	validatePurchase(rawState, req) {
+		const save = parseNebulaSave(rawState);
+		const outcome = applyNebulaPurchase(save, req);
+		if (!outcome.ok) return outcome;
+		return {
+			ok: true,
+			duplicate: outcome.duplicate,
+			coinsSpent: outcome.coinsSpent,
+			wallet: outcome.wallet,
+			state: outcome.save as unknown as Record<string, unknown>,
+			resumeSummary: nebulaSaveDescriptor.summarize(outcome.save)
+		};
 	},
 
 	validateScore(raw: unknown): ValidatedScoreInput | null {
@@ -159,6 +252,11 @@ export const nebulaDashServerPlugin: GameServerPlugin = {
 		if (!isDifficultyId(difficulty)) return null;
 		if (!isBossRushBoard && raw.boardKey !== difficulty) return null;
 		if (!isShipClassId(startShip) || typeof victory !== 'boolean') return null;
+		if (
+			!isValidDailyStockSpec(isBossRushBoard, raw.meta.dailyMode, startShip, raw.meta.fleetShip)
+		) {
+			return null;
+		}
 
 		const score = raw.value;
 		const maxSector = isBossRushBoard ? 3 : 50;
@@ -169,7 +267,11 @@ export const nebulaDashServerPlugin: GameServerPlugin = {
 		if (!isIntInRange(sectorReached, 1, maxSector)) return null;
 		const maxBosses = isBossRushBoard
 			? Math.min(3, sectorReached)
-			: Math.min(30, Math.floor(sectorReached / 2));
+			: Math.min(30, sectorReached >= 5 ? sectorReached - 2 : Math.floor(sectorReached / 2));
+		const rawCrystals = raw.meta.starCrystalsCollected;
+		const starCrystalsCollected =
+			rawCrystals === undefined ? 0 : isIntInRange(rawCrystals, 0, 25) ? rawCrystals : -1;
+		if (starCrystalsCollected < 0) return null;
 		if (!isIntInRange(kills, minKills, maxKills)) return null;
 		if (!isIntInRange(elitesDestroyed, 0, kills)) return null;
 		if (!isIntInRange(bossesDefeated, 0, maxBosses)) return null;
@@ -204,8 +306,11 @@ export const nebulaDashServerPlugin: GameServerPlugin = {
 			meta: {
 				mode: runMode,
 				bossRush: isBossRushBoard,
+				dailyMode: raw.meta.dailyMode === true,
 				difficulty,
 				startShip,
+				...(isFleetShipId(raw.meta.fleetShip) ? { fleetShip: raw.meta.fleetShip } : {}),
+				starCrystalsCollected,
 				sector: sectorReached,
 				sectorReached,
 				kills,
@@ -234,9 +339,12 @@ export const nebulaDashServerPlugin: GameServerPlugin = {
 		const r = raw.replay as number[];
 		const expectedShip = validated.meta.startShip;
 		if (!isShipClassId(expectedShip)) return false;
+		const expectedShipIdx = getFleetReplayIndex(
+			isFleetShipId(validated.meta.fleetShip) ? validated.meta.fleetShip : expectedShip
+		);
 		return (
 			r[0] === getDifficultyIndex(difficulty) &&
-			r[1] === getShipIndex(expectedShip) &&
+			r[1] === expectedShipIdx &&
 			r[2] === validated.meta.durationMs &&
 			r[3] === validated.meta.sectorReached &&
 			r[4] === validated.meta.kills &&

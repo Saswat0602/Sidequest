@@ -124,6 +124,20 @@ export interface SweepMetrics {
 	bossCleared: boolean;
 }
 
+export function createSweepScratch(): SweepMetrics {
+	return {
+		kills: 0,
+		elitesDestroyed: 0,
+		bossesDefeated: 0,
+		score: 0,
+		combo: 1,
+		maxCombo: 1,
+		comboTimer: 0,
+		lastComboMilestone: 1,
+		bossCleared: false
+	};
+}
+
 export function sweepKilledEnemiesInPools(
 	pools: NebulaPools,
 	player: PlayerState,

@@ -1,14 +1,6 @@
-import {
-	activatePowerup,
-	triggerEmpNova,
-	triggerPhaseDash
-} from '#lib/games/nebula-dash/game/abilities.js';
+import { activatePowerup } from '#lib/games/nebula-dash/game/abilities.js';
 import { DIFFICULTIES } from '#lib/games/nebula-dash/game/catalog.js';
-import {
-	markEnemyDamaged,
-	stepEnemyBulletsAndBeams,
-	stepPlayerBullets
-} from '#lib/games/nebula-dash/game/combat.js';
+import { stepEnemyBulletsAndBeams, stepPlayerBullets } from '#lib/games/nebula-dash/game/combat.js';
 import {
 	clearSpawnTelegraphs,
 	countActiveTelegraphs,
@@ -21,7 +13,7 @@ import {
 	collectStarCrystal,
 	createDefaultRunEconomyState,
 	resetRunEconomy,
-	stepEconomyWithDamage,
+	stepRunInputsAndEconomy,
 	type RunEconomyConfig
 } from '#lib/games/nebula-dash/game/engine-progression.js';
 import {
@@ -45,14 +37,13 @@ import {
 	computePlayerStats,
 	createFreshPlayer,
 	createStatsScratch,
-	resolveCycleShip,
-	stepPlayerKinematics,
-	swapPlayerFighter
+	stepPlayerKinematics
 } from '#lib/games/nebula-dash/game/player.js';
 import { NebulaPools } from '#lib/games/nebula-dash/game/pools.js';
 import {
 	applyPlayerDamage,
 	collectRemainingScrapPickups,
+	createSweepScratch,
 	type SweepMetrics
 } from '#lib/games/nebula-dash/game/resolution.js';
 import {
@@ -122,17 +113,7 @@ export class NebulaSimulation {
 	private rng: () => number = createMulberry32(0x5e71ab);
 	private nextEnemyUid = 1;
 	private readonly stats = createStatsScratch();
-	private readonly sweepScratch: SweepMetrics = {
-		kills: 0,
-		elitesDestroyed: 0,
-		bossesDefeated: 0,
-		score: 0,
-		combo: 1,
-		maxCombo: 1,
-		comboTimer: 0,
-		lastComboMilestone: 1,
-		bossCleared: false
-	};
+	private readonly sweepScratch: SweepMetrics = createSweepScratch();
 
 	getPhase(): NebulaPhase {
 		return this.phase;
@@ -161,11 +142,12 @@ export class NebulaSimulation {
 		clearSpawnTelegraphs(this.telegraphs);
 		resetFrameEvents(this.events);
 		this.difficulty = difficulty;
-		this.startShip = shipId;
 		this.dailyMode = bossRush ? false : dailyMode;
 		this.bossRush = bossRush;
-		this.player = createFreshPlayer(shipId);
-		resetRunEconomy(this.economy, this.dailyMode, shipId, economyConfig);
+		const effectiveShip: ShipClassId = this.dailyMode ? 'valkyrie' : shipId;
+		this.startShip = effectiveShip;
+		this.player = createFreshPlayer(effectiveShip);
+		resetRunEconomy(this.economy, this.dailyMode, effectiveShip, economyConfig);
 		applyPermHullShieldBonuses(this.player, this.economy);
 		this.simTime = 0;
 		this.elapsedMs = 0;
@@ -262,34 +244,7 @@ export class NebulaSimulation {
 		const diff = DIFFICULTIES[this.difficulty];
 		computePlayerStats(this.player, diff, this.stats);
 		applyRunEconomyStats(this.stats, this.economy, this.player);
-
-		if (input.autoFireTogglePressed) this.autoFire = !this.autoFire;
-		if (input.swapShip) {
-			swapPlayerFighter(this.player, input.swapShip, this.pools, this.rng, this.events);
-		} else if (input.cycleShipDelta !== 0) {
-			swapPlayerFighter(
-				this.player,
-				resolveCycleShip(this.player.shipId, input.cycleShipDelta),
-				this.pools,
-				this.rng,
-				this.events
-			);
-		}
-		const hurt = (e: EnemySlot, d: number, c: string) =>
-			markEnemyDamaged(e, d, c, this.pools, this.rng, this.events);
-		if (input.dashPressed)
-			triggerPhaseDash(this.player, input, this.stats, this.pools, this.rng, this.events, hurt);
-		if (input.empPressed)
-			triggerEmpNova(this.player, this.stats, this.pools, this.rng, this.events, hurt);
-		stepEconomyWithDamage(
-			this,
-			this.stats,
-			dt,
-			this.rng,
-			input.bombPressed === true,
-			input.ultimatePressed === true,
-			hurt
-		);
+		stepRunInputsAndEconomy(this, input, this.stats, dt, this.rng);
 		if (this.comboTimer > 0) {
 			this.comboTimer -= dt;
 			if (this.comboTimer <= 0) {

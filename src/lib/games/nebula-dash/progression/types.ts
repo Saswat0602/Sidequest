@@ -1,4 +1,7 @@
+import type { FleetShipId, PermUpgradeId } from '#lib/games/nebula-dash/game/fleet-catalog.js';
 import type { DifficultyId, NebulaMedal, ShipClassId } from '#lib/games/nebula-dash/game/types.js';
+import type { ShipSkinId } from '#lib/games/nebula-dash/renderer/assets/skins.js';
+import type { WalletState } from '#lib/platform/progression/economy.js';
 
 export interface NebulaDifficultyRecord {
 	readonly bestScore: number;
@@ -18,11 +21,21 @@ export interface NebulaSaveData {
 	readonly records: Readonly<Record<DifficultyId, NebulaDifficultyRecord>>;
 	readonly bossRushBestScore?: number;
 	readonly bossRushVictories?: number;
+	readonly wallet?: WalletState;
+	readonly unlockedShips?: readonly FleetShipId[];
+	readonly unlockedSkins?: readonly ShipSkinId[];
+	readonly selectedFleetShip?: FleetShipId;
+	readonly selectedSkinId?: ShipSkinId;
+	readonly loadout?: readonly FleetShipId[];
+	readonly permUpgrades?: Readonly<Record<PermUpgradeId, number>>;
+	readonly recentPurchaseIds?: readonly string[];
+	readonly grandfatheredLegacy?: boolean;
 }
 
 export interface NebulaRunReport {
 	readonly difficulty: DifficultyId;
 	readonly startShip: ShipClassId;
+	readonly fleetShip?: FleetShipId;
 	readonly score: number;
 	readonly sectorReached: number;
 	readonly kills: number;
@@ -32,4 +45,6 @@ export interface NebulaRunReport {
 	readonly durationMs: number;
 	readonly victory: boolean;
 	readonly bossRush?: boolean;
+	readonly dailyMode?: boolean;
+	readonly starCrystalsCollected?: number;
 }

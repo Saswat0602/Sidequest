@@ -195,4 +195,178 @@ describe('nebulaDashServerPlugin anti-cheat validation & reconciliation', () => 
 			})
 		).toBeNull();
 	});
+
+	it('protects wallet/unlocks in reconcileState, grandfathers legacy accounts, and validates purchases', () => {
+		const tamperedIncoming = {
+			schemaVersion: 2,
+			selectedShipId: 'valkyrie',
+			selectedFleetShip: 'mk8_valkyrie',
+			unlockedShips: ['mk1_viper', 'mk8_valkyrie'],
+			wallet: { xp: 999_999, level: 30, coins: 999_999, lifetimeCoins: 999_999 },
+			permUpgrades: { cannons: 5 },
+			records: {
+				veteran: {
+					bestScore: 0,
+					bestSector: 1,
+					bestKills: 0,
+					victories: 0,
+					medal: 'none',
+					runs: 0
+				},
+				ace: { bestScore: 0, bestSector: 1, bestKills: 0, victories: 0, medal: 'none', runs: 0 },
+				nightmare: {
+					bestScore: 0,
+					bestSector: 1,
+					bestKills: 0,
+					victories: 0,
+					medal: 'none',
+					runs: 0
+				}
+			}
+		};
+		const fresh = nebulaDashServerPlugin.reconcileState?.(tamperedIncoming, null, []);
+		expect((fresh?.state.wallet as { coins: number }).coins).toBe(0);
+		expect(fresh?.state.unlockedShips).toEqual(['mk1_viper']);
+		expect(fresh?.state.selectedFleetShip).toBe('mk1_viper');
+
+		// Legacy verified account receives one-time grandfather grant
+		const legacyScore: GameScoreDoc = {
+			userId: 'u-legacy',
+			handle: 'vet',
+			gameSlug: 'nebula-dash',
+			boardKey: 'ace',
+			direction: 'desc',
+			value: 15_000,
+			sortKey: -15_000,
+			formattedValue: '15,000',
+			pointsEarned: 40,
+			meta: { sectorReached: 3, kills: 40, victory: false },
+			updatedAt: new Date()
+		};
+		const grandfathered = nebulaDashServerPlugin.reconcileState?.(tamperedIncoming, null, [
+			legacyScore
+		]);
+		expect((grandfathered?.state.wallet as { coins: number }).coins).toBe(450);
+		expect((grandfathered?.state.unlockedShips as string[]).includes('mk4_phantom')).toBe(true);
+		expect((grandfathered?.state.unlockedShips as string[]).includes('mk5_aegis')).toBe(true);
+
+		// Reward crediting + idempotent purchase
+		const validated = nebulaDashServerPlugin.validateScore(
+			createNebulaScoreSubmission({
+				difficulty: 'ace',
+				startShip: 'valkyrie',
+				fleetShip: 'mk1_viper',
+				score: 12_000,
+				sectorReached: 2,
+				kills: 30,
+				elitesDestroyed: 2,
+				bossesDefeated: 1,
+				maxCombo: 2.0,
+				durationMs: 45_000,
+				victory: false,
+				starCrystalsCollected: 2
+			})
+		);
+		expect(validated).not.toBeNull();
+		if (!validated || !fresh) return;
+		const rewarded = nebulaDashServerPlugin.computeAndApplyRunReward?.(
+			validated,
+			fresh.state,
+			new Date()
+		);
+		expect(rewarded).toBeTruthy();
+		if (!rewarded) return;
+		expect(rewarded.summary.wallet.coins).toBeGreaterThan(250);
+		const buy = nebulaDashServerPlugin.validatePurchase?.(
+			rewarded.state,
+			{ purchaseId: 'buy_mk2_001', kind: 'ship', itemId: 'mk2_falcon' },
+			new Date()
+		);
+		expect(buy?.ok).toBe(true);
+		if (!buy || !buy.ok) return;
+		expect((buy.state.unlockedShips as string[]).includes('mk2_falcon')).toBe(true);
+		const dup = nebulaDashServerPlugin.validatePurchase?.(
+			buy.state,
+			{ purchaseId: 'buy_mk2_001', kind: 'ship', itemId: 'mk2_falcon' },
+			new Date()
+		);
+		expect(dup?.ok && dup.duplicate).toBe(true);
+	});
+
+	it('enforces normalized stock ship on Daily Op submissions while awarding Pilot XP and Credits', () => {
+		const validDaily = createNebulaScoreSubmission({
+			difficulty: 'ace',
+			startShip: 'valkyrie',
+			fleetShip: 'mk1_viper',
+			score: 18_500,
+			sectorReached: 3,
+			kills: 48,
+			elitesDestroyed: 4,
+			bossesDefeated: 1,
+			maxCombo: 2.8,
+			durationMs: 65_000,
+			victory: false,
+			dailyMode: true,
+			starCrystalsCollected: 2
+		});
+
+		const validated = nebulaDashServerPlugin.validateScore(validDaily);
+		expect(validated).not.toBeNull();
+		if (!validated) return;
+		expect(validated.meta.dailyMode).toBe(true);
+		expect(validated.meta.startShip).toBe('valkyrie');
+		expect(validated.meta.fleetShip).toBe('mk1_viper');
+		expect(nebulaDashServerPlugin.verifyReplay?.(validDaily, validated)).toBe(true);
+
+		const baselineState = nebulaDashServerPlugin.reconcileState?.({}, null, []);
+		expect(baselineState).toBeDefined();
+		if (!baselineState) return;
+		const rewarded = nebulaDashServerPlugin.computeAndApplyRunReward?.(
+			validated,
+			baselineState.state,
+			new Date()
+		);
+		expect(rewarded).toBeDefined();
+		expect(rewarded?.summary.xpEarned).toBeGreaterThan(0);
+		expect(rewarded?.summary.coinsEarned).toBeGreaterThan(0);
+		expect(rewarded?.summary.wallet.xp).toBeGreaterThan(0);
+		expect(rewarded?.summary.wallet.coins).toBeGreaterThan(0);
+
+		// Legacy Daily Op submission without fleetShip remains valid for stock valkyrie
+		const legacyDailyMeta = { ...validDaily.meta };
+		delete (legacyDailyMeta as Record<string, unknown>).fleetShip;
+		expect(
+			nebulaDashServerPlugin.validateScore({ ...validDaily, meta: legacyDailyMeta })
+		).not.toBeNull();
+
+		// Reject tampered Daily Op with non-stock startShip, non-stock fleetShip, or Boss Rush board
+		expect(
+			nebulaDashServerPlugin.validateScore({
+				...validDaily,
+				meta: { ...validDaily.meta, startShip: 'titan' }
+			})
+		).toBeNull();
+		expect(
+			nebulaDashServerPlugin.validateScore({
+				...validDaily,
+				meta: { ...validDaily.meta, fleetShip: 'mk8_valkyrie' }
+			})
+		).toBeNull();
+		const bossRushDaily = createNebulaScoreSubmission({
+			difficulty: 'ace',
+			startShip: 'valkyrie',
+			fleetShip: 'mk1_viper',
+			score: 20_000,
+			sectorReached: 3,
+			kills: 3,
+			elitesDestroyed: 0,
+			bossesDefeated: 3,
+			maxCombo: 2.0,
+			durationMs: 45_000,
+			victory: true,
+			bossRush: true,
+			dailyMode: true
+		});
+		expect(nebulaDashServerPlugin.validateScore(bossRushDaily)).toBeNull();
+	});
 });

@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
 	computePilotRunReward,
 	computePowerupScaling,
+	createZeroPermUpgrades,
 	getPermUpgradeCost,
 	PERM_UPGRADE_ORDER,
 	PERM_UPGRADES
 } from '#lib/games/nebula-dash/game/armory-catalog.js';
+import { NebulaSimulation } from '#lib/games/nebula-dash/game/engine.js';
 import {
 	FLEET_SHIP_ORDER,
 	FLEET_SHIPS,
@@ -74,5 +76,55 @@ describe('nebula-dash 8-ship fleet and Armory economy catalog', () => {
 		expect(reward.coinsDelta).toBeGreaterThan(250);
 		expect(reward.milestones).toContain('Pilot Lv.2');
 		expect(reward.milestones).toContain('Falcon unlocked to buy');
+	});
+
+	it('normalizes Daily Op runs to stock valkyrie / mk1_viper / single-bay loadout regardless of equipped fleet', () => {
+		const sim = new NebulaSimulation();
+		sim.startRun('ace', 'spectre', 20261225, true, false, {
+			pilotLevel: 20,
+			permUpgrades: {
+				cannons: 5,
+				optics: 5,
+				shield_matrix: 5,
+				hull_plating: 5,
+				afterburner: 5,
+				capacitor: 5,
+				credit_magnet: 5
+			},
+			loadout: ['mk8_valkyrie', 'mk6_seraphim', 'mk4_phantom'],
+			startFleetShip: 'mk8_valkyrie'
+		});
+
+		expect(sim.dailyMode).toBe(true);
+		expect(sim.bossRush).toBe(false);
+		expect(sim.startShip).toBe('valkyrie');
+		expect(sim.player.shipId).toBe('valkyrie');
+		expect(sim.economy.activeFleetShip).toBe('mk1_viper');
+		expect(sim.economy.loadout).toEqual(['mk1_viper']);
+		expect(sim.economy.pilotLevel).toBe(1);
+		expect(sim.economy.permUpgrades).toEqual(createZeroPermUpgrades());
+		expect(sim.player.maxHull).toBe(FLEET_SHIPS.mk1_viper.hullBase);
+		expect(sim.player.maxShield).toBe(FLEET_SHIPS.mk1_viper.shieldBase);
+
+		const summary = sim.getSummary();
+		expect(summary.dailyMode).toBe(true);
+		expect(summary.startShip).toBe('valkyrie');
+		expect(summary.activeFleetShip).toBe('mk1_viper');
+		expect(summary.equippedLoadout).toEqual(['mk1_viper']);
+
+		// Boss Rush supersedes dailyMode and keeps configured fleet/Armory state
+		sim.startRun('ace', 'titan', 42, true, true, {
+			pilotLevel: 10,
+			permUpgrades: { ...createZeroPermUpgrades(), hull_plating: 2 },
+			loadout: ['mk5_aegis', 'mk2_falcon'],
+			startFleetShip: 'mk5_aegis'
+		});
+		expect(sim.bossRush).toBe(true);
+		expect(sim.dailyMode).toBe(false);
+		expect(sim.startShip).toBe('titan');
+		expect(sim.economy.activeFleetShip).toBe('mk5_aegis');
+		expect(sim.economy.loadout).toEqual(['mk5_aegis', 'mk2_falcon']);
+		expect(sim.economy.pilotLevel).toBe(10);
+		expect(sim.player.maxHull).toBe(FLEET_SHIPS.mk5_aegis.hullBase + 36);
 	});
 });
