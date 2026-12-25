@@ -26,6 +26,8 @@ export interface SessionResultSummary {
 	totalTimeSeconds: number;
 	playerPosition: number;
 	gridCount: number;
+	targetLaps?: number;
+	wallHits?: number;
 	standings: readonly StandingSummaryRow[];
 }
 

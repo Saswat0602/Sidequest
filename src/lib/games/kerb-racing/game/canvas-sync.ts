@@ -203,6 +203,8 @@ export function buildSessionResultSummary(session: RaceSession): SessionResultSu
 		totalTimeSeconds,
 		playerPosition: playerRow?.position ?? 1,
 		gridCount: session.vehicles.length,
+		targetLaps: session.targetLaps,
+		wallHits: session.wallHits,
 		standings
 	};
 }
@@ -213,7 +215,7 @@ export function applyKerbStepEvents(input: {
 	readonly hud: HudState;
 	readonly sound: SoundEngineHandle | null;
 	readonly syncHudNow: (dt?: number) => void;
-	readonly onLapComplete?: (lapTimeSeconds: number) => void;
+	readonly onLapComplete?: (lapTimeSeconds: number, lapWallHits: number) => void;
 	readonly onBestGhostUpdated?: (lapTimeSeconds: number, samples: readonly GhostSample[]) => void;
 	readonly onSessionFinish?: (summary: SessionResultSummary) => void;
 }): void {
@@ -230,7 +232,7 @@ export function applyKerbStepEvents(input: {
 	if (events.completedLapTime !== null) {
 		hud.applyStepEvents(events);
 		sound?.playCue(events.isNewBestLap ? 'best_lap' : 'lap');
-		input.onLapComplete?.(events.completedLapTime);
+		input.onLapComplete?.(events.completedLapTime, session.lastCompletedLapWallHits);
 		if (events.bestGhostUpdated) {
 			input.onBestGhostUpdated?.(
 				events.completedLapTime,

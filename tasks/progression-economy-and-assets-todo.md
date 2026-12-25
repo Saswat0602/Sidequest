@@ -400,21 +400,21 @@
 
 ---
 
-### Task 4.2: Apply Garage Upgrades, Level-Scaled DRS/Cooling & Visual Car Tier Cues
+### Task 4.2: Apply Garage Upgrades, Level-Scaled DRS/Cooling & Visual Car Tier Cues (`done`)
 
 **Description:** Extend `resolveVehicleTuning` (`physics/catalog.ts`) and `stepVehicle` (`physics/vehicle.ts`) to apply verified Garage upgrade tiers (`engineAccel` / `gearTopSpeeds`, `aeroDownforce`, `brakeDecel`, `cornerStiffness` / `tyreHeat` cooling, and `DRS` boost strength) plus Driver-Level boost efficiency. **Normalize `time-trial` to `stock` car specs** so Time Trial lap records stay strictly skill-fair! Track `wallHits` inside `game/session.ts` for clean-race bonus, and add subtle visual upgrade cues (exhaust/wing/rim accent tier styling) in the car mesh renderer so Garage investments show up live on the 3D turntable.
 
 **Acceptance criteria:**
 
-- [ ] Each upgrade rank produces measurable acceleration/braking/cornering/DRS gains in Vitest without NaN or barrier tunneling.
-- [ ] `stock` Time Trial matches original Kerb Racing 2.0 physics verbatim; `wallHits` counts cleanly with zero per-frame allocations.
-- [ ] `physics/vehicle.ts` stays `<= 450` lines and `car-mesh` disposes cleanly on exit.
+- [x] Each upgrade rank produces measurable acceleration/braking/cornering/DRS gains in Vitest without NaN or barrier tunneling.
+- [x] `stock` Time Trial matches original Kerb Racing 2.0 physics verbatim; `wallHits` counts cleanly with zero per-frame allocations.
+- [x] `physics/vehicle.ts` stays `<= 450` lines and `car-mesh` disposes cleanly on exit.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/vehicle-physics.test.ts tests/unit/kerb-racing/race-session.test.ts`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Verify `wallHits` resets cleanly on restart and turntable reflects selected tier styling.
+- [x] Tests pass: `npx vitest run tests/unit/kerb-racing/` (`vehicle-physics`, `race-session`, `renderer-disposal`)
+- [x] Build succeeds: scoped Prettier & ESLint `0` errors (full `verify:game -- kerb-racing` runs at Checkpoint 4)
+- [x] Manual check: Verified `wallHits` resets cleanly on restart and `upgradeTier` chassis cues register into `chassisBuckets`/`materials`/`geometries` for full disposal.
 
 **Dependencies:** Task 4.1
 

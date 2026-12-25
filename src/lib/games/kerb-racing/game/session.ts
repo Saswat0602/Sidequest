@@ -107,6 +107,9 @@ export class RaceSession {
 	paused = false;
 	sessionComplete = false;
 	lapTimes: number[] = [];
+	wallHits = 0;
+	lapWallHits = 0;
+	lastCompletedLapWallHits = 0;
 	countdownActive = false;
 	lightsLit = 0;
 	lightsOutBannerTimer = 0;
@@ -118,6 +121,7 @@ export class RaceSession {
 	private playerLiveryHex: string;
 	lightTimer = 0;
 	private prevHitBarrier = false;
+	private prevWallContact = false;
 	private rewindStepToggle = false;
 	private slipstreamBuf = new Float64Array(MAX_GRID_RIVALS + 1);
 	private playerEntry: RaceEntrantState;
@@ -238,7 +242,11 @@ export class RaceSession {
 		this.launchRpmNormalized = 0.15;
 		this.slipstreaming = false;
 		this.raceElapsedTime = 0;
+		this.wallHits = 0;
+		this.lapWallHits = 0;
+		this.lastCompletedLapWallHits = 0;
 		this.prevHitBarrier = false;
+		this.prevWallContact = false;
 		this.rewinding = false;
 		this.rewindStepToggle = false;
 		this.ghostActive = false;
@@ -341,11 +349,18 @@ export class RaceSession {
 		const anyCollision = this.vehicle.hitBarrier || carImpact > 2.2;
 		const hitBarrierEdge = anyCollision && !this.prevHitBarrier;
 		this.prevHitBarrier = anyCollision;
+		if (this.vehicle.hitBarrier && !this.prevWallContact) {
+			this.wallHits += 1;
+			this.lapWallHits += 1;
+		}
+		this.prevWallContact = this.vehicle.hitBarrier;
 
 		let sessionCompleted = false;
 		let bestGhostUpdated = false;
 		if (timingEvents.completedLapTime !== null) {
 			this.lapTimes.push(timingEvents.completedLapTime);
+			this.lastCompletedLapWallHits = this.lapWallHits;
+			this.lapWallHits = 0;
 			if (
 				this.playerEntry.bestLapTime === null ||
 				timingEvents.completedLapTime < this.playerEntry.bestLapTime
@@ -412,6 +427,9 @@ export class RaceSession {
 		this.paused = false;
 		this.sessionComplete = false;
 		this.lapTimes = [];
+		this.wallHits = 0;
+		this.lapWallHits = 0;
+		this.lastCompletedLapWallHits = 0;
 		this.initGrid();
 	}
 

@@ -74,4 +74,18 @@ describe('Task 17 — RaceSession Grid Start & F1 Launch Control', () => {
 		expect(fullGrid.direction).toBe('reverse');
 		expect(fullGrid.aiDifficulty).toBe('ace');
 	});
+
+	it('tracks wallHits rising edges in time trial and resets counters on restart', () => {
+		const session = new RaceSession(CLUB_CIRCUIT, DEFAULT_VEHICLE_TUNING, 'time-trial');
+		const input = createEmptyInputFrame();
+		input.throttle = 1;
+		input.steer = 1;
+		for (let i = 0; i < 240; i += 1) session.step(1 / 60, input);
+		expect(session.wallHits).toBeGreaterThan(0);
+		expect(session.lapWallHits).toBe(session.wallHits);
+		session.restart(false);
+		expect(session.wallHits).toBe(0);
+		expect(session.lapWallHits).toBe(0);
+		expect(session.lastCompletedLapWallHits).toBe(0);
+	});
 });

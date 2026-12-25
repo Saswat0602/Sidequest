@@ -101,13 +101,14 @@ export function syncPlayerCarMeshLivery(
 	session: RaceSession | null,
 	liveryHex: string,
 	nightLights: boolean,
-	castShadows: boolean
+	castShadows: boolean,
+	upgradeTier = 0
 ): void {
 	if (meshes.carMesh) {
 		viewport.scene.remove(meshes.carMesh.group);
 		meshes.carMesh.dispose();
 	}
-	meshes.carMesh = createCarMesh(liveryHex, { nightLights, castShadows });
+	meshes.carMesh = createCarMesh(liveryHex, { nightLights, castShadows, upgradeTier });
 	if (session) {
 		meshes.carMesh.updateFromState(session.vehicle);
 	}
@@ -122,10 +123,21 @@ export function rebuildSceneMeshesAfterRestore(input: {
 	readonly track: TrackDefinition;
 	readonly atmosphere: TrackAtmosphereMode;
 	readonly liveryHex: string;
+	readonly upgradeTier?: number;
 	readonly prevPoses: readonly PoseSlot[];
 	readonly currPoses: readonly PoseSlot[];
 }): void {
-	const { viewport, meshes, session, track, atmosphere, liveryHex, prevPoses, currPoses } = input;
+	const {
+		viewport,
+		meshes,
+		session,
+		track,
+		atmosphere,
+		liveryHex,
+		upgradeTier = 0,
+		prevPoses,
+		currPoses
+	} = input;
 	const nightLights = isNightSceneActive(track, atmosphere);
 	const castShadows = viewport.getQualityProfile().directionalShadows;
 
@@ -149,7 +161,7 @@ export function rebuildSceneMeshesAfterRestore(input: {
 		syncStaticAiAndGhostMeshes(meshes, session);
 	}
 
-	meshes.carMesh = createCarMesh(liveryHex, { nightLights, castShadows });
+	meshes.carMesh = createCarMesh(liveryHex, { nightLights, castShadows, upgradeTier });
 	if (session) {
 		meshes.carMesh.updateFromState(session.vehicle);
 	}
@@ -338,6 +350,7 @@ export function reconcileCanvasTrackAndLivery(input: {
 	readonly tuning: VehicleTuning;
 	readonly atmosphere: TrackAtmosphereMode;
 	readonly liveryHex: string;
+	readonly upgradeTier?: number;
 	readonly raceConfig?: Partial<RaceConfig>;
 	readonly prevPoses: readonly PoseSlot[];
 	readonly currPoses: readonly PoseSlot[];
@@ -355,6 +368,7 @@ export function reconcileCanvasTrackAndLivery(input: {
 		tuning,
 		atmosphere,
 		liveryHex,
+		upgradeTier = 0,
 		raceConfig,
 		prevPoses,
 		currPoses,
@@ -410,9 +424,18 @@ export function reconcileCanvasTrackAndLivery(input: {
 		}
 	}
 
-	if (state.activeLiveryHex !== liveryHex || !meshes.carMesh) {
-		state.activeLiveryHex = liveryHex;
-		syncPlayerCarMeshLivery(viewport, meshes, state.session, liveryHex, nightLights, castShadows);
+	const visualKey = `${liveryHex}:t${upgradeTier}`;
+	if (state.activeLiveryHex !== visualKey || !meshes.carMesh) {
+		state.activeLiveryHex = visualKey;
+		syncPlayerCarMeshLivery(
+			viewport,
+			meshes,
+			state.session,
+			liveryHex,
+			nightLights,
+			castShadows,
+			upgradeTier
+		);
 	} else {
 		meshes.carMesh.setNightLights(nightLights);
 	}

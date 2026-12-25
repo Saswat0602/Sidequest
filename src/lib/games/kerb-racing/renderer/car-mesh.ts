@@ -6,6 +6,7 @@ export interface CarMeshOptions {
 	ghost?: boolean;
 	nightLights?: boolean;
 	castShadows?: boolean;
+	upgradeTier?: number;
 }
 
 export interface CarMeshHandle {
@@ -161,6 +162,7 @@ export function createCarMesh(
 	options: CarMeshOptions = {}
 ): CarMeshHandle {
 	const isGhost = Boolean(options.ghost);
+	const upgradeTier = isGhost ? 0 : Math.max(0, Math.min(3, Math.floor(options.upgradeTier ?? 0)));
 	const shadowEnabled = !isGhost && (options.castShadows ?? true);
 	const group = new THREE.Group();
 	group.name = isGhost ? 'ghost-car' : 'race-car';
@@ -253,6 +255,25 @@ export function createCarMesh(
 	addPart(new THREE.BoxGeometry(0.54, 0.09, 0.08), brakeLightMat, -0.45, 0.45, 2.08, false);
 	addPart(new THREE.BoxGeometry(0.54, 0.09, 0.08), brakeLightMat, 0.45, 0.45, 2.08, false);
 	addPart(new THREE.BoxGeometry(0.14, 0.14, 0.08), brakeLightMat, 0, 0.32, 2.12, false);
+
+	if (upgradeTier >= 1) {
+		const exhaustMat = makeMat({
+			color: upgradeTier >= 3 ? '#f59e0b' : '#cbd5e1',
+			roughness: 0.25,
+			metalness: 0.85
+		});
+		addPart(new THREE.BoxGeometry(0.11, 0.09, 0.24), exhaustMat, -0.22, 0.28, 2.12, false);
+		addPart(new THREE.BoxGeometry(0.11, 0.09, 0.24), exhaustMat, 0.22, 0.28, 2.12, false);
+		if (upgradeTier >= 2) {
+			addPart(new THREE.BoxGeometry(1.88, 0.05, 0.24), carbonMat, 0, 1.07, 1.98, false);
+			addPart(new THREE.BoxGeometry(0.05, 0.24, 0.3), exhaustMat, -0.94, 1.0, 1.96, false);
+			addPart(new THREE.BoxGeometry(0.05, 0.24, 0.3), exhaustMat, 0.94, 1.0, 1.96, false);
+		}
+		if (upgradeTier >= 3) {
+			addPart(new THREE.BoxGeometry(1.96, 0.035, 0.14), exhaustMat, 0, 0.24, -2.14, false);
+			addPart(new THREE.BoxGeometry(1.82, 0.03, 0.06), exhaustMat, 0, 1.11, 2.08, false);
+		}
+	}
 
 	let headlightBeamGroup: THREE.Group | null = null;
 	if (!isGhost) {

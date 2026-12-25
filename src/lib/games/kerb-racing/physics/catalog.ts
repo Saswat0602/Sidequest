@@ -1,3 +1,6 @@
+import { computeKerbDrsCoolingBonus } from '#lib/games/kerb-racing/progression/economy.js';
+import type { GarageUpgrades, SpecClass } from '#lib/games/kerb-racing/progression/types.js';
+
 export type CarId = 'gt3' | 'drift' | 'v10';
 
 export type LiveryId = 'crimson' | 'white' | 'cobalt' | 'amber' | 'mint' | 'slate';
@@ -47,6 +50,9 @@ export interface HandlingPreset {
 export interface VehicleTuning {
 	readonly car: CarSpec;
 	readonly handling: HandlingPreset;
+	readonly drsBoostScale?: number;
+	readonly tyreCoolingScale?: number;
+	readonly specClass?: SpecClass;
 }
 
 export const CAR_SPECS: readonly CarSpec[] = [
@@ -160,10 +166,46 @@ export function getHandlingPreset(id: string): HandlingPreset {
 	return HANDLING_PRESETS.find((h) => h.id === id) ?? HANDLING_PRESETS[1];
 }
 
-export function resolveVehicleTuning(carId: CarId, handlingId: HandlingPresetId): VehicleTuning {
+export function resolveVehicleTuning(
+	carId: CarId,
+	handlingId: HandlingPresetId,
+	upgrades?: GarageUpgrades,
+	driverLevel = 1
+): VehicleTuning {
+	const base = getCarSpec(carId);
+	const handling = getHandlingPreset(handlingId);
+	const hasUpgrades =
+		upgrades !== undefined &&
+		(upgrades.engine > 0 ||
+			upgrades.aero > 0 ||
+			upgrades.brakes > 0 ||
+			upgrades.tyres > 0 ||
+			upgrades.drs > 0);
+	if (!hasUpgrades && driverLevel <= 1) {
+		return { car: base, handling, specClass: 'stock' };
+	}
+	const u = upgrades ?? { engine: 0, aero: 0, brakes: 0, tyres: 0, drs: 0 };
+	const engineMult = 1 + u.engine * 0.03;
+	const brakeMult = 1 + u.brakes * 0.04;
+	const gripMult = 1 + u.tyres * 0.024;
+	const levelBonus = computeKerbDrsCoolingBonus(driverLevel);
 	return {
-		car: getCarSpec(carId),
-		handling: getHandlingPreset(handlingId)
+		car: {
+			...base,
+			topSpeedScale: base.topSpeedScale * engineMult,
+			accelScale: base.accelScale * engineMult,
+			engineAccel: base.engineAccel * engineMult,
+			gearTopSpeeds: base.gearTopSpeeds.map((s) => s * engineMult),
+			aeroDownforce: base.aeroDownforce + u.aero * 0.035,
+			brakeScale: base.brakeScale * brakeMult,
+			brakeDecel: base.brakeDecel * brakeMult,
+			gripScale: base.gripScale * gripMult,
+			cornerStiffness: base.cornerStiffness * gripMult
+		},
+		handling,
+		drsBoostScale: 1 + u.drs * 0.03 + levelBonus * 0.5,
+		tyreCoolingScale: 1 + u.tyres * 0.08 + levelBonus,
+		specClass: hasUpgrades ? 'tuned' : 'stock'
 	};
 }
 

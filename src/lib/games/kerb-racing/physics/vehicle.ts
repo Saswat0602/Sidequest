@@ -122,7 +122,7 @@ function computeLongitudinalAccel(
 	if (vLong > 0.35 || (vLong >= -0.35 && throttle >= brake)) {
 		const torqueFade = 1 - 0.16 * clamp(Math.abs(vLong) / Math.max(1, topRef), 0, 1);
 		const draftBoost = vLong > 8 && slipstreamBoost > 0 ? 1 + 0.11 * slipstreamBoost : 1;
-		const drsBoost = drsActive ? 1.09 : 1.0;
+		const drsBoost = drsActive ? 1.09 * (tuning.drsBoostScale ?? 1) : 1.0;
 		const driveAccel =
 			throttle * tuning.car.engineAccel * torqueFade * draftBoost * drsBoost * limiterCut;
 		const brakeDecel = vLong > 0.1 ? brake * tuning.car.brakeDecel * (0.72 + 0.28 * grip) : 0;
@@ -221,7 +221,7 @@ function updateTelemetryAndSuspension(
 	);
 	state.tyreSlip = rawSlip;
 	const targetHeat = clamp(0.15 + rawSlip * 0.85, 0.15, 1);
-	const heatRate = targetHeat > state.tyreHeat ? 0.42 : 0.14;
+	const heatRate = targetHeat > state.tyreHeat ? 0.42 : 0.14 * (tuning.tyreCoolingScale ?? 1);
 	state.tyreHeat = clamp(state.tyreHeat + (targetHeat - state.tyreHeat) * heatRate * dt, 0.15, 1);
 
 	const targetPitch = clamp(-aLong * 0.0022, -0.045, 0.045);

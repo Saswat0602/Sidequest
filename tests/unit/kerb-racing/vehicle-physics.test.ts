@@ -191,4 +191,44 @@ describe('Sim-cade vehicle physics', () => {
 		);
 		expect(manual.gear).toBe(2);
 	});
+
+	it('applies Garage upgrades measurably while keeping stock Time Trial physics unchanged', () => {
+		const scratch = createEmptyTrackProjection();
+		const stockTuning = resolveVehicleTuning('gt3', 'sport');
+		const tunedTuning = resolveVehicleTuning(
+			'gt3',
+			'sport',
+			{ engine: 5, aero: 4, brakes: 5, tyres: 5, drs: 5 },
+			12
+		);
+		expect(stockTuning.specClass).toBe('stock');
+		expect(tunedTuning.specClass).toBe('tuned');
+		expect(tunedTuning.car.engineAccel).toBeGreaterThan(stockTuning.car.engineAccel);
+		expect(tunedTuning.car.brakeDecel).toBeGreaterThan(stockTuning.car.brakeDecel);
+		expect(tunedTuning.drsBoostScale).toBeGreaterThan(1.1);
+		expect(tunedTuning.tyreCoolingScale).toBeGreaterThan(1.3);
+
+		const stockCar = createVehicleState(track, 0.05, 0);
+		const tunedCar = createVehicleState(track, 0.05, 0);
+		for (let i = 0; i < 120; i += 1) {
+			stepVehicle(
+				stockCar,
+				{ throttle: 1, brake: 0, steer: 0, handbrake: false },
+				track,
+				FIXED_DT,
+				scratch,
+				stockTuning
+			);
+			stepVehicle(
+				tunedCar,
+				{ throttle: 1, brake: 0, steer: 0, handbrake: false },
+				track,
+				FIXED_DT,
+				scratch,
+				tunedTuning
+			);
+		}
+		expect(Number.isFinite(tunedCar.speed)).toBe(true);
+		expect(tunedCar.speed).toBeGreaterThan(stockCar.speed + 2);
+	});
 });
