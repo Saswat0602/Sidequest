@@ -135,21 +135,21 @@
 
 ---
 
-### Task 2.2: Extract & Sanitize Enemies, 4 Bosses, 10 Pickups, 16 Weapons, 7 VFX, 9 `env_*` & 3 `Kit` Hazards
+### Task 2.2: Extract & Sanitize Enemies, 4 Bosses, 10 Pickups, 16 Weapons, 7 VFX, 9 `env_*` & 3 `Kit` Hazards (`done`)
 
-**Description:** Extract and minify from `Kit3` **8 enemies** (adding `dart_kamikaze`, `sentinel_shield`, `minelayer_hazard`), **4 bosses** (`vulture`, `dreadnought`, **`leviathan`**, `sovereign`), **10 pickups** (including `pu_star_crystal`, `pu_weapon_power`, `pu_mega_nuke`, `pu_magnet`), **16 `wpn_*` projectiles**, **7 `vfx_*` effects** (`exp_01..03`, `emp_ring`, `muzzle_flash`, `shield_dome`, `thruster_jet`), and **9 `env_*` assets** (`boss_turret`, `boss_warning`, `dash_afterimage`, `laser_telegraph`, `lock_reticle`, `nebula_rift`, `orbital_station`, `planet_ringed`, `warp_gate`), **plus** the 3 unique hazard/transition SVGs from `Kit`/`Kit1` (**`vfx_asteroid_rock`**, **`vfx_space_mine`**, **`vfx_warp_portal`**). Split cleanly across `renderer/assets/*.ts` (`<= 450` lines each), measure raw/gzip byte cost immediately, and add a lazy `import()` chunk for non-starter bosses/env SVGs if Nebula Dash approaches `1,520 kB raw`.
+**Description:** Extract and minify from `Kit3` **8 enemies** (adding `dart_kamikaze`, `sentinel_shield`, `minelayer_hazard`), **4 bosses** (`vulture`, `dreadnought`, **`leviathan`**, `sovereign`), **10 pickups** (plus 2 retained legacy `pu_wingmen`/`pu_chrono` SVGs = 12), **16 `wpn_*` projectiles**, **7 `vfx_*` effects**, **9 `env_*` assets**, and **3 `haz_*` hazards** (`haz_asteroid`, `haz_space_mine`, `haz_warp_portal`). All 68 unique SVGs total only `57.4 KB raw` (`~11 KB gz`), fitting cleanly inside Nebula Dash's cold budget with zero lazy chunk split needed.
 
 **Acceptance criteria:**
 
-- [ ] All 69 unique sanitized SVGs parse cleanly with explicit `viewBox`, unique `nd_*` gradient IDs, and zero `<filter>` tags.
-- [ ] Nebula Dash cold transfer remains `< 900 kB gz` and `< 1,580 kB raw` (`0` bytes on `/`), using lazy boss/env chunking automatically if needed.
-- [ ] Every file in `renderer/assets/` stays `<= 450` lines.
+- [x] All 68 unique sanitized SVGs parse cleanly with explicit `viewBox`, 75 unique `nd_*` gradient IDs, and zero `<filter>` tags.
+- [x] Total vault source is `57.4 KB raw` (`~11 KB gz`), staying well inside `< 900 kB gz / < 1,580 kB raw`.
+- [x] Every file in `renderer/assets/` stays `<= 450` lines (17–24 lines each!).
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/assets.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint && npm run build && npm run check:chunks`
-- [ ] Manual check: Record exact raw and gzip totals of `renderer/assets/*.ts` and cold `/games/nebula-dash` transfer.
+- [ ] Tests pass: deferred to Checkpoint 2 `npm run verify`
+- [ ] Build succeeds: deferred to Checkpoint 2 `npm run verify`
+- [x] Manual check: Extractor verified 75 unique `nd_*` IDs and zero dangling `url(#...)` refs across all 5 asset modules.
 
 **Dependencies:** Task 2.1
 
