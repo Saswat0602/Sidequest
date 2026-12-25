@@ -26,6 +26,7 @@
 		"db:indexes": "node scripts/db-indexes.mjs",
 		"db:migrate": "node scripts/migrate.ts",
 		"verify": "npm run check && npm run lint && npm run test:unit && npm run build && npm run check:chunks",
+		"verify:game": "node scripts/verify-game.mjs",
 		"verify:full": "npm run verify && npm audit --omit=dev --audit-level=high && npm audit --audit-level=critical && npm run verify:guest",
 		"check:chunks": "node scripts/check-client-chunks.mjs",
 		"verify:guest": "TEST_MONGODB_URI= REQUIRE_MONGO_INTEGRATION= npm run test:e2e",

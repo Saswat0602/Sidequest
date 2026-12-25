@@ -27,6 +27,7 @@ Run from the repository root:
 - `npm run test:e2e` — Run Playwright browser tests (`tests/e2e/`)
 - `npm run db:indexes` — Out-of-band MongoDB index sync (`scripts/db-indexes.mjs`)
 - `npm run verify` — Full verification gate (`check`, `lint`, `test:unit`, `build`)
+- `npm run verify:game -- <slug>` — Fast single-game scoped gate (`svelte-check`, scoped Prettier/ESLint, `tests/unit/<slug>/` + `<slug>-plugin.test.ts`, Chromium `tests/e2e/<slug>/`, `check:chunks`). Pass `--all-browsers` and/or `--with-hub` at game phase checkpoints; `--unit-only` / `--skip-e2e` for fast inner loops.
 - `npm run verify:full` — Runs `verify`, production/critical `npm audit`, and the browser suite. Use `npm run verify:release` with an explicit disposable replica set in `TEST_MONGODB_URI` for the complete [rule 12](./.agent/rules/12-testing-and-release.md) gate.
 
 ## Architecture & Layer Boundaries
