@@ -98,7 +98,8 @@ export function buildSimSummary(
 		bannerDanger: sim.bannerDanger,
 		bannerRemaining: sim.bannerRemaining,
 		hangarDraftChoices: sim.hangarDraftChoices,
-		selectedDraftModule: sim.selectedDraftModule
+		selectedDraftModule: sim.selectedDraftModule,
+		economy: sim.economy
 	});
 }
 

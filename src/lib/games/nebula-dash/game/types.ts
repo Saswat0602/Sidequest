@@ -222,6 +222,8 @@ export interface NebulaInputFrame {
 	autoFireTogglePressed: boolean;
 	dashPressed: boolean;
 	empPressed: boolean;
+	bombPressed?: boolean;
+	ultimatePressed?: boolean;
 	swapShip: ShipClassId | null;
 	cycleShipDelta: number;
 }
@@ -373,7 +375,7 @@ export interface PickupSlot {
 	vx: number;
 	vy: number;
 	value: number;
-	kind: 'scrap' | 'powerup';
+	kind: 'scrap' | 'powerup' | 'crystal';
 	powerupId: PowerupId;
 	life: number;
 }

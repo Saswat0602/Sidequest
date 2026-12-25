@@ -1,5 +1,5 @@
 import { Container, Graphics, Sprite } from 'pixi.js';
-import { SHIP_CLASSES } from '#lib/games/nebula-dash/game/catalog.js';
+import { FLEET_SHIPS } from '#lib/games/nebula-dash/game/fleet-catalog.js';
 import type { NebulaSimulation } from '#lib/games/nebula-dash/game/engine.js';
 import {
 	AFTERIMAGE_CAP,
@@ -214,6 +214,12 @@ export class NebulaLayerRig {
 				sp.width = sz;
 				sp.height = sz;
 				sp.rotation = Math.sin(sim.simTime * 5 + i) * 0.4;
+			} else if (slot.kind === 'crystal') {
+				sp.texture = this.bank.sprites.pu_star_crystal;
+				sp.tint = 0xffffff;
+				sp.width = 26;
+				sp.height = 26;
+				sp.rotation = Math.sin(sim.simTime * 6 + i) * 0.16;
 			} else {
 				sp.texture = this.bank.sprites[POWERUP_SPRITE_KEYS[slot.powerupId]];
 				sp.tint = 0xffffff;
@@ -244,18 +250,18 @@ export class NebulaLayerRig {
 		}
 
 		// Player & allies
-		const shipSpec = SHIP_CLASSES[p.shipId];
-		this.playerSprite.texture = this.bank.sprites[shipSpec.sprite];
+		const fleetSpec = FLEET_SHIPS[sim.economy.activeFleetShip];
+		this.playerSprite.texture = this.bank.sprites[fleetSpec.sprite];
 		this.playerSprite.position.set(px, py);
-		this.playerSprite.width = 56;
-		this.playerSprite.height = 56;
+		this.playerSprite.width = 58;
+		this.playerSprite.height = 58;
 		this.playerSprite.rotation = pTilt * 0.24;
 		this.playerSprite.alpha =
 			p.invulnTimer > 0 && Math.floor(sim.simTime * 22) % 2 === 0 ? 0.52 : 1;
 		this.playerThruster.position.set(px, py + 24);
 		this.playerThruster.width = 34;
 		this.playerThruster.height = 34 + Math.sin(sim.simTime * 40) * 6;
-		this.playerThruster.tint = hexToPixiColor(shipSpec.accent);
+		this.playerThruster.tint = hexToPixiColor(fleetSpec.accent);
 		this.playerThruster.alpha = 0.72;
 		drawCount += 2;
 

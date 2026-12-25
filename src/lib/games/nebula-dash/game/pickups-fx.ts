@@ -24,7 +24,8 @@ export function stepPickupsAndFx(
 	stats: ComputedPlayerStats,
 	dt: number,
 	onCollectPowerup: (id: PowerupId) => void,
-	onCollectScrap: (val: number) => void
+	onCollectScrap: (val: number) => void,
+	onCollectCrystal?: () => void
 ): void {
 	const pullR2 = stats.magnetRadius * stats.magnetRadius;
 	const pwrR2 = stats.magnetRadius * 1.15 * (stats.magnetRadius * 1.15);
@@ -50,6 +51,7 @@ export function stepPickupsAndFx(
 		o.y += o.vy * dt;
 		if (d2 < 900) {
 			if (o.kind === 'powerup') onCollectPowerup(o.powerupId);
+			else if (o.kind === 'crystal') onCollectCrystal?.();
 			else onCollectScrap(o.value);
 			o.active = false;
 			continue;
@@ -139,6 +141,32 @@ export function spawnEnemyDrops(
 		o.kind = 'scrap';
 		o.powerupId = 'overdrive';
 		o.life = 17;
+	}
+	// Star Credit Crystals grant persistent Credits (+25 Cr each on server/guest reward payout).
+	const crystalChance = enemy.isBoss
+		? 1.0
+		: enemy.isElite
+			? 0.42
+			: enemy.kind === 'gunship'
+				? 0.14
+				: 0.04;
+	if (rng() < crystalChance) {
+		const count = enemy.isBoss ? 3 : 1;
+		for (let c = 0; c < count; c += 1) {
+			const cr = pools.acquire(pools.pickups);
+			if (!cr) break;
+			const ang = rng() * Math.PI * 2;
+			cr.x = enemy.x;
+			cr.y = enemy.y;
+			cr.prevX = cr.x;
+			cr.prevY = cr.y;
+			cr.vx = Math.cos(ang) * 58;
+			cr.vy = Math.sin(ang) * 58;
+			cr.value = 25;
+			cr.kind = 'crystal';
+			cr.powerupId = 'overdrive';
+			cr.life = 20;
+		}
 	}
 	const chance = enemy.isElite
 		? 0.72

@@ -1,4 +1,7 @@
 import { ACTIVE_POWERUP_ORDER, POWERUPS } from '#lib/games/nebula-dash/game/catalog.js';
+import { computePowerupScaling } from '#lib/games/nebula-dash/game/armory-catalog.js';
+import { FLEET_SHIPS } from '#lib/games/nebula-dash/game/fleet-catalog.js';
+import type { RunEconomyState } from '#lib/games/nebula-dash/game/engine-progression.js';
 import type { NebulaRunSummary } from '#lib/games/nebula-dash/game/events.js';
 import type {
 	ActivePowerupId,
@@ -43,6 +46,7 @@ export interface SummarySource {
 	readonly bannerRemaining: number;
 	readonly hangarDraftChoices: readonly ModuleId[];
 	readonly selectedDraftModule: ModuleId | null;
+	readonly economy?: RunEconomyState;
 }
 
 export function buildNebulaRunSummary(src: SummarySource): NebulaRunSummary {
@@ -105,6 +109,20 @@ export function buildNebulaRunSummary(src: SummarySource): NebulaRunSummary {
 		bannerRemaining: src.bannerRemaining,
 		activePowerups,
 		hangarDraftChoices: src.hangarDraftChoices,
-		selectedDraftModule: src.selectedDraftModule
+		selectedDraftModule: src.selectedDraftModule,
+		...(src.economy
+			? {
+					activeFleetShip: src.economy.activeFleetShip,
+					equippedLoadout: src.economy.loadout,
+					pilotLevel: src.economy.pilotLevel,
+					powerupTier: computePowerupScaling(src.economy.pilotLevel).tier,
+					weaponPowerLevel: src.economy.weaponPowerLevel,
+					nukeBombs: src.economy.nukeBombs,
+					ultimateCooldown: src.economy.ultimateCooldown,
+					ultimateCooldownMax: src.economy.ultimateCooldownMax,
+					ultimateName: FLEET_SHIPS[src.economy.activeFleetShip].ultimateName,
+					starCrystalsCollected: src.economy.starCrystalsCollected
+				}
+			: {})
 	};
 }

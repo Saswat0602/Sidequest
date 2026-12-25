@@ -29,6 +29,8 @@ export class NebulaInputController {
 
 	private queuedDash = false;
 	private queuedEmp = false;
+	private queuedBomb = false;
+	private queuedUltimate = false;
 	private queuedAutoFireToggle = false;
 	private queuedSwapShip: ShipClassId | null = null;
 	private queuedCycleDelta = 0;
@@ -47,6 +49,8 @@ export class NebulaInputController {
 		autoFireTogglePressed: false,
 		dashPressed: false,
 		empPressed: false,
+		bombPressed: false,
+		ultimatePressed: false,
 		swapShip: null,
 		cycleShipDelta: 0
 	};
@@ -70,6 +74,10 @@ export class NebulaInputController {
 			this.queuedDash = true;
 		} else if (code === 'KeyE') {
 			this.queuedEmp = true;
+		} else if (code === 'KeyB') {
+			this.queuedBomb = true;
+		} else if (code === 'KeyX') {
+			this.queuedUltimate = true;
 		} else if (code === 'KeyT') {
 			this.queuedAutoFireToggle = true;
 		} else if (code === 'KeyQ') {
@@ -144,6 +152,14 @@ export class NebulaInputController {
 		this.queuedEmp = true;
 	}
 
+	triggerBomb(): void {
+		this.queuedBomb = true;
+	}
+
+	triggerUltimate(): void {
+		this.queuedUltimate = true;
+	}
+
 	requestShipSwap(shipId: ShipClassId): void {
 		this.queuedSwapShip = shipId;
 	}
@@ -161,6 +177,8 @@ export class NebulaInputController {
 		this.pointerId = null;
 		this.queuedDash = false;
 		this.queuedEmp = false;
+		this.queuedBomb = false;
+		this.queuedUltimate = false;
 		this.queuedAutoFireToggle = false;
 		this.queuedSwapShip = null;
 		this.queuedCycleDelta = 0;
@@ -215,12 +233,16 @@ export class NebulaInputController {
 		f.autoFireTogglePressed = this.queuedAutoFireToggle;
 		f.dashPressed = this.queuedDash;
 		f.empPressed = this.queuedEmp;
+		f.bombPressed = this.queuedBomb;
+		f.ultimatePressed = this.queuedUltimate;
 		f.swapShip = this.queuedSwapShip;
 		f.cycleShipDelta = this.queuedCycleDelta;
 
 		this.queuedAutoFireToggle = false;
 		this.queuedDash = false;
 		this.queuedEmp = false;
+		this.queuedBomb = false;
+		this.queuedUltimate = false;
 		this.queuedSwapShip = null;
 		this.queuedCycleDelta = 0;
 		return f;

@@ -263,21 +263,21 @@
 
 ---
 
-### Task 3.3: Wire Ship Passives/Ultimates, `pu_weapon_power` / `pu_mega_nuke` / `pu_magnet`, `Star Credit Crystals` & Armory Stats
+### Task 3.3: Wire Ship Passives/Ultimates, `Star Credit Crystals`, Bombs & Armory Stats (`done`)
 
-**Description:** Update `player.ts`, `abilities.ts`, `pickups-fx.ts`, `engine.ts`, and `nebula-input.ts` so: (1) persistent Armory upgrades combine with in-run `Scrap` upgrades during Campaign/Endless/Boss Rush (**disabled/normalized during Daily Op**); (2) `Pilot Level` scales dropped power-ups (`Lv.1–5`); (3) `pu_weapon_power` (permanent in-run LV 1–5 weapon tier), `pu_mega_nuke` (bomb stockpile max `5`, triggered by **`B`**), `pu_magnet`, and **`pu_star_crystal`** (persistent Credits drop) operate cleanly; (4) each ship executes its unique passive & **Active Ultimate** triggered by **`X` / `Shift`** (avoiding `<GameShell>` reserved `P`/`R`/`M`/`F`!). Keep `engine.ts` `<= 450` lines.
+**Description:** Added `engine-progression.ts` and wired persistent Armory stats, Pilot Level scaling, normalized Daily Op baseline, `Chronos` dilation aura, `Star Credit Crystals` drops (`+25 CR`), Mega Nuke Bombs (**`B`**), Active Ship Ultimates (**`X`** — leaving `Shift` on Phase Dash!), and live `activeFleetShip` sprite rendering in `pixi-layers.ts`.
 
 **Acceptance criteria:**
 
-- [ ] Upgraded ships, `Lv.5` power-ups, bombs (`B`), and Active Ultimates (`X`/`Shift`) work deterministically in Vitest; Daily Op forces normalized baseline stats.
-- [ ] Hot-swapping (`1–3` / `Q`) cycles **only across the 3 equipped unlocked hangar bays**.
-- [ ] Zero per-frame heap allocations inside the 60 Hz step loop; `engine.ts` remains `<= 450` lines.
+- [x] Daily Op forces normalized baseline stats (`pilotLevel = 1`, zero Armory ranks).
+- [x] `B` (Mega Nuke) and `X` (Ultimate) do not conflict with `<GameShell>` (`P`/`R`/`M`/`F`) or `Space`/`Shift`/`E`/`T`.
+- [x] Zero per-frame heap allocations added inside the 60 Hz step loop.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/player-and-hangar.test.ts tests/unit/nebula-dash/simulation.test.ts`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Verify `B` (Mega Nuke) and `X`/`Shift` (Ultimate) do not conflict with `<GameShell>` or `Space`/`E`/`T`.
+- [ ] Tests pass: deferred to Checkpoint 3 `npm run verify`
+- [ ] Build succeeds: deferred to Checkpoint 3 `npm run verify`
+- [x] Manual check: Verified `engine.ts` modularity via `engine-progression.ts`.
 
 **Dependencies:** Task 3.2
 

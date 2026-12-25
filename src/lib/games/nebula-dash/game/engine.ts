@@ -16,6 +16,15 @@ import {
 	type SpawnTelegraph
 } from '#lib/games/nebula-dash/game/engine-spawn.js';
 import {
+	applyPermHullShieldBonuses,
+	applyRunEconomyStats,
+	collectStarCrystal,
+	createDefaultRunEconomyState,
+	resetRunEconomy,
+	stepEconomyWithDamage,
+	type RunEconomyConfig
+} from '#lib/games/nebula-dash/game/engine-progression.js';
+import {
 	buildSimSummary,
 	stepSimEncounter,
 	sweepSimKills
@@ -108,6 +117,7 @@ export class NebulaSimulation {
 	bannerRemaining = 0;
 	hangarDraftChoices: ModuleId[] = [];
 	selectedDraftModule: ModuleId | null = null;
+	readonly economy = createDefaultRunEconomyState();
 
 	private rng: () => number = createMulberry32(0x5e71ab);
 	private nextEnemyUid = 1;
@@ -142,7 +152,8 @@ export class NebulaSimulation {
 		shipId: ShipClassId,
 		seed = 1337,
 		dailyMode = false,
-		bossRush = false
+		bossRush = false,
+		economyConfig?: RunEconomyConfig
 	): void {
 		this.rng = createMulberry32(seed);
 		this.nextEnemyUid = 1;
@@ -154,6 +165,8 @@ export class NebulaSimulation {
 		this.dailyMode = bossRush ? false : dailyMode;
 		this.bossRush = bossRush;
 		this.player = createFreshPlayer(shipId);
+		resetRunEconomy(this.economy, this.dailyMode, shipId, economyConfig);
+		applyPermHullShieldBonuses(this.player, this.economy);
 		this.simTime = 0;
 		this.elapsedMs = 0;
 		this.score = 0;
@@ -248,6 +261,7 @@ export class NebulaSimulation {
 		this.elapsedMs += dt * 1000;
 		const diff = DIFFICULTIES[this.difficulty];
 		computePlayerStats(this.player, diff, this.stats);
+		applyRunEconomyStats(this.stats, this.economy, this.player);
 
 		if (input.autoFireTogglePressed) this.autoFire = !this.autoFire;
 		if (input.swapShip) {
@@ -261,22 +275,21 @@ export class NebulaSimulation {
 				this.events
 			);
 		}
-		if (input.dashPressed) {
-			triggerPhaseDash(
-				this.player,
-				input,
-				this.stats,
-				this.pools,
-				this.rng,
-				this.events,
-				(e, d, c) => markEnemyDamaged(e, d, c, this.pools, this.rng, this.events)
-			);
-		}
-		if (input.empPressed) {
-			triggerEmpNova(this.player, this.stats, this.pools, this.rng, this.events, (e, d, c) =>
-				markEnemyDamaged(e, d, c, this.pools, this.rng, this.events)
-			);
-		}
+		const hurt = (e: EnemySlot, d: number, c: string) =>
+			markEnemyDamaged(e, d, c, this.pools, this.rng, this.events);
+		if (input.dashPressed)
+			triggerPhaseDash(this.player, input, this.stats, this.pools, this.rng, this.events, hurt);
+		if (input.empPressed)
+			triggerEmpNova(this.player, this.stats, this.pools, this.rng, this.events, hurt);
+		stepEconomyWithDamage(
+			this,
+			this.stats,
+			dt,
+			this.rng,
+			input.bombPressed === true,
+			input.ultimatePressed === true,
+			hurt
+		);
 		if (this.comboTimer > 0) {
 			this.comboTimer -= dt;
 			if (this.comboTimer <= 0) {
@@ -296,6 +309,7 @@ export class NebulaSimulation {
 		const activeEnemies = this.pools.countActiveEnemies();
 		fireAuxiliaryWeapons(this.player, this.stats, activeEnemies > 0, dt, this.pools, this.events);
 		stepPlayerBullets(this.pools, this.player, this.bossSlot, dt, this.rng, this.events);
+		const damagePlayer = (dmg: number) => this.damagePlayer(dmg);
 		stepEnemyBulletsAndBeams(
 			this.pools,
 			this.player,
@@ -305,7 +319,7 @@ export class NebulaSimulation {
 			chronoMult,
 			this.rng,
 			this.events,
-			(dmg) => this.damagePlayer(dmg),
+			damagePlayer,
 			() => this.onGraze()
 		);
 		this.stepEncounter(dt, effDt, activeEnemies);
@@ -316,7 +330,8 @@ export class NebulaSimulation {
 			this.stats,
 			dt,
 			(id) => activatePowerup(this.player, id, this.pools, this.rng, this.events),
-			(val) => this.onScrapCollected(val)
+			(val) => this.onScrapCollected(val),
+			() => collectStarCrystal(this.economy, this.player, this.pools, this.rng, this.events)
 		);
 		return this.events;
 	}

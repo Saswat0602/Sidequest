@@ -114,6 +114,16 @@ export interface NebulaRunSummary {
 	}[];
 	readonly hangarDraftChoices: readonly ModuleId[];
 	readonly selectedDraftModule: ModuleId | null;
+	readonly activeFleetShip?: import('#lib/games/nebula-dash/game/fleet-catalog.js').FleetShipId;
+	readonly equippedLoadout?: readonly import('#lib/games/nebula-dash/game/fleet-catalog.js').FleetShipId[];
+	readonly pilotLevel?: number;
+	readonly powerupTier?: number;
+	readonly weaponPowerLevel?: number;
+	readonly nukeBombs?: number;
+	readonly ultimateCooldown?: number;
+	readonly ultimateCooldownMax?: number;
+	readonly ultimateName?: string;
+	readonly starCrystalsCollected?: number;
 }
 
 export function createEmptyFrameEvents(): NebulaFrameEvents {
