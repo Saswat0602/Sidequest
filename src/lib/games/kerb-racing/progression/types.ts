@@ -1,6 +1,12 @@
 import type { CarId, HandlingPresetId, LiveryId } from '#lib/games/kerb-racing/physics/catalog.js';
 import type { TrackDirection } from '#lib/games/kerb-racing/track/types.js';
 
+export type GarageUpgradeTrack = 'engine' | 'aero' | 'brakes' | 'tyres' | 'drs';
+
+export type GarageUpgrades = Readonly<Record<GarageUpgradeTrack, number>>;
+
+export type SpecClass = 'stock' | 'tuned';
+
 export type MedalTier = 'none' | 'bronze' | 'silver' | 'gold';
 
 export type TrackAtmosphereMode = 'auto' | 'day' | 'night';

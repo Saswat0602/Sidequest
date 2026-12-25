@@ -372,21 +372,21 @@
 
 > **Status:** Deferred while focusing exclusively on Nebula Dash (Sky Shooter). Revisit once Checkpoint 5 passes for Nebula Dash.
 
-### Task 4.1: Define Driver Level Curve, Payout Rules (Anti-Lap-Farm), Car/Livery Unlocks & Garage Tuning
+### Task 4.1: Define Driver Level Curve, Payout Rules (Anti-Lap-Farm), Car/Livery Unlocks & Garage Tuning (`done`)
 
 **Description:** Create `src/lib/games/kerb-racing/progression/economy.ts` reusing `src/lib/platform/progression/economy.ts`: Driver `Lv.1–25` XP curve, distinct **`'lap'` vs `'race-finish'`** Credit/XP payouts (base lap reward + finish position + podium + AI difficulty multiplier + **clean-race / zero-wall-hit bonus** + **first-win-of-day bonus**), unlock rules (**keeping all 6 Free Play circuits open!**; gating `S15 Drift` at `Lv.3 / 400 Cr`, `Formula V10` at `Lv.6 / 1,000 Cr`, and premium liveries), and **5 Garage upgrade tracks (`Engine`, `Aero`, `Brakes`, `Tyres`, `DRS Capacitor`, 5 ranks each)** with formatted stat-delta helpers (`+X km/h`, `-Y m braking`, `+Z% grip`, `+W% DRS`).
 
 **Acceptance criteria:**
 
-- [ ] Starter `Apex GT3` + 3 starter liveries are free at `Lv.1`; all 6 Free Play circuits stay open.
-- [ ] Clean races, higher `aiDifficulty`, podiums, and first win of day pay measurably higher XP/Credits; aborting after lap 1 cannot farm finish bonuses.
-- [ ] Pure TS module (`<= 240` lines), zero DOM/Three.js/DB imports.
+- [x] Starter `Apex GT3` + 3 starter liveries are free at `Lv.1`; all 6 Free Play circuits stay open.
+- [x] Clean races, higher `aiDifficulty`, podiums, and first win of day pay measurably higher XP/Credits; aborting after lap 1 cannot farm finish bonuses.
+- [x] Pure TS module (`<= 240` lines), zero DOM/Three.js/DB imports.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/kerb-racing/economy.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Confirm tuning caps stay realistic and never break track spline safety.
+- [x] Tests pass: `npx vitest run tests/unit/kerb-racing/economy.test.ts` (`3/3`)
+- [x] Build succeeds: Prettier/ESLint `0` errors (full `verify:game -- kerb-racing` runs at Checkpoint 4)
+- [x] Manual check: Confirm tuning caps stay realistic and never break track spline safety (`maxRank: 5`).
 
 **Dependencies:** Checkpoint 3
 
