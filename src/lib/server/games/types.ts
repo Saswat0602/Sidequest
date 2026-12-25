@@ -1,3 +1,8 @@
+import type {
+	PurchaseRequest,
+	RunRewardSummary,
+	WalletState
+} from '#lib/platform/progression/economy.js';
 import type { UnifiedGameMetrics } from '#lib/platform/progression/types.js';
 import type { GameScoreDoc } from '#lib/server/repositories/types.js';
 
@@ -58,5 +63,28 @@ export interface GameServerPlugin<
 	) => GameScoreDoc['meta'];
 	readonly extractMetrics?: (state: TState) => UnifiedGameMetrics;
 	readonly progressRecordLimits?: (state: TState) => Readonly<Record<string, number>>;
+	readonly computeAndApplyRunReward?: (
+		validated: ValidatedScoreInput,
+		state: TState,
+		now: Date
+	) => {
+		readonly state: TState;
+		readonly resumeSummary: string;
+		readonly summary: RunRewardSummary;
+	} | null;
+	readonly validatePurchase?: (
+		currentState: TState,
+		request: PurchaseRequest,
+		now: Date
+	) =>
+		| {
+				readonly ok: true;
+				readonly duplicate: boolean;
+				readonly coinsSpent: number;
+				readonly wallet: WalletState;
+				readonly state: TState;
+				readonly resumeSummary: string;
+		  }
+		| { readonly ok: false; readonly status: 400 | 409; readonly error: string };
 	readonly computeRankingContribution: (scores: readonly GameScoreDoc[]) => GameRankingContribution;
 }

@@ -1,3 +1,4 @@
+import type { RunRewardSummary } from '#lib/platform/progression/economy.js';
 import type { GameScoreRow, PublicUser } from '#lib/platform/leaderboard/types.js';
 import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
 import {
@@ -11,17 +12,16 @@ import { getGameServerPlugin } from '#lib/server/games/registry.js';
 import {
 	type GamePeriodScoreDoc,
 	type GameScoreDoc,
-	type GameStateDoc,
 	type GlobalLeaderboardRepository,
 	type LeaderboardPeriodBucket,
 	type RunTokenRepository,
 	type UnifiedGameRepository
 } from '#lib/server/repositories/types.js';
+import { refreshAuthoritativeGameState } from '#lib/server/services/game-economy-service.js';
 import {
 	getLeaderboardBucketKey,
 	getPeriodBucketExpiry
 } from '#lib/server/services/game-sync-validation.js';
-import { preserveProgressCounters } from '#lib/server/services/game-save-merge.js';
 import {
 	fetchAccountOverview,
 	queryGlobalLeaderboard,
@@ -61,42 +61,6 @@ function appendSubmissionId(
 	return [...deduped.slice(-(MAX_RECENT_SUBMISSIONS - 1)), submissionId];
 }
 
-async function refreshAuthoritativeGameState(
-	gamesRepo: UnifiedGameRepository,
-	user: PublicUser,
-	slug: string,
-	plugin: GameServerPlugin
-): Promise<boolean> {
-	if (!plugin.reconcileState) return true;
-	const scores = await gamesRepo.listUserGameScores(user.id, slug);
-	const defaultValidated = plugin.validateState({});
-	for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt += 1) {
-		const existing = await gamesRepo.getGameState(user.id, slug);
-		const baseState = existing?.state ?? defaultValidated?.state;
-		if (!baseState) return true;
-		const next = preserveProgressCounters(
-			plugin,
-			plugin.reconcileState(baseState, existing?.state ?? null, scores),
-			baseState
-		);
-		const metrics = plugin.extractMetrics?.(next.state);
-		const doc: GameStateDoc = {
-			userId: user.id,
-			gameSlug: slug,
-			schemaVersion: plugin.schemaVersion,
-			resumeSummary: next.resumeSummary,
-			...(metrics ? { metrics } : {}),
-			state: next.state,
-			...(existing?.lastSaveRevision ? { lastSaveRevision: existing.lastSaveRevision } : {}),
-			...(existing?.preferenceWriters ? { preferenceWriters: existing.preferenceWriters } : {}),
-			revision: (existing?.revision ?? 0) + 1,
-			updatedAt: new Date()
-		};
-		if (await gamesRepo.saveGameState(doc, existing?.revision ?? null)) return true;
-	}
-	return false;
-}
-
 export type UnifiedScoreResult =
 	| {
 			readonly ok: true;
@@ -104,6 +68,7 @@ export type UnifiedScoreResult =
 			readonly rows: readonly GameScoreRow[];
 			readonly boardKey: string;
 			readonly acceptedAt?: Date;
+			readonly rewards?: RunRewardSummary;
 	  }
 	| ScoreSubmissionError;
 
@@ -129,9 +94,18 @@ async function finalizeScoreResponse(
 	boardKey: string,
 	plugin: GameServerPlugin,
 	isNewBest: boolean,
-	acceptedAt?: Date
+	acceptedAt?: Date,
+	rewardInput?: ValidatedScoreInput
 ): Promise<UnifiedScoreResult> {
-	if (!(await refreshAuthoritativeGameState(gamesRepo, user, slug, plugin))) {
+	const refreshed = await refreshAuthoritativeGameState({
+		gamesRepo,
+		user,
+		slug,
+		plugin,
+		rewardInput,
+		now: acceptedAt
+	});
+	if (!refreshed.ok) {
 		return { ok: false, status: 409, error: 'Progress changed concurrently. Retry submission.' };
 	}
 	if (
@@ -141,7 +115,14 @@ async function finalizeScoreResponse(
 		return { ok: false, status: 409, error: 'Ranking changed concurrently. Retry submission.' };
 	}
 	const rows = await gamesRepo.getLeaderboard(slug, boardKey, 15);
-	return { ok: true, isNewBest, rows, boardKey, acceptedAt };
+	return {
+		ok: true,
+		isNewBest,
+		rows,
+		boardKey,
+		acceptedAt,
+		...(refreshed.rewards ? { rewards: refreshed.rewards } : {})
+	};
 }
 
 async function upsertSinglePeriodBucket(input: {
@@ -285,7 +266,8 @@ async function persistScoreWithOccRetry(input: {
 			validated.boardKey,
 			plugin,
 			isNewBest,
-			now
+			now,
+			validated
 		);
 	}
 

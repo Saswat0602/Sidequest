@@ -111,5 +111,10 @@ export const POST: RequestHandler = async ({ request, locals, params }) => {
 		return rejectedScore(res.error, res.status, res.retryable ?? res.status === 409);
 	}
 
-	return json({ online: true, isNewBest: res.isNewBest, entries: res.rows });
+	return json({
+		online: true,
+		isNewBest: res.isNewBest,
+		entries: res.rows,
+		...(res.rewards ? { rewards: res.rewards } : {})
+	});
 };
