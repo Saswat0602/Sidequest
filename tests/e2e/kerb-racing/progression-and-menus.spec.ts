@@ -42,15 +42,24 @@ test.describe('Phase 4 menus, garage, multi-level selection, and persistence', (
 		await page.getByTestId('racing-line-toggle').click();
 		await expect(page.getByTestId('racing-line-toggle')).toHaveAttribute('aria-pressed', 'false');
 
-		// Select Formula V10, Cobalt Blue livery, and Pro handling, verify Race mode
-		await page.getByTestId('car-card-v10').click();
+		// Verify Driver wallet, locked S15 Drift / Formula V10, starter Apex GT3, and 5 Garage upgrade tracks
+		await expect(page.getByTestId('car-card-drift')).toBeDisabled();
+		await expect(page.getByTestId('unlock-car-drift')).toContainText('Need Lv.3');
+		await expect(page.getByTestId('car-card-v10')).toBeDisabled();
+		await expect(page.getByTestId('unlock-car-v10')).toContainText('Need Lv.6');
+		await expect(page.getByTestId('upgrade-engine')).toBeVisible();
+		await expect(page.getByTestId('spec-class-notice')).toContainText('Grand Prix');
+
+		// Select starter Apex GT3, Cobalt Blue livery, and Pro handling, verify Race mode
+		await page.getByTestId('car-card-gt3').click();
 		await page.getByTestId('livery-cobalt').click();
 		await page.getByTestId('handling-pro').click();
 		await expect(page.getByTestId('mode-race')).toHaveAttribute('aria-pressed', 'true');
 
 		// Reload and confirm garage & RaceConfig selections persisted
 		await page.reload();
-		await expect(page.getByTestId('main-menu')).toContainText('Formula V10 · Pro');
+		await expect(page.getByTestId('main-menu')).toContainText('Apex GT3 · Pro');
+		await expect(page.getByTestId('menu-driver-wallet')).toContainText('Driver Lv.1');
 		await expect(page.getByTestId('main-menu')).toContainText('Monza Straights');
 		await expect(page.getByTestId('main-menu')).toContainText('5L · ACE · MAN · 12 CARS');
 

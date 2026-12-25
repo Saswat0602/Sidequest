@@ -6,6 +6,7 @@
 		HandlingPreset,
 		LiveryOption
 	} from '#lib/games/kerb-racing/physics/catalog.js';
+	import { KERB_MAX_DRIVER_LEVEL } from '#lib/games/kerb-racing/progression/economy.js';
 	import type {
 		RaceConfig,
 		SessionMode,
@@ -14,6 +15,7 @@
 	import { TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 	import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
 	import { platformPrefs } from '#lib/platform/preferences.svelte.js';
+	import { getLevelProgress, type WalletState } from '#lib/platform/progression/economy.js';
 	import { themeState, toggleThemeMode } from '#lib/platform/theme.svelte.js';
 	import KeycapBadges from '#lib/platform/ui/KeycapBadges.svelte';
 
@@ -25,6 +27,7 @@
 		mode: SessionMode;
 		raceConfig: RaceConfig;
 		record: TrackRecord;
+		wallet: WalletState;
 		muted: boolean;
 		onDriveNow: () => void;
 		onOpenSelect: () => void;
@@ -39,11 +42,14 @@
 		mode,
 		raceConfig,
 		record,
+		wallet,
 		muted,
 		onDriveNow,
 		onOpenSelect,
 		onToggleMute
 	}: Props = $props();
+
+	const lv = $derived(getLevelProgress(wallet.xp, KERB_MAX_DRIVER_LEVEL));
 
 	const totalGridCars = $derived(raceConfig.gridRivals + 1);
 	const controlBindings = $derived(
@@ -72,7 +78,7 @@
 				<div class="flex items-center gap-2">
 					<span class="h-3 w-1 bg-[#b92b27]"></span>
 					<span
-						class="text-[11px] font-semibold tracking-[0.2em] text-(--ka-hud-secondary) uppercase"
+						class="text-[11px] font-semibold tracking-[0.18em] text-(--ka-hud-secondary) uppercase"
 					>
 						Sim-Cade Circuit
 					</span>
@@ -153,6 +159,19 @@
 					<dd class="font-mono font-semibold text-(--ka-hud-ink) tabular-nums">
 						{formatLapTime(record.bestLapSeconds)}
 					</dd>
+				</div>
+
+				<div class="py-2.5" data-testid="menu-driver-wallet">
+					<div class="flex items-center justify-between font-mono text-[11px] tabular-nums">
+						<span class="font-bold text-(--ka-hud-ink)">Driver Lv.{lv.level}</span>
+						<span class="font-bold text-(--ka-warn-ink)">{wallet.coins} Cr</span>
+					</div>
+					<div class="mt-1.5 h-1.5 w-full overflow-hidden bg-(--ka-hud-track)">
+						<div
+							class="h-full bg-[#b92b27]"
+							style={`width: ${Math.round(lv.progress * 100)}%`}
+						></div>
+					</div>
 				</div>
 			</dl>
 		</div>

@@ -67,6 +67,7 @@
 	interface Props {
 		track?: TrackDefinition;
 		liveryHex?: string;
+		upgradeTier?: number;
 		tuning?: VehicleTuning;
 		atmosphere?: TrackAtmosphereMode;
 		mode?: SessionMode;
@@ -74,7 +75,7 @@
 		phase?: AppPhase;
 		muted?: boolean;
 		hud: HudState;
-		onLapComplete?: (lapTimeSeconds: number) => void;
+		onLapComplete?: (lapTimeSeconds: number, lapWallHits: number) => void;
 		onBestGhostUpdated?: (lapTimeSeconds: number, samples: readonly GhostSample[]) => void;
 		onSessionFinish?: (summary: SessionResultSummary) => void;
 		onPauseToggle?: () => void;
@@ -85,6 +86,7 @@
 	let {
 		track = CLUB_CIRCUIT,
 		liveryHex = '#b92b27',
+		upgradeTier = 0,
 		tuning = DEFAULT_VEHICLE_TUNING,
 		atmosphere = 'auto',
 		mode = 'race',
@@ -247,6 +249,7 @@
 							track,
 							atmosphere,
 							liveryHex,
+							upgradeTier,
 							prevPoses,
 							currPoses
 						});
@@ -439,6 +442,7 @@
 			tuning,
 			atmosphere,
 			liveryHex,
+			upgradeTier,
 			raceConfig,
 			prevPoses,
 			currPoses,

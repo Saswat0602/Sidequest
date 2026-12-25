@@ -110,7 +110,8 @@ test.describe('Multi-game Hub launcher', () => {
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'day');
 		await page.getByTestId('open-select-btn').click();
 		await page.getByTestId('atmosphere-night').click();
-		await page.getByTestId('car-card-v10').click();
+		await expect(page.getByTestId('car-card-v10')).toBeDisabled();
+		await page.getByTestId('car-card-gt3').click();
 		await page.getByTestId('select-back-btn').click();
 
 		// Verify guest sessionStorage does NOT leak into a fresh browser context (ephemeral on session close)

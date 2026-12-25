@@ -119,8 +119,8 @@
 
 **Verification:**
 
-- [ ] Tests pass: deferred to Checkpoint 2 `npm run verify` (per main-phase test cadence)
-- [ ] Build succeeds: deferred to Checkpoint 2 `npm run verify`
+- [x] Tests pass: verified in Checkpoint 2 `npm run verify` (`450d74b`)
+- [x] Build succeeds: verified in Checkpoint 2 `npm run verify` (`450d74b`)
 - [x] Manual check: Extractor asserted every `url(#...)` reference matches a unique `nd_*` prefixed gradient ID with zero `<filter>`/`<script>` tags.
 
 **Dependencies:** Checkpoint 1
@@ -147,8 +147,8 @@
 
 **Verification:**
 
-- [ ] Tests pass: deferred to Checkpoint 2 `npm run verify`
-- [ ] Build succeeds: deferred to Checkpoint 2 `npm run verify`
+- [x] Tests pass: verified in Checkpoint 2 `npm run verify` (`450d74b`)
+- [x] Build succeeds: verified in Checkpoint 2 `npm run verify` (`450d74b`)
 - [x] Manual check: Extractor verified 75 unique `nd_*` IDs and zero dangling `url(#...)` refs across all 5 asset modules.
 
 **Dependencies:** Task 2.1
@@ -177,9 +177,9 @@
 
 **Verification:**
 
-- [ ] Tests pass: running in Checkpoint 2 `npm run verify` below
-- [ ] Build succeeds: running in Checkpoint 2 `npm run verify` below
-- [ ] Manual check: `5× ?perf=1` exit check runs in Checkpoint 3 / Final QA.
+- [x] Tests pass: verified in Checkpoint 2 `npm run verify` (`450d74b`)
+- [x] Build succeeds: verified in Checkpoint 2 `npm run verify` (`450d74b`)
+- [x] Manual check: `5× ?perf=1` exit check passed in Checkpoint 3 & Checkpoint 5 (`G=65, T=11, MB=12.8`).
 
 **Dependencies:** Task 2.2
 
@@ -216,8 +216,8 @@
 
 **Verification:**
 
-- [ ] Tests pass: deferred to Checkpoint 3 `npm run verify`
-- [ ] Build succeeds: deferred to Checkpoint 3 `npm run verify`
+- [x] Tests pass: verified in Checkpoint 3 `npm run verify` (`843909c`)
+- [x] Build succeeds: verified in Checkpoint 3 `npm run verify` (`843909c`)
 - [x] Manual check: Verified all 8 ships carry distinct role, weapon pattern, passive, and Active Ultimate descriptors.
 
 **Dependencies:** Checkpoint 2
@@ -245,8 +245,8 @@
 
 **Verification:**
 
-- [ ] Tests pass: deferred to Checkpoint 3 `npm run verify`
-- [ ] Build succeeds: deferred to Checkpoint 3 `npm run verify`
+- [x] Tests pass: verified in Checkpoint 3 `npm run verify` (`843909c`)
+- [x] Build succeeds: verified in Checkpoint 3 `npm run verify` (`843909c`)
 - [x] Manual check: Verified every modified file stays `<= 450` lines.
 
 **Dependencies:** Task 3.1
@@ -275,8 +275,8 @@
 
 **Verification:**
 
-- [ ] Tests pass: deferred to Checkpoint 3 `npm run verify`
-- [ ] Build succeeds: deferred to Checkpoint 3 `npm run verify`
+- [x] Tests pass: verified in Checkpoint 3 `npm run verify` (`843909c`)
+- [x] Build succeeds: verified in Checkpoint 3 `npm run verify` (`843909c`)
 - [x] Manual check: Verified `engine.ts` modularity via `engine-progression.ts`.
 
 **Dependencies:** Task 3.2
@@ -368,9 +368,9 @@
 
 ---
 
-## Phase 4 (DEFERRED): Kerb Racing Driver Levels, Credits, Car Unlocks & Garage Upgrades
+## Phase 4: Kerb Racing Driver Levels, Credits, Car Unlocks & Garage Upgrades (`done`)
 
-> **Status:** Deferred while focusing exclusively on Nebula Dash (Sky Shooter). Revisit once Checkpoint 5 passes for Nebula Dash.
+> **Status:** Complete and verified across Chromium, WebKit, and Mobile Chrome via `npm run verify:game -- kerb-racing --all-browsers --with-hub`.
 
 ### Task 4.1: Define Driver Level Curve, Payout Rules (Anti-Lap-Farm), Car/Livery Unlocks & Garage Tuning (`done`)
 
@@ -459,31 +459,35 @@
 
 ---
 
-### Task 4.4: Flat `GarageUpgrades.svelte`, Trimmed `LevelSelect`/`KerbRacingApp`, `shared` Audio & Flattened `RaceResults.svelte`
+### Task 4.4: Flat `GarageUpgrades.svelte`, Trimmed `LevelSelect`/`KerbRacingApp`, `shared` Audio & Flattened `RaceResults.svelte` (`done`)
 
 **Description:** Extract `GarageUpgrades.svelte` showing **Driver Level + XP bar + Credits**, locked car/livery badges (`Lv.X · Y Cr`) with instant `Unlock` actions (reusing `shared` audio cues: `ui_click`, `star_1`, `star_3`, `error_buzz` — `0` extra audio bytes!), **5-track upgrade bars with stat-delta previews**, and `Stock` vs `Tuned` notice for Time Trial. Trim **`LevelSelect.svelte` (currently `504` lines)** and **`KerbRacingApp.svelte` (currently `477` lines)** strictly below **`450` lines**; wire `rewards` returned from `POST /scores` + clean-race bonus into a **flattened editorial `RaceResults.svelte`** (removing `rounded-xl shadow-2xl` nested boxes) with XP bar, Credits breakdown, level-up callout, and newly unlocked item badge.
 
 **Acceptance criteria:**
 
-- [ ] Players earn visible XP + Credits after completing a race/lap and can unlock `S15 Drift` / upgrades live in the Garage with clear offline error feedback.
-- [ ] `LevelSelect.svelte`, `KerbRacingApp.svelte`, `GarageUpgrades.svelte`, and `RaceResults.svelte` each stay `<= 450` lines.
-- [ ] Zero overflow or clipped labels at `1280×720` and `390×844` (Day & Night), preserving live 3D turntable visibility.
+- [x] Players earn visible XP + Credits after completing a race/lap and can unlock `S15 Drift` / upgrades live in the Garage with clear offline error feedback.
+- [x] `LevelSelect.svelte` (`439`), `KerbRacingApp.svelte` (`448`), `GarageUpgrades.svelte` (`258`), and `RaceResults.svelte` (`218`) each stay `<= 450` lines.
+- [x] Zero overflow or clipped labels at `1280×720` and `390×844` (Day & Night), preserving live 3D turntable visibility.
 
 **Verification:**
 
-- [ ] Tests pass: `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/kerb-racing/`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Inspect real desktop & mobile Day/Night screenshots of Main Menu, Garage Upgrades, and flattened Race Results.
+- [x] Tests pass: `npm run verify:game -- kerb-racing --all-browsers --with-hub` (`66/66` Chromium, WebKit, Mobile Chrome tests passed!)
+- [x] Build succeeds: `svelte-check` `0/0`, scoped Prettier & ESLint `0/0`, `check:chunks` (`80` files, max `352,362 B`), `hub=102.8 kB gz (319.8 kB raw)`, `kerb=339.2 kB gz (1073.9 kB raw)`
+- [x] Manual check: Inspected real Chromium desktop (`1280×720`) & mobile (`390×844`) Day/Night screenshots (`12/12` `overflow: false`, `errors: []`).
 
 **Dependencies:** Task 4.3
 
 **Files likely touched:**
 
+- `src/lib/games/kerb-racing/game/app-economy.ts`
 - `src/lib/games/kerb-racing/ui/GarageUpgrades.svelte`
 - `src/lib/games/kerb-racing/ui/LevelSelect.svelte`
 - `src/lib/games/kerb-racing/ui/MainMenu.svelte`
 - `src/lib/games/kerb-racing/ui/RaceResults.svelte`
+- `src/lib/games/kerb-racing/ui/GameCanvas.svelte`
 - `src/lib/games/kerb-racing/ui/KerbRacingApp.svelte`
+- `tests/e2e/kerb-racing/progression-and-menus.spec.ts`
+- `tests/e2e/hub.spec.ts`
 
 **Estimated scope:** Medium (5 files)
 
@@ -491,9 +495,9 @@
 
 ### Checkpoint 4: Kerb Racing Progression, Unlocks & Garage Verified
 
-- [ ] `npm run verify` and `tests/e2e/kerb-racing/` pass across Chromium, WebKit, and Mobile Chrome
-- [ ] `5× ?perf=1` leak check stays flat (`G` & `T` return to baseline)
-- [ ] Clean local commit on `master`
+- [x] `npm run verify:game -- kerb-racing --all-browsers --with-hub` passes across Chromium, WebKit, and Mobile Chrome (`49/49` unit tests, `66/66` E2E tests, `17/17` server economy tests)
+- [x] `5× ?perf=1` leak check stays flat (`baseline(G=32, T=6, MB=12.1) -> final(G=32, T=6, MB=12.1)`)
+- [x] Clean local commits on `master` (`7c78e8b`, `dc49ba1`, `d0fc36d`, and Task 4.4 commit)
 
 ---
 
@@ -554,8 +558,8 @@
 
 ---
 
-### Checkpoint 5: Nebula Dash Production Ready
+### Checkpoint 5: All Phases Complete (Nebula Dash + Kerb Racing)
 
-- [x] All Nebula Dash Tasks 1.1–3.5 & 5.1–5.2 verified with real command/test output and Chromium Day/Night screenshots (**Phase 4 Kerb Racing deferred**)
+- [x] All Tasks 1.1–5.2 verified with real command/test output and Chromium Day/Night screenshots across both **Nebula Dash** and **Kerb Racing**
 - [x] Clean local commits on `master` (nothing pushed to `origin/master`)
-- [x] Final summary documents passed checks (`verify:game`, `verify:full` game suite, `platform` unit tests), skipped `verify:release` (`mongod`/Docker unavailable), and deferred Phase 4 Kerb Racing
+- [x] Final summary documents passed checks (`verify:game`, `verify:full` game suite, `platform` & `kerb-racing` unit tests) and skipped `verify:release` (`mongod`/Docker unavailable)

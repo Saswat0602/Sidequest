@@ -1,17 +1,15 @@
 <script lang="ts">
 	import { formatLapTime } from '#lib/games/kerb-racing/game/hud-state.svelte.js';
-	import {
-		CAR_SPECS,
-		HANDLING_PRESETS,
-		LIVERIES,
-		type CarId,
-		type HandlingPresetId,
-		type LiveryId
+	import type {
+		CarId,
+		HandlingPresetId,
+		LiveryId
 	} from '#lib/games/kerb-racing/physics/catalog.js';
 	import {
 		MAX_GRID_RIVALS,
 		RACE_LAP_OPTIONS,
 		type AiDifficultyId,
+		type GarageUpgrades,
 		type MedalTier,
 		type RaceConfig,
 		type RaceLapOption,
@@ -23,6 +21,8 @@
 	import { TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 	import { ClosedSpline } from '#lib/games/kerb-racing/track/spline.js';
 	import type { TrackDefinition, TrackDirection } from '#lib/games/kerb-racing/track/types.js';
+	import GarageUpgradesPanel from '#lib/games/kerb-racing/ui/GarageUpgrades.svelte';
+	import type { WalletState } from '#lib/platform/progression/economy.js';
 	import { themeState } from '#lib/platform/theme.svelte.js';
 
 	interface Props {
@@ -34,6 +34,12 @@
 		selectedMode: SessionMode;
 		raceConfig: RaceConfig;
 		records: Readonly<Record<string, TrackRecord>>;
+		wallet: WalletState;
+		unlockedCars: readonly CarId[];
+		unlockedLiveries: readonly LiveryId[];
+		carUpgrades: GarageUpgrades;
+		shopBusyKey: string | null;
+		shopError: string | null;
 		onSelectTrack: (id: string) => void;
 		onSelectCar: (id: CarId) => void;
 		onSelectLivery: (id: LiveryId) => void;
@@ -46,6 +52,7 @@
 		onSelectGridRivals: (count: number) => void;
 		onSelectTransmission: (mode: TransmissionMode) => void;
 		onToggleRacingLine: () => void;
+		onPurchase: (kind: 'car' | 'livery' | 'upgrade', itemId: string) => void;
 		onLaunch: () => void;
 		onBack: () => void;
 	}
@@ -59,6 +66,12 @@
 		selectedMode,
 		raceConfig,
 		records,
+		wallet,
+		unlockedCars,
+		unlockedLiveries,
+		carUpgrades,
+		shopBusyKey,
+		shopError,
 		onSelectTrack,
 		onSelectCar,
 		onSelectLivery,
@@ -71,6 +84,7 @@
 		onSelectGridRivals,
 		onSelectTransmission,
 		onToggleRacingLine,
+		onPurchase,
 		onLaunch,
 		onBack
 	}: Props = $props();
@@ -244,7 +258,7 @@
 							</div>
 						</div>
 						{#if sil}
-							<svg viewBox="0 0 64 64" class="h-11 w-11 shrink-0" aria-hidden="true">
+							<svg viewBox="0 0 64 64" class="h-12 w-12 shrink-0" aria-hidden="true">
 								<path
 									d={sil.d}
 									fill="none"
@@ -404,101 +418,22 @@
 			</div>
 		</section>
 
-		<!-- Car Class, Livery & Handling -->
-		<section class="mt-4 flex flex-col gap-3.5" aria-label="Garage">
-			<div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-				{#each CAR_SPECS as car (car.id)}
-					{@const active = selectedCarId === car.id}
-					<button
-						type="button"
-						data-testid={`car-card-${car.id}`}
-						aria-pressed={active}
-						onclick={() => onSelectCar(car.id)}
-						class={`rounded border p-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none ${
-							active
-								? 'border-[#b92b27] bg-(--ka-warn-bg)'
-								: 'border-(--ka-hud-border) hover:border-(--ka-border-strong)'
-						}`}
-					>
-						<div class="flex items-center justify-between gap-1.5">
-							<span class="text-xs font-bold text-(--ka-hud-ink)">{car.name}</span>
-							<span class="font-mono text-[9px] text-(--ka-hud-secondary)">{car.drivetrain}</span>
-						</div>
-						<div class="mt-2 space-y-1 text-[9px] text-(--ka-hud-muted)">
-							<div class="flex items-center gap-1.5">
-								<span class="w-8 uppercase">Spd</span>
-								<div class="h-1 flex-1 overflow-hidden bg-(--ka-hud-track)">
-									<div
-										class={`h-full ${active ? 'bg-[#b92b27]' : 'bg-(--ka-hud-ink)'}`}
-										style={`width: ${car.stats.speed}%`}
-									></div>
-								</div>
-							</div>
-							<div class="flex items-center gap-1.5">
-								<span class="w-8 uppercase">Grp</span>
-								<div class="h-1 flex-1 overflow-hidden bg-(--ka-hud-track)">
-									<div
-										class={`h-full ${active ? 'bg-[#b92b27]' : 'bg-(--ka-hud-ink)'}`}
-										style={`width: ${car.stats.handling}%`}
-									></div>
-								</div>
-							</div>
-							<div class="flex items-center gap-1.5">
-								<span class="w-8 uppercase">Dft</span>
-								<div class="h-1 flex-1 overflow-hidden bg-(--ka-hud-track)">
-									<div
-										class={`h-full ${active ? 'bg-[#b92b27]' : 'bg-(--ka-hud-ink)'}`}
-										style={`width: ${car.stats.drift}%`}
-									></div>
-								</div>
-							</div>
-						</div>
-					</button>
-				{/each}
-			</div>
-
-			<div class="flex flex-wrap items-center justify-between gap-3">
-				<div class="flex flex-wrap items-center gap-2">
-					<span
-						class="text-[10px] font-semibold tracking-[0.16em] text-(--ka-hud-secondary) uppercase"
-					>
-						Livery
-					</span>
-					{#each LIVERIES as livery (livery.id)}
-						{@const active = selectedLiveryId === livery.id}
-						<button
-							type="button"
-							data-testid={`livery-${livery.id}`}
-							aria-label={livery.name}
-							aria-pressed={active}
-							onclick={() => onSelectLivery(livery.id)}
-							class={`h-6 w-6 rounded-full border-2 transition focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none ${
-								active ? 'scale-110 border-(--ka-hud-ink)' : 'border-(--ka-hud-border)'
-							}`}
-							style={`background-color: ${livery.hex}`}
-						></button>
-					{/each}
-				</div>
-
-				<div class="flex items-center gap-1.5">
-					<span
-						class="text-[10px] font-semibold tracking-[0.16em] text-(--ka-hud-secondary) uppercase"
-					>
-						Assist
-					</span>
-					{#each HANDLING_PRESETS as preset (preset.id)}
-						<button
-							type="button"
-							data-testid={`handling-${preset.id}`}
-							aria-pressed={selectedHandling === preset.id}
-							onclick={() => onSelectHandling(preset.id)}
-							class={optionClass(selectedHandling === preset.id)}
-						>
-							{preset.name}
-						</button>
-					{/each}
-				</div>
-			</div>
-		</section>
+		<!-- Car Class, Livery, Handling & Garage Upgrades -->
+		<GarageUpgradesPanel
+			{wallet}
+			{unlockedCars}
+			{unlockedLiveries}
+			{carUpgrades}
+			{selectedCarId}
+			{selectedLiveryId}
+			{selectedHandling}
+			{selectedMode}
+			busyKey={shopBusyKey}
+			{shopError}
+			{onSelectCar}
+			{onSelectLivery}
+			{onSelectHandling}
+			{onPurchase}
+		/>
 	</div>
 </div>
