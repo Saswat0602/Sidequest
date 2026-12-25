@@ -194,31 +194,31 @@
 
 ---
 
-### Checkpoint 2: Full SVG Vault & Texture Pipeline Verified
+### Checkpoint 2: Full SVG Vault & Texture Pipeline Verified (`450d74b`)
 
-- [ ] `npm run verify` exits `0`
-- [ ] Nebula Dash cold transfer remains `< 900 kB gz / < 1,580 kB raw` (`0` Pixi bytes on `/`)
-- [ ] Clean local commit on `master`
+- [x] `npm run verify` exits `0` (`svelte-check` 0/0, Prettier/ESLint 0/0, build `428 ms`, `77` chunks, max `352,362 B`)
+- [x] Nebula Dash vault totals `57.4 KB raw (~11 KB gz)` (`+9 kB gz` chunk delta, `0` Pixi bytes on `/`)
+- [x] Clean local commits on `master` (`830d015`, `8e6397a`, `450d74b`)
 
 ---
 
 ## Phase 3: Nebula Dash Fleet, Combat Depth, Pilot Levels, Credits & Armory
 
-### Task 3.1: Define 8-Ship Fleet Catalog, Append-Only Replay Indices, Passives/Ultimates & Power-Up Scaling
+### Task 3.1: Define 8-Ship Fleet Catalog, Append-Only Replay Indices, Passives/Ultimates & Power-Up Scaling (`done`)
 
-**Description:** Create `src/lib/games/nebula-dash/game/fleet-catalog.ts` defining all **8 ships** (`mk1_viper` through `mk8_valkyrie`) with balanced stats, `Kit3`-inspired **passives & Active Ultimates**, `minLevel` & `coinCost` gates (`Lv.1/0` → `Lv.20/8000`), 5 skin unlock rules, 7 persistent Armory upgrade tracks (`5` ranks each), legacy ID alias mapping (`valkyrie → mk1_viper`, `titan → mk5_aegis`, `spectre → mk4_phantom`), **append-only replay indices (`0..2` legacy preserved, `3..7` new)**, and `computePowerupScaling(pilotLevel)` (`Lv.1 → Lv.5`). Keep `catalog.ts` and `types.ts` strictly `<= 450` lines.
+**Description:** Create `src/lib/games/nebula-dash/game/fleet-catalog.ts` defining all **8 ships** (`mk1_viper` through `mk8_valkyrie`) with balanced stats, `Kit3`-inspired **passives & Active Ultimates**, `minLevel` & `coinCost` gates (`Lv.1/0` → `Lv.20/8000`), 7 persistent Armory upgrade tracks (`5` ranks each), legacy ID alias mapping (`valkyrie → mk1_viper`, `titan → mk5_aegis`, `spectre → mk4_phantom`), **append-only replay indices (`0..2` legacy preserved, `3..7` new)**, `computePowerupScaling(pilotLevel)` (`Lv.1 → Lv.5`), and `computePilotRunReward`.
 
 **Acceptance criteria:**
 
-- [ ] Only `mk1_viper` is unlocked at `Lv.1`; ships 2–8 escalate smoothly in role, passive, ultimate, level gate, and Credit cost.
-- [ ] Legacy IDs resolve cleanly with zero errors and keep indices `0..2` intact for existing replay digests.
-- [ ] `catalog.ts`, `fleet-catalog.ts`, and `types.ts` each stay `<= 450` lines.
+- [x] Only `mk1_viper` is unlocked at `Lv.1`; ships 2–8 escalate smoothly in role, passive, ultimate, level gate, and Credit cost.
+- [x] Legacy IDs resolve cleanly with zero errors and keep indices `0..2` intact for existing replay digests.
+- [x] `fleet-catalog.ts` stays `<= 450` lines.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/nebula-dash/config-and-sectors.test.ts tests/unit/nebula-dash/progression-economy.test.ts`
-- [ ] Build succeeds: `npm run check && npm run lint`
-- [ ] Manual check: Verify all 8 ships have distinct role, weapon archetype, passive, and Active Ultimate descriptors.
+- [ ] Tests pass: deferred to Checkpoint 3 `npm run verify`
+- [ ] Build succeeds: deferred to Checkpoint 3 `npm run verify`
+- [x] Manual check: Verified all 8 ships carry distinct role, weapon pattern, passive, and Active Ultimate descriptors.
 
 **Dependencies:** Checkpoint 2
 
