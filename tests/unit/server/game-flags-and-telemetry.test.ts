@@ -308,6 +308,36 @@ describe('cookieless game telemetry validation, aggregation & API route', () => 
 			$set: { gameSlug: 'neon-dash', day: '2026-12-11', updatedAt: fixedDate }
 		});
 		expect(opts).toEqual({ upsert: true });
+
+		for (const evt of ['level_up', 'purchase_item', 'unlock_item'] as const) {
+			expect(validateGameTelemetryPayload({ gameSlug: 'nebula-dash', event: evt })).toEqual({
+				gameSlug: 'nebula-dash',
+				event: evt
+			});
+		}
+		updateOne.mockClear();
+		await Promise.all([
+			recordCookielessGameTelemetry({
+				telemetry: { gameSlug: 'nebula-dash', event: 'level_up' },
+				collection: mockCollection,
+				now: fixedDate
+			}),
+			recordCookielessGameTelemetry({
+				telemetry: { gameSlug: 'nebula-dash', event: 'purchase_item' },
+				collection: mockCollection,
+				now: fixedDate
+			}),
+			recordCookielessGameTelemetry({
+				telemetry: { gameSlug: 'nebula-dash', event: 'unlock_item' },
+				collection: mockCollection,
+				now: fixedDate
+			})
+		]);
+		expect(updateOne).toHaveBeenCalledOnce();
+		expect(updateOne.mock.calls[0]?.[1]).toEqual({
+			$inc: { levelUps: 1, purchases: 1, unlocks: 1 },
+			$set: { gameSlug: 'nebula-dash', day: '2026-12-11', updatedAt: fixedDate }
+		});
 		infoSpy.mockRestore();
 	});
 

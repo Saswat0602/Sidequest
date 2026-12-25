@@ -1,6 +1,7 @@
 import { scrubSensitiveText } from '#lib/platform/observability/error-sanitizer.js';
 
-export type ClientTelemetryEventKind = 'game_start' | 'game_load_ms' | 'game_crash';
+export type ClientTelemetryEventKind =
+	'game_start' | 'game_load_ms' | 'game_crash' | 'level_up' | 'purchase_item' | 'unlock_item';
 
 export interface ClientGameTelemetryInput {
 	readonly gameSlug: string;

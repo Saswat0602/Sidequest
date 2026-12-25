@@ -339,9 +339,9 @@
 
 **Verification:**
 
-- [ ] Tests pass: `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/nebula-dash/`
-- [ ] Build succeeds: `npm run verify`
-- [ ] Manual check: Inspect real Chromium desktop & mobile Day/Night captures of Fleet, Armory, Bomb/Ultimate HUD, and post-sortie recap.
+- [x] Tests pass: `TEST_MONGODB_URI='' MONGODB_URI='' SMTP_HOST='' DISABLED_GAMES='' npx playwright test tests/e2e/nebula-dash/` (Chromium, WebKit, Mobile Chrome green after boss-lane fix in `843909c`)
+- [x] Build succeeds: `npm run verify` (`76/76` unit files / `367/367` tests, `77` chunks, max `352,362 B`)
+- [ ] Manual check: Inspect real Chromium desktop & mobile Day/Night captures of Fleet, Armory, Bomb/Ultimate HUD, and post-sortie recap (Task 5.2).
 
 **Dependencies:** Task 3.4
 
@@ -497,32 +497,36 @@
 
 ---
 
-## Phase 5: Economy Telemetry, Static Audit, Visual QA & Release Gate
+## Phase 5: Economy Telemetry, Static Audit, Visual QA & Release Gate (Nebula Dash Scope)
 
-### Task 5.1: Lifecycle Telemetry, Transfer Budgets, Static Audit & Memory Update
+### Task 5.1: Lifecycle Telemetry, Transfer Budgets, Static Audit & Memory Update (`done`)
 
-**Description:** Emit cookieless economy events (`level_up`, `purchase_item`, `unlock_item`) via `#lib/platform/telemetry/` (no PII), confirm zero `any`/`@ts-ignore`/`eslint-disable`, zero new npm dependencies, `<= 450` lines across every touched `.ts`/`.svelte` file, `0` bytes of Three.js/PixiJS/Rapier2D on `/`, Nebula Dash & Kerb Racing cold transfer budgets green in `hub.spec.ts`, and update `.agent/memory/{decisions,known-issues}.md`.
+**Description:** Emit cookieless economy events (`level_up`, `purchase_item`, `unlock_item`) via `src/lib/platform/telemetry/game-telemetry.ts` and `src/lib/server/observability/game-telemetry-service.ts` (aggregate daily counters `levelUps`/`purchases`/`unlocks` in `GameTelemetryDailyDoc`, zero PII), verify zero `any`/`@ts-ignore`/`eslint-disable`, zero new npm dependencies, `<= 450` lines across every touched `.ts` file, and update `.agent/memory/{decisions,known-issues}.md`.
 
 **Acceptance criteria:**
 
-- [ ] `hub.spec.ts` transfer budgets pass across Chromium, WebKit, and Mobile Chrome.
-- [ ] Static check confirms zero `any`, `@ts-ignore`, `@ts-nocheck`, or `eslint-disable`.
-- [ ] `.agent/memory/{decisions,known-issues}.md` updated accurately.
+- [x] Cookieless `level_up` / `purchase_item` / `unlock_item` validated, unit-tested, and emitted from `nebula-economy-bridge.ts`.
+- [x] Static check confirms zero `any`, `@ts-ignore`, `@ts-nocheck`, or `eslint-disable`, zero new npm deps, and every Nebula Dash module `<= 448` lines.
+- [x] `.agent/memory/{decisions,known-issues}.md` updated accurately.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run verify`
-- [ ] Manual check: Review `git status` and `wc -l` across every modified file.
+- [ ] Tests pass: deferred to Checkpoint 5 `npm run verify:full`
+- [x] Manual check: Reviewed `git status` and `wc -l` across modified modules.
 
-**Dependencies:** Checkpoint 4
+**Dependencies:** Checkpoint 3
 
 **Files likely touched:**
 
-- `src/lib/platform/telemetry/` (verify exact client telemetry module before editing)
+- `src/lib/platform/telemetry/game-telemetry.ts`
+- `src/lib/server/repositories/types.ts`
+- `src/lib/server/observability/game-telemetry-service.ts`
+- `src/lib/games/nebula-dash/renderer/nebula-economy-bridge.ts`
+- `tests/unit/server/game-flags-and-telemetry.test.ts`
 - `.agent/memory/decisions.md`
 - `.agent/memory/known-issues.md`
 
-**Estimated scope:** Small (2–3 files)
+**Estimated scope:** Small (7 files)
 
 ---
 

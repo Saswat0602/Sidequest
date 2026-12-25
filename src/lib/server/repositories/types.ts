@@ -293,6 +293,9 @@ export interface GameTelemetryDailyDoc {
 	readonly crashes?: number;
 	readonly loadSamples?: number;
 	readonly totalLoadMs?: number;
+	readonly levelUps?: number;
+	readonly purchases?: number;
+	readonly unlocks?: number;
 	readonly updatedAt: Date;
 }
 

@@ -42,6 +42,7 @@ import {
 	createPurchaseId,
 	submitServerPurchase
 } from '#lib/platform/progression/purchase-client.js';
+import { reportGameTelemetry } from '#lib/platform/telemetry/game-telemetry.js';
 import type { GameScoreSubmission } from '#lib/platform/progression/types.js';
 
 export type RewardStatus = 'idle' | 'pending' | 'queued' | 'below_minimum' | 'confirmed';
@@ -185,6 +186,12 @@ export async function executeNebulaPurchase(ctx: {
 		const nextSave = parseNebulaSave(res.purchase.state);
 		ctx.stateController?.applyAuthoritativeState(nextSave, res.purchase.revision);
 		void authState.refreshAccountOverview();
+		if (!res.purchase.duplicate) {
+			reportGameTelemetry({ gameSlug: 'nebula-dash', event: 'purchase_item' });
+			if (ctx.kind === 'ship' || ctx.kind === 'skin') {
+				reportGameTelemetry({ gameSlug: 'nebula-dash', event: 'unlock_item' });
+			}
+		}
 		return { ok: true, save: nextSave, duplicate: res.purchase.duplicate };
 	}
 	const outcome = applyNebulaPurchase(ctx.save, {
@@ -194,6 +201,12 @@ export async function executeNebulaPurchase(ctx: {
 	});
 	if (!outcome.ok) return { ok: false, error: outcome.error };
 	ctx.stateController?.save(outcome.save);
+	if (!outcome.duplicate) {
+		reportGameTelemetry({ gameSlug: 'nebula-dash', event: 'purchase_item' });
+		if (ctx.kind === 'ship' || ctx.kind === 'skin') {
+			reportGameTelemetry({ gameSlug: 'nebula-dash', event: 'unlock_item' });
+		}
+	}
 	return { ok: true, save: outcome.save, duplicate: outcome.duplicate };
 }
 
@@ -212,6 +225,7 @@ export function applyGuestRunRewards(save: NebulaSaveData, report: NebulaRunRepo
 		creditMagnetRank: report.dailyMode ? 0 : econ.permUpgrades.credit_magnet
 	});
 	const rewards = applyRunRewardToWallet(econ.wallet, delta, PILOT_MAX_LEVEL);
+	if (rewards.leveledUp) reportGameTelemetry({ gameSlug: 'nebula-dash', event: 'level_up' });
 	return { save: { ...save, wallet: rewards.wallet }, rewards };
 }
 
@@ -219,6 +233,7 @@ export function applyServerRunRewards(
 	save: NebulaSaveData,
 	rewards: RunRewardSummary
 ): NebulaSaveData {
+	if (rewards.leveledUp) reportGameTelemetry({ gameSlug: 'nebula-dash', event: 'level_up' });
 	return { ...save, wallet: rewards.wallet };
 }
 
