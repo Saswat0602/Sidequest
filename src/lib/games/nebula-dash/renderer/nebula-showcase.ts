@@ -66,7 +66,7 @@ export class NebulaShowcaseStage {
 		readonly onSelectSkin: (skinId: ShipSkinId) => void;
 		readonly onPurchaseSkin: (skinId: ShipSkinId) => void;
 	}) {
-		this.root = el('div', 'flex h-full min-w-0 flex-col justify-between gap-2.5');
+		this.root = el('div', 'flex h-full min-w-0 flex-col justify-center gap-4');
 
 		// Sleek Tactical Fighter Hangar Bay (3-column hero: Specs | Floating Ship | Unlock Progress)
 		const stage = el('div', 'nd-stage flex flex-col gap-2 p-3.5');
@@ -93,10 +93,10 @@ export class NebulaShowcaseStage {
 		leftInfo.append(this.nameEl, this.roleEl, this.descEl);
 
 		// Center floating starfighter
-		const shipFrame = el('div', 'flex h-28 items-center justify-center sm:h-32');
+		const shipFrame = el('div', 'flex h-32 items-center justify-center sm:h-40');
 		this.imgEl = document.createElement('img');
 		this.imgEl.alt = 'Selected starfighter showcase';
-		this.imgEl.className = 'nd-ship-float h-28 w-28 object-contain sm:h-32 sm:w-32';
+		this.imgEl.className = 'nd-ship-float h-32 w-32 object-contain sm:h-36 sm:w-36';
 		shipFrame.append(this.imgEl);
 
 		// Right weapon/unlock telemetry inside stage
@@ -104,7 +104,7 @@ export class NebulaShowcaseStage {
 		const mkChip = (label: string) => {
 			const box = el('div', 'border-l-2 pl-2');
 			box.style.borderColor = 'rgba(83,199,214,0.4)';
-			const val = el('span', 'block truncate font-semibold text-white', '');
+			const val = el('span', 'block leading-snug font-semibold text-white', '');
 			const k = el('span', 'block font-mono text-[9px] tracking-wider uppercase', label);
 			k.style.color = '#7c94ab';
 			box.append(k, val);
