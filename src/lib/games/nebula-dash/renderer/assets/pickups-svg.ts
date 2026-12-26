@@ -9,7 +9,7 @@ export const NEBULA_PICKUP_SVGS = {
 	pu_beam: {
 		w: 54,
 		h: 54,
-		svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 54"><defs><linearGradient id="nd_pu_beam_pu3_g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a98cc9"/><stop offset="100%" stop-color="#4338ca"/></linearGradient></defs><polygon points="27,3 48,15 48,39 27,51 6,39 6,15" fill="url(#nd_pu_beam_pu3_g)" stroke="#9edbe0" stroke-width="2.4" stroke-linejoin="round"/><text x="27" y="34" text-anchor="middle" font-family="Orbitron, sans-serif" font-weight="800" font-size="22" fill="#ffffff">L</text></svg>`
+		svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 54"><defs><linearGradient id="nd_pu_beam_pu3_g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a98cc9"/><stop offset="100%" stop-color="#4338ca"/></linearGradient></defs><polygon points="27,3 48,15 48,39 27,51 6,39 6,15" fill="url(#nd_pu_beam_pu3_g)" stroke="#9edbe0" stroke-width="2.4" stroke-linejoin="round"/><path d="M21 17 H26 V32 H34 V37 H21 Z" fill="#ffffff"/></svg>`
 	},
 	pu_shield: {
 		w: 54,
@@ -29,12 +29,12 @@ export const NEBULA_PICKUP_SVGS = {
 	pu_weapon_power: {
 		w: 54,
 		h: 54,
-		svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 54"><defs><linearGradient id="nd_pu_weapon_power_pu1_g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e3969b"/><stop offset="100%" stop-color="#8f2220"/></linearGradient></defs><polygon points="27,3 48,15 48,39 27,51 6,39 6,15" fill="url(#nd_pu_weapon_power_pu1_g)" stroke="#dfc36c" stroke-width="2.4" stroke-linejoin="round"/><text x="27" y="34" text-anchor="middle" font-family="Orbitron, sans-serif" font-weight="800" font-size="22" fill="#ffffff">P</text></svg>`
+		svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 54"><defs><linearGradient id="nd_pu_weapon_power_pu1_g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e3969b"/><stop offset="100%" stop-color="#8f2220"/></linearGradient></defs><polygon points="27,3 48,15 48,39 27,51 6,39 6,15" fill="url(#nd_pu_weapon_power_pu1_g)" stroke="#dfc36c" stroke-width="2.4" stroke-linejoin="round"/><path d="M20 17 H29 A6 6 0 0 1 29 29 H25 V37 H20 Z M25 21.5 V24.5 H28.5 A1.5 1.5 0 0 0 28.5 21.5 Z" fill="#ffffff" fill-rule="evenodd"/></svg>`
 	},
 	pu_mega_nuke: {
 		w: 54,
 		h: 54,
-		svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 54"><circle cx="27" cy="27" r="23" fill="#242522" stroke="#d4ab4e" stroke-width="2.6"/><circle cx="27" cy="29" r="11" fill="#c9433e" stroke="#e8d79e" stroke-width="2"/><rect x="24" y="12" width="6" height="7" rx="1.5" fill="#d4ab4e"/><text x="27" y="34" text-anchor="middle" font-family="Orbitron, sans-serif" font-weight="800" font-size="14" fill="#ffffff">B</text></svg>`
+		svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 54"><circle cx="27" cy="27" r="23" fill="#242522" stroke="#d4ab4e" stroke-width="2.6"/><circle cx="27" cy="29" r="11" fill="#c9433e" stroke="#e8d79e" stroke-width="2"/><rect x="24" y="12" width="6" height="7" rx="1.5" fill="#d4ab4e"/><path d="M23 23 H28.5 A2.8 2.8 0 0 1 28.5 28.6 H29 A3 3 0 0 1 29 34.6 H23 Z M25.5 25 V27.5 H28 A1.25 1.25 0 0 0 28 25 Z M25.5 29.8 V32.6 H28.5 A1.4 1.4 0 0 0 28.5 29.8 Z" fill="#ffffff" fill-rule="evenodd"/></svg>`
 	},
 	pu_magnet: {
 		w: 54,
@@ -44,12 +44,12 @@ export const NEBULA_PICKUP_SVGS = {
 	pu_spread_shot: {
 		w: 54,
 		h: 54,
-		svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 54"><defs><linearGradient id="nd_pu_spread_shot_pu2_g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#dfb062"/><stop offset="100%" stop-color="#c2410c"/></linearGradient></defs><polygon points="27,3 48,15 48,39 27,51 6,39 6,15" fill="url(#nd_pu_spread_shot_pu2_g)" stroke="#e8d79e" stroke-width="2.4" stroke-linejoin="round"/><text x="27" y="34" text-anchor="middle" font-family="Orbitron, sans-serif" font-weight="800" font-size="22" fill="#ffffff">S</text></svg>`
+		svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 54"><defs><linearGradient id="nd_pu_spread_shot_pu2_g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#dfb062"/><stop offset="100%" stop-color="#c2410c"/></linearGradient></defs><polygon points="27,3 48,15 48,39 27,51 6,39 6,15" fill="url(#nd_pu_spread_shot_pu2_g)" stroke="#e8d79e" stroke-width="2.4" stroke-linejoin="round"/><path d="M33 21 H23.5 V24.5 H31 A3 3 0 0 1 34 27.5 V33 A4 4 0 0 1 30 37 H20 V32.5 H29.5 V28.8 H22 A3 3 0 0 1 19 25.8 V21 A4 4 0 0 1 23 17 H33 Z" fill="#ffffff"/></svg>`
 	},
 	pu_missile_pod: {
 		w: 54,
 		h: 54,
-		svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 54"><defs><linearGradient id="nd_pu_missile_pod_pu4_g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#68c3c9"/><stop offset="100%" stop-color="#1e3a8a"/></linearGradient></defs><polygon points="27,3 48,15 48,39 27,51 6,39 6,15" fill="url(#nd_pu_missile_pod_pu4_g)" stroke="#b8dde0" stroke-width="2.4" stroke-linejoin="round"/><text x="27" y="34" text-anchor="middle" font-family="Orbitron, sans-serif" font-weight="800" font-size="21" fill="#ffffff">M</text></svg>`
+		svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 54"><defs><linearGradient id="nd_pu_missile_pod_pu4_g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#68c3c9"/><stop offset="100%" stop-color="#1e3a8a"/></linearGradient></defs><polygon points="27,3 48,15 48,39 27,51 6,39 6,15" fill="url(#nd_pu_missile_pod_pu4_g)" stroke="#b8dde0" stroke-width="2.4" stroke-linejoin="round"/><path d="M17 37 V17 H22 L27 26.5 L32 17 H37 V37 H32.5 V25 L27 34 L21.5 25 V37 Z" fill="#ffffff"/></svg>`
 	},
 	pu_wingmen: {
 		w: 64,

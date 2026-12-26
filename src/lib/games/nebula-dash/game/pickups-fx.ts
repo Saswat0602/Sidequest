@@ -25,7 +25,8 @@ export function stepPickupsAndFx(
 	dt: number,
 	onCollectPowerup: (id: PowerupId) => void,
 	onCollectScrap: (val: number) => void,
-	onCollectCrystal?: () => void
+	onCollectCrystal?: () => void,
+	onCollectBonusPickup?: (kind: 'weapon' | 'nuke' | 'magnet') => void
 ): void {
 	const pullR2 = stats.magnetRadius * stats.magnetRadius;
 	const pwrR2 = stats.magnetRadius * 1.15 * (stats.magnetRadius * 1.15);
@@ -52,6 +53,8 @@ export function stepPickupsAndFx(
 		if (d2 < 900) {
 			if (o.kind === 'powerup') onCollectPowerup(o.powerupId);
 			else if (o.kind === 'crystal') onCollectCrystal?.();
+			else if (o.kind === 'weapon' || o.kind === 'nuke' || o.kind === 'magnet')
+				onCollectBonusPickup?.(o.kind);
 			else onCollectScrap(o.value);
 			o.active = false;
 			continue;
@@ -184,12 +187,21 @@ export function spawnEnemyDrops(
 			pSlot.vx = Math.cos(ang) * 45;
 			pSlot.vy = Math.sin(ang) * 45;
 			pSlot.value = 0;
-			pSlot.kind = 'powerup';
-			let chosenPu = POWERUP_ORDER[Math.floor(rng() * POWERUP_ORDER.length)];
-			if (chosenPu === 'repair' && preferCombatPowerup) {
-				chosenPu = 'overdrive';
+			const bonusRoll = rng();
+			if (bonusRoll < 0.16) {
+				pSlot.kind = 'weapon';
+			} else if (bonusRoll < 0.24) {
+				pSlot.kind = 'nuke';
+			} else if (bonusRoll < 0.34) {
+				pSlot.kind = 'magnet';
+			} else {
+				pSlot.kind = 'powerup';
+				let chosenPu = POWERUP_ORDER[Math.floor(rng() * POWERUP_ORDER.length)];
+				if (chosenPu === 'repair' && preferCombatPowerup) {
+					chosenPu = 'overdrive';
+				}
+				pSlot.powerupId = chosenPu;
 			}
-			pSlot.powerupId = chosenPu;
 			pSlot.life = 22;
 		}
 	}

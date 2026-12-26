@@ -5,7 +5,17 @@ import {
 	spawnShockwave,
 	tryGrazeBullet
 } from '#lib/games/nebula-dash/game/abilities.js';
+import { applySentinelShieldMitigation } from '#lib/games/nebula-dash/game/enemy-ai-special.js';
 import type { NebulaFrameEvents } from '#lib/games/nebula-dash/game/events.js';
+import {
+	applyArmorMelt,
+	applyGravityPull,
+	applyIgniteBurn,
+	eraseEnemyBulletsInRadius,
+	getArmorMeltMultiplier,
+	stepEnemySpecialStatus,
+	triggerTeslaStormArc
+} from '#lib/games/nebula-dash/game/weapon-specials.js';
 import {
 	bulletAlreadyHit,
 	markBulletHit,
@@ -194,6 +204,11 @@ export function stepPlayerBullets(
 		if (b.homing) steerHomingBullet(b, pools, dt, rng);
 		b.x += b.vx * dt;
 		b.y += b.vy * dt;
+		if (b.specialTag === 'sonic_eraser') {
+			eraseEnemyBulletsInRadius(pools, rng, b.x, b.y, 26, '#62b38a');
+		} else if (b.specialTag === 'gravity_well') {
+			applyGravityPull(pools, b.x, b.y, 130, 85, dt);
+		}
 
 		if (
 			b.life <= 0 ||
@@ -229,8 +244,29 @@ export function stepPlayerBullets(
 					e.chillTimer = 2.4;
 					e.chillFactor = Math.min(0.6, 0.28 + (b.cryo - 1) * 0.12);
 				}
-				markEnemyDamaged(e, b.damage, b.color, pools, rng, ev, b.homing || e.isBoss);
-				if (!b.homing && chainRank > 0) {
+				const status = {
+					armorMeltStacks: e.armorMeltStacks ?? 0,
+					armorMeltTimer: e.armorMeltTimer ?? 0,
+					burnTimer: e.burnTimer ?? 0,
+					burnDps: e.burnDps ?? 0
+				};
+				if (b.specialTag === 'armor_melt') applyArmorMelt(status);
+				if (b.specialTag === 'burn_dot') applyIgniteBurn(status, b.damage * 0.35);
+				e.armorMeltStacks = status.armorMeltStacks;
+				e.armorMeltTimer = status.armorMeltTimer;
+				e.burnTimer = status.burnTimer;
+				e.burnDps = status.burnDps;
+				const mitigated = applySentinelShieldMitigation(
+					e.kind,
+					b.damage * getArmorMeltMultiplier(status),
+					b.pierce > 0
+				);
+				markEnemyDamaged(e, mitigated, b.color, pools, rng, ev, b.homing || e.isBoss);
+				if (b.specialTag === 'tesla_chain') {
+					triggerTeslaStormArc(e, b.damage, pools, rng, ev, (tgt, dmg, col) =>
+						markEnemyDamaged(tgt, dmg, col, pools, rng, ev, false)
+					);
+				} else if (!b.homing && chainRank > 0) {
 					triggerChainLightning(e, b.damage, chainRank, pools, rng, ev);
 				}
 				if (b.homing) {
@@ -328,6 +364,25 @@ export function stepEnemyBulletsAndBeams(
 	}
 
 	const droneCount = player.modules.drone;
+	for (let i = 0; i < pools.enemies.length; i += 1) {
+		const e = pools.enemies[i];
+		if (!e.active || e.pendingKill) continue;
+		if ((e.armorMeltTimer ?? 0) > 0 || (e.burnTimer ?? 0) > 0) {
+			const status = {
+				armorMeltStacks: e.armorMeltStacks ?? 0,
+				armorMeltTimer: e.armorMeltTimer ?? 0,
+				burnTimer: e.burnTimer ?? 0,
+				burnDps: e.burnDps ?? 0
+			};
+			stepEnemySpecialStatus(status, dt, (dmg) => {
+				if (dmg > 0) markEnemyDamaged(e, dmg, '#d98c5a', pools, rng, ev, false);
+			});
+			e.armorMeltStacks = status.armorMeltStacks;
+			e.armorMeltTimer = status.armorMeltTimer;
+			e.burnTimer = status.burnTimer;
+			e.burnDps = status.burnDps;
+		}
+	}
 	for (let i = 0; i < pools.enemyBullets.length; i += 1) {
 		const b = pools.enemyBullets[i];
 		if (!b.active) continue;

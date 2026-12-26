@@ -101,8 +101,8 @@ export class NebulaLayerRig {
 			this.particles[i].blendMode = 'add';
 		}
 
-		this.playerThruster = new Sprite(bank.glowHalo);
-		this.playerThruster.anchor.set(0.5);
+		this.playerThruster = new Sprite(bank.sprites.vfx_thruster_jet);
+		this.playerThruster.anchor.set(0.5, 0.15);
 		this.playerThruster.blendMode = 'add';
 		this.playerSprite = new Sprite(bank.sprites.player_valkyrie);
 		this.playerSprite.anchor.set(0.5);
@@ -190,7 +190,8 @@ export class NebulaLayerRig {
 				continue;
 			}
 			sp.visible = true;
-			sp.texture = this.bank.sprites[slot.sprite];
+			sp.texture =
+				slot.alpha > 0.35 ? this.bank.sprites[slot.sprite] : this.bank.sprites.env_dash_afterimage;
 			sp.position.set(slot.x, slot.y);
 			sp.rotation = slot.tilt * 0.18;
 			sp.scale.set(0.88);
@@ -224,6 +225,24 @@ export class NebulaLayerRig {
 				sp.width = 26;
 				sp.height = 26;
 				sp.rotation = Math.sin(sim.simTime * 6 + i) * 0.16;
+			} else if (slot.kind === 'weapon') {
+				sp.texture = this.bank.sprites.pu_weapon_power;
+				sp.tint = 0xffffff;
+				sp.width = 34;
+				sp.height = 34;
+				sp.rotation = Math.sin(sim.simTime * 4 + i) * 0.1;
+			} else if (slot.kind === 'nuke') {
+				sp.texture = this.bank.sprites.pu_mega_nuke;
+				sp.tint = 0xffffff;
+				sp.width = 34;
+				sp.height = 34;
+				sp.rotation = Math.sin(sim.simTime * 4 + i) * 0.1;
+			} else if (slot.kind === 'magnet') {
+				sp.texture = this.bank.sprites.pu_magnet;
+				sp.tint = 0xffffff;
+				sp.width = 34;
+				sp.height = 34;
+				sp.rotation = Math.sin(sim.simTime * 4 + i) * 0.1;
 			} else {
 				sp.texture = this.bank.sprites[POWERUP_SPRITE_KEYS[slot.powerupId]];
 				sp.tint = 0xffffff;
@@ -262,11 +281,11 @@ export class NebulaLayerRig {
 		this.playerSprite.rotation = pTilt * 0.24;
 		this.playerSprite.alpha =
 			p.invulnTimer > 0 && Math.floor(sim.simTime * 22) % 2 === 0 ? 0.52 : 1;
-		this.playerThruster.position.set(px, py + 24);
-		this.playerThruster.width = 34;
-		this.playerThruster.height = 34 + Math.sin(sim.simTime * 40) * 6;
+		this.playerThruster.position.set(px, py + 20);
+		this.playerThruster.width = 22;
+		this.playerThruster.height = 30 + Math.sin(sim.simTime * 40) * 6;
 		this.playerThruster.tint = hexToPixiColor(fleetSpec.accent);
-		this.playerThruster.alpha = 0.72;
+		this.playerThruster.alpha = 0.85;
 		drawCount += 2;
 
 		const wingOn = p.powerups.wingmen > 0;
@@ -282,7 +301,7 @@ export class NebulaLayerRig {
 			}
 		}
 
-		const droneCount = Math.min(DRONE_SPRITE_CAP, p.modules.drone);
+		const droneCount = Math.min(DRONE_SPRITE_CAP, p.modules.drone + fleetSpec.permanentDrones);
 		const dAngle = lerpAngle(p.prevDroneAngle, p.droneAngle, alpha);
 		for (let i = 0; i < DRONE_SPRITE_CAP; i += 1) {
 			const d = this.drones[i];
@@ -306,16 +325,28 @@ export class NebulaLayerRig {
 				continue;
 			}
 			sp.visible = true;
+			const key = b.spriteKey;
+			sp.texture = key ? this.bank.sprites[key] : this.bank.bulletBolt;
 			sp.position.set(lerpNum(b.prevX, b.x, alpha), lerpNum(b.prevY, b.y, alpha));
-			sp.rotation = Math.atan2(b.vy, b.vx) + Math.PI * 0.5;
-			sp.width = Math.max(5, b.radius * 1.4);
-			sp.height = Math.max(14, b.radius * 4.2);
-			sp.tint = hexToPixiColor(b.color);
+			if (key === 'wpn_gravity_well' || key === 'wpn_nova_orb') {
+				sp.rotation = sim.simTime * 6 + i;
+				const sz = Math.max(18, b.radius * 3.2);
+				sp.width = sz;
+				sp.height = sz;
+			} else if (key === 'wpn_sonic_wave') {
+				sp.rotation = Math.atan2(b.vy, b.vx) + Math.PI * 0.5;
+				sp.width = Math.max(30, b.radius * 3.2);
+				sp.height = Math.max(18, b.radius * 1.8);
+			} else {
+				sp.rotation = Math.atan2(b.vy, b.vx) + Math.PI * 0.5;
+				sp.width = Math.max(10, b.radius * 2.4);
+				sp.height = Math.max(20, b.radius * 4.8);
+			}
+			sp.tint = 0xffffff;
 			drawCount += 1;
 		}
 
 		// Enemy bullets & armed space mines
-		const mineReady = this.bank.hasSprite('haz_space_mine');
 		for (let i = 0; i < pools.enemyBullets.length; i += 1) {
 			const b = pools.enemyBullets[i];
 			const sp = this.enemyBullets[i];
@@ -325,20 +356,33 @@ export class NebulaLayerRig {
 			}
 			sp.visible = true;
 			sp.position.set(lerpNum(b.prevX, b.x, alpha), lerpNum(b.prevY, b.y, alpha));
-			if (b.isMine && mineReady) {
+			if (b.isMine) {
 				sp.texture = this.bank.sprites.haz_space_mine;
 				const sz = b.radius * 3.8;
 				sp.width = sz;
 				sp.height = sz;
 				sp.rotation = sim.simTime * 1.6 + i;
 				sp.tint = 0xffffff;
+			} else if (b.spriteKey === 'wpn_enemy_chakram') {
+				sp.texture = this.bank.sprites.wpn_enemy_chakram;
+				const sz = Math.max(18, b.radius * 3.0);
+				sp.width = sz;
+				sp.height = sz;
+				sp.rotation = sim.simTime * 7 + i;
+				sp.tint = 0xffffff;
+			} else if (b.spriteKey === 'wpn_enemy_needle') {
+				sp.texture = this.bank.sprites.wpn_enemy_needle;
+				sp.width = Math.max(10, b.radius * 2.2);
+				sp.height = Math.max(22, b.radius * 4.6);
+				sp.rotation = Math.atan2(b.vy, b.vx) + Math.PI * 0.5;
+				sp.tint = 0xffffff;
 			} else {
-				sp.texture = this.bank.bulletOrb;
-				const sz = b.radius * (b.isMine ? 3.2 : 2.6);
+				sp.texture = this.bank.sprites.wpn_enemy_orb;
+				const sz = Math.max(12, b.radius * 2.8);
 				sp.width = sz;
 				sp.height = sz;
 				sp.rotation = 0;
-				sp.tint = hexToPixiColor(b.color);
+				sp.tint = 0xffffff;
 			}
 			drawCount += 1;
 		}

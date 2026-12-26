@@ -1,11 +1,16 @@
 import { SHIP_CLASSES } from '#lib/games/nebula-dash/game/catalog.js';
 import type { NebulaFrameEvents } from '#lib/games/nebula-dash/game/events.js';
+import { FLEET_SHIPS, type FleetShipId } from '#lib/games/nebula-dash/game/fleet-catalog.js';
 import type { NebulaPools } from '#lib/games/nebula-dash/game/pools.js';
 import type {
 	BulletSlot,
 	ComputedPlayerStats,
-	PlayerState
+	PlayerState,
+	SpriteKey
 } from '#lib/games/nebula-dash/game/types.js';
+
+type BulletSpecialTag =
+	'none' | 'armor_melt' | 'burn_dot' | 'sonic_eraser' | 'gravity_well' | 'tesla_chain';
 
 function spawnBullet(
 	pools: NebulaPools,
@@ -18,7 +23,9 @@ function spawnBullet(
 	radius: number,
 	pierce: number,
 	homing: boolean,
-	cryo: number
+	cryo: number,
+	spriteKey: SpriteKey,
+	specialTag: BulletSpecialTag = 'none'
 ): BulletSlot | null {
 	const b = pools.acquire(pools.playerBullets);
 	if (!b) return null;
@@ -37,6 +44,8 @@ function spawnBullet(
 	b.life = homing ? 3.4 : 1.9;
 	b.isMine = false;
 	b.grazed = false;
+	b.spriteKey = cryo > 0 && !homing ? 'wpn_cryo_shard' : spriteKey;
+	b.specialTag = specialTag;
 	b.lastHitA = -1;
 	b.lastHitB = -1;
 	b.lastHitC = -1;
@@ -48,14 +57,17 @@ export function firePrimaryWeapons(
 	player: PlayerState,
 	stats: ComputedPlayerStats,
 	pools: NebulaPools,
-	ev: NebulaFrameEvents
+	ev: NebulaFrameEvents,
+	activeFleetShip?: FleetShipId
 ): void {
-	const spec = SHIP_CLASSES[player.shipId];
+	const legacySpec = SHIP_CLASSES[player.shipId];
+	const fleetSpec = activeFleetShip ? FLEET_SHIPS[activeFleetShip] : null;
+	const pattern = fleetSpec ? fleetSpec.pattern : legacySpec.pattern;
 	const multi = player.modules.multishot;
 	const cryo = player.modules.cryo;
-	const color = player.powerups.overdrive > 0 ? '#d49a4c' : spec.accent;
+	const color =
+		player.powerups.overdrive > 0 ? '#d49a4c' : (fleetSpec?.accent ?? legacySpec.accent);
 	const pierce = stats.pierce;
-
 	if (cryo > 0) ev.cryoShot = true;
 
 	if (player.powerups.beam > 0) {
@@ -69,113 +81,279 @@ export function firePrimaryWeapons(
 				-Math.cos(ang) * stats.bulletSpeed * 1.1,
 				stats.damage * 0.85,
 				'#68c3c9',
-				5,
+				6,
 				pierce + 1,
 				false,
-				cryo
+				cryo,
+				'wpn_hyper_beam'
 			);
 		}
 		ev.shotHyper = true;
 		return;
 	}
 
-	if (spec.pattern === 'twin') {
-		spawnBullet(
-			pools,
-			player.x - 11,
-			player.y - 14,
-			0,
-			-stats.bulletSpeed,
-			stats.damage * 0.65,
-			color,
-			4,
-			pierce,
-			false,
-			cryo
-		);
-		spawnBullet(
-			pools,
-			player.x + 11,
-			player.y - 14,
-			0,
-			-stats.bulletSpeed,
-			stats.damage * 0.65,
-			color,
-			4,
-			pierce,
-			false,
-			cryo
-		);
-		for (let k = 1; k <= multi; k += 1) {
-			const ang = k * 0.09;
+	switch (pattern) {
+		case 'vulcan':
+		case 'twin': {
+			const sprite: SpriteKey = pattern === 'vulcan' ? 'wpn_vulcan_bolt' : 'wpn_twin_plasma';
+			const tag: BulletSpecialTag = pattern === 'twin' ? 'armor_melt' : 'none';
 			spawnBullet(
 				pools,
-				player.x - 14,
-				player.y - 10,
-				-Math.sin(ang) * stats.bulletSpeed,
-				-Math.cos(ang) * stats.bulletSpeed,
-				stats.damage * 0.62,
-				color,
-				3.8,
-				pierce,
-				false,
-				cryo
-			);
-			spawnBullet(
-				pools,
-				player.x + 14,
-				player.y - 10,
-				Math.sin(ang) * stats.bulletSpeed,
-				-Math.cos(ang) * stats.bulletSpeed,
-				stats.damage * 0.62,
-				color,
-				3.8,
-				pierce,
-				false,
-				cryo
-			);
-		}
-	} else if (spec.pattern === 'triple') {
-		const barrels = 3 + multi * 2;
-		for (let i = 0; i < barrels; i += 1) {
-			const idx = i - (barrels - 1) * 0.5;
-			const ang = idx * 0.08;
-			spawnBullet(
-				pools,
-				player.x + idx * 8,
+				player.x - 11,
 				player.y - 14,
-				Math.sin(ang) * stats.bulletSpeed * 0.92,
-				-Math.cos(ang) * stats.bulletSpeed * 0.92,
-				stats.damage * (idx === 0 ? 0.85 : 0.72),
+				0,
+				-stats.bulletSpeed,
+				stats.damage * 0.65,
 				color,
-				5.2,
+				4.5,
 				pierce,
 				false,
-				cryo
+				cryo,
+				sprite,
+				tag
 			);
-		}
-	} else {
-		const barrels = 1 + multi * 2;
-		for (let i = 0; i < barrels; i += 1) {
-			const idx = i - (barrels - 1) * 0.5;
-			const ang = idx * 0.07;
 			spawnBullet(
 				pools,
-				player.x + idx * 7,
-				player.y - 18,
-				Math.sin(ang) * stats.bulletSpeed * 1.24,
-				-Math.cos(ang) * stats.bulletSpeed * 1.24,
-				stats.damage * (idx === 0 ? 1.15 : 0.8),
-				'#a98cc9',
-				5.2,
+				player.x + 11,
+				player.y - 14,
+				0,
+				-stats.bulletSpeed,
+				stats.damage * 0.65,
+				color,
+				4.5,
 				pierce,
 				false,
-				cryo
+				cryo,
+				sprite,
+				tag
 			);
+			for (let k = 1; k <= multi; k += 1) {
+				const ang = k * 0.09;
+				spawnBullet(
+					pools,
+					player.x - 14,
+					player.y - 10,
+					-Math.sin(ang) * stats.bulletSpeed,
+					-Math.cos(ang) * stats.bulletSpeed,
+					stats.damage * 0.62,
+					color,
+					4,
+					pierce,
+					false,
+					cryo,
+					sprite,
+					tag
+				);
+				spawnBullet(
+					pools,
+					player.x + 14,
+					player.y - 10,
+					Math.sin(ang) * stats.bulletSpeed,
+					-Math.cos(ang) * stats.bulletSpeed,
+					stats.damage * 0.62,
+					color,
+					4,
+					pierce,
+					false,
+					cryo,
+					sprite,
+					tag
+				);
+			}
+			break;
+		}
+		case 'spread': {
+			const barrels = 3 + multi * 2;
+			for (let i = 0; i < barrels; i += 1) {
+				const idx = i - (barrels - 1) * 0.5;
+				const ang = idx * 0.09;
+				spawnBullet(
+					pools,
+					player.x + idx * 8,
+					player.y - 14,
+					Math.sin(ang) * stats.bulletSpeed * 0.94,
+					-Math.cos(ang) * stats.bulletSpeed * 0.94,
+					stats.damage * (idx === 0 ? 0.88 : 0.72),
+					color,
+					5.5,
+					pierce,
+					false,
+					cryo,
+					'wpn_spread_shard',
+					'burn_dot'
+				);
+			}
+			break;
+		}
+		case 'rail': {
+			const barrels = 1 + multi * 2;
+			for (let i = 0; i < barrels; i += 1) {
+				const idx = i - (barrels - 1) * 0.5;
+				const ang = idx * 0.07;
+				spawnBullet(
+					pools,
+					player.x + idx * 7,
+					player.y - 18,
+					Math.sin(ang) * stats.bulletSpeed * 1.24,
+					-Math.cos(ang) * stats.bulletSpeed * 1.24,
+					stats.damage * (idx === 0 ? 1.18 : 0.8),
+					'#a98cc9',
+					6,
+					pierce + 1,
+					false,
+					cryo,
+					'wpn_railgun_beam'
+				);
+			}
+			break;
+		}
+		case 'sonic': {
+			spawnBullet(
+				pools,
+				player.x,
+				player.y - 16,
+				0,
+				-stats.bulletSpeed * 0.88,
+				stats.damage * 1.1,
+				'#62b38a',
+				12,
+				pierce + 1,
+				false,
+				cryo,
+				'wpn_sonic_wave',
+				'sonic_eraser'
+			);
+			for (let k = 1; k <= multi; k += 1) {
+				const ang = k * 0.14;
+				spawnBullet(
+					pools,
+					player.x,
+					player.y - 12,
+					-Math.sin(ang) * stats.bulletSpeed * 0.85,
+					-Math.cos(ang) * stats.bulletSpeed * 0.85,
+					stats.damage * 0.75,
+					'#62b38a',
+					9,
+					pierce,
+					false,
+					cryo,
+					'wpn_sonic_wave',
+					'sonic_eraser'
+				);
+				spawnBullet(
+					pools,
+					player.x,
+					player.y - 12,
+					Math.sin(ang) * stats.bulletSpeed * 0.85,
+					-Math.cos(ang) * stats.bulletSpeed * 0.85,
+					stats.damage * 0.75,
+					'#62b38a',
+					9,
+					pierce,
+					false,
+					cryo,
+					'wpn_sonic_wave',
+					'sonic_eraser'
+				);
+			}
+			break;
+		}
+		case 'nova': {
+			const barrels = 3 + multi * 2;
+			for (let i = 0; i < barrels; i += 1) {
+				const idx = i - (barrels - 1) * 0.5;
+				const ang = idx * 0.11;
+				spawnBullet(
+					pools,
+					player.x + idx * 9,
+					player.y - 16,
+					Math.sin(ang) * stats.bulletSpeed * 0.84,
+					-Math.cos(ang) * stats.bulletSpeed * 0.84,
+					stats.damage * 0.9,
+					color,
+					7.5,
+					pierce,
+					false,
+					cryo,
+					'wpn_nova_orb'
+				);
+			}
+			break;
+		}
+		case 'gravity': {
+			spawnBullet(
+				pools,
+				player.x,
+				player.y - 18,
+				0,
+				-stats.bulletSpeed * 0.72,
+				stats.damage * 1.15,
+				color,
+				11,
+				pierce + 2,
+				false,
+				cryo,
+				'wpn_gravity_well',
+				'gravity_well'
+			);
+			for (let k = 1; k <= multi; k += 1) {
+				spawnBullet(
+					pools,
+					player.x - k * 18,
+					player.y - 10,
+					-k * 28,
+					-stats.bulletSpeed * 0.88,
+					stats.damage * 0.65,
+					'#68c3c9',
+					5.5,
+					pierce,
+					false,
+					cryo,
+					'wpn_cryo_shard'
+				);
+				spawnBullet(
+					pools,
+					player.x + k * 18,
+					player.y - 10,
+					k * 28,
+					-stats.bulletSpeed * 0.88,
+					stats.damage * 0.65,
+					'#68c3c9',
+					5.5,
+					pierce,
+					false,
+					cryo,
+					'wpn_cryo_shard'
+				);
+			}
+			break;
+		}
+		case 'tesla': {
+			const barrels = 2 + multi;
+			for (let i = 0; i < barrels; i += 1) {
+				const idx = i - (barrels - 1) * 0.5;
+				const ang = idx * 0.08;
+				spawnBullet(
+					pools,
+					player.x + idx * 14,
+					player.y - 16,
+					Math.sin(ang) * stats.bulletSpeed * 1.05,
+					-Math.cos(ang) * stats.bulletSpeed * 1.05,
+					stats.damage * 0.86,
+					'#c48cb8',
+					6.5,
+					pierce,
+					false,
+					cryo,
+					'wpn_tesla_coil',
+					'tesla_chain'
+				);
+			}
+			break;
 		}
 	}
 
-	ev.shotShip = spec.id;
+	ev.shotShip = legacySpec.id;
 }
 
 export function fireAuxiliaryWeapons(
@@ -184,7 +362,8 @@ export function fireAuxiliaryWeapons(
 	hasEnemies: boolean,
 	dt: number,
 	pools: NebulaPools,
-	ev: NebulaFrameEvents
+	ev: NebulaFrameEvents,
+	permanentDrones = 0
 ): void {
 	if (player.modules.homing > 0) {
 		player.missileCooldown -= dt;
@@ -203,16 +382,17 @@ export function fireAuxiliaryWeapons(
 					-Math.cos(spread) * 440,
 					stats.damage * 1.5,
 					'#d49a4c',
-					5.5,
+					6,
 					0,
 					true,
-					0
+					0,
+					'wpn_homing_missile'
 				);
 			}
 		}
 	}
 
-	const droneCount = player.modules.drone;
+	const droneCount = Math.min(4, player.modules.drone + permanentDrones);
 	if (droneCount > 0) {
 		player.droneAngle += dt * 3.0;
 		player.droneFireCooldown -= dt;
@@ -228,10 +408,11 @@ export function fireAuxiliaryWeapons(
 					-700,
 					stats.damage * 0.55,
 					'#62b38a',
-					3.5,
+					4,
 					0,
 					false,
-					0
+					0,
+					'wpn_vulcan_bolt'
 				);
 			}
 		}
@@ -250,10 +431,11 @@ export function fireAuxiliaryWeapons(
 				-760,
 				stats.damage * 0.65,
 				'#5fb4ad',
-				4,
+				4.5,
 				0,
 				false,
-				0
+				0,
+				'wpn_twin_plasma'
 			);
 			spawnBullet(
 				pools,
@@ -263,10 +445,11 @@ export function fireAuxiliaryWeapons(
 				-760,
 				stats.damage * 0.65,
 				'#5fb4ad',
-				4,
+				4.5,
 				0,
 				false,
-				0
+				0,
+				'wpn_twin_plasma'
 			);
 		}
 	}

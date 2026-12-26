@@ -86,6 +86,9 @@ export class NebulaFxRig {
 	private readonly turretHpBg: Sprite[];
 	private readonly turretHpFill: Sprite[];
 	private readonly shockwaves: Sprite[];
+	private readonly expStages: [Texture, Texture, Texture];
+	private readonly ringTex: Texture;
+	private readonly lockReticle: Sprite;
 	private readonly beamGlows: Sprite[];
 	private readonly beamCores: Sprite[];
 	private readonly arcSegs: Sprite[];
@@ -96,6 +99,12 @@ export class NebulaFxRig {
 		const whiteTex = bank.whitePixel;
 		const sightTex = bank.sprites.env_laser_telegraph;
 		const turretTex = bank.sprites.env_boss_turret;
+		this.ringTex = ringTex;
+		this.expStages = [bank.sprites.vfx_exp_01, bank.sprites.vfx_exp_02, bank.sprites.vfx_exp_03];
+		this.lockReticle = new Sprite(bank.sprites.env_lock_reticle);
+		this.lockReticle.anchor.set(0.5);
+		this.lockReticle.visible = false;
+		this.layer.addChild(this.lockReticle);
 
 		this.telegraphs = makePool(this.layer, whiteTex, TELEGRAPH_CAP, 0.5, 0);
 		this.beacons = makePool(this.layer, ringTex, BEACON_CAP);
@@ -329,6 +338,14 @@ export class NebulaFxRig {
 			}
 		}
 		for (let i = sIdx; i < SNIPER_SIGHT_CAP; i += 1) this.sniperSights[i].visible = false;
+		this.lockReticle.visible = sIdx > 0;
+		if (sIdx > 0) {
+			this.lockReticle.position.set(px, py);
+			this.lockReticle.rotation = sim.simTime * 2.2;
+			this.lockReticle.width = 62;
+			this.lockReticle.height = 62;
+			this.lockReticle.alpha = 0.72;
+		}
 
 		for (let t = 0; t < TURRET_CAP; t += 1) {
 			const sp = this.turretSprites[t];
@@ -398,12 +415,25 @@ export class NebulaFxRig {
 			}
 			const r = lerpNum(sw.prevRadius, sw.radius, alpha);
 			const ratio = Math.max(0, sw.life / Math.max(0.01, sw.maxLife));
+			const progress = 1 - ratio;
+			const isKillBlast = sw.maxRadius >= 48 && sw.maxRadius <= 115 && sw.color !== '#68c3c9';
 			sp.visible = true;
+			if (isKillBlast) {
+				sp.texture =
+					progress < 0.33
+						? this.expStages[0]
+						: progress < 0.66
+							? this.expStages[1]
+							: this.expStages[2];
+				sp.tint = 0xffffff;
+			} else {
+				sp.texture = this.ringTex;
+				sp.tint = hexToPixiColor(sw.color);
+			}
 			sp.position.set(sw.x, sw.y);
 			sp.width = r * 2;
 			sp.height = r * 2;
-			sp.tint = hexToPixiColor(sw.color);
-			sp.alpha = ratio * 0.85;
+			sp.alpha = ratio * 0.9;
 		}
 
 		const boss =

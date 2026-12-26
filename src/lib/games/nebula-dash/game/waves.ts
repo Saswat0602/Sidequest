@@ -13,10 +13,13 @@ export interface WaveSpawnEntry {
 
 const ENEMY_KEYS: readonly EnemyKind[] = [
 	'scout',
+	'dart',
 	'interceptor',
 	'swarmer',
 	'gunship',
 	'sniper',
+	'sentinel',
+	'minelayer',
 	'carrier'
 ];
 

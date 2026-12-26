@@ -38,6 +38,14 @@ export function spawnEnemyBullet(
 	b.life = isMine ? 7.5 : 6;
 	b.isMine = isMine;
 	b.grazed = false;
+	b.spriteKey = isMine
+		? 'wpn_nuke_torpedo'
+		: radius >= 7.5
+			? 'wpn_enemy_chakram'
+			: Math.abs(vy) >= 340
+				? 'wpn_enemy_needle'
+				: 'wpn_enemy_orb';
+	b.specialTag = 'none';
 	b.lastHitA = -1;
 	b.lastHitB = -1;
 	b.lastHitC = -1;

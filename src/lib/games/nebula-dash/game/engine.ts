@@ -13,10 +13,13 @@ import {
 	collectStarCrystal,
 	createDefaultRunEconomyState,
 	fleetShipToLegacyClass,
+	grantBonusBomb,
 	resetRunEconomy,
 	stepRunInputsAndEconomy,
 	type RunEconomyConfig
 } from '#lib/games/nebula-dash/game/engine-progression.js';
+import { FLEET_SHIPS } from '#lib/games/nebula-dash/game/fleet-catalog.js';
+import { spawnFloatingText } from '#lib/games/nebula-dash/game/abilities.js';
 import {
 	buildSimSummary,
 	getFinalSectorCount,
@@ -137,6 +140,25 @@ export class NebulaSimulation {
 	private readonly boundScrap = (val: number): void => this.onScrapCollected(val);
 	private readonly boundStarCrystal = (): void =>
 		collectStarCrystal(this.economy, this.player, this.pools, this.rng, this.events);
+	private readonly boundBonusPickup = (kind: 'weapon' | 'nuke' | 'magnet'): void => {
+		this.events.powerupPicked = 'overdrive';
+		if (kind === 'weapon') {
+			this.economy.weaponPowerLevel = Math.min(5, this.economy.weaponPowerLevel + 1);
+			spawnFloatingText(
+				this.pools,
+				this.player.x,
+				this.player.y - 28,
+				`WEAPON L${this.economy.weaponPowerLevel}`,
+				'#d66970'
+			);
+		} else if (kind === 'nuke') {
+			grantBonusBomb(this.economy);
+			spawnFloatingText(this.pools, this.player.x, this.player.y - 28, '+1 NUKE', '#d4ab4e');
+		} else {
+			this.economy.lootMagnetTimer = 10;
+			spawnFloatingText(this.pools, this.player.x, this.player.y - 28, 'MAGNET 10S', '#68c3c9');
+		}
+	};
 	private readonly boundHurtEnemy = (e: EnemySlot, dmg: number, color: string): void =>
 		markEnemyDamaged(e, dmg, color, this.pools, this.rng, this.events);
 	private readonly encounterCallbacks: EncounterCallbacks = {
@@ -320,10 +342,24 @@ export class NebulaSimulation {
 		this.player.fireCooldown -= dt;
 		if ((this.autoFire || input.firing) && this.player.fireCooldown <= 0) {
 			this.player.fireCooldown = this.stats.fireInterval;
-			firePrimaryWeapons(this.player, this.stats, this.pools, this.events);
+			firePrimaryWeapons(
+				this.player,
+				this.stats,
+				this.pools,
+				this.events,
+				this.economy.activeFleetShip
+			);
 		}
 		const activeEnemies = this.pools.countActiveEnemies();
-		fireAuxiliaryWeapons(this.player, this.stats, activeEnemies > 0, dt, this.pools, this.events);
+		fireAuxiliaryWeapons(
+			this.player,
+			this.stats,
+			activeEnemies > 0,
+			dt,
+			this.pools,
+			this.events,
+			FLEET_SHIPS[this.economy.activeFleetShip].permanentDrones
+		);
 		stepPlayerBullets(this.pools, this.player, this.bossSlot, dt, this.rng, this.events);
 		stepEnemyBulletsAndBeams(
 			this.pools,
@@ -346,7 +382,8 @@ export class NebulaSimulation {
 			dt,
 			this.boundPowerup,
 			this.boundScrap,
-			this.boundStarCrystal
+			this.boundStarCrystal,
+			this.boundBonusPickup
 		);
 		return this.events;
 	}

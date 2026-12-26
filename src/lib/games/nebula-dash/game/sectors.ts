@@ -21,12 +21,12 @@ export const CAMPAIGN_SECTORS: readonly SectorSpec[] = [
 		waves: [
 			{
 				formation: 'chevron',
-				counts: { interceptor: 7, swarmer: 9, gunship: 3, sniper: 2 },
+				counts: { interceptor: 6, dart: 4, swarmer: 6, gunship: 3, sniper: 2 },
 				interval: 0.5
 			},
 			{
 				formation: 'pincer',
-				counts: { scout: 6, sniper: 4, gunship: 4, carrier: 1 },
+				counts: { scout: 5, sentinel: 2, sniper: 4, gunship: 3, carrier: 1 },
 				interval: 0.46
 			}
 		],
@@ -40,7 +40,7 @@ export const CAMPAIGN_SECTORS: readonly SectorSpec[] = [
 			height: 132,
 			scrapReward: 95,
 			phases: 2,
-			hasTurrets: false
+			hasTurrets: true
 		}
 	},
 	{
@@ -50,17 +50,17 @@ export const CAMPAIGN_SECTORS: readonly SectorSpec[] = [
 		waves: [
 			{
 				formation: 'stagger',
-				counts: { interceptor: 8, swarmer: 12, sniper: 4, carrier: 2 },
+				counts: { interceptor: 6, dart: 4, swarmer: 9, minelayer: 2, sniper: 4, carrier: 2 },
 				interval: 0.44
 			},
 			{
 				formation: 'chevron',
-				counts: { gunship: 5, sniper: 5, swarmer: 12, carrier: 2 },
+				counts: { gunship: 4, sentinel: 2, sniper: 5, swarmer: 9, carrier: 2 },
 				interval: 0.41
 			},
 			{
 				formation: 'pincer',
-				counts: { interceptor: 9, gunship: 5, sniper: 5, carrier: 2 },
+				counts: { interceptor: 7, dart: 4, gunship: 4, minelayer: 2, sniper: 4, carrier: 2 },
 				interval: 0.39
 			}
 		],
@@ -73,12 +73,12 @@ export const CAMPAIGN_SECTORS: readonly SectorSpec[] = [
 		waves: [
 			{
 				formation: 'line',
-				counts: { swarmer: 14, gunship: 5, sniper: 5, carrier: 2 },
+				counts: { swarmer: 10, dart: 4, gunship: 4, sentinel: 2, sniper: 5, carrier: 2 },
 				interval: 0.39
 			},
 			{
 				formation: 'pincer',
-				counts: { interceptor: 10, gunship: 6, sniper: 5, carrier: 3 },
+				counts: { interceptor: 8, minelayer: 3, gunship: 5, sniper: 5, carrier: 3 },
 				interval: 0.36
 			}
 		],
@@ -92,7 +92,7 @@ export const CAMPAIGN_SECTORS: readonly SectorSpec[] = [
 			height: 146,
 			scrapReward: 135,
 			phases: 2,
-			hasTurrets: false
+			hasTurrets: true
 		}
 	},
 	{

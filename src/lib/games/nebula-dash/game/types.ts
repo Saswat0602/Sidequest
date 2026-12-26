@@ -229,6 +229,8 @@ export interface BulletSlot {
 	life: number;
 	isMine: boolean;
 	grazed: boolean;
+	spriteKey?: SpriteKey;
+	specialTag?: 'none' | 'armor_melt' | 'burn_dot' | 'sonic_eraser' | 'gravity_well' | 'tesla_chain';
 	lastHitA: number;
 	lastHitB: number;
 	lastHitC: number;
@@ -306,7 +308,7 @@ export interface PickupSlot {
 	vx: number;
 	vy: number;
 	value: number;
-	kind: 'scrap' | 'powerup' | 'crystal';
+	kind: 'scrap' | 'powerup' | 'crystal' | 'weapon' | 'nuke' | 'magnet';
 	powerupId: PowerupId;
 	life: number;
 }

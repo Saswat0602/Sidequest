@@ -23,6 +23,8 @@ function assertCleanSvgVault(
 		expect(entry.svg, `${key} no filter`).not.toContain('<filter');
 		expect(entry.svg, `${key} no blur`).not.toContain('feGaussianBlur');
 		expect(entry.svg, `${key} no script`).not.toContain('<script');
+		expect(entry.svg, `${key} no Orbitron font`).not.toContain('Orbitron');
+		expect(entry.svg, `${key} no text node`).not.toContain('<text');
 
 		const localIds = new Set<string>();
 		for (const m of entry.svg.matchAll(/\bid="([^"]+)"/g)) {

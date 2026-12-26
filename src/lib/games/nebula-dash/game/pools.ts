@@ -40,6 +40,8 @@ function createBulletSlot(): BulletSlot {
 		life: 0,
 		isMine: false,
 		grazed: false,
+		spriteKey: undefined,
+		specialTag: 'none',
 		lastHitA: -1,
 		lastHitB: -1,
 		lastHitC: -1,
