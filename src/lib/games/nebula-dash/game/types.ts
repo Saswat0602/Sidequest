@@ -40,7 +40,8 @@ export type EnemyKind =
 	| 'minelayer'
 	| 'carrier';
 export type BossKind = 'vanguard' | 'citadel' | 'leviathan' | 'omega';
-export type FormationKind = 'line' | 'chevron' | 'pincer' | 'stagger';
+export type BossFsmState = 'ENTERING' | 'ACTIVE' | 'PHASE_TRANSITION' | 'DEFEATING' | 'DEFEATED';
+export type FormationKind = 'line' | 'chevron' | 'pincer' | 'stagger' | 'ring';
 export type NebulaMedal = 'none' | 'bronze' | 'silver' | 'gold';
 
 export interface ShipClassSpec {
@@ -207,6 +208,7 @@ export interface PlayerState {
 	lowHullAlarmTimer: number;
 	scrapHealCounter: number;
 	grazeFlashTimer: number;
+	hitboxScale?: number;
 	modules: Record<ModuleId, number>;
 	shopLevels: Record<ShopUpgradeId, number>;
 	powerups: Record<ActivePowerupId, number>;
@@ -302,6 +304,9 @@ export interface EnemySlot {
 	pathKind?: 'default' | 'v_wedge' | 'sine_ribbon' | 'pincer_flank' | 'kamikaze_dive';
 	pathOriginX?: number;
 	pathAge?: number;
+	bossState?: BossFsmState;
+	phaseTransitionTimer?: number;
+	defeatTimer?: number;
 }
 
 export interface PickupSlot {

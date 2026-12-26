@@ -160,6 +160,12 @@ export function applyPermHullShieldBonuses(player: PlayerState, state: RunEconom
 	player.hull = player.maxHull;
 	player.maxShield = spec.shieldBase + bonusShield;
 	player.shield = player.maxShield;
+	player.hitboxScale =
+		state.activeFleetShip === 'mk1_viper' || state.activeFleetShip === 'mk4_phantom'
+			? 0.9
+			: state.activeFleetShip === 'mk3_striker' || state.activeFleetShip === 'mk5_aegis'
+				? 1.08
+				: 1.0;
 }
 
 export function stepEconomyTimersAndInputs(input: {
@@ -271,6 +277,12 @@ export function swapFleetBay(
 	const nextMaxShield = Math.round(
 		spec.shieldBase + economy.permUpgrades.shield_matrix * 14 + player.shopLevels.shield * 25
 	);
+	player.hitboxScale =
+		target === 'mk1_viper' || target === 'mk4_phantom'
+			? 0.9
+			: target === 'mk3_striker' || target === 'mk5_aegis'
+				? 1.08
+				: 1.0;
 	player.maxHull = nextMaxHull;
 	player.maxShield = nextMaxShield;
 	player.hull = Math.min(nextMaxHull, Math.max(1, Math.round(hullRatio * nextMaxHull)));

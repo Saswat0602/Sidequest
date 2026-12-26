@@ -363,7 +363,8 @@ export function stepEnemyBulletsAndBeams(
 	rng: () => number,
 	ev: NebulaFrameEvents,
 	onPlayerHit: (dmg: number) => void,
-	onGraze: () => void
+	onGraze: () => void,
+	onParry?: () => void
 ): void {
 	if (boss && boss.active && !boss.pendingKill) {
 		for (let i = 0; i < pools.beams.length; i += 1) {
@@ -459,7 +460,30 @@ export function stepEnemyBulletsAndBeams(
 		}
 		if (blocked) continue;
 
-		const hitLimit = b.radius + PLAYER_HURTBOX_RADIUS;
+		const scaledHurtR = PLAYER_HURTBOX_RADIUS * (player.hitboxScale ?? 1.0);
+		if (player.dashActiveTimer > 0) {
+			const parryLimit = b.radius + scaledHurtR + 22;
+			if (
+				sweptRelativeDistSq(
+					b.prevX,
+					b.prevY,
+					b.x,
+					b.y,
+					player.prevX,
+					player.prevY,
+					player.x,
+					player.y
+				) <=
+				parryLimit * parryLimit
+			) {
+				spawnBurst(pools, rng, b.x, b.y, '#a8dce0', 5, 130);
+				b.active = false;
+				onParry?.();
+				continue;
+			}
+		}
+
+		const hitLimit = b.radius + scaledHurtR;
 		if (
 			sweptRelativeDistSq(
 				b.prevX,

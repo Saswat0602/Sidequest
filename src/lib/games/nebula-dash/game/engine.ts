@@ -137,6 +137,7 @@ export class NebulaSimulation {
 	private rng: () => number = createMulberry32(0x5e71ab);
 	private nextEnemyUid = 1;
 	private grazePopupCooldown = 0;
+	private parryPopupCooldown = 0;
 	private bossFinaleTimer = 0;
 	private bossFinaleTick = 0;
 	private bossFinaleX = 380;
@@ -151,6 +152,7 @@ export class NebulaSimulation {
 	private readonly boundRng = (): number => this.rng();
 	private readonly boundDamagePlayer = (dmg: number): void => this.damagePlayer(dmg);
 	private readonly boundGraze = (): void => this.onGraze();
+	private readonly boundParry = (): void => this.onDashParry();
 	private readonly boundPowerup = (id: PowerupId): void =>
 		activatePowerup(this.player, id, this.pools, this.rng, this.events);
 	private readonly boundScrap = (val: number): void => this.onScrapCollected(val);
@@ -367,6 +369,9 @@ export class NebulaSimulation {
 		if (this.grazePopupCooldown > 0) {
 			this.grazePopupCooldown = Math.max(0, this.grazePopupCooldown - dt);
 		}
+		if (this.parryPopupCooldown > 0) {
+			this.parryPopupCooldown = Math.max(0, this.parryPopupCooldown - dt);
+		}
 		if (this.bossFinaleTimer > 0) {
 			this.stepBossFinale(dt);
 		}
@@ -434,7 +439,8 @@ export class NebulaSimulation {
 			this.rng,
 			this.events,
 			this.boundDamagePlayer,
-			this.boundGraze
+			this.boundGraze,
+			this.boundParry
 		);
 		this.stepEncounter(dt, effDt, activeEnemies);
 		this.sweepKilledEnemies();
@@ -567,6 +573,19 @@ export class NebulaSimulation {
 		if (this.grazePopupCooldown <= 0) {
 			this.grazePopupCooldown = 0.24;
 			spawnFloatingText(this.pools, this.player.x, this.player.y - 34, 'GRAZE!', '#62b38a', 0.85);
+		}
+	}
+
+	private onDashParry(): void {
+		this.combo = Math.min(5.0, Math.round((this.combo + 0.06) * 100) / 100);
+		if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+		this.comboTimer = Math.max(this.comboTimer, 3.2);
+		this.player.empCharge = Math.min(100, this.player.empCharge + 3.0);
+		this.score += Math.round(60 * this.combo);
+		this.events.hitCrit = true;
+		if (this.parryPopupCooldown <= 0) {
+			this.parryPopupCooldown = 0.22;
+			spawnFloatingText(this.pools, this.player.x, this.player.y - 38, 'PARRY!', '#a8dce0', 0.92);
 		}
 	}
 

@@ -147,6 +147,48 @@ describe('Nebula Dash player kinematics, abilities, graze, and hangar', () => {
 		expect(hitDmg).toBe(0);
 	});
 
+	it('parries and erases enemy bullets passed through during Hyper-Dash', () => {
+		const p = createFreshPlayer('valkyrie');
+		p.dashActiveTimer = 0.14;
+		const pools = new NebulaPools();
+		const ev = createEmptyFrameEvents();
+		const stats = createStatsScratch();
+		computePlayerStats(p, DIFFICULTIES.ace, stats);
+		const eb = pools.acquire(pools.enemyBullets);
+		expect(eb).not.toBeNull();
+		if (eb) {
+			eb.prevX = p.x + 18;
+			eb.prevY = p.y;
+			eb.x = p.x + 18;
+			eb.y = p.y;
+			eb.radius = 5;
+			eb.damage = 14;
+			eb.life = 2;
+		}
+		let hits = 0;
+		let parries = 0;
+		stepEnemyBulletsAndBeams(
+			pools,
+			p,
+			null,
+			stats,
+			1 / 60,
+			1,
+			createMulberry32(9),
+			ev,
+			() => {
+				hits += 1;
+			},
+			() => {},
+			() => {
+				parries += 1;
+			}
+		);
+		expect(hits).toBe(0);
+		expect(parries).toBe(1);
+		expect(pools.countActive(pools.enemyBullets)).toBe(0);
+	});
+
 	it('preserves hull/shield ratios on fighter hot-swap and respects swap cooldown', () => {
 		const p = createFreshPlayer('valkyrie');
 		p.hull = 50;
