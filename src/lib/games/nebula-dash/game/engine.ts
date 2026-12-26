@@ -146,7 +146,9 @@ export class NebulaSimulation {
 			this.comboTimer = 3.2;
 		}
 	};
-	private readonly boundBonusPickup = (kind: 'weapon' | 'nuke' | 'magnet'): void => {
+	private readonly boundBonusPickup = (
+		kind: 'weapon' | 'nuke' | 'magnet' | 'spread' | 'missile'
+	): void => {
 		this.events.powerupPicked = 'overdrive';
 		if (kind === 'weapon') {
 			this.economy.weaponPowerLevel = Math.min(5, this.economy.weaponPowerLevel + 1);
@@ -160,6 +162,12 @@ export class NebulaSimulation {
 		} else if (kind === 'nuke') {
 			grantBonusBomb(this.economy);
 			spawnFloatingText(this.pools, this.player.x, this.player.y - 28, '+1 NUKE', '#d4ab4e');
+		} else if (kind === 'spread') {
+			this.player.modules.multishot = Math.min(4, this.player.modules.multishot + 1);
+			spawnFloatingText(this.pools, this.player.x, this.player.y - 28, 'SPREAD +1', '#dfb062');
+		} else if (kind === 'missile') {
+			this.player.modules.homing = Math.min(4, this.player.modules.homing + 1);
+			spawnFloatingText(this.pools, this.player.x, this.player.y - 28, 'MISSILES +1', '#68c3c9');
 		} else {
 			this.economy.lootMagnetTimer = 10;
 			spawnFloatingText(this.pools, this.player.x, this.player.y - 28, 'MAGNET 10S', '#68c3c9');
@@ -373,6 +381,9 @@ export class NebulaSimulation {
 			);
 		}
 		const activeEnemies = this.pools.countActiveEnemies();
+		const autoWingDrones =
+			FLEET_SHIPS[this.economy.activeFleetShip].permanentDrones +
+			(this.economy.weaponPowerLevel >= 3 ? 2 : 0);
 		fireAuxiliaryWeapons(
 			this.player,
 			this.stats,
@@ -380,7 +391,7 @@ export class NebulaSimulation {
 			dt,
 			this.pools,
 			this.events,
-			FLEET_SHIPS[this.economy.activeFleetShip].permanentDrones
+			autoWingDrones
 		);
 		stepPlayerBullets(this.pools, this.player, this.bossSlot, dt, this.rng, this.events);
 		stepEnemyBulletsAndBeams(

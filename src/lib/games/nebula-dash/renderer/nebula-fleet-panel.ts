@@ -90,7 +90,25 @@ export class NebulaFleetPanel {
 
 		const dockRow = el('div', 'grid grid-cols-3 gap-1.5');
 		for (let i = 0; i < MAX_HANGAR_LOADOUT_SIZE; i += 1) {
-			const slot = el('div', 'nd-dock-slot flex items-center gap-1.5 px-2 py-1 text-[10px]');
+			const slot = el(
+				'div',
+				'nd-dock-slot flex cursor-pointer items-center gap-1.5 px-2 py-1 text-[10px]'
+			);
+			slot.addEventListener('click', () => {
+				if (!this.latestSave) return;
+				const econ = readNebulaEconomy(this.latestSave);
+				const assigned = econ.loadout[i];
+				if (assigned) {
+					this.inspectedShip = assigned;
+				} else {
+					const spare = econ.unlockedShips.find((s) => !econ.loadout.includes(s));
+					const nextLocked = FLEET_SHIP_ORDER.find((s) => !econ.unlockedShips.includes(s));
+					if (spare) this.inspectedShip = spare;
+					else if (nextLocked) this.inspectedShip = nextLocked;
+				}
+				this.lastKey = '';
+				this.sync(this.latestSave, this.latestSelectedFleet, this.latestUi);
+			});
 			const img = document.createElement('img');
 			img.alt = '';
 			img.className = 'hidden h-4 w-4 shrink-0 object-contain';
@@ -217,13 +235,17 @@ export class NebulaFleetPanel {
 		const skinChanged = this.lastSkinRendered !== econ.selectedSkinId;
 		this.lastSkinRendered = econ.selectedSkinId;
 
+		const hasSpareUnlocked = econ.unlockedShips.some((s) => !econ.loadout.includes(s));
 		for (let i = 0; i < this.dockSlots.length; i += 1) {
 			const ds = this.dockSlots[i];
 			const shipId = econ.loadout[i];
 			if (!shipId) {
 				ds.img.classList.add('hidden');
-				ds.labelEl.textContent = `B${i + 1}: —`;
-				ds.labelEl.style.color = 'var(--nd-muted)';
+				ds.labelEl.textContent = hasSpareUnlocked ? `B${i + 1}: ASSIGN` : `B${i + 1}: UNLOCK`;
+				ds.labelEl.style.color = hasSpareUnlocked ? 'var(--nd-cyan)' : 'var(--nd-muted)';
+				ds.slot.title = hasSpareUnlocked
+					? 'Click to inspect an owned ship and equip it to this bay'
+					: 'Unlock another starfighter with SHD to fill this bay';
 				ds.slot.style.borderColor = '';
 			} else {
 				const sp = FLEET_SHIPS[shipId];
@@ -231,6 +253,7 @@ export class NebulaFleetPanel {
 				ds.img.src = createSpriteDataUri(sp.sprite, econ.selectedSkinId);
 				ds.labelEl.textContent = `${i + 1}: ${sp.shortName.toUpperCase()}`;
 				ds.labelEl.style.color = shipId === selectedFleet ? sp.accent : 'var(--nd-ink)';
+				ds.slot.title = `${sp.name} — click to inspect`;
 				ds.slot.style.borderColor = shipId === selectedFleet ? sp.accent : '';
 			}
 		}

@@ -26,7 +26,7 @@ export function stepPickupsAndFx(
 	onCollectPowerup: (id: PowerupId) => void,
 	onCollectScrap: (val: number) => void,
 	onCollectCrystal?: () => void,
-	onCollectBonusPickup?: (kind: 'weapon' | 'nuke' | 'magnet') => void
+	onCollectBonusPickup?: (kind: 'weapon' | 'nuke' | 'magnet' | 'spread' | 'missile') => void
 ): void {
 	const pullR2 = stats.magnetRadius * stats.magnetRadius;
 	const pwrR2 = stats.magnetRadius * 1.15 * (stats.magnetRadius * 1.15);
@@ -53,7 +53,13 @@ export function stepPickupsAndFx(
 		if (d2 < 900) {
 			if (o.kind === 'powerup') onCollectPowerup(o.powerupId);
 			else if (o.kind === 'crystal') onCollectCrystal?.();
-			else if (o.kind === 'weapon' || o.kind === 'nuke' || o.kind === 'magnet')
+			else if (
+				o.kind === 'weapon' ||
+				o.kind === 'nuke' ||
+				o.kind === 'magnet' ||
+				o.kind === 'spread' ||
+				o.kind === 'missile'
+			)
 				onCollectBonusPickup?.(o.kind);
 			else onCollectScrap(o.value);
 			o.active = false;
@@ -188,12 +194,16 @@ export function spawnEnemyDrops(
 			pSlot.vy = Math.sin(ang) * 45;
 			pSlot.value = 0;
 			const bonusRoll = rng();
-			if (bonusRoll < 0.16) {
+			if (bonusRoll < 0.14) {
 				pSlot.kind = 'weapon';
-			} else if (bonusRoll < 0.24) {
+			} else if (bonusRoll < 0.22) {
 				pSlot.kind = 'nuke';
-			} else if (bonusRoll < 0.34) {
+			} else if (bonusRoll < 0.31) {
 				pSlot.kind = 'magnet';
+			} else if (bonusRoll < 0.42) {
+				pSlot.kind = 'spread';
+			} else if (bonusRoll < 0.52) {
+				pSlot.kind = 'missile';
 			} else {
 				pSlot.kind = 'powerup';
 				let chosenPu = POWERUP_ORDER[Math.floor(rng() * POWERUP_ORDER.length)];

@@ -243,6 +243,18 @@ export class NebulaLayerRig {
 				sp.width = 34;
 				sp.height = 34;
 				sp.rotation = Math.sin(sim.simTime * 4 + i) * 0.1;
+			} else if (slot.kind === 'spread') {
+				sp.texture = this.bank.sprites.pu_spread_shot;
+				sp.tint = 0xffffff;
+				sp.width = 34;
+				sp.height = 34;
+				sp.rotation = Math.sin(sim.simTime * 4 + i) * 0.1;
+			} else if (slot.kind === 'missile') {
+				sp.texture = this.bank.sprites.pu_missile_pod;
+				sp.tint = 0xffffff;
+				sp.width = 34;
+				sp.height = 34;
+				sp.rotation = Math.sin(sim.simTime * 4 + i) * 0.1;
 			} else {
 				sp.texture = this.bank.sprites[POWERUP_SPRITE_KEYS[slot.powerupId]];
 				sp.tint = 0xffffff;
@@ -301,7 +313,8 @@ export class NebulaLayerRig {
 			}
 		}
 
-		const droneCount = Math.min(DRONE_SPRITE_CAP, p.modules.drone + fleetSpec.permanentDrones);
+		const bonusDrones = (sim.economy.weaponPowerLevel >= 3 ? 2 : 0) + fleetSpec.permanentDrones;
+		const droneCount = Math.min(DRONE_SPRITE_CAP, p.modules.drone + bonusDrones);
 		const dAngle = lerpAngle(p.prevDroneAngle, p.droneAngle, alpha);
 		for (let i = 0; i < DRONE_SPRITE_CAP; i += 1) {
 			const d = this.drones[i];

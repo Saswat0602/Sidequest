@@ -308,7 +308,7 @@ export interface PickupSlot {
 	vx: number;
 	vy: number;
 	value: number;
-	kind: 'scrap' | 'powerup' | 'crystal' | 'weapon' | 'nuke' | 'magnet';
+	kind: 'scrap' | 'powerup' | 'crystal' | 'weapon' | 'nuke' | 'magnet' | 'spread' | 'missile';
 	powerupId: PowerupId;
 	life: number;
 }
