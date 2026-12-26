@@ -31,6 +31,8 @@ import {
 	type TurretState
 } from '#lib/games/nebula-dash/game/types.js';
 
+export const PLAYER_HURTBOX_RADIUS = 8;
+
 const chainVisitedScratch: number[] = [];
 
 function distSq(x1: number, y1: number, x2: number, y2: number): number {
@@ -423,7 +425,7 @@ export function stepEnemyBulletsAndBeams(
 		}
 		if (blocked) continue;
 
-		const hitLimit = b.radius + player.radius * 0.68;
+		const hitLimit = b.radius + PLAYER_HURTBOX_RADIUS;
 		if (
 			sweptRelativeDistSq(
 				b.prevX,

@@ -93,6 +93,7 @@ export class NebulaLayerRig {
 		for (let i = 0; i < this.playerBullets.length; i += 1) {
 			this.playerBullets[i].texture = bank.bulletBolt;
 			this.playerBullets[i].blendMode = 'add';
+			this.playerBullets[i].alpha = 0.72;
 		}
 		for (let i = 0; i < this.enemyBullets.length; i += 1) {
 			this.enemyBullets[i].texture = bank.bulletOrb;
@@ -352,8 +353,8 @@ export class NebulaLayerRig {
 				sp.height = Math.max(18, b.radius * 1.8);
 			} else {
 				sp.rotation = Math.atan2(b.vy, b.vx) + Math.PI * 0.5;
-				sp.width = Math.max(10, b.radius * 2.4);
-				sp.height = Math.max(20, b.radius * 4.8);
+				sp.width = Math.max(9, b.radius * 2.1);
+				sp.height = Math.max(18, b.radius * 4.4);
 			}
 			sp.tint = 0xffffff;
 			drawCount += 1;

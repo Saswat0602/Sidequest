@@ -71,6 +71,8 @@ export class NebulaFxRig {
 	private readonly shieldDome: Sprite;
 	private readonly grazeRing: Sprite;
 	private readonly empReadyRing: Sprite;
+	private readonly hitboxRing: Sprite;
+	private readonly hitboxCore: Sprite;
 	private readonly dashBg: Sprite;
 	private readonly dashFill: Sprite;
 	private readonly empBg: Sprite;
@@ -129,6 +131,10 @@ export class NebulaFxRig {
 		this.grazeRing.anchor.set(0.5);
 		this.empReadyRing = new Sprite(ringTex);
 		this.empReadyRing.anchor.set(0.5);
+		this.hitboxRing = new Sprite(ringTex);
+		this.hitboxRing.anchor.set(0.5);
+		this.hitboxCore = new Sprite(bank.sparkDot);
+		this.hitboxCore.anchor.set(0.5);
 		this.dashBg = new Sprite(whiteTex);
 		this.dashBg.anchor.set(0.5, 1);
 		this.dashFill = new Sprite(whiteTex);
@@ -142,6 +148,8 @@ export class NebulaFxRig {
 			this.shieldDome,
 			this.grazeRing,
 			this.empReadyRing,
+			this.hitboxRing,
+			this.hitboxCore,
 			this.dashBg,
 			this.dashFill,
 			this.empBg,
@@ -216,6 +224,22 @@ export class NebulaFxRig {
 			this.empFill.height = Math.max(1, 30 * empFrac);
 			this.empFill.tint = palette.shieldRing;
 			this.empFill.alpha = empFrac >= 1 ? 0.65 + 0.3 * Math.sin(sim.simTime * 10) : 0.72;
+		}
+		const showCore = sim.phase === 'playing' || sim.phase === 'warping';
+		this.hitboxRing.visible = showCore;
+		this.hitboxCore.visible = showCore;
+		if (showCore) {
+			const pulse = 0.86 + 0.14 * Math.sin(sim.simTime * 11);
+			this.hitboxRing.position.set(px, py);
+			this.hitboxRing.width = 18 * pulse;
+			this.hitboxRing.height = 18 * pulse;
+			this.hitboxRing.tint = p.invulnTimer > 0 ? palette.grazeRing : palette.shieldRing;
+			this.hitboxRing.alpha = 0.55;
+			this.hitboxCore.position.set(px, py);
+			this.hitboxCore.width = 10;
+			this.hitboxCore.height = 10;
+			this.hitboxCore.tint = 0xffffff;
+			this.hitboxCore.alpha = 0.95;
 		}
 		this.empReadyRing.visible = empFrac >= 1;
 		if (empFrac >= 1) {

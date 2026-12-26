@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { stepEnemyBulletsAndBeams } from '#lib/games/nebula-dash/game/combat.js';
+import {
+	PLAYER_HURTBOX_RADIUS,
+	stepEnemyBulletsAndBeams
+} from '#lib/games/nebula-dash/game/combat.js';
 import {
 	activatePowerup,
 	triggerEmpNova,
@@ -104,6 +107,44 @@ describe('Nebula Dash player kinematics, abilities, graze, and hangar', () => {
 		);
 		expect(hitDmg).toBe(12);
 		expect(pools.countActive(pools.enemyBullets)).toBe(0);
+	});
+
+	it('uses a forgiving cockpit hurtbox core (~27.6% of ship width)', () => {
+		expect(PLAYER_HURTBOX_RADIUS).toBe(8);
+		const p = createFreshPlayer('valkyrie');
+		const pools = new NebulaPools();
+		const ev = createEmptyFrameEvents();
+		const stats = createStatsScratch();
+		computePlayerStats(p, DIFFICULTIES.ace, stats);
+		const nearMiss = pools.acquire(pools.enemyBullets);
+		expect(nearMiss).not.toBeNull();
+		if (nearMiss) {
+			nearMiss.prevX = p.x + 12;
+			nearMiss.prevY = p.y;
+			nearMiss.x = p.x + 12;
+			nearMiss.y = p.y;
+			nearMiss.vx = 0;
+			nearMiss.vy = 0;
+			nearMiss.radius = 2;
+			nearMiss.damage = 10;
+			nearMiss.life = 2;
+		}
+		let hitDmg = 0;
+		stepEnemyBulletsAndBeams(
+			pools,
+			p,
+			null,
+			stats,
+			1 / 60,
+			1,
+			createMulberry32(5),
+			ev,
+			(dmg) => {
+				hitDmg += dmg;
+			},
+			() => {}
+		);
+		expect(hitDmg).toBe(0);
 	});
 
 	it('preserves hull/shield ratios on fighter hot-swap and respects swap cooldown', () => {
