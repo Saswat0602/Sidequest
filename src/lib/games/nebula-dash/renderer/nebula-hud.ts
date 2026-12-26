@@ -104,6 +104,7 @@ function mkGauge(label: string, color: string) {
 
 export class NebulaHud {
 	private readonly topBar: HTMLDivElement;
+	private readonly actionCluster: HTMLDivElement;
 	private hullFill!: HTMLDivElement;
 	private shieldFill!: HTMLDivElement;
 	private empFill!: HTMLDivElement;
@@ -222,7 +223,21 @@ export class NebulaHud {
 		);
 		this.lowHullVignette.dataset.testid = 'nebula-low-hull-vignette';
 		this.lowHullVignette.style.boxShadow = 'inset 0 0 88px rgba(214, 105, 112, 0.42)';
-		host.append(this.lowHullVignette, this.topBar, this.bossWrap, this.bannerWrap);
+
+		this.actionCluster = makeEl(
+			'div',
+			'pointer-events-auto absolute bottom-4 left-3 z-20 hidden flex-col gap-1.5'
+		);
+		this.actionCluster.dataset.testid = 'nebula-action-cluster';
+		this.actionCluster.append(this.ultimateBtn, this.bombBtn);
+
+		host.append(
+			this.lowHullVignette,
+			this.topBar,
+			this.bossWrap,
+			this.bannerWrap,
+			this.actionCluster
+		);
 		this.powerupStrip = new NebulaPowerupStrip(host);
 		this.modals = new NebulaModals(host, callbacks);
 		this.hangar = new NebulaHangarOverlay(host, callbacks);
@@ -286,26 +301,20 @@ export class NebulaHud {
 			callbacks.onToggleMouseFollow
 		);
 		this.bombBtn = mkHudBtn(
-			'border border-(--ka-border) bg-(--ka-canvas)/70 px-1.5 py-1 font-mono text-[10px] font-semibold text-[#d4ab4e] transition hover:border-(--ka-border-strong) disabled:opacity-45 sm:text-[11px]',
+			'border border-[#d4ab4e]/55 bg-(--ka-hud-panel)/92 px-2.5 py-1.5 text-left font-mono text-[11px] font-semibold text-[#d4ab4e] transition hover:border-[#d4ab4e] disabled:opacity-45',
 			'B · NUKE ×1',
 			'nebula-bomb-btn',
 			'Mega Nuke Bomb (B)',
 			callbacks.onBomb
 		);
 		this.ultimateBtn = mkHudBtn(
-			'border border-(--ka-border) bg-(--ka-canvas)/70 px-1.5 py-1 font-mono text-[10px] font-semibold text-[#68c3c9] transition hover:border-(--ka-border-strong) disabled:opacity-45 sm:text-[11px]',
+			'border border-[#68c3c9]/55 bg-(--ka-hud-panel)/92 px-2.5 py-1.5 text-left font-mono text-[11px] font-semibold text-[#68c3c9] transition hover:border-[#68c3c9] disabled:opacity-45',
 			'X · ULT',
 			'nebula-ultimate-btn',
 			'Ship Active Ultimate (X)',
 			callbacks.onUltimate
 		);
-		dock.append(
-			this.cycleBtn,
-			this.autoFireBtn,
-			this.mouseFollowBtn,
-			this.bombBtn,
-			this.ultimateBtn
-		);
+		dock.append(this.cycleBtn, this.autoFireBtn, this.mouseFollowBtn);
 		return dock;
 	}
 
@@ -378,6 +387,7 @@ export class NebulaHud {
 		const showTop = phase === 'playing' || phase === 'warping' || phase === 'paused';
 		this.topBar.classList.toggle('hidden', !showTop);
 		this.topBar.classList.toggle('flex', showTop);
+		this.actionCluster.classList.toggle('sm:flex', showTop);
 		this.modals.sync(phase, summary, player, save, rewardView, economyUi);
 		this.hangar.sync(phase === 'hangar', summary, player);
 		this.powerupStrip.sync(showTop, summary, worldOffsetX >= 132);
@@ -609,6 +619,7 @@ export class NebulaHud {
 		this.topBar.remove();
 		this.bossWrap.remove();
 		this.bannerWrap.remove();
+		this.actionCluster.remove();
 		this.powerupStrip.destroy();
 		this.modals.destroy();
 		this.hangar.destroy();
