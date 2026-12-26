@@ -160,6 +160,9 @@ export function spawnBoss(
 	slot.isBoss = true;
 	slot.pendingKill = false;
 	slot.popupCooldown = 0;
+	slot.bossState = 'ENTERING';
+	slot.phaseTransitionTimer = 0;
+	slot.defeatTimer = 0;
 	if (spec.hasTurrets) {
 		slot.turretCount = 2;
 		const tHp = Math.round(scaledHp * 0.16);

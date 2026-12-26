@@ -36,7 +36,16 @@ export class EnemySpatialGrid {
 		for (let i = 0; i < enemies.length; i += 1) {
 			const e = enemies[i];
 			if (!e.active || e.pendingKill) continue;
-			if (e.isBoss && e.y < e.targetY) continue;
+			if (
+				e.isBoss &&
+				(e.bossState === 'ENTERING' ||
+					e.bossState === 'PHASE_TRANSITION' ||
+					e.bossState === 'DEFEATING' ||
+					e.bossState === 'DEFEATED' ||
+					e.y < e.targetY)
+			) {
+				continue;
+			}
 			const minCx = clampCell(Math.floor((e.x - e.radius) / CELL_W), GRID_COLS);
 			const maxCx = clampCell(Math.floor((e.x + e.radius) / CELL_W), GRID_COLS);
 			const minCy = clampCell(Math.floor((e.y - e.radius) / CELL_H), GRID_ROWS);

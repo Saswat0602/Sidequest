@@ -6,6 +6,7 @@ import {
 	tryGrazeBullet
 } from '#lib/games/nebula-dash/game/abilities.js';
 import { applySentinelShieldMitigation } from '#lib/games/nebula-dash/game/enemy-ai-special.js';
+import { isBossInvulnerable } from '#lib/games/nebula-dash/game/bosses.js';
 import type { NebulaFrameEvents } from '#lib/games/nebula-dash/game/events.js';
 import {
 	applyArmorMelt,
@@ -167,6 +168,8 @@ function hitBossTurret(
 	ev.shotsHit += 1;
 	t.hp -= b.damage;
 	t.flashTimer = 0.08;
+	// Transfer 35% of turret hit damage to the main boss hull (clamped >= 1)
+	boss.hp = Math.max(1, boss.hp - b.damage * 0.35);
 	ev.hitCrit = true;
 	spawnBurst(pools, rng, tx, ty, '#d66970', 4, 110);
 	if (t.hp <= 0) {
@@ -240,8 +243,8 @@ export function stepPlayerBullets(
 		}
 
 		let consumed = false;
-		const bossEntering = Boolean(boss && boss.active && boss.y < boss.targetY);
-		if (boss && boss.active && !boss.pendingKill && !bossEntering && boss.turretCount > 0) {
+		const bossBlocked = Boolean(boss && boss.active && isBossInvulnerable(boss));
+		if (boss && boss.active && !boss.pendingKill && !bossBlocked && boss.turretCount > 0) {
 			if (hitBossTurret(boss, boss.turret0, b, pools, rng, ev)) {
 				if (b.pierce > 0) b.pierce -= 1;
 				else consumed = true;
@@ -256,7 +259,7 @@ export function stepPlayerBullets(
 			enemyGridScratch.queryCircle(b.x, b.y, b.radius, (j) => {
 				const e = pools.enemies[j];
 				if (!e.active || e.pendingKill || bulletAlreadyHit(b, e.uid)) return false;
-				if (e.isBoss && e.y < e.targetY) return false;
+				if (e.isBoss && isBossInvulnerable(e)) return false;
 				const limit = b.radius + e.radius;
 				if (distSq(b.x, b.y, e.x, e.y) > limit * limit) return false;
 				markBulletHit(b, e.uid);

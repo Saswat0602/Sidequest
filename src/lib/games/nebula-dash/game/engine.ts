@@ -398,7 +398,8 @@ export class NebulaSimulation {
 		}
 
 		const chronoMult = this.player.powerups.chrono > 0 ? 0.4 : 1.0;
-		const effDt = dt * chronoMult;
+		const finaleSlow = this.bossFinaleTimer > 0 ? 0.45 : 1.0;
+		const effDt = dt * chronoMult * finaleSlow;
 		stepPlayerKinematics(this.player, input, this.stats, dt, this.rng, this.pools, this.events);
 		this.player.fireCooldown -= dt;
 		const preBullets = this.pools.countActive(this.pools.playerBullets);

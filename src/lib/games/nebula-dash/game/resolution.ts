@@ -34,10 +34,11 @@ export function resolveEnemyDeath(
 	spawnEnemyDrops(pools, e, stats.scrapMultiplier, rng, preferCombatPowerup);
 
 	if (e.isBoss) {
+		e.bossState = 'DEFEATED';
 		pools.clearPool(pools.beams);
 		const cancelled = cancelEnemyBulletsForBoss(pools, rng, e.color);
 		ev.bossDefeat = true;
-		ev.hitStop = 0.09;
+		ev.hitStop = 0.16;
 		addShake(ev, 22, 0.72);
 		addFlash(ev, 0.38, '#d49a4c');
 		spawnShockwave(pools, e.x, e.y, 310, '#d49a4c', 0.65, 8);

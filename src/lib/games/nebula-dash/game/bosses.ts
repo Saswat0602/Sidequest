@@ -156,6 +156,16 @@ export function cancelEnemyBulletsForBoss(
 	return cleared;
 }
 
+export function isBossInvulnerable(boss: EnemySlot): boolean {
+	return (
+		boss.bossState === 'ENTERING' ||
+		boss.bossState === 'PHASE_TRANSITION' ||
+		boss.bossState === 'DEFEATING' ||
+		boss.bossState === 'DEFEATED' ||
+		boss.y < boss.targetY
+	);
+}
+
 export function stepBossAI(
 	boss: EnemySlot,
 	player: PlayerState,
@@ -169,20 +179,46 @@ export function stepBossAI(
 	onSpawnSwarmer: (x: number, y: number) => void,
 	onBossPhaseBanner: (name: string, phase: number) => void
 ): void {
+	if (!boss.bossState) boss.bossState = boss.y < boss.targetY ? 'ENTERING' : 'ACTIVE';
+
+	if (boss.bossState === 'ENTERING') {
+		boss.y += 95 * dt;
+		if (boss.y >= boss.targetY) {
+			boss.y = boss.targetY;
+			boss.bossState = 'ACTIVE';
+		}
+		return;
+	}
+
+	if (boss.bossState === 'PHASE_TRANSITION') {
+		boss.phaseTransitionTimer = Math.max(0, (boss.phaseTransitionTimer ?? 0) - dt);
+		if (boss.phaseTransitionTimer <= 0) {
+			boss.bossState = 'ACTIVE';
+		}
+		return;
+	}
+
+	if (boss.bossState === 'DEFEATING' || boss.bossState === 'DEFEATED') {
+		return;
+	}
+
 	const hpRatio = boss.hp / Math.max(1, boss.maxHp);
 	const targetPhase =
 		boss.maxPhases === 3 ? (hpRatio <= 0.3 ? 3 : hpRatio <= 0.65 ? 2 : 1) : hpRatio <= 0.5 ? 2 : 1;
 
+	// Step sequentially (never skip Phase 2 -> Phase 3 on massive burst damage)
 	if (targetPhase > boss.phaseNum) {
-		boss.phaseNum = targetPhase;
-		boss.stunTimer = 0.6;
-		boss.flashTimer = 0.35;
+		const nextPhase = boss.phaseNum + 1;
+		boss.phaseNum = nextPhase;
+		boss.bossState = 'PHASE_TRANSITION';
+		boss.phaseTransitionTimer = 1.2;
+		boss.flashTimer = 0.4;
 		ev.bossPhaseShift = true;
 		addShake(ev, 13, 0.38);
 		addFlash(ev, 0.28, boss.color);
 		cancelEnemyBulletsForBoss(pools, rng, boss.color);
 		spawnShockwave(pools, boss.x, boss.y, 240, boss.color, 0.55, 6.5);
-		onBossPhaseBanner(boss.name, targetPhase);
+		onBossPhaseBanner(boss.name, nextPhase);
 		const pSlot = pools.acquire(pools.pickups);
 		if (pSlot) {
 			const ang = rng() * Math.PI * 2;
@@ -197,10 +233,6 @@ export function stepBossAI(
 			pSlot.powerupId = POWERUP_ORDER[Math.floor(rng() * POWERUP_ORDER.length)];
 			pSlot.life = 22;
 		}
-	}
-
-	if (boss.y < boss.targetY) {
-		boss.y += 95 * dt;
 		return;
 	}
 
@@ -248,8 +280,16 @@ function fireBossPattern(
 	activeCount: number,
 	onSpawnSwarmer: (x: number, y: number) => void
 ): void {
-	const pat = boss.patternIndex % 4;
-	boss.patternIndex += 1;
+	// Loop-guarded pattern selection so destroying all turrets can never stall the rotation
+	const turretsAlive = boss.turret0.hp > 0 || boss.turret1.hp > 0;
+	let pat = boss.patternIndex % 4;
+	for (let tries = 0; tries < 4; tries += 1) {
+		pat = boss.patternIndex % 4;
+		boss.patternIndex += 1;
+		// Skip wide flank curtain (pat 2) if boss had turrets and both are destroyed
+		if (pat === 2 && boss.turretCount > 0 && !turretsAlive) continue;
+		break;
+	}
 	const bSpd = diff.bulletSpeedMult;
 	ev.enemySpreadShot = true;
 

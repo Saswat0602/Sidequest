@@ -162,4 +162,46 @@ describe('Nebula Dash Boss Rush mode', () => {
 		expect(sub.replay).toEqual([1, 2, 42_000, 3, 3, 3, 25, 1]);
 		expect(sub.meta?.mode).toBe('boss-rush');
 	});
+
+	it('steps 3-phase boss sequentially P1 -> P2 -> P3 on burst damage and skips turret-dead stalls', () => {
+		const sim = new NebulaSimulation();
+		const input = idleInput();
+		sim.autoFire = false;
+		sim.startRun('ace', 'valkyrie', 77, false, true);
+		// Skip straight to Omega (3-phase boss)
+		sim.sectorIndex = 2;
+		sim.currentSector = BOSS_RUSH_SECTORS[2];
+		for (let i = 0; i < 120; i += 1) {
+			if (sim.bossSlot) break;
+			sim.step(input, 1 / 60);
+		}
+		const boss = sim.bossSlot;
+		expect(boss?.bossId).toBe('omega');
+		if (!boss) return;
+		expect(boss.bossState).toBe('ENTERING');
+		// Move boss to anchor and finish ENTERING -> ACTIVE
+		boss.y = boss.targetY;
+		sim.step(input, 1 / 60);
+		expect(boss.bossState).toBe('ACTIVE');
+
+		// Massive burst dropping HP straight to 20% must enter P2 first (NOT skip to P3!)
+		boss.hp = boss.maxHp * 0.2;
+		sim.step(input, 1 / 60);
+		expect(boss.phaseNum).toBe(2);
+		expect(boss.bossState).toBe('PHASE_TRANSITION');
+		expect(boss.phaseTransitionTimer ?? 0).toBeGreaterThan(1.0);
+
+		// Wait out P2 transition -> ACTIVE -> next tick sequentially advances to P3
+		for (let i = 0; i < 75; i += 1) sim.step(input, 1 / 60);
+		expect(boss.phaseNum).toBe(3);
+		expect(boss.bossState).toBe('PHASE_TRANSITION');
+
+		// Destroying both turrets must never deadlock boss firing
+		boss.turret0.hp = 0;
+		boss.turret1.hp = 0;
+		boss.bossState = 'ACTIVE';
+		boss.fireTimer = 0;
+		sim.step(input, 1 / 60);
+		expect(boss.patternIndex).toBeGreaterThan(0);
+	});
 });
