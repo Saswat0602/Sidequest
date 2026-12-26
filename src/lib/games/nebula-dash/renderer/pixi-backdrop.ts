@@ -26,6 +26,8 @@ interface PropData {
 
 const STAR_COUNT = 110;
 const PROP_COUNT = 14;
+const SPEED_LINE_COUNT = 12;
+const PARALLAX_BASE_SPEED = 0.24;
 
 export class NebulaBackdrop {
 	readonly layer = new Container();
@@ -41,7 +43,9 @@ export class NebulaBackdrop {
 	private readonly starContainer: ParticleContainer;
 	private readonly stars: StarData[] = [];
 	private readonly props: PropData[] = [];
+	private readonly speedLines: PropData[] = [];
 	private readonly propLayer = new Container();
+	private readonly speedLineLayer = new Container();
 	private readonly bank: NebulaTextureBank;
 	private readonly rng = createMulberry32(0x9e3779b9);
 
@@ -101,6 +105,7 @@ export class NebulaBackdrop {
 			this.singularityInner,
 			this.starContainer,
 			this.propLayer,
+			this.speedLineLayer,
 			this.warpGate
 		);
 
@@ -110,8 +115,9 @@ export class NebulaBackdrop {
 			const tier = i % 3;
 			const colorIdx = i % palette.starColors.length;
 			const size = tier === 0 ? 1.8 : tier === 1 ? 2.6 : 3.6;
-			const baseAlpha = tier === 0 ? 0.25 : tier === 1 ? 0.45 : 0.7;
-			const speed = tier === 0 ? 0.03 : tier === 1 ? 0.065 : 0.13;
+			const baseAlpha = tier === 0 ? 0.24 : tier === 1 ? 0.42 : 0.66;
+			// Strict 3-layer parallax ratios: 0.2x distant, 0.5x mid dust, 1.2x foreground stars
+			const speed = PARALLAX_BASE_SPEED * (tier === 0 ? 0.2 : tier === 1 ? 0.5 : 1.2);
 			const particle = new Particle({
 				texture: dotTex,
 				anchorX: 0.5,
@@ -148,6 +154,25 @@ export class NebulaBackdrop {
 				rotSpeed: (this.rng() - 0.5) * 0.65
 			});
 		}
+
+		for (let i = 0; i < SPEED_LINE_COUNT; i += 1) {
+			const sprite = new Sprite(bank.whitePixel);
+			sprite.anchor.set(0.5);
+			sprite.width = 1.4;
+			sprite.height = 38 + this.rng() * 34;
+			sprite.tint = palette.starColors[1];
+			sprite.alpha = 0.09;
+			this.speedLineLayer.addChild(sprite);
+			this.speedLines.push({
+				sprite,
+				nx: this.rng(),
+				ny: this.rng(),
+				speed: PARALLAX_BASE_SPEED * 1.2 * (0.9 + this.rng() * 0.35),
+				size: 38 + this.rng() * 34,
+				rot: 0,
+				rotSpeed: 0
+			});
+		}
 	}
 
 	applyPalette(palette: NebulaPalette): void {
@@ -166,7 +191,9 @@ export class NebulaBackdrop {
 		palette: NebulaPalette
 	): void {
 		const isWarping = sim.phase === 'warping';
-		const warpBoost = isWarping ? 6.5 : sim.bossSlot ? 1.55 : 1.0;
+		const isDashing = sim.player.dashActiveTimer > 0;
+		const waveTransitionBoost = sim.waveClearDelay > 0.25 ? 1.45 : 1.0;
+		const warpBoost = isWarping ? 6.5 : isDashing ? 2.8 : sim.bossSlot ? 1.55 : waveTransitionBoost;
 		const chrono = sim.player.powerups.chrono > 0 ? 0.4 : 1.0;
 		const sectorTint = hexToPixiColor(sim.currentSector.accent);
 		const minDim = Math.min(viewW, viewH);
@@ -211,7 +238,7 @@ export class NebulaBackdrop {
 		}
 
 		const dotDiv = Math.max(1, this.bank.sparkDot.width);
-		const stretch = isWarping ? 4.2 : 1.0;
+		const stretch = isWarping ? 4.2 : isDashing ? 2.1 : 1.0;
 		const warpAlpha = isWarping ? 1.2 : 1.0;
 		for (let i = 0; i < this.stars.length; i += 1) {
 			const s = this.stars[i];
@@ -226,6 +253,21 @@ export class NebulaBackdrop {
 			pt.scaleX = s.size / dotDiv;
 			pt.scaleY = (s.size * stretch) / dotDiv;
 			pt.alpha = Math.min(1, s.baseAlpha * warpAlpha);
+		}
+
+		const lineAlpha = isWarping ? 0.24 : isDashing ? 0.2 : 0.085;
+		const lineStretch = isWarping ? 2.4 : isDashing ? 1.75 : 1.0;
+		for (let i = 0; i < this.speedLines.length; i += 1) {
+			const sl = this.speedLines[i];
+			sl.ny += sl.speed * warpBoost * chrono * dt;
+			if (sl.ny > 1.15) {
+				sl.ny -= 1.3;
+				sl.nx = this.rng();
+			}
+			sl.sprite.position.set(sl.nx * viewW, sl.ny * viewH);
+			sl.sprite.height = sl.size * lineStretch;
+			sl.sprite.alpha = lineAlpha;
+			sl.sprite.tint = isWarping || isDashing ? sectorTint : palette.starColors[1];
 		}
 
 		this.syncSectorProps(viewW, viewH, dt * chrono * warpBoost, sim, sNum, sectorTint);
