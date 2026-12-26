@@ -21,6 +21,7 @@ import {
 	markBulletHit,
 	type NebulaPools
 } from '#lib/games/nebula-dash/game/pools.js';
+import { EnemySpatialGrid } from '#lib/games/nebula-dash/game/spatial-grid.js';
 import {
 	NEBULA_WORLD_H,
 	NEBULA_WORLD_W,
@@ -34,6 +35,7 @@ import {
 export const PLAYER_HURTBOX_RADIUS = 8;
 
 const chainVisitedScratch: number[] = [];
+const enemyGridScratch = new EnemySpatialGrid();
 
 function distSq(x1: number, y1: number, x2: number, y2: number): number {
 	const dx = x2 - x1;
@@ -209,6 +211,7 @@ export function stepPlayerBullets(
 	ev: NebulaFrameEvents
 ): void {
 	const chainRank = player.modules.chain;
+	enemyGridScratch.rebuild(pools.enemies);
 	for (let i = 0; i < pools.playerBullets.length; i += 1) {
 		const b = pools.playerBullets[i];
 		if (!b.active) continue;
@@ -249,12 +252,12 @@ export function stepPlayerBullets(
 		}
 
 		if (!consumed) {
-			for (let j = 0; j < pools.enemies.length; j += 1) {
+			enemyGridScratch.queryCircle(b.x, b.y, b.radius, (j) => {
 				const e = pools.enemies[j];
-				if (!e.active || e.pendingKill || bulletAlreadyHit(b, e.uid)) continue;
-				if (e.isBoss && e.y < e.targetY) continue;
+				if (!e.active || e.pendingKill || bulletAlreadyHit(b, e.uid)) return false;
+				if (e.isBoss && e.y < e.targetY) return false;
 				const limit = b.radius + e.radius;
-				if (distSq(b.x, b.y, e.x, e.y) > limit * limit) continue;
+				if (distSq(b.x, b.y, e.x, e.y) > limit * limit) return false;
 				markBulletHit(b, e.uid);
 				if (b.cryo > 0) {
 					e.chillTimer = 2.4;
@@ -296,12 +299,13 @@ export function stepPlayerBullets(
 					ev.missileImpact = true;
 					spawnShockwave(pools, b.x, b.y, 38, '#d49a4c', 0.2, 2.5);
 				}
-				if (b.pierce > 0) b.pierce -= 1;
-				else {
-					consumed = true;
-					break;
+				if (b.pierce > 0) {
+					b.pierce -= 1;
+					return false;
 				}
-			}
+				consumed = true;
+				return true;
+			});
 		}
 		if (consumed) b.active = false;
 	}

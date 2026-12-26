@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NebulaSimulation } from '#lib/games/nebula-dash/game/engine.js';
+import { EnemySpatialGrid } from '#lib/games/nebula-dash/game/spatial-grid.js';
+import { NebulaPools } from '#lib/games/nebula-dash/game/pools.js';
 import {
 	computeDailyChallengeSeed,
 	countActiveTelegraphs
@@ -188,5 +190,41 @@ describe('NebulaSimulation 60 Hz deterministic gameplay & rules', () => {
 		for (let i = 0; i < 32; i += 1) sim.step(createIdleInput(), FIXED_DT);
 		expect(countActiveTelegraphs(sim.telegraphs)).toBe(0);
 		expect(sim.pools.countActiveEnemies()).toBeGreaterThanOrEqual(1);
+	});
+
+	it('spatial grid matches brute-force overlap checks across cell boundaries and wide bosses', () => {
+		const pools = new NebulaPools();
+		const grid = new EnemySpatialGrid();
+		const boss = pools.acquire(pools.enemies);
+		const edge = pools.acquire(pools.enemies);
+		expect(boss && edge).toBeTruthy();
+		if (boss && edge) {
+			boss.uid = 1;
+			boss.isBoss = true;
+			boss.targetY = 175;
+			boss.x = 380;
+			boss.y = 180;
+			boss.radius = 95;
+			boss.pendingKill = false;
+			edge.uid = 2;
+			edge.isBoss = false;
+			edge.x = 95; // Exact cell boundary (760 / 8)
+			edge.y = 92; // Exact cell boundary (920 / 10)
+			edge.radius = 22;
+			edge.pendingKill = false;
+		}
+		grid.rebuild(pools.enemies);
+		const foundBoss = new Set<number>();
+		grid.queryCircle(465, 180, 12, (idx) => {
+			foundBoss.add(pools.enemies[idx].uid);
+			return false;
+		});
+		expect(foundBoss.has(1)).toBe(true);
+		const foundEdge = new Set<number>();
+		grid.queryCircle(112, 92, 6, (idx) => {
+			foundEdge.add(pools.enemies[idx].uid);
+			return false;
+		});
+		expect(foundEdge.has(2)).toBe(true);
 	});
 });
