@@ -18,6 +18,7 @@ export interface NebulaSaveData {
 	readonly selectedShipId: ShipClassId;
 	readonly selectedDifficulty: DifficultyId;
 	readonly autoFire: boolean;
+	readonly mouseFollow?: boolean;
 	readonly muted: boolean;
 	readonly records: Readonly<Record<DifficultyId, NebulaDifficultyRecord>>;
 	readonly bossRushBestScore?: number;

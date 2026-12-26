@@ -50,6 +50,8 @@ export class NebulaInputController {
 	private readonly detachSurfaceGuards: () => void;
 
 	private pointerId: number | null = null;
+	private mouseFollow = false;
+	private hoverActive = false;
 	private pointerTargetX = 380;
 	private pointerTargetY = 760;
 
@@ -149,18 +151,32 @@ export class NebulaInputController {
 	};
 
 	private readonly handlePointerMove = (e: PointerEvent): void => {
-		if (e.pointerId !== this.pointerId) return;
-		const world = this.screenToWorld(e.clientX, e.clientY);
-		if (world) {
-			this.pointerTargetX = world.x;
-			this.pointerTargetY =
-				e.pointerType === 'touch'
-					? Math.max(
-							NEBULA_PLAYER_MIN_Y,
-							Math.min(NEBULA_PLAYER_MAX_Y, world.y - TOUCH_DRAG_OFFSET_Y)
-						)
-					: world.y;
+		if (e.pointerId === this.pointerId) {
+			const world = this.screenToWorld(e.clientX, e.clientY);
+			if (world) {
+				this.pointerTargetX = world.x;
+				this.pointerTargetY =
+					e.pointerType === 'touch'
+						? Math.max(
+								NEBULA_PLAYER_MIN_Y,
+								Math.min(NEBULA_PLAYER_MAX_Y, world.y - TOUCH_DRAG_OFFSET_Y)
+							)
+						: world.y;
+			}
+			return;
 		}
+		if (this.mouseFollow && this.isGameplayActive() && e.pointerType === 'mouse') {
+			const world = this.screenToWorld(e.clientX, e.clientY);
+			if (world) {
+				this.hoverActive = true;
+				this.pointerTargetX = world.x;
+				this.pointerTargetY = world.y;
+			}
+		}
+	};
+
+	private readonly handlePointerLeave = (): void => {
+		this.hoverActive = false;
 	};
 
 	private readonly handlePointerUp = (e: PointerEvent): void => {
@@ -185,6 +201,7 @@ export class NebulaInputController {
 		window.addEventListener('keyup', this.handleKeyUp);
 		this.surface.addEventListener('pointerdown', this.handlePointerDown);
 		this.surface.addEventListener('pointermove', this.handlePointerMove);
+		this.surface.addEventListener('pointerleave', this.handlePointerLeave);
 		window.addEventListener('pointerup', this.handlePointerUp);
 		window.addEventListener('pointercancel', this.handlePointerUp);
 		this.surface.addEventListener('lostpointercapture', this.handlePointerUp);
@@ -225,9 +242,15 @@ export class NebulaInputController {
 		this.queuedAutoFireToggle = true;
 	}
 
+	setMouseFollow(enabled: boolean): void {
+		this.mouseFollow = enabled;
+		if (!enabled) this.hoverActive = false;
+	}
+
 	resetPressedKeys(): void {
 		this.keys.clear();
 		this.pointerId = null;
+		this.hoverActive = false;
 		this.queuedDash = false;
 		this.queuedEmp = false;
 		this.queuedBomb = false;
@@ -279,7 +302,7 @@ export class NebulaInputController {
 		const f = this.frame;
 		f.moveX = mx;
 		f.moveY = my;
-		f.pointerActive = this.pointerId !== null;
+		f.pointerActive = this.pointerId !== null || (this.mouseFollow && this.hoverActive);
 		f.pointerTargetX = this.pointerTargetX;
 		f.pointerTargetY = this.pointerTargetY;
 		f.firing =
@@ -311,6 +334,7 @@ export class NebulaInputController {
 		window.removeEventListener('keyup', this.handleKeyUp);
 		this.surface.removeEventListener('pointerdown', this.handlePointerDown);
 		this.surface.removeEventListener('pointermove', this.handlePointerMove);
+		this.surface.removeEventListener('pointerleave', this.handlePointerLeave);
 		window.removeEventListener('pointerup', this.handlePointerUp);
 		window.removeEventListener('pointercancel', this.handlePointerUp);
 		this.surface.removeEventListener('lostpointercapture', this.handlePointerUp);

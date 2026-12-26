@@ -119,6 +119,7 @@ export function parseNebulaSave(raw: unknown): NebulaSaveData {
 		selectedShipId: isShipClassId(raw.selectedShipId) ? raw.selectedShipId : 'valkyrie',
 		selectedDifficulty: isDifficultyId(raw.selectedDifficulty) ? raw.selectedDifficulty : 'ace',
 		autoFire: raw.autoFire !== false,
+		...(raw.mouseFollow === true ? { mouseFollow: true } : {}),
 		muted: raw.muted === true,
 		records: {
 			veteran: parseDifficultyRecord(recs.veteran, 'veteran'),
@@ -171,6 +172,7 @@ export function mergeNebulaSaves(local: NebulaSaveData, cloud: NebulaSaveData): 
 		selectedShipId: local.selectedShipId,
 		selectedDifficulty: local.selectedDifficulty,
 		autoFire: local.autoFire,
+		...(local.mouseFollow === true ? { mouseFollow: true } : {}),
 		muted: local.muted,
 		records: {
 			veteran: mergeRecord(local.records.veteran, cloud.records.veteran, 'veteran'),

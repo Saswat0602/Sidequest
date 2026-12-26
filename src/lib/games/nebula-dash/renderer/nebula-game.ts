@@ -316,6 +316,14 @@ export function createNebulaDashGame(): PlayableGame {
 				stateController?.save(save);
 				syncHud(true);
 			},
+			onToggleMouseFollow: () => {
+				const next = !(save.mouseFollow === true);
+				save = { ...save, mouseFollow: next };
+				input?.setMouseFollow(next);
+				hud?.setMouseFollow(next);
+				stateController?.save(save);
+				syncHud(true);
+			},
 			onBomb: () => input?.triggerBomb(),
 			onUltimate: () => input?.triggerUltimate(),
 			onSelectModule: (id: ModuleId) => {
@@ -351,6 +359,8 @@ export function createNebulaDashGame(): PlayableGame {
 		));
 		hud = new NebulaHud(host, buildHudCallbacks());
 		hud.setSelection(save.selectedDifficulty, fleetShip);
+		input?.setMouseFollow(save.mouseFollow === true);
+		hud.setMouseFollow(save.mouseFollow === true);
 		if (!stateController) return;
 		cleanups.push(
 			bindNebulaSessionLifecycle(ctx, {

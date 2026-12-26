@@ -41,6 +41,7 @@ export interface NebulaHudCallbacks {
 	readonly onSwapBay: (bayIndex: number) => void;
 	readonly onCycleShip: () => void;
 	readonly onToggleAutoFire: () => void;
+	readonly onToggleMouseFollow: () => void;
 	readonly onBomb: () => void;
 	readonly onUltimate: () => void;
 	readonly onSelectModule: (id: ModuleId) => void;
@@ -116,6 +117,7 @@ export class NebulaHud {
 	private sectorEl!: HTMLSpanElement;
 	private waveFill!: HTMLDivElement;
 	private autoFireBtn!: HTMLButtonElement;
+	private mouseFollowBtn!: HTMLButtonElement;
 	private cycleBtn!: HTMLButtonElement;
 	private tierEl!: HTMLSpanElement;
 	private bombBtn!: HTMLButtonElement;
@@ -276,6 +278,13 @@ export class NebulaHud {
 			'Toggle auto-fire (T)',
 			callbacks.onToggleAutoFire
 		);
+		this.mouseFollowBtn = mkHudBtn(
+			'hidden border border-(--ka-border) bg-(--ka-canvas)/70 px-1.5 py-1 text-[10px] font-semibold transition sm:inline-block sm:text-[11px]',
+			'HOVER',
+			'nebula-mouse-follow-btn',
+			'Toggle passive mouse-hover steering',
+			callbacks.onToggleMouseFollow
+		);
 		this.bombBtn = mkHudBtn(
 			'border border-(--ka-border) bg-(--ka-canvas)/70 px-1.5 py-1 font-mono text-[10px] font-semibold text-[#d4ab4e] transition hover:border-(--ka-border-strong) disabled:opacity-45 sm:text-[11px]',
 			'B · NUKE ×1',
@@ -290,7 +299,13 @@ export class NebulaHud {
 			'Ship Active Ultimate (X)',
 			callbacks.onUltimate
 		);
-		dock.append(this.cycleBtn, this.autoFireBtn, this.bombBtn, this.ultimateBtn);
+		dock.append(
+			this.cycleBtn,
+			this.autoFireBtn,
+			this.mouseFollowBtn,
+			this.bombBtn,
+			this.ultimateBtn
+		);
 		return dock;
 	}
 
@@ -343,6 +358,12 @@ export class NebulaHud {
 	}
 	setSelection(d: DifficultyId, f: FleetShipId): void {
 		this.modals.setSelection(d, f);
+	}
+	setMouseFollow(enabled: boolean): void {
+		this.mouseFollowBtn.style.borderColor = enabled ? '#68c3c9' : '';
+		this.mouseFollowBtn.style.color = enabled ? '#68c3c9' : 'var(--ka-hud-secondary)';
+		this.mouseFollowBtn.textContent = enabled ? 'HOVER ON' : 'HOVER';
+		this.mouseFollowBtn.dataset.active = enabled ? 'true' : 'false';
 	}
 
 	sync(
