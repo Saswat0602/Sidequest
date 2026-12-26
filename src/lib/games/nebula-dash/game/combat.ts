@@ -82,8 +82,20 @@ export function markEnemyDamaged(
 		enemy.pendingKill = true;
 		return;
 	}
-	if (isCrit) ev.hitCrit = true;
-	else if (enemy.isElite) ev.hitShield = true;
+	if (isCrit) {
+		ev.hitCrit = true;
+		if ((enemy.popupCooldown ?? 0) <= 0 && dmg >= 10) {
+			enemy.popupCooldown = 0.28;
+			spawnFloatingText(
+				pools,
+				enemy.x + (rng() * 16 - 8),
+				enemy.y - enemy.radius * 0.65,
+				`${Math.round(dmg)}!`,
+				'#e8cb80',
+				0.9
+			);
+		}
+	} else if (enemy.isElite) ev.hitShield = true;
 	else ev.hitArmor = true;
 	spawnBurst(pools, rng, enemy.x + (rng() * 20 - 10), enemy.y + (rng() * 20 - 10), hitColor, 2, 90);
 }
@@ -252,7 +264,14 @@ export function stepPlayerBullets(
 					burnTimer: e.burnTimer ?? 0,
 					burnDps: e.burnDps ?? 0
 				};
-				if (b.specialTag === 'armor_melt') applyArmorMelt(status);
+				if (b.specialTag === 'armor_melt') {
+					const prevStacks = status.armorMeltStacks;
+					applyArmorMelt(status);
+					if (status.armorMeltStacks > prevStacks && (e.popupCooldown ?? 0) <= 0) {
+						e.popupCooldown = 0.45;
+						spawnFloatingText(pools, e.x, e.y - e.radius * 0.5, 'MELT', '#dfb062', 0.78);
+					}
+				}
 				if (b.specialTag === 'burn_dot') applyIgniteBurn(status, b.damage * 0.35);
 				e.armorMeltStacks = status.armorMeltStacks;
 				e.armorMeltTimer = status.armorMeltTimer;
@@ -369,6 +388,7 @@ export function stepEnemyBulletsAndBeams(
 	for (let i = 0; i < pools.enemies.length; i += 1) {
 		const e = pools.enemies[i];
 		if (!e.active || e.pendingKill) continue;
+		if ((e.popupCooldown ?? 0) > 0) e.popupCooldown = Math.max(0, (e.popupCooldown ?? 0) - dt);
 		if ((e.armorMeltTimer ?? 0) > 0 || (e.burnTimer ?? 0) > 0) {
 			const status = {
 				armorMeltStacks: e.armorMeltStacks ?? 0,
@@ -377,7 +397,13 @@ export function stepEnemyBulletsAndBeams(
 				burnDps: e.burnDps ?? 0
 			};
 			stepEnemySpecialStatus(status, dt, (dmg) => {
-				if (dmg > 0) markEnemyDamaged(e, dmg, '#d98c5a', pools, rng, ev, false);
+				if (dmg > 0) {
+					markEnemyDamaged(e, dmg, '#d98c5a', pools, rng, ev, false);
+					if ((e.popupCooldown ?? 0) <= 0 && e.active && !e.pendingKill) {
+						e.popupCooldown = 0.5;
+						spawnFloatingText(pools, e.x, e.y - e.radius * 0.4, 'BURN', '#d98c5a', 0.75);
+					}
+				}
 			});
 			e.armorMeltStacks = status.armorMeltStacks;
 			e.armorMeltTimer = status.armorMeltTimer;

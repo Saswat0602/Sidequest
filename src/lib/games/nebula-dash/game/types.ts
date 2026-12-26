@@ -246,6 +246,7 @@ export interface TurretState {
 	radius: number;
 	fireTimer: number;
 	flashTimer: number;
+	recoilTimer?: number;
 }
 
 export interface EnemySlot {
@@ -297,6 +298,7 @@ export interface EnemySlot {
 	armorMeltTimer?: number;
 	burnTimer?: number;
 	burnDps?: number;
+	popupCooldown?: number;
 }
 
 export interface PickupSlot {

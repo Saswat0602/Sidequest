@@ -128,6 +128,7 @@ export class NebulaSimulation {
 
 	private rng: () => number = createMulberry32(0x5e71ab);
 	private nextEnemyUid = 1;
+	private grazePopupCooldown = 0;
 	private readonly stats = createStatsScratch();
 	private readonly sweepScratch: SweepMetrics = createSweepScratch();
 	private readonly summaryScratch: MutableNebulaRunSummary = createSummaryScratch();
@@ -344,6 +345,9 @@ export class NebulaSimulation {
 		resetFrameEvents(this.events);
 		this.simTime += dt;
 		if (this.bannerRemaining > 0) this.bannerRemaining = Math.max(0, this.bannerRemaining - dt);
+		if (this.grazePopupCooldown > 0) {
+			this.grazePopupCooldown = Math.max(0, this.grazePopupCooldown - dt);
+		}
 
 		if (this.phase === 'warping') {
 			this.warpTimer -= dt;
@@ -497,6 +501,10 @@ export class NebulaSimulation {
 		this.comboTimer = Math.max(this.comboTimer, 2.2);
 		this.player.empCharge = Math.min(100, this.player.empCharge + 4.0);
 		this.score += Math.round(35 * this.combo);
+		if (this.grazePopupCooldown <= 0) {
+			this.grazePopupCooldown = 0.24;
+			spawnFloatingText(this.pools, this.player.x, this.player.y - 34, 'GRAZE!', '#62b38a', 0.85);
+		}
 	}
 
 	private onScrapCollected(value: number): void {

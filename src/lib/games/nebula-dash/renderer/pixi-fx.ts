@@ -84,6 +84,7 @@ export class NebulaFxRig {
 	private readonly enemyHpBg: Sprite[];
 	private readonly enemyHpFill: Sprite[];
 	private readonly turretSprites: Sprite[];
+	private readonly turretFlashes: Sprite[];
 	private readonly turretHalos: Sprite[];
 	private readonly turretHpBg: Sprite[];
 	private readonly turretHpFill: Sprite[];
@@ -119,6 +120,10 @@ export class NebulaFxRig {
 
 		this.turretHalos = makePool(this.layer, ringTex, TURRET_CAP);
 		this.turretSprites = makePool(this.layer, turretTex, TURRET_CAP);
+		this.turretFlashes = makePool(this.layer, turretTex, TURRET_CAP);
+		for (let i = 0; i < this.turretFlashes.length; i += 1) {
+			this.turretFlashes[i].blendMode = 'add';
+		}
 		this.turretHpBg = makePool(this.layer, whiteTex, TURRET_CAP, 0, 0.5);
 		this.turretHpFill = makePool(this.layer, whiteTex, TURRET_CAP, 0, 0.5);
 
@@ -373,11 +378,13 @@ export class NebulaFxRig {
 
 		for (let t = 0; t < TURRET_CAP; t += 1) {
 			const sp = this.turretSprites[t];
+			const fl = this.turretFlashes[t];
 			const halo = this.turretHalos[t];
 			const hpBg = this.turretHpBg[t];
 			const hpFill = this.turretHpFill[t];
 			if (!bossRef || t >= bossRef.turretCount) {
 				sp.visible = false;
+				fl.visible = false;
 				halo.visible = false;
 				hpBg.visible = false;
 				hpFill.visible = false;
@@ -387,13 +394,28 @@ export class NebulaFxRig {
 			const tx = bx + tr.ox;
 			const ty = by + tr.oy;
 			const alive = tr.hp > 0;
+			const aimAng = Math.atan2(py - ty, px - tx);
+			const kick = alive && (tr.recoilTimer ?? 0) > 0 ? ((tr.recoilTimer ?? 0) / 0.16) * 6 : 0;
+			const rx = tx - Math.cos(aimAng) * kick;
+			const ry = ty - Math.sin(aimAng) * kick;
 			sp.visible = true;
-			sp.position.set(tx, ty);
+			sp.position.set(rx, ry);
 			sp.width = 34;
 			sp.height = 38;
-			sp.rotation = alive ? Math.atan2(py - ty, px - tx) - Math.PI * 0.5 : 0;
-			sp.tint = tr.flashTimer > 0 ? 0xffffff : alive ? 0xffffff : palette.bossTurretDead;
+			sp.rotation = alive ? aimAng - Math.PI * 0.5 : 0;
+			sp.tint = alive ? 0xffffff : palette.bossTurretDead;
 			sp.alpha = alive ? 0.95 : 0.42;
+			if (alive && tr.flashTimer > 0) {
+				fl.visible = true;
+				fl.position.set(rx, ry);
+				fl.width = 34;
+				fl.height = 38;
+				fl.rotation = sp.rotation;
+				fl.tint = 0xffffff;
+				fl.alpha = Math.min(0.92, tr.flashTimer * 14);
+			} else {
+				fl.visible = false;
+			}
 
 			if (alive && tr.fireTimer < 0.55) {
 				const glow = 1 - Math.max(0, tr.fireTimer / 0.55);

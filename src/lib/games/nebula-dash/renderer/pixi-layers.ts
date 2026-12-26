@@ -52,6 +52,7 @@ export class NebulaLayerRig {
 	private readonly afterimages: Sprite[];
 	private readonly pickups: Sprite[];
 	private readonly enemies: Sprite[];
+	private readonly enemyFlashes: Sprite[];
 	private readonly playerBullets: Sprite[];
 	private readonly enemyBullets: Sprite[];
 	private readonly particles: Sprite[];
@@ -86,6 +87,10 @@ export class NebulaLayerRig {
 		this.afterimages = makeSpritePool(AFTERIMAGE_CAP, bank, this.afterimageLayer);
 		this.pickups = makeSpritePool(PICKUP_CAP, bank, this.pickupLayer);
 		this.enemies = makeSpritePool(ENEMY_CAP, bank, this.enemyLayer);
+		this.enemyFlashes = makeSpritePool(ENEMY_CAP, bank, this.enemyLayer);
+		for (let i = 0; i < this.enemyFlashes.length; i += 1) {
+			this.enemyFlashes[i].blendMode = 'add';
+		}
 		this.playerBullets = makeSpritePool(PLAYER_BULLET_CAP, bank, this.bulletLayer);
 		this.enemyBullets = makeSpritePool(ENEMY_BULLET_CAP, bank, this.bulletLayer);
 		this.particles = makeSpritePool(PARTICLE_CAP, bank, this.particleLayer);
@@ -270,18 +275,35 @@ export class NebulaLayerRig {
 		for (let i = 0; i < pools.enemies.length; i += 1) {
 			const e = pools.enemies[i];
 			const sp = this.enemies[i];
+			const fl = this.enemyFlashes[i];
 			if (!e.active || e.pendingKill) {
 				sp.visible = false;
+				fl.visible = false;
 				continue;
 			}
 			sp.visible = true;
 			sp.texture = this.bank.sprites[e.sprite];
-			sp.position.set(lerpNum(e.prevX, e.x, alpha), lerpNum(e.prevY, e.y, alpha));
+			const ex = lerpNum(e.prevX, e.x, alpha);
+			const ey = lerpNum(e.prevY, e.y, alpha);
+			const rot = lerpAngle(e.prevAngle, e.angle, alpha);
+			sp.position.set(ex, ey);
 			sp.width = e.drawW;
 			sp.height = e.drawH;
-			sp.rotation = lerpAngle(e.prevAngle, e.angle, alpha);
-			sp.tint = e.flashTimer > 0 ? 0xffffff : e.chillTimer > 0 ? 0x9cd8e8 : 0xffffff;
-			sp.alpha = e.flashTimer > 0 ? 0.96 : 1;
+			sp.rotation = rot;
+			sp.tint = e.chillTimer > 0 ? 0x9cd8e8 : 0xffffff;
+			sp.alpha = 1;
+			if (e.flashTimer > 0) {
+				fl.visible = true;
+				fl.texture = sp.texture;
+				fl.position.set(ex, ey);
+				fl.width = e.drawW;
+				fl.height = e.drawH;
+				fl.rotation = rot;
+				fl.tint = 0xffffff;
+				fl.alpha = Math.min(0.92, e.flashTimer * 16);
+			} else {
+				fl.visible = false;
+			}
 			drawCount += 1;
 		}
 
@@ -294,11 +316,14 @@ export class NebulaLayerRig {
 		this.playerSprite.rotation = pTilt * 0.24;
 		this.playerSprite.alpha =
 			p.invulnTimer > 0 && Math.floor(sim.simTime * 22) % 2 === 0 ? 0.52 : 1;
+		const thrustInput = Math.max(-0.35, Math.min(0.75, -p.vy / 470));
+		const dashFlare = p.dashActiveTimer > 0 ? 1.55 : 1.0;
 		this.playerThruster.position.set(px, py + 20);
-		this.playerThruster.width = 22;
-		this.playerThruster.height = 30 + Math.sin(sim.simTime * 40) * 6;
+		this.playerThruster.width = 22 * (p.dashActiveTimer > 0 ? 1.25 : 1 + thrustInput * 0.14);
+		this.playerThruster.height =
+			(30 + Math.sin(sim.simTime * 40) * 6 + thrustInput * 14) * dashFlare;
 		this.playerThruster.tint = hexToPixiColor(fleetSpec.accent);
-		this.playerThruster.alpha = 0.85;
+		this.playerThruster.alpha = 0.82 + Math.max(0, thrustInput) * 0.18;
 		drawCount += 2;
 
 		const wingOn = p.powerups.wingmen > 0;

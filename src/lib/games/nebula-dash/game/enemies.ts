@@ -85,6 +85,7 @@ export function spawnEnemy(
 	slot.isElite = isElite;
 	slot.isBoss = false;
 	slot.pendingKill = false;
+	slot.popupCooldown = 0;
 	slot.turretCount = 0;
 	slot.turret0.hp = 0;
 	slot.turret1.hp = 0;
@@ -99,6 +100,7 @@ function initTurret(t: TurretState, ox: number, maxHp: number, fireTimer: number
 	t.radius = 22;
 	t.fireTimer = fireTimer;
 	t.flashTimer = 0;
+	t.recoilTimer = 0;
 }
 
 export function spawnBoss(
@@ -153,6 +155,7 @@ export function spawnBoss(
 	slot.isElite = false;
 	slot.isBoss = true;
 	slot.pendingKill = false;
+	slot.popupCooldown = 0;
 	if (spec.hasTurrets) {
 		slot.turretCount = 2;
 		const tHp = Math.round(scaledHp * 0.16);

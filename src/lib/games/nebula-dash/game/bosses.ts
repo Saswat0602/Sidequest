@@ -64,9 +64,11 @@ function stepBossTurret(
 ): void {
 	if (t.hp <= 0) return;
 	if (t.flashTimer > 0) t.flashTimer = Math.max(0, t.flashTimer - dt);
+	if ((t.recoilTimer ?? 0) > 0) t.recoilTimer = Math.max(0, (t.recoilTimer ?? 0) - dt);
 	t.fireTimer -= dt * slowMult * diff.fireRateMult;
 	if (t.fireTimer > 0) return;
 	t.fireTimer = Math.max(0.85, 1.85 - boss.phaseNum * 0.25);
+	t.recoilTimer = 0.16;
 	const tx = boss.x + t.ox;
 	const ty = boss.y + t.oy;
 	const ang = Math.atan2(player.y - ty, player.x - tx);
