@@ -78,23 +78,44 @@ describe('nebula-dash 8-ship fleet and Armory economy catalog', () => {
 		}
 	});
 
-	it('pays balanced early-run XP and Credits including Star Credit Crystals and level milestones', () => {
+	it('pays balanced multi-run XP and Aether Shards and gates < 20s anti-farm bonus', () => {
 		const reward = computePilotRunReward({
 			difficulty: 'ace',
-			score: 12_000,
-			sectorReached: 2,
-			kills: 45,
+			score: 24_000,
+			sectorReached: 3,
+			kills: 65,
 			bossesDefeated: 1,
 			victory: false,
 			bossRush: false,
-			starCrystalsCollected: 3,
+			starCrystalsCollected: 18,
+			bankedCrystals: 14,
+			unbankedCrystals: 4,
+			durationMs: 180_000,
 			currentXp: 0,
-			creditMagnetRank: 1
+			creditMagnetRank: 0
 		});
-		expect(reward.xpDelta).toBeGreaterThan(180);
-		expect(reward.coinsDelta).toBeGreaterThan(250);
-		expect(reward.milestones).toContain('Pilot Lv.2');
+		expect(reward.xpDelta).toBeGreaterThan(250);
+		expect(reward.coinsDelta).toBe(315);
+		expect(reward.milestones).toContain('Pilot Lv.3');
 		expect(reward.milestones).toContain('Falcon unlocked to buy');
+
+		// Suicide-farm floor (< 20s): PerformanceBonus must be 0, only unbanked shards pay out
+		const farmReward = computePilotRunReward({
+			difficulty: 'nightmare',
+			score: 2_000,
+			sectorReached: 1,
+			kills: 8,
+			bossesDefeated: 0,
+			victory: false,
+			bossRush: true,
+			starCrystalsCollected: 0,
+			bankedCrystals: 0,
+			unbankedCrystals: 0,
+			durationMs: 12_000,
+			currentXp: 0,
+			creditMagnetRank: 0
+		});
+		expect(farmReward.coinsDelta).toBe(0);
 	});
 
 	it('normalizes Daily Op runs to stock valkyrie / mk1_viper / single-bay loadout regardless of equipped fleet', () => {

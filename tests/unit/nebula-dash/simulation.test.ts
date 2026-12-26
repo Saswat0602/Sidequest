@@ -144,7 +144,8 @@ describe('NebulaSimulation 60 Hz deterministic gameplay & rules', () => {
 		}
 		for (let i = 0; i < 100; i += 1) simBoss.step(input, FIXED_DT);
 		expect(simBoss.getPhase()).toBe('hangar');
-		expect(simBoss.scrap).toBeGreaterThanOrEqual(15);
+		// End-of-sector auto-vacuum grants 50% of uncollected Salvage Alloy (7 from 15).
+		expect(simBoss.scrap).toBe(7);
 
 		// Advance into Sector 2 (has Dreadnought boss) and verify bossWarning fires
 		simBoss.launchNextSector();

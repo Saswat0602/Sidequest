@@ -10,6 +10,7 @@ import {
 import {
 	applyPermHullShieldBonuses,
 	applyRunEconomyStats,
+	bankSectorCrystals,
 	collectStarCrystal,
 	createDefaultRunEconomyState,
 	fleetShipToLegacyClass,
@@ -104,6 +105,7 @@ export class NebulaSimulation {
 	comboTimer = 0;
 	lastComboMilestone = 1;
 	sectorIndex = 0;
+	sectorHullHits = 0;
 	currentSector: SectorSpec = buildSectorSpec(0);
 	waveIndex = 0;
 	waveTotalEnemies = 1;
@@ -138,8 +140,12 @@ export class NebulaSimulation {
 	private readonly boundPowerup = (id: PowerupId): void =>
 		activatePowerup(this.player, id, this.pools, this.rng, this.events);
 	private readonly boundScrap = (val: number): void => this.onScrapCollected(val);
-	private readonly boundStarCrystal = (): void =>
-		collectStarCrystal(this.economy, this.player, this.pools, this.rng, this.events);
+	private readonly boundStarCrystal = (): void => {
+		if (collectStarCrystal(this.economy, this.player, this.pools, this.rng, this.events)) {
+			this.score += Math.round(150 * this.combo);
+			this.comboTimer = 3.2;
+		}
+	};
 	private readonly boundBonusPickup = (kind: 'weapon' | 'nuke' | 'magnet'): void => {
 		this.events.powerupPicked = 'overdrive';
 		if (kind === 'weapon') {
@@ -169,6 +175,22 @@ export class NebulaSimulation {
 		onQueueWave: (idx, ann) => this.queueWave(idx, ann),
 		onSectorCleared: (isFinal) => {
 			this.collectRemainingScrap();
+			const diffMult =
+				this.difficulty === 'nightmare' ? 1.9 : this.difficulty === 'ace' ? 1.4 : 1.0;
+			const sectorNum = this.currentSector.num;
+			this.score += Math.round(500 * sectorNum * diffMult);
+			if (this.sectorHullHits === 0) {
+				this.score += Math.round(1_200 * sectorNum * diffMult);
+				spawnFloatingText(
+					this.pools,
+					this.player.x,
+					this.player.y - 42,
+					'UNTOUCHED BONUS',
+					'#62b38a',
+					1.1
+				);
+			}
+			bankSectorCrystals(this.economy);
 			if (!isFinal) this.openHangar();
 		},
 		onCampaignVictory: () => {
@@ -390,6 +412,7 @@ export class NebulaSimulation {
 
 	private beginSector(index: number): void {
 		this.sectorIndex = index;
+		this.sectorHullHits = 0;
 		this.currentSector = this.bossRush ? buildBossRushSector(index) : buildSectorSpec(index);
 		this.waveIndex = 0;
 		this.waveClearDelay = 0;
@@ -442,22 +465,32 @@ export class NebulaSimulation {
 
 	private damagePlayer(rawAmount: number): void {
 		if (this.player.invulnTimer > 0 || this.phase !== 'playing') return;
-		this.combo = 1.0;
-		this.lastComboMilestone = 1;
-		if (applyPlayerDamage(this.player, rawAmount, this.pools, this.rng, this.events)) {
+		const hadShield = this.player.shield > 0;
+		const died = applyPlayerDamage(this.player, rawAmount, this.pools, this.rng, this.events);
+		if (!hadShield || this.events.playerHullHit) {
+			this.sectorHullHits += 1;
+			this.combo = Math.max(1.0, Math.round((1 + (this.combo - 1) * 0.5) * 100) / 100);
+		} else {
+			this.combo = Math.max(1.0, Math.round((1 + (this.combo - 1) * 0.8) * 100) / 100);
+		}
+		this.lastComboMilestone = Math.floor(this.combo / 2) * 2 || 1;
+		if (died) {
 			this.phase = 'gameover';
 		}
 	}
 
 	private onGraze(): void {
 		this.grazeCount += 1;
+		this.combo = Math.min(5.0, Math.round((this.combo + 0.05) * 100) / 100);
+		if (this.combo > this.maxCombo) this.maxCombo = this.combo;
 		this.comboTimer = Math.max(this.comboTimer, 2.2);
-		this.score += Math.round(25 * this.combo);
+		this.player.empCharge = Math.min(100, this.player.empCharge + 4.0);
+		this.score += Math.round(35 * this.combo);
 	}
 
 	private onScrapCollected(value: number): void {
 		this.scrap += value;
-		this.score += Math.floor(value * 5 * this.combo);
+		this.score += Math.floor(value * 10 * this.combo);
 		this.events.scrapPickup = true;
 		if (this.player.modules.magnet >= 2) {
 			this.player.scrapHealCounter += value;
@@ -469,7 +502,7 @@ export class NebulaSimulation {
 	}
 
 	private collectRemainingScrap(): void {
-		const gained = collectRemainingScrapPickups(this.pools, this.combo);
+		const gained = collectRemainingScrapPickups(this.pools);
 		this.scrap += gained.scrap;
 		this.score += gained.score;
 	}

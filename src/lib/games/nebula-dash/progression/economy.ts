@@ -188,7 +188,7 @@ export function applyNebulaPurchase(
 			return { ok: false, status: 409, error: formatUnlockError(check.reason, spec.minLevel) };
 		}
 		const wallet = spendWalletCoins(econ.wallet, spec.coinCost);
-		if (!wallet) return { ok: false, status: 409, error: 'Insufficient Credits.' };
+		if (!wallet) return { ok: false, status: 409, error: 'Insufficient Aether Shards.' };
 		coinsSpent = spec.coinCost;
 		const loadout =
 			econ.loadout.length < MAX_HANGAR_LOADOUT_SIZE && !econ.loadout.includes(req.itemId)
@@ -214,7 +214,7 @@ export function applyNebulaPurchase(
 			return { ok: false, status: 409, error: formatUnlockError(check.reason, spec.minLevel) };
 		}
 		const wallet = spendWalletCoins(econ.wallet, spec.coinCost);
-		if (!wallet) return { ok: false, status: 409, error: 'Insufficient Credits.' };
+		if (!wallet) return { ok: false, status: 409, error: 'Insufficient Aether Shards.' };
 		coinsSpent = spec.coinCost;
 		nextEcon = {
 			...econ,
@@ -234,7 +234,7 @@ export function applyNebulaPurchase(
 		}
 		const cost = getPermUpgradeCost(id, rank);
 		const wallet = spendWalletCoins(econ.wallet, cost);
-		if (!wallet) return { ok: false, status: 409, error: 'Insufficient Credits.' };
+		if (!wallet) return { ok: false, status: 409, error: 'Insufficient Aether Shards.' };
 		coinsSpent = cost;
 		nextEcon = {
 			...econ,
@@ -258,6 +258,6 @@ export function applyNebulaPurchase(
 function formatUnlockError(reason: string, minLevel: number): string {
 	if (reason === 'already_unlocked') return 'Item already unlocked.';
 	if (reason === 'level_too_low') return `Reach Pilot Lv.${minLevel} to unlock.`;
-	if (reason === 'insufficient_coins') return 'Insufficient Credits.';
+	if (reason === 'insufficient_coins') return 'Insufficient Aether Shards.';
 	return 'Unlock prerequisite missing.';
 }

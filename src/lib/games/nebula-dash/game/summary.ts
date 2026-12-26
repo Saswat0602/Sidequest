@@ -137,7 +137,7 @@ export function buildNebulaRunSummary(
 	target.combo = src.combo;
 	target.maxCombo = src.maxCombo;
 	target.comboTimer = src.comboTimer;
-	target.comboMaxTimer = 3.8;
+	target.comboMaxTimer = 3.2;
 	target.sectorNum = src.currentSector.num;
 	target.sectorName = src.currentSector.name;
 	target.nextSectorName = src.nextSectorName;
@@ -185,6 +185,8 @@ export function buildNebulaRunSummary(
 		target.ultimateCooldownMax = src.economy.ultimateCooldownMax;
 		target.ultimateName = FLEET_SHIPS[src.economy.activeFleetShip].ultimateName;
 		target.starCrystalsCollected = src.economy.starCrystalsCollected;
+		target.bankedCrystals = src.economy.bankedCrystals;
+		target.unbankedCrystals = src.economy.unbankedCrystals;
 	}
 	return target;
 }

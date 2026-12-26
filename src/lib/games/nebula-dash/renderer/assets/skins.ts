@@ -35,7 +35,7 @@ export const SHIP_SKINS: Readonly<Record<ShipSkinId, ShipSkinSpec>> = {
 		name: 'Racing Crimson',
 		accent: '#b92b27',
 		minLevel: 2,
-		coinCost: 220,
+		coinCost: 320,
 		swaps: {
 			'#68c3c9': '#d66970',
 			'#3a9aa1': '#b92b27',
@@ -52,7 +52,7 @@ export const SHIP_SKINS: Readonly<Record<ShipSkinId, ShipSkinSpec>> = {
 		name: 'Squadron Sage',
 		accent: '#1f6e4a',
 		minLevel: 4,
-		coinCost: 420,
+		coinCost: 620,
 		swaps: {
 			'#68c3c9': '#62b38a',
 			'#3a9aa1': '#3d8f66',
@@ -69,7 +69,7 @@ export const SHIP_SKINS: Readonly<Record<ShipSkinId, ShipSkinSpec>> = {
 		name: 'Solar Ochre',
 		accent: '#a95826',
 		minLevel: 7,
-		coinCost: 680,
+		coinCost: 980,
 		swaps: {
 			'#68c3c9': '#d49a4c',
 			'#3a9aa1': '#b36634',
@@ -86,7 +86,7 @@ export const SHIP_SKINS: Readonly<Record<ShipSkinId, ShipSkinSpec>> = {
 		name: 'Carbon Stealth',
 		accent: '#75756d',
 		minLevel: 10,
-		coinCost: 980,
+		coinCost: 1450,
 		swaps: {
 			'#68c3c9': '#c7c7c0',
 			'#3a9aa1': '#75756d',

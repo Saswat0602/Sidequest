@@ -250,33 +250,43 @@ describe('nebulaDashServerPlugin anti-cheat validation & reconciliation', () => 
 		expect((grandfathered?.state.unlockedShips as string[]).includes('mk4_phantom')).toBe(true);
 		expect((grandfathered?.state.unlockedShips as string[]).includes('mk5_aegis')).toBe(true);
 
-		// Reward crediting + idempotent purchase
+		// Reward crediting + idempotent purchase (420 SHD for MK-II Twin Falcon)
 		const validated = nebulaDashServerPlugin.validateScore(
 			createNebulaScoreSubmission({
 				difficulty: 'ace',
 				startShip: 'valkyrie',
 				fleetShip: 'mk1_viper',
-				score: 12_000,
-				sectorReached: 2,
-				kills: 30,
-				elitesDestroyed: 2,
+				score: 36_000,
+				sectorReached: 3,
+				kills: 80,
+				elitesDestroyed: 6,
 				bossesDefeated: 1,
-				maxCombo: 2.0,
-				durationMs: 45_000,
+				maxCombo: 4.5,
+				durationMs: 180_000,
 				victory: false,
-				starCrystalsCollected: 2
+				starCrystalsCollected: 20,
+				bankedCrystals: 16,
+				unbankedCrystals: 4
 			})
 		);
 		expect(validated).not.toBeNull();
 		if (!validated || !fresh) return;
-		const rewarded = nebulaDashServerPlugin.computeAndApplyRunReward?.(
+		const rewarded1 = nebulaDashServerPlugin.computeAndApplyRunReward?.(
 			validated,
 			fresh.state,
 			new Date()
 		);
+		expect(rewarded1).toBeTruthy();
+		if (!rewarded1) return;
+		expect(rewarded1.summary.wallet.coins).toBe(369);
+		const rewarded = nebulaDashServerPlugin.computeAndApplyRunReward?.(
+			validated,
+			rewarded1.state,
+			new Date()
+		);
 		expect(rewarded).toBeTruthy();
 		if (!rewarded) return;
-		expect(rewarded.summary.wallet.coins).toBeGreaterThan(250);
+		expect(rewarded.summary.wallet.coins).toBe(738);
 		const buy = nebulaDashServerPlugin.validatePurchase?.(
 			rewarded.state,
 			{ purchaseId: 'buy_mk2_001', kind: 'ship', itemId: 'mk2_falcon' },
@@ -291,6 +301,30 @@ describe('nebulaDashServerPlugin anti-cheat validation & reconciliation', () => 
 			new Date()
 		);
 		expect(dup?.ok && dup.duplicate).toBe(true);
+
+		// Endless-mode crystal clamping invariant (> 60 total stays consistent)
+		const endlessSub = createNebulaScoreSubmission({
+			difficulty: 'ace',
+			startShip: 'valkyrie',
+			fleetShip: 'mk1_viper',
+			score: 95_000,
+			sectorReached: 8,
+			kills: 240,
+			elitesDestroyed: 20,
+			bossesDefeated: 3,
+			maxCombo: 5.8,
+			durationMs: 420_000,
+			victory: false,
+			starCrystalsCollected: 72,
+			bankedCrystals: 55,
+			unbankedCrystals: 17
+		});
+		expect(endlessSub.meta?.maxComboX10).toBe(50);
+		expect(endlessSub.meta?.starCrystalsCollected).toBe(60);
+		expect(
+			(endlessSub.meta?.bankedCrystals as number) + (endlessSub.meta?.unbankedCrystals as number)
+		).toBe(60);
+		expect(nebulaDashServerPlugin.validateScore(endlessSub)).not.toBeNull();
 	});
 
 	it('enforces normalized stock ship on Daily Op submissions while awarding Pilot XP and Credits', () => {

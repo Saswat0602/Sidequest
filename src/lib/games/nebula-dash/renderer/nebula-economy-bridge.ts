@@ -165,6 +165,10 @@ export function createNebulaAccountController(
 	);
 }
 
+function normalizeShardMessage(message: string): string {
+	return message.replace(/\bCredits\b/g, 'Aether Shards').replace(/\bCr\b/g, 'SHD');
+}
+
 export async function executeNebulaPurchase(ctx: {
 	readonly save: NebulaSaveData;
 	readonly activeAccount: string | null;
@@ -182,7 +186,7 @@ export async function executeNebulaPurchase(ctx: {
 			request: { purchaseId: createPurchaseId('nd'), kind: ctx.kind, itemId: ctx.itemId },
 			online: authState.online
 		});
-		if (!res.ok) return { ok: false, error: res.error };
+		if (!res.ok) return { ok: false, error: normalizeShardMessage(res.error) };
 		const nextSave = parseNebulaSave(res.purchase.state);
 		ctx.stateController?.applyAuthoritativeState(nextSave, res.purchase.revision);
 		void authState.refreshAccountOverview();
@@ -199,7 +203,7 @@ export async function executeNebulaPurchase(ctx: {
 		kind: ctx.kind,
 		itemId: ctx.itemId
 	});
-	if (!outcome.ok) return { ok: false, error: outcome.error };
+	if (!outcome.ok) return { ok: false, error: normalizeShardMessage(outcome.error) };
 	ctx.stateController?.save(outcome.save);
 	if (!outcome.duplicate) {
 		reportGameTelemetry({ gameSlug: 'nebula-dash', event: 'purchase_item' });
@@ -221,6 +225,9 @@ export function applyGuestRunRewards(save: NebulaSaveData, report: NebulaRunRepo
 		victory: report.victory,
 		bossRush: report.bossRush === true,
 		starCrystalsCollected: report.starCrystalsCollected ?? 0,
+		bankedCrystals: report.bankedCrystals,
+		unbankedCrystals: report.unbankedCrystals,
+		durationMs: report.durationMs,
 		currentXp: econ.wallet.xp,
 		creditMagnetRank: report.dailyMode ? 0 : econ.permUpgrades.credit_magnet
 	});
@@ -266,7 +273,9 @@ export function resolveRunOutcome(input: {
 		victory: input.isVictory,
 		bossRush: summary.bossRush,
 		dailyMode: input.dailyMode,
-		starCrystalsCollected: summary.starCrystalsCollected ?? 0
+		starCrystalsCollected: summary.starCrystalsCollected ?? 0,
+		bankedCrystals: summary.bankedCrystals ?? 0,
+		unbankedCrystals: summary.unbankedCrystals ?? 0
 	};
 	let nextSave = recordNebulaRun(input.save, report).save;
 	let rewardView: RunRewardViewState;

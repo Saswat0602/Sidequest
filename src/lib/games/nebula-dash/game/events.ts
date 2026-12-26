@@ -124,6 +124,8 @@ export interface NebulaRunSummary {
 	readonly ultimateCooldownMax?: number;
 	readonly ultimateName?: string;
 	readonly starCrystalsCollected?: number;
+	readonly bankedCrystals?: number;
+	readonly unbankedCrystals?: number;
 }
 
 export function createEmptyFrameEvents(): NebulaFrameEvents {

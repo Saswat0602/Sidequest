@@ -30,56 +30,56 @@ export const PERM_UPGRADES: Readonly<Record<PermUpgradeId, PermUpgradeSpec>> = {
 		name: 'Primary Cannons',
 		desc: '+7% weapon damage per rank.',
 		maxRank: 5,
-		baseCost: 140,
-		costStep: 130
+		baseCost: 210,
+		costStep: 210
 	},
 	optics: {
 		id: 'optics',
 		name: 'Crit & Pierce Optics',
 		desc: '+4% crit chance (+1 pierce at Rank 4) per rank.',
 		maxRank: 5,
-		baseCost: 170,
-		costStep: 155
+		baseCost: 260,
+		costStep: 260
 	},
 	shield_matrix: {
 		id: 'shield_matrix',
 		name: 'Shield Matrix',
 		desc: '+14 Max Shield & +10% recharge rate per rank.',
 		maxRank: 5,
-		baseCost: 140,
-		costStep: 120
+		baseCost: 200,
+		costStep: 200
 	},
 	hull_plating: {
 		id: 'hull_plating',
 		name: 'Hull Plating',
 		desc: '+18 Max Hull integrity per rank.',
 		maxRank: 5,
-		baseCost: 130,
-		costStep: 115
+		baseCost: 190,
+		costStep: 195
 	},
 	afterburner: {
 		id: 'afterburner',
 		name: 'Afterburner Thrusters',
 		desc: '+4% agility & -5% dash cooldown per rank.',
 		maxRank: 5,
-		baseCost: 150,
-		costStep: 135
+		baseCost: 220,
+		costStep: 215
 	},
 	capacitor: {
 		id: 'capacitor',
 		name: 'Power-Up Capacitor',
 		desc: '+10% power-up duration & +8% EMP charge per rank.',
 		maxRank: 5,
-		baseCost: 160,
-		costStep: 150
+		baseCost: 240,
+		costStep: 235
 	},
 	credit_magnet: {
 		id: 'credit_magnet',
-		name: 'Credit Magnet',
-		desc: '+22% pickup range & +6% run Credit yield per rank.',
+		name: 'Shard Extractor',
+		desc: '+22% pickup range & +6% run Aether Shard yield per rank.',
 		maxRank: 5,
-		baseCost: 120,
-		costStep: 110
+		baseCost: 180,
+		costStep: 190
 	}
 };
 
@@ -112,7 +112,9 @@ export function computePowerupScaling(pilotLevel: number): PowerupScalingSpec {
 }
 
 /**
- * Balanced sortie payout so players unlock MK-II Twin Falcon or Armory Rank 1 within 1–2 runs.
+ * Multi-run balanced sortie payout in Aether Shards (SHD).
+ * Gates PerformanceBonus on >= 20s duration, >= 500 score, and >= 5 kills (or >= 1 boss)
+ * to eliminate instant-death farming.
  */
 export function computePilotRunReward(input: {
 	readonly difficulty: DifficultyId;
@@ -123,6 +125,9 @@ export function computePilotRunReward(input: {
 	readonly victory: boolean;
 	readonly bossRush: boolean;
 	readonly starCrystalsCollected: number;
+	readonly bankedCrystals?: number;
+	readonly unbankedCrystals?: number;
+	readonly durationMs?: number;
 	readonly currentXp: number;
 	readonly creditMagnetRank: number;
 }): RunRewardDelta {
@@ -135,17 +140,42 @@ export function computePilotRunReward(input: {
 		(input.victory ? 160 : 0);
 	const xpDelta = Math.round(baseXp * diffMult * (input.bossRush ? 0.85 : 1.0));
 
-	const crystalCoins = Math.max(0, Math.floor(input.starCrystalsCollected)) * 25;
-	const baseCoins =
-		65 +
-		Math.floor(input.score / 180) +
-		input.bossesDefeated * 95 +
-		(input.victory ? 200 : 0) +
-		crystalCoins;
-	const magnetBonus = 1 + Math.max(0, Math.min(5, input.creditMagnetRank)) * 0.06;
+	const totalCrystals = Math.max(0, Math.min(60, Math.floor(input.starCrystalsCollected)));
+	const rawBanked =
+		input.bankedCrystals !== undefined
+			? Math.max(0, Math.floor(input.bankedCrystals))
+			: input.victory
+				? totalCrystals
+				: 0;
+	const banked = Math.min(60, rawBanked);
+	const rawUnbanked =
+		input.unbankedCrystals !== undefined
+			? Math.max(0, Math.floor(input.unbankedCrystals))
+			: Math.max(0, totalCrystals - banked);
+	const unbanked = Math.min(60 - banked, rawUnbanked);
+	const crystalShards = banked * 8 + unbanked * 4;
+
+	const durMs = input.durationMs ?? 20_000;
+	const eligiblePerf =
+		durMs >= 20_000 && input.score >= 500 && (input.kills >= 5 || input.bossesDefeated > 0);
+	const sectorsCleared = input.bossRush
+		? input.victory
+			? 3
+			: input.bossesDefeated
+		: input.victory
+			? input.sectorReached
+			: Math.max(0, input.sectorReached - 1);
+	const perfBonus = eligiblePerf
+		? Math.floor(input.score / 450) +
+			sectorsCleared * 18 +
+			input.bossesDefeated * 35 +
+			(input.victory ? 120 : 0)
+		: 0;
+	const modeMult = input.bossRush ? 0.7 : 1.0;
+	const magnetMult = 1 + Math.max(0, Math.min(5, input.creditMagnetRank)) * 0.06;
 	const coinsDelta = Math.min(
 		5_000,
-		Math.round(baseCoins * diffMult * magnetBonus * (input.bossRush ? 0.9 : 1.0))
+		Math.round((crystalShards + perfBonus) * diffMult * modeMult * magnetMult)
 	);
 
 	const prevLevel = computeLevelFromXp(input.currentXp, PILOT_MAX_LEVEL);

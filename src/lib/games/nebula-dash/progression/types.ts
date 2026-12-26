@@ -47,4 +47,6 @@ export interface NebulaRunReport {
 	readonly bossRush?: boolean;
 	readonly dailyMode?: boolean;
 	readonly starCrystalsCollected?: number;
+	readonly bankedCrystals?: number;
+	readonly unbankedCrystals?: number;
 }

@@ -302,7 +302,7 @@ export class NebulaHud {
 		this.scrapEl = makeEl(
 			'span',
 			'font-mono text-[10px] font-semibold text-[#d49a4c] sm:text-[11px]',
-			'0 SCR'
+			'0 ALY'
 		);
 		this.shardEl = makeEl(
 			'span',
@@ -400,6 +400,7 @@ export class NebulaHud {
 		const bossHpRounded = Math.round(summary.bossHp);
 		const bannerTenths = Math.min(10, Math.ceil(summary.bannerRemaining * 10));
 		const shards = summary.starCrystalsCollected ?? 0;
+		const unbanked = summary.unbankedCrystals ?? 0;
 		const sameLoadout = this.loadoutMatches(loadout);
 		if (
 			this.hasLastState &&
@@ -477,8 +478,8 @@ export class NebulaHud {
 		this.comboEl.textContent = `×${summary.combo.toFixed(1)}`;
 		this.comboFill.style.width = summary.combo > 1.0 ? `${comboPct}%` : '0%';
 		this.tierEl.textContent = `PU T${puTier} · WPN L${wpnLvl}`;
-		this.scrapEl.textContent = `${summary.scrap} SCR`;
-		this.shardEl.textContent = `◈ ${shards}`;
+		this.scrapEl.textContent = `${summary.scrap} ALY`;
+		this.shardEl.textContent = unbanked > 0 ? `◈ ${shards} (${unbanked})` : `◈ ${shards}`;
 		this.sectorEl.textContent = summary.bossRush
 			? `BR ${summary.sectorNum}/3`
 			: summary.bossActive

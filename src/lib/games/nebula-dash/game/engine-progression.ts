@@ -50,6 +50,8 @@ export interface RunEconomyState {
 	ultimateCooldown: number;
 	ultimateCooldownMax: number;
 	starCrystalsCollected: number;
+	bankedCrystals: number;
+	unbankedCrystals: number;
 	lootMagnetTimer: number;
 }
 
@@ -65,6 +67,8 @@ export function createDefaultRunEconomyState(): RunEconomyState {
 		ultimateCooldown: 0,
 		ultimateCooldownMax: starter.ultimateCooldown,
 		starCrystalsCollected: 0,
+		bankedCrystals: 0,
+		unbankedCrystals: 0,
 		lootMagnetTimer: 0
 	};
 }
@@ -101,7 +105,16 @@ export function resetRunEconomy(
 	state.ultimateCooldown = 0;
 	state.ultimateCooldownMax = spec.ultimateCooldown;
 	state.starCrystalsCollected = 0;
+	state.bankedCrystals = 0;
+	state.unbankedCrystals = 0;
 	state.lootMagnetTimer = 0;
+}
+
+export function bankSectorCrystals(state: RunEconomyState): void {
+	if (state.unbankedCrystals <= 0) return;
+	state.bankedCrystals = Math.min(60, state.bankedCrystals + state.unbankedCrystals);
+	state.unbankedCrystals = 0;
+	state.starCrystalsCollected = state.bankedCrystals;
 }
 
 export function applyRunEconomyStats(
@@ -187,11 +200,14 @@ export function collectStarCrystal(
 	pools: NebulaPools,
 	rng: () => number,
 	ev: NebulaFrameEvents
-): void {
-	state.starCrystalsCollected += 1;
+): boolean {
+	if (state.starCrystalsCollected >= 60) return false;
+	state.unbankedCrystals += 1;
+	state.starCrystalsCollected = state.bankedCrystals + state.unbankedCrystals;
 	ev.scrapPickup = true;
 	spawnBurst(pools, rng, player.x, player.y, '#d4ab4e', 10, 140);
-	spawnFloatingText(pools, player.x, player.y - 26, '+25 CR', '#d4ab4e', 1.0);
+	spawnFloatingText(pools, player.x, player.y - 26, '+1 ◈ SHD', '#d4ab4e', 1.0);
+	return true;
 }
 
 export function resolveScaledPowerupDuration(baseDuration: number, state: RunEconomyState): number {

@@ -240,7 +240,7 @@ export class NebulaFleetPanel {
 				ref.lockBadge.textContent = inBay ? `B${bayIdx + 1}` : 'Ready';
 				ref.unlockBtn.classList.add('hidden');
 			} else {
-				ref.lockBadge.textContent = `Lv.${spec.minLevel} · ${spec.coinCost} Cr`;
+				ref.lockBadge.textContent = `Lv.${spec.minLevel} · ${spec.coinCost} SHD`;
 				ref.unlockBtn.classList.remove('hidden');
 				const check = canUnlockItem({
 					requirement: { minLevel: spec.minLevel, coinCost: spec.coinCost },
@@ -251,10 +251,10 @@ export class NebulaFleetPanel {
 				ref.unlockBtn.textContent = ui.purchasePending
 					? 'Wait...'
 					: check.ok
-						? `Unlock ${spec.coinCost} Cr`
+						? `Unlock ${spec.coinCost} SHD`
 						: check.reason === 'level_too_low'
 							? `Need Lv.${spec.minLevel}`
-							: `Need ${spec.coinCost} Cr`;
+							: `Need ${spec.coinCost} SHD`;
 			}
 		}
 
@@ -274,9 +274,9 @@ export class NebulaFleetPanel {
 			if (unlocked) {
 				ref.metaEl.textContent = selected ? 'Active' : '';
 			} else if (check.ok) {
-				ref.metaEl.textContent = `${spec.coinCost} Cr`;
+				ref.metaEl.textContent = `${spec.coinCost} SHD`;
 			} else {
-				ref.metaEl.textContent = `Lv.${spec.minLevel} · ${spec.coinCost} Cr`;
+				ref.metaEl.textContent = `Lv.${spec.minLevel} · ${spec.coinCost} SHD`;
 			}
 		}
 	}

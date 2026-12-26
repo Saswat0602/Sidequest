@@ -41,7 +41,7 @@ export function stepPickupsAndFx(
 			continue;
 		}
 		o.vx *= Math.exp(-3.6 * dt);
-		o.vy = expLerp(o.vy, o.kind === 'powerup' ? 68 : 82, 2.2, dt);
+		o.vy = expLerp(o.vy, o.kind === 'powerup' ? 68 : o.kind === 'crystal' ? 78 : 82, 2.2, dt);
 		const d2 = distSq(o.x, o.y, player.x, player.y);
 		if (d2 < (o.kind === 'powerup' ? pwrR2 : pullR2)) {
 			const ang = Math.atan2(player.y - o.y, player.x - o.x);
@@ -145,16 +145,16 @@ export function spawnEnemyDrops(
 		o.powerupId = 'overdrive';
 		o.life = 17;
 	}
-	// Star Credit Crystals grant persistent Credits (+25 Cr each on server/guest reward payout).
+	// Physical Aether Shards drift down with 14s decay and require active collection.
 	const crystalChance = enemy.isBoss
 		? 1.0
 		: enemy.isElite
-			? 0.42
-			: enemy.kind === 'gunship'
-				? 0.14
-				: 0.04;
+			? 0.65
+			: enemy.kind === 'gunship' || enemy.kind === 'carrier'
+				? 0.3
+				: 0.12;
 	if (rng() < crystalChance) {
-		const count = enemy.isBoss ? 3 : 1;
+		const count = enemy.isBoss ? 4 + Math.floor(rng() * 3) : 1;
 		for (let c = 0; c < count; c += 1) {
 			const cr = pools.acquire(pools.pickups);
 			if (!cr) break;
@@ -165,10 +165,10 @@ export function spawnEnemyDrops(
 			cr.prevY = cr.y;
 			cr.vx = Math.cos(ang) * 58;
 			cr.vy = Math.sin(ang) * 58;
-			cr.value = 25;
+			cr.value = 1;
 			cr.kind = 'crystal';
 			cr.powerupId = 'overdrive';
-			cr.life = 20;
+			cr.life = 14;
 		}
 	}
 	const chance = enemy.isElite

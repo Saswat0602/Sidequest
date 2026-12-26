@@ -8,6 +8,7 @@ import { getFleetReplayIndex } from '#lib/games/nebula-dash/game/fleet-catalog.j
 import {
 	evaluateNebulaMedal,
 	formatNebulaScore,
+	formatNebulaShards,
 	NEBULA_MAX_SCORE
 } from '#lib/games/nebula-dash/game/rules.js';
 import type { DifficultyId, NebulaMedal } from '#lib/games/nebula-dash/game/types.js';
@@ -230,7 +231,7 @@ export function extractNebulaMetrics(save: NebulaSaveData): UnifiedGameMetrics {
 export function summarizeNebulaSave(save: NebulaSaveData): string {
 	const metrics = extractNebulaMetrics(save);
 	const econ = readNebulaEconomy(save);
-	const fleetInfo = `Lv.${econ.wallet.level} · ${econ.unlockedShips.length}/8 Ships · ${econ.wallet.coins.toLocaleString('en-US')} Cr`;
+	const fleetInfo = `Lv.${econ.wallet.level} · ${econ.unlockedShips.length}/8 Ships · ${formatNebulaShards(econ.wallet.coins)}`;
 	if (!metrics.bestScore) return fleetInfo;
 	return `Best ${metrics.bestScore} · ${fleetInfo}`;
 }
@@ -246,7 +247,20 @@ export function createNebulaScoreSubmission(
 	const elitesDestroyed = clampInt(report.elitesDestroyed, 0, kills, 0);
 	const bossesDefeated = clampInt(report.bossesDefeated, 0, isBossRush ? 3 : 30, 0);
 	const durationMs = clampInt(report.durationMs, 0, 7_200_000, 0);
-	const maxComboX10 = clampInt(Math.round(report.maxCombo * 10), 10, 60, 10);
+	const maxComboX10 = clampInt(Math.round(report.maxCombo * 10), 10, 50, 10);
+	const rawBanked =
+		report.bankedCrystals !== undefined
+			? report.bankedCrystals
+			: report.victory
+				? (report.starCrystalsCollected ?? 0)
+				: 0;
+	const bankedCrystals = clampInt(rawBanked, 0, 60, 0);
+	const rawUnbanked =
+		report.unbankedCrystals !== undefined
+			? report.unbankedCrystals
+			: Math.max(0, (report.starCrystalsCollected ?? 0) - bankedCrystals);
+	const unbankedCrystals = clampInt(rawUnbanked, 0, 60 - bankedCrystals, 0);
+	const starCrystalsCollected = bankedCrystals + unbankedCrystals;
 	const medal = evaluateNebulaMedal(score, report.difficulty);
 	const shipIndex = getFleetReplayIndex(report.fleetShip ?? report.startShip);
 	const replay = isBossRush
@@ -284,7 +298,9 @@ export function createNebulaScoreSubmission(
 			difficulty: report.difficulty,
 			startShip: report.startShip,
 			...(report.fleetShip ? { fleetShip: report.fleetShip } : {}),
-			starCrystalsCollected: clampInt(report.starCrystalsCollected ?? 0, 0, 25, 0),
+			starCrystalsCollected,
+			bankedCrystals,
+			unbankedCrystals,
 			sector: sectorReached,
 			sectorReached,
 			kills,

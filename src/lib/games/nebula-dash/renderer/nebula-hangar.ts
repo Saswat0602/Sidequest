@@ -78,7 +78,7 @@ export class NebulaHangarOverlay {
 
 		const stats = el('div', 'flex items-center gap-4 text-xs font-medium');
 		const scrapWrap = el('div', 'flex items-center gap-1.5');
-		scrapWrap.append(el('span', 'text-(--ka-ink-muted)', 'Scrap'));
+		scrapWrap.append(el('span', 'text-(--ka-ink-muted)', 'Alloy'));
 		this.scrapEl = el('span', 'font-mono text-sm font-semibold text-[#d49a4c]', '0');
 		scrapWrap.append(this.scrapEl);
 		const hullWrap = el('div', 'flex items-center gap-1.5');

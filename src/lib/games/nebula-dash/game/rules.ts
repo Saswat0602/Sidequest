@@ -17,6 +17,10 @@ export function formatNebulaScore(score: number): string {
 	return Math.max(0, Math.floor(score)).toLocaleString('en-US');
 }
 
+export function formatNebulaShards(shards: number): string {
+	return `${Math.max(0, Math.floor(shards)).toLocaleString('en-US')} SHD`;
+}
+
 export function evaluateNebulaMedal(score: number, difficulty: DifficultyId): NebulaMedal {
 	const t = NEBULA_MEDAL_THRESHOLDS[difficulty];
 	if (score >= t.gold) return 'gold';
@@ -44,9 +48,10 @@ export function computeNebulaMaxPlausibleScore(
 	durationMs: number
 ): number {
 	const mult = DIFFICULTIES[difficulty].rewardMult;
-	const maxKillValue = kills * 900 * 6 * mult;
-	const maxBossBonus = bossesDefeated * (4_000 + sectorReached * 1_600) * 6 * mult;
-	const maxGrazeAndScrap = (durationMs / 1000) * 350 * mult;
-	const raw = Math.ceil(5_000 + maxKillValue + maxBossBonus + maxGrazeAndScrap);
+	const maxKillValue = kills * 900 * 5 * mult;
+	const maxBossBonus = bossesDefeated * (4_000 + sectorReached * 1_600) * 5 * mult;
+	const maxSectorBonus = sectorReached * 2_000 * mult;
+	const maxGrazeAndScrap = (durationMs / 1000) * 420 * mult + 60 * 750;
+	const raw = Math.ceil(5_000 + maxKillValue + maxBossBonus + maxSectorBonus + maxGrazeAndScrap);
 	return Math.min(NEBULA_MAX_SCORE, raw);
 }

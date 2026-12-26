@@ -190,8 +190,22 @@ export const nebulaDashServerPlugin: GameServerPlugin = {
 		const rawCrystals = validated.meta.starCrystalsCollected;
 		const starCrystalsCollected =
 			typeof rawCrystals === 'number' && Number.isInteger(rawCrystals)
-				? Math.max(0, Math.min(25, rawCrystals))
+				? Math.max(0, Math.min(60, rawCrystals))
 				: 0;
+		const rawBanked = validated.meta.bankedCrystals;
+		const bankedCrystals =
+			typeof rawBanked === 'number' && Number.isInteger(rawBanked)
+				? Math.max(0, Math.min(60, rawBanked))
+				: victory
+					? starCrystalsCollected
+					: 0;
+		const rawUnbanked = validated.meta.unbankedCrystals;
+		const unbankedCrystals =
+			typeof rawUnbanked === 'number' && Number.isInteger(rawUnbanked)
+				? Math.max(0, Math.min(60 - bankedCrystals, rawUnbanked))
+				: Math.max(0, starCrystalsCollected - bankedCrystals);
+		const durationMs =
+			typeof validated.meta.durationMs === 'number' ? validated.meta.durationMs : 20_000;
 		const delta = computePilotRunReward({
 			difficulty,
 			score: validated.value,
@@ -201,6 +215,9 @@ export const nebulaDashServerPlugin: GameServerPlugin = {
 			victory,
 			bossRush,
 			starCrystalsCollected,
+			bankedCrystals,
+			unbankedCrystals,
+			durationMs,
 			currentXp: econ.wallet.xp,
 			creditMagnetRank: econ.permUpgrades.credit_magnet
 		});
@@ -270,12 +287,33 @@ export const nebulaDashServerPlugin: GameServerPlugin = {
 			: Math.min(30, sectorReached >= 5 ? sectorReached - 2 : Math.floor(sectorReached / 2));
 		const rawCrystals = raw.meta.starCrystalsCollected;
 		const starCrystalsCollected =
-			rawCrystals === undefined ? 0 : isIntInRange(rawCrystals, 0, 25) ? rawCrystals : -1;
+			rawCrystals === undefined ? 0 : isIntInRange(rawCrystals, 0, 60) ? rawCrystals : -1;
 		if (starCrystalsCollected < 0) return null;
+		const rawBanked = raw.meta.bankedCrystals;
+		const rawUnbanked = raw.meta.unbankedCrystals;
+		const hasBanking = rawBanked !== undefined || rawUnbanked !== undefined;
+		const bankedCrystals = hasBanking
+			? isIntInRange(rawBanked, 0, 60)
+				? rawBanked
+				: -1
+			: victory
+				? starCrystalsCollected
+				: 0;
+		const unbankedCrystals = hasBanking
+			? isIntInRange(rawUnbanked, 0, 60)
+				? rawUnbanked
+				: -1
+			: victory
+				? 0
+				: starCrystalsCollected;
+		if (bankedCrystals < 0 || unbankedCrystals < 0) return null;
+		if (hasBanking && bankedCrystals + unbankedCrystals !== starCrystalsCollected) return null;
+		if (hasBanking && sectorReached === 1 && !victory && bankedCrystals > 0) return null;
+		if (hasBanking && victory && unbankedCrystals > 0) return null;
 		if (!isIntInRange(kills, minKills, maxKills)) return null;
 		if (!isIntInRange(elitesDestroyed, 0, kills)) return null;
 		if (!isIntInRange(bossesDefeated, 0, maxBosses)) return null;
-		if (!isIntInRange(maxComboX10, 10, 60)) return null;
+		if (!isIntInRange(maxComboX10, 10, 50)) return null;
 		if (!isIntInRange(durationMs, NEBULA_MIN_RUN_DURATION_MS, NEBULA_MAX_SESSION_MS)) return null;
 		if (
 			victory &&
@@ -311,6 +349,8 @@ export const nebulaDashServerPlugin: GameServerPlugin = {
 				startShip,
 				...(isFleetShipId(raw.meta.fleetShip) ? { fleetShip: raw.meta.fleetShip } : {}),
 				starCrystalsCollected,
+				bankedCrystals,
+				unbankedCrystals,
 				sector: sectorReached,
 				sectorReached,
 				kills,

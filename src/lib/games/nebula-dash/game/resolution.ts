@@ -154,9 +154,9 @@ export function sweepKilledEnemiesInPools(
 		e.pendingKill = false;
 		state.kills += 1;
 		if (e.isElite) state.elitesDestroyed += 1;
-		state.combo = Math.min(6.0, Math.round((state.combo + 0.18) * 100) / 100);
+		state.combo = Math.min(5.0, Math.round((state.combo + 0.1) * 100) / 100);
 		if (state.combo > state.maxCombo) state.maxCombo = state.combo;
-		state.comboTimer = 3.8;
+		state.comboTimer = 3.2;
 		const milestone = Math.floor(state.combo / 2) * 2;
 		if (milestone >= 2 && milestone > state.lastComboMilestone) {
 			state.lastComboMilestone = milestone;
@@ -181,18 +181,17 @@ export function sweepKilledEnemiesInPools(
 	}
 }
 
-export function collectRemainingScrapPickups(
-	pools: NebulaPools,
-	combo: number
-): { readonly scrap: number; readonly score: number } {
+export function collectRemainingScrapPickups(pools: NebulaPools): {
+	readonly scrap: number;
+	readonly score: number;
+} {
 	let scrap = 0;
-	let score = 0;
 	for (let i = 0; i < pools.pickups.length; i += 1) {
 		const o = pools.pickups[i];
 		if (!o.active || o.kind !== 'scrap') continue;
-		scrap += o.value;
-		score += Math.floor(o.value * 5 * combo);
+		// End-of-sector auto-vacuum awards 50% Salvage Alloy value and 0 score bonus.
+		scrap += Math.max(1, Math.floor(o.value * 0.5));
 		o.active = false;
 	}
-	return { scrap, score };
+	return { scrap, score: 0 };
 }

@@ -101,7 +101,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, DifficultySpec>> = {
 		spawnMult: 1.18,
 		eliteChance: 0.22,
 		rewardMult: 1.4,
-		desc: 'Faster volleys, elite squadrons, +35% HP, +40% Score & Scrap.'
+		desc: 'Faster volleys, elite squadrons, +35% HP, +40% Score & Alloy.'
 	},
 	nightmare: {
 		id: 'nightmare',
@@ -231,7 +231,7 @@ export const MODULES: Readonly<Record<ModuleId, ModuleSpec>> = {
 		id: 'magnet',
 		name: 'Nanite Salvage Core',
 		maxRank: 3,
-		describe: (r) => `+${(r + 1) * 22}% Scrap yield & heals +2 Hull every 25 Scrap (Rank 2+).`
+		describe: (r) => `+${(r + 1) * 22}% Alloy yield & heals +2 Hull every 25 Alloy (Rank 2+).`
 	},
 	overclock: {
 		id: 'overclock',
@@ -309,7 +309,7 @@ export const SHOP_UPGRADES: Readonly<Record<ShopUpgradeId, ShopUpgradeSpec>> = {
 	magnet: {
 		id: 'magnet',
 		name: 'Tractor Beam',
-		desc: '+35% Scrap & Power-Up magnet range.',
+		desc: '+35% Alloy & Power-Up magnet range.',
 		baseCost: 20,
 		costStep: 16,
 		maxLevel: 5,

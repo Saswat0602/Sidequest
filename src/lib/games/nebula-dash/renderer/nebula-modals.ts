@@ -184,7 +184,7 @@ export class NebulaModals {
 		xpCol.append(xpRow, xpTrack);
 
 		const crCol = node('div', 'flex flex-col items-end gap-0.5');
-		this.pilotCoinsEl = node('span', 'font-mono text-xs font-semibold text-[#d49a4c]', '0 Cr');
+		this.pilotCoinsEl = node('span', 'font-mono text-xs font-semibold text-[#d49a4c]', '0 SHD');
 		this.pilotTierEl = node('span', 'font-mono text-[10px] text-(--ka-ink-muted)', 'PU Tier 1');
 		crCol.append(this.pilotCoinsEl, this.pilotTierEl);
 
@@ -381,7 +381,7 @@ export class NebulaModals {
 				? 'MAX'
 				: `${prog.currentXp - prog.levelStartXp}/${prog.nextLevelXp - prog.levelStartXp} XP`;
 			this.pilotXpFillEl.style.width = `${Math.round(prog.progress * 100)}%`;
-			this.pilotCoinsEl.textContent = `${econ.wallet.coins.toLocaleString()} Cr`;
+			this.pilotCoinsEl.textContent = `${econ.wallet.coins.toLocaleString()} SHD`;
 			this.pilotTierEl.textContent = `PU Tier ${scaling.tier}`;
 			for (const id of DIFFICULTY_ORDER) {
 				const el = this.diffBestEls.get(id);

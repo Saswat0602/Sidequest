@@ -102,7 +102,7 @@ export class NebulaArmoryModal {
 		levelBox.append(levelTop, xpTrack);
 
 		const walletBox = el('div', 'flex items-center justify-between gap-3 sm:flex-col sm:items-end');
-		this.coinsEl = el('span', 'font-mono text-sm font-semibold text-[#d49a4c]', '0 Cr');
+		this.coinsEl = el('span', 'font-mono text-sm font-semibold text-[#d49a4c]', '0 SHD');
 		this.tierEl = el(
 			'span',
 			'border border-(--ka-border) bg-(--ka-canvas) px-2 py-0.5 font-mono text-[10px] font-semibold text-(--ka-ink-secondary)',
@@ -159,7 +159,7 @@ export class NebulaArmoryModal {
 		const btn = el(
 			'button',
 			'border border-(--ka-border-strong) bg-(--ka-cta-bg) px-3 py-1 text-[11px] font-semibold text-(--ka-cta-ink) transition hover:bg-(--ka-cta-hover) disabled:cursor-not-allowed disabled:opacity-45',
-			`${spec.baseCost} Cr`
+			`${spec.baseCost} SHD`
 		);
 		btn.type = 'button';
 		btn.disabled = true;
@@ -200,7 +200,7 @@ export class NebulaArmoryModal {
 			? `${prog.currentXp.toLocaleString()} XP · MAX`
 			: `${(prog.currentXp - prog.levelStartXp).toLocaleString()} / ${(prog.nextLevelXp - prog.levelStartXp).toLocaleString()} XP`;
 		this.xpFillEl.style.width = `${Math.round(prog.progress * 100)}%`;
-		this.coinsEl.textContent = `${econ.wallet.coins.toLocaleString()} Cr`;
+		this.coinsEl.textContent = `${econ.wallet.coins.toLocaleString()} SHD`;
 		this.tierEl.textContent = `Power-Up Tier ${scaling.tier}/5`;
 
 		this.errorEl.textContent = ui.error ?? '';
@@ -217,7 +217,7 @@ export class NebulaArmoryModal {
 				track.pips[i].style.borderColor = i < rank ? '#68c3c9' : '';
 			}
 			track.btn.disabled = ui.purchasePending || maxed || econ.wallet.coins < cost;
-			track.btn.textContent = ui.purchasePending ? 'Wait...' : maxed ? 'MAX' : `${cost} Cr`;
+			track.btn.textContent = ui.purchasePending ? 'Wait...' : maxed ? 'MAX' : `${cost} SHD`;
 		}
 	}
 
@@ -238,7 +238,7 @@ export function renderNebulaRewardRecap(
 		const gains = el('div', 'flex items-center gap-2.5 font-mono font-semibold');
 		gains.append(
 			el('span', 'text-[#68c3c9]', `+${rw.xpEarned} XP`),
-			el('span', 'text-[#d49a4c]', `+${rw.coinsEarned} Cr`)
+			el('span', 'text-[#d49a4c]', `+${rw.coinsEarned} SHD`)
 		);
 		top.append(gains);
 		if (rw.leveledUp) {
@@ -253,9 +253,9 @@ export function renderNebulaRewardRecap(
 	} else {
 		const statusText =
 			rewardView.status === 'pending'
-				? 'Syncing Pilot XP & Credits...'
+				? 'Syncing Pilot XP & Shards...'
 				: rewardView.status === 'queued'
-					? 'Queued — Credits sync when online'
+					? 'Queued — Shards sync when online'
 					: rewardView.status === 'below_minimum'
 						? 'Ranked sortie minimum not met (50+ score, 10s+)'
 						: 'Sortie complete';
