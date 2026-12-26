@@ -275,7 +275,8 @@ export function resolveRunOutcome(input: {
 		dailyMode: input.dailyMode,
 		starCrystalsCollected: summary.starCrystalsCollected ?? 0,
 		bankedCrystals: summary.bankedCrystals ?? 0,
-		unbankedCrystals: summary.unbankedCrystals ?? 0
+		unbankedCrystals: summary.unbankedCrystals ?? 0,
+		...(summary.rankGrade ? { rankGrade: summary.rankGrade } : {})
 	};
 	let nextSave = recordNebulaRun(input.save, report).save;
 	let rewardView: RunRewardViewState;

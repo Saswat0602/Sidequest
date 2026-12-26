@@ -91,4 +91,49 @@ describe('Nebula Dash save descriptor, monotonic merge & replay submission', () 
 		expect(evaluateNebulaRankGrade(55, 2.5, 3)).toBe('B');
 		expect(evaluateNebulaRankGrade(20, 1.0, 5)).toBe('C');
 	});
+
+	it('persists and merges bestRank monotonically across local and cloud saves', () => {
+		const a = recordNebulaRun(createDefaultNebulaSave(), {
+			difficulty: 'ace',
+			startShip: 'valkyrie',
+			score: 12_000,
+			sectorReached: 2,
+			kills: 20,
+			elitesDestroyed: 2,
+			bossesDefeated: 0,
+			maxCombo: 2.0,
+			durationMs: 25_000,
+			victory: false,
+			rankGrade: 'B'
+		}).save;
+		const b = recordNebulaRun(a, {
+			difficulty: 'ace',
+			startShip: 'valkyrie',
+			score: 25_000,
+			sectorReached: 3,
+			kills: 40,
+			elitesDestroyed: 4,
+			bossesDefeated: 1,
+			maxCombo: 4.5,
+			durationMs: 50_000,
+			victory: false,
+			rankGrade: 'S'
+		}).save;
+		const c = recordNebulaRun(b, {
+			difficulty: 'ace',
+			startShip: 'valkyrie',
+			score: 9_000,
+			sectorReached: 1,
+			kills: 10,
+			elitesDestroyed: 0,
+			bossesDefeated: 0,
+			maxCombo: 1.5,
+			durationMs: 20_000,
+			victory: false,
+			rankGrade: 'C'
+		}).save;
+		expect(c.records.ace.bestRank).toBe('S');
+		expect(parseNebulaSave(c).records.ace.bestRank).toBe('S');
+		expect(mergeNebulaSaves(a, c).records.ace.bestRank).toBe('S');
+	});
 });

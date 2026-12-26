@@ -38,6 +38,26 @@ const MEDAL_RANK: Readonly<Record<NebulaMedal, number>> = {
 	gold: 3
 };
 
+const GRADE_ORDER: Readonly<Record<'S' | 'A' | 'B' | 'C', number>> = {
+	C: 1,
+	B: 2,
+	A: 3,
+	S: 4
+};
+
+function parseRank(raw: unknown): 'S' | 'A' | 'B' | 'C' | undefined {
+	return raw === 'S' || raw === 'A' || raw === 'B' || raw === 'C' ? raw : undefined;
+}
+
+export function bestNebulaRank(
+	a: 'S' | 'A' | 'B' | 'C' | undefined,
+	b: 'S' | 'A' | 'B' | 'C' | undefined
+): 'S' | 'A' | 'B' | 'C' | undefined {
+	if (!a) return b;
+	if (!b) return a;
+	return GRADE_ORDER[a] >= GRADE_ORDER[b] ? a : b;
+}
+
 export function bestNebulaMedal(a: NebulaMedal, b: NebulaMedal): NebulaMedal {
 	return MEDAL_RANK[a] >= MEDAL_RANK[b] ? a : b;
 }
@@ -60,12 +80,14 @@ function parseDifficultyRecord(raw: unknown, diff: DifficultyId): NebulaDifficul
 	if (!isPlainRecord(raw)) return createEmptyRecord();
 	const bestScore = clampInt(raw.bestScore, 0, NEBULA_MAX_SCORE, 0);
 	const derivedMedal = bestScore > 0 ? evaluateNebulaMedal(bestScore, diff) : 'none';
+	const bestRank = parseRank(raw.bestRank);
 	return {
 		bestScore,
 		bestSector: clampInt(raw.bestSector, 1, 50, 1),
 		bestKills: clampInt(raw.bestKills, 0, 25_000, 0),
 		victories: clampInt(raw.victories, 0, 10_000, 0),
 		medal: bestNebulaMedal(parseMedal(raw.medal), derivedMedal),
+		...(bestRank ? { bestRank } : {}),
 		runs: clampInt(raw.runs, 0, 100_000, 0)
 	};
 }
@@ -116,12 +138,14 @@ function mergeRecord(
 ): NebulaDifficultyRecord {
 	const bestScore = Math.max(local.bestScore, cloud.bestScore);
 	const derivedMedal = bestScore > 0 ? evaluateNebulaMedal(bestScore, diff) : 'none';
+	const bestRank = bestNebulaRank(local.bestRank, cloud.bestRank);
 	return {
 		bestScore,
 		bestSector: Math.max(local.bestSector, cloud.bestSector),
 		bestKills: Math.max(local.bestKills, cloud.bestKills),
 		victories: Math.max(local.victories, cloud.victories),
 		medal: bestNebulaMedal(bestNebulaMedal(local.medal, cloud.medal), derivedMedal),
+		...(bestRank ? { bestRank } : {}),
 		runs: Math.max(local.runs, cloud.runs)
 	};
 }
@@ -186,12 +210,14 @@ export function recordNebulaRun(
 	const sector = clampInt(report.sectorReached, 1, 50, 1);
 	const kills = clampInt(report.kills, 0, 25_000, 0);
 	const isNewBest = score > prev.bestScore;
+	const bestRank = bestNebulaRank(prev.bestRank, report.rankGrade);
 	const nextRecord: NebulaDifficultyRecord = {
 		bestScore: Math.max(prev.bestScore, score),
 		bestSector: Math.max(prev.bestSector, sector),
 		bestKills: Math.max(prev.bestKills, kills),
 		victories: prev.victories + (report.victory ? 1 : 0),
 		medal: bestNebulaMedal(prev.medal, medal),
+		...(bestRank ? { bestRank } : {}),
 		runs: prev.runs + 1
 	};
 	return {

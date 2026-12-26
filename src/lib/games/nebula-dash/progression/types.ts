@@ -9,6 +9,7 @@ export interface NebulaDifficultyRecord {
 	readonly bestKills: number;
 	readonly victories: number;
 	readonly medal: NebulaMedal;
+	readonly bestRank?: 'S' | 'A' | 'B' | 'C';
 	readonly runs: number;
 }
 
@@ -49,4 +50,5 @@ export interface NebulaRunReport {
 	readonly starCrystalsCollected?: number;
 	readonly bankedCrystals?: number;
 	readonly unbankedCrystals?: number;
+	readonly rankGrade?: 'S' | 'A' | 'B' | 'C';
 }

@@ -377,7 +377,7 @@ export class NebulaModals {
 		if (!econ.unlockedShips.includes(this.selectedFleetShip)) {
 			this.selectedFleetShip = econ.selectedFleetShip;
 		}
-		const headerKey = `${econ.wallet.xp}|${econ.wallet.coins}|${econ.wallet.lifetimeCoins}|${DIFFICULTY_ORDER.map((id) => save.records[id].bestScore).join(',')}`;
+		const headerKey = `${econ.wallet.xp}|${econ.wallet.coins}|${econ.wallet.lifetimeCoins}|${DIFFICULTY_ORDER.map((id) => `${save.records[id].bestScore}:${save.records[id].bestRank ?? ''}`).join(',')}`;
 		if (headerKey !== this.lastMenuHeaderKey) {
 			this.lastMenuHeaderKey = headerKey;
 			const prog = getLevelProgress(econ.wallet.xp, PILOT_MAX_LEVEL);
@@ -393,7 +393,12 @@ export class NebulaModals {
 			this.pilotTierEl.textContent = `PU Tier ${scaling.tier}/5`;
 			for (const id of DIFFICULTY_ORDER) {
 				const bestEl = this.diffBestEls.get(id);
-				if (bestEl) bestEl.textContent = `${save.records[id].bestScore.toLocaleString()}`;
+				const rec = save.records[id];
+				if (bestEl) {
+					bestEl.textContent = rec.bestRank
+						? `${rec.bestScore.toLocaleString()} · ${rec.bestRank}`
+						: `${rec.bestScore.toLocaleString()}`;
+				}
 			}
 		}
 		this.fleetPanel.sync(save, this.selectedFleetShip, economyUi);
