@@ -166,15 +166,16 @@ export class NebulaHud {
 	constructor(host: HTMLElement, callbacks: NebulaHudCallbacks) {
 		this.topBar = makeEl(
 			'div',
-			'pointer-events-none absolute inset-x-0 top-0 z-20 hidden flex-wrap items-center justify-between gap-1 border-b border-(--ka-border) bg-(--ka-hud-panel)/94 px-2.5 py-1 text-(--ka-hud-ink) sm:h-11 sm:flex-nowrap sm:gap-2 sm:px-3 sm:py-0'
+			'pointer-events-none absolute inset-x-0 top-0 z-20 hidden flex-wrap items-center justify-between gap-1 border-b border-(--ka-border) bg-(--ka-hud-panel)/92 px-2.5 py-1 text-(--ka-hud-ink) sm:h-11 sm:flex-nowrap sm:gap-2 sm:px-3 sm:py-0'
 		);
 		this.topBar.dataset.testid = 'nebula-upper-hud';
 		this.topBar.append(this.buildGauges(), this.buildDock(callbacks), this.buildRightStats());
 
 		this.bossWrap = makeEl(
 			'div',
-			'pointer-events-none absolute top-19 left-1/2 z-20 hidden h-8 w-[min(560px,92vw)] -translate-x-1/2 items-center gap-2.5 border border-(--ka-border) bg-(--ka-hud-panel)/94 px-3 text-(--ka-hud-ink) sm:top-11 sm:h-9'
+			'pointer-events-none absolute top-19 left-1/2 z-20 hidden h-8 -translate-x-1/2 items-center gap-2.5 border border-(--ka-border) bg-(--ka-hud-panel)/92 px-3 text-(--ka-hud-ink) sm:top-11 sm:h-9'
 		);
+		this.bossWrap.style.width = 'min(560px, 92vw)';
 		this.bossWrap.dataset.testid = 'nebula-boss-bar';
 		this.bossNameEl = makeEl(
 			'span',
@@ -193,10 +194,11 @@ export class NebulaHud {
 
 		this.bannerWrap = makeEl(
 			'div',
-			'pointer-events-none absolute bottom-20 left-1/2 z-20 hidden w-[min(320px,86vw)] -translate-x-1/2 flex-col items-center gap-0.5 border border-(--ka-border) bg-(--ka-hud-panel)/94 px-4 py-1.5 text-center text-(--ka-hud-ink) transition-opacity duration-75'
+			'pointer-events-none absolute bottom-20 left-1/2 z-20 hidden -translate-x-1/2 flex-col items-center gap-0.5 border border-(--ka-border) bg-(--ka-hud-panel)/92 px-4 py-1.5 text-center text-(--ka-hud-ink) transition-opacity duration-75'
 		);
+		this.bannerWrap.style.width = 'min(320px, 86vw)';
 		this.bannerWrap.dataset.testid = 'nebula-banner-toast';
-		this.bannerKickerEl = makeEl('p', 'text-[9px] font-semibold tracking-[0.18em] uppercase', '');
+		this.bannerKickerEl = makeEl('p', 'text-[9px] font-semibold tracking-wider uppercase', '');
 		this.bannerTitleEl = makeEl('h2', 'text-sm font-semibold tracking-tight sm:text-base', '');
 		this.bannerWrap.append(this.bannerKickerEl, this.bannerTitleEl);
 

@@ -28,7 +28,8 @@ export class NebulaPowerupStrip {
 	constructor(host: HTMLElement) {
 		this.root = document.createElement('div');
 		this.root.className =
-			'pointer-events-none absolute bottom-4 left-3 z-20 hidden max-w-[min(240px,calc(100vw-160px))] flex-wrap items-center gap-1.5';
+			'pointer-events-none absolute bottom-4 left-3 z-20 hidden flex-wrap items-center gap-1.5';
+		this.root.style.maxWidth = 'min(240px, calc(100vw - 160px))';
 		this.root.dataset.testid = 'nebula-powerup-strip';
 
 		for (let i = 0; i < ACTIVE_POWERUP_ORDER.length; i += 1) {
@@ -36,7 +37,7 @@ export class NebulaPowerupStrip {
 			const spec = POWERUPS[id];
 			const wrap = document.createElement('div');
 			wrap.className =
-				'hidden flex-col gap-0.5 border border-(--ka-border) bg-(--ka-hud-panel)/94 px-2 py-1 text-(--ka-hud-ink)';
+				'hidden flex-col gap-0.5 border border-(--ka-border) bg-(--ka-hud-panel)/92 px-2 py-1 text-(--ka-hud-ink)';
 			wrap.dataset.testid = `nebula-pu-${id}`;
 			wrap.style.borderColor = `${spec.color}88`;
 

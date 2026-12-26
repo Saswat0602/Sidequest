@@ -68,6 +68,20 @@ test.describe('Nebula Dash (Game #7 — PixiJS v8 Vertical Tactical Space Combat
 		await page.getByTestId('nebula-boss-rush-toggle').click();
 		await page.getByTestId('nebula-deploy-btn').click();
 		await expect(page.getByTestId('nebula-boss-bar')).toBeVisible({ timeout: 8_000 });
+		const bossBarBox = await page.getByTestId('nebula-boss-bar').boundingBox();
+		expect(bossBarBox).not.toBeNull();
+		const toastVisible = await page.getByTestId('nebula-banner-toast').isVisible();
+		if (bossBarBox && toastVisible) {
+			const toastBox = await page.getByTestId('nebula-banner-toast').boundingBox();
+			if (toastBox) {
+				const overlaps =
+					toastBox.x < bossBarBox.x + bossBarBox.width &&
+					toastBox.x + toastBox.width > bossBarBox.x &&
+					toastBox.y < bossBarBox.y + bossBarBox.height &&
+					toastBox.y + toastBox.height > bossBarBox.y;
+				expect(overlaps).toBe(false);
+			}
+		}
 
 		const canvas = page.locator('canvas[aria-label="Nebula Dash Tactical Flight Corridor"]');
 		const box = await canvas.boundingBox();
@@ -99,6 +113,9 @@ test.describe('Nebula Dash (Game #7 — PixiJS v8 Vertical Tactical Space Combat
 			return parsed?.wallet?.coins ?? 0;
 		});
 		expect(walletCoins).toBeGreaterThanOrEqual(0);
+		const menuText = await page.getByTestId('nebula-menu-overlay').innerText();
+		expect(menuText).not.toMatch(/\bCr\b|\bCR\b|Credits|\bSCR\b/);
+		expect(menuText).toContain('SHD');
 		expect(errors).toEqual([]);
 	});
 
@@ -147,6 +164,9 @@ test.describe('Nebula Dash (Game #7 — PixiJS v8 Vertical Tactical Space Combat
 		await page.getByTestId('nebula-armory-buy-cannons').click();
 		await expect(page.getByTestId('nebula-armory-buy-cannons')).toHaveText('420 SHD');
 		await page.getByTestId('nebula-close-armory').click();
+		const menuText = await page.getByTestId('nebula-menu-overlay').innerText();
+		expect(menuText).not.toMatch(/\bCr\b|\bCR\b|Credits|\bSCR\b/);
+		expect(menuText).toContain('SHD');
 
 		await page.getByTestId('nebula-diff-veteran').click();
 		await page.getByTestId('nebula-deploy-btn').click();
@@ -286,6 +306,20 @@ test.describe('Nebula Dash (Game #7 — PixiJS v8 Vertical Tactical Space Combat
 		);
 		await page.getByTestId('nebula-deploy-btn').click();
 		await expect(page.getByTestId('nebula-boss-bar')).toBeVisible({ timeout: 8_000 });
+		const bossBarBox = await page.getByTestId('nebula-boss-bar').boundingBox();
+		expect(bossBarBox).not.toBeNull();
+		const toastVisible = await page.getByTestId('nebula-banner-toast').isVisible();
+		if (bossBarBox && toastVisible) {
+			const toastBox = await page.getByTestId('nebula-banner-toast').boundingBox();
+			if (toastBox) {
+				const overlaps =
+					toastBox.x < bossBarBox.x + bossBarBox.width &&
+					toastBox.x + toastBox.width > bossBarBox.x &&
+					toastBox.y < bossBarBox.y + bossBarBox.height &&
+					toastBox.y + toastBox.height > bossBarBox.y;
+				expect(overlaps).toBe(false);
+			}
+		}
 		await expect(page.getByTestId('nebula-boss-bar')).toContainText('Iron Vanguard');
 		await page.getByTestId('shell-restart-btn').click();
 		await expect(page.getByTestId('nebula-boss-bar')).toBeVisible({ timeout: 8_000 });

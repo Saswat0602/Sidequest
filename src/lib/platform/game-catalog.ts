@@ -393,10 +393,14 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		status: 'playable',
 		audioPack: 'nebula-dash',
 		tagline:
-			'Hot-swap 3 starfighters across 6 escalating sectors, draft tactical modules, and break capital bosses.',
+			'Build a 3-bay squadron from 8 unlockable starfighters across 6 escalating sectors and multi-phase bosses.',
 		theme: GAME_ACCENT_PRESETS.teal,
 		inputSupport: touchAndKeyboard(true),
-		highlights: ['3 hot-swap starfighters', '6 sectors & 3-phase boss', 'Hangar module drafts'],
+		highlights: [
+			'8 unlockable starfighters',
+			'3-bay active squadron',
+			'6 sectors & multi-phase bosses'
+		],
 		controlsSummary: 'WASD / Drag Pilot · Space Dash · E EMP · 1-3 Swap · T Auto-Fire',
 		controls: [
 			{ keys: ['W', 'A', 'S', 'D'], action: 'Pilot Starfighter' },

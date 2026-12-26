@@ -76,7 +76,9 @@ export class NebulaModals {
 	private selectedDiff: DifficultyId = 'ace';
 	private dailyMode = false;
 	private bossRush = false;
-	private armoryOpen = false;
+	private activeTab: 'hangar' | 'armory' = 'hangar';
+	private hangarTabBtn!: HTMLButtonElement;
+	private armoryTabBtn!: HTMLButtonElement;
 
 	private pilotLevelEl!: HTMLSpanElement;
 	private pilotXpTextEl!: HTMLSpanElement;
@@ -103,12 +105,12 @@ export class NebulaModals {
 	constructor(host: HTMLElement, callbacks: NebulaModalCallbacks) {
 		this.menuOverlay = node(
 			'div',
-			'absolute inset-0 z-30 flex items-center justify-center bg-black/62 p-3 backdrop-blur-xs sm:p-4'
+			'absolute inset-0 z-30 flex items-center justify-center bg-black/62 p-2 sm:p-3'
 		);
 		this.menuOverlay.dataset.testid = 'nebula-menu-overlay';
 		const menuCard = node(
 			'div',
-			'flex max-h-[92vh] w-full max-w-4xl flex-col gap-4 overflow-x-hidden overflow-y-auto border border-(--ka-border) bg-(--ka-surface)/96 p-4 text-(--ka-ink) sm:p-6'
+			'flex max-h-[92vh] w-full max-w-7xl flex-col gap-3 overflow-x-hidden overflow-y-auto border border-(--ka-border) bg-(--ka-surface)/96 p-3.5 text-(--ka-ink) sm:p-5'
 		);
 		this.fleetPanel = new NebulaFleetPanel({
 			onSelectShip: (id) => {
@@ -119,23 +121,19 @@ export class NebulaModals {
 			onSelectSkin: callbacks.onSelectSkin,
 			onPurchase: callbacks.onPurchase
 		});
+		this.armoryModal = new NebulaArmoryModal(null, {
+			onBuyUpgrade: (id) => callbacks.onPurchase('upgrade', id),
+			onClose: () => this.switchTab('hangar')
+		});
 		menuCard.append(
 			this.buildMenuHeader(),
 			this.fleetPanel.root,
+			this.armoryModal.overlay,
 			this.buildDifficultySection(),
 			this.buildMenuFooter(callbacks)
 		);
 		this.menuOverlay.append(menuCard);
 		host.append(this.menuOverlay);
-
-		this.armoryModal = new NebulaArmoryModal(host, {
-			onBuyUpgrade: (id) => callbacks.onPurchase('upgrade', id),
-			onClose: () => {
-				this.armoryOpen = false;
-				if (this.latestSave) this.armoryModal.sync(false, this.latestSave, this.latestEconomyUi);
-				else this.armoryModal.close();
-			}
-		});
 		this.pauseModal = new NebulaPauseModal(host, {
 			onResume: callbacks.onResume,
 			onRestart: callbacks.onRestart,
@@ -154,56 +152,72 @@ export class NebulaModals {
 		this.refreshSelectionStyles();
 	}
 
+	private switchTab(tab: 'hangar' | 'armory'): void {
+		this.activeTab = tab;
+		this.fleetPanel.root.classList.toggle('hidden', tab !== 'hangar');
+		this.armoryModal.overlay.classList.toggle('hidden', tab !== 'armory');
+		this.hangarTabBtn.style.borderColor = tab === 'hangar' ? '#68c3c9' : '';
+		this.hangarTabBtn.style.color = tab === 'hangar' ? '#68c3c9' : '';
+		this.armoryTabBtn.style.borderColor = tab === 'armory' ? '#68c3c9' : '';
+		this.armoryTabBtn.style.color = tab === 'armory' ? '#68c3c9' : '';
+		if (this.latestSave) {
+			this.armoryModal.sync(tab === 'armory', this.latestSave, this.latestEconomyUi);
+		}
+	}
+
 	private buildMenuHeader(): HTMLDivElement {
 		const header = node(
 			'div',
-			'flex flex-wrap items-start justify-between gap-3 border-b border-(--ka-border) pb-3.5'
+			'flex flex-wrap items-center justify-between gap-3 border-b border-(--ka-border) pb-3'
 		);
-		const titleWrap = node('div', 'space-y-1');
+		const leftGroup = node('div', 'flex flex-wrap items-center gap-3 sm:gap-4');
+		const titleWrap = node('div', 'space-y-0.5');
 		titleWrap.append(
 			node(
 				'p',
-				'text-[11px] font-semibold tracking-[0.16em] text-(--ka-ink-secondary) uppercase',
-				'Side Quest · Tactical Bullet-Hell'
+				'text-[10px] font-semibold tracking-[0.16em] text-(--ka-ink-secondary) uppercase',
+				'Nebula Dash // Fleet Command'
 			),
-			node('h1', 'text-2xl font-semibold tracking-tight sm:text-3xl', 'Nebula Dash')
+			node('h1', 'text-xl font-semibold tracking-tight sm:text-2xl', 'Command Hangar')
 		);
+		const tabRow = node('div', 'flex items-center gap-1');
+		this.hangarTabBtn = mkBtn(
+			'border border-[#68c3c9] bg-(--ka-subtle) px-3 py-1.5 text-xs font-semibold text-[#68c3c9] transition hover:border-(--ka-border-strong)',
+			'Hangar & Fleet',
+			'nebula-tab-hangar',
+			() => this.switchTab('hangar')
+		);
+		this.armoryTabBtn = mkBtn(
+			'border border-(--ka-border) bg-(--ka-subtle) px-3 py-1.5 text-xs font-semibold text-(--ka-ink-secondary) transition hover:border-(--ka-border-strong)',
+			'Orbital Armory (7)',
+			'nebula-open-armory',
+			() => this.switchTab('armory')
+		);
+		tabRow.append(this.hangarTabBtn, this.armoryTabBtn);
+		leftGroup.append(titleWrap, tabRow);
+
 		const walletWrap = node(
 			'div',
-			'flex flex-wrap items-center gap-3 border border-(--ka-border) bg-(--ka-subtle) px-3 py-2'
+			'flex flex-wrap items-center gap-3 border border-(--ka-border) bg-(--ka-subtle) px-3 py-1.5'
 		);
-		const xpCol = node('div', 'min-w-[136px] space-y-1');
+		const xpCol = node('div', 'min-w-32 space-y-1');
 		const xpRow = node('div', 'flex items-center justify-between gap-2 text-xs');
 		this.pilotLevelEl = node('span', 'font-semibold text-(--ka-ink)', 'Lv.1');
 		this.pilotXpTextEl = node('span', 'font-mono text-[10px] text-(--ka-ink-muted)', '0/180 XP');
 		xpRow.append(this.pilotLevelEl, this.pilotXpTextEl);
 		const xpTrack = node('div', 'h-1.5 w-full overflow-hidden bg-(--ka-canvas)');
-		this.pilotXpFillEl = node('div', 'h-full bg-[#68c3c9] transition-[width] duration-150');
+		this.pilotXpFillEl = node('div', 'h-full bg-[#68c3c9]');
 		this.pilotXpFillEl.style.width = '0%';
 		xpTrack.append(this.pilotXpFillEl);
 		xpCol.append(xpRow, xpTrack);
 
 		const crCol = node('div', 'flex flex-col items-end gap-0.5');
-		this.pilotCoinsEl = node('span', 'font-mono text-xs font-semibold text-[#d49a4c]', '0 SHD');
+		this.pilotCoinsEl = node('span', 'font-mono text-xs font-semibold text-[#d49a4c]', '◈ 0 SHD');
 		this.pilotTierEl = node('span', 'font-mono text-[10px] text-(--ka-ink-muted)', 'PU Tier 1');
 		crCol.append(this.pilotCoinsEl, this.pilotTierEl);
 
-		const armoryBtn = mkBtn(
-			'border border-(--ka-border-strong) bg-(--ka-canvas) px-3 py-1.5 text-xs font-semibold text-(--ka-ink) transition hover:border-[#68c3c9]',
-			'Armory',
-			'nebula-open-armory',
-			() => {
-				this.armoryOpen = true;
-				if (this.latestSave) {
-					this.armoryModal.sync(true, this.latestSave, this.latestEconomyUi);
-				} else {
-					this.armoryModal.overlay.classList.remove('hidden');
-					this.armoryModal.overlay.classList.add('flex');
-				}
-			}
-		);
-		walletWrap.append(xpCol, crCol, armoryBtn);
-		header.append(titleWrap, walletWrap);
+		walletWrap.append(xpCol, crCol);
+		header.append(leftGroup, walletWrap);
 		return header;
 	}
 
@@ -280,7 +294,7 @@ export class NebulaModals {
 			'Deploy',
 			'nebula-deploy-btn',
 			() => {
-				this.armoryOpen = false;
+				this.activeTab = 'hangar';
 				callbacks.onDeploy(
 					this.selectedDiff,
 					this.selectedFleetShip,
@@ -345,11 +359,12 @@ export class NebulaModals {
 		const isMenu = phase === 'menu';
 		const isPaused = phase === 'paused';
 		const isResult = phase === 'gameover' || phase === 'victory';
-		if (!isMenu) this.armoryOpen = false;
+		if (!isMenu && this.activeTab !== 'hangar') this.switchTab('hangar');
 
 		this.menuOverlay.classList.toggle('hidden', !isMenu);
 		this.menuOverlay.classList.toggle('flex', isMenu);
-		this.armoryModal.sync(isMenu && this.armoryOpen, save, economyUi);
+		this.fleetPanel.root.classList.toggle('hidden', this.activeTab !== 'hangar');
+		this.armoryModal.sync(isMenu && this.activeTab === 'armory', save, economyUi);
 		this.pauseModal.sync(isPaused, summary, player);
 		this.resultOverlay.classList.toggle('hidden', !isResult);
 		this.resultOverlay.classList.toggle('flex', isResult);
@@ -381,7 +396,7 @@ export class NebulaModals {
 				? 'MAX'
 				: `${prog.currentXp - prog.levelStartXp}/${prog.nextLevelXp - prog.levelStartXp} XP`;
 			this.pilotXpFillEl.style.width = `${Math.round(prog.progress * 100)}%`;
-			this.pilotCoinsEl.textContent = `${econ.wallet.coins.toLocaleString()} SHD`;
+			this.pilotCoinsEl.textContent = `◈ ${econ.wallet.coins.toLocaleString()} SHD`;
 			this.pilotTierEl.textContent = `PU Tier ${scaling.tier}`;
 			for (const id of DIFFICULTY_ORDER) {
 				const el = this.diffBestEls.get(id);

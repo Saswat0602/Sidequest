@@ -47,16 +47,20 @@ export class NebulaArmoryModal {
 	private readonly tracks: ArmoryTrackRefs[] = [];
 	private lastKey = '';
 
-	constructor(host: HTMLElement, callbacks: NebulaArmoryCallbacks) {
+	constructor(host: HTMLElement | null, callbacks: NebulaArmoryCallbacks) {
 		this.overlay = el(
 			'div',
-			'absolute inset-0 z-40 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-xs'
+			host
+				? 'absolute inset-0 z-40 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-xs'
+				: 'hidden w-full flex-col gap-4'
 		);
 		this.overlay.dataset.testid = 'nebula-armory-overlay';
 
 		const panel = el(
 			'div',
-			'flex max-h-[90vh] w-full max-w-3xl flex-col gap-4 overflow-y-auto border border-(--ka-border) bg-(--ka-surface) p-5 text-(--ka-ink) sm:p-6'
+			host
+				? 'flex max-h-[90vh] w-full max-w-3xl flex-col gap-4 overflow-y-auto border border-(--ka-border) bg-(--ka-surface) p-5 text-(--ka-ink) sm:p-6'
+				: 'flex w-full flex-col gap-4 text-(--ka-ink)'
 		);
 
 		const header = el(
@@ -124,7 +128,7 @@ export class NebulaArmoryModal {
 
 		panel.append(header, statusRow, this.errorEl, list);
 		this.overlay.append(panel);
-		host.append(this.overlay);
+		if (host) host.append(this.overlay);
 	}
 
 	private createTrackRow(id: PermUpgradeId, callbacks: NebulaArmoryCallbacks): HTMLDivElement {

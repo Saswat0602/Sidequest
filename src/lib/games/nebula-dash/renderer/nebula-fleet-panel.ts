@@ -6,12 +6,9 @@ import {
 } from '#lib/games/nebula-dash/game/fleet-catalog.js';
 import { readNebulaEconomy } from '#lib/games/nebula-dash/progression/economy.js';
 import type { NebulaSaveData } from '#lib/games/nebula-dash/progression/types.js';
-import {
-	SHIP_SKIN_ORDER,
-	SHIP_SKINS,
-	type ShipSkinId
-} from '#lib/games/nebula-dash/renderer/assets/skins.js';
+import type { ShipSkinId } from '#lib/games/nebula-dash/renderer/assets/skins.js';
 import type { EconomyUiState } from '#lib/games/nebula-dash/renderer/nebula-economy-bridge.js';
+import { NebulaShowcaseStage } from '#lib/games/nebula-dash/renderer/nebula-showcase.js';
 import { createSpriteDataUri } from '#lib/games/nebula-dash/renderer/svg-defs.js';
 import { canUnlockItem } from '#lib/platform/progression/economy.js';
 
@@ -32,10 +29,10 @@ interface ShipCardRefs {
 	readonly unlockBtn: HTMLButtonElement;
 }
 
-interface SkinBtnRefs {
-	readonly id: ShipSkinId;
-	readonly btn: HTMLButtonElement;
-	readonly metaEl: HTMLSpanElement;
+interface DockSlotRefs {
+	readonly img: HTMLImageElement;
+	readonly labelEl: HTMLSpanElement;
+	readonly slot: HTMLDivElement;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -53,10 +50,15 @@ export class NebulaFleetPanel {
 	readonly root: HTMLDivElement;
 	private readonly errorEl: HTMLDivElement;
 	private readonly loadoutNoteEl: HTMLSpanElement;
+	private readonly dockSlots: DockSlotRefs[] = [];
 	private readonly shipCards: ShipCardRefs[] = [];
-	private readonly skinBtns: SkinBtnRefs[] = [];
+	private readonly showcase: NebulaShowcaseStage;
+	private inspectedShip: FleetShipId = 'mk1_viper';
 	private lastKey = '';
 	private lastSkinRendered: ShipSkinId | null = null;
+	private latestSave: NebulaSaveData | null = null;
+	private latestSelectedFleet: FleetShipId = 'mk1_viper';
+	private latestUi: EconomyUiState = { purchasePending: false, error: null };
 
 	constructor(callbacks: NebulaFleetCallbacks) {
 		this.root = el('div', 'flex flex-col gap-3');
@@ -68,49 +70,82 @@ export class NebulaFleetPanel {
 		this.errorEl.dataset.testid = 'nebula-economy-error';
 		this.errorEl.setAttribute('role', 'status');
 
-		// 8-Ship Fleet Grid
-		const fleetHeader = el('div', 'flex flex-wrap items-center justify-between gap-2');
-		fleetHeader.append(
+		const split = el('div', 'grid grid-cols-1 gap-5 lg:grid-cols-3');
+
+		// Left Column: 3-Bay Squadron Dock + 8-Ship Fleet Roster
+		const leftCol = el(
+			'div',
+			'flex flex-col gap-3 lg:col-span-1 lg:border-r lg:border-(--ka-border) lg:pr-5'
+		);
+		const dockHead = el('div', 'flex items-center justify-between gap-2');
+		dockHead.append(
 			el(
 				'h2',
-				'text-[11px] font-semibold tracking-[0.14em] text-(--ka-ink-muted) uppercase',
-				'Fleet Hangar · 8 Starfighters'
+				'text-[10px] font-semibold tracking-wider text-(--ka-ink-muted) uppercase',
+				'3-Bay Squadron Dock (Keys 1/2/3)'
 			)
 		);
-		this.loadoutNoteEl = el('span', 'font-mono text-[11px] text-(--ka-ink-secondary)', 'Bays 1/3');
-		fleetHeader.append(this.loadoutNoteEl);
+		this.loadoutNoteEl = el('span', 'font-mono text-[10px] text-(--ka-ink-secondary)', '1/3');
+		dockHead.append(this.loadoutNoteEl);
 
-		const grid = el('div', 'grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4');
+		const dockRow = el('div', 'grid grid-cols-3 gap-1.5');
+		for (let i = 0; i < MAX_HANGAR_LOADOUT_SIZE; i += 1) {
+			const slot = el(
+				'div',
+				'flex items-center gap-1.5 border border-(--ka-border) bg-(--ka-subtle) px-2 py-1.5 text-[10px]'
+			);
+			const img = document.createElement('img');
+			img.alt = '';
+			img.className = 'hidden h-4 w-4 shrink-0 object-contain';
+			const labelEl = el('span', 'truncate font-mono text-(--ka-ink-muted)', `${i + 1}: EMPTY`);
+			slot.append(img, labelEl);
+			this.dockSlots.push({ img, labelEl, slot });
+			dockRow.append(slot);
+		}
+
+		const rosterHead = el(
+			'h2',
+			'border-t border-(--ka-border) pt-2.5 text-[10px] font-semibold tracking-wider text-(--ka-ink-muted) uppercase',
+			'Fleet Roster · Click Card to Inspect'
+		);
+		const grid = el(
+			'div',
+			'flex gap-2 overflow-x-auto pb-1 lg:grid lg:grid-cols-2 lg:overflow-visible lg:pb-0'
+		);
 		for (const id of FLEET_SHIP_ORDER) {
 			grid.append(this.createShipCard(id, callbacks));
 		}
+		leftCol.append(dockHead, dockRow, rosterHead, grid);
 
-		// 5-Skin Switcher
-		const skinSection = el('div', 'space-y-1.5 border-t border-(--ka-border) pt-3');
-		skinSection.append(
-			el(
-				'h3',
-				'text-[11px] font-semibold tracking-[0.14em] text-(--ka-ink-muted) uppercase',
-				'Hull Livery'
-			)
-		);
-		const skinRow = el('div', 'flex flex-wrap gap-1.5');
-		for (const skinId of SHIP_SKIN_ORDER) {
-			skinRow.append(this.createSkinBtn(skinId, callbacks));
-		}
-		skinSection.append(skinRow);
+		// Right Column: Interactive Showcase Stage + Live Liveries + Stat Bars
+		this.showcase = new NebulaShowcaseStage({
+			onSelectSkin: callbacks.onSelectSkin,
+			onPurchaseSkin: (skinId) => callbacks.onPurchase('skin', skinId)
+		});
+		this.showcase.root.classList.add('lg:col-span-2');
 
-		this.root.append(this.errorEl, fleetHeader, grid, skinSection);
+		split.append(leftCol, this.showcase.root);
+		this.root.append(this.errorEl, split);
 	}
 
 	private createShipCard(id: FleetShipId, callbacks: NebulaFleetCallbacks): HTMLDivElement {
 		const spec = FLEET_SHIPS[id];
 		const card = el(
 			'div',
-			'flex flex-col justify-between gap-2 border border-(--ka-border) bg-(--ka-subtle) p-2.5 text-left transition'
+			'relative flex w-44 shrink-0 cursor-pointer flex-col justify-between gap-2 border border-(--ka-border) bg-(--ka-subtle) p-2.5 text-left transition hover:border-(--ka-border-strong) lg:w-auto lg:shrink'
 		);
+		const accentBar = el('div', 'absolute inset-x-0 top-0 h-0.5');
+		accentBar.style.backgroundColor = spec.accent;
+		card.addEventListener('click', (e) => {
+			if ((e.target as HTMLElement).closest('button')) return;
+			this.inspectedShip = id;
+			this.lastKey = '';
+			if (this.latestSave) {
+				this.sync(this.latestSave, this.latestSelectedFleet, this.latestUi);
+			}
+		});
 
-		const top = el('div', 'flex items-start gap-2');
+		const top = el('div', 'flex items-start gap-2 pt-0.5');
 		const img = document.createElement('img');
 		img.src = createSpriteDataUri(spec.sprite, 'factory');
 		img.alt = spec.name;
@@ -119,7 +154,7 @@ export class NebulaFleetPanel {
 		const meta = el('div', 'min-w-0 flex-1 space-y-0.5');
 		const lockBadge = el(
 			'span',
-			'mt-0.5 inline-flex w-fit border border-(--ka-border) bg-(--ka-canvas) px-1.5 py-0.5 font-mono text-[9.5px] leading-none text-(--ka-ink-secondary)',
+			'inline-flex w-fit border border-(--ka-border) bg-(--ka-canvas) px-1 py-0.5 font-mono text-[10px] leading-none text-(--ka-ink-secondary)',
 			''
 		);
 		meta.append(
@@ -129,101 +164,94 @@ export class NebulaFleetPanel {
 		);
 		top.append(img, meta);
 
-		const details = el('div', 'space-y-0.5 text-[10px] leading-snug text-(--ka-ink-secondary)');
-		details.append(
-			el('p', 'line-clamp-1 font-medium text-(--ka-ink)', spec.passiveLabel),
-			el('p', 'line-clamp-1 text-(--ka-ink-muted)', `Ult: ${spec.ultimateName}`)
-		);
-
-		const actions = el('div', 'flex flex-wrap items-center gap-1 pt-1');
+		const actions = el('div', 'flex flex-wrap items-center gap-1 pt-0.5');
 		const selectBtn = el(
 			'button',
-			'flex-1 border border-(--ka-border) bg-(--ka-canvas) px-2 py-1 text-[11px] font-semibold text-(--ka-ink) transition hover:border-(--ka-border-strong) disabled:cursor-not-allowed disabled:opacity-45',
-			'Deploy'
+			'flex-1 border border-(--ka-border) bg-(--ka-canvas) px-1.5 py-1 text-[10px] font-semibold text-(--ka-ink) transition hover:border-(--ka-border-strong) disabled:cursor-not-allowed disabled:opacity-45',
+			'Select'
 		);
 		selectBtn.type = 'button';
 		selectBtn.dataset.testid = `nebula-ship-${id}`;
 		selectBtn.addEventListener('click', () => {
+			this.inspectedShip = id;
 			callbacks.onSelectShip(id);
 			selectBtn.blur();
 		});
 
 		const bayBtn = el(
 			'button',
-			'border border-(--ka-border) bg-(--ka-canvas) px-2 py-1 text-[11px] font-medium text-(--ka-ink-secondary) transition hover:border-(--ka-border-strong) disabled:cursor-not-allowed disabled:opacity-45',
+			'border border-(--ka-border) bg-(--ka-canvas) px-1.5 py-1 text-[10px] font-medium text-(--ka-ink-secondary) transition hover:border-(--ka-border-strong) disabled:cursor-not-allowed disabled:opacity-45',
 			'+ Bay'
 		);
 		bayBtn.type = 'button';
 		bayBtn.dataset.testid = `nebula-bay-toggle-${id}`;
 		bayBtn.addEventListener('click', () => {
+			this.inspectedShip = id;
 			callbacks.onToggleBay(id);
 			bayBtn.blur();
 		});
 
 		const unlockBtn = el(
 			'button',
-			'hidden border border-(--ka-border-strong) bg-(--ka-cta-bg) px-2 py-1 text-[11px] font-semibold text-(--ka-cta-ink) transition hover:bg-(--ka-cta-hover) disabled:cursor-not-allowed disabled:opacity-45',
+			'hidden w-full border border-(--ka-border-strong) bg-(--ka-cta-bg) px-2 py-1 text-[10px] font-semibold text-(--ka-cta-ink) transition hover:bg-(--ka-cta-hover) disabled:cursor-not-allowed disabled:opacity-45',
 			'Unlock'
 		);
 		unlockBtn.type = 'button';
 		unlockBtn.dataset.testid = `nebula-unlock-${id}`;
 		unlockBtn.addEventListener('click', () => {
+			this.inspectedShip = id;
 			callbacks.onPurchase('ship', id);
 			unlockBtn.blur();
 		});
 
 		actions.append(selectBtn, bayBtn, unlockBtn);
-		card.append(top, details, actions);
+		card.append(accentBar, top, actions);
 		this.shipCards.push({ id, card, img, lockBadge, selectBtn, bayBtn, unlockBtn });
 		return card;
 	}
 
-	private createSkinBtn(skinId: ShipSkinId, callbacks: NebulaFleetCallbacks): HTMLButtonElement {
-		const spec = SHIP_SKINS[skinId];
-		const btn = el(
-			'button',
-			'flex items-center gap-1.5 border border-(--ka-border) bg-(--ka-canvas) px-2.5 py-1.5 text-[11px] font-medium text-(--ka-ink) transition hover:border-(--ka-border-strong) disabled:cursor-not-allowed disabled:opacity-50'
-		);
-		btn.type = 'button';
-		btn.dataset.testid = `nebula-skin-${skinId}`;
-
-		const swatch = el('span', 'h-2.5 w-2.5 shrink-0 border border-(--ka-border)');
-		swatch.style.backgroundColor = spec.accent;
-		const nameEl = el('span', 'font-semibold', spec.name);
-		const metaEl = el('span', 'font-mono text-[10px] text-(--ka-ink-muted)', '');
-		btn.append(swatch, nameEl, metaEl);
-		btn.addEventListener('click', () => {
-			if (btn.dataset.locked === 'true') callbacks.onPurchase('skin', skinId);
-			else callbacks.onSelectSkin(skinId);
-			btn.blur();
-		});
-		this.skinBtns.push({ id: skinId, btn, metaEl });
-		return btn;
-	}
-
 	sync(save: NebulaSaveData, selectedFleet: FleetShipId, ui: EconomyUiState): void {
+		this.latestSave = save;
+		this.latestSelectedFleet = selectedFleet;
+		this.latestUi = ui;
 		const econ = readNebulaEconomy(save);
-		const key = `${econ.wallet.level}|${econ.wallet.coins}|${selectedFleet}|${econ.selectedSkinId}|${econ.unlockedShips.join(',')}|${econ.unlockedSkins.join(',')}|${econ.loadout.join(',')}|${ui.purchasePending}|${ui.error ?? ''}`;
+		const key = `${this.inspectedShip}|${econ.wallet.level}|${econ.wallet.coins}|${selectedFleet}|${econ.selectedSkinId}|${econ.unlockedShips.join(',')}|${econ.unlockedSkins.join(',')}|${econ.loadout.join(',')}|${ui.purchasePending}|${ui.error ?? ''}`;
 		if (key === this.lastKey) return;
 		this.lastKey = key;
 
 		this.errorEl.textContent = ui.error ?? '';
 		this.errorEl.classList.toggle('hidden', !ui.error);
-		this.loadoutNoteEl.textContent = `Equipped Bays ${econ.loadout.length}/${MAX_HANGAR_LOADOUT_SIZE}`;
+		this.loadoutNoteEl.textContent = `${econ.loadout.length}/${MAX_HANGAR_LOADOUT_SIZE}`;
 
 		const skinChanged = this.lastSkinRendered !== econ.selectedSkinId;
 		this.lastSkinRendered = econ.selectedSkinId;
 
+		for (let i = 0; i < this.dockSlots.length; i += 1) {
+			const ds = this.dockSlots[i];
+			const shipId = econ.loadout[i];
+			if (!shipId) {
+				ds.img.classList.add('hidden');
+				ds.labelEl.textContent = `${i + 1}: EMPTY`;
+				ds.slot.style.borderColor = '';
+			} else {
+				const sp = FLEET_SHIPS[shipId];
+				ds.img.classList.remove('hidden');
+				ds.img.src = createSpriteDataUri(sp.sprite, econ.selectedSkinId);
+				ds.labelEl.textContent = `${i + 1}: ${sp.shortName.toUpperCase()}`;
+				ds.slot.style.borderColor = shipId === selectedFleet ? sp.accent : '';
+			}
+		}
+
 		for (const ref of this.shipCards) {
 			const spec = FLEET_SHIPS[ref.id];
 			if (skinChanged) ref.img.src = createSpriteDataUri(spec.sprite, econ.selectedSkinId);
-
 			const unlocked = econ.unlockedShips.includes(ref.id);
 			const selected = unlocked && ref.id === selectedFleet;
+			const inspecting = ref.id === this.inspectedShip;
 			const bayIdx = econ.loadout.indexOf(ref.id);
 			const inBay = unlocked && bayIdx >= 0;
 
-			ref.card.style.borderColor = selected ? spec.accent : '';
+			ref.card.style.borderColor = inspecting || selected ? spec.accent : '';
 			ref.selectBtn.dataset.locked = unlocked ? 'false' : 'true';
 			ref.selectBtn.dataset.selected = selected ? 'true' : 'false';
 			ref.selectBtn.disabled = !unlocked;
@@ -258,26 +286,6 @@ export class NebulaFleetPanel {
 			}
 		}
 
-		for (const ref of this.skinBtns) {
-			const spec = SHIP_SKINS[ref.id];
-			const unlocked = econ.unlockedSkins.includes(ref.id);
-			const selected = unlocked && ref.id === econ.selectedSkinId;
-			const check = canUnlockItem({
-				requirement: { minLevel: spec.minLevel, coinCost: spec.coinCost },
-				wallet: econ.wallet,
-				alreadyUnlocked: unlocked
-			});
-			ref.btn.dataset.locked = unlocked ? 'false' : 'true';
-			ref.btn.dataset.selected = selected ? 'true' : 'false';
-			ref.btn.style.borderColor = selected ? spec.accent : '';
-			ref.btn.disabled = !unlocked && (ui.purchasePending || !check.ok);
-			if (unlocked) {
-				ref.metaEl.textContent = selected ? 'Active' : '';
-			} else if (check.ok) {
-				ref.metaEl.textContent = `${spec.coinCost} SHD`;
-			} else {
-				ref.metaEl.textContent = `Lv.${spec.minLevel} · ${spec.coinCost} SHD`;
-			}
-		}
+		this.showcase.sync(this.inspectedShip, econ, ui.purchasePending);
 	}
 }
