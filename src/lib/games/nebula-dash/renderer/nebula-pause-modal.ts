@@ -33,14 +33,12 @@ export class NebulaPauseModal {
 	constructor(host: HTMLElement, callbacks: NebulaPauseCallbacks) {
 		this.overlay = el(
 			'div',
-			'absolute inset-0 z-30 hidden items-center justify-center bg-black/58 p-4 backdrop-blur-xs'
+			'nd-scope absolute inset-0 z-30 hidden items-center justify-center p-4'
 		);
+		this.overlay.style.backgroundColor = 'var(--nd-bg)';
 		this.overlay.dataset.testid = 'nebula-pause-overlay';
 
-		const card = el(
-			'div',
-			'flex w-full max-w-sm flex-col gap-3 border border-(--ka-border) bg-(--ka-surface) p-6 text-center text-(--ka-ink)'
-		);
+		const card = el('div', 'nd-shell flex w-full max-w-sm flex-col gap-3 p-6 text-center');
 		card.append(
 			el(
 				'p',
@@ -60,7 +58,7 @@ export class NebulaPauseModal {
 
 		const resumeBtn = el(
 			'button',
-			'mt-2 border border-[#136f75] bg-[#136f75] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0f595e]',
+			'nd-btn-primary mt-2 px-4 py-2 font-mono text-xs font-semibold tracking-wider uppercase',
 			'Resume'
 		);
 		resumeBtn.dataset.testid = 'nebula-resume-btn';
@@ -69,21 +67,13 @@ export class NebulaPauseModal {
 			resumeBtn.blur();
 		});
 
-		const restartBtn = el(
-			'button',
-			'border border-(--ka-border) bg-(--ka-subtle) px-4 py-2 text-sm font-medium hover:border-(--ka-border-strong)',
-			'Restart Sortie'
-		);
+		const restartBtn = el('button', 'nd-btn px-4 py-2 text-sm font-medium', 'Restart Sortie');
 		restartBtn.addEventListener('click', () => {
 			callbacks.onRestart();
 			restartBtn.blur();
 		});
 
-		const menuBtn = el(
-			'button',
-			'border border-(--ka-border) bg-(--ka-canvas) px-4 py-2 text-sm font-medium text-(--ka-ink-secondary) hover:text-(--ka-ink)',
-			'Main Menu'
-		);
+		const menuBtn = el('button', 'nd-btn px-4 py-2 text-sm font-medium', 'Main Menu');
 		menuBtn.addEventListener('click', () => {
 			callbacks.onMainMenu();
 			menuBtn.blur();

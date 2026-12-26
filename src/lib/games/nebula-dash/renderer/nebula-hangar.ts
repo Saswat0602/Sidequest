@@ -52,15 +52,13 @@ export class NebulaHangarOverlay {
 	private lastKey = '';
 
 	constructor(host: HTMLElement, callbacks: NebulaHangarCallbacks) {
-		this.root = el(
-			'div',
-			'absolute inset-0 z-30 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-sm'
-		);
+		this.root = el('div', 'nd-scope absolute inset-0 z-30 hidden items-center justify-center p-4');
+		this.root.style.backgroundColor = 'var(--nd-bg)';
 		this.root.dataset.testid = 'nebula-hangar-modal';
 
 		const panel = el(
 			'div',
-			'flex max-h-[90vh] w-full max-w-3xl flex-col gap-5 overflow-y-auto border border-(--ka-border) bg-(--ka-surface) p-5 text-(--ka-ink) sm:p-6'
+			'nd-shell flex max-h-[90vh] w-full max-w-3xl flex-col gap-4 p-5 sm:p-6'
 		);
 
 		const header = el(
@@ -156,7 +154,7 @@ export class NebulaHangarOverlay {
 		const footer = el('div', 'flex justify-end border-t border-(--ka-border) pt-4');
 		const launchBtn = el(
 			'button',
-			'border border-[#136f75] bg-[#136f75] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0f595e]',
+			'nd-btn-primary px-5 py-2 font-mono text-xs font-semibold tracking-wider uppercase',
 			'Launch Next Sector'
 		);
 		launchBtn.dataset.testid = 'nebula-launch-next';

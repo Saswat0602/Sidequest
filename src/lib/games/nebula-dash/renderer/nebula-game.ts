@@ -21,6 +21,7 @@ import {
 	type RunRewardViewState
 } from '#lib/games/nebula-dash/renderer/nebula-economy-bridge.js';
 import { NebulaHud, type NebulaHudCallbacks } from '#lib/games/nebula-dash/renderer/nebula-hud.js';
+import { mountNebulaTheme } from '#lib/games/nebula-dash/renderer/nebula-theme.js';
 import type { NebulaInputController } from '#lib/games/nebula-dash/renderer/nebula-input.js';
 import {
 	createNebulaInputAndTouch,
@@ -422,6 +423,7 @@ export function createNebulaDashGame(): PlayableGame {
 				return;
 			}
 			onProgress?.(70);
+			cleanups.push(mountNebulaTheme());
 			mountControls(mounted.host, mounted.scene, ctx, initialEcon.selectedFleetShip);
 			onProgress?.(92);
 			syncSceneHud();

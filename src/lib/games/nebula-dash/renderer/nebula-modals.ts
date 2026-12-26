@@ -84,6 +84,7 @@ export class NebulaModals {
 	private pilotXpTextEl!: HTMLSpanElement;
 	private pilotXpFillEl!: HTMLDivElement;
 	private pilotCoinsEl!: HTMLSpanElement;
+	private pilotLifetimeEl!: HTMLSpanElement;
 	private pilotTierEl!: HTMLSpanElement;
 	private dailyBtn!: HTMLButtonElement;
 	private bossRushBtn!: HTMLButtonElement;
@@ -105,13 +106,15 @@ export class NebulaModals {
 	constructor(host: HTMLElement, callbacks: NebulaModalCallbacks) {
 		this.menuOverlay = node(
 			'div',
-			'absolute inset-0 z-30 flex items-center justify-center bg-black/62 p-2 sm:p-3'
+			'nd-scope absolute inset-0 z-30 flex items-center justify-center p-2 sm:p-3'
 		);
+		this.menuOverlay.style.backgroundColor = 'var(--nd-bg)';
 		this.menuOverlay.dataset.testid = 'nebula-menu-overlay';
-		const menuCard = node(
-			'div',
-			'flex max-h-[92vh] w-full max-w-7xl flex-col gap-3 overflow-x-hidden overflow-y-auto border border-(--ka-border) bg-(--ka-surface)/96 p-3.5 text-(--ka-ink) sm:p-5'
-		);
+
+		// Pinned 3-row viewport shell: Header | Scroll-Safe Body | Always-Visible Footer
+		const menuCard = node('div', 'nd-shell');
+		const body = node('div', 'nd-body px-3.5 py-3 sm:px-5');
+
 		this.fleetPanel = new NebulaFleetPanel({
 			onSelectShip: (id) => {
 				this.selectedFleetShip = id;
@@ -125,15 +128,12 @@ export class NebulaModals {
 			onBuyUpgrade: (id) => callbacks.onPurchase('upgrade', id),
 			onClose: () => this.switchTab('hangar')
 		});
-		menuCard.append(
-			this.buildMenuHeader(),
-			this.fleetPanel.root,
-			this.armoryModal.overlay,
-			this.buildDifficultySection(),
-			this.buildMenuFooter(callbacks)
-		);
+		body.append(this.fleetPanel.root, this.armoryModal.overlay);
+
+		menuCard.append(this.buildMenuHeader(), body, this.buildMenuFooter(callbacks));
 		this.menuOverlay.append(menuCard);
 		host.append(this.menuOverlay);
+
 		this.pauseModal = new NebulaPauseModal(host, {
 			onResume: callbacks.onResume,
 			onRestart: callbacks.onRestart,
@@ -156,10 +156,8 @@ export class NebulaModals {
 		this.activeTab = tab;
 		this.fleetPanel.root.classList.toggle('hidden', tab !== 'hangar');
 		this.armoryModal.overlay.classList.toggle('hidden', tab !== 'armory');
-		this.hangarTabBtn.style.borderColor = tab === 'hangar' ? '#68c3c9' : '';
-		this.hangarTabBtn.style.color = tab === 'hangar' ? '#68c3c9' : '';
-		this.armoryTabBtn.style.borderColor = tab === 'armory' ? '#68c3c9' : '';
-		this.armoryTabBtn.style.color = tab === 'armory' ? '#68c3c9' : '';
+		this.hangarTabBtn.classList.toggle('nd-tab-active', tab === 'hangar');
+		this.armoryTabBtn.classList.toggle('nd-tab-active', tab === 'armory');
 		if (this.latestSave) {
 			this.armoryModal.sync(tab === 'armory', this.latestSave, this.latestEconomyUi);
 		}
@@ -168,27 +166,30 @@ export class NebulaModals {
 	private buildMenuHeader(): HTMLDivElement {
 		const header = node(
 			'div',
-			'flex flex-wrap items-center justify-between gap-3 border-b border-(--ka-border) pb-3'
+			'nd-header flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-5'
 		);
-		const leftGroup = node('div', 'flex flex-wrap items-center gap-3 sm:gap-4');
+		const leftGroup = node('div', 'flex flex-wrap items-center gap-3');
 		const titleWrap = node('div', 'space-y-0.5');
-		titleWrap.append(
-			node(
-				'p',
-				'text-[10px] font-semibold tracking-[0.16em] text-(--ka-ink-secondary) uppercase',
-				'Nebula Dash // Fleet Command'
-			),
-			node('h1', 'text-xl font-semibold tracking-tight sm:text-2xl', 'Command Hangar')
+		const kicker = node(
+			'p',
+			'font-mono text-[9px] font-semibold tracking-widest uppercase',
+			'Nebula Dash // Fleet Command'
 		);
+		kicker.style.color = 'var(--nd-cyan)';
+		titleWrap.append(
+			kicker,
+			node('h1', 'text-lg font-semibold tracking-tight sm:text-xl', 'Command Hangar')
+		);
+
 		const tabRow = node('div', 'flex items-center gap-1');
 		this.hangarTabBtn = mkBtn(
-			'border border-[#68c3c9] bg-(--ka-subtle) px-3 py-1.5 text-xs font-semibold text-[#68c3c9] transition hover:border-(--ka-border-strong)',
+			'nd-tab nd-tab-active px-2.5 py-1 font-mono text-[11px] font-semibold',
 			'Hangar & Fleet',
 			'nebula-tab-hangar',
 			() => this.switchTab('hangar')
 		);
 		this.armoryTabBtn = mkBtn(
-			'border border-(--ka-border) bg-(--ka-subtle) px-3 py-1.5 text-xs font-semibold text-(--ka-ink-secondary) transition hover:border-(--ka-border-strong)',
+			'nd-tab px-2.5 py-1 font-mono text-[11px] font-semibold',
 			'Orbital Armory (7)',
 			'nebula-open-armory',
 			() => this.switchTab('armory')
@@ -196,45 +197,50 @@ export class NebulaModals {
 		tabRow.append(this.hangarTabBtn, this.armoryTabBtn);
 		leftGroup.append(titleWrap, tabRow);
 
-		const walletWrap = node(
-			'div',
-			'flex flex-wrap items-center gap-3 border border-(--ka-border) bg-(--ka-subtle) px-3 py-1.5'
-		);
-		const xpCol = node('div', 'min-w-32 space-y-1');
-		const xpRow = node('div', 'flex items-center justify-between gap-2 text-xs');
-		this.pilotLevelEl = node('span', 'font-semibold text-(--ka-ink)', 'Lv.1');
-		this.pilotXpTextEl = node('span', 'font-mono text-[10px] text-(--ka-ink-muted)', '0/180 XP');
+		// Prominent Pilot + Total/Available SHD Wallet Telemetry
+		const walletWrap = node('div', 'flex flex-wrap items-center gap-2.5');
+		const xpCol = node('div', 'min-w-28 space-y-1');
+		const xpRow = node('div', 'flex items-center justify-between gap-2 text-[10px]');
+		this.pilotLevelEl = node('span', 'font-semibold', 'Pilot Lv.1');
+		this.pilotXpTextEl = node('span', 'font-mono text-[9px]', '0/180 XP');
+		this.pilotXpTextEl.style.color = 'var(--nd-muted)';
 		xpRow.append(this.pilotLevelEl, this.pilotXpTextEl);
-		const xpTrack = node('div', 'h-1.5 w-full overflow-hidden bg-(--ka-canvas)');
-		this.pilotXpFillEl = node('div', 'h-full bg-[#68c3c9]');
+		const xpTrack = node('div', 'nd-track h-1.5 w-full');
+		this.pilotXpFillEl = node('div', 'h-full');
+		this.pilotXpFillEl.style.backgroundColor = 'var(--nd-cyan)';
 		this.pilotXpFillEl.style.width = '0%';
 		xpTrack.append(this.pilotXpFillEl);
-		xpCol.append(xpRow, xpTrack);
+		this.pilotTierEl = node('span', 'block font-mono text-[9px]', 'PU Tier 1/5');
+		this.pilotTierEl.style.color = 'var(--nd-muted)';
+		xpCol.append(xpRow, xpTrack, this.pilotTierEl);
 
-		const crCol = node('div', 'flex flex-col items-end gap-0.5');
-		this.pilotCoinsEl = node('span', 'font-mono text-xs font-semibold text-[#d49a4c]', '◈ 0 SHD');
-		this.pilotTierEl = node('span', 'font-mono text-[10px] text-(--ka-ink-muted)', 'PU Tier 1');
-		crCol.append(this.pilotCoinsEl, this.pilotTierEl);
+		const shardPill = node('div', 'nd-shard-pill flex flex-col items-end px-3 py-1');
+		this.pilotCoinsEl = node('span', 'font-mono text-sm leading-tight font-semibold', '◈ 0 SHD');
+		this.pilotLifetimeEl = node(
+			'span',
+			'font-mono text-[9px] leading-tight uppercase',
+			'TOTAL 0 SHD'
+		);
+		this.pilotLifetimeEl.style.opacity = '0.82';
+		shardPill.append(this.pilotCoinsEl, this.pilotLifetimeEl);
 
-		walletWrap.append(xpCol, crCol);
+		walletWrap.append(xpCol, shardPill);
 		header.append(leftGroup, walletWrap);
 		return header;
 	}
 
-	private buildDifficultySection(): HTMLElement {
-		const diffSection = node('section', 'space-y-1.5 border-t border-(--ka-border) pt-3');
-		diffSection.append(
-			node(
-				'h2',
-				'text-[11px] font-semibold tracking-[0.14em] text-(--ka-ink-muted) uppercase',
-				'Difficulty'
-			)
+	private buildMenuFooter(callbacks: NebulaModalCallbacks): HTMLDivElement {
+		const footer = node(
+			'div',
+			'nd-footer flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 sm:px-5'
 		);
-		const diffGrid = node('div', 'grid grid-cols-1 gap-2 sm:grid-cols-3');
+
+		// Compact inline Difficulty selector right inside the always-visible pinned footer
+		const diffRow = node('div', 'flex flex-wrap items-center gap-1.5');
 		for (const id of DIFFICULTY_ORDER) {
 			const spec = DIFFICULTIES[id];
 			const btn = mkBtn(
-				'flex flex-col items-start gap-1 border border-(--ka-border) bg-(--ka-subtle) p-2.5 text-left transition hover:border-(--ka-border-strong)',
+				'nd-btn flex items-center gap-2 px-2.5 py-1.5 text-left text-[11px]',
 				'',
 				`nebula-diff-${id}`,
 				() => {
@@ -242,34 +248,18 @@ export class NebulaModals {
 					this.refreshSelectionStyles();
 				}
 			);
-			const top = node('div', 'flex w-full items-center justify-between gap-2');
-			const bestEl = node('span', 'font-mono text-[10px] text-(--ka-ink-muted)', 'Best 0');
-			top.append(node('span', 'text-xs font-semibold', spec.label), bestEl);
-			btn.append(top, node('p', 'text-[11px] leading-snug text-(--ka-ink-secondary)', spec.desc));
+			const bestEl = node('span', 'font-mono text-[9px]', '0');
+			bestEl.style.color = 'var(--nd-muted)';
+			btn.append(node('span', 'font-semibold', spec.label), bestEl);
 			this.diffBtns.set(id, btn);
 			this.diffBestEls.set(id, bestEl);
-			diffGrid.append(btn);
+			diffRow.append(btn);
 		}
-		diffSection.append(diffGrid);
-		return diffSection;
-	}
 
-	private buildMenuFooter(callbacks: NebulaModalCallbacks): HTMLDivElement {
-		const footer = node(
-			'div',
-			'flex flex-wrap items-center justify-between gap-3 border-t border-(--ka-border) pt-3'
-		);
-		footer.append(
-			node(
-				'p',
-				'text-[11px] text-(--ka-ink-muted)',
-				'WASD/Drag · Space Dash · E EMP · B Nuke · X Ult · 1-3/Q Swap · T Auto'
-			)
-		);
-		const actionWrap = node('div', 'flex flex-wrap items-center gap-2');
+		const actionWrap = node('div', 'flex flex-wrap items-center gap-1.5');
 		this.dailyBtn = mkBtn(
-			'border border-(--ka-border) bg-(--ka-subtle) px-3 py-2 text-xs font-semibold text-(--ka-ink-secondary) transition hover:border-(--ka-border-strong)',
-			`Daily Op · ${formatDailyLabel()}`,
+			'nd-btn px-2.5 py-1.5 font-mono text-[11px] font-semibold',
+			`Daily · ${formatDailyLabel()}`,
 			'nebula-daily-toggle',
 			() => {
 				this.dailyMode = !this.dailyMode;
@@ -279,7 +269,7 @@ export class NebulaModals {
 		);
 		this.dailyBtn.dataset.active = 'false';
 		this.bossRushBtn = mkBtn(
-			'border border-(--ka-border) bg-(--ka-subtle) px-3 py-2 text-xs font-semibold text-(--ka-ink-secondary) transition hover:border-(--ka-border-strong)',
+			'nd-btn px-2.5 py-1.5 font-mono text-[11px] font-semibold',
 			'Boss Rush',
 			'nebula-boss-rush-toggle',
 			() => {
@@ -290,8 +280,8 @@ export class NebulaModals {
 		);
 		this.bossRushBtn.dataset.active = 'false';
 		const deployBtn = mkBtn(
-			'border border-[#136f75] bg-[#136f75] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#0f595e]',
-			'Deploy',
+			'nd-btn-primary px-5 py-1.5 font-mono text-xs font-semibold tracking-wider uppercase',
+			'Deploy Sortie',
 			'nebula-deploy-btn',
 			() => {
 				this.activeTab = 'hangar';
@@ -304,7 +294,7 @@ export class NebulaModals {
 			}
 		);
 		actionWrap.append(this.dailyBtn, this.bossRushBtn, deployBtn);
-		footer.append(actionWrap);
+		footer.append(diffRow, actionWrap);
 		return footer;
 	}
 
@@ -330,17 +320,18 @@ export class NebulaModals {
 
 	private refreshModeButtons(): void {
 		this.dailyBtn.dataset.active = this.dailyMode ? 'true' : 'false';
-		this.dailyBtn.style.borderColor = this.dailyMode ? '#68c3c9' : '';
-		this.dailyBtn.style.color = this.dailyMode ? '#68c3c9' : '';
+		this.dailyBtn.style.borderColor = this.dailyMode ? 'var(--nd-cyan)' : '';
+		this.dailyBtn.style.color = this.dailyMode ? 'var(--nd-cyan)' : '';
 		this.bossRushBtn.dataset.active = this.bossRush ? 'true' : 'false';
-		this.bossRushBtn.style.borderColor = this.bossRush ? '#d66970' : '';
-		this.bossRushBtn.style.color = this.bossRush ? '#d66970' : '';
+		this.bossRushBtn.style.borderColor = this.bossRush ? 'var(--nd-red)' : '';
+		this.bossRushBtn.style.color = this.bossRush ? 'var(--nd-red)' : '';
 	}
 
 	private refreshSelectionStyles(): void {
 		for (const [id, btn] of this.diffBtns.entries()) {
 			const active = id === this.selectedDiff;
-			btn.style.borderColor = active ? '#68c3c9' : '';
+			btn.style.borderColor = active ? 'var(--nd-cyan)' : '';
+			btn.style.backgroundColor = active ? 'var(--nd-cyan-dim)' : '';
 			btn.dataset.selected = active ? 'true' : 'false';
 		}
 		this.refreshModeButtons();
@@ -386,7 +377,7 @@ export class NebulaModals {
 		if (!econ.unlockedShips.includes(this.selectedFleetShip)) {
 			this.selectedFleetShip = econ.selectedFleetShip;
 		}
-		const headerKey = `${econ.wallet.xp}|${econ.wallet.coins}|${DIFFICULTY_ORDER.map((id) => save.records[id].bestScore).join(',')}`;
+		const headerKey = `${econ.wallet.xp}|${econ.wallet.coins}|${econ.wallet.lifetimeCoins}|${DIFFICULTY_ORDER.map((id) => save.records[id].bestScore).join(',')}`;
 		if (headerKey !== this.lastMenuHeaderKey) {
 			this.lastMenuHeaderKey = headerKey;
 			const prog = getLevelProgress(econ.wallet.xp, PILOT_MAX_LEVEL);
@@ -397,10 +388,12 @@ export class NebulaModals {
 				: `${prog.currentXp - prog.levelStartXp}/${prog.nextLevelXp - prog.levelStartXp} XP`;
 			this.pilotXpFillEl.style.width = `${Math.round(prog.progress * 100)}%`;
 			this.pilotCoinsEl.textContent = `◈ ${econ.wallet.coins.toLocaleString()} SHD`;
-			this.pilotTierEl.textContent = `PU Tier ${scaling.tier}`;
+			const totalEarned = Math.max(econ.wallet.coins, econ.wallet.lifetimeCoins);
+			this.pilotLifetimeEl.textContent = `TOTAL ${totalEarned.toLocaleString()} SHD`;
+			this.pilotTierEl.textContent = `PU Tier ${scaling.tier}/5`;
 			for (const id of DIFFICULTY_ORDER) {
-				const el = this.diffBestEls.get(id);
-				if (el) el.textContent = `Best ${save.records[id].bestScore.toLocaleString()}`;
+				const bestEl = this.diffBestEls.get(id);
+				if (bestEl) bestEl.textContent = `${save.records[id].bestScore.toLocaleString()}`;
 			}
 		}
 		this.fleetPanel.sync(save, this.selectedFleetShip, economyUi);
@@ -438,14 +431,13 @@ export class NebulaModals {
 			['Kills', String(summary.kills)],
 			['Bosses', String(summary.bossesDefeated)],
 			['Max Combo', `×${summary.maxCombo.toFixed(1)}`],
-			['Star Crystals', String(crystals)]
+			['Aether Shards', `${crystals} (${summary.bankedCrystals ?? 0} Banked)`]
 		];
 		for (const [label, val] of rows) {
 			const cell = node('div', 'flex items-center justify-between gap-2');
-			cell.append(
-				node('span', 'text-(--ka-ink-muted)', label),
-				node('span', 'font-mono font-semibold', val)
-			);
+			const lbl = node('span', '', label);
+			lbl.style.color = 'var(--nd-muted)';
+			cell.append(lbl, node('span', 'font-mono font-semibold', val));
 			this.resultStats.append(cell);
 		}
 		renderNebulaRewardRecap(this.rewardRecapEl, econ.wallet.xp, rewardView);
