@@ -12,6 +12,10 @@ export class NebulaAudioDirector {
 	private bossRumbleOn = false;
 	private humOn = false;
 	private chronoActive = false;
+	private pickupStreak = 0;
+	private lastPickupMs = 0;
+	private milestoneStreak = 0;
+	private lastMilestoneMs = 0;
 
 	private pickBgm(sim: NebulaSimulation): NebulaCue {
 		const phase: NebulaPhase = sim.phase;
@@ -114,8 +118,25 @@ export class NebulaAudioDirector {
 		if (ev.bossLaserCharge) play('boss_laser_charge', 0.8);
 		if (ev.bossLaserBeam) play('boss_laser_beam', 0.85);
 		if (ev.bossDefeat) play('boss_defeat_massive', 0.95);
-		if (ev.scrapPickup) play('scrap_pickup', 0.4);
-		if (ev.comboMilestone) play('combo_milestone', 0.75);
+		if (ev.scrapPickup) {
+			const now = performance.now();
+			this.pickupStreak = now - this.lastPickupMs <= 1600 ? Math.min(12, this.pickupStreak + 1) : 0;
+			this.lastPickupMs = now;
+			platformAudio.play('nebula-dash', 'scrap_pickup', {
+				velocity: 0.4,
+				combo: this.pickupStreak
+			});
+		}
+		if (ev.comboMilestone) {
+			const now = performance.now();
+			this.milestoneStreak =
+				now - this.lastMilestoneMs <= 8000 ? Math.min(8, this.milestoneStreak + 1) : 0;
+			this.lastMilestoneMs = now;
+			platformAudio.play('nebula-dash', 'combo_milestone', {
+				velocity: 0.75,
+				combo: this.milestoneStreak * 2
+			});
+		}
 		if (ev.sectorClear) play('sector_clear_fanfare', 0.85);
 		if (ev.warpJump) play('warp_sector_jump', 0.85);
 		if (ev.victory) play('victory_campaign', 0.95);
@@ -132,6 +153,8 @@ export class NebulaAudioDirector {
 		this.bossRumbleOn = false;
 		this.humOn = false;
 		this.chronoActive = false;
+		this.pickupStreak = 0;
+		this.milestoneStreak = 0;
 		platformAudio.stopBgm(0.2);
 		platformAudio.stopLoopsForPack('nebula-dash', 0.2);
 		platformAudio.setSlowMo(false);
