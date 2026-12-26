@@ -28,6 +28,7 @@ export interface NebulaSaveData {
 	readonly unlockedSkins?: readonly ShipSkinId[];
 	readonly selectedFleetShip?: FleetShipId;
 	readonly selectedSkinId?: ShipSkinId;
+	readonly selectedOrdnance?: import('#lib/games/nebula-dash/game/ordnance.js').SecondaryOrdnanceId;
 	readonly loadout?: readonly FleetShipId[];
 	readonly permUpgrades?: Readonly<Record<PermUpgradeId, number>>;
 	readonly recentPurchaseIds?: readonly string[];

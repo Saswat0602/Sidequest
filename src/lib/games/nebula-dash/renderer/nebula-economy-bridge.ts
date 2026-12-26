@@ -99,7 +99,8 @@ export function buildStartRunConfig(
 			pilotLevel: econ.wallet.level,
 			permUpgrades: econ.permUpgrades,
 			loadout,
-			startFleetShip: chosen
+			startFleetShip: chosen,
+			ordnance: save.selectedOrdnance ?? 'seekers'
 		}
 	};
 }

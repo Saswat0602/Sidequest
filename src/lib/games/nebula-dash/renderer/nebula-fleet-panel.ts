@@ -4,6 +4,11 @@ import {
 	MAX_HANGAR_LOADOUT_SIZE,
 	type FleetShipId
 } from '#lib/games/nebula-dash/game/fleet-catalog.js';
+import {
+	SECONDARY_ORDNANCE,
+	SECONDARY_ORDNANCE_ORDER,
+	type SecondaryOrdnanceId
+} from '#lib/games/nebula-dash/game/ordnance.js';
 import { readNebulaEconomy } from '#lib/games/nebula-dash/progression/economy.js';
 import type { NebulaSaveData } from '#lib/games/nebula-dash/progression/types.js';
 import type { ShipSkinId } from '#lib/games/nebula-dash/renderer/assets/skins.js';
@@ -15,6 +20,7 @@ import { canUnlockItem } from '#lib/platform/progression/economy.js';
 export interface NebulaFleetCallbacks {
 	readonly onSelectShip: (id: FleetShipId) => void;
 	readonly onToggleBay: (id: FleetShipId) => void;
+	readonly onSelectOrdnance: (id: SecondaryOrdnanceId) => void;
 	readonly onSelectSkin: (skinId: ShipSkinId) => void;
 	readonly onPurchase: (kind: 'ship' | 'skin', itemId: string) => void;
 }
@@ -51,6 +57,7 @@ export class NebulaFleetPanel {
 	private readonly errorEl: HTMLDivElement;
 	private readonly loadoutNoteEl: HTMLSpanElement;
 	private readonly dockSlots: DockSlotRefs[] = [];
+	private readonly ordnanceBtns: Map<SecondaryOrdnanceId, HTMLButtonElement> = new Map();
 	private readonly shipCards: ShipCardRefs[] = [];
 	private readonly showcase: NebulaShowcaseStage;
 	private inspectedShip: FleetShipId = 'mk1_viper';
@@ -119,6 +126,27 @@ export class NebulaFleetPanel {
 			dockRow.append(slot);
 		}
 
+		const ordHead = el(
+			'div',
+			'flex items-center justify-between gap-2 pt-1 font-mono text-[10px] font-semibold tracking-wider uppercase',
+			'Secondary Ordnance'
+		);
+		ordHead.style.color = 'var(--nd-muted)';
+		const ordRow = el('div', 'grid grid-cols-4 gap-1');
+		for (const oid of SECONDARY_ORDNANCE_ORDER) {
+			const spec = SECONDARY_ORDNANCE[oid];
+			const ob = el('button', 'nd-btn px-1.5 py-1 font-mono text-[10px] font-semibold', spec.label);
+			ob.type = 'button';
+			ob.title = spec.desc;
+			ob.dataset.testid = `nebula-ordnance-${oid}`;
+			ob.addEventListener('click', () => {
+				callbacks.onSelectOrdnance(oid);
+				ob.blur();
+			});
+			this.ordnanceBtns.set(oid, ob);
+			ordRow.append(ob);
+		}
+
 		const rosterHead = el(
 			'h2',
 			'pt-1.5 font-mono text-[10px] font-semibold tracking-wider uppercase',
@@ -134,7 +162,7 @@ export class NebulaFleetPanel {
 		for (const id of FLEET_SHIP_ORDER) {
 			grid.append(this.createShipCard(id, callbacks));
 		}
-		leftCol.append(dockHead, dockRow, rosterHead, grid);
+		leftCol.append(dockHead, dockRow, ordHead, ordRow, rosterHead, grid);
 
 		// Right Column: Tactical Hangar Showcase Stage + Liveries + Telemetry Bars
 		this.showcase = new NebulaShowcaseStage({
@@ -224,9 +252,19 @@ export class NebulaFleetPanel {
 		this.latestSelectedFleet = selectedFleet;
 		this.latestUi = ui;
 		const econ = readNebulaEconomy(save);
-		const key = `${this.inspectedShip}|${econ.wallet.level}|${econ.wallet.coins}|${econ.wallet.lifetimeCoins}|${selectedFleet}|${econ.selectedSkinId}|${econ.unlockedShips.join(',')}|${econ.unlockedSkins.join(',')}|${econ.loadout.join(',')}|${ui.purchasePending}|${ui.error ?? ''}`;
+		const ord = save.selectedOrdnance ?? 'seekers';
+		const key = `${this.inspectedShip}|${ord}|${econ.wallet.level}|${econ.wallet.coins}|${econ.wallet.lifetimeCoins}|${selectedFleet}|${econ.selectedSkinId}|${econ.unlockedShips.join(',')}|${econ.unlockedSkins.join(',')}|${econ.loadout.join(',')}|${ui.purchasePending}|${ui.error ?? ''}`;
 		if (key === this.lastKey) return;
 		this.lastKey = key;
+
+		for (const oid of SECONDARY_ORDNANCE_ORDER) {
+			const ob = this.ordnanceBtns.get(oid);
+			if (!ob) continue;
+			const active = oid === ord;
+			ob.dataset.active = active ? 'true' : 'false';
+			ob.style.borderColor = active ? 'var(--nd-cyan)' : '';
+			ob.style.color = active ? 'var(--nd-cyan)' : '';
+		}
 
 		this.errorEl.textContent = ui.error ?? '';
 		this.errorEl.classList.toggle('hidden', !ui.error);

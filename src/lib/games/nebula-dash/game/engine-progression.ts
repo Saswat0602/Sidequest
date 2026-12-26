@@ -19,6 +19,10 @@ import {
 	type FleetShipId,
 	type PermUpgradeId
 } from '#lib/games/nebula-dash/game/fleet-catalog.js';
+import {
+	SECONDARY_ORDNANCE,
+	type SecondaryOrdnanceId
+} from '#lib/games/nebula-dash/game/ordnance.js';
 import { resolveCycleShip, swapPlayerFighter } from '#lib/games/nebula-dash/game/player.js';
 import type { NebulaPools } from '#lib/games/nebula-dash/game/pools.js';
 import type {
@@ -38,6 +42,19 @@ export interface RunEconomyConfig {
 	readonly permUpgrades: Readonly<Record<PermUpgradeId, number>>;
 	readonly loadout: readonly FleetShipId[];
 	readonly startFleetShip: FleetShipId;
+	readonly ordnance?: SecondaryOrdnanceId;
+}
+
+export function applyStartingOrdnance(
+	player: PlayerState,
+	ordnance: SecondaryOrdnanceId | undefined,
+	dailyMode: boolean
+): void {
+	if (dailyMode || !ordnance || ordnance === 'none') return;
+	const mod = SECONDARY_ORDNANCE[ordnance].moduleId;
+	if (mod && player.modules[mod] < 1) {
+		player.modules[mod] = 1;
+	}
 }
 
 export interface RunEconomyState {

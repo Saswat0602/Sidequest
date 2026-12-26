@@ -14,6 +14,7 @@ import {
 import {
 	applyPermHullShieldBonuses,
 	applyRunEconomyStats,
+	applyStartingOrdnance,
 	bankSectorCrystals,
 	collectStarCrystal,
 	createDefaultRunEconomyState,
@@ -281,6 +282,7 @@ export class NebulaSimulation {
 		resetRunEconomy(this.economy, this.dailyMode, effectiveShip, economyConfig);
 		this.player.shipId = fleetShipToLegacyClass(this.economy.activeFleetShip);
 		applyPermHullShieldBonuses(this.player, this.economy);
+		applyStartingOrdnance(this.player, economyConfig?.ordnance, this.dailyMode);
 		this.simTime = 0;
 		this.elapsedMs = 0;
 		this.score = 0;

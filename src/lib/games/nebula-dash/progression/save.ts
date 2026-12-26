@@ -5,6 +5,7 @@ import {
 	isShipClassId
 } from '#lib/games/nebula-dash/game/catalog.js';
 import { getFleetReplayIndex } from '#lib/games/nebula-dash/game/fleet-catalog.js';
+import { isSecondaryOrdnanceId } from '#lib/games/nebula-dash/game/ordnance.js';
 import {
 	evaluateNebulaMedal,
 	formatNebulaScore,
@@ -128,6 +129,9 @@ export function parseNebulaSave(raw: unknown): NebulaSaveData {
 		},
 		...(bossRushBestScore > 0 ? { bossRushBestScore } : {}),
 		...(bossRushVictories > 0 ? { bossRushVictories } : {}),
+		...(isSecondaryOrdnanceId(raw.selectedOrdnance)
+			? { selectedOrdnance: raw.selectedOrdnance }
+			: {}),
 		...econ
 	};
 }
@@ -181,6 +185,7 @@ export function mergeNebulaSaves(local: NebulaSaveData, cloud: NebulaSaveData): 
 		},
 		...(bossRushBestScore > 0 ? { bossRushBestScore } : {}),
 		...(bossRushVictories > 0 ? { bossRushVictories } : {}),
+		...(local.selectedOrdnance ? { selectedOrdnance: local.selectedOrdnance } : {}),
 		...cloudEcon,
 		selectedFleetShip: chosenShip,
 		selectedSkinId: chosenSkin,

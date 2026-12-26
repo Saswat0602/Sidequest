@@ -298,6 +298,12 @@ export function createNebulaDashGame(): PlayableGame {
 			onDeploy: (d, f, daily, rush) => startSortie(d, f, daily, rush),
 			onSelectShip: (id) => edit(selectUnlockedFleetShip(save, id)),
 			onToggleBay: (id) => edit(toggleFleetBayEquip(save, id)),
+			onSelectOrdnance: (ordId) => {
+				save = { ...save, selectedOrdnance: ordId };
+				stateController?.save(save);
+				audio.playUi('ship_switch', save.muted);
+				syncHud(true);
+			},
 			onSelectSkin: (skinId) =>
 				edit(selectUnlockedSkin(save, skinId)) && void applyLiveSkin(skinId),
 			onPurchase: (kind, itemId) => void handlePurchase(kind, itemId),

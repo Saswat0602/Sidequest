@@ -32,6 +32,9 @@ export interface NebulaHudCallbacks {
 	) => void;
 	readonly onSelectShip: (fleetShip: FleetShipId) => void;
 	readonly onToggleBay: (fleetShip: FleetShipId) => void;
+	readonly onSelectOrdnance: (
+		id: import('#lib/games/nebula-dash/game/ordnance.js').SecondaryOrdnanceId
+	) => void;
 	readonly onSelectSkin: (skinId: ShipSkinId) => void;
 	readonly onPurchase: (kind: 'ship' | 'skin' | 'upgrade', itemId: string) => void;
 	readonly onResume: () => void;
