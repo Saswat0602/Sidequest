@@ -343,7 +343,11 @@ export function createNebulaDashGame(): PlayableGame {
 			nextScene.getCanvas() ?? host,
 			host,
 			(cx, cy) => nextScene.screenToWorld(cx, cy),
-			isRunningPhase
+			isRunningPhase,
+			() => {
+				if (sim.phase === 'paused') resumeGame();
+				else if (isRunningPhase()) pauseGame();
+			}
 		));
 		hud = new NebulaHud(host, buildHudCallbacks());
 		hud.setSelection(save.selectedDifficulty, fleetShip);

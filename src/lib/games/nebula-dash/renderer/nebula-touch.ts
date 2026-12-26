@@ -122,9 +122,15 @@ export function createNebulaInputAndTouch(
 	surface: HTMLElement,
 	host: HTMLElement,
 	screenToWorld: (cx: number, cy: number) => { x: number; y: number } | null,
-	isGameplayActive: () => boolean
+	isGameplayActive: () => boolean,
+	onEscapePause?: () => void
 ): { readonly input: NebulaInputController; readonly touch: NebulaTouchControls } {
-	const input = new NebulaInputController({ surface, screenToWorld, isGameplayActive });
+	const input = new NebulaInputController({
+		surface,
+		screenToWorld,
+		isGameplayActive,
+		onEscapePause
+	});
 	const touch = new NebulaTouchControls(host, {
 		onDash: () => input.triggerDash(),
 		onEmp: () => input.triggerEmp(),

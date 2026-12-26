@@ -1,13 +1,21 @@
-import type { NebulaInputFrame, ShipClassId } from '#lib/games/nebula-dash/game/types.js';
+import {
+	NEBULA_PLAYER_MAX_Y,
+	NEBULA_PLAYER_MIN_Y,
+	type NebulaInputFrame,
+	type ShipClassId
+} from '#lib/games/nebula-dash/game/types.js';
 import {
 	attachPlaySurfaceGuards,
 	trySetPointerCapture
 } from '#lib/platform/input/surface-guards.js';
 
+export const TOUCH_DRAG_OFFSET_Y = 64;
+
 export interface NebulaInputOptions {
 	readonly surface: HTMLElement;
 	readonly screenToWorld: (clientX: number, clientY: number) => { x: number; y: number } | null;
 	readonly isGameplayActive: () => boolean;
+	readonly onEscapePause?: () => void;
 }
 
 const KEY_TO_BAY: Readonly<Record<string, 0 | 1 | 2>> = {
@@ -37,6 +45,7 @@ export class NebulaInputController {
 	private readonly surface: HTMLElement;
 	private readonly screenToWorld: NebulaInputOptions['screenToWorld'];
 	private readonly isGameplayActive: () => boolean;
+	private readonly onEscapePause?: () => void;
 	private readonly keys = new Set<string>();
 	private readonly detachSurfaceGuards: () => void;
 
@@ -86,6 +95,12 @@ export class NebulaInputController {
 			if (this.isGameplayActive()) e.preventDefault();
 		}
 		if (e.repeat) return;
+		if (code === 'Escape') {
+			if (!document.querySelector('[role="dialog"]')) {
+				this.onEscapePause?.();
+			}
+			return;
+		}
 		this.keys.add(code);
 		if (!this.isGameplayActive()) return;
 
@@ -123,7 +138,13 @@ export class NebulaInputController {
 		const world = this.screenToWorld(e.clientX, e.clientY);
 		if (world) {
 			this.pointerTargetX = world.x;
-			this.pointerTargetY = world.y;
+			this.pointerTargetY =
+				e.pointerType === 'touch'
+					? Math.max(
+							NEBULA_PLAYER_MIN_Y,
+							Math.min(NEBULA_PLAYER_MAX_Y, world.y - TOUCH_DRAG_OFFSET_Y)
+						)
+					: world.y;
 		}
 	};
 
@@ -132,7 +153,13 @@ export class NebulaInputController {
 		const world = this.screenToWorld(e.clientX, e.clientY);
 		if (world) {
 			this.pointerTargetX = world.x;
-			this.pointerTargetY = world.y;
+			this.pointerTargetY =
+				e.pointerType === 'touch'
+					? Math.max(
+							NEBULA_PLAYER_MIN_Y,
+							Math.min(NEBULA_PLAYER_MAX_Y, world.y - TOUCH_DRAG_OFFSET_Y)
+						)
+					: world.y;
 		}
 	};
 
@@ -151,6 +178,7 @@ export class NebulaInputController {
 		this.surface = options.surface;
 		this.screenToWorld = options.screenToWorld;
 		this.isGameplayActive = options.isGameplayActive;
+		this.onEscapePause = options.onEscapePause;
 		this.detachSurfaceGuards = attachPlaySurfaceGuards(this.surface);
 
 		window.addEventListener('keydown', this.handleKeyDown);
