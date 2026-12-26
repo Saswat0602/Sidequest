@@ -5,10 +5,12 @@ import {
 	type FormationKind,
 	type WaveDefinition
 } from '#lib/games/nebula-dash/game/types.js';
+import { pickWavePathKind, type EnemyPathKind } from '#lib/games/nebula-dash/game/wave-paths.js';
 
 export interface WaveSpawnEntry {
 	readonly kind: EnemyKind;
 	readonly x: number;
+	readonly pathKind?: EnemyPathKind;
 }
 
 const ENEMY_KEYS: readonly EnemyKind[] = [
@@ -68,9 +70,11 @@ export function buildWaveQueue(
 	}
 	const out: WaveSpawnEntry[] = [];
 	for (let i = 0; i < rawKinds.length; i += 1) {
+		const kind = rawKinds[i];
 		out.push({
-			kind: rawKinds[i],
-			x: computeFormationX(waveDef.formation, i, rawKinds.length, rng)
+			kind,
+			x: computeFormationX(waveDef.formation, i, rawKinds.length, rng),
+			pathKind: pickWavePathKind(waveDef.formation, kind)
 		});
 	}
 	return out;

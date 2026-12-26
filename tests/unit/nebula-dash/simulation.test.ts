@@ -121,10 +121,12 @@ describe('NebulaSimulation 60 Hz deterministic gameplay & rules', () => {
 			true
 		);
 
-		// Clearing Wave 1 queues Wave 2 with an explicit wave announcement banner
+		// Clearing Wave 1 waits 2.0s breathing room before queuing Wave 2 banner
 		sim.spawnQueue = [];
 		sim.pools.clearPool(sim.pools.enemies);
-		for (let i = 0; i < 65; i += 1) sim.step(input, FIXED_DT);
+		for (let i = 0; i < 100; i += 1) sim.step(input, FIXED_DT);
+		expect(sim.waveIndex).toBe(0);
+		for (let i = 0; i < 30; i += 1) sim.step(input, FIXED_DT);
 		expect(sim.waveIndex).toBe(1);
 		expect(sim.bannerKicker).toBe('WAVE 2 / 3');
 

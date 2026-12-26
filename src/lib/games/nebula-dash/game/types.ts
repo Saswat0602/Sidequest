@@ -299,6 +299,9 @@ export interface EnemySlot {
 	burnTimer?: number;
 	burnDps?: number;
 	popupCooldown?: number;
+	pathKind?: 'default' | 'v_wedge' | 'sine_ribbon' | 'pincer_flank' | 'kamikaze_dive';
+	pathOriginX?: number;
+	pathAge?: number;
 }
 
 export interface PickupSlot {

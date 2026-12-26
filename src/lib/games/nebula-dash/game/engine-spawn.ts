@@ -9,14 +9,17 @@ import {
 	type SectorSpec
 } from '#lib/games/nebula-dash/game/types.js';
 import type { WaveSpawnEntry } from '#lib/games/nebula-dash/game/waves.js';
+import type { EnemyPathKind } from '#lib/games/nebula-dash/game/wave-paths.js';
 
 export const SPAWN_TELEGRAPH_CAP = 12;
 export const SPAWN_TELEGRAPH_DURATION = 0.45;
+export const WAVE_BREATHING_ROOM_SEC = 2.0;
 
 export interface SpawnTelegraph {
 	active: boolean;
 	kind: EnemyKind;
 	x: number;
+	pathKind: EnemyPathKind;
 	remaining: number;
 	duration: number;
 }
@@ -28,6 +31,7 @@ export function createSpawnTelegraphPool(): SpawnTelegraph[] {
 			active: false,
 			kind: 'scout',
 			x: NEBULA_WORLD_W * 0.5,
+			pathKind: 'default',
 			remaining: 0,
 			duration: 0.45
 		});
@@ -43,13 +47,19 @@ export function needsSpawnTelegraph(kind: EnemyKind): boolean {
 	return kind === 'sniper' || kind === 'gunship' || kind === 'carrier';
 }
 
-export function queueSpawnTelegraph(pool: SpawnTelegraph[], kind: EnemyKind, x: number): boolean {
+export function queueSpawnTelegraph(
+	pool: SpawnTelegraph[],
+	kind: EnemyKind,
+	x: number,
+	pathKind: EnemyPathKind = 'default'
+): boolean {
 	for (let i = 0; i < pool.length; i += 1) {
 		const slot = pool[i];
 		if (!slot.active) {
 			slot.active = true;
 			slot.kind = kind;
 			slot.x = Math.max(40, Math.min(NEBULA_WORLD_W - 40, x));
+			slot.pathKind = pathKind;
 			slot.remaining = SPAWN_TELEGRAPH_DURATION;
 			slot.duration = SPAWN_TELEGRAPH_DURATION;
 			return true;
@@ -73,7 +83,8 @@ export function stepSpawnTelegraphs(
 		slot.remaining -= effDt;
 		if (slot.remaining <= 0) {
 			slot.active = false;
-			spawnEnemy(pools, allocUid(), slot.kind, slot.x, -46, sectorIndex, diff, rng);
+			const spawned = spawnEnemy(pools, allocUid(), slot.kind, slot.x, -46, sectorIndex, diff, rng);
+			if (spawned) spawned.pathKind = slot.pathKind;
 		}
 	}
 }
@@ -108,10 +119,12 @@ export function spawnNextFromQueue(
 	rng: () => number,
 	allocUid: () => number
 ): void {
+	const pathKind = next.pathKind ?? 'default';
 	if (needsSpawnTelegraph(next.kind) || formation === 'pincer') {
-		if (queueSpawnTelegraph(telegraphs, next.kind, next.x)) return;
+		if (queueSpawnTelegraph(telegraphs, next.kind, next.x, pathKind)) return;
 	}
-	spawnEnemy(pools, allocUid(), next.kind, next.x, -46, sectorIndex, diff, rng);
+	const spawned = spawnEnemy(pools, allocUid(), next.kind, next.x, -46, sectorIndex, diff, rng);
+	if (spawned) spawned.pathKind = pathKind;
 }
 
 export function spawnSectorBoss(
@@ -142,7 +155,7 @@ export function evaluateWaveClear(
 ): WaveClearDecision {
 	const nextDelay = waveClearDelay + dt;
 	if (waveIndex + 1 < waveCount) {
-		return nextDelay >= 0.95
+		return nextDelay >= WAVE_BREATHING_ROOM_SEC
 			? { action: 'next-wave', nextDelay: 0 }
 			: { action: 'wait', nextDelay };
 	}

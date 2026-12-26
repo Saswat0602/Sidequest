@@ -2,6 +2,7 @@ import { spawnBurst } from '#lib/games/nebula-dash/game/abilities.js';
 import { spawnEnemyBullet, stepBossAI } from '#lib/games/nebula-dash/game/bosses.js';
 import { ENEMY_ARCHETYPES } from '#lib/games/nebula-dash/game/catalog.js';
 import { stepSpecialEnemyAI } from '#lib/games/nebula-dash/game/enemy-ai-special.js';
+import { sampleWavePathVx, sampleWavePathVyBoost } from '#lib/games/nebula-dash/game/wave-paths.js';
 import type { NebulaFrameEvents } from '#lib/games/nebula-dash/game/events.js';
 import type { NebulaPools } from '#lib/games/nebula-dash/game/pools.js';
 import {
@@ -86,6 +87,9 @@ export function spawnEnemy(
 	slot.isBoss = false;
 	slot.pendingKill = false;
 	slot.popupCooldown = 0;
+	slot.pathKind = 'default';
+	slot.pathOriginX = x;
+	slot.pathAge = 0;
 	slot.turretCount = 0;
 	slot.turret0.hp = 0;
 	slot.turret1.hp = 0;
@@ -246,16 +250,28 @@ function moveStandardEnemy(
 	effDt: number,
 	slowMult: number
 ): void {
+	e.pathAge = (e.pathAge ?? 0) + effDt * slowMult;
+	const pKind = e.pathKind ?? 'default';
+	const pAge = e.pathAge;
+	const vyBoost = sampleWavePathVyBoost(pKind, pAge);
 	if (e.kind === 'scout') {
-		e.y += e.speed * effDt * slowMult;
-		e.x += Math.sin(e.phase * 1.2) * 112 * effDt * slowMult;
+		e.y += e.speed * vyBoost * effDt * slowMult;
+		const pathVx =
+			pKind !== 'default'
+				? sampleWavePathVx(pKind, e.pathOriginX ?? e.x, pAge, NEBULA_WORLD_W * 0.5, e.speed)
+				: Math.sin(e.phase * 1.2) * 112;
+		e.x += pathVx * effDt * slowMult;
 	} else if (e.kind === 'interceptor') {
-		e.y += e.speed * effDt * slowMult;
-		e.x += clamp(player.x - e.x, -180, 180) * 1.25 * effDt * slowMult;
+		e.y += e.speed * vyBoost * effDt * slowMult;
+		const drift =
+			pKind === 'v_wedge' || pKind === 'pincer_flank'
+				? sampleWavePathVx(pKind, e.pathOriginX ?? e.x, pAge, NEBULA_WORLD_W * 0.5, e.speed)
+				: clamp(player.x - e.x, -180, 180) * 1.25;
+		e.x += drift * effDt * slowMult;
 	} else if (e.kind === 'swarmer') {
 		const ang = Math.atan2(player.y - e.y, player.x - e.x);
 		e.vx = expLerp(e.vx, Math.cos(ang) * e.speed, 3.8, effDt);
-		e.vy = expLerp(e.vy, Math.sin(ang) * e.speed, 3.8, effDt);
+		e.vy = expLerp(e.vy, Math.sin(ang) * e.speed * vyBoost, 3.8, effDt);
 		e.x += e.vx * effDt * slowMult;
 		e.y += e.vy * effDt * slowMult;
 		e.angle = Math.atan2(e.vy, e.vx) - Math.PI * 0.5;
@@ -329,7 +345,7 @@ function fireStandardEnemy(
 		}
 		e.fireTimer -= effDt * slowMult;
 		if (e.fireTimer <= 0 && e.y > 40) {
-			e.telegraphTimer = diff.id === 'nightmare' ? 0.48 : 0.62;
+			e.telegraphTimer = diff.id === 'nightmare' ? 0.7 : 0.75;
 			ev.sniperLock = true;
 		}
 		return;
