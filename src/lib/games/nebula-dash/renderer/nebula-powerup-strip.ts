@@ -22,6 +22,7 @@ const SHORT_NAMES: Readonly<Record<ActivePowerupId, string>> = {
 export class NebulaPowerupStrip {
 	private readonly root: HTMLDivElement;
 	private readonly slots: Map<ActivePowerupId, PowerupSlotDom> = new Map();
+	private readonly magnetSlot: PowerupSlotDom;
 	private anyVisible = false;
 	private isSideRail = false;
 
@@ -69,6 +70,39 @@ export class NebulaPowerupStrip {
 			this.slots.set(id, { wrap, timeEl, fillEl, lastTenths: -1, lastActive: false });
 		}
 
+		const mWrap = document.createElement('div');
+		mWrap.className =
+			'hidden flex-col gap-0.5 border border-[#68c3c9]/55 bg-(--ka-hud-panel)/92 px-2 py-1 text-(--ka-hud-ink)';
+		mWrap.dataset.testid = 'nebula-pu-magnet';
+		const mRow = document.createElement('div');
+		mRow.className = 'flex items-center gap-1.5';
+		const mImg = document.createElement('img');
+		mImg.src = createSpriteDataUri('pu_magnet');
+		mImg.alt = 'Loot Magnet';
+		mImg.className = 'h-4 w-4 shrink-0 object-contain';
+		const mName = document.createElement('span');
+		mName.className = 'text-[10px] font-semibold tracking-wide uppercase';
+		mName.textContent = 'Magnet';
+		const mTime = document.createElement('span');
+		mTime.className = 'font-mono text-[10px] font-semibold text-[#68c3c9]';
+		mTime.textContent = '0.0s';
+		mRow.append(mImg, mName, mTime);
+		const mTrack = document.createElement('div');
+		mTrack.className = 'h-1 w-24 overflow-hidden bg-(--ka-subtle)';
+		const mFill = document.createElement('div');
+		mFill.className = 'h-full bg-[#68c3c9]';
+		mFill.style.width = '100%';
+		mTrack.append(mFill);
+		mWrap.append(mRow, mTrack);
+		this.root.append(mWrap);
+		this.magnetSlot = {
+			wrap: mWrap,
+			timeEl: mTime,
+			fillEl: mFill,
+			lastTenths: -1,
+			lastActive: false
+		};
+
 		host.append(this.root);
 	}
 
@@ -82,7 +116,8 @@ export class NebulaPowerupStrip {
 			this.root.classList.toggle('items-center', !useSideRail);
 			this.root.classList.toggle('flex-wrap', !useSideRail);
 		}
-		const activeCount = visible ? summary.activePowerups.length : 0;
+		const magnetRem = visible ? (summary.lootMagnetTimer ?? 0) : 0;
+		const activeCount = visible ? summary.activePowerups.length + (magnetRem > 0 ? 1 : 0) : 0;
 		const showRoot = activeCount > 0;
 		if (showRoot !== this.anyVisible) {
 			this.anyVisible = showRoot;
@@ -125,6 +160,25 @@ export class NebulaPowerupStrip {
 				dom.fillEl.style.width = `${pct.toFixed(1)}%`;
 				dom.wrap.style.opacity = matchRem < 2.0 && tenths % 4 < 2 ? '0.68' : '1';
 			}
+		}
+
+		const mActive = magnetRem > 0;
+		if (mActive !== this.magnetSlot.lastActive) {
+			this.magnetSlot.lastActive = mActive;
+			this.magnetSlot.wrap.classList.toggle('hidden', !mActive);
+			this.magnetSlot.wrap.classList.toggle('flex', mActive);
+		}
+		if (!mActive) {
+			this.magnetSlot.lastTenths = -1;
+			return;
+		}
+		const mTenths = Math.ceil(magnetRem * 10);
+		if (mTenths !== this.magnetSlot.lastTenths) {
+			this.magnetSlot.lastTenths = mTenths;
+			this.magnetSlot.timeEl.textContent = `${(mTenths / 10).toFixed(1)}s`;
+			const pct = Math.max(0, Math.min(100, (magnetRem / 10) * 100));
+			this.magnetSlot.fillEl.style.width = `${pct.toFixed(1)}%`;
+			this.magnetSlot.wrap.style.opacity = magnetRem < 2.0 && mTenths % 4 < 2 ? '0.68' : '1';
 		}
 	}
 

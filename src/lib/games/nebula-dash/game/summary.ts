@@ -191,6 +191,7 @@ export function buildNebulaRunSummary(
 		target.starCrystalsCollected = src.economy.starCrystalsCollected;
 		target.bankedCrystals = src.economy.bankedCrystals;
 		target.unbankedCrystals = src.economy.unbankedCrystals;
+		target.lootMagnetTimer = src.economy.lootMagnetTimer;
 	}
 	const fired = src.shotsFired ?? 0;
 	const hit = src.shotsHit ?? 0;

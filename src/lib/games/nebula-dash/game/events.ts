@@ -127,6 +127,7 @@ export interface NebulaRunSummary {
 	readonly starCrystalsCollected?: number;
 	readonly bankedCrystals?: number;
 	readonly unbankedCrystals?: number;
+	readonly lootMagnetTimer?: number;
 	readonly shotsFired?: number;
 	readonly shotsHit?: number;
 	readonly accuracyPct?: number;
