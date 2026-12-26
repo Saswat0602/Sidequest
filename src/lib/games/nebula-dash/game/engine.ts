@@ -7,7 +7,6 @@ import { DIFFICULTIES } from '#lib/games/nebula-dash/game/catalog.js';
 import { stepEnemyBulletsAndBeams, stepPlayerBullets } from '#lib/games/nebula-dash/game/combat.js';
 import {
 	clearSpawnTelegraphs,
-	countActiveTelegraphs,
 	createSpawnTelegraphPool,
 	type SpawnTelegraph
 } from '#lib/games/nebula-dash/game/engine-spawn.js';
@@ -117,6 +116,10 @@ export class NebulaSimulation {
 	currentSector: SectorSpec = buildSectorSpec(0);
 	waveIndex = 0;
 	waveTotalEnemies = 1;
+	waveExpected = 0;
+	waveSpawned = 0;
+	waveResolved = 0;
+	waveFallbackTimer = 0;
 	spawnQueue: WaveSpawnEntry[] = [];
 	spawnTimer = 0;
 	waveClearDelay = 0;
@@ -235,6 +238,10 @@ export class NebulaSimulation {
 		spawnQueue: this.spawnQueue,
 		spawnTimer: this.spawnTimer,
 		waveClearDelay: this.waveClearDelay,
+		waveExpected: this.waveExpected,
+		waveSpawned: this.waveSpawned,
+		waveResolved: this.waveResolved,
+		waveFallbackTimer: this.waveFallbackTimer,
 		bossSpawned: this.bossSpawned,
 		bossWarningIssued: this.bossWarningIssued,
 		bossSlot: this.bossSlot,
@@ -256,11 +263,7 @@ export class NebulaSimulation {
 
 	getSectorProgress(): number {
 		if (this.bossSlot || this.currentSector.waves.length === 0) return 1;
-		const pending =
-			this.spawnQueue.length +
-			countActiveTelegraphs(this.telegraphs) +
-			this.pools.countActiveEnemies();
-		return Math.min(1, Math.max(0.05, 1 - pending / Math.max(1, this.waveTotalEnemies)));
+		return Math.min(1, Math.max(0.05, this.waveResolved / Math.max(1, this.waveExpected)));
 	}
 
 	startRun(
@@ -497,6 +500,10 @@ export class NebulaSimulation {
 				: null;
 		this.spawnQueue = scripted ?? buildWaveQueue(waveDef, diff, this.rng);
 		this.waveTotalEnemies = Math.max(1, this.spawnQueue.length);
+		this.waveExpected = this.spawnQueue.length;
+		this.waveSpawned = 0;
+		this.waveResolved = 0;
+		this.waveFallbackTimer = 0;
 		this.spawnTimer = 0.5;
 		if (announce) {
 			this.setBanner(

@@ -355,8 +355,8 @@ function fireStandardEnemy(
 	}
 
 	e.fireTimer -= effDt * slowMult;
-	if (e.fireTimer > 0 || e.y <= 28 || e.y >= NEBULA_WORLD_H * 0.82) return;
-	e.fireTimer = e.fireRate;
+	if (e.fireTimer > 0 || e.y < 48 || e.y > NEBULA_WORLD_H * 0.74) return;
+	e.fireTimer = e.fireRate * (0.85 + rng() * 0.3);
 
 	if (e.kind === 'scout') {
 		ev.enemyShot = true;

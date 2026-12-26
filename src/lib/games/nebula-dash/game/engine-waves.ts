@@ -48,6 +48,10 @@ export interface WaveStepHost {
 	spawnQueue: WaveSpawnEntry[];
 	spawnTimer: number;
 	waveClearDelay: number;
+	waveExpected: number;
+	waveSpawned: number;
+	waveResolved: number;
+	waveFallbackTimer: number;
 	bossSpawned: boolean;
 	bossWarningIssued: boolean;
 	bossSlot: EnemySlot | null;
@@ -125,6 +129,7 @@ export function sweepSimKills(
 	rng: () => number,
 	scratch: SweepMetrics
 ): void {
+	const prevKills = sim.kills;
 	scratch.kills = sim.kills;
 	scratch.elitesDestroyed = sim.elitesDestroyed;
 	scratch.bossesDefeated = sim.bossesDefeated;
@@ -137,6 +142,7 @@ export function sweepSimKills(
 	sim.kills = scratch.kills;
 	sim.elitesDestroyed = scratch.elitesDestroyed;
 	sim.bossesDefeated = scratch.bossesDefeated;
+	sim.waveResolved += Math.max(0, scratch.kills - prevKills);
 	sim.score = scratch.score;
 	sim.combo = scratch.combo;
 	sim.maxCombo = scratch.maxCombo;
@@ -179,6 +185,10 @@ export function stepSimEncounter(
 		spawnQueue: sim.spawnQueue,
 		spawnTimer: sim.spawnTimer,
 		waveClearDelay: sim.waveClearDelay,
+		waveExpected: sim.waveExpected,
+		waveSpawned: sim.waveSpawned,
+		waveResolved: sim.waveResolved,
+		waveFallbackTimer: sim.waveFallbackTimer,
 		bossSpawned: sim.bossSpawned,
 		bossWarningIssued: sim.bossWarningIssued,
 		bossSlot: sim.bossSlot,
@@ -201,6 +211,10 @@ export function stepSimEncounter(
 	waveState.spawnQueue = sim.spawnQueue;
 	waveState.spawnTimer = sim.spawnTimer;
 	waveState.waveClearDelay = sim.waveClearDelay;
+	waveState.waveExpected = sim.waveExpected;
+	waveState.waveSpawned = sim.waveSpawned;
+	waveState.waveResolved = sim.waveResolved;
+	waveState.waveFallbackTimer = sim.waveFallbackTimer;
 	waveState.bossSpawned = sim.bossSpawned;
 	waveState.bossWarningIssued = sim.bossWarningIssued;
 	waveState.bossSlot = sim.bossSlot;
@@ -210,6 +224,9 @@ export function stepSimEncounter(
 	stepWavesAndEnemies(waveState, dt, effDt, activeCount);
 	sim.spawnTimer = waveState.spawnTimer;
 	sim.waveClearDelay = waveState.waveClearDelay;
+	sim.waveSpawned = waveState.waveSpawned;
+	sim.waveResolved = waveState.waveResolved;
+	sim.waveFallbackTimer = waveState.waveFallbackTimer;
 	sim.bossSpawned = waveState.bossSpawned;
 	sim.bossWarningIssued = waveState.bossWarningIssued;
 	sim.bossSlot = waveState.bossSlot;
@@ -248,11 +265,24 @@ export function stepWavesAndEnemies(
 					host.rng,
 					host.allocUid
 				);
+				host.waveSpawned += 1;
 			}
 			host.spawnTimer = waveDef ? waveDef.interval / Math.sqrt(diff.spawnMult) : 0.4;
 		}
 	} else if (activeCount === 0 && countActiveTelegraphs(host.telegraphs) === 0) {
+		host.waveFallbackTimer = 0;
 		stepClearedWave(host, dt, diff);
+	} else if (
+		host.waveIndex + 1 < host.currentSector.waves.length &&
+		host.waveExpected >= 8 &&
+		host.waveResolved >= Math.ceil(host.waveExpected * 0.75)
+	) {
+		// 75% early-wave trigger with 6.0s max-wait fallback so stragglers never stall the stage
+		host.waveFallbackTimer += dt;
+		if (host.waveFallbackTimer >= 6.0) {
+			host.waveFallbackTimer = 0;
+			host.onQueueWave(host.waveIndex + 1, true);
+		}
 	}
 
 	for (let i = 0; i < host.pools.enemies.length; i += 1) {
@@ -274,6 +304,7 @@ export function stepWavesAndEnemies(
 		);
 		if (!e.isBoss && e.y > NEBULA_WORLD_H + 72) {
 			e.active = false;
+			host.waveResolved += 1;
 			continue;
 		}
 		const hitR = e.radius + host.player.radius * 0.78;

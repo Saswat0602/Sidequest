@@ -227,4 +227,31 @@ describe('NebulaSimulation 60 Hz deterministic gameplay & rules', () => {
 		});
 		expect(foundEdge.has(2)).toBe(true);
 	});
+
+	it('advances wave at 75% resolved after max-wait fallback timer so stragglers never stall', () => {
+		const sim = new NebulaSimulation();
+		sim.autoFire = false;
+		sim.startRun('veteran', 'valkyrie', 314);
+		sim.spawnQueue = [];
+		sim.waveIndex = 0;
+		sim.waveExpected = 8;
+		sim.waveSpawned = 8;
+		sim.waveResolved = 6; // 75% resolved
+		const straggler = sim.pools.acquire(sim.pools.enemies);
+		if (straggler) {
+			straggler.uid = 99;
+			straggler.kind = 'scout';
+			straggler.x = 120;
+			straggler.y = 140;
+			straggler.speed = 0;
+			straggler.hp = 999;
+			straggler.maxHp = 999;
+			straggler.isBoss = false;
+			straggler.pendingKill = false;
+		}
+		const idle = createIdleInput();
+		idle.firing = false;
+		for (let i = 0; i < 370; i += 1) sim.step(idle, FIXED_DT); // ~6.16s
+		expect(sim.waveIndex).toBe(1);
+	});
 });

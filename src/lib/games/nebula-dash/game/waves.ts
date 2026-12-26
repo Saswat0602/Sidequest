@@ -46,6 +46,10 @@ export function computeFormationX(
 			? margin + rng() * 0.24 * usableW
 			: NEBULA_WORLD_W - margin - rng() * 0.24 * usableW;
 	}
+	if (formation === 'ring') {
+		const angle = (index / Math.max(1, total)) * Math.PI * 2;
+		return NEBULA_WORLD_W * 0.5 + Math.cos(angle) * usableW * 0.42;
+	}
 	return margin + ((index % 5) / 4) * usableW * 0.9 + rng() * (usableW * 0.08);
 }
 
