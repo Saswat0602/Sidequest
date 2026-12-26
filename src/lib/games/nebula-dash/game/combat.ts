@@ -236,7 +236,8 @@ export function stepPlayerBullets(
 		}
 
 		let consumed = false;
-		if (boss && boss.active && !boss.pendingKill && boss.turretCount > 0) {
+		const bossEntering = Boolean(boss && boss.active && boss.y < boss.targetY);
+		if (boss && boss.active && !boss.pendingKill && !bossEntering && boss.turretCount > 0) {
 			if (hitBossTurret(boss, boss.turret0, b, pools, rng, ev)) {
 				if (b.pierce > 0) b.pierce -= 1;
 				else consumed = true;
@@ -251,6 +252,7 @@ export function stepPlayerBullets(
 			for (let j = 0; j < pools.enemies.length; j += 1) {
 				const e = pools.enemies[j];
 				if (!e.active || e.pendingKill || bulletAlreadyHit(b, e.uid)) continue;
+				if (e.isBoss && e.y < e.targetY) continue;
 				const limit = b.radius + e.radius;
 				if (distSq(b.x, b.y, e.x, e.y) > limit * limit) continue;
 				markBulletHit(b, e.uid);

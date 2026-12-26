@@ -5,6 +5,7 @@ import {
 	spawnFloatingText,
 	spawnShockwave
 } from '#lib/games/nebula-dash/game/abilities.js';
+import { cancelEnemyBulletsForBoss } from '#lib/games/nebula-dash/game/bosses.js';
 import type { NebulaFrameEvents } from '#lib/games/nebula-dash/game/events.js';
 import { spawnEnemyDrops } from '#lib/games/nebula-dash/game/pickups-fx.js';
 import type { NebulaPools } from '#lib/games/nebula-dash/game/pools.js';
@@ -34,13 +35,15 @@ export function resolveEnemyDeath(
 
 	if (e.isBoss) {
 		pools.clearPool(pools.beams);
+		const cancelled = cancelEnemyBulletsForBoss(pools, rng, e.color);
 		ev.bossDefeat = true;
-		ev.hitStop = 0.075;
-		addShake(ev, 20, 0.65);
-		addFlash(ev, 0.36, '#d49a4c');
+		ev.hitStop = 0.09;
+		addShake(ev, 22, 0.72);
+		addFlash(ev, 0.38, '#d49a4c');
 		spawnShockwave(pools, e.x, e.y, 310, '#d49a4c', 0.65, 8);
 		spawnBurst(pools, rng, e.x, e.y, e.color, 55, 310);
-		spawnFloatingText(pools, e.x, e.y - 24, `+${gainedScore}`, '#d49a4c', 1.35);
+		spawnFloatingText(pools, e.x, e.y - 24, `+${gainedScore + cancelled * 25}`, '#d49a4c', 1.35);
+		return { gainedScore: gainedScore + cancelled * 25, wasBoss: true, wasElite: e.isElite };
 	} else if (e.isElite || e.kind === 'gunship' || e.kind === 'carrier') {
 		ev.explosionElite = e.isElite;
 		ev.explosionMedium = !e.isElite;

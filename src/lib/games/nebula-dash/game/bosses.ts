@@ -109,6 +109,53 @@ function spawnBeam(
 	bm.color = color;
 }
 
+export function cancelEnemyBulletsForBoss(
+	pools: NebulaPools,
+	rng: () => number,
+	color: string
+): number {
+	let cleared = 0;
+	for (let i = 0; i < pools.enemyBullets.length; i += 1) {
+		const eb = pools.enemyBullets[i];
+		if (!eb.active) continue;
+		if (cleared < 10) {
+			const pk = pools.acquire(pools.pickups);
+			if (pk) {
+				pk.x = eb.x;
+				pk.y = eb.y;
+				pk.prevX = eb.x;
+				pk.prevY = eb.y;
+				pk.vx = (rng() - 0.5) * 60;
+				pk.vy = -40 + rng() * 30;
+				pk.value = 2;
+				pk.kind = 'scrap';
+				pk.powerupId = 'repair';
+				pk.life = 14;
+			}
+		}
+		if (cleared % 2 === 0) {
+			const pt = pools.acquire(pools.particles);
+			if (pt) {
+				pt.x = eb.x;
+				pt.y = eb.y;
+				pt.prevX = eb.x;
+				pt.prevY = eb.y;
+				pt.vx = (rng() - 0.5) * 90;
+				pt.vy = (rng() - 0.5) * 90;
+				pt.size = 2.6;
+				pt.color = '#e8cb80';
+				pt.life = 0.28;
+				pt.maxLife = 0.28;
+				pt.dragRate = 4;
+			}
+		}
+		eb.active = false;
+		cleared += 1;
+	}
+	void color;
+	return cleared;
+}
+
 export function stepBossAI(
 	boss: EnemySlot,
 	player: PlayerState,
@@ -128,9 +175,12 @@ export function stepBossAI(
 
 	if (targetPhase > boss.phaseNum) {
 		boss.phaseNum = targetPhase;
+		boss.stunTimer = 0.6;
+		boss.flashTimer = 0.35;
 		ev.bossPhaseShift = true;
 		addShake(ev, 13, 0.38);
 		addFlash(ev, 0.28, boss.color);
+		cancelEnemyBulletsForBoss(pools, rng, boss.color);
 		spawnShockwave(pools, boss.x, boss.y, 240, boss.color, 0.55, 6.5);
 		onBossPhaseBanner(boss.name, targetPhase);
 		const pSlot = pools.acquire(pools.pickups);

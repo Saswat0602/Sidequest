@@ -126,6 +126,8 @@ export class NebulaHud {
 	private readonly bossNameEl: HTMLSpanElement;
 	private readonly bossMetaEl: HTMLSpanElement;
 	private readonly bossFill: HTMLDivElement;
+	private readonly bossNotchA: HTMLDivElement;
+	private readonly bossNotchB: HTMLDivElement;
 	private readonly bannerWrap: HTMLDivElement;
 	private readonly bannerKickerEl: HTMLParagraphElement;
 	private readonly bannerTitleEl: HTMLHeadingElement;
@@ -182,9 +184,19 @@ export class NebulaHud {
 			'shrink-0 text-[10px] font-semibold tracking-wider uppercase sm:text-[11px]',
 			'BOSS'
 		);
-		const bTrack = makeEl('div', 'h-2 min-w-16 flex-1 overflow-hidden bg-(--ka-subtle)');
+		const bTrack = makeEl('div', 'relative h-2 min-w-16 flex-1 overflow-hidden bg-(--ka-subtle)');
 		this.bossFill = makeEl('div', 'h-full bg-[#d66970]');
-		bTrack.append(this.bossFill);
+		this.bossNotchA = makeEl(
+			'div',
+			'pointer-events-none absolute inset-y-0 w-px bg-(--ka-canvas)/90'
+		);
+		this.bossNotchA.dataset.testid = 'nebula-boss-notch';
+		this.bossNotchB = makeEl(
+			'div',
+			'pointer-events-none absolute inset-y-0 hidden w-px bg-(--ka-canvas)/90'
+		);
+		this.bossNotchB.dataset.testid = 'nebula-boss-notch';
+		bTrack.append(this.bossFill, this.bossNotchA, this.bossNotchB);
 		this.bossMetaEl = makeEl(
 			'span',
 			'shrink-0 font-mono text-[10px] font-semibold text-[#d66970] sm:text-[11px]',
@@ -550,6 +562,14 @@ export class NebulaHud {
 					? `P${summary.bossPhase}/${summary.bossMaxPhases} · ${summary.bossTurretsAlive}T`
 					: `P${summary.bossPhase}/${summary.bossMaxPhases}`;
 			this.bossFill.style.width = `${Math.max(0, Math.min(100, (summary.bossHp / Math.max(1, summary.bossMaxHp)) * 100))}%`;
+			if (summary.bossMaxPhases === 3) {
+				this.bossNotchA.style.left = '30%';
+				this.bossNotchB.style.left = '65%';
+				this.bossNotchB.classList.remove('hidden');
+			} else {
+				this.bossNotchA.style.left = '50%';
+				this.bossNotchB.classList.add('hidden');
+			}
 		}
 		const hasBanner = Boolean(summary.bannerTitle);
 		this.bannerWrap.classList.toggle('hidden', !hasBanner);

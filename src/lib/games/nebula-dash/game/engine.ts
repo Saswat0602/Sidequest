@@ -1,4 +1,8 @@
-import { activatePowerup } from '#lib/games/nebula-dash/game/abilities.js';
+import {
+	activatePowerup,
+	spawnBurst,
+	spawnFloatingText
+} from '#lib/games/nebula-dash/game/abilities.js';
 import { DIFFICULTIES } from '#lib/games/nebula-dash/game/catalog.js';
 import { stepEnemyBulletsAndBeams, stepPlayerBullets } from '#lib/games/nebula-dash/game/combat.js';
 import {
@@ -20,7 +24,6 @@ import {
 	type RunEconomyConfig
 } from '#lib/games/nebula-dash/game/engine-progression.js';
 import { FLEET_SHIPS } from '#lib/games/nebula-dash/game/fleet-catalog.js';
-import { spawnFloatingText } from '#lib/games/nebula-dash/game/abilities.js';
 import {
 	buildSimSummary,
 	getFinalSectorCount,
@@ -129,6 +132,11 @@ export class NebulaSimulation {
 	private rng: () => number = createMulberry32(0x5e71ab);
 	private nextEnemyUid = 1;
 	private grazePopupCooldown = 0;
+	private bossFinaleTimer = 0;
+	private bossFinaleTick = 0;
+	private bossFinaleX = 380;
+	private bossFinaleY = 175;
+	private bossFinaleColor = '#d49a4c';
 	private readonly stats = createStatsScratch();
 	private readonly sweepScratch: SweepMetrics = createSweepScratch();
 	private readonly summaryScratch: MutableNebulaRunSummary = createSummaryScratch();
@@ -288,6 +296,8 @@ export class NebulaSimulation {
 		this.bossWarningIssued = false;
 		this.hangarDraftChoices = [];
 		this.selectedDraftModule = null;
+		this.bossFinaleTimer = 0;
+		this.bossFinaleTick = 0;
 		this.phase = 'playing';
 		this.beginSector(0);
 	}
@@ -347,6 +357,9 @@ export class NebulaSimulation {
 		if (this.bannerRemaining > 0) this.bannerRemaining = Math.max(0, this.bannerRemaining - dt);
 		if (this.grazePopupCooldown > 0) {
 			this.grazePopupCooldown = Math.max(0, this.grazePopupCooldown - dt);
+		}
+		if (this.bossFinaleTimer > 0) {
+			this.stepBossFinale(dt);
 		}
 
 		if (this.phase === 'warping') {
@@ -475,7 +488,38 @@ export class NebulaSimulation {
 	}
 
 	private sweepKilledEnemies(): void {
+		const hadBoss = this.bossSlot;
 		sweepSimKills(this, this.stats, this.rng, this.sweepScratch);
+		if (hadBoss && !this.bossSlot) {
+			this.bossFinaleX = hadBoss.x;
+			this.bossFinaleY = hadBoss.y;
+			this.bossFinaleColor = hadBoss.color;
+			this.bossFinaleTimer = 1.05;
+			this.bossFinaleTick = 0.08;
+		}
+	}
+
+	private stepBossFinale(dt: number): void {
+		this.bossFinaleTimer = Math.max(0, this.bossFinaleTimer - dt);
+		this.bossFinaleTick -= dt;
+		if (this.bossFinaleTick > 0) return;
+		this.bossFinaleTick = 0.14;
+		const ox = (this.rng() - 0.5) * 150;
+		const oy = (this.rng() - 0.5) * 110;
+		spawnBurst(
+			this.pools,
+			this.rng,
+			this.bossFinaleX + ox,
+			this.bossFinaleY + oy,
+			this.bossFinaleColor,
+			16,
+			220
+		);
+		this.events.explosionMedium = true;
+		if (this.events.shakeMag < 9) {
+			this.events.shakeMag = 9;
+			this.events.shakeDuration = Math.max(this.events.shakeDuration, 0.16);
+		}
 	}
 
 	private damagePlayer(rawAmount: number): void {

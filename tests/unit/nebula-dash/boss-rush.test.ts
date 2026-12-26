@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { markEnemyDamaged } from '#lib/games/nebula-dash/game/combat.js';
+import { markEnemyDamaged, stepPlayerBullets } from '#lib/games/nebula-dash/game/combat.js';
 import { NebulaSimulation } from '#lib/games/nebula-dash/game/engine.js';
 import { BOSS_RUSH_SECTORS } from '#lib/games/nebula-dash/game/sectors.js';
 import type { NebulaInputFrame } from '#lib/games/nebula-dash/game/types.js';
@@ -43,6 +43,33 @@ describe('Nebula Dash Boss Rush mode', () => {
 		for (let i = 0; i < 120; i += 1) sim.step(input, 1 / 60);
 		expect(sim.bossSlot?.bossId).toBe('vanguard');
 		expect(sim.getSummary().bossRush).toBe(true);
+
+		// Boss is invulnerable to player bullets while entering (y < targetY)
+		if (sim.bossSlot) {
+			const hpBefore = sim.bossSlot.hp;
+			const pb = sim.pools.acquire(sim.pools.playerBullets);
+			expect(pb).not.toBeNull();
+			if (pb) {
+				pb.x = sim.bossSlot.x;
+				pb.y = sim.bossSlot.y;
+				pb.prevX = pb.x;
+				pb.prevY = pb.y;
+				pb.vx = 0;
+				pb.vy = 0;
+				pb.radius = 20;
+				pb.damage = 500;
+				pb.life = 1;
+				pb.pierce = 0;
+				pb.homing = false;
+				pb.lastHitA = -1;
+				pb.lastHitB = -1;
+				pb.lastHitC = -1;
+				pb.lastHitD = -1;
+			}
+			stepPlayerBullets(sim.pools, sim.player, sim.bossSlot, 1 / 60, () => 0.5, sim.events);
+			expect(sim.bossSlot.hp).toBe(hpBefore);
+			sim.pools.clearPool(sim.pools.playerBullets);
+		}
 
 		// Kill Vanguard -> enters Hangar break
 		if (sim.bossSlot) {
