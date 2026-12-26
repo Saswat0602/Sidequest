@@ -321,6 +321,11 @@ test.describe('Nebula Dash (Game #7 — PixiJS v8 Vertical Tactical Space Combat
 			}
 		}
 		await expect(page.getByTestId('nebula-boss-bar')).toContainText('Iron Vanguard');
+		await expect(page.getByTestId('nebula-boss-notch').first()).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(page.getByTestId('nebula-pause-overlay')).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(page.getByTestId('nebula-pause-overlay')).toBeHidden();
 		await page.getByTestId('shell-restart-btn').click();
 		await expect(page.getByTestId('nebula-boss-bar')).toBeVisible({ timeout: 8_000 });
 		expect(errors).toEqual([]);
