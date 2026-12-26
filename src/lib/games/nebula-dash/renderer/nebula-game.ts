@@ -87,10 +87,18 @@ export function createNebulaDashGame(): PlayableGame {
 		if (!force && now - lastHudSyncMs < 48) return;
 		lastHudSyncMs = now;
 		const summary = sim.getSummary();
-		hud.sync(sim.phase, summary, sim.player, save, rewardView, {
-			purchasePending,
-			error: economyError
-		});
+		hud.sync(
+			sim.phase,
+			summary,
+			sim.player,
+			save,
+			rewardView,
+			{
+				purchasePending,
+				error: economyError
+			},
+			scene?.getWorldOffsetX() ?? 0
+		);
 		touch?.sync(sim.phase, summary);
 		if (force) notifyShell?.();
 	}

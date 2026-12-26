@@ -73,8 +73,10 @@ test.describe('Nebula Dash (Game #7 — PixiJS v8 Vertical Tactical Space Combat
 		const box = await canvas.boundingBox();
 		expect(box).not.toBeNull();
 		if (box) {
-			const topPad = box.width < 640 ? 112 : 48;
-			const usableH = Math.max(200, box.height - topPad - 14);
+			const isMobile = box.width < 640;
+			const topPad = isMobile ? 116 : 84;
+			const botPad = isMobile ? 68 : 14;
+			const usableH = Math.max(200, box.height - topPad - botPad);
 			const targetX = box.x + box.width * 0.5;
 			const targetY = box.y + topPad + usableH * (175 / 920);
 			await page.mouse.move(targetX, targetY);

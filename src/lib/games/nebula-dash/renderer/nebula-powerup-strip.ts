@@ -23,11 +23,12 @@ export class NebulaPowerupStrip {
 	private readonly root: HTMLDivElement;
 	private readonly slots: Map<ActivePowerupId, PowerupSlotDom> = new Map();
 	private anyVisible = false;
+	private isSideRail = false;
 
 	constructor(host: HTMLElement) {
 		this.root = document.createElement('div');
 		this.root.className =
-			'pointer-events-none absolute top-29 left-3 z-20 hidden max-w-[min(560px,calc(100vw-24px))] flex-wrap items-center gap-1.5 sm:top-12';
+			'pointer-events-none absolute bottom-4 left-3 z-20 hidden max-w-[min(240px,calc(100vw-160px))] flex-wrap items-center gap-1.5';
 		this.root.dataset.testid = 'nebula-powerup-strip';
 
 		for (let i = 0; i < ACTIVE_POWERUP_ORDER.length; i += 1) {
@@ -70,7 +71,16 @@ export class NebulaPowerupStrip {
 		host.append(this.root);
 	}
 
-	sync(visible: boolean, summary: NebulaRunSummary): void {
+	sync(visible: boolean, summary: NebulaRunSummary, useSideRail = false): void {
+		if (useSideRail !== this.isSideRail) {
+			this.isSideRail = useSideRail;
+			this.root.classList.toggle('bottom-4', !useSideRail);
+			this.root.classList.toggle('top-22', useSideRail);
+			this.root.classList.toggle('flex-col', useSideRail);
+			this.root.classList.toggle('items-start', useSideRail);
+			this.root.classList.toggle('items-center', !useSideRail);
+			this.root.classList.toggle('flex-wrap', !useSideRail);
+		}
 		const activeCount = visible ? summary.activePowerups.length : 0;
 		const showRoot = activeCount > 0;
 		if (showRoot !== this.anyVisible) {

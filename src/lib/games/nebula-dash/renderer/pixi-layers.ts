@@ -13,9 +13,9 @@ import { NEBULA_WORLD_H, NEBULA_WORLD_W } from '#lib/games/nebula-dash/game/type
 import { hexToPixiColor, type NebulaPalette } from '#lib/games/nebula-dash/renderer/palette.js';
 import { NebulaBackdrop } from '#lib/games/nebula-dash/renderer/pixi-backdrop.js';
 import {
-	drawVectorFx,
 	lerpAngle,
 	lerpNum,
+	NebulaFxRig,
 	POWERUP_SPRITE_KEYS
 } from '#lib/games/nebula-dash/renderer/pixi-fx.js';
 import type { NebulaTextureBank } from '#lib/games/nebula-dash/renderer/sprites.js';
@@ -45,8 +45,8 @@ export class NebulaLayerRig {
 	readonly actorLayer = new Container();
 	readonly bulletLayer = new Container();
 	readonly particleLayer = new Container();
-	readonly fxGraphics = new Graphics();
-	readonly flashOverlay = new Graphics();
+	readonly fxRig: NebulaFxRig;
+	readonly flashOverlay: Sprite;
 
 	private readonly backdrop: NebulaBackdrop;
 	private readonly afterimages: Sprite[];
@@ -67,6 +67,10 @@ export class NebulaLayerRig {
 		this.backdrop = new NebulaBackdrop(bank, palette);
 		this.bgLayer = this.backdrop.layer;
 
+		this.fxRig = new NebulaFxRig(bank);
+		this.flashOverlay = new Sprite(bank.whitePixel);
+		this.flashOverlay.visible = false;
+
 		this.worldLayer.addChild(
 			this.corridorBg,
 			this.afterimageLayer,
@@ -75,7 +79,7 @@ export class NebulaLayerRig {
 			this.actorLayer,
 			this.bulletLayer,
 			this.particleLayer,
-			this.fxGraphics,
+			this.fxRig.layer,
 			this.labels.layer
 		);
 
@@ -358,7 +362,7 @@ export class NebulaLayerRig {
 			drawCount += 1;
 		}
 
-		drawVectorFx(this.fxGraphics, sim, px, py, alpha, palette);
+		this.fxRig.sync(sim, px, py, alpha, palette);
 		this.labels.update(sim.pools.floatingTexts, alpha);
 		return drawCount;
 	}

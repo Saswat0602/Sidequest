@@ -112,6 +112,7 @@ export class NebulaHud {
 	private comboEl!: HTMLSpanElement;
 	private comboFill!: HTMLDivElement;
 	private scrapEl!: HTMLSpanElement;
+	private shardEl!: HTMLSpanElement;
 	private sectorEl!: HTMLSpanElement;
 	private waveFill!: HTMLDivElement;
 	private autoFireBtn!: HTMLButtonElement;
@@ -138,6 +139,7 @@ export class NebulaHud {
 	private lastComboTenths = -1;
 	private lastComboPct = -1;
 	private lastScrap = -1;
+	private lastShards = -1;
 	private lastHull = -1;
 	private lastShield = -1;
 	private lastEmp = -1;
@@ -164,31 +166,38 @@ export class NebulaHud {
 	constructor(host: HTMLElement, callbacks: NebulaHudCallbacks) {
 		this.topBar = makeEl(
 			'div',
-			'pointer-events-none absolute inset-x-0 top-0 z-20 hidden flex-wrap items-center justify-between gap-1.5 border-b border-(--ka-border) bg-(--ka-hud-panel)/94 px-2.5 py-1.5 text-(--ka-hud-ink) sm:gap-2 sm:px-3'
+			'pointer-events-none absolute inset-x-0 top-0 z-20 hidden flex-wrap items-center justify-between gap-1 border-b border-(--ka-border) bg-(--ka-hud-panel)/94 px-2.5 py-1 text-(--ka-hud-ink) sm:h-11 sm:flex-nowrap sm:gap-2 sm:px-3 sm:py-0'
 		);
 		this.topBar.dataset.testid = 'nebula-upper-hud';
 		this.topBar.append(this.buildGauges(), this.buildDock(callbacks), this.buildRightStats());
 
 		this.bossWrap = makeEl(
 			'div',
-			'pointer-events-none absolute top-37 left-1/2 z-20 hidden w-[min(460px,90vw)] -translate-x-1/2 flex-col gap-1 border border-(--ka-border) bg-(--ka-hud-panel)/92 px-3 py-2 text-(--ka-hud-ink) sm:top-14'
+			'pointer-events-none absolute top-19 left-1/2 z-20 hidden h-8 w-[min(560px,92vw)] -translate-x-1/2 items-center gap-2.5 border border-(--ka-border) bg-(--ka-hud-panel)/94 px-3 text-(--ka-hud-ink) sm:top-11 sm:h-9'
 		);
 		this.bossWrap.dataset.testid = 'nebula-boss-bar';
-		const bRow = makeEl('div', 'flex items-center justify-between text-[11px] font-semibold');
-		this.bossNameEl = makeEl('span', 'tracking-wider uppercase', 'BOSS');
-		this.bossMetaEl = makeEl('span', 'font-mono text-[#d66970]', 'P1');
-		bRow.append(this.bossNameEl, this.bossMetaEl);
-		const bTrack = makeEl('div', 'h-2 w-full overflow-hidden bg-(--ka-subtle)');
+		this.bossNameEl = makeEl(
+			'span',
+			'shrink-0 text-[10px] font-semibold tracking-wider uppercase sm:text-[11px]',
+			'BOSS'
+		);
+		const bTrack = makeEl('div', 'h-2 min-w-16 flex-1 overflow-hidden bg-(--ka-subtle)');
 		this.bossFill = makeEl('div', 'h-full bg-[#d66970]');
 		bTrack.append(this.bossFill);
-		this.bossWrap.append(bRow, bTrack);
+		this.bossMetaEl = makeEl(
+			'span',
+			'shrink-0 font-mono text-[10px] font-semibold text-[#d66970] sm:text-[11px]',
+			'P1'
+		);
+		this.bossWrap.append(this.bossNameEl, bTrack, this.bossMetaEl);
 
 		this.bannerWrap = makeEl(
 			'div',
-			'pointer-events-none absolute top-51 left-1/2 z-20 hidden w-[min(420px,90vw)] -translate-x-1/2 flex-col items-center gap-0.5 border border-(--ka-border) bg-(--ka-hud-panel)/92 px-5 py-2.5 text-center text-(--ka-hud-ink) transition-opacity duration-75 sm:top-24'
+			'pointer-events-none absolute bottom-20 left-1/2 z-20 hidden w-[min(320px,86vw)] -translate-x-1/2 flex-col items-center gap-0.5 border border-(--ka-border) bg-(--ka-hud-panel)/94 px-4 py-1.5 text-center text-(--ka-hud-ink) transition-opacity duration-75'
 		);
-		this.bannerKickerEl = makeEl('p', 'text-[10px] font-semibold tracking-[0.18em] uppercase', '');
-		this.bannerTitleEl = makeEl('h2', 'text-lg font-semibold tracking-tight', '');
+		this.bannerWrap.dataset.testid = 'nebula-banner-toast';
+		this.bannerKickerEl = makeEl('p', 'text-[9px] font-semibold tracking-[0.18em] uppercase', '');
+		this.bannerTitleEl = makeEl('h2', 'text-sm font-semibold tracking-tight sm:text-base', '');
 		this.bannerWrap.append(this.bannerKickerEl, this.bannerTitleEl);
 
 		this.lowHullVignette = makeEl(
@@ -295,6 +304,12 @@ export class NebulaHud {
 			'font-mono text-[10px] font-semibold text-[#d49a4c] sm:text-[11px]',
 			'0 SCR'
 		);
+		this.shardEl = makeEl(
+			'span',
+			'font-mono text-[10px] font-semibold text-[#68c3c9] sm:text-[11px]',
+			'◈ 0'
+		);
+		this.shardEl.dataset.testid = 'nebula-hud-shards';
 		const secBox = makeEl('div', 'flex w-16 flex-col gap-0.5 sm:w-20');
 		this.sectorEl = makeEl(
 			'span',
@@ -305,7 +320,7 @@ export class NebulaHud {
 		this.waveFill = makeEl('div', 'h-full bg-[#68c3c9]');
 		wTrack.append(this.waveFill);
 		secBox.append(this.sectorEl, wTrack);
-		right.append(scoreBox, this.tierEl, this.scrapEl, secBox);
+		right.append(scoreBox, this.tierEl, this.scrapEl, this.shardEl, secBox);
 		return right;
 	}
 
@@ -322,14 +337,15 @@ export class NebulaHud {
 		player: PlayerState,
 		save: NebulaSaveData,
 		rewardView: RunRewardViewState,
-		economyUi: EconomyUiState
+		economyUi: EconomyUiState,
+		worldOffsetX = 0
 	): void {
 		const showTop = phase === 'playing' || phase === 'warping' || phase === 'paused';
 		this.topBar.classList.toggle('hidden', !showTop);
 		this.topBar.classList.toggle('flex', showTop);
 		this.modals.sync(phase, summary, player, save, rewardView, economyUi);
 		this.hangar.sync(phase === 'hangar', summary, player);
-		this.powerupStrip.sync(showTop, summary);
+		this.powerupStrip.sync(showTop, summary, worldOffsetX >= 132);
 
 		const isCritical =
 			(phase === 'playing' || phase === 'warping') &&
@@ -383,6 +399,7 @@ export class NebulaHud {
 		const wavePct = Math.round(summary.waveProgress * 100);
 		const bossHpRounded = Math.round(summary.bossHp);
 		const bannerTenths = Math.min(10, Math.ceil(summary.bannerRemaining * 10));
+		const shards = summary.starCrystalsCollected ?? 0;
 		const sameLoadout = this.loadoutMatches(loadout);
 		if (
 			this.hasLastState &&
@@ -391,6 +408,7 @@ export class NebulaHud {
 			this.lastComboTenths === comboTenths &&
 			this.lastComboPct === comboPct &&
 			this.lastScrap === summary.scrap &&
+			this.lastShards === shards &&
 			this.lastHull === hullRounded &&
 			this.lastShield === shieldRounded &&
 			this.lastEmp === empRounded &&
@@ -420,6 +438,7 @@ export class NebulaHud {
 		this.lastComboTenths = comboTenths;
 		this.lastComboPct = comboPct;
 		this.lastScrap = summary.scrap;
+		this.lastShards = shards;
 		this.lastHull = hullRounded;
 		this.lastShield = shieldRounded;
 		this.lastEmp = empRounded;
@@ -459,6 +478,7 @@ export class NebulaHud {
 		this.comboFill.style.width = summary.combo > 1.0 ? `${comboPct}%` : '0%';
 		this.tierEl.textContent = `PU T${puTier} · WPN L${wpnLvl}`;
 		this.scrapEl.textContent = `${summary.scrap} SCR`;
+		this.shardEl.textContent = `◈ ${shards}`;
 		this.sectorEl.textContent = summary.bossRush
 			? `BR ${summary.sectorNum}/3`
 			: summary.bossActive

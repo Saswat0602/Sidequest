@@ -1,11 +1,11 @@
-import { Container, Graphics, Sprite } from 'pixi.js';
+import { Container, Particle, ParticleContainer, Sprite } from 'pixi.js';
 import type { NebulaSimulation } from '#lib/games/nebula-dash/game/engine.js';
 import { createMulberry32 } from '#lib/games/nebula-dash/game/types.js';
 import { hexToPixiColor, type NebulaPalette } from '#lib/games/nebula-dash/renderer/palette.js';
 import type { NebulaTextureBank } from '#lib/games/nebula-dash/renderer/sprites.js';
 
 interface StarData {
-	readonly sprite: Sprite;
+	readonly particle: Particle;
 	nx: number;
 	ny: number;
 	speed: number;
@@ -15,6 +15,7 @@ interface StarData {
 }
 
 interface PropData {
+	readonly sprite: Sprite;
 	nx: number;
 	ny: number;
 	speed: number;
@@ -28,40 +29,101 @@ const PROP_COUNT = 14;
 
 export class NebulaBackdrop {
 	readonly layer = new Container();
-	private readonly nebulaLeft: Sprite;
-	private readonly nebulaRight: Sprite;
-	private readonly nebulaCenter: Sprite;
+	private readonly washLeft: Sprite;
+	private readonly washRight: Sprite;
+	private readonly riftA: Sprite;
+	private readonly riftB: Sprite;
+	private readonly planet: Sprite;
+	private readonly station: Sprite;
+	private readonly warpGate: Sprite;
+	private readonly singularityOuter: Sprite;
+	private readonly singularityInner: Sprite;
+	private readonly starContainer: ParticleContainer;
 	private readonly stars: StarData[] = [];
 	private readonly props: PropData[] = [];
-	private readonly sectorOverlay = new Graphics();
+	private readonly propLayer = new Container();
+	private readonly bank: NebulaTextureBank;
 	private readonly rng = createMulberry32(0x9e3779b9);
 
 	constructor(bank: NebulaTextureBank, palette: NebulaPalette) {
-		this.nebulaLeft = new Sprite(bank.glowHalo);
-		this.nebulaRight = new Sprite(bank.glowHalo);
-		this.nebulaCenter = new Sprite(bank.glowHalo);
-		for (const n of [this.nebulaLeft, this.nebulaRight, this.nebulaCenter]) {
-			n.anchor.set(0.5);
-			n.blendMode = 'add';
-			this.layer.addChild(n);
-		}
-		this.nebulaLeft.tint = palette.nebulaInner;
-		this.nebulaRight.tint = palette.nebulaChrono;
-		this.nebulaCenter.tint = palette.nebulaInner;
+		this.bank = bank;
+		this.washLeft = new Sprite(bank.nebulaWash);
+		this.washRight = new Sprite(bank.nebulaWash);
+		this.washLeft.anchor.set(0.5);
+		this.washRight.anchor.set(0.5);
+		this.washLeft.tint = palette.nebulaInner;
+		this.washRight.tint = palette.nebulaChrono;
 
+		this.riftA = new Sprite(bank.sprites.env_nebula_rift);
+		this.riftB = new Sprite(bank.sprites.env_nebula_rift);
+		this.riftA.anchor.set(0.5);
+		this.riftB.anchor.set(0.5);
+		this.riftA.alpha = 0.24;
+		this.riftB.alpha = 0.18;
+
+		this.planet = new Sprite(bank.sprites.env_planet_ringed);
+		this.planet.anchor.set(0.5);
+		this.planet.alpha = 0.36;
+
+		this.station = new Sprite(bank.sprites.env_orbital_station);
+		this.station.anchor.set(0.5);
+		this.station.alpha = 0.28;
+
+		this.warpGate = new Sprite(bank.sprites.env_warp_gate);
+		this.warpGate.anchor.set(0.5);
+		this.warpGate.visible = false;
+
+		this.singularityOuter = new Sprite(bank.sprites.vfx_emp_ring);
+		this.singularityInner = new Sprite(bank.sprites.vfx_emp_ring);
+		this.singularityOuter.anchor.set(0.5);
+		this.singularityInner.anchor.set(0.5);
+		this.singularityOuter.visible = false;
+		this.singularityInner.visible = false;
+
+		this.starContainer = new ParticleContainer({
+			dynamicProperties: {
+				position: true,
+				scale: true,
+				color: true,
+				rotation: false,
+				uvs: false
+			}
+		});
+
+		this.layer.addChild(
+			this.washLeft,
+			this.washRight,
+			this.riftA,
+			this.riftB,
+			this.planet,
+			this.station,
+			this.singularityOuter,
+			this.singularityInner,
+			this.starContainer,
+			this.propLayer,
+			this.warpGate
+		);
+
+		const dotTex = bank.sparkDot;
+		const baseScaleDiv = Math.max(1, dotTex.width);
 		for (let i = 0; i < STAR_COUNT; i += 1) {
-			const sp = new Sprite(bank.sparkDot);
-			sp.anchor.set(0.5);
 			const tier = i % 3;
 			const colorIdx = i % palette.starColors.length;
 			const size = tier === 0 ? 1.8 : tier === 1 ? 2.6 : 3.6;
 			const baseAlpha = tier === 0 ? 0.25 : tier === 1 ? 0.45 : 0.7;
 			const speed = tier === 0 ? 0.03 : tier === 1 ? 0.065 : 0.13;
-			sp.tint = palette.starColors[colorIdx];
-			sp.alpha = baseAlpha;
-			this.layer.addChild(sp);
+			const particle = new Particle({
+				texture: dotTex,
+				anchorX: 0.5,
+				anchorY: 0.5,
+				scaleX: size / baseScaleDiv,
+				scaleY: size / baseScaleDiv,
+				tint: palette.starColors[colorIdx],
+				alpha: baseAlpha
+			});
+			this.starContainer.addParticle(particle);
 			this.stars.push({
-				sprite: sp,
+				particle,
 				nx: this.rng(),
 				ny: this.rng(),
 				speed,
@@ -72,7 +134,12 @@ export class NebulaBackdrop {
 		}
 
 		for (let i = 0; i < PROP_COUNT; i += 1) {
+			const sprite = new Sprite(bank.sprites.haz_asteroid);
+			sprite.anchor.set(0.5);
+			sprite.visible = false;
+			this.propLayer.addChild(sprite);
 			this.props.push({
+				sprite,
 				nx: this.rng(),
 				ny: this.rng(),
 				speed: 0.045 + this.rng() * 0.065,
@@ -81,16 +148,14 @@ export class NebulaBackdrop {
 				rotSpeed: (this.rng() - 0.5) * 0.65
 			});
 		}
-		this.layer.addChild(this.sectorOverlay);
 	}
 
 	applyPalette(palette: NebulaPalette): void {
 		for (let i = 0; i < this.stars.length; i += 1) {
-			this.stars[i].sprite.tint = palette.starColors[this.stars[i].colorIdx];
+			this.stars[i].particle.tint = palette.starColors[this.stars[i].colorIdx];
 		}
-		this.nebulaLeft.tint = palette.nebulaInner;
-		this.nebulaRight.tint = palette.nebulaChrono;
-		this.nebulaCenter.tint = palette.nebulaInner;
+		this.washLeft.tint = palette.nebulaInner;
+		this.washRight.tint = palette.nebulaChrono;
 	}
 
 	update(
@@ -100,24 +165,54 @@ export class NebulaBackdrop {
 		sim: NebulaSimulation,
 		palette: NebulaPalette
 	): void {
-		const warpBoost = sim.phase === 'warping' ? 6.5 : sim.bossSlot ? 1.55 : 1.0;
+		const isWarping = sim.phase === 'warping';
+		const warpBoost = isWarping ? 6.5 : sim.bossSlot ? 1.55 : 1.0;
 		const chrono = sim.player.powerups.chrono > 0 ? 0.4 : 1.0;
 		const sectorTint = hexToPixiColor(sim.currentSector.accent);
+		const minDim = Math.min(viewW, viewH);
 
-		this.nebulaLeft.position.set(viewW * 0.16, viewH * 0.36);
-		this.nebulaLeft.scale.set(Math.max(viewW, viewH) / 72);
-		this.nebulaLeft.alpha = 0.22;
-		this.nebulaLeft.tint = sectorTint;
+		// Moderate pre-baked nebula washes (normal blend, zero triple full-viewport additive overdraw)
+		this.washLeft.position.set(viewW * 0.14, viewH * 0.34);
+		this.washLeft.width = minDim * 0.78;
+		this.washLeft.height = minDim * 0.78;
+		this.washLeft.alpha = 0.2;
+		this.washLeft.tint = sectorTint;
 
-		this.nebulaRight.position.set(viewW * 0.84, viewH * 0.64);
-		this.nebulaRight.scale.set(Math.max(viewW, viewH) / 76);
-		this.nebulaRight.alpha = sim.player.powerups.chrono > 0 ? 0.34 : 0.18;
-		this.nebulaRight.tint = sim.player.powerups.chrono > 0 ? palette.nebulaChrono : sectorTint;
+		this.washRight.position.set(viewW * 0.86, viewH * 0.66);
+		this.washRight.width = minDim * 0.74;
+		this.washRight.height = minDim * 0.74;
+		this.washRight.alpha = sim.player.powerups.chrono > 0 ? 0.28 : 0.14;
+		this.washRight.tint = sim.player.powerups.chrono > 0 ? palette.nebulaChrono : sectorTint;
 
-		this.nebulaCenter.position.set(viewW * 0.5, viewH * 0.5);
-		this.nebulaCenter.scale.set(Math.max(viewW, viewH) / 96);
-		this.nebulaCenter.alpha = sim.phase === 'warping' ? 0.28 : 0.08;
+		this.riftA.position.set(viewW * 0.12, ((sim.simTime * 10) % (viewH + 220)) - 110);
+		this.riftA.scale.set(Math.max(0.7, viewW / 1280));
+		this.riftB.position.set(viewW * 0.88, ((sim.simTime * 7 + viewH * 0.5) % (viewH + 220)) - 110);
+		this.riftB.scale.set(Math.max(0.65, viewW / 1380));
 
+		const sNum = sim.currentSector.backdropTier ?? sim.currentSector.num;
+		this.planet.visible = sNum === 1 || sNum === 2 || sNum === 4;
+		if (this.planet.visible) {
+			this.planet.position.set(viewW * 0.11, viewH * 0.28);
+			this.planet.scale.set(Math.max(0.55, Math.min(1.15, viewW / 1280)));
+		}
+		this.station.visible = sNum === 2 || sNum === 5;
+		if (this.station.visible) {
+			this.station.position.set(viewW * 0.89, viewH * 0.34);
+			this.station.scale.set(Math.max(0.5, Math.min(0.95, viewW / 1280)));
+			this.station.rotation = sim.simTime * 0.08;
+		}
+		this.warpGate.visible = isWarping;
+		if (isWarping) {
+			this.warpGate.position.set(viewW * 0.5, viewH * 0.45);
+			const grow = 1.4 + (1 - Math.max(0, sim.warpTimer / 0.85)) * 2.2;
+			this.warpGate.scale.set(grow);
+			this.warpGate.rotation = sim.simTime * 2.4;
+			this.warpGate.alpha = 0.65;
+		}
+
+		const dotDiv = Math.max(1, this.bank.sparkDot.width);
+		const stretch = isWarping ? 4.2 : 1.0;
+		const warpAlpha = isWarping ? 1.2 : 1.0;
 		for (let i = 0; i < this.stars.length; i += 1) {
 			const s = this.stars[i];
 			s.ny += s.speed * warpBoost * chrono * dt;
@@ -125,78 +220,88 @@ export class NebulaBackdrop {
 				s.ny -= 1.04;
 				s.nx = this.rng();
 			}
-			s.sprite.position.set(s.nx * viewW, s.ny * viewH);
-			s.sprite.width = s.size;
-			s.sprite.height = s.size * (sim.phase === 'warping' ? 4.2 : 1.0);
-			s.sprite.alpha = s.baseAlpha * (sim.phase === 'warping' ? 1.2 : 1.0);
+			const pt = s.particle;
+			pt.x = s.nx * viewW;
+			pt.y = s.ny * viewH;
+			pt.scaleX = s.size / dotDiv;
+			pt.scaleY = (s.size * stretch) / dotDiv;
+			pt.alpha = Math.min(1, s.baseAlpha * warpAlpha);
 		}
 
-		this.drawSectorProps(viewW, viewH, dt * chrono * warpBoost, sim, sectorTint);
+		this.syncSectorProps(viewW, viewH, dt * chrono * warpBoost, sim, sNum, sectorTint);
 	}
 
-	private drawSectorProps(
+	private syncSectorProps(
 		viewW: number,
 		viewH: number,
 		effDt: number,
 		sim: NebulaSimulation,
+		sNum: number,
 		sectorTint: number
 	): void {
-		const g = this.sectorOverlay;
-		g.clear();
-		const sNum = sim.currentSector.backdropTier ?? sim.currentSector.num;
-		if (sNum <= 2 && !sim.endlessMode) return;
+		const showAsteroids = sNum === 3;
+		const showStorm = sNum === 5;
+		const showSingularity = sNum >= 6 || sim.endlessMode;
 
-		if (sNum === 3) {
-			// Drifting silhouette asteroid polygons in Asteroid Killzone
-			for (let i = 0; i < this.props.length; i += 1) {
-				const p = this.props[i];
+		this.singularityOuter.visible = showSingularity;
+		this.singularityInner.visible = showSingularity;
+		if (showSingularity) {
+			const cx = viewW * 0.5;
+			const cy = viewH * 0.38;
+			const pulse = 1 + Math.sin(sim.simTime * 1.4) * 0.04;
+			const baseD = Math.min(viewW, viewH) * 0.64 * pulse;
+			this.singularityOuter.position.set(cx, cy);
+			this.singularityOuter.width = baseD;
+			this.singularityOuter.height = baseD;
+			this.singularityOuter.rotation = sim.simTime * 0.14;
+			this.singularityOuter.tint = sectorTint;
+			this.singularityOuter.alpha = 0.14;
+
+			this.singularityInner.position.set(cx, cy);
+			this.singularityInner.width = baseD * 0.68;
+			this.singularityInner.height = baseD * 0.68;
+			this.singularityInner.rotation = -sim.simTime * 0.22;
+			this.singularityInner.tint = sectorTint;
+			this.singularityInner.alpha = 0.11;
+		}
+
+		if (!showAsteroids && !showStorm) {
+			for (let i = 0; i < this.props.length; i += 1) this.props[i].sprite.visible = false;
+			return;
+		}
+
+		for (let i = 0; i < this.props.length; i += 1) {
+			const p = this.props[i];
+			const sp = p.sprite;
+			sp.visible = true;
+			if (showAsteroids) {
 				p.ny += p.speed * effDt;
 				p.rot += p.rotSpeed * effDt;
 				if (p.ny > 1.1) {
 					p.ny = -0.1;
 					p.nx = this.rng();
 				}
-				const cx = p.nx * viewW;
-				const cy = p.ny * viewH;
-				const r = p.size;
-				g.moveTo(cx + Math.cos(p.rot) * r, cy + Math.sin(p.rot) * r);
-				for (let k = 1; k < 6; k += 1) {
-					const a = p.rot + (k / 6) * Math.PI * 2;
-					const rad = r * (k % 2 === 0 ? 1 : 0.72);
-					g.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
-				}
-				g.closePath().fill({ color: 0x161412, alpha: 0.42 });
-				g.stroke({ color: sectorTint, width: 1, alpha: 0.14 });
-			}
-			return;
-		}
-
-		if (sNum === 5) {
-			// Vertical ion storm streaks in Ion Storm Gauntlet
-			for (let i = 0; i < this.props.length; i += 1) {
-				const p = this.props[i];
+				sp.texture = this.bank.sprites.haz_asteroid;
+				sp.position.set(p.nx * viewW, p.ny * viewH);
+				sp.width = p.size * 2;
+				sp.height = p.size * 2;
+				sp.rotation = p.rot;
+				sp.tint = 0xdad8d0;
+				sp.alpha = 0.42;
+			} else {
 				p.ny += p.speed * 2.4 * effDt;
 				if (p.ny > 1.15) {
 					p.ny = -0.15;
 					p.nx = this.rng();
 				}
-				const cx = p.nx * viewW;
-				const cy = p.ny * viewH;
-				g.moveTo(cx, cy)
-					.lineTo(cx, cy + p.size * 2.4)
-					.stroke({ color: sectorTint, width: 1.5, alpha: 0.22 });
+				sp.texture = this.bank.whitePixel;
+				sp.position.set(p.nx * viewW, p.ny * viewH);
+				sp.width = 1.6;
+				sp.height = p.size * 2.4;
+				sp.rotation = 0;
+				sp.tint = sectorTint;
+				sp.alpha = 0.24;
 			}
-			return;
-		}
-
-		if (sNum >= 6) {
-			// Subtle orbital singularity rings in Sector 6 / Endless Void
-			const cx = viewW * 0.5;
-			const cy = viewH * 0.38;
-			const pulse = 1 + Math.sin(sim.simTime * 1.4) * 0.04;
-			const baseR = Math.min(viewW, viewH) * 0.32 * pulse;
-			g.circle(cx, cy, baseR).stroke({ color: sectorTint, width: 1.2, alpha: 0.12 });
-			g.circle(cx, cy, baseR * 0.68).stroke({ color: sectorTint, width: 1, alpha: 0.09 });
 		}
 	}
 }

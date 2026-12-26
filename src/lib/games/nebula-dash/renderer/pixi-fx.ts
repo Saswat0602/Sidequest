@@ -1,8 +1,10 @@
-import type { Graphics } from 'pixi.js';
+import { Container, Sprite, type Texture } from 'pixi.js';
 import { POWERUPS } from '#lib/games/nebula-dash/game/catalog.js';
 import type { NebulaSimulation } from '#lib/games/nebula-dash/game/engine.js';
+import { ARC_CAP, BEAM_CAP, ENEMY_CAP, SHOCKWAVE_CAP } from '#lib/games/nebula-dash/game/pools.js';
 import type { EnemySlot, PowerupId, SpriteKey } from '#lib/games/nebula-dash/game/types.js';
 import { hexToPixiColor, type NebulaPalette } from '#lib/games/nebula-dash/renderer/palette.js';
+import type { NebulaTextureBank } from '#lib/games/nebula-dash/renderer/sprites.js';
 
 export const POWERUP_SPRITE_KEYS: Readonly<Record<PowerupId, SpriteKey>> = {
 	overdrive: 'pu_overdrive',
@@ -12,6 +14,11 @@ export const POWERUP_SPRITE_KEYS: Readonly<Record<PowerupId, SpriteKey>> = {
 	chrono: 'pu_chrono',
 	repair: 'pu_repair'
 };
+
+const TELEGRAPH_CAP = 12;
+const BEACON_CAP = 16;
+const SNIPER_SIGHT_CAP = 12;
+const TURRET_CAP = 2;
 
 export function lerpNum(prev: number, curr: number, alpha: number): number {
 	return prev + (curr - prev) * alpha;
@@ -24,209 +31,445 @@ export function lerpAngle(prev: number, curr: number, alpha: number): number {
 	return prev + diff * alpha;
 }
 
-function drawBossTurretFx(
-	g: Graphics,
-	boss: EnemySlot,
-	bx: number,
-	by: number,
-	palette: NebulaPalette
-): void {
-	for (let t = 0; t < boss.turretCount; t += 1) {
-		const tr = t === 0 ? boss.turret0 : boss.turret1;
-		const tx = bx + tr.ox;
-		const ty = by + tr.oy;
-		const alive = tr.hp > 0;
-		g.circle(tx, ty, 13).fill({
-			color:
-				tr.flashTimer > 0 ? 0xffffff : alive ? palette.bossTurretAlive : palette.bossTurretDead,
-			alpha: alive ? 0.92 : 0.45
-		});
-		g.circle(tx, ty, 13).stroke({ color: 0x121211, width: 2 });
-		if (alive) {
-			if (tr.fireTimer < 0.55) {
-				const glow = 1 - Math.max(0, tr.fireTimer / 0.55);
-				g.circle(tx, ty, 17 + glow * 6).stroke({
-					color: palette.telegraph,
-					width: 2.2,
-					alpha: 0.4 + glow * 0.55
-				});
-			}
-			const bw = 34;
-			g.rect(tx - bw * 0.5, ty - 22, bw, 4).fill({ color: palette.bossBarBg });
-			g.rect(tx - bw * 0.5, ty - 22, bw * Math.max(0, tr.hp / tr.maxHp), 4).fill({
-				color: palette.bossTurretAlive
-			});
-		}
+function makePool(parent: Container, tex: Texture, cap: number, ax = 0.5, ay = 0.5): Sprite[] {
+	const out: Sprite[] = [];
+	for (let i = 0; i < cap; i += 1) {
+		const sp = new Sprite(tex);
+		sp.anchor.set(ax, ay);
+		sp.visible = false;
+		parent.addChild(sp);
+		out.push(sp);
 	}
+	return out;
 }
 
-export function drawVectorFx(
-	g: Graphics,
-	sim: NebulaSimulation,
-	px: number,
-	py: number,
-	alpha: number,
-	palette: NebulaPalette
+function positionSegment(
+	sp: Sprite,
+	x1: number,
+	y1: number,
+	x2: number,
+	y2: number,
+	thickness: number,
+	tint: number,
+	alpha: number
 ): void {
-	g.clear();
-	const p = sim.player;
+	const dx = x2 - x1;
+	const dy = y2 - y1;
+	const len = Math.hypot(dx, dy);
+	sp.visible = true;
+	sp.position.set(x1, y1);
+	sp.rotation = Math.atan2(dy, dx);
+	sp.width = Math.max(1, len);
+	sp.height = Math.max(1, thickness);
+	sp.tint = tint;
+	sp.alpha = alpha;
+}
 
-	if (p.shield > 0) {
-		const ratio = p.shield / Math.max(1, p.maxShield);
-		g.circle(px, py, 32).stroke({
-			color: p.powerups.shield > 0 ? palette.shieldSurge : palette.shieldRing,
-			width: p.powerups.shield > 0 ? 3 : 1.75,
-			alpha: 0.25 + ratio * 0.45
-		});
-	}
-	if (p.grazeFlashTimer > 0) {
-		g.circle(px, py, 44).stroke({
-			color: palette.grazeRing,
-			width: 2,
-			alpha: Math.min(0.8, p.grazeFlashTimer * 3.5)
-		});
+/** Pure sprite-backed FX layer (zero per-frame Graphics.clear() or earcut tessellation). */
+export class NebulaFxRig {
+	readonly layer = new Container();
+	private readonly shieldDome: Sprite;
+	private readonly grazeRing: Sprite;
+	private readonly empReadyRing: Sprite;
+	private readonly dashBg: Sprite;
+	private readonly dashFill: Sprite;
+	private readonly empBg: Sprite;
+	private readonly empFill: Sprite;
+	private readonly telegraphs: Sprite[];
+	private readonly beacons: Sprite[];
+	private readonly eliteRings: Sprite[];
+	private readonly sniperSights: Sprite[];
+	private readonly enemyHpBg: Sprite[];
+	private readonly enemyHpFill: Sprite[];
+	private readonly turretSprites: Sprite[];
+	private readonly turretHalos: Sprite[];
+	private readonly turretHpBg: Sprite[];
+	private readonly turretHpFill: Sprite[];
+	private readonly shockwaves: Sprite[];
+	private readonly beamGlows: Sprite[];
+	private readonly beamCores: Sprite[];
+	private readonly arcSegs: Sprite[];
+
+	constructor(bank: NebulaTextureBank) {
+		const ringTex = bank.sprites.vfx_emp_ring;
+		const shieldTex = bank.sprites.vfx_shield_dome;
+		const whiteTex = bank.whitePixel;
+		const sightTex = bank.sprites.env_laser_telegraph;
+		const turretTex = bank.sprites.env_boss_turret;
+
+		this.telegraphs = makePool(this.layer, whiteTex, TELEGRAPH_CAP, 0.5, 0);
+		this.beacons = makePool(this.layer, ringTex, BEACON_CAP);
+		this.eliteRings = makePool(this.layer, ringTex, ENEMY_CAP);
+		this.sniperSights = makePool(this.layer, sightTex, SNIPER_SIGHT_CAP, 0.5, 0);
+		this.shockwaves = makePool(this.layer, ringTex, SHOCKWAVE_CAP);
+		this.beamGlows = makePool(this.layer, bank.sprites.wpn_boss_laser, BEAM_CAP, 0.5, 0);
+		this.beamCores = makePool(this.layer, whiteTex, BEAM_CAP, 0, 0.5);
+		this.arcSegs = makePool(this.layer, whiteTex, ARC_CAP * 2, 0, 0.5);
+
+		this.turretHalos = makePool(this.layer, ringTex, TURRET_CAP);
+		this.turretSprites = makePool(this.layer, turretTex, TURRET_CAP);
+		this.turretHpBg = makePool(this.layer, whiteTex, TURRET_CAP, 0, 0.5);
+		this.turretHpFill = makePool(this.layer, whiteTex, TURRET_CAP, 0, 0.5);
+
+		this.enemyHpBg = makePool(this.layer, whiteTex, ENEMY_CAP, 0, 0.5);
+		this.enemyHpFill = makePool(this.layer, whiteTex, ENEMY_CAP, 0, 0.5);
+
+		this.shieldDome = new Sprite(shieldTex);
+		this.shieldDome.anchor.set(0.5);
+		this.grazeRing = new Sprite(ringTex);
+		this.grazeRing.anchor.set(0.5);
+		this.empReadyRing = new Sprite(ringTex);
+		this.empReadyRing.anchor.set(0.5);
+		this.dashBg = new Sprite(whiteTex);
+		this.dashBg.anchor.set(0.5, 1);
+		this.dashFill = new Sprite(whiteTex);
+		this.dashFill.anchor.set(0.5, 1);
+		this.empBg = new Sprite(whiteTex);
+		this.empBg.anchor.set(0.5, 1);
+		this.empFill = new Sprite(whiteTex);
+		this.empFill.anchor.set(0.5, 1);
+
+		this.layer.addChild(
+			this.shieldDome,
+			this.grazeRing,
+			this.empReadyRing,
+			this.dashBg,
+			this.dashFill,
+			this.empBg,
+			this.empFill
+		);
 	}
 
-	// Diegetic Dash (left arc) and EMP (right arc) around the fighter so eyes stay on bullets
-	const dashReady = Math.max(0, Math.min(1, 1 - p.dashCooldown / 1.4));
-	if (dashReady < 0.995) {
-		const dashStart = Math.PI * 0.72;
-		g.moveTo(px + Math.cos(dashStart) * 37, py + Math.sin(dashStart) * 37)
-			.arc(px, py, 37, dashStart, dashStart + Math.PI * 0.56 * dashReady)
-			.stroke({
-				color: 0xa8dce0,
-				width: 2,
-				alpha: 0.55
-			});
-	}
-	const empFrac = Math.max(0, Math.min(1, p.empCharge / 100));
-	if (empFrac > 0.04) {
-		const empEnd = Math.PI * 0.28 - Math.PI * 0.56 * empFrac;
-		g.moveTo(px + Math.cos(empEnd) * 37, py + Math.sin(empEnd) * 37)
-			.arc(px, py, 37, empEnd, Math.PI * 0.28)
-			.stroke({
-				color: palette.shieldRing,
-				width: empFrac >= 1 ? 2.8 : 2,
-				alpha: empFrac >= 1 ? 0.55 + 0.35 * Math.sin(sim.simTime * 10) : 0.42
-			});
+	sync(sim: NebulaSimulation, px: number, py: number, alpha: number, palette: NebulaPalette): void {
+		this.syncPlayerIndicators(sim, px, py, palette);
+		this.syncTelegraphsAndBeacons(sim, alpha, palette);
+		this.syncEnemiesAndTurrets(sim, px, py, alpha, palette);
+		this.syncShockwavesBeamsArcs(sim, alpha, palette);
 	}
 
-	// Enemy spawn telegraphing chevrons (0.45s lead-in before pincer/sniper/heavy spawns)
-	for (let i = 0; i < sim.telegraphs.length; i += 1) {
-		const tg = sim.telegraphs[i];
-		if (!tg.active) continue;
-		const t = 1 - Math.max(0, tg.remaining / Math.max(0.01, tg.duration));
-		const tc =
-			tg.kind === 'sniper' || tg.kind === 'carrier' ? palette.bossTurretAlive : palette.telegraph;
-		const alphaLine = 0.2 + t * 0.55;
-		g.moveTo(tg.x, 8)
-			.lineTo(tg.x, 96)
-			.stroke({ color: tc, width: 1.5, alpha: alphaLine * 0.55 });
-		g.moveTo(tg.x - 10, 18 + t * 18)
-			.lineTo(tg.x, 30 + t * 18)
-			.lineTo(tg.x + 10, 18 + t * 18)
-			.stroke({ color: tc, width: 2.2, alpha: alphaLine });
-	}
-
-	// Power-up pickup beacon rings so drops stay crisp inside bullet curtains
-	const pulse = 0.5 + 0.5 * Math.sin(sim.simTime * 7.5);
-	for (let i = 0; i < sim.pools.pickups.length; i += 1) {
-		const o = sim.pools.pickups[i];
-		if (!o.active || o.kind !== 'powerup') continue;
-		const ox = lerpNum(o.prevX, o.x, alpha);
-		const oy = lerpNum(o.prevY, o.y, alpha);
-		const pColor = hexToPixiColor(POWERUPS[o.powerupId].color);
-		g.circle(ox, oy, 20 + pulse * 5).stroke({
-			color: pColor,
-			width: 2,
-			alpha: 0.45 + pulse * 0.4
-		});
-	}
-
-	// Sniper telegraphs, elite gold rings, enemy health bars & boss turret pips
-	for (let i = 0; i < sim.pools.enemies.length; i += 1) {
-		const e = sim.pools.enemies[i];
-		if (!e.active || e.pendingKill) continue;
-		const ex = lerpNum(e.prevX, e.x, alpha);
-		const ey = lerpNum(e.prevY, e.y, alpha);
-		if (e.isElite && !e.isBoss) {
-			g.circle(ex, ey, e.radius + 7).stroke({
-				color: palette.scrapColor,
-				width: 1.8,
-				alpha: 0.72
-			});
+	private syncPlayerIndicators(
+		sim: NebulaSimulation,
+		px: number,
+		py: number,
+		palette: NebulaPalette
+	): void {
+		const p = sim.player;
+		this.shieldDome.visible = p.shield > 0;
+		if (p.shield > 0) {
+			const ratio = p.shield / Math.max(1, p.maxShield);
+			const surge = p.powerups.shield > 0;
+			this.shieldDome.position.set(px, py);
+			this.shieldDome.width = surge ? 76 : 68;
+			this.shieldDome.height = surge ? 76 : 68;
+			this.shieldDome.tint = surge ? palette.shieldSurge : palette.shieldRing;
+			this.shieldDome.alpha = (surge ? 0.45 : 0.22) + ratio * 0.36;
 		}
-		if (e.kind === 'sniper' && e.telegraphTimer > 0) {
-			const lx = ex + Math.cos(e.aimAngle) * 1100;
-			const ly = ey + Math.sin(e.aimAngle) * 1100;
-			g.moveTo(ex, ey).lineTo(lx, ly).stroke({ color: palette.telegraph, width: 1.8, alpha: 0.68 });
+		this.grazeRing.visible = p.grazeFlashTimer > 0;
+		if (p.grazeFlashTimer > 0) {
+			this.grazeRing.position.set(px, py);
+			this.grazeRing.width = 88;
+			this.grazeRing.height = 88;
+			this.grazeRing.tint = palette.grazeRing;
+			this.grazeRing.alpha = Math.min(0.8, p.grazeFlashTimer * 3.5);
 		}
-		if (!e.isBoss && e.hp < e.maxHp) {
-			const bw = Math.max(26, e.drawW * 0.72);
-			const bx = ex - bw * 0.5;
-			const by = ey - e.drawH * 0.55 - 8;
-			g.rect(bx, by, bw, 4).fill({ color: palette.bossBarBg, alpha: 0.85 });
-			g.rect(bx, by, bw * Math.max(0, e.hp / e.maxHp), 4).fill({
-				color: hexToPixiColor(e.color),
-				alpha: 0.92
-			});
+		const dashReady = Math.max(0, Math.min(1, 1 - p.dashCooldown / 1.4));
+		const showDash = dashReady < 0.995;
+		this.dashBg.visible = showDash;
+		this.dashFill.visible = showDash;
+		if (showDash) {
+			const bx = px - 36;
+			const by = py + 15;
+			this.dashBg.position.set(bx, by);
+			this.dashBg.width = 3;
+			this.dashBg.height = 30;
+			this.dashBg.tint = palette.bossBarBg;
+			this.dashBg.alpha = 0.65;
+			this.dashFill.position.set(bx, by);
+			this.dashFill.width = 3;
+			this.dashFill.height = Math.max(1, 30 * dashReady);
+			this.dashFill.tint = 0xa8dce0;
+			this.dashFill.alpha = 0.85;
 		}
-		if (e.isBoss && e.turretCount > 0) {
-			drawBossTurretFx(g, e, ex, ey, palette);
+		const empFrac = Math.max(0, Math.min(1, p.empCharge / 100));
+		const showEmp = empFrac > 0.04;
+		this.empBg.visible = showEmp;
+		this.empFill.visible = showEmp;
+		if (showEmp) {
+			const bx = px + 36;
+			const by = py + 15;
+			this.empBg.position.set(bx, by);
+			this.empBg.width = 3;
+			this.empBg.height = 30;
+			this.empBg.tint = palette.bossBarBg;
+			this.empBg.alpha = 0.65;
+			this.empFill.position.set(bx, by);
+			this.empFill.width = 3;
+			this.empFill.height = Math.max(1, 30 * empFrac);
+			this.empFill.tint = palette.shieldRing;
+			this.empFill.alpha = empFrac >= 1 ? 0.65 + 0.3 * Math.sin(sim.simTime * 10) : 0.72;
+		}
+		this.empReadyRing.visible = empFrac >= 1;
+		if (empFrac >= 1) {
+			const pulse = 74 + Math.sin(sim.simTime * 8) * 6;
+			this.empReadyRing.position.set(px, py);
+			this.empReadyRing.width = pulse;
+			this.empReadyRing.height = pulse;
+			this.empReadyRing.tint = palette.shieldRing;
+			this.empReadyRing.alpha = 0.25 + 0.18 * Math.sin(sim.simTime * 10);
 		}
 	}
 
-	// Shockwaves
-	for (let i = 0; i < sim.pools.shockwaves.length; i += 1) {
-		const sw = sim.pools.shockwaves[i];
-		if (!sw.active) continue;
-		const r = lerpNum(sw.prevRadius, sw.radius, alpha);
-		const ratio = Math.max(0, sw.life / Math.max(0.01, sw.maxLife));
-		g.circle(sw.x, sw.y, r).stroke({
-			color: hexToPixiColor(sw.color),
-			width: Math.max(1, sw.lineWidth * ratio),
-			alpha: ratio * 0.85
-		});
+	private syncTelegraphsAndBeacons(
+		sim: NebulaSimulation,
+		alpha: number,
+		palette: NebulaPalette
+	): void {
+		let tgIdx = 0;
+		for (let i = 0; i < sim.telegraphs.length && tgIdx < TELEGRAPH_CAP; i += 1) {
+			const tg = sim.telegraphs[i];
+			if (!tg.active) continue;
+			const sp = this.telegraphs[tgIdx++];
+			const t = 1 - Math.max(0, tg.remaining / Math.max(0.01, tg.duration));
+			sp.visible = true;
+			sp.position.set(tg.x, 8);
+			sp.width = 2 + t * 2;
+			sp.height = 84;
+			sp.tint =
+				tg.kind === 'sniper' || tg.kind === 'carrier' ? palette.bossTurretAlive : palette.telegraph;
+			sp.alpha = 0.22 + t * 0.52;
+		}
+		for (let i = tgIdx; i < TELEGRAPH_CAP; i += 1) this.telegraphs[i].visible = false;
+
+		const pulse = 0.5 + 0.5 * Math.sin(sim.simTime * 7.5);
+		let bIdx = 0;
+		for (let i = 0; i < sim.pools.pickups.length && bIdx < BEACON_CAP; i += 1) {
+			const o = sim.pools.pickups[i];
+			if (!o.active || o.kind !== 'powerup') continue;
+			const sp = this.beacons[bIdx++];
+			const sz = 44 + pulse * 10;
+			sp.visible = true;
+			sp.position.set(lerpNum(o.prevX, o.x, alpha), lerpNum(o.prevY, o.y, alpha));
+			sp.width = sz;
+			sp.height = sz;
+			sp.tint = hexToPixiColor(POWERUPS[o.powerupId].color);
+			sp.alpha = 0.42 + pulse * 0.35;
+		}
+		for (let i = bIdx; i < BEACON_CAP; i += 1) this.beacons[i].visible = false;
 	}
 
-	// Boss sweeping beams
-	if (sim.bossSlot && sim.bossSlot.active && !sim.bossSlot.pendingKill) {
-		const bx = lerpNum(sim.bossSlot.prevX, sim.bossSlot.x, alpha);
-		const by = lerpNum(sim.bossSlot.prevY, sim.bossSlot.y, alpha);
+	private syncEnemiesAndTurrets(
+		sim: NebulaSimulation,
+		px: number,
+		py: number,
+		alpha: number,
+		palette: NebulaPalette
+	): void {
+		let sIdx = 0;
+		let bossRef: EnemySlot | null = null;
+		let bx = 0;
+		let by = 0;
+		for (let i = 0; i < sim.pools.enemies.length; i += 1) {
+			const e = sim.pools.enemies[i];
+			const ring = this.eliteRings[i];
+			const hpBg = this.enemyHpBg[i];
+			const hpFill = this.enemyHpFill[i];
+			if (!e.active || e.pendingKill) {
+				ring.visible = false;
+				hpBg.visible = false;
+				hpFill.visible = false;
+				continue;
+			}
+			const ex = lerpNum(e.prevX, e.x, alpha);
+			const ey = lerpNum(e.prevY, e.y, alpha);
+			if (e.isElite && !e.isBoss) {
+				ring.visible = true;
+				ring.position.set(ex, ey);
+				const rsz = (e.radius + 9) * 2;
+				ring.width = rsz;
+				ring.height = rsz;
+				ring.tint = palette.scrapColor;
+				ring.alpha = 0.65;
+			} else {
+				ring.visible = false;
+			}
+			if (e.kind === 'sniper' && e.telegraphTimer > 0 && sIdx < SNIPER_SIGHT_CAP) {
+				const sight = this.sniperSights[sIdx++];
+				sight.visible = true;
+				sight.position.set(ex, ey);
+				sight.rotation = e.aimAngle - Math.PI * 0.5;
+				sight.width = 18;
+				sight.height = 1100;
+				sight.tint = palette.telegraph;
+				sight.alpha = 0.55;
+			}
+			if (!e.isBoss && e.hp < e.maxHp) {
+				const bw = Math.max(26, e.drawW * 0.72);
+				const barX = ex - bw * 0.5;
+				const barY = ey - e.drawH * 0.55 - 8;
+				hpBg.visible = true;
+				hpBg.position.set(barX, barY);
+				hpBg.width = bw;
+				hpBg.height = 4;
+				hpBg.tint = palette.bossBarBg;
+				hpBg.alpha = 0.85;
+				hpFill.visible = true;
+				hpFill.position.set(barX, barY);
+				hpFill.width = Math.max(1, bw * Math.max(0, e.hp / e.maxHp));
+				hpFill.height = 4;
+				hpFill.tint = hexToPixiColor(e.color);
+				hpFill.alpha = 0.92;
+			} else {
+				hpBg.visible = false;
+				hpFill.visible = false;
+			}
+			if (e.isBoss && e.turretCount > 0) {
+				bossRef = e;
+				bx = ex;
+				by = ey;
+			}
+		}
+		for (let i = sIdx; i < SNIPER_SIGHT_CAP; i += 1) this.sniperSights[i].visible = false;
+
+		for (let t = 0; t < TURRET_CAP; t += 1) {
+			const sp = this.turretSprites[t];
+			const halo = this.turretHalos[t];
+			const hpBg = this.turretHpBg[t];
+			const hpFill = this.turretHpFill[t];
+			if (!bossRef || t >= bossRef.turretCount) {
+				sp.visible = false;
+				halo.visible = false;
+				hpBg.visible = false;
+				hpFill.visible = false;
+				continue;
+			}
+			const tr = t === 0 ? bossRef.turret0 : bossRef.turret1;
+			const tx = bx + tr.ox;
+			const ty = by + tr.oy;
+			const alive = tr.hp > 0;
+			sp.visible = true;
+			sp.position.set(tx, ty);
+			sp.width = 34;
+			sp.height = 38;
+			sp.rotation = alive ? Math.atan2(py - ty, px - tx) - Math.PI * 0.5 : 0;
+			sp.tint = tr.flashTimer > 0 ? 0xffffff : alive ? 0xffffff : palette.bossTurretDead;
+			sp.alpha = alive ? 0.95 : 0.42;
+
+			if (alive && tr.fireTimer < 0.55) {
+				const glow = 1 - Math.max(0, tr.fireTimer / 0.55);
+				halo.visible = true;
+				halo.position.set(tx, ty);
+				const hs = 38 + glow * 16;
+				halo.width = hs;
+				halo.height = hs;
+				halo.tint = palette.telegraph;
+				halo.alpha = 0.35 + glow * 0.5;
+			} else {
+				halo.visible = false;
+			}
+			hpBg.visible = alive;
+			hpFill.visible = alive;
+			if (alive) {
+				const bw = 34;
+				hpBg.position.set(tx - bw * 0.5, ty - 24);
+				hpBg.width = bw;
+				hpBg.height = 4;
+				hpBg.tint = palette.bossBarBg;
+				hpBg.alpha = 0.88;
+				hpFill.position.set(tx - bw * 0.5, ty - 24);
+				hpFill.width = Math.max(1, bw * Math.max(0, tr.hp / Math.max(1, tr.maxHp)));
+				hpFill.height = 4;
+				hpFill.tint = palette.bossTurretAlive;
+				hpFill.alpha = 0.95;
+			}
+		}
+	}
+
+	private syncShockwavesBeamsArcs(
+		sim: NebulaSimulation,
+		alpha: number,
+		palette: NebulaPalette
+	): void {
+		for (let i = 0; i < sim.pools.shockwaves.length; i += 1) {
+			const sw = sim.pools.shockwaves[i];
+			const sp = this.shockwaves[i];
+			if (!sw.active) {
+				sp.visible = false;
+				continue;
+			}
+			const r = lerpNum(sw.prevRadius, sw.radius, alpha);
+			const ratio = Math.max(0, sw.life / Math.max(0.01, sw.maxLife));
+			sp.visible = true;
+			sp.position.set(sw.x, sw.y);
+			sp.width = r * 2;
+			sp.height = r * 2;
+			sp.tint = hexToPixiColor(sw.color);
+			sp.alpha = ratio * 0.85;
+		}
+
+		const boss =
+			sim.bossSlot && sim.bossSlot.active && !sim.bossSlot.pendingKill ? sim.bossSlot : null;
+		const bx = boss ? lerpNum(boss.prevX, boss.x, alpha) : 0;
+		const by = boss ? lerpNum(boss.prevY, boss.y, alpha) : 0;
 		for (let i = 0; i < sim.pools.beams.length; i += 1) {
 			const bm = sim.pools.beams[i];
-			if (!bm.active) continue;
+			const glow = this.beamGlows[i];
+			const core = this.beamCores[i];
+			if (!boss || !bm.active) {
+				glow.visible = false;
+				core.visible = false;
+				continue;
+			}
 			const ang = lerpAngle(bm.prevAngle, bm.angle, alpha);
 			const sx = bx + bm.ox;
 			const sy = by + bm.oy;
-			const ex = sx + Math.cos(ang) * 1200;
-			const ey = sy + Math.sin(ang) * 1200;
 			if (bm.telegraph > 0) {
-				g.moveTo(sx, sy).lineTo(ex, ey).stroke({
-					color: palette.telegraph,
-					width: 3,
-					alpha: 0.65
-				});
+				glow.visible = false;
+				positionSegment(
+					core,
+					sx,
+					sy,
+					sx + Math.cos(ang) * 1200,
+					sy + Math.sin(ang) * 1200,
+					3,
+					palette.telegraph,
+					0.65
+				);
 			} else {
-				const bColor = hexToPixiColor(bm.color);
-				g.moveTo(sx, sy).lineTo(ex, ey).stroke({ color: bColor, width: bm.width, alpha: 0.72 });
-				g.moveTo(sx, sy)
-					.lineTo(ex, ey)
-					.stroke({ color: 0xffffff, width: bm.width * 0.35, alpha: 0.88 });
+				glow.visible = true;
+				glow.position.set(sx, sy);
+				glow.rotation = ang - Math.PI * 0.5;
+				glow.width = bm.width * 1.45;
+				glow.height = 1200;
+				glow.tint = hexToPixiColor(bm.color);
+				glow.alpha = 0.72;
+				positionSegment(
+					core,
+					sx,
+					sy,
+					sx + Math.cos(ang) * 1200,
+					sy + Math.sin(ang) * 1200,
+					Math.max(2, bm.width * 0.35),
+					0xffffff,
+					0.88
+				);
 			}
 		}
-	}
 
-	// Chain lightning arcs
-	for (let i = 0; i < sim.pools.arcs.length; i += 1) {
-		const arc = sim.pools.arcs[i];
-		if (!arc.active) continue;
-		const ratio = Math.max(0, arc.life / Math.max(0.01, arc.maxLife));
-		const mx = (arc.x1 + arc.x2) * 0.5 + ((i & 1) === 0 ? 12 : -12);
-		const my = (arc.y1 + arc.y2) * 0.5 + ((i & 2) === 0 ? -9 : 9);
-		g.moveTo(arc.x1, arc.y1)
-			.lineTo(mx, my)
-			.lineTo(arc.x2, arc.y2)
-			.stroke({ color: palette.arcCore, width: 2.6 * ratio, alpha: ratio });
+		for (let i = 0; i < sim.pools.arcs.length; i += 1) {
+			const arc = sim.pools.arcs[i];
+			const s0 = this.arcSegs[i * 2];
+			const s1 = this.arcSegs[i * 2 + 1];
+			if (!arc.active) {
+				s0.visible = false;
+				s1.visible = false;
+				continue;
+			}
+			const ratio = Math.max(0, arc.life / Math.max(0.01, arc.maxLife));
+			const mx = (arc.x1 + arc.x2) * 0.5 + ((i & 1) === 0 ? 12 : -12);
+			const my = (arc.y1 + arc.y2) * 0.5 + ((i & 2) === 0 ? -9 : 9);
+			const w = Math.max(1, 2.6 * ratio);
+			positionSegment(s0, arc.x1, arc.y1, mx, my, w, palette.arcCore, ratio);
+			positionSegment(s1, mx, my, arc.x2, arc.y2, w, palette.arcCore, ratio);
+		}
 	}
 }

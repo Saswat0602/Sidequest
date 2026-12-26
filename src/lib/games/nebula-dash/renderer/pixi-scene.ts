@@ -91,10 +91,6 @@ export class NebulaPixiScene {
 			this.mountCanvas(host);
 			this.initialized = true;
 			this.layoutWorld();
-			// Incrementally bake boss, projectile, VFX, and env sprites off the initial paint.
-			void bank.bakeCombatExtras(this.pixi.signal).catch((error: unknown) => {
-				if (error instanceof DOMException && error.name === 'AbortError') return;
-			});
 		} catch (error: unknown) {
 			if (this.pixi.signal.aborted) return;
 			this.destroy();
@@ -161,8 +157,9 @@ export class NebulaPixiScene {
 	}
 
 	private layoutWorld(): void {
-		const topPad = this.width < 640 ? 112 : 48;
-		const botPad = 14;
+		const isMobile = this.width < 640;
+		const topPad = isMobile ? 116 : 84;
+		const botPad = isMobile ? 68 : 14;
 		const usableH = Math.max(200, this.height - topPad - botPad);
 		const usableW = Math.max(240, this.width - 16);
 		this.worldScale = Math.min(usableW / NEBULA_WORLD_W, usableH / NEBULA_WORLD_H);
@@ -172,6 +169,10 @@ export class NebulaPixiScene {
 			this.rig.worldLayer.scale.set(this.worldScale);
 			this.rig.worldLayer.position.set(this.worldOffsetX, this.worldOffsetY);
 		}
+	}
+
+	getWorldOffsetX(): number {
+		return this.worldOffsetX;
 	}
 
 	screenToWorld(clientX: number, clientY: number): { x: number; y: number } | null {
@@ -228,14 +229,15 @@ export class NebulaPixiScene {
 		this.rig.worldLayer.position.set(this.worldOffsetX + sx, this.worldOffsetY + sy);
 
 		const fl = this.rig.flashOverlay;
-		fl.clear();
 		if (this.flashAlpha > 0.01) {
-			fl.rect(0, 0, this.width, this.height).fill({
-				color: this.flashColor,
-				alpha: this.flashAlpha
-			});
+			fl.visible = true;
+			fl.width = this.width;
+			fl.height = this.height;
+			fl.tint = this.flashColor;
+			fl.alpha = this.flashAlpha;
 			this.flashAlpha *= Math.exp(-7 * dt);
 		} else {
+			fl.visible = false;
 			this.flashAlpha = 0;
 		}
 
