@@ -82,6 +82,7 @@ import {
 	type ShipClassId,
 	type ShopUpgradeId
 } from '#lib/games/nebula-dash/game/types.js';
+import { buildScriptedWaveQueue } from '#lib/games/nebula-dash/game/stage-scripts.js';
 import { buildWaveQueue, type WaveSpawnEntry } from '#lib/games/nebula-dash/game/waves.js';
 import { fireAuxiliaryWeapons, firePrimaryWeapons } from '#lib/games/nebula-dash/game/weapons.js';
 
@@ -482,7 +483,12 @@ export class NebulaSimulation {
 		this.waveIndex = waveIdx;
 		const waveDef = this.currentSector.waves[waveIdx];
 		if (!waveDef) return;
-		this.spawnQueue = buildWaveQueue(waveDef, DIFFICULTIES[this.difficulty], this.rng);
+		const diff = DIFFICULTIES[this.difficulty];
+		const scripted =
+			!this.bossRush && !this.endlessMode
+				? buildScriptedWaveQueue(this.sectorIndex, waveIdx, diff)
+				: null;
+		this.spawnQueue = scripted ?? buildWaveQueue(waveDef, diff, this.rng);
 		this.waveTotalEnemies = Math.max(1, this.spawnQueue.length);
 		this.spawnTimer = 0.5;
 		if (announce) {

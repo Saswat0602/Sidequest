@@ -25,6 +25,11 @@ import {
 	CAMPAIGN_SECTOR_COUNT,
 	CAMPAIGN_SECTORS
 } from '#lib/games/nebula-dash/game/sectors.js';
+import { buildScriptedWaveQueue } from '#lib/games/nebula-dash/game/stage-scripts.js';
+import {
+	NebulaGhostRecorder,
+	sampleGhostAtTime
+} from '#lib/games/nebula-dash/progression/replay-ghost.js';
 import {
 	createMulberry32,
 	NEBULA_WORLD_H,
@@ -102,5 +107,25 @@ describe('Nebula Dash config, sectors, PRNG, and object pools', () => {
 		expect(pools.countActive(pools.playerBullets)).toBe(1);
 		pools.clearAll();
 		expect(pools.countActive(pools.playerBullets)).toBe(0);
+	});
+
+	it('provides hand-authored scripted queues for Sectors 1-6 and interpolates ghost replays', () => {
+		const s1w1 = buildScriptedWaveQueue(0, 0, DIFFICULTIES.ace);
+		const s6w2 = buildScriptedWaveQueue(5, 1, DIFFICULTIES.nightmare);
+		const endless = buildScriptedWaveQueue(6, 0, DIFFICULTIES.ace);
+		expect(s1w1 && s1w1.length).toBeGreaterThanOrEqual(10);
+		expect(s6w2 && s6w2.length).toBeGreaterThanOrEqual(14);
+		expect(endless).toBeNull();
+
+		const rec = new NebulaGhostRecorder();
+		rec.reset();
+		rec.record(0, 200, 700, 0);
+		rec.record(500, 400, 600, 0.2);
+		const pose = { active: false, x: 0, y: 0, tilt: 0 };
+		sampleGhostAtTime({ score: 1000, samples: rec.getSamples() }, 250, pose);
+		expect(pose.active).toBe(true);
+		expect(pose.x).toBeCloseTo(300, 0);
+		expect(pose.y).toBeCloseTo(650, 0);
+		expect(pose.tilt).toBeCloseTo(0.1, 2);
 	});
 });

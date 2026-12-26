@@ -1,7 +1,15 @@
 import { NebulaSimulation } from '#lib/games/nebula-dash/game/engine.js';
-import type { FleetShipId } from '#lib/games/nebula-dash/game/fleet-catalog.js';
+import { FLEET_SHIPS, type FleetShipId } from '#lib/games/nebula-dash/game/fleet-catalog.js';
 import type { DifficultyId, ModuleId, ShopUpgradeId } from '#lib/games/nebula-dash/game/types.js';
 import { readNebulaEconomy } from '#lib/games/nebula-dash/progression/economy.js';
+import {
+	loadNebulaGhost,
+	NebulaGhostRecorder,
+	sampleGhostAtTime,
+	saveNebulaGhostIfBest,
+	type NebulaGhostPose,
+	type NebulaGhostRecording
+} from '#lib/games/nebula-dash/progression/replay-ghost.js';
 import { createDefaultNebulaSave } from '#lib/games/nebula-dash/progression/save.js';
 import type { NebulaSaveData } from '#lib/games/nebula-dash/progression/types.js';
 import type { ShipSkinId } from '#lib/games/nebula-dash/renderer/assets/skins.js';
@@ -62,6 +70,9 @@ export function createNebulaDashGame(): PlayableGame {
 	let rewardView: RunRewardViewState = { status: 'idle', summary: null };
 	let ranked: ReturnType<typeof createRankedRun> | undefined;
 	let notifyShell: (() => void) | null = null;
+	const ghostRecorder = new NebulaGhostRecorder();
+	const ghostPose: NebulaGhostPose = { active: false, x: 0, y: 0, tilt: 0 };
+	let activeGhost: NebulaGhostRecording | null = null;
 	const cleanups: (() => void)[] = [];
 
 	const isRunningPhase = (): boolean => sim.phase === 'playing' || sim.phase === 'warping';
@@ -157,6 +168,7 @@ export function createNebulaDashGame(): PlayableGame {
 		});
 		save = out.save;
 		rewardView = out.rewardView;
+		saveNebulaGhostIfBest(sim.difficulty, sim.score, ghostRecorder.getSamples());
 		if (out.leveledUp) audio.playUi('sector_clear_fanfare', save.muted);
 		stateController?.save(save);
 		if (activeAccount !== null) void stateController?.sync();
@@ -180,6 +192,9 @@ export function createNebulaDashGame(): PlayableGame {
 		stateController?.save(save);
 		sim.autoFire = save.autoFire;
 		sim.startRun(diff, prep.startShip, prep.seed, daily, rush, prep.economyConfig);
+		ghostRecorder.reset();
+		activeGhost = rush ? null : loadNebulaGhost(diff);
+		scene?.setGhostPose(false, 0, 0, 0, 'player_valkyrie');
 		ranked?.start(rush ? 'boss-rush' : diff);
 		audio.playUi('difficulty_select', save.muted);
 		syncSceneHud();
@@ -220,6 +235,8 @@ export function createNebulaDashGame(): PlayableGame {
 		stopLoop();
 		economyError = null;
 		rewardView = { status: 'idle', summary: null };
+		activeGhost = null;
+		scene?.setGhostPose(false, 0, 0, 0, 'player_valkyrie');
 		sim.returnToMenu();
 		syncSceneHud();
 	}
@@ -260,6 +277,15 @@ export function createNebulaDashGame(): PlayableGame {
 			}
 		});
 		if (ended) return;
+		ghostRecorder.record(sim.elapsedMs, sim.player.x, sim.player.y, sim.player.tilt);
+		sampleGhostAtTime(activeGhost, sim.elapsedMs, ghostPose);
+		scene.setGhostPose(
+			ghostPose.active,
+			ghostPose.x,
+			ghostPose.y,
+			ghostPose.tilt,
+			FLEET_SHIPS[sim.economy.activeFleetShip].sprite
+		);
 		syncAudio();
 		scene.render(sim, stepResult.alpha, dt);
 		syncHud(false);

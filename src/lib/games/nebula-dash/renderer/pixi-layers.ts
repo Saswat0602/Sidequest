@@ -56,6 +56,7 @@ export class NebulaLayerRig {
 	private readonly playerBullets: Sprite[];
 	private readonly enemyBullets: Sprite[];
 	private readonly particles: Sprite[];
+	private readonly ghostSprite: Sprite;
 	private readonly playerSprite: Sprite;
 	private readonly playerThruster: Sprite;
 	private readonly wingmen: [Sprite, Sprite];
@@ -110,6 +111,11 @@ export class NebulaLayerRig {
 		this.playerThruster = new Sprite(bank.sprites.vfx_thruster_jet);
 		this.playerThruster.anchor.set(0.5, 0.15);
 		this.playerThruster.blendMode = 'add';
+		this.ghostSprite = new Sprite(bank.sprites.player_valkyrie);
+		this.ghostSprite.anchor.set(0.5);
+		this.ghostSprite.visible = false;
+		this.ghostSprite.alpha = 0.22;
+		this.ghostSprite.tint = palette.shieldRing;
 		this.playerSprite = new Sprite(bank.sprites.player_valkyrie);
 		this.playerSprite.anchor.set(0.5);
 
@@ -120,7 +126,7 @@ export class NebulaLayerRig {
 		w0.visible = false;
 		w1.visible = false;
 		this.wingmen = [w0, w1];
-		this.actorLayer.addChild(this.playerThruster, w0, w1, this.playerSprite);
+		this.actorLayer.addChild(this.ghostSprite, this.playerThruster, w0, w1, this.playerSprite);
 
 		for (let i = 0; i < DRONE_SPRITE_CAP; i += 1) {
 			const d = new Sprite(bank.sprites.ally_wingman);
@@ -145,7 +151,24 @@ export class NebulaLayerRig {
 			this.afterimages[i].texture = this.bank.sparkDot;
 			this.afterimages[i].visible = false;
 		}
+		this.ghostSprite.texture = this.bank.sprites.player_valkyrie;
 		this.playerSprite.texture = this.bank.sprites.player_valkyrie;
+	}
+
+	syncGhost(
+		active: boolean,
+		x: number,
+		y: number,
+		tilt: number,
+		spriteKey: keyof NebulaTextureBank['sprites']
+	): void {
+		this.ghostSprite.visible = active;
+		if (!active) return;
+		this.ghostSprite.texture = this.bank.sprites[spriteKey];
+		this.ghostSprite.position.set(x, y);
+		this.ghostSprite.width = 58;
+		this.ghostSprite.height = 58;
+		this.ghostSprite.rotation = tilt * 0.24;
 	}
 
 	drawCorridor(palette: NebulaPalette): void {

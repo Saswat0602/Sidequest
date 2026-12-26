@@ -175,6 +175,16 @@ export class NebulaPixiScene {
 		return this.worldOffsetX;
 	}
 
+	setGhostPose(
+		active: boolean,
+		x: number,
+		y: number,
+		tilt: number,
+		spriteKey: import('#lib/games/nebula-dash/game/types.js').SpriteKey
+	): void {
+		this.rig?.syncGhost(active, x, y, tilt, spriteKey);
+	}
+
 	screenToWorld(clientX: number, clientY: number): { x: number; y: number } | null {
 		const canvas = this.getCanvas();
 		if (!canvas) return null;
