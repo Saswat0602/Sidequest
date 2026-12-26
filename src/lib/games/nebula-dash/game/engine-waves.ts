@@ -109,7 +109,10 @@ export function buildSimSummary(
 			bannerRemaining: sim.bannerRemaining,
 			hangarDraftChoices: sim.hangarDraftChoices,
 			selectedDraftModule: sim.selectedDraftModule,
-			economy: sim.economy
+			economy: sim.economy,
+			shotsFired: sim.shotsFired,
+			shotsHit: sim.shotsHit,
+			hullHits: sim.totalHullHits
 		},
 		out,
 		powerupScratch

@@ -428,6 +428,8 @@ export class NebulaModals {
 
 		this.resultStats.replaceChildren();
 		const rows: [string, string][] = [
+			['Rank Grade', summary.rankGrade ?? 'C'],
+			['Accuracy', `${summary.accuracyPct ?? 0}%`],
 			['Kills', String(summary.kills)],
 			['Bosses', String(summary.bossesDefeated)],
 			['Max Combo', `×${summary.maxCombo.toFixed(1)}`],

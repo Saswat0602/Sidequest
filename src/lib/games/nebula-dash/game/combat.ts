@@ -164,6 +164,7 @@ function hitBossTurret(
 	const ty = boss.y + t.oy;
 	if (distSq(b.x, b.y, tx, ty) > (b.radius + t.radius) * (b.radius + t.radius)) return false;
 	markBulletHit(b, tid);
+	ev.shotsHit += 1;
 	t.hp -= b.damage;
 	t.flashTimer = 0.08;
 	ev.hitCrit = true;
@@ -259,6 +260,7 @@ export function stepPlayerBullets(
 				const limit = b.radius + e.radius;
 				if (distSq(b.x, b.y, e.x, e.y) > limit * limit) return false;
 				markBulletHit(b, e.uid);
+				ev.shotsHit += 1;
 				if (b.cryo > 0) {
 					e.chillTimer = 2.4;
 					e.chillFactor = Math.min(0.6, 0.28 + (b.cryo - 1) * 0.12);

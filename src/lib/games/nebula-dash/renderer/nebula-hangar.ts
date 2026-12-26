@@ -183,9 +183,11 @@ export class NebulaHangarOverlay {
 		if (key === this.lastKey) return;
 		this.lastKey = key;
 
+		const rankTag = summary.rankGrade ? ` · RANK ${summary.rankGrade}` : '';
+		const accTag = summary.accuracyPct !== undefined ? ` · ${summary.accuracyPct}% ACC` : '';
 		this.kickerEl.textContent = summary.nextSectorHasBoss
-			? `Sector ${summary.sectorNum} Cleared · Capital Boss Ahead`
-			: `Sector ${summary.sectorNum} Cleared`;
+			? `Sector ${summary.sectorNum} Cleared${rankTag}${accTag} · Capital Boss Ahead`
+			: `Sector ${summary.sectorNum} Cleared${rankTag}${accTag}`;
 		this.titleEl.textContent = `Next: ${summary.nextSectorName}`;
 		this.scrapEl.textContent = String(summary.scrap);
 		this.hullEl.textContent = `${Math.round(player.hull)}/${Math.round(player.maxHull)}`;

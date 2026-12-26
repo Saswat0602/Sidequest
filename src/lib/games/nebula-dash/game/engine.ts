@@ -109,6 +109,9 @@ export class NebulaSimulation {
 	lastComboMilestone = 1;
 	sectorIndex = 0;
 	sectorHullHits = 0;
+	totalHullHits = 0;
+	shotsFired = 0;
+	shotsHit = 0;
 	currentSector: SectorSpec = buildSectorSpec(0);
 	waveIndex = 0;
 	waveTotalEnemies = 1;
@@ -286,6 +289,9 @@ export class NebulaSimulation {
 		this.elitesDestroyed = 0;
 		this.bossesDefeated = 0;
 		this.grazeCount = 0;
+		this.shotsFired = 0;
+		this.shotsHit = 0;
+		this.totalHullHits = 0;
 		this.combo = 1.0;
 		this.maxCombo = 1.0;
 		this.comboTimer = 0;
@@ -387,6 +393,7 @@ export class NebulaSimulation {
 		const effDt = dt * chronoMult;
 		stepPlayerKinematics(this.player, input, this.stats, dt, this.rng, this.pools, this.events);
 		this.player.fireCooldown -= dt;
+		const preBullets = this.pools.countActive(this.pools.playerBullets);
 		if ((this.autoFire || input.firing) && this.player.fireCooldown <= 0) {
 			this.player.fireCooldown = this.stats.fireInterval;
 			firePrimaryWeapons(
@@ -410,7 +417,10 @@ export class NebulaSimulation {
 			this.events,
 			autoWingDrones
 		);
+		const postBullets = this.pools.countActive(this.pools.playerBullets);
+		if (postBullets > preBullets) this.shotsFired += postBullets - preBullets;
 		stepPlayerBullets(this.pools, this.player, this.bossSlot, dt, this.rng, this.events);
+		this.shotsHit += this.events.shotsHit;
 		stepEnemyBulletsAndBeams(
 			this.pools,
 			this.player,
@@ -528,6 +538,7 @@ export class NebulaSimulation {
 		const died = applyPlayerDamage(this.player, rawAmount, this.pools, this.rng, this.events);
 		if (!hadShield || this.events.playerHullHit) {
 			this.sectorHullHits += 1;
+			this.totalHullHits += 1;
 			this.combo = Math.max(1.0, Math.round((1 + (this.combo - 1) * 0.5) * 100) / 100);
 		} else {
 			this.combo = Math.max(1.0, Math.round((1 + (this.combo - 1) * 0.8) * 100) / 100);

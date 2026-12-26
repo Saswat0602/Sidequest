@@ -1,6 +1,7 @@
 import { ACTIVE_POWERUP_ORDER, POWERUPS } from '#lib/games/nebula-dash/game/catalog.js';
 import { computePowerupScaling } from '#lib/games/nebula-dash/game/armory-catalog.js';
 import { FLEET_SHIPS } from '#lib/games/nebula-dash/game/fleet-catalog.js';
+import { computeAccuracyPct, evaluateNebulaRankGrade } from '#lib/games/nebula-dash/game/rules.js';
 import type { RunEconomyState } from '#lib/games/nebula-dash/game/engine-progression.js';
 import type { NebulaRunSummary } from '#lib/games/nebula-dash/game/events.js';
 import type {
@@ -47,6 +48,9 @@ export interface SummarySource {
 	readonly hangarDraftChoices: readonly ModuleId[];
 	readonly selectedDraftModule: ModuleId | null;
 	readonly economy?: RunEconomyState;
+	readonly shotsFired?: number;
+	readonly shotsHit?: number;
+	readonly hullHits?: number;
 }
 
 export type MutableNebulaRunSummary = {
@@ -188,5 +192,14 @@ export function buildNebulaRunSummary(
 		target.bankedCrystals = src.economy.bankedCrystals;
 		target.unbankedCrystals = src.economy.unbankedCrystals;
 	}
+	const fired = src.shotsFired ?? 0;
+	const hit = src.shotsHit ?? 0;
+	const hullHits = src.hullHits ?? 0;
+	const accPct = computeAccuracyPct(fired, hit);
+	target.shotsFired = fired;
+	target.shotsHit = hit;
+	target.accuracyPct = accPct;
+	target.hullHits = hullHits;
+	target.rankGrade = evaluateNebulaRankGrade(accPct, src.maxCombo, hullHits);
 	return target;
 }

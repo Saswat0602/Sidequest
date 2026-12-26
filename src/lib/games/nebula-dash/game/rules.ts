@@ -21,6 +21,29 @@ export function formatNebulaShards(shards: number): string {
 	return `${Math.max(0, Math.floor(shards)).toLocaleString('en-US')} SHD`;
 }
 
+export type NebulaRankGrade = 'S' | 'A' | 'B' | 'C';
+
+export function computeAccuracyPct(shotsFired: number, shotsHit: number): number {
+	if (shotsFired <= 0) return 0;
+	const raw = (Math.max(0, shotsHit) / shotsFired) * 100;
+	return Math.max(0, Math.min(100, Math.round(raw)));
+}
+
+export function evaluateNebulaRankGrade(
+	accuracyPct: number,
+	maxCombo: number,
+	hullHits: number
+): NebulaRankGrade {
+	const accPts = Math.max(0, Math.min(100, accuracyPct)) * 0.6;
+	const comboPts = Math.max(0, Math.min(25, (Math.max(1, maxCombo) - 1) * 8));
+	const safetyPts = hullHits <= 0 ? 20 : hullHits <= 2 ? 10 : 0;
+	const total = accPts + comboPts + safetyPts;
+	if (total >= 82) return 'S';
+	if (total >= 62) return 'A';
+	if (total >= 40) return 'B';
+	return 'C';
+}
+
 export function evaluateNebulaMedal(score: number, difficulty: DifficultyId): NebulaMedal {
 	const t = NEBULA_MEDAL_THRESHOLDS[difficulty];
 	if (score >= t.gold) return 'gold';

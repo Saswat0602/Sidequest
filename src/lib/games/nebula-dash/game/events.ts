@@ -26,6 +26,7 @@ export interface NebulaFrameEvents {
 	hitArmor: boolean;
 	hitShield: boolean;
 	hitCrit: boolean;
+	shotsHit: number;
 	enemyShot: boolean;
 	enemySpreadShot: boolean;
 	sniperLock: boolean;
@@ -126,6 +127,11 @@ export interface NebulaRunSummary {
 	readonly starCrystalsCollected?: number;
 	readonly bankedCrystals?: number;
 	readonly unbankedCrystals?: number;
+	readonly shotsFired?: number;
+	readonly shotsHit?: number;
+	readonly accuracyPct?: number;
+	readonly hullHits?: number;
+	readonly rankGrade?: 'S' | 'A' | 'B' | 'C';
 }
 
 export function createEmptyFrameEvents(): NebulaFrameEvents {
@@ -149,6 +155,7 @@ export function createEmptyFrameEvents(): NebulaFrameEvents {
 		hitArmor: false,
 		hitShield: false,
 		hitCrit: false,
+		shotsHit: 0,
 		enemyShot: false,
 		enemySpreadShot: false,
 		sniperLock: false,
@@ -203,6 +210,7 @@ export function resetFrameEvents(ev: NebulaFrameEvents): void {
 	ev.hitArmor = false;
 	ev.hitShield = false;
 	ev.hitCrit = false;
+	ev.shotsHit = 0;
 	ev.enemyShot = false;
 	ev.enemySpreadShot = false;
 	ev.sniperLock = false;

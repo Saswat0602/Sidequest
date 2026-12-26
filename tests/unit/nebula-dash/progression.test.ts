@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { computeAccuracyPct, evaluateNebulaRankGrade } from '#lib/games/nebula-dash/game/rules.js';
 import {
 	createDefaultNebulaSave,
 	createNebulaScoreSubmission,
@@ -79,5 +80,15 @@ describe('Nebula Dash save descriptor, monotonic merge & replay submission', () 
 		expect(sub.runToken).toBe('tok-123');
 		expect(sub.replay).toEqual([2, 1, 72_000, 3, 80, 1, 36]);
 		expect(sub.meta?.medal).toBe('bronze');
+	});
+
+	it('computes accuracy % and deterministic S/A/B/C rank grades', () => {
+		expect(computeAccuracyPct(0, 0)).toBe(0);
+		expect(computeAccuracyPct(100, 72)).toBe(72);
+		expect(computeAccuracyPct(50, 80)).toBe(100);
+		expect(evaluateNebulaRankGrade(80, 4.5, 0)).toBe('S');
+		expect(evaluateNebulaRankGrade(65, 3.0, 1)).toBe('A');
+		expect(evaluateNebulaRankGrade(55, 2.5, 3)).toBe('B');
+		expect(evaluateNebulaRankGrade(20, 1.0, 5)).toBe('C');
 	});
 });
