@@ -212,12 +212,33 @@ export class NebulaPools {
 	readonly arcs: ArcSlot[] = fillPool(ARC_CAP, createArcSlot);
 	readonly afterimages: AfterimageSlot[] = fillPool(AFTERIMAGE_CAP, createAfterimageSlot);
 	readonly floatingTexts: FloatingTextSlot[] = fillPool(FLOATING_TEXT_CAP, createFloatingTextSlot);
+	private readonly cursorValues = new Int32Array(10);
+
+	private cursorIndex(pool: unknown): number {
+		if (pool === this.playerBullets) return 0;
+		if (pool === this.enemyBullets) return 1;
+		if (pool === this.enemies) return 2;
+		if (pool === this.pickups) return 3;
+		if (pool === this.particles) return 4;
+		if (pool === this.shockwaves) return 5;
+		if (pool === this.beams) return 6;
+		if (pool === this.arcs) return 7;
+		if (pool === this.afterimages) return 8;
+		if (pool === this.floatingTexts) return 9;
+		return -1;
+	}
 
 	acquire<T extends { active: boolean }>(pool: T[]): T | null {
-		for (let i = 0; i < pool.length; i += 1) {
-			const slot = pool[i];
+		const len = pool.length;
+		if (len === 0) return null;
+		const cIdx = this.cursorIndex(pool);
+		const start = cIdx >= 0 ? this.cursorValues[cIdx] % len : 0;
+		for (let offset = 0; offset < len; offset += 1) {
+			const idx = (start + offset) % len;
+			const slot = pool[idx];
 			if (!slot.active) {
 				slot.active = true;
+				if (cIdx >= 0) this.cursorValues[cIdx] = (idx + 1) % len;
 				return slot;
 			}
 		}
@@ -226,6 +247,8 @@ export class NebulaPools {
 
 	clearPool<T extends { active: boolean }>(pool: T[]): void {
 		for (let i = 0; i < pool.length; i += 1) pool[i].active = false;
+		const cIdx = this.cursorIndex(pool);
+		if (cIdx >= 0) this.cursorValues[cIdx] = 0;
 	}
 
 	clearAll(): void {

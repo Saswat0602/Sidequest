@@ -93,7 +93,7 @@ function mkGauge(label: string, color: string) {
 		label
 	);
 	const track = makeEl('div', 'h-1.5 w-full overflow-hidden bg-(--ka-subtle)');
-	const fill = makeEl('div', 'h-full transition-[width] duration-75');
+	const fill = makeEl('div', 'h-full');
 	fill.style.backgroundColor = color;
 	fill.style.width = '100%';
 	track.append(fill);
@@ -132,12 +132,39 @@ export class NebulaHud {
 	private readonly powerupStrip: NebulaPowerupStrip;
 	private readonly modals: NebulaModals;
 	private readonly hangar: NebulaHangarOverlay;
-	private lastKey = '';
+	private hasLastState = false;
+	private lastVignetteOpacity = -1;
+	private lastScore = -1;
+	private lastComboTenths = -1;
+	private lastComboPct = -1;
+	private lastScrap = -1;
+	private lastHull = -1;
+	private lastShield = -1;
+	private lastEmp = -1;
+	private lastDashTenths = -1;
+	private lastActiveFleet = '';
+	private lastLoadoutKey = '';
+	private lastSkin = '';
+	private lastSwapTenths = -1;
+	private lastAutoFire = false;
+	private lastBombs = -1;
+	private lastUltTenths = -1;
+	private lastPuTier = -1;
+	private lastWpnLvl = -1;
+	private lastSectorNum = -1;
+	private lastWaveNum = -1;
+	private lastWavePct = -1;
+	private lastBossActive = false;
+	private lastBossPhase = -1;
+	private lastBossHp = -1;
+	private lastBossTurrets = -1;
+	private lastBannerTitle = '';
+	private lastBannerTenths = -1;
 
 	constructor(host: HTMLElement, callbacks: NebulaHudCallbacks) {
 		this.topBar = makeEl(
 			'div',
-			'pointer-events-none absolute inset-x-0 top-0 z-20 hidden flex-wrap items-center justify-between gap-1.5 border-b border-(--ka-border) bg-(--ka-hud-panel)/92 px-2.5 py-1.5 text-(--ka-hud-ink) backdrop-blur-xs sm:gap-2 sm:px-3'
+			'pointer-events-none absolute inset-x-0 top-0 z-20 hidden flex-wrap items-center justify-between gap-1.5 border-b border-(--ka-border) bg-(--ka-hud-panel)/94 px-2.5 py-1.5 text-(--ka-hud-ink) sm:gap-2 sm:px-3'
 		);
 		this.topBar.dataset.testid = 'nebula-upper-hud';
 		this.topBar.append(this.buildGauges(), this.buildDock(callbacks), this.buildRightStats());
@@ -152,7 +179,7 @@ export class NebulaHud {
 		this.bossMetaEl = makeEl('span', 'font-mono text-[#d66970]', 'P1');
 		bRow.append(this.bossNameEl, this.bossMetaEl);
 		const bTrack = makeEl('div', 'h-2 w-full overflow-hidden bg-(--ka-subtle)');
-		this.bossFill = makeEl('div', 'h-full bg-[#d66970] transition-[width] duration-75');
+		this.bossFill = makeEl('div', 'h-full bg-[#d66970]');
 		bTrack.append(this.bossFill);
 		this.bossWrap.append(bRow, bTrack);
 
@@ -310,18 +337,30 @@ export class NebulaHud {
 			summary.hull / Math.max(1, summary.maxHull) <= 0.25;
 		this.lowHullVignette.classList.toggle('hidden', !isCritical);
 		if (isCritical) {
-			this.lowHullVignette.style.opacity = (
-				0.55 +
-				0.4 * Math.sin(performance.now() * 0.009)
-			).toFixed(2);
+			const nextOp = 0.55 + 0.4 * Math.sin(performance.now() * 0.009);
+			if (Math.abs(nextOp - this.lastVignetteOpacity) >= 0.03) {
+				this.lastVignetteOpacity = nextOp;
+				this.lowHullVignette.style.opacity = nextOp.toFixed(2);
+			}
+		} else {
+			this.lastVignetteOpacity = -1;
 		}
 		if (!showTop) {
 			this.bossWrap.classList.add('hidden');
 			this.bannerWrap.classList.add('hidden');
-			this.lastKey = '';
+			this.hasLastState = false;
 			return;
 		}
 		this.syncTopBar(summary, save);
+	}
+
+	private loadoutMatches(loadout: readonly FleetShipId[]): boolean {
+		let key = loadout[0] ?? '';
+		if (loadout.length > 1) key += ',' + loadout[1];
+		if (loadout.length > 2) key += ',' + loadout[2];
+		if (key === this.lastLoadoutKey) return true;
+		this.lastLoadoutKey = key;
+		return false;
 	}
 
 	private syncTopBar(summary: NebulaRunSummary, save: NebulaSaveData): void {
@@ -329,15 +368,80 @@ export class NebulaHud {
 		const loadout = summary.equippedLoadout ?? ['mk1_viper'];
 		const activeFleet = summary.activeFleetShip ?? 'mk1_viper';
 		const nukeBombs = summary.nukeBombs ?? 0;
-		const ultCd = summary.ultimateCooldown ?? 0;
+		const ultTenths = Math.ceil((summary.ultimateCooldown ?? 0) * 10);
 		const puTier = summary.powerupTier ?? 1;
 		const wpnLvl = summary.weaponPowerLevel ?? 1;
+		const comboTenths = Math.round(summary.combo * 10);
 		const comboPct = Math.round(
 			Math.max(0, Math.min(1, summary.comboTimer / Math.max(0.1, summary.comboMaxTimer))) * 100
 		);
-		const key = `${summary.score}|${summary.combo.toFixed(1)}|${comboPct}|${summary.scrap}|${Math.round(summary.hull)}|${Math.round(summary.shield)}|${Math.round(summary.empCharge)}|${Math.ceil(summary.dashCooldown * 10)}|${activeFleet}|${loadout.join(',')}|${econ.selectedSkinId}|${Math.ceil(summary.swapCooldown * 10)}|${summary.autoFire}|${nukeBombs}|${Math.ceil(ultCd * 10)}|${puTier}|${wpnLvl}|${summary.sectorNum}|${summary.waveNum}|${Math.round(summary.waveProgress * 100)}|${summary.bossActive}|${summary.bossPhase}|${Math.round(summary.bossHp)}|${summary.bossTurretsAlive}|${summary.bannerTitle}|${Math.min(10, Math.ceil(summary.bannerRemaining * 10))}`;
-		if (key === this.lastKey) return;
-		this.lastKey = key;
+		const hullRounded = Math.round(summary.hull);
+		const shieldRounded = Math.round(summary.shield);
+		const empRounded = Math.round(summary.empCharge);
+		const dashTenths = Math.ceil(summary.dashCooldown * 10);
+		const swapTenths = Math.ceil(summary.swapCooldown * 10);
+		const wavePct = Math.round(summary.waveProgress * 100);
+		const bossHpRounded = Math.round(summary.bossHp);
+		const bannerTenths = Math.min(10, Math.ceil(summary.bannerRemaining * 10));
+		const sameLoadout = this.loadoutMatches(loadout);
+		if (
+			this.hasLastState &&
+			sameLoadout &&
+			this.lastScore === summary.score &&
+			this.lastComboTenths === comboTenths &&
+			this.lastComboPct === comboPct &&
+			this.lastScrap === summary.scrap &&
+			this.lastHull === hullRounded &&
+			this.lastShield === shieldRounded &&
+			this.lastEmp === empRounded &&
+			this.lastDashTenths === dashTenths &&
+			this.lastActiveFleet === activeFleet &&
+			this.lastSkin === econ.selectedSkinId &&
+			this.lastSwapTenths === swapTenths &&
+			this.lastAutoFire === summary.autoFire &&
+			this.lastBombs === nukeBombs &&
+			this.lastUltTenths === ultTenths &&
+			this.lastPuTier === puTier &&
+			this.lastWpnLvl === wpnLvl &&
+			this.lastSectorNum === summary.sectorNum &&
+			this.lastWaveNum === summary.waveNum &&
+			this.lastWavePct === wavePct &&
+			this.lastBossActive === summary.bossActive &&
+			this.lastBossPhase === summary.bossPhase &&
+			this.lastBossHp === bossHpRounded &&
+			this.lastBossTurrets === summary.bossTurretsAlive &&
+			this.lastBannerTitle === summary.bannerTitle &&
+			this.lastBannerTenths === bannerTenths
+		) {
+			return;
+		}
+		this.hasLastState = true;
+		this.lastScore = summary.score;
+		this.lastComboTenths = comboTenths;
+		this.lastComboPct = comboPct;
+		this.lastScrap = summary.scrap;
+		this.lastHull = hullRounded;
+		this.lastShield = shieldRounded;
+		this.lastEmp = empRounded;
+		this.lastDashTenths = dashTenths;
+		this.lastActiveFleet = activeFleet;
+		this.lastSkin = econ.selectedSkinId;
+		this.lastSwapTenths = swapTenths;
+		this.lastAutoFire = summary.autoFire;
+		this.lastBombs = nukeBombs;
+		this.lastUltTenths = ultTenths;
+		this.lastPuTier = puTier;
+		this.lastWpnLvl = wpnLvl;
+		this.lastSectorNum = summary.sectorNum;
+		this.lastWaveNum = summary.waveNum;
+		this.lastWavePct = wavePct;
+		this.lastBossActive = summary.bossActive;
+		this.lastBossPhase = summary.bossPhase;
+		this.lastBossHp = bossHpRounded;
+		this.lastBossTurrets = summary.bossTurretsAlive;
+		this.lastBannerTitle = summary.bannerTitle;
+		this.lastBannerTenths = bannerTenths;
+		const ultCd = summary.ultimateCooldown ?? 0;
 
 		this.hullFill.style.width = `${Math.max(0, Math.min(100, (summary.hull / Math.max(1, summary.maxHull)) * 100))}%`;
 		this.shieldFill.style.width = `${Math.max(0, Math.min(100, (summary.shield / Math.max(1, summary.maxShield)) * 100))}%`;

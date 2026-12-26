@@ -343,12 +343,14 @@ export function stepRunInputsAndEconomy(
 	input: NebulaInputFrame,
 	stats: ComputedPlayerStats,
 	dt: number,
-	rng: () => number
+	rng: () => number,
+	hurtHandler?: (enemy: EnemySlot, dmg: number, color: string) => void
 ): void {
 	if (input.autoFireTogglePressed) sim.autoFire = !sim.autoFire;
 	handleRunShipSwap(sim, input, rng);
-	const hurt = (e: EnemySlot, d: number, c: string) =>
-		markEnemyDamaged(e, d, c, sim.pools, rng, sim.events);
+	const hurt =
+		hurtHandler ??
+		((e: EnemySlot, d: number, c: string) => markEnemyDamaged(e, d, c, sim.pools, rng, sim.events));
 	if (input.dashPressed)
 		triggerPhaseDash(sim.player, input, stats, sim.pools, rng, sim.events, hurt);
 	if (input.empPressed) triggerEmpNova(sim.player, stats, sim.pools, rng, sim.events, hurt);

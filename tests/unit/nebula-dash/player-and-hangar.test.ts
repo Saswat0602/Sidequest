@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { stepEnemyBulletsAndBeams } from '#lib/games/nebula-dash/game/combat.js';
 import {
 	activatePowerup,
 	triggerEmpNova,
@@ -57,9 +58,52 @@ describe('Nebula Dash player kinematics, abilities, graze, and hangar', () => {
 
 		stepPlayerKinematics(p, input, stats, 1 / 60, rng, pools, ev);
 		const moved = Math.hypot(p.x - p.prevX, p.y - p.prevY);
-		expect(moved).toBeLessThanOrEqual(14);
+		expect(moved).toBeLessThanOrEqual(36);
+		expect(moved).toBeGreaterThan(30);
 		expect(p.x).toBeLessThan(p.prevX);
 		expect(p.y).toBeLessThan(p.prevY);
+	});
+
+	it('catches fast pointer sweeps via swept bullet collision without tunneling', () => {
+		const p = createFreshPlayer('valkyrie');
+		p.prevX = 200;
+		p.prevY = 500;
+		p.x = 500;
+		p.y = 500;
+		const pools = new NebulaPools();
+		const ev = createEmptyFrameEvents();
+		const stats = createStatsScratch();
+		computePlayerStats(p, DIFFICULTIES.ace, stats);
+		const eb = pools.acquire(pools.enemyBullets);
+		expect(eb).not.toBeNull();
+		if (eb) {
+			eb.prevX = 350;
+			eb.prevY = 496;
+			eb.x = 350;
+			eb.y = 504;
+			eb.vx = 0;
+			eb.vy = 480;
+			eb.radius = 5;
+			eb.damage = 12;
+			eb.life = 2;
+		}
+		let hitDmg = 0;
+		stepEnemyBulletsAndBeams(
+			pools,
+			p,
+			null,
+			stats,
+			1 / 60,
+			1,
+			createMulberry32(3),
+			ev,
+			(dmg) => {
+				hitDmg += dmg;
+			},
+			() => {}
+		);
+		expect(hitDmg).toBe(12);
+		expect(pools.countActive(pools.enemyBullets)).toBe(0);
 	});
 
 	it('preserves hull/shield ratios on fighter hot-swap and respects swap cooldown', () => {

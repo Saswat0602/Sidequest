@@ -21,7 +21,7 @@ import {
 	type ShipClassId
 } from '#lib/games/nebula-dash/game/types.js';
 
-const MAX_POINTER_PURSUIT_SPEED = 780;
+const MAX_POINTER_PURSUIT_SPEED = 2100;
 const DASH_SPEED = 1120;
 
 function clamp(v: number, min: number, max: number): number {
@@ -83,7 +83,7 @@ export function createStatsScratch(): ComputedPlayerStats {
 		fireInterval: 0.16,
 		bulletSpeed: 760,
 		pierce: 0,
-		moveSpeed: 395,
+		moveSpeed: 470,
 		dashCooldownMax: 2.4,
 		magnetRadius: 125,
 		scrapMultiplier: 1,
@@ -116,7 +116,7 @@ export function computePlayerStats(
 	);
 	out.bulletSpeed = 760 * (1 + modPierce * 0.16);
 	out.pierce = modPierce;
-	out.moveSpeed = 395 * spec.speedMult * (1 + spdLvl * 0.1);
+	out.moveSpeed = 470 * spec.speedMult * (1 + spdLvl * 0.1);
 	out.dashCooldownMax = Math.max(1.0, 2.4 * spec.dashMult * Math.pow(0.92, spdLvl));
 	out.magnetRadius = 125 * (1 + magLvl * 0.35 + modMag * 0.45);
 	out.scrapMultiplier = (1 + modMag * 0.22) * difficulty.rewardMult;
@@ -225,7 +225,7 @@ export function stepPlayerKinematics(
 		player.y = clamp(player.y + stepY, NEBULA_PLAYER_MIN_Y, NEBULA_PLAYER_MAX_Y);
 		player.vx = dt > 0 ? stepX / dt : 0;
 		player.vy = dt > 0 ? stepY / dt : 0;
-		player.tilt = expLerp(player.tilt, clamp(player.vx / 460, -1, 1) * 0.24, 14, dt);
+		player.tilt = expLerp(player.tilt, clamp(player.vx / 460, -1, 1) * 0.24, 20, dt);
 	} else {
 		let ix = input.moveX;
 		let iy = input.moveY;
@@ -234,9 +234,10 @@ export function stepPlayerKinematics(
 			ix /= len;
 			iy /= len;
 		}
-		player.vx = expLerp(player.vx, ix * stats.moveSpeed, 16, dt);
-		player.vy = expLerp(player.vy, iy * stats.moveSpeed, 16, dt);
-		player.tilt = expLerp(player.tilt, clamp(player.vx / 420, -1, 1) * 0.24, 12, dt);
+		const accelRate = ix !== 0 || iy !== 0 ? 34 : 40;
+		player.vx = expLerp(player.vx, ix * stats.moveSpeed, accelRate, dt);
+		player.vy = expLerp(player.vy, iy * stats.moveSpeed, accelRate, dt);
+		player.tilt = expLerp(player.tilt, clamp(player.vx / 420, -1, 1) * 0.24, 18, dt);
 		player.x = clamp(player.x + player.vx * dt, NEBULA_PLAYER_MIN_X, NEBULA_PLAYER_MAX_X);
 		player.y = clamp(player.y + player.vy * dt, NEBULA_PLAYER_MIN_Y, NEBULA_PLAYER_MAX_Y);
 	}

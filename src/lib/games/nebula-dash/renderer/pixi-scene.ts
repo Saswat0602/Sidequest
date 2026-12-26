@@ -45,6 +45,7 @@ export class NebulaPixiScene {
 	private flashAlpha = 0;
 	private flashColor = 0x68c3c9;
 	private initialized = false;
+	private canvasRect: DOMRect | null = null;
 	private webglContext: ReturnType<typeof observeWebGLContext> | null = null;
 
 	async init(
@@ -55,14 +56,15 @@ export class NebulaPixiScene {
 		this.palette = isNight ? NIGHT_NEBULA_PALETTE : DAY_NEBULA_PALETTE;
 		this.width = Math.max(320, host.clientWidth || 1280);
 		this.height = Math.max(240, host.clientHeight || 720);
+		const dpr = getCappedDevicePixelRatio();
 
 		const ready = await this.pixi.init({
 			width: this.width,
 			height: this.height,
 			backgroundColor: this.palette.surround,
-			antialias: true,
+			antialias: dpr < 1.5,
 			preference: ['webgl', 'canvas'],
-			resolution: getCappedDevicePixelRatio(),
+			resolution: dpr,
 			autoDensity: true
 		});
 		if (!ready || this.pixi.signal.aborted) return;
@@ -109,6 +111,15 @@ export class NebulaPixiScene {
 		canvas.setAttribute('aria-label', 'Nebula Dash Tactical Flight Corridor');
 
 		host.appendChild(canvas);
+		this.refreshCanvasRect();
+	}
+
+	private refreshCanvasRect(): void {
+		if (this.initialized) {
+			this.canvasRect = this.app.canvas.getBoundingClientRect();
+		} else {
+			this.canvasRect = null;
+		}
 	}
 
 	isContextLost(): boolean {
@@ -146,6 +157,7 @@ export class NebulaPixiScene {
 		this.app.renderer.resolution = getCappedDevicePixelRatio();
 		this.app.renderer.resize(this.width, this.height);
 		this.layoutWorld();
+		this.refreshCanvasRect();
 	}
 
 	private layoutWorld(): void {
@@ -165,7 +177,10 @@ export class NebulaPixiScene {
 	screenToWorld(clientX: number, clientY: number): { x: number; y: number } | null {
 		const canvas = this.getCanvas();
 		if (!canvas) return null;
-		const rect = canvas.getBoundingClientRect();
+		const rect =
+			this.canvasRect && this.canvasRect.width > 0
+				? this.canvasRect
+				: (this.canvasRect = canvas.getBoundingClientRect());
 		const lx = clientX - rect.left;
 		const ly = clientY - rect.top;
 		const inv = this.worldScale > 0 ? 1 / this.worldScale : 1;
@@ -229,6 +244,7 @@ export class NebulaPixiScene {
 
 	destroy(): void {
 		this.initialized = false;
+		this.canvasRect = null;
 		this.webglContext?.dispose();
 		this.webglContext = null;
 		this.rig = null;

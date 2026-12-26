@@ -29,6 +29,30 @@ function distSq(x1: number, y1: number, x2: number, y2: number): number {
 	return dx * dx + dy * dy;
 }
 
+function sweptRelativeDistSq(
+	ax: number,
+	ay: number,
+	bx: number,
+	by: number,
+	px0: number,
+	py0: number,
+	px1: number,
+	py1: number
+): number {
+	const sx = ax - px0;
+	const sy = ay - py0;
+	const dx = bx - px1 - sx;
+	const dy = by - py1 - sy;
+	const lenSq = dx * dx + dy * dy;
+	if (lenSq <= 0.0001) return sx * sx + sy * sy;
+	let t = -(sx * dx + sy * dy) / lenSq;
+	if (t < 0) t = 0;
+	else if (t > 1) t = 1;
+	const cx = sx + t * dx;
+	const cy = sy + t * dy;
+	return cx * cx + cy * cy;
+}
+
 export function markEnemyDamaged(
 	enemy: EnemySlot,
 	dmg: number,
@@ -345,7 +369,19 @@ export function stepEnemyBulletsAndBeams(
 		if (blocked) continue;
 
 		const hitLimit = b.radius + player.radius * 0.68;
-		if (distSq(b.x, b.y, player.x, player.y) <= hitLimit * hitLimit) {
+		if (
+			sweptRelativeDistSq(
+				b.prevX,
+				b.prevY,
+				b.x,
+				b.y,
+				player.prevX,
+				player.prevY,
+				player.x,
+				player.y
+			) <=
+			hitLimit * hitLimit
+		) {
 			if (b.isMine) ev.mineDetonate = true;
 			b.active = false;
 			onPlayerHit(b.damage);

@@ -19,9 +19,17 @@ import {
 } from '#lib/games/nebula-dash/game/engine-progression.js';
 import {
 	buildSimSummary,
+	getFinalSectorCount,
 	stepSimEncounter,
-	sweepSimKills
+	sweepSimKills,
+	type EncounterCallbacks,
+	type WaveStepHost
 } from '#lib/games/nebula-dash/game/engine-waves.js';
+import {
+	createSummaryScratch,
+	type MutableNebulaRunSummary
+} from '#lib/games/nebula-dash/game/summary.js';
+import { markEnemyDamaged } from '#lib/games/nebula-dash/game/combat.js';
 import {
 	createEmptyFrameEvents,
 	resetFrameEvents,
@@ -54,12 +62,14 @@ import {
 } from '#lib/games/nebula-dash/game/sectors.js';
 import {
 	createMulberry32,
+	type ActivePowerupId,
 	type DifficultyId,
 	type EnemySlot,
 	type ModuleId,
 	type NebulaInputFrame,
 	type NebulaPhase,
 	type PlayerState,
+	type PowerupId,
 	type SectorSpec,
 	type ShipClassId,
 	type ShopUpgradeId
@@ -115,6 +125,62 @@ export class NebulaSimulation {
 	private nextEnemyUid = 1;
 	private readonly stats = createStatsScratch();
 	private readonly sweepScratch: SweepMetrics = createSweepScratch();
+	private readonly summaryScratch: MutableNebulaRunSummary = createSummaryScratch();
+	private readonly powerupScratch: { id: ActivePowerupId; remaining: number; duration: number }[] =
+		[];
+	private readonly noopFn = (): void => {};
+	private readonly boundRng = (): number => this.rng();
+	private readonly boundDamagePlayer = (dmg: number): void => this.damagePlayer(dmg);
+	private readonly boundGraze = (): void => this.onGraze();
+	private readonly boundPowerup = (id: PowerupId): void =>
+		activatePowerup(this.player, id, this.pools, this.rng, this.events);
+	private readonly boundScrap = (val: number): void => this.onScrapCollected(val);
+	private readonly boundStarCrystal = (): void =>
+		collectStarCrystal(this.economy, this.player, this.pools, this.rng, this.events);
+	private readonly boundHurtEnemy = (e: EnemySlot, dmg: number, color: string): void =>
+		markEnemyDamaged(e, dmg, color, this.pools, this.rng, this.events);
+	private readonly encounterCallbacks: EncounterCallbacks = {
+		rng: this.boundRng,
+		allocUid: (): number => this.nextEnemyUid++,
+		onBanner: (k, t, d, dur) => this.setBanner(k, t, d, dur),
+		onDamagePlayer: this.boundDamagePlayer,
+		onQueueWave: (idx, ann) => this.queueWave(idx, ann),
+		onSectorCleared: (isFinal) => {
+			this.collectRemainingScrap();
+			if (!isFinal) this.openHangar();
+		},
+		onCampaignVictory: () => {
+			this.victory = true;
+			this.phase = 'victory';
+			this.events.victory = true;
+		}
+	};
+	private readonly waveHostScratch: WaveStepHost = {
+		pools: this.pools,
+		telegraphs: this.telegraphs,
+		events: this.events,
+		player: this.player,
+		difficulty: this.difficulty,
+		currentSector: this.currentSector,
+		sectorIndex: this.sectorIndex,
+		waveIndex: this.waveIndex,
+		spawnQueue: this.spawnQueue,
+		spawnTimer: this.spawnTimer,
+		waveClearDelay: this.waveClearDelay,
+		bossSpawned: this.bossSpawned,
+		bossWarningIssued: this.bossWarningIssued,
+		bossSlot: this.bossSlot,
+		bossRush: this.bossRush,
+		endlessMode: this.endlessMode,
+		finalSectorCount: getFinalSectorCount(this.bossRush),
+		rng: this.encounterCallbacks.rng,
+		allocUid: this.encounterCallbacks.allocUid,
+		onBanner: this.encounterCallbacks.onBanner,
+		onDamagePlayer: this.encounterCallbacks.onDamagePlayer,
+		onQueueWave: this.encounterCallbacks.onQueueWave,
+		onSectorCleared: this.encounterCallbacks.onSectorCleared,
+		onCampaignVictory: this.encounterCallbacks.onCampaignVictory
+	};
 
 	getPhase(): NebulaPhase {
 		return this.phase;
@@ -229,14 +295,7 @@ export class NebulaSimulation {
 
 		if (this.phase === 'warping') {
 			this.warpTimer -= dt;
-			stepPickupsAndFx(
-				this.pools,
-				this.player,
-				this.stats,
-				dt,
-				() => {},
-				() => {}
-			);
+			stepPickupsAndFx(this.pools, this.player, this.stats, dt, this.noopFn, this.noopFn);
 			if (this.warpTimer <= 0) this.phase = 'playing';
 			return this.events;
 		}
@@ -246,7 +305,7 @@ export class NebulaSimulation {
 		const diff = DIFFICULTIES[this.difficulty];
 		computePlayerStats(this.player, diff, this.stats);
 		applyRunEconomyStats(this.stats, this.economy, this.player);
-		stepRunInputsAndEconomy(this, input, this.stats, dt, this.rng);
+		stepRunInputsAndEconomy(this, input, this.stats, dt, this.rng, this.boundHurtEnemy);
 		if (this.comboTimer > 0) {
 			this.comboTimer -= dt;
 			if (this.comboTimer <= 0) {
@@ -266,7 +325,6 @@ export class NebulaSimulation {
 		const activeEnemies = this.pools.countActiveEnemies();
 		fireAuxiliaryWeapons(this.player, this.stats, activeEnemies > 0, dt, this.pools, this.events);
 		stepPlayerBullets(this.pools, this.player, this.bossSlot, dt, this.rng, this.events);
-		const damagePlayer = (dmg: number) => this.damagePlayer(dmg);
 		stepEnemyBulletsAndBeams(
 			this.pools,
 			this.player,
@@ -276,8 +334,8 @@ export class NebulaSimulation {
 			chronoMult,
 			this.rng,
 			this.events,
-			damagePlayer,
-			() => this.onGraze()
+			this.boundDamagePlayer,
+			this.boundGraze
 		);
 		this.stepEncounter(dt, effDt, activeEnemies);
 		this.sweepKilledEnemies();
@@ -286,9 +344,9 @@ export class NebulaSimulation {
 			this.player,
 			this.stats,
 			dt,
-			(id) => activatePowerup(this.player, id, this.pools, this.rng, this.events),
-			(val) => this.onScrapCollected(val),
-			() => collectStarCrystal(this.economy, this.player, this.pools, this.rng, this.events)
+			this.boundPowerup,
+			this.boundScrap,
+			this.boundStarCrystal
 		);
 		return this.events;
 	}
@@ -338,22 +396,7 @@ export class NebulaSimulation {
 	}
 
 	private stepEncounter(dt: number, effDt: number, activeCount: number): void {
-		stepSimEncounter(this, dt, effDt, activeCount, {
-			rng: this.rng,
-			allocUid: (): number => this.nextEnemyUid++,
-			onBanner: (k, t, d, dur) => this.setBanner(k, t, d, dur),
-			onDamagePlayer: (dmg) => this.damagePlayer(dmg),
-			onQueueWave: (idx, ann) => this.queueWave(idx, ann),
-			onSectorCleared: (isFinal) => {
-				this.collectRemainingScrap();
-				if (!isFinal) this.openHangar();
-			},
-			onCampaignVictory: () => {
-				this.victory = true;
-				this.phase = 'victory';
-				this.events.victory = true;
-			}
-		});
+		stepSimEncounter(this, dt, effDt, activeCount, this.encounterCallbacks, this.waveHostScratch);
 	}
 
 	private sweepKilledEnemies(): void {
@@ -412,6 +455,6 @@ export class NebulaSimulation {
 	}
 
 	getSummary(): NebulaRunSummary {
-		return buildSimSummary(this, this.stats);
+		return buildSimSummary(this, this.stats, this.summaryScratch, this.powerupScratch);
 	}
 }

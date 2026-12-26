@@ -261,7 +261,6 @@ export function createNebulaDashGame(): PlayableGame {
 		if (destroyed || !isRunningPhase() || scene?.isContextLost()) return;
 		stopLoop();
 		platformAudio.unlock();
-		scene?.setTickerActive(true);
 		lastTimeMs = performance.now();
 		rafId = requestGameFrame(runFrame);
 	}

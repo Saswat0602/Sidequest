@@ -22,7 +22,10 @@ import {
 	buildSectorSpec,
 	CAMPAIGN_SECTOR_COUNT
 } from '#lib/games/nebula-dash/game/sectors.js';
-import { buildNebulaRunSummary } from '#lib/games/nebula-dash/game/summary.js';
+import {
+	buildNebulaRunSummary,
+	type MutableNebulaRunSummary
+} from '#lib/games/nebula-dash/game/summary.js';
 import {
 	NEBULA_WORLD_H,
 	type ComputedPlayerStats,
@@ -34,24 +37,24 @@ import {
 import type { WaveSpawnEntry } from '#lib/games/nebula-dash/game/waves.js';
 
 export interface WaveStepHost {
-	readonly pools: NebulaPools;
-	readonly telegraphs: SpawnTelegraph[];
-	readonly events: NebulaFrameEvents;
-	readonly player: PlayerState;
-	readonly difficulty: DifficultyId;
-	readonly currentSector: SectorSpec;
-	readonly sectorIndex: number;
-	readonly waveIndex: number;
-	readonly spawnQueue: WaveSpawnEntry[];
+	pools: NebulaPools;
+	telegraphs: SpawnTelegraph[];
+	events: NebulaFrameEvents;
+	player: PlayerState;
+	difficulty: DifficultyId;
+	currentSector: SectorSpec;
+	sectorIndex: number;
+	waveIndex: number;
+	spawnQueue: WaveSpawnEntry[];
 	spawnTimer: number;
 	waveClearDelay: number;
 	bossSpawned: boolean;
 	bossWarningIssued: boolean;
 	bossSlot: EnemySlot | null;
-	readonly bossRush: boolean;
-	readonly endlessMode: boolean;
-	readonly finalSectorCount: number;
-	readonly rng: () => number;
+	bossRush: boolean;
+	endlessMode: boolean;
+	finalSectorCount: number;
+	rng: () => number;
 	allocUid: () => number;
 	onBanner: (kicker: string, title: string, danger: boolean, duration: number) => void;
 	onDamagePlayer: (amount: number) => void;
@@ -62,45 +65,55 @@ export interface WaveStepHost {
 
 export function buildSimSummary(
 	sim: NebulaSimulation,
-	stats: ComputedPlayerStats
+	stats: ComputedPlayerStats,
+	out?: MutableNebulaRunSummary,
+	powerupScratch?: {
+		id: import('#lib/games/nebula-dash/game/types.js').ActivePowerupId;
+		remaining: number;
+		duration: number;
+	}[]
 ): NebulaRunSummary {
 	const nextSector = sim.bossRush
 		? buildBossRushSector(sim.sectorIndex + 1)
 		: buildSectorSpec(sim.sectorIndex + 1);
-	return buildNebulaRunSummary({
-		difficulty: sim.difficulty,
-		startShip: sim.startShip,
-		autoFire: sim.autoFire,
-		score: sim.score,
-		scrap: sim.scrap,
-		kills: sim.kills,
-		elitesDestroyed: sim.elitesDestroyed,
-		bossesDefeated: sim.bossesDefeated,
-		grazeCount: sim.grazeCount,
-		combo: sim.combo,
-		maxCombo: sim.maxCombo,
-		comboTimer: sim.comboTimer,
-		currentSector: sim.currentSector,
-		nextSectorName: nextSector.name,
-		nextSectorHasBoss: nextSector.boss !== null,
-		waveIndex: sim.waveIndex,
-		waveProgress: sim.getSectorProgress(),
-		elapsedMs: sim.elapsedMs,
-		endlessMode: sim.endlessMode,
-		dailyMode: sim.dailyMode,
-		bossRush: sim.bossRush,
-		victory: sim.victory,
-		player: sim.player,
-		stats,
-		bossSlot: sim.bossSlot,
-		bannerKicker: sim.bannerKicker,
-		bannerTitle: sim.bannerTitle,
-		bannerDanger: sim.bannerDanger,
-		bannerRemaining: sim.bannerRemaining,
-		hangarDraftChoices: sim.hangarDraftChoices,
-		selectedDraftModule: sim.selectedDraftModule,
-		economy: sim.economy
-	});
+	return buildNebulaRunSummary(
+		{
+			difficulty: sim.difficulty,
+			startShip: sim.startShip,
+			autoFire: sim.autoFire,
+			score: sim.score,
+			scrap: sim.scrap,
+			kills: sim.kills,
+			elitesDestroyed: sim.elitesDestroyed,
+			bossesDefeated: sim.bossesDefeated,
+			grazeCount: sim.grazeCount,
+			combo: sim.combo,
+			maxCombo: sim.maxCombo,
+			comboTimer: sim.comboTimer,
+			currentSector: sim.currentSector,
+			nextSectorName: nextSector.name,
+			nextSectorHasBoss: nextSector.boss !== null,
+			waveIndex: sim.waveIndex,
+			waveProgress: sim.getSectorProgress(),
+			elapsedMs: sim.elapsedMs,
+			endlessMode: sim.endlessMode,
+			dailyMode: sim.dailyMode,
+			bossRush: sim.bossRush,
+			victory: sim.victory,
+			player: sim.player,
+			stats,
+			bossSlot: sim.bossSlot,
+			bannerKicker: sim.bannerKicker,
+			bannerTitle: sim.bannerTitle,
+			bannerDanger: sim.bannerDanger,
+			bannerRemaining: sim.bannerRemaining,
+			hangarDraftChoices: sim.hangarDraftChoices,
+			selectedDraftModule: sim.selectedDraftModule,
+			economy: sim.economy
+		},
+		out,
+		powerupScratch
+	);
 }
 
 export function sweepSimKills(
@@ -148,9 +161,10 @@ export function stepSimEncounter(
 	dt: number,
 	effDt: number,
 	activeCount: number,
-	cb: EncounterCallbacks
+	cb: EncounterCallbacks,
+	hostScratch?: WaveStepHost
 ): void {
-	const waveState: WaveStepHost = {
+	const waveState = hostScratch ?? {
 		pools: sim.pools,
 		telegraphs: sim.telegraphs,
 		events: sim.events,
@@ -168,8 +182,28 @@ export function stepSimEncounter(
 		bossRush: sim.bossRush,
 		endlessMode: sim.endlessMode,
 		finalSectorCount: getFinalSectorCount(sim.bossRush),
-		...cb
+		rng: cb.rng,
+		allocUid: cb.allocUid,
+		onBanner: cb.onBanner,
+		onDamagePlayer: cb.onDamagePlayer,
+		onQueueWave: cb.onQueueWave,
+		onSectorCleared: cb.onSectorCleared,
+		onCampaignVictory: cb.onCampaignVictory
 	};
+	waveState.player = sim.player;
+	waveState.difficulty = sim.difficulty;
+	waveState.currentSector = sim.currentSector;
+	waveState.sectorIndex = sim.sectorIndex;
+	waveState.waveIndex = sim.waveIndex;
+	waveState.spawnQueue = sim.spawnQueue;
+	waveState.spawnTimer = sim.spawnTimer;
+	waveState.waveClearDelay = sim.waveClearDelay;
+	waveState.bossSpawned = sim.bossSpawned;
+	waveState.bossWarningIssued = sim.bossWarningIssued;
+	waveState.bossSlot = sim.bossSlot;
+	waveState.bossRush = sim.bossRush;
+	waveState.endlessMode = sim.endlessMode;
+	waveState.finalSectorCount = getFinalSectorCount(sim.bossRush);
 	stepWavesAndEnemies(waveState, dt, effDt, activeCount);
 	sim.spawnTimer = waveState.spawnTimer;
 	sim.waveClearDelay = waveState.waveClearDelay;

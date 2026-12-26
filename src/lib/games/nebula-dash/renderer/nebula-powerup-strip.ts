@@ -35,7 +35,7 @@ export class NebulaPowerupStrip {
 			const spec = POWERUPS[id];
 			const wrap = document.createElement('div');
 			wrap.className =
-				'hidden flex-col gap-0.5 border border-(--ka-border) bg-(--ka-hud-panel)/92 px-2 py-1 text-(--ka-hud-ink) backdrop-blur-xs';
+				'hidden flex-col gap-0.5 border border-(--ka-border) bg-(--ka-hud-panel)/94 px-2 py-1 text-(--ka-hud-ink)';
 			wrap.dataset.testid = `nebula-pu-${id}`;
 			wrap.style.borderColor = `${spec.color}88`;
 
