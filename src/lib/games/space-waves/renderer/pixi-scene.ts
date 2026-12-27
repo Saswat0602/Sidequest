@@ -1,0 +1,664 @@
+import { PixiHost } from '#lib/platform/engine/pixi-host.js';
+import { trackTexture } from '#lib/platform/engine/runtime-resources.js';
+import { Container, Graphics, Sprite, Texture } from 'pixi.js';
+import {
+	MAX_LOOKAHEAD_BLOCKS,
+	PLAYER_SCREEN_X_RATIO,
+	VIEWPORT_HEIGHT_BLOCKS,
+	WORLD_CEILING_Y,
+	WORLD_FLOOR_Y
+} from '#lib/games/space-waves/game/constants.js';
+import { evalObstaclePos } from '#lib/games/space-waves/game/obstacle-eval.js';
+import type {
+	LevelDef,
+	ObstacleDef,
+	PracticeCheckpoint,
+	ThemePalette
+} from '#lib/games/space-waves/game/types.js';
+import { ParticlePool } from '#lib/games/space-waves/renderer/particle-pool.js';
+import {
+	bakeSpaceWavesAtlas,
+	type SwTextureBank
+} from '#lib/games/space-waves/renderer/sprites.js';
+import type { SwArrowSpriteKey } from '#lib/games/space-waves/renderer/svg-defs.js';
+import { hexToCss } from '#lib/games/space-waves/renderer/theme-palettes.js';
+import { TrailRibbonMesh } from '#lib/games/space-waves/renderer/trail-ribbon.js';
+
+interface DynamicNode {
+	readonly def: ObstacleDef;
+	readonly sprite: Sprite;
+	readonly glow: Sprite | null;
+	readonly spinSpeed: number;
+}
+
+interface StarDot {
+	readonly sprite: Sprite;
+	readonly nx: number;
+	readonly ny: number;
+	readonly depth: number;
+}
+
+const MAX_GHOSTS = 5;
+const STAR_COUNT = 56;
+
+export interface SwSceneCallbacks {
+	readonly onContextLost?: () => void;
+	readonly onContextRestored?: () => void;
+}
+
+function createGradientTexture(topHex: number, bottomHex: number): Texture {
+	const canvas = document.createElement('canvas');
+	canvas.width = 4;
+	canvas.height = 128;
+	const ctx = canvas.getContext('2d');
+	if (ctx) {
+		const grad = ctx.createLinearGradient(0, 0, 0, 128);
+		grad.addColorStop(0, hexToCss(topHex));
+		grad.addColorStop(1, hexToCss(bottomHex));
+		ctx.fillStyle = grad;
+		ctx.fillRect(0, 0, 4, 128);
+	}
+	const tex = Texture.from(canvas);
+	trackTexture(tex.source);
+	return tex;
+}
+
+/**
+ * Three-RenderGroup PixiJS v8 scene for Space Waves:
+ * - bgGroup: static gradient backdrop + parallax stars/grid
+ * - worldGroup: blocks, slopes, hazards, trail ribbon, arrow, ghosts, checkpoint flags
+ * - fxGroup: additive glow halo + pre-warmed ParticleContainer pool
+ */
+export class SpaceWavesPixiScene {
+	public readonly host: PixiHost;
+	public readonly canvas: HTMLCanvasElement;
+	private readonly containerEl: HTMLElement;
+	private readonly callbacks: SwSceneCallbacks;
+
+	private bank: SwTextureBank | null = null;
+	private bgTexture: Texture | null = null;
+	private bgSprite: Sprite | null = null;
+	private readonly bgGroup = new Container({ isRenderGroup: true });
+	private readonly worldGroup = new Container({ isRenderGroup: true });
+	private readonly fxGroup = new Container({ isRenderGroup: true });
+
+	private readonly levelStatic = new Graphics();
+	private readonly boundaryGraphics = new Graphics();
+	private readonly dynamicContainer = new Container();
+	private readonly glowContainer = new Container();
+	private readonly flagContainer = new Container();
+	private readonly ghostContainer = new Container();
+
+	private trail: TrailRibbonMesh | null = null;
+	private particles: ParticlePool | null = null;
+	private playerSprite: Sprite | null = null;
+	private playerGlow: Sprite | null = null;
+
+	private readonly dynamicNodes: DynamicNode[] = [];
+	private readonly diamondSprites = new Map<string, Sprite>();
+	private readonly stars: StarDot[] = [];
+	private readonly ghostSprites: Sprite[] = [];
+	private readonly flagSprites: Sprite[] = [];
+
+	private resizeObserver: ResizeObserver | null = null;
+	private width = 960;
+	private height = 540;
+	private pixelsPerBlock = 45;
+	private lookaheadWidthBlocks = 21.3;
+	private cameraLeftX = 0;
+
+	private activeTheme: ThemePalette | null = null;
+	private activeLevel: LevelDef | null = null;
+	private activeArrowKey: SwArrowSpriteKey = 'arrow_classic';
+	private activeArrowColor = 0xffffff;
+	private activeTrailColor = 0x68c3c9;
+	private shakeTime = 0;
+	private shakeAmp = 0;
+	private evalScratch = { x: 0, y: 0 };
+	private destroyed = false;
+
+	private readonly handleContextLost = (e: Event): void => {
+		e.preventDefault();
+		this.callbacks.onContextLost?.();
+	};
+	private readonly handleContextRestored = (): void => {
+		this.callbacks.onContextRestored?.();
+	};
+
+	constructor(containerEl: HTMLElement, callbacks: SwSceneCallbacks = {}) {
+		this.containerEl = containerEl;
+		this.callbacks = callbacks;
+		this.canvas = document.createElement('canvas');
+		this.canvas.className = 'block h-full w-full';
+		this.canvas.style.touchAction = 'none';
+		this.canvas.style.userSelect = 'none';
+		this.canvas.style.webkitUserSelect = 'none';
+		this.containerEl.appendChild(this.canvas);
+
+		this.host = new PixiHost(() => this.disposeSceneResources());
+
+		for (const g of [this.bgGroup, this.worldGroup, this.fxGroup]) {
+			g.eventMode = 'none';
+			g.interactiveChildren = false;
+		}
+		this.dynamicContainer.eventMode = 'none';
+		this.dynamicContainer.interactiveChildren = false;
+		this.glowContainer.eventMode = 'none';
+		this.glowContainer.interactiveChildren = false;
+		this.flagContainer.eventMode = 'none';
+		this.ghostContainer.eventMode = 'none';
+	}
+
+	public async init(): Promise<boolean> {
+		const isMobile =
+			typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+		const resolution = isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+		const rect = this.containerEl.getBoundingClientRect();
+		this.width = Math.max(320, Math.round(rect.width || 960));
+		this.height = Math.max(240, Math.round(rect.height || 540));
+
+		const ok = await this.host.init({
+			canvas: this.canvas,
+			width: this.width,
+			height: this.height,
+			resolution,
+			autoDensity: true,
+			antialias: false,
+			backgroundAlpha: 1,
+			backgroundColor: 0x070b1a,
+			preference: 'webgl'
+		});
+		if (!ok || this.destroyed) return false;
+
+		this.bank = await bakeSpaceWavesAtlas(this.host.signal);
+		if (!this.bank || this.destroyed || this.host.signal.aborted) return false;
+
+		this.canvas.addEventListener('webglcontextlost', this.handleContextLost, false);
+		this.canvas.addEventListener('webglcontextrestored', this.handleContextRestored, false);
+
+		const stage = this.host.app.stage;
+		stage.eventMode = 'none';
+		stage.interactiveChildren = false;
+		stage.addChild(this.bgGroup, this.worldGroup, this.fxGroup);
+
+		this.buildStarfield();
+		this.trail = new TrailRibbonMesh(this.activeTrailColor, 0.14);
+		this.particles = new ParticlePool(this.bank.sparkDot, true);
+		this.playerGlow = new Sprite({ texture: this.bank.glowRadial, anchor: 0.5 });
+		this.playerGlow.blendMode = 'add';
+		this.playerGlow.alpha = 0.55;
+		this.playerGlow.tint = this.activeTrailColor;
+
+		this.playerSprite = new Sprite({
+			texture: this.bank.sprites[this.activeArrowKey],
+			anchor: 0.5
+		});
+		this.playerSprite.tint = this.activeArrowColor;
+
+		for (let i = 0; i < MAX_GHOSTS; i += 1) {
+			const ghost = new Sprite({ texture: this.bank.sprites.arrow_ghost, anchor: 0.5 });
+			ghost.visible = false;
+			ghost.alpha = 0.6;
+			this.ghostSprites.push(ghost);
+			this.ghostContainer.addChild(ghost);
+		}
+
+		this.worldGroup.addChild(
+			this.boundaryGraphics,
+			this.levelStatic,
+			this.glowContainer,
+			this.dynamicContainer,
+			this.flagContainer,
+			this.ghostContainer,
+			this.trail.mesh,
+			this.playerGlow,
+			this.playerSprite
+		);
+		this.fxGroup.addChild(this.particles.container);
+
+		this.updateViewportMetrics(this.width, this.height);
+		this.resizeObserver = new ResizeObserver((entries) => {
+			const box = entries[0]?.contentRect;
+			if (!box || this.destroyed) return;
+			const nextW = Math.max(240, Math.round(box.width));
+			const nextH = Math.max(180, Math.round(box.height));
+			if (nextW === this.width && nextH === this.height) return;
+			this.width = nextW;
+			this.height = nextH;
+			this.host.app.renderer.resize(nextW, nextH);
+			this.updateViewportMetrics(nextW, nextH);
+			if (this.activeLevel && this.activeTheme) {
+				this.rebuildLevelGeometry(this.activeLevel, this.activeTheme);
+			}
+		});
+		this.resizeObserver.observe(this.containerEl);
+
+		// Hidden warmup render avoids lazy GPU texture upload stutter on frame 1.
+		this.host.app.renderer.render(this.host.app.stage);
+		return true;
+	}
+
+	private buildStarfield(): void {
+		if (!this.bank) return;
+		for (let i = 0; i < STAR_COUNT; i += 1) {
+			const s = new Sprite({ texture: this.bank.sparkDot, anchor: 0.5 });
+			const depth = 0.15 + ((i * 37) % 100) / 140;
+			const nx = ((i * 73) % 1000) / 1000;
+			const ny = ((i * 197 + 11) % 1000) / 1000;
+			s.alpha = 0.2 + depth * 0.5;
+			s.scale.set(0.18 + depth * 0.26);
+			this.stars.push({ sprite: s, nx, ny, depth });
+			this.bgGroup.addChild(s);
+		}
+	}
+
+	private updateViewportMetrics(w: number, h: number): void {
+		this.pixelsPerBlock = h / VIEWPORT_HEIGHT_BLOCKS;
+		this.lookaheadWidthBlocks = Math.min(
+			w / this.pixelsPerBlock,
+			MAX_LOOKAHEAD_BLOCKS / (1 - PLAYER_SCREEN_X_RATIO)
+		);
+		if (this.bgSprite) {
+			this.bgSprite.width = w;
+			this.bgSprite.height = h;
+		}
+		if (this.playerSprite && this.playerGlow) {
+			const arrowSize = this.pixelsPerBlock * 0.72;
+			this.playerSprite.width = arrowSize;
+			this.playerSprite.height = arrowSize;
+			this.playerGlow.width = arrowSize * 1.9;
+			this.playerGlow.height = arrowSize * 1.9;
+		}
+		for (const g of this.ghostSprites) {
+			const size = this.pixelsPerBlock * 0.66;
+			g.width = size;
+			g.height = size;
+		}
+		for (const s of this.stars) {
+			s.sprite.y = s.ny * h;
+		}
+	}
+
+	public setCosmetics(arrowKey: SwArrowSpriteKey, arrowTint: number, trailTint: number): void {
+		this.activeArrowKey = arrowKey;
+		this.activeArrowColor = arrowTint;
+		this.activeTrailColor = trailTint;
+		if (this.bank && this.playerSprite) {
+			this.playerSprite.texture = this.bank.sprites[arrowKey];
+			this.playerSprite.tint = arrowTint;
+		}
+		if (this.playerGlow) this.playerGlow.tint = trailTint;
+		this.trail?.setColor(trailTint);
+	}
+
+	public setLevel(level: LevelDef, theme: ThemePalette): void {
+		this.activeLevel = level;
+		this.activeTheme = theme;
+		this.applyThemeBackground(theme);
+		this.rebuildLevelGeometry(level, theme);
+		this.trail?.reset(0, level.spawnY);
+		this.particles?.clear();
+		this.setCheckpoints([]);
+	}
+
+	private applyThemeBackground(theme: ThemePalette): void {
+		if (this.bgTexture) {
+			this.bgTexture.destroy(true);
+			this.bgTexture = null;
+		}
+		this.bgTexture = createGradientTexture(theme.bgTop, theme.bgBottom);
+		if (!this.bgSprite) {
+			this.bgSprite = new Sprite({ texture: this.bgTexture });
+			this.bgGroup.addChildAt(this.bgSprite, 0);
+		} else {
+			this.bgSprite.texture = this.bgTexture;
+		}
+		this.bgSprite.width = this.width;
+		this.bgSprite.height = this.height;
+		for (const st of this.stars) {
+			st.sprite.tint = theme.accentColor;
+		}
+	}
+
+	private clearDynamicNodes(): void {
+		for (const node of this.dynamicNodes) {
+			node.sprite.destroy();
+			node.glow?.destroy();
+		}
+		this.dynamicNodes.length = 0;
+		this.diamondSprites.clear();
+		this.dynamicContainer.removeChildren();
+		this.glowContainer.removeChildren();
+	}
+
+	private rebuildLevelGeometry(level: LevelDef, theme: ThemePalette): void {
+		const ppb = this.pixelsPerBlock;
+		this.levelStatic.clear();
+		this.boundaryGraphics.clear();
+		this.clearDynamicNodes();
+
+		const totalW = (level.lengthBlocks + 48) * ppb;
+		const floorY = (VIEWPORT_HEIGHT_BLOCKS - WORLD_FLOOR_Y) * ppb;
+		const ceilY = (VIEWPORT_HEIGHT_BLOCKS - WORLD_CEILING_Y) * ppb;
+		const edgeColor = level.allowSafeSlide ? theme.wallStroke : theme.hazardGlow;
+
+		this.boundaryGraphics
+			.rect(-24 * ppb, 0, totalW, ceilY)
+			.fill(theme.wallFill)
+			.rect(-24 * ppb, floorY, totalW, WORLD_FLOOR_Y * ppb + 8)
+			.fill(theme.wallFill)
+			.moveTo(-24 * ppb, ceilY)
+			.lineTo(totalW, ceilY)
+			.stroke({ width: 2.5, color: edgeColor })
+			.moveTo(-24 * ppb, floorY)
+			.lineTo(totalW, floorY)
+			.stroke({ width: 2.5, color: edgeColor });
+
+		for (const obs of level.obstacles) {
+			this.addObstacleVisual(obs, theme, ppb);
+		}
+	}
+
+	private addObstacleVisual(obs: ObstacleDef, theme: ThemePalette, ppb: number): void {
+		if (obs.type === 'block') {
+			const w = (obs.w ?? 1) * ppb;
+			const h = (obs.h ?? 1) * ppb;
+			const x = obs.x * ppb;
+			const y = (VIEWPORT_HEIGHT_BLOCKS - (obs.y + (obs.h ?? 1))) * ppb;
+			this.levelStatic
+				.rect(x, y, w, h)
+				.fill(theme.wallFill)
+				.stroke({ width: 2, color: obs.slideable === false ? theme.hazardGlow : theme.wallStroke });
+			return;
+		}
+		if (obs.type === 'slope45') {
+			this.drawSlope(obs, theme, ppb);
+			return;
+		}
+		if (!this.bank) return;
+
+		if (obs.type === 'spike' || obs.type === 'miniSpike') {
+			const w = obs.w ?? 1;
+			const h = obs.h ?? (obs.type === 'miniSpike' ? 0.5 : 1);
+			const key = obs.type === 'miniSpike' ? 'obs_mini_spike' : 'obs_spike';
+			const sp = new Sprite({ texture: this.bank.sprites[key], anchor: 0.5 });
+			sp.x = (obs.x + w * 0.5) * ppb;
+			sp.y = (VIEWPORT_HEIGHT_BLOCKS - (obs.y + h * 0.5)) * ppb;
+			sp.width = w * ppb;
+			sp.height = h * ppb;
+			if (obs.orientation === 'down') sp.scale.y = -Math.abs(sp.scale.y);
+			this.dynamicContainer.addChild(sp);
+			this.dynamicNodes.push({ def: obs, sprite: sp, glow: null, spinSpeed: 0 });
+			return;
+		}
+
+		if (obs.type === 'saw' || obs.type === 'movingSaw') {
+			const r = obs.r ?? 1;
+			const key =
+				theme.id === 'singularity'
+					? 'obs_saw_void'
+					: theme.id === 'lava-core'
+						? 'obs_saw_plasma'
+						: 'obs_saw_gear';
+			const glow = new Sprite({ texture: this.bank.glowRadial, anchor: 0.5 });
+			glow.blendMode = 'add';
+			glow.alpha = 0.36;
+			glow.tint = theme.hazardGlow;
+			glow.width = r * 2.7 * ppb;
+			glow.height = r * 2.7 * ppb;
+			const sp = new Sprite({ texture: this.bank.sprites[key], anchor: 0.5 });
+			sp.width = r * 2 * ppb;
+			sp.height = r * 2 * ppb;
+			sp.x = obs.x * ppb;
+			sp.y = (VIEWPORT_HEIGHT_BLOCKS - obs.y) * ppb;
+			glow.x = sp.x;
+			glow.y = sp.y;
+			this.glowContainer.addChild(glow);
+			this.dynamicContainer.addChild(sp);
+			this.dynamicNodes.push({
+				def: obs,
+				sprite: sp,
+				glow,
+				spinSpeed: obs.type === 'movingSaw' ? 3.8 : 2.6
+			});
+			return;
+		}
+
+		if (obs.type === 'diamond') {
+			const r = obs.r ?? 0.45;
+			const sp = new Sprite({ texture: this.bank.sprites.obs_diamond, anchor: 0.5 });
+			sp.width = r * 2.1 * ppb;
+			sp.height = r * 2.1 * ppb;
+			sp.x = obs.x * ppb;
+			sp.y = (VIEWPORT_HEIGHT_BLOCKS - obs.y) * ppb;
+			this.dynamicContainer.addChild(sp);
+			this.diamondSprites.set(obs.id, sp);
+			this.dynamicNodes.push({ def: obs, sprite: sp, glow: null, spinSpeed: 0 });
+			return;
+		}
+
+		if (obs.type === 'finishLine') {
+			const sp = new Sprite({
+				texture: this.bank.sprites.obs_finish_gate,
+				anchor: { x: 0.5, y: 0 }
+			});
+			sp.x = obs.x * ppb;
+			sp.y = 0;
+			sp.width = (obs.w ?? 1) * ppb * 1.6;
+			sp.height = VIEWPORT_HEIGHT_BLOCKS * ppb;
+			this.dynamicContainer.addChild(sp);
+			this.dynamicNodes.push({ def: obs, sprite: sp, glow: null, spinSpeed: 0 });
+		}
+	}
+
+	private drawSlope(obs: ObstacleDef, theme: ThemePalette, ppb: number): void {
+		const x = obs.x * ppb;
+		const w = (obs.w ?? 4) * ppb;
+		const h = (obs.h ?? 4) * ppb;
+		const yTop = (VIEWPORT_HEIGHT_BLOCKS - (obs.y + (obs.h ?? 4))) * ppb;
+		const yBot = yTop + h;
+		let pts: number[];
+		switch (obs.orientation) {
+			case 'tr':
+				pts = [x, yTop, x + w, yTop, x + w, yBot];
+				break;
+			case 'bl':
+				pts = [x, yTop, x, yBot, x + w, yBot];
+				break;
+			case 'br':
+				pts = [x, yTop, x + w, yTop, x, yBot];
+				break;
+			default:
+				pts = [x + w, yTop, x + w, yBot, x, yBot];
+		}
+		this.levelStatic
+			.poly(pts)
+			.fill(theme.wallFill)
+			.stroke({ width: 2, color: obs.slideable === false ? theme.hazardGlow : theme.wallStroke });
+	}
+
+	public setDiamondCollected(id: string, collected: boolean): void {
+		const sp = this.diamondSprites.get(id);
+		if (sp) sp.visible = !collected;
+	}
+
+	public resetDiamonds(): void {
+		for (const sp of this.diamondSprites.values()) sp.visible = true;
+	}
+
+	public setCheckpoints(stack: readonly PracticeCheckpoint[]): void {
+		if (!this.bank) return;
+		while (this.flagSprites.length < stack.length) {
+			const sp = new Sprite({
+				texture: this.bank.sprites.obs_checkpoint_flag,
+				anchor: { x: 0.3, y: 0.9 }
+			});
+			this.flagSprites.push(sp);
+			this.flagContainer.addChild(sp);
+		}
+		const ppb = this.pixelsPerBlock;
+		for (let i = 0; i < this.flagSprites.length; i += 1) {
+			const sp = this.flagSprites[i];
+			if (i < stack.length) {
+				const cp = stack[i];
+				sp.visible = true;
+				sp.x = cp.x * ppb;
+				sp.y = (VIEWPORT_HEIGHT_BLOCKS - cp.y) * ppb;
+				sp.width = ppb * 0.7;
+				sp.height = ppb * 0.95;
+			} else {
+				sp.visible = false;
+			}
+		}
+	}
+
+	public pushTrailCorner(worldX: number, worldY: number): void {
+		this.trail?.pushCorner(worldX, worldY);
+	}
+
+	public resetTrail(worldX: number, worldY: number): void {
+		this.trail?.reset(worldX, worldY);
+	}
+
+	public triggerShake(ampPx: number, durationSec: number): void {
+		this.shakeAmp = Math.max(this.shakeAmp, ampPx);
+		this.shakeTime = Math.max(this.shakeTime, durationSec);
+	}
+
+	public emitCrash(worldX: number, worldY: number): void {
+		const ppb = this.pixelsPerBlock;
+		const screenX = (worldX - this.cameraLeftX) * ppb;
+		const screenY = (VIEWPORT_HEIGHT_BLOCKS - worldY) * ppb;
+		this.particles?.emitCrashBurst(screenX, screenY, this.activeTheme?.accentColor ?? 0x68c3c9);
+	}
+
+	public emitSlideSpark(worldX: number, worldY: number, dirY: number): void {
+		const ppb = this.pixelsPerBlock;
+		const screenX = (worldX - this.cameraLeftX) * ppb;
+		const screenY = (VIEWPORT_HEIGHT_BLOCKS - worldY) * ppb;
+		this.particles?.emitSlideSpark(
+			screenX,
+			screenY,
+			dirY,
+			this.activeTheme?.wallStroke ?? 0x68c3c9
+		);
+	}
+
+	public emitDiamond(worldX: number, worldY: number): void {
+		const ppb = this.pixelsPerBlock;
+		const screenX = (worldX - this.cameraLeftX) * ppb;
+		const screenY = (VIEWPORT_HEIGHT_BLOCKS - worldY) * ppb;
+		this.particles?.emitDiamondBurst(screenX, screenY, 0x38f9ff);
+	}
+
+	public syncGhosts(
+		positions: readonly { x: number; y: number; alive: boolean; angleRad: number }[]
+	): void {
+		const ppb = this.pixelsPerBlock;
+		for (let i = 0; i < MAX_GHOSTS; i += 1) {
+			const sp = this.ghostSprites[i];
+			const g = positions[i];
+			if (!g || !g.alive) {
+				sp.visible = false;
+				continue;
+			}
+			sp.visible = true;
+			sp.x = g.x * ppb;
+			sp.y = (VIEWPORT_HEIGHT_BLOCKS - g.y) * ppb;
+			sp.rotation = -g.angleRad;
+		}
+	}
+
+	public renderFrame(
+		drawX: number,
+		drawY: number,
+		targetAngleRad: number,
+		elapsedLevelTime: number,
+		frameDt: number,
+		playerVisible: boolean
+	): void {
+		if (this.destroyed) return;
+		const ppb = this.pixelsPerBlock;
+		this.cameraLeftX = drawX - this.lookaheadWidthBlocks * PLAYER_SCREEN_X_RATIO;
+
+		let shakeX = 0;
+		let shakeY = 0;
+		if (this.shakeTime > 0) {
+			this.shakeTime = Math.max(0, this.shakeTime - frameDt);
+			const decay = this.shakeTime > 0 ? this.shakeAmp * (this.shakeTime / 0.2) : 0;
+			shakeX = Math.sin(elapsedLevelTime * 95) * decay;
+			shakeY = Math.cos(elapsedLevelTime * 113) * decay;
+		}
+
+		this.worldGroup.x = -this.cameraLeftX * ppb + shakeX;
+		this.worldGroup.y = shakeY;
+
+		for (let i = 0; i < this.stars.length; i += 1) {
+			const st = this.stars[i];
+			const wrap =
+				(((st.nx * this.width - this.cameraLeftX * ppb * st.depth * 0.12) % this.width) +
+					this.width) %
+				this.width;
+			st.sprite.x = wrap;
+		}
+
+		for (let i = 0; i < this.dynamicNodes.length; i += 1) {
+			const node = this.dynamicNodes[i];
+			if (node.spinSpeed !== 0) node.sprite.rotation = elapsedLevelTime * node.spinSpeed;
+			if (node.def.type === 'movingSaw' && node.def.motion) {
+				evalObstaclePos(node.def, elapsedLevelTime, this.evalScratch);
+				const px = this.evalScratch.x * ppb;
+				const py = (VIEWPORT_HEIGHT_BLOCKS - this.evalScratch.y) * ppb;
+				node.sprite.x = px;
+				node.sprite.y = py;
+				if (node.glow) {
+					node.glow.x = px;
+					node.glow.y = py;
+				}
+			}
+		}
+
+		if (this.playerSprite && this.playerGlow) {
+			this.playerSprite.visible = playerVisible;
+			this.playerGlow.visible = playerVisible;
+			const px = drawX * ppb;
+			const py = (VIEWPORT_HEIGHT_BLOCKS - drawY) * ppb;
+			this.playerSprite.x = px;
+			this.playerSprite.y = py;
+			this.playerGlow.x = px;
+			this.playerGlow.y = py;
+			const targetRot = -targetAngleRad;
+			this.playerSprite.rotation +=
+				(targetRot - this.playerSprite.rotation) * (1 - Math.exp(-frameDt / 0.028));
+		}
+
+		this.trail?.sync(drawX, drawY, this.cameraLeftX, ppb);
+		this.particles?.update(frameDt);
+		this.host.app.renderer.render(this.host.app.stage);
+	}
+
+	private disposeSceneResources(): void {
+		this.clearDynamicNodes();
+		this.trail?.destroy();
+		this.trail = null;
+		this.particles?.destroy();
+		this.particles = null;
+		if (this.bgTexture) {
+			this.bgTexture.destroy(true);
+			this.bgTexture = null;
+		}
+		this.bank?.destroy();
+		this.bank = null;
+	}
+
+	public destroy(): void {
+		if (this.destroyed) return;
+		this.destroyed = true;
+		this.resizeObserver?.disconnect();
+		this.resizeObserver = null;
+		this.canvas.removeEventListener('webglcontextlost', this.handleContextLost);
+		this.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
+		this.host.dispose();
+		this.canvas.remove();
+	}
+}
