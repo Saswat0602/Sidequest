@@ -23,7 +23,10 @@ import type {
 	AuthSessionResponse,
 	GameResumeSummaryItem,
 	GameScoreRow,
+	GlobalPlayerRankSummary,
 	GlobalRankingRow,
+	LeaderboardPeriod,
+	PlayerRankSummary,
 	PublicUser
 } from '#lib/platform/leaderboard/types.js';
 import {
@@ -432,19 +435,59 @@ class ClientAuthStore {
 
 export const authState = new ClientAuthStore();
 
-async function fetchLeaderboardRows<T>(url: string, signal?: AbortSignal) {
-	const res = await fetch(url, { signal }).catch(() => null);
-	const data = res?.ok
-		? ((await res.json().catch(() => null)) as { online: boolean; entries: T[] } | null)
-		: null;
-	return data ?? { online: false, entries: [] as T[] };
+export interface LeaderboardFetchResult<TRow, TRank> {
+	readonly online: boolean;
+	readonly entries: TRow[];
+	readonly playerRank: TRank | null;
 }
 
-export const fetchGlobalRankings = (signal?: AbortSignal) =>
-	fetchLeaderboardRows<GlobalRankingRow>('/api/leaderboards/global?limit=15', signal);
+async function fetchLeaderboardRows<TRow, TRank>(
+	url: string,
+	signal?: AbortSignal
+): Promise<LeaderboardFetchResult<TRow, TRank>> {
+	const res = await fetch(url, { signal }).catch(() => null);
+	const data = res?.ok
+		? ((await res.json().catch(() => null)) as {
+				online: boolean;
+				entries: TRow[];
+				playerRank?: TRank | null;
+			} | null)
+		: null;
+	return {
+		online: data?.online ?? false,
+		entries: data?.entries ?? [],
+		playerRank: data?.playerRank ?? null
+	};
+}
 
-export const fetchUnifiedGameLeaderboard = (slug: string, boardKey: string, signal?: AbortSignal) =>
-	fetchLeaderboardRows<GameScoreRow>(
-		`/api/games/${encodeURIComponent(slug)}/scores?boardKey=${encodeURIComponent(boardKey)}&limit=15`,
+export const fetchGlobalRankings = (
+	signal?: AbortSignal,
+	options: { readonly includeMe?: boolean; readonly limit?: number } = {}
+): Promise<LeaderboardFetchResult<GlobalRankingRow, GlobalPlayerRankSummary>> => {
+	const limit = options.limit ?? 15;
+	const query = options.includeMe ? `limit=${limit}&includeMe=1` : `limit=${limit}`;
+	return fetchLeaderboardRows<GlobalRankingRow, GlobalPlayerRankSummary>(
+		`/api/leaderboards/global?${query}`,
 		signal
 	);
+};
+
+export const fetchUnifiedGameLeaderboard = (
+	slug: string,
+	boardKey: string,
+	signal?: AbortSignal,
+	options: {
+		readonly period?: LeaderboardPeriod;
+		readonly includeMe?: boolean;
+		readonly limit?: number;
+	} = {}
+): Promise<LeaderboardFetchResult<GameScoreRow, PlayerRankSummary>> => {
+	const limit = options.limit ?? 15;
+	const parts = [`boardKey=${encodeURIComponent(boardKey)}`, `limit=${limit}`];
+	if (options.period && options.period !== 'all-time') parts.push(`period=${options.period}`);
+	if (options.includeMe) parts.push('includeMe=1');
+	return fetchLeaderboardRows<GameScoreRow, PlayerRankSummary>(
+		`/api/games/${encodeURIComponent(slug)}/scores?${parts.join('&')}`,
+		signal
+	);
+};
