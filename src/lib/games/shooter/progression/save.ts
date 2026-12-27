@@ -226,7 +226,7 @@ export function createShooterScoreSubmission(
 ): GameScoreSubmission {
 	const safeScore = clampInt(run.score, 0, SHOOTER_MAX_SCORE, 0);
 	const safeWave = clampInt(run.wave, 1, 200, 1);
-	const safeWavesCleared = clampInt(run.wavesCleared, 0, 200, 0);
+	const safeWavesCleared = clampInt(run.wavesCleared, 0, safeWave, 0);
 	const safeKills = clampInt(run.kills, 0, 50_000, 0);
 	const safeCritKills = clampInt(run.critKills, 0, safeKills, 0);
 	const safeBarrelKills = clampInt(run.barrelKills, 0, safeKills, 0);

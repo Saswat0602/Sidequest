@@ -438,6 +438,7 @@ export function createShooterGame(): PlayableGame {
 				onResume: () => this.resume(),
 				onRestart: () => this.restart(),
 				onBackToMenu: () => {
+					clearWaveBreather();
 					stopLoop();
 					inputCtrl.resetAll();
 					platformAudio.stopBgm(0.15);

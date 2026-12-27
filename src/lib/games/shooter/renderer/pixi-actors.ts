@@ -116,21 +116,32 @@ export class ShooterActorSprites {
 
 	refreshTextures(renderer: Renderer, palette: ShooterPalette): void {
 		const next = bakeShooterAtlas(renderer, palette);
-		this.grenadeBody.texture =
-			this.grenadeRing.texture =
-			this.grenadeShadow.texture =
-				Texture.EMPTY;
+		this.clearAtlasTextures();
 		this.atlas?.destroy();
 		this.atlas = next;
 	}
 
 	destroyTextures(): void {
+		this.clearAtlasTextures();
+		this.atlas?.destroy();
+		this.atlas = null;
+	}
+
+	private clearAtlasTextures(): void {
+		for (const s of this.pickups) s.texture = Texture.EMPTY;
+		for (const s of this.barrels) s.texture = Texture.EMPTY;
+		for (const ex of this.explosions) ex.fill.texture = Texture.EMPTY;
+		for (const enemy of this.enemies) {
+			enemy.body.texture = Texture.EMPTY;
+			enemy.ring.texture = Texture.EMPTY;
+		}
+		for (const bolt of this.bolts) bolt.texture = Texture.EMPTY;
 		this.grenadeBody.texture =
 			this.grenadeRing.texture =
 			this.grenadeShadow.texture =
 				Texture.EMPTY;
-		this.atlas?.destroy();
-		this.atlas = null;
+		this.effects.clearTextures();
+		this.player.clearTextures();
 	}
 
 	getAtlas(): ReturnType<typeof bakeShooterAtlas> | null {

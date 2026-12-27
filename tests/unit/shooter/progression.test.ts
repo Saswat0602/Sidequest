@@ -179,5 +179,21 @@ describe('Shooter progression save & score builder', () => {
 		});
 		expect(v2Sub.meta?.rank).toBe('S');
 		expect(v2Sub.meta?.peakCombo).toBe(14);
+
+		// wavesCleared must clamp to safeWave so payload cannot fail server validation
+		const clampedSub = createShooterScoreSubmission({
+			arenaId: 'reactor',
+			score: 900,
+			wave: 2,
+			wavesCleared: 99,
+			kills: 10,
+			critKills: 1,
+			barrelKills: 0,
+			shotsFired: 20,
+			shotsHit: 10,
+			durationMs: 12_000,
+			peakCombo: 2
+		});
+		expect(clampedSub.meta?.wavesCleared).toBe(2);
 	});
 });

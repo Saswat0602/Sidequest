@@ -148,12 +148,13 @@ export function bakeShooterAtlas(renderer: Renderer, palette: ShooterPalette) {
 		for (const mask of DIGITS) drawTile((g) => drawDigit(g, mask));
 		const explosion = drawTile(drawExplosionFill);
 		const scorch = drawTile((g) => {
-			g.poly([
-				0, -25, 9, -15, 24, -18, 16, -5, 26, 7, 13, 12, 18, 25, 3, 16, -10, 26, -12, 11, -26, 8,
-				-16, -4, -23, -18, -8, -14
-			]).fill({ color: 0x111110, alpha: 0.36 });
-			g.circle(0, 0, 11).fill({ color: 0x0b0b0a, alpha: 0.42 });
-			g.circle(0, 0, 18).stroke({ width: 1.4, color: 0x2c2924, alpha: 0.25 });
+			g.circle(0, 0, 22).fill({ color: 0x1e1d1a, alpha: 0.2 });
+			g.ellipse(-6, -4, 15, 11).fill({ color: 0x151412, alpha: 0.28 });
+			g.ellipse(8, 5, 13, 10).fill({ color: 0x151412, alpha: 0.25 });
+			g.ellipse(5, -8, 10, 8).fill({ color: 0x191815, alpha: 0.22 });
+			g.ellipse(-8, 7, 11, 8).fill({ color: 0x191815, alpha: 0.2 });
+			g.circle(0, 0, 10).fill({ color: 0x0b0b0a, alpha: 0.38 });
+			g.circle(0, 0, 17).stroke({ width: 1.2, color: 0x2c2924, alpha: 0.18 });
 		});
 		const splatter = drawTile((g) => {
 			g.ellipse(0, 0, 11, 7).fill({ color: 0xffffff, alpha: 0.34 });

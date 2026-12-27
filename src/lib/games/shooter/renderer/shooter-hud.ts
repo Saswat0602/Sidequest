@@ -101,7 +101,7 @@ export class ShooterHudOverlay {
 
 		this.lowHpVignette = document.createElement('div');
 		this.lowHpVignette.setAttribute('data-testid', 'shooter-low-hp-vignette');
-		this.lowHpVignette.className = 'pointer-events-none absolute inset-0 z-5 hidden';
+		this.lowHpVignette.className = 'pointer-events-none absolute inset-0 z-5 hidden animate-pulse';
 		this.lowHpVignette.style.boxShadow = 'inset 0 0 88px 18px rgba(185, 43, 39, 0.42)';
 
 		this.topBar = document.createElement('div');
@@ -287,12 +287,13 @@ export class ShooterHudOverlay {
 				: formatShooterScore(s.score);
 		setTextIfChanged(this.scoreEl, score);
 
-		const lowHp = s.phase === 'playing' && hpRatio < 0.3 && platformPrefs.screenShake;
+		const reducedMotion =
+			typeof window !== 'undefined' &&
+			typeof window.matchMedia === 'function' &&
+			window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const lowHp =
+			s.phase === 'playing' && hpRatio < 0.3 && platformPrefs.screenShake && !reducedMotion;
 		this.lowHpVignette.classList.toggle('hidden', !lowHp);
-		if (lowHp) {
-			const pulse = 0.25 + (1 - hpRatio / 0.3) * 0.35;
-			this.lowHpVignette.style.opacity = pulse.toFixed(2);
-		}
 
 		this.bossWrap.classList.toggle(
 			'hidden',
@@ -304,6 +305,7 @@ export class ShooterHudOverlay {
 			if (this.bossFill.style.transform !== bossScale) this.bossFill.style.transform = bossScale;
 		}
 
+		if (s.streakId === 0) this.lastStreakId = 0;
 		if (s.phase === 'playing' && s.streakId !== this.lastStreakId && s.streakLabel) {
 			this.lastStreakId = s.streakId;
 			setTextIfChanged(this.streakBanner, s.streakLabel);
@@ -314,6 +316,11 @@ export class ShooterHudOverlay {
 				this.streakBanner.classList.add('hidden');
 			}, 1150);
 		} else if (s.phase !== 'playing') {
+			if (this.streakHideTimer !== null) {
+				clearTimeout(this.streakHideTimer);
+				this.streakHideTimer = null;
+			}
+			if (s.phase === 'menu' || s.phase === 'gameover') this.lastStreakId = 0;
 			this.streakBanner.classList.add('hidden');
 		}
 
@@ -446,7 +453,7 @@ export class ShooterHudOverlay {
 		const eyebrow = document.createElement('p');
 		eyebrow.className =
 			'text-[11px] font-semibold tracking-[0.16em] text-(--ka-ink-muted) uppercase';
-		eyebrow.textContent = 'Tactical Wave Arena · Flow-Field AI & Gadgets';
+		eyebrow.textContent = 'Tactical Wave Arena';
 
 		const heading = document.createElement('h1');
 		heading.className = 'mt-1 text-2xl font-bold tracking-tight';
@@ -476,7 +483,7 @@ export class ShooterHudOverlay {
 			title.className = 'block text-sm font-semibold';
 			title.textContent = arena.name;
 			const desc = document.createElement('span');
-			desc.className = 'block truncate text-xs text-(--ka-ink-secondary)';
+			desc.className = 'block text-xs leading-snug text-(--ka-ink-secondary)';
 			desc.textContent = arena.tagline;
 			const stats = document.createElement('span');
 			stats.className =

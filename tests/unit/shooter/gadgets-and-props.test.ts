@@ -198,11 +198,40 @@ describe('Shooter gadgets & interactive arena props', () => {
 		expect(sim.getSummary().mag).toBe(WEAPON_SPECS.pistol.magSize);
 		expect(sim.getSummary().empoweredMag).toBe(true);
 
-		// Fired projectile inherits +20% damage bonus
-		sim.stepFixed(FIXED_DT, idleInput({ firePressed: true, firing: true }));
+		// Fired projectile inherits +20% damage bonus (32 * 1.2 = 38.4 -> 38)
+		const target = sim.getSnapshot().enemies.find((e) => e.active);
+		expect(target).toBeDefined();
+		const targetHpBefore = target ? Math.round(target.hpRatio * 100) : 0;
+		const player = sim.getSnapshot().player;
+		if (target) {
+			Object.assign(target, {
+				x: player.x + 80,
+				y: player.y,
+				prevX: player.x + 80,
+				prevY: player.y,
+				hp: 100,
+				maxHp: 100,
+				hpRatio: 1,
+				spawnTimer: 0,
+				spawnRatio: 0
+			});
+		}
+		sim.stepFixed(
+			FIXED_DT,
+			idleInput({ firePressed: true, firing: true, aimX: player.x + 80, aimY: player.y })
+		);
 		const bullet = sim.getSnapshot().projectiles.find((p) => p.active && p.fromPlayer);
 		expect(bullet).toBeDefined();
-		// Note: projectile snapshot omits damage; test miss lockout next
+		let dealtDamage = 0;
+		for (let i = 0; i < 15 && dealtDamage === 0; i++) {
+			const ev = sim.stepFixed(FIXED_DT, idleInput({ aimX: player.x + 80, aimY: player.y }));
+			for (const hit of ev.hits) {
+				if (hit.damage > 0) dealtDamage = hit.damage;
+			}
+		}
+		expect(dealtDamage).toBeGreaterThanOrEqual(Math.round(WEAPON_SPECS.pistol.damage * 1.2));
+		expect(targetHpBefore).toBeGreaterThan(0);
+		// Test miss lockout next
 		sim.stepFixed(FIXED_DT, idleInput({ reloadPressed: true }));
 		while (sim.getSummary().reloadProgress < 0.2) {
 			sim.stepFixed(FIXED_DT, idleInput());

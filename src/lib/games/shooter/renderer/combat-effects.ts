@@ -44,6 +44,14 @@ export class CombatEffects {
 		}
 	}
 
+	clearTextures(): void {
+		for (const pop of this.pops) {
+			for (const digit of pop.digits) {
+				digit.texture = Texture.EMPTY;
+			}
+		}
+	}
+
 	emit(events: ShooterStepEvents, player: PlayerSnapshot): void {
 		if (events.firedWeapon && events.firedWeapon !== 'railgun') {
 			const shell = this.brass[this.nextShell];

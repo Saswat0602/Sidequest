@@ -31,6 +31,7 @@ export class ShooterPlayerSprites {
 	private readonly reload = new Sprite(Texture.EMPTY);
 	private readonly reticleReload = new Sprite(Texture.EMPTY);
 	private readonly reloadSweetSpot = new Graphics();
+	private lastSweetSpotColor = -1;
 	private readonly drone = new Graphics()
 		.circle(0, 0, 7)
 		.fill({ color: 0x3b4d5e })
@@ -45,15 +46,7 @@ export class ShooterPlayerSprites {
 		this.reticleReload.anchor.set(0.5);
 		this.reticleReload.scale.set(17 / 24);
 		this.sight.alpha = 0.28;
-		this.reloadSweetSpot
-			.arc(
-				0,
-				0,
-				24,
-				Math.PI * 2 * ACTIVE_RELOAD_MIN - Math.PI / 2,
-				Math.PI * 2 * ACTIVE_RELOAD_MAX - Math.PI / 2
-			)
-			.stroke({ width: 4.5, color: 0xfef08a, alpha: 0.95 });
+		this.redrawSweetSpot(0xfef08a);
 		this.reloadSweetSpot.visible = false;
 		this.drone.visible = false;
 		this.root.addChild(
@@ -107,6 +100,7 @@ export class ShooterPlayerSprites {
 		applyAtlasTexture(this.reticle, atlas.tiles[atlas.reticle]);
 		this.reticle.position.set(player.aimX, player.aimY);
 		this.reload.visible = player.reloading && player.reloadProgress > 0;
+		this.redrawSweetSpot(palette.reticle === 0x141413 ? 0xb45309 : 0xfef08a);
 		this.reloadSweetSpot.visible = this.reload.visible && !player.activeReloadLocked;
 		this.reticleReload.visible = aiming && this.reload.visible;
 		if (!this.reload.visible) return;
@@ -119,6 +113,29 @@ export class ShooterPlayerSprites {
 		this.reloadSweetSpot.position.set(x, y);
 		this.reticleReload.position.set(player.aimX, player.aimY);
 		this.reticleReload.tint = player.activeReloadLocked ? 0xe05a55 : 0xffffff;
+	}
+
+	clearTextures(): void {
+		this.body.texture =
+			this.reticle.texture =
+			this.reload.texture =
+			this.reticleReload.texture =
+				Texture.EMPTY;
+	}
+
+	private redrawSweetSpot(color: number): void {
+		if (this.lastSweetSpotColor === color) return;
+		this.lastSweetSpotColor = color;
+		this.reloadSweetSpot
+			.clear()
+			.arc(
+				0,
+				0,
+				24,
+				Math.PI * 2 * ACTIVE_RELOAD_MIN - Math.PI / 2,
+				Math.PI * 2 * ACTIVE_RELOAD_MAX - Math.PI / 2
+			)
+			.stroke({ width: 4.5, color, alpha: 0.95 });
 	}
 
 	private updateWeaponEffects(

@@ -76,16 +76,21 @@ function reconcileShooterRecords(
 			if (row.value > bestScore && row.value <= SHOOTER_MAX_SCORE) {
 				bestScore = row.value;
 			}
-			const w = row.meta.wave;
-			if (typeof w === 'number' && Number.isInteger(w) && w >= 1 && w <= 200) {
-				bestWave = Math.max(bestWave, w);
+			for (const w of [row.meta.wave, row.meta.bestWave]) {
+				if (typeof w === 'number' && Number.isInteger(w) && w >= 1 && w <= 200) {
+					bestWave = Math.max(bestWave, w);
+				}
 			}
-			const k = row.meta.kills;
-			if (typeof k === 'number' && Number.isInteger(k) && k >= 0 && k <= 50_000) {
-				bestKills = Math.max(bestKills, k);
+			for (const k of [row.meta.kills, row.meta.bestKills]) {
+				if (typeof k === 'number' && Number.isInteger(k) && k >= 0 && k <= 50_000) {
+					bestKills = Math.max(bestKills, k);
+				}
 			}
 			if (isShooterRank(row.meta.rank)) {
 				bestRank = bestShooterRank(bestRank, row.meta.rank);
+			}
+			if (isShooterRank(row.meta.bestRank)) {
+				bestRank = bestShooterRank(bestRank, row.meta.bestRank);
 			}
 			runs = Math.max(runs, 1);
 		}
@@ -215,11 +220,10 @@ export const shooterServerPlugin: GameServerPlugin = {
 			peakCombo !== undefined
 				? computeShooterRank({ wave, wavesCleared, accuracyPct, peakCombo, kills })
 				: undefined;
-		// Reject forged rank claims that exceed the server-recomputed canonical rank
+		// Reject forged or unverifiable rank claims
 		if (
 			raw.meta.rank !== undefined &&
-			canonicalRank !== undefined &&
-			raw.meta.rank !== canonicalRank
+			(canonicalRank === undefined || raw.meta.rank !== canonicalRank)
 		) {
 			return null;
 		}
@@ -276,6 +280,31 @@ export const shooterServerPlugin: GameServerPlugin = {
 		const wavesCleared =
 			typeof validated.meta.wavesCleared === 'number' ? validated.meta.wavesCleared : 0;
 		return computeMinimumShooterRunMs(wavesCleared);
+	},
+
+	mergeScoreMeta(best, submitted, previous) {
+		let bestRank: ShooterRank = 'none';
+		for (const candidate of [previous.bestRank, previous.rank, best.rank, submitted.rank]) {
+			if (isShooterRank(candidate)) bestRank = bestShooterRank(bestRank, candidate);
+		}
+		let bestWave = 1;
+		for (const candidate of [previous.bestWave, previous.wave, best.wave, submitted.wave]) {
+			if (typeof candidate === 'number' && Number.isInteger(candidate) && candidate >= 1) {
+				bestWave = Math.max(bestWave, Math.min(200, candidate));
+			}
+		}
+		let bestKills = 0;
+		for (const candidate of [previous.bestKills, previous.kills, best.kills, submitted.kills]) {
+			if (typeof candidate === 'number' && Number.isInteger(candidate) && candidate >= 0) {
+				bestKills = Math.max(bestKills, Math.min(50_000, candidate));
+			}
+		}
+		return {
+			...best,
+			bestWave,
+			bestKills,
+			...(bestRank !== 'none' ? { bestRank } : {})
+		};
 	},
 
 	computeRankingContribution(scores: readonly GameScoreDoc[]) {

@@ -50,7 +50,7 @@ export class ShooterTouchControls {
 		this.container = document.createElement('div');
 		this.container.setAttribute('data-testid', 'shooter-touch-controls');
 		this.container.className =
-			'pointer-events-none absolute inset-x-3 bottom-4 z-15 hidden items-end justify-between select-none';
+			'pointer-events-none absolute inset-x-3 bottom-3 z-15 hidden items-end justify-between select-none';
 		this.container.style.touchAction = 'none';
 
 		const leftStick = this.buildStick('shooter-touch-move', 'MOVE');
@@ -63,8 +63,6 @@ export class ShooterTouchControls {
 		const actions = document.createElement('div');
 		actions.className =
 			'pointer-events-auto absolute inset-x-0 bottom-[106px] flex flex-row justify-center gap-1.5 sm:inset-x-auto sm:right-2 sm:bottom-[106px] sm:flex-row sm:gap-1';
-		this.container.className =
-			'pointer-events-none absolute inset-x-3 bottom-3 z-15 hidden items-end justify-between select-none';
 		actions.append(
 			this.makeActionButton('Grenade', 'shooter-touch-grenade', () => {
 				this.state.grenadePressed = true;
