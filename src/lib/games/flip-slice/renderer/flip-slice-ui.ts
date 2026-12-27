@@ -66,7 +66,10 @@ function injectStyles(): void {
 .fs-tab.active{background:#b92b27;border-color:#b92b27;color:#fff;}
 .fs-coin-pill{padding:6px 12px;border-radius:999px;border:1px solid #d4ab4e;background:rgba(28,25,18,0.92);color:#e8cb80;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;}
 [data-theme='day'] .fs-coin-pill{background:#fff8e6;color:#8a5a10;border-color:#c89836;}
-.fs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px;flex:1 0 auto;align-content:start;}
+.fs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:10px;flex:1 0 auto;align-content:start;}
+.fs-endless-row{grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 18px;border-radius:10px;border:1px solid var(--ka-border,#2c2c28);background:rgba(26,26,24,0.96);border-left:3px solid #b92b27;}
+[data-theme='day'] .fs-endless-row{background:#fff;border-color:#dcdcd6;border-left-color:#b92b27;}
+.fs-endless-row .fs-btn{min-width:170px;}
 .fs-card{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:10px;border:1px solid var(--ka-border,#2c2c28);background:rgba(26,26,24,0.94);color:inherit;text-align:left;}
 [data-theme='day'] .fs-card{background:#fff;border-color:#dcdcd6;}
 .fs-card-title{font-size:13px;font-weight:800;}
@@ -275,17 +278,22 @@ export class FlipSliceUi {
 		this.dashBody.replaceChildren();
 
 		if (this.activeTab === 'stages') {
-			const endlessCard = el('div', 'fs-card');
-			endlessCard.append(
+			const endlessCard = el('div', 'fs-endless-row');
+			const info = el('div');
+			info.append(
 				el('div', 'fs-kicker', 'Endless Mode'),
 				el('div', 'fs-card-title', 'Endless Slice Gauntlet'),
-				el('div', 'fs-card-meta', `Best ${formatFlipSliceScore(uiState.bestScore)} pts`)
+				el(
+					'div',
+					'fs-card-meta',
+					`Best ${formatFlipSliceScore(uiState.bestScore)} pts · Seeded escalating corridors`
+				)
 			);
 			const endBtn = el('button', 'fs-btn fs-btn-primary', 'PLAY ENDLESS');
 			endBtn.type = 'button';
 			endBtn.dataset.testid = 'fs-play-endless';
 			blurOnClick(endBtn, () => this.cb.onStartEndless());
-			endlessCard.appendChild(endBtn);
+			endlessCard.append(info, endBtn);
 			this.dashBody.appendChild(endlessCard);
 
 			for (let i = 0; i < FLIP_SLICE_CAMPAIGN_STAGES.length; i += 1) {
