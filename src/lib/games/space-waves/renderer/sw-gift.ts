@@ -12,6 +12,8 @@ export interface SwGiftCallbacks {
 		readonly awarded: number;
 		readonly state: SpaceWavesSaveData;
 	} | null;
+	readonly onTick?: () => void;
+	readonly onSpinComplete?: () => void;
 	readonly onClose: () => void;
 }
 
@@ -56,6 +58,7 @@ export class SpaceWavesGiftOverlay {
 	public readonly root: HTMLDivElement;
 	private readonly callbacks: SwGiftCallbacks;
 	private spinTimer: ReturnType<typeof setTimeout> | null = null;
+	private tickTimer: ReturnType<typeof setInterval> | null = null;
 	private spinning = false;
 	private wheelAngle = 0;
 
@@ -71,6 +74,10 @@ export class SpaceWavesGiftOverlay {
 		if (this.spinTimer) {
 			clearTimeout(this.spinTimer);
 			this.spinTimer = null;
+		}
+		if (this.tickTimer) {
+			clearInterval(this.tickTimer);
+			this.tickTimer = null;
 		}
 		this.spinning = false;
 		this.root.style.display = 'none';
@@ -145,9 +152,18 @@ export class SpaceWavesGiftOverlay {
 			this.wheelAngle = 360 * 5 + (360 - targetSliceCenter);
 			wheelWrap.style.transition = 'transform 2.2s cubic-bezier(0.16, 0.88, 0.24, 1)';
 			wheelWrap.style.transform = `rotate(${this.wheelAngle}deg)`;
+			this.callbacks.onTick?.();
+			this.tickTimer = setInterval(() => {
+				this.callbacks.onTick?.();
+			}, 145);
 			this.spinTimer = setTimeout(() => {
 				this.spinTimer = null;
+				if (this.tickTimer) {
+					clearInterval(this.tickTimer);
+					this.tickTimer = null;
+				}
 				this.spinning = false;
+				this.callbacks.onSpinComplete?.();
 				spinBtn.textContent = 'CLAIMED TODAY';
 				spinBtn.className = 'sw-btn';
 				status.textContent = `Won +${res.awarded} ◆!`;

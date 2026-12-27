@@ -74,14 +74,14 @@ _(Does not overwrite existing Nebula Dash [`tasks/todo.md`](./todo.md).)_
 
 **Acceptance criteria:**
 
-- [ ] Entering Dashboard plays `bgm_menu_horizon`; launching World 1/2/3/Special/Race/Endless crossfades to the matching BPM track without double-playing.
-- [ ] Pause ducks BGM via `setSlowMo(true)` and stops `slide_loop`; hidden tab silences audio completely.
-- [ ] `starCoin` triggers `star_coin` SFX (not `diamond_pickup`), and `Q`/`E` trigger `checkpoint_place` / `checkpoint_undo`.
-- [ ] Visual BPM rim pulse stays locked to each track's real BPM (`128/132/138/144/136`).
+- [x] Entering Dashboard plays `bgm_menu_horizon`; launching World 1/2/3/Special/Race/Endless crossfades to the matching BPM track without double-playing.
+- [x] Pause ducks BGM via `setSlowMo(true)` and stops `slide_loop`; hidden tab silences audio completely.
+- [x] `starCoin` triggers `star_coin` SFX (not `diamond_pickup`), and `Q`/`E` trigger `checkpoint_place` / `checkpoint_undo`.
+- [x] Visual BPM rim pulse stays locked to each track's real BPM (`128/132/138/144/136`).
 
 **Verification:**
 
-- [ ] Tests pass: `npm run verify:game -- space-waves`
+- [x] Tests pass: `npm run verify:game -- space-waves`
 - [ ] Manual check: Audition BGM transitions, slide loop stop on crash/pause, and `musicVol` / `sfxVol` sliders in browser.
 
 **Dependencies:** Task A2
@@ -99,10 +99,10 @@ _(Does not overwrite existing Nebula Dash [`tasks/todo.md`](./todo.md).)_
 
 ### Checkpoint A: After Tasks A1–A3 (Space Waves Audio Complete)
 
-- [ ] `npm run test:unit -- tests/unit/platform/audio-manifest.test.ts tests/unit/platform/audio-engine.test.ts` passes
-- [ ] `npm run verify:game -- space-waves --all-browsers` passes
+- [x] `npm run test:unit -- tests/unit/platform/audio-manifest.test.ts tests/unit/platform/audio-engine.test.ts` passes
+- [x] `npm run verify:game -- space-waves --all-browsers` passes
 - [ ] Delay-cue-until-after-exit check verified (late decode stays silent & uncached)
-- [ ] Record audio results in `.agent/memory/decisions.md`
+- [x] Record audio results in `.agent/memory/decisions.md`
 
 ---
 

@@ -138,6 +138,7 @@ export class SpaceWavesGameController implements PlayableGame {
 	private dashboardVisible = false;
 	private runDiamondsPicked = 0;
 	private runStarCoinsPicked = 0;
+	private lastAliveGhosts = 0;
 	private saveState: SpaceWavesSaveData = createDefaultSpaceWavesSave();
 	private container: HTMLElement | null = null;
 	private shellCtx: GameShellContext | null = null;
@@ -433,6 +434,14 @@ export class SpaceWavesGameController implements PlayableGame {
 			const ev = this.sim.step(holding, fixedDt);
 			if (this.mode === 'race') {
 				this.raceAi.step(fixedDt, this.sim.currX);
+				let aliveCount = 0;
+				for (let i = 0; i < this.raceAi.ghosts.length; i += 1) {
+					if (this.raceAi.ghosts[i].alive) aliveCount += 1;
+				}
+				if (aliveCount < this.lastAliveGhosts) {
+					this.sound.playRaceRivalCrash();
+				}
+				this.lastAliveGhosts = aliveCount;
 			}
 			this.hooks.onFixedStep?.(this.sim, fixedDt);
 
@@ -466,7 +475,9 @@ export class SpaceWavesGameController implements PlayableGame {
 			);
 		}
 
-		if (this.sim.isSliding && this.runState === 'PLAYING') {
+		const isSlidingActive = this.sim.isSliding && this.runState === 'PLAYING';
+		this.sound.setSliding(isSlidingActive);
+		if (isSlidingActive) {
 			this.sparkCooldown -= dt;
 			if (this.sparkCooldown <= 0) {
 				this.sparkCooldown = 0.04;
@@ -544,7 +555,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		if (awarded > 0) {
 			this.diamondsSession += awarded;
 			this.scene?.emitDiamond(this.sim.currX, this.sim.currY);
-			this.sound.playDiamond();
+			this.sound.playStarCoin();
 		}
 	}
 
@@ -555,6 +566,9 @@ export class SpaceWavesGameController implements PlayableGame {
 			this.currentLevel.worldId,
 			this.collectedDiamondIds
 		);
+		if (ev.biomeChanged) {
+			this.sound.playPortalSpeedUp();
+		}
 		if (ev.milestoneLabel) {
 			this.showLevelUpToast(ev.milestoneLabel);
 		}
@@ -759,7 +773,7 @@ export class SpaceWavesGameController implements PlayableGame {
 	}
 
 	private handleWin(): void {
-		this.sound.playWin();
+		this.sound.setSliding(false);
 		this.inputQueue.clearAll(this.accumulator.getSimTimeSec());
 		const isClean = this.mode === 'classic';
 		let earned = this.diamondsSession;
@@ -775,6 +789,7 @@ export class SpaceWavesGameController implements PlayableGame {
 				levelId: this.currentLevel.id,
 				clean: true
 			});
+			this.sound.playWin();
 		} else if (this.mode === 'race') {
 			racePlace = this.computeRacePlacement();
 			const bonus = racePlace === 1 ? 100 : 25;
@@ -787,6 +802,10 @@ export class SpaceWavesGameController implements PlayableGame {
 			this.persistSave(nextState);
 			xpResult = this.grantRunXp(true, 100, 0, racePlace);
 			this.submitRankedScore(SW_BOARD_RACE, racePlace, { mode: 'race' });
+			if (racePlace === 1) this.sound.playRaceFinish();
+			else this.sound.playWin();
+		} else {
+			this.sound.playWin();
 		}
 
 		this.diamondsSession = 0;
@@ -875,6 +894,9 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.stopLoop();
 		this.hideAllSubOverlays();
 		this.setHudVisible(false);
+		this.sound.setPaused(false);
+		this.sound.setSliding(false);
+		this.sound.playMusicForContext('menu');
 		this.scene?.clearFx();
 		this.scene?.previewPalette(getDashboardPalette(this.saveState.settings.themeId));
 		this.dashboard?.show(this.saveState, this.lastClassicLevel.name);
@@ -934,6 +956,8 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.shop?.hide();
 		this.skinWardrobe?.hide();
 		this.setHudVisible(false);
+		this.sound.setSliding(false);
+		this.sound.playMusicForContext('menu');
 		this.menus?.showStages(this.getMenuViewModel());
 		this.emitHud(true);
 	}
@@ -968,11 +992,28 @@ export class SpaceWavesGameController implements PlayableGame {
 		}
 		if (mode === 'race') {
 			this.raceAi.reset(target, Date.now() & 0xfffffff, this.saveState.raceDifficulty);
+			this.lastAliveGhosts = this.raceAi.ghosts.length;
 			this.scene?.syncGhosts(this.raceAi.ghosts);
 		} else {
 			this.raceAi.stop();
+			this.lastAliveGhosts = 0;
 			this.scene?.syncGhosts([]);
 		}
+		this.sound.setPaused(false);
+		this.sound.setSliding(false);
+		this.sound.playMusicForContext(
+			mode === 'endless'
+				? 'endless'
+				: mode === 'race'
+					? 'race'
+					: target.worldId === 'special'
+						? 'special'
+						: target.worldId === 'world3'
+							? 'world3'
+							: target.worldId === 'world2'
+								? 'world2'
+								: 'world1'
+		);
 		this.dashboardVisible = false;
 		this.dashboard?.hide();
 		this.menus?.hide();
@@ -1025,11 +1066,15 @@ export class SpaceWavesGameController implements PlayableGame {
 				(Date.now() + this.attempt * 31) & 0xfffffff,
 				this.saveState.raceDifficulty
 			);
+			this.lastAliveGhosts = this.raceAi.ghosts.length;
 			this.scene?.syncGhosts(this.raceAi.ghosts);
 		} else {
 			this.raceAi.stop();
+			this.lastAliveGhosts = 0;
 			this.scene?.syncGhosts([]);
 		}
+		this.sound.setPaused(false);
+		this.sound.setSliding(false);
 		this.menus?.hide();
 		this.shop?.hide();
 		this.skinWardrobe?.hide();
@@ -1054,6 +1099,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		if (this.mode !== 'practice') return;
 		this.sim.popCheckpoint();
 		this.scene?.setCheckpoints(this.sim.getCheckpoints());
+		this.sound.playCheckpointUndo();
 		this.emitHud(true);
 	}
 
@@ -1247,6 +1293,8 @@ export class SpaceWavesGameController implements PlayableGame {
 				this.emitHud(true);
 				return { awarded: res.awarded, state: this.saveState };
 			},
+			onTick: () => this.sound.playWheelTick(),
+			onSpinComplete: () => this.sound.playShopUnlock(),
 			onClose: () => this.openDashboard()
 		});
 		this.settingsOverlay = new SpaceWavesSettingsOverlay({
@@ -1310,6 +1358,7 @@ export class SpaceWavesGameController implements PlayableGame {
 				const next = purchaseOrEquipCosmetic(this.saveState, category, itemId);
 				if (next) {
 					this.persistSave(next);
+					this.sound.playShopUnlock();
 					this.shop?.show(this.saveState);
 					this.emitHud(true);
 				}
@@ -1414,6 +1463,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		if (this.runState !== 'PLAYING' && this.runState !== 'RESUME_COUNTDOWN') return;
 		this.prevStateBeforePause = this.runState;
 		this.runState = 'PAUSED';
+		this.sound.setPaused(true);
 		this.inputQueue.clearAll(this.accumulator.getSimTimeSec());
 		this.stopLoop();
 		this.menus?.showPause(this.getMenuViewModel());
@@ -1424,6 +1474,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		if (this.runState !== 'PAUSED' || this.destroyed) return;
 		this.menus?.hide();
 		this.runState = this.prevStateBeforePause;
+		this.sound.setPaused(false);
 		this.accumulator.reset(0);
 		this.inputQueue.clearAll(0);
 		this.lastFrameWallSec = performance.now() / 1000;
