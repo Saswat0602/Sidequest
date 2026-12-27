@@ -16,6 +16,7 @@ import {
 	INPUT_TOUCH,
 	InputQueue
 } from '#lib/games/space-waves/game/input-queue.js';
+import { RaceAiDirector } from '#lib/games/space-waves/game/race-ai.js';
 import type {
 	GameMode,
 	HudSnapshot,
@@ -49,6 +50,7 @@ export class SpaceWavesGameController implements PlayableGame {
 	private readonly accumulator = new WaveFixedAccumulator();
 	private readonly inputQueue = new InputQueue();
 	private readonly sound = new SpaceWavesSoundEngine();
+	private readonly raceAi = new RaceAiDirector();
 
 	private scene: SpaceWavesPixiScene | null = null;
 	private rootEl: HTMLDivElement | null = null;
@@ -232,6 +234,9 @@ export class SpaceWavesGameController implements PlayableGame {
 		const dt = Math.min(Math.max(rawDt, 0), 0.05);
 		if (this.runState === 'CRASH_FREEZE') {
 			this.freezeTimer -= dt;
+			if (this.mode === 'race') {
+				this.scene?.syncGhosts(this.raceAi.ghosts);
+			}
 			this.scene?.renderFrame(
 				this.sim.currX,
 				this.sim.currY,
@@ -257,6 +262,9 @@ export class SpaceWavesGameController implements PlayableGame {
 
 		if (this.runState === 'RESUME_COUNTDOWN') {
 			this.countdownTimer -= dt;
+			if (this.mode === 'race') {
+				this.scene?.syncGhosts(this.raceAi.ghosts);
+			}
 			this.scene?.renderFrame(
 				this.sim.currX,
 				this.sim.currY,
@@ -277,6 +285,9 @@ export class SpaceWavesGameController implements PlayableGame {
 		}
 
 		if (this.runState !== 'PLAYING') {
+			if (this.mode === 'race') {
+				this.scene?.syncGhosts(this.raceAi.ghosts);
+			}
 			this.scene?.renderFrame(
 				this.sim.currX,
 				this.sim.currY,
@@ -292,6 +303,9 @@ export class SpaceWavesGameController implements PlayableGame {
 			if (this.runState !== 'PLAYING') return;
 			const holding = this.inputQueue.consumeUpTo(simTimeSec);
 			const ev = this.sim.step(holding, fixedDt);
+			if (this.mode === 'race') {
+				this.raceAi.step(fixedDt, this.sim.currX);
+			}
 			this.hooks.onFixedStep?.(this.sim, fixedDt);
 
 			if (ev.directionChanged || ev.slideChanged) {
@@ -326,6 +340,9 @@ export class SpaceWavesGameController implements PlayableGame {
 
 		const drawX = this.sim.prevX + (this.sim.currX - this.sim.prevX) * alpha;
 		const drawY = this.sim.prevY + (this.sim.currY - this.sim.prevY) * alpha;
+		if (this.mode === 'race') {
+			this.scene?.syncGhosts(this.raceAi.ghosts);
+		}
 		this.scene?.renderFrame(
 			drawX,
 			drawY,
@@ -426,6 +443,13 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.inputQueue.clearAll(performance.now() / 1000);
 		this.accumulator.reset(performance.now() / 1000);
 		this.scene?.setLevel(level, getWorldTheme(level.worldId));
+		if (mode === 'race') {
+			this.raceAi.reset(level, Date.now() & 0xfffffff);
+			this.scene?.syncGhosts(this.raceAi.ghosts);
+		} else {
+			this.raceAi.stop();
+			this.scene?.syncGhosts([]);
+		}
 		this.menus?.hide();
 		this.runState = 'READY';
 		this.stopLoop();
@@ -443,6 +467,13 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.scene?.resetDiamonds();
 		this.scene?.resetTrail(0, this.currentLevel.spawnY);
 		this.scene?.setCheckpoints([]);
+		if (this.mode === 'race') {
+			this.raceAi.reset(this.currentLevel, (Date.now() + this.attempt * 31) & 0xfffffff);
+			this.scene?.syncGhosts(this.raceAi.ghosts);
+		} else {
+			this.raceAi.stop();
+			this.scene?.syncGhosts([]);
+		}
 		this.menus?.hide();
 		this.runState = 'READY';
 		this.stopLoop();
@@ -475,6 +506,9 @@ export class SpaceWavesGameController implements PlayableGame {
 	}
 
 	private renderStatic(): void {
+		if (this.mode === 'race') {
+			this.scene?.syncGhosts(this.raceAi.ghosts);
+		}
 		this.scene?.renderFrame(
 			this.sim.currX,
 			this.sim.currY,
@@ -498,7 +532,8 @@ export class SpaceWavesGameController implements PlayableGame {
 			practiceCheckpoints: this.sim.getCheckpoints().length,
 			diamondsSession: this.diamondsSession,
 			crashPct: this.crashPct,
-			countdownSec: Math.max(0, Number(this.countdownTimer.toFixed(1)))
+			countdownSec: Math.max(0, Number(this.countdownTimer.toFixed(1))),
+			racePositions: this.mode === 'race' ? [...this.raceAi.progressOut] : undefined
 		};
 		const key = `${snap.runState}|${snap.mode}|${snap.levelId}|${snap.progressPct}|${snap.meters}|${snap.attempt}|${snap.practiceFlagsLeft}|${snap.practiceCheckpoints}|${snap.diamondsSession}|${snap.countdownSec}`;
 		if (!force && key === this.lastHudKey) return;
