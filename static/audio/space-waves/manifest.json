@@ -1,0 +1,142 @@
+{
+  "bgm_menu_horizon": {
+    "src": "/audio/space-waves/bgm_menu_horizon.ogg",
+    "loop": true,
+    "volume": 0.4,
+    "jitter": 0,
+    "description": "Deep Horizon menu & hangar loop (116 BPM)"
+  },
+  "bgm_w1_neon_pulse": {
+    "src": "/audio/space-waves/bgm_w1_neon_pulse.ogg",
+    "loop": true,
+    "volume": 0.44,
+    "jitter": 0,
+    "description": "World 1 Deep Space synthwave loop (128 BPM)"
+  },
+  "bgm_w2_cyber_grid": {
+    "src": "/audio/space-waves/bgm_w2_cyber_grid.ogg",
+    "loop": true,
+    "volume": 0.44,
+    "jitter": 0,
+    "description": "World 2 Neon Grid synthwave loop (132 BPM)"
+  },
+  "bgm_w3_lava_core": {
+    "src": "/audio/space-waves/bgm_w3_lava_core.ogg",
+    "loop": true,
+    "volume": 0.44,
+    "jitter": 0,
+    "description": "World 3 Lava Core synthwave loop (138 BPM)"
+  },
+  "bgm_sp_singularity": {
+    "src": "/audio/space-waves/bgm_sp_singularity.ogg",
+    "loop": true,
+    "volume": 0.46,
+    "jitter": 0,
+    "description": "Special World Singularity loop (144 BPM)"
+  },
+  "bgm_race_overdrive": {
+    "src": "/audio/space-waves/bgm_race_overdrive.ogg",
+    "loop": true,
+    "volume": 0.44,
+    "jitter": 0,
+    "description": "Race & Endless Overdrive loop (136 BPM)"
+  },
+  "tap_up": {
+    "src": "/audio/space-waves/tap_up.ogg",
+    "loop": false,
+    "volume": 0.55,
+    "jitter": 0.04,
+    "description": "Climb 45 deg micro-click"
+  },
+  "tap_down": {
+    "src": "/audio/space-waves/tap_down.ogg",
+    "loop": false,
+    "volume": 0.48,
+    "jitter": 0.04,
+    "description": "Dive -45 deg release tick"
+  },
+  "slide_loop": {
+    "src": "/audio/space-waves/slide_loop.ogg",
+    "loop": true,
+    "volume": 0.3,
+    "jitter": 0,
+    "description": "Seamless ceiling/floor slide hum"
+  },
+  "crash_shatter": {
+    "src": "/audio/space-waves/crash_shatter.ogg",
+    "loop": false,
+    "volume": 0.88,
+    "jitter": 0.04,
+    "description": "Sub impact and neon shard shatter"
+  },
+  "diamond_pickup": {
+    "src": "/audio/space-waves/diamond_pickup.ogg",
+    "loop": false,
+    "volume": 0.78,
+    "jitter": 0.03,
+    "description": "Crystalline diamond pickup chime"
+  },
+  "star_coin": {
+    "src": "/audio/space-waves/star_coin.ogg",
+    "loop": false,
+    "volume": 0.84,
+    "jitter": 0,
+    "description": "Secret star coin shimmer"
+  },
+  "level_win": {
+    "src": "/audio/space-waves/level_win.ogg",
+    "loop": false,
+    "volume": 0.88,
+    "jitter": 0,
+    "description": "Victory synth chord and sparkle"
+  },
+  "portal_speed_up": {
+    "src": "/audio/space-waves/portal_speed_up.ogg",
+    "loop": false,
+    "volume": 0.74,
+    "jitter": 0,
+    "description": "Endless speed ramp turbine sweep"
+  },
+  "checkpoint_place": {
+    "src": "/audio/space-waves/checkpoint_place.ogg",
+    "loop": false,
+    "volume": 0.78,
+    "jitter": 0,
+    "description": "Place Practice flag (Q)"
+  },
+  "checkpoint_undo": {
+    "src": "/audio/space-waves/checkpoint_undo.ogg",
+    "loop": false,
+    "volume": 0.72,
+    "jitter": 0,
+    "description": "Undo Practice flag (E)"
+  },
+  "race_rival_crash": {
+    "src": "/audio/space-waves/race_rival_crash.ogg",
+    "loop": false,
+    "volume": 0.54,
+    "jitter": 0.05,
+    "description": "Distant AI rival crash pop"
+  },
+  "race_finish_1st": {
+    "src": "/audio/space-waves/race_finish_1st.ogg",
+    "loop": false,
+    "volume": 0.88,
+    "jitter": 0,
+    "description": "Race 1st place finish fanfare"
+  },
+  "shop_unlock": {
+    "src": "/audio/space-waves/shop_unlock.ogg",
+    "loop": false,
+    "volume": 0.84,
+    "jitter": 0,
+    "description": "Skin or shop item unlock chord"
+  },
+  "wheel_tick": {
+    "src": "/audio/space-waves/wheel_tick.ogg",
+    "loop": false,
+    "volume": 0.52,
+    "jitter": 0.03,
+    "description": "Daily Fortune Wheel peg tick"
+  }
+}

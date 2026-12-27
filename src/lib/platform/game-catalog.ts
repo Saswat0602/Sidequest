@@ -437,6 +437,7 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		categories: ['Arcade', 'Action'],
 		viewportMode: 'fill',
 		status: 'playable',
+		audioPack: 'space-waves',
 		tagline:
 			'Hold to climb at 45°, release to dive, slide across neon corridors, and clear 35 precision gauntlets.',
 		theme: GAME_ACCENT_PRESETS.cobalt,

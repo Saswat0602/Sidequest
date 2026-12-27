@@ -260,6 +260,28 @@ export const AUDIO_PACK_CUES = {
 		'tron_turn',
 		'disc_drop',
 		'goal_horn'
+	],
+	'space-waves': [
+		'bgm_menu_horizon',
+		'bgm_w1_neon_pulse',
+		'bgm_w2_cyber_grid',
+		'bgm_w3_lava_core',
+		'bgm_sp_singularity',
+		'bgm_race_overdrive',
+		'tap_up',
+		'tap_down',
+		'slide_loop',
+		'crash_shatter',
+		'diamond_pickup',
+		'star_coin',
+		'level_win',
+		'portal_speed_up',
+		'checkpoint_place',
+		'checkpoint_undo',
+		'race_rival_crash',
+		'race_finish_1st',
+		'shop_unlock',
+		'wheel_tick'
 	]
 } as const;
 
@@ -273,7 +295,8 @@ export const ACTIVE_AUDIO_PACKS = [
 	'skyhook',
 	'pacman',
 	'shooter',
-	'nebula-dash'
+	'nebula-dash',
+	'space-waves'
 ] as const;
 export type ActiveAudioPackId = (typeof ACTIVE_AUDIO_PACKS)[number];
 
@@ -288,6 +311,20 @@ export const DEFERRED_AUDIO_CUES: Readonly<Partial<Record<AudioPackId, readonly 
 		'boss_dreadnought_loop',
 		'final_boss_omega_loop',
 		'boss_arena_rumble_loop'
+	],
+	'space-waves': [
+		'bgm_menu_horizon',
+		'bgm_w1_neon_pulse',
+		'bgm_w2_cyber_grid',
+		'bgm_w3_lava_core',
+		'bgm_sp_singularity',
+		'bgm_race_overdrive',
+		'slide_loop',
+		'portal_speed_up',
+		'race_rival_crash',
+		'race_finish_1st',
+		'shop_unlock',
+		'wheel_tick'
 	]
 };
 
@@ -309,7 +346,7 @@ const SLUG_TO_AUDIO_PACK: Readonly<Record<string, AudioPackId | null>> = {
 	'space-dash': 'space-dash',
 	shooter: 'shooter',
 	'nebula-dash': 'nebula-dash',
-	'space-waves': null,
+	'space-waves': 'space-waves',
 	tetris: 'arcade1-10',
 	snake: 'arcade1-10',
 	suika: 'arcade1-10',
