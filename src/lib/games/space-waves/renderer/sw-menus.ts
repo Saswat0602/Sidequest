@@ -67,12 +67,22 @@ export class SpaceWavesMenus {
 	public readonly root: HTMLDivElement;
 	private readonly callbacks: SwMenuCallbacks;
 	private selectedWorldId = 'world1';
+	private crashShownAtMs = 0;
 
 	constructor(callbacks: SwMenuCallbacks) {
 		this.callbacks = callbacks;
 		this.root = document.createElement('div');
 		this.root.className = 'sw-overlay';
 		this.root.style.display = 'none';
+		this.root.addEventListener('click', (e) => {
+			if (
+				e.target === this.root &&
+				this.root.dataset.testid === 'sw-crash-overlay' &&
+				performance.now() - this.crashShownAtMs >= 200
+			) {
+				this.callbacks.onRetry();
+			}
+		});
 	}
 
 	public hide(): void {
@@ -258,6 +268,7 @@ export class SpaceWavesMenus {
 	): void {
 		this.root.style.display = 'flex';
 		this.root.dataset.testid = 'sw-crash-overlay';
+		this.crashShownAtMs = performance.now();
 		const panel = document.createElement('div');
 		panel.className = 'sw-panel sw-panel-narrow';
 

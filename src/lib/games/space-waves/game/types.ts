@@ -112,5 +112,6 @@ export interface HudSnapshot {
 	readonly diamondsSession: number;
 	readonly crashPct: number;
 	readonly countdownSec: number;
+	readonly pbPct?: number;
 	readonly racePositions?: readonly number[];
 }

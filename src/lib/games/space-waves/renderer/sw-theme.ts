@@ -90,6 +90,28 @@ const SW_CSS = `
 	background: #255387;
 	border-radius: 1px;
 }
+.sw-pb-marker {
+	position: absolute;
+	top: -4px;
+	bottom: -4px;
+	width: 2px;
+	margin-left: -1px;
+	background: #e5b96a;
+	z-index: 3;
+	pointer-events: none;
+}
+.sw-pb-label {
+	position: absolute;
+	top: -15px;
+	left: 50%;
+	transform: translateX(-50%);
+	font-size: 9px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	color: #e5b96a;
+	white-space: nowrap;
+	text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
 .sw-race-dot {
 	position: absolute;
 	top: -3px;

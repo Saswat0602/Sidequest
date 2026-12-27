@@ -113,12 +113,12 @@ Plan doc: [tasks/space-waves-v2-plan.md](./space-waves-v2-plan.md)
 **Description:** Wire baked `fx_shockwave_ring` and `fx_shard` into crash explosions, add Race ghost death shatter bursts when a rival flips `alive: true -> false`, add click-anywhere-to-retry (after brief `200 ms` freeze guard), and render a vertical `PB N%` tick mark on the top progress bar in Classic mode.
 
 **Acceptance criteria:**
-- [ ] Crash spawns expanding shockwave ring + shard/spark burst respecting `reducedFlash` / `shakeEnabled`.
-- [ ] Race rivals visibly burst into particles where they crash mid-run.
-- [ ] Classic progress bar displays a crisp tick marker at the player's saved `classicBestPct[levelId]`.
+- [x] Crash spawns expanding shockwave ring + shard/spark burst respecting `reducedFlash` / `shakeEnabled`.
+- [x] Race rivals visibly burst into particles where they crash mid-run.
+- [x] Classic progress bar displays a crisp tick marker at the player's saved `classicBestPct[levelId]`.
 
 **Verification:**
-- [ ] `npm run check && npm run verify:game -- space-waves`
+- [x] `npm run check && npm run verify:game -- space-waves`
 
 **Dependencies:** Task 4
 
@@ -132,8 +132,8 @@ Plan doc: [tasks/space-waves-v2-plan.md](./space-waves-v2-plan.md)
 ---
 
 ## Checkpoint 2: Visual Overhaul (After Tasks 3–5)
-- [ ] Visually inspect screenshots across Emerald/Teal/Lava/Void biomes
-- [ ] `npm run verify:game -- space-waves` passes (including 5× zero-leak check)
+- [x] Visually inspect screenshots across Emerald/Teal/Lava/Void biomes
+- [x] `npm run verify:game -- space-waves` passes (including 5× zero-leak check)
 
 ---
 

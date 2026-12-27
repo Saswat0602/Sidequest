@@ -65,9 +65,12 @@ test.describe('Space Waves (240 Hz PixiJS v8 Precision Arcade)', () => {
 		);
 		expect(reloadedDiamonds).toBe(hudDiamonds);
 
+		await expect(page.getByTestId('sw-hud-pb-marker')).toBeVisible();
+		await expect(page.getByTestId('sw-hud-pb-marker')).toContainText(`PB ${crashPct}%`);
+
 		await page.getByRole('button', { name: 'Stages' }).click();
 		await expect(page.getByTestId('sw-menu-overlay')).toBeVisible();
-		await expect(page.getByText(`PB ${crashPct}%`)).toBeVisible();
+		await expect(page.getByTestId('sw-menu-overlay').getByText(`PB ${crashPct}%`)).toBeVisible();
 		expect(errors).toEqual([]);
 	});
 

@@ -20,6 +20,8 @@ export class SpaceWavesHud {
 	private readonly levelLabel: HTMLSpanElement;
 	private readonly progressText: HTMLSpanElement;
 	private readonly progressFill: HTMLDivElement;
+	private readonly pbMarker: HTMLDivElement;
+	private readonly pbLabel: HTMLSpanElement;
 	private readonly attemptChip: HTMLSpanElement;
 	private readonly diamondChip: HTMLSpanElement;
 	private readonly practiceRow: HTMLDivElement;
@@ -36,6 +38,7 @@ export class SpaceWavesHud {
 	private lastMode = '';
 	private lastRunState = '';
 	private lastFillPct = -1;
+	private lastPbPct = -1;
 
 	constructor(callbacks: SwHudCallbacks) {
 		this.root = document.createElement('div');
@@ -68,7 +71,14 @@ export class SpaceWavesHud {
 		track.className = 'sw-progress-track';
 		this.progressFill = document.createElement('div');
 		this.progressFill.className = 'sw-progress-fill';
-		track.appendChild(this.progressFill);
+		this.pbMarker = document.createElement('div');
+		this.pbMarker.className = 'sw-pb-marker';
+		this.pbMarker.dataset.testid = 'sw-hud-pb-marker';
+		this.pbMarker.style.display = 'none';
+		this.pbLabel = document.createElement('span');
+		this.pbLabel.className = 'sw-pb-label';
+		this.pbMarker.appendChild(this.pbLabel);
+		track.append(this.progressFill, this.pbMarker);
 
 		for (let i = 0; i < MAX_RACE_DOTS; i += 1) {
 			const dot = document.createElement('div');
@@ -184,6 +194,24 @@ export class SpaceWavesHud {
 		if (fillPct !== this.lastFillPct) {
 			this.lastFillPct = fillPct;
 			this.progressFill.style.width = `${fillPct}%`;
+		}
+
+		const pbPct =
+			snap.mode === 'classic' &&
+			typeof snap.pbPct === 'number' &&
+			snap.pbPct > 0 &&
+			snap.pbPct < 100
+				? Math.round(snap.pbPct)
+				: 0;
+		if (pbPct !== this.lastPbPct || snap.mode !== this.lastMode) {
+			this.lastPbPct = pbPct;
+			if (pbPct > 0) {
+				this.pbMarker.style.display = 'block';
+				this.pbMarker.style.left = `${pbPct}%`;
+				this.pbLabel.textContent = `PB ${pbPct}%`;
+			} else {
+				this.pbMarker.style.display = 'none';
+			}
 		}
 
 		const attText = `ATT ${snap.attempt}`;

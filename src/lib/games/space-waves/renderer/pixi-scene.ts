@@ -104,6 +104,11 @@ export class SpaceWavesPixiScene {
 
 	private trail: TrailRibbonMesh | null = null;
 	private particles: ParticlePool | null = null;
+	private shardPool: ParticlePool | null = null;
+	private shockwaveSprite: Sprite | null = null;
+	private shockwaveTime = 0;
+	private shockwaveDuration = 0.36;
+	private shockwaveReduced = false;
 	private playerSprite: Sprite | null = null;
 	private playerGlow: Sprite | null = null;
 
@@ -111,6 +116,9 @@ export class SpaceWavesPixiScene {
 	private readonly diamondSprites = new Map<string, Sprite>();
 	private readonly stars: StarDot[] = [];
 	private readonly ghostSprites: Sprite[] = [];
+	private readonly ghostWasAlive = new Uint8Array(MAX_GHOSTS);
+	private readonly ghostLastX = new Float64Array(MAX_GHOSTS);
+	private readonly ghostLastY = new Float64Array(MAX_GHOSTS);
 	private readonly flagSprites: Sprite[] = [];
 
 	private resizeObserver: ResizeObserver | null = null;
@@ -205,6 +213,13 @@ export class SpaceWavesPixiScene {
 		this.buildSpeedLines();
 		this.trail = new TrailRibbonMesh(this.activeTrailColor, 0.14);
 		this.particles = new ParticlePool(this.bank.sparkDot, true);
+		this.shardPool = new ParticlePool(this.bank.sprites.fx_shard, false);
+		this.shockwaveSprite = new Sprite({
+			texture: this.bank.sprites.fx_shockwave_ring,
+			anchor: 0.5
+		});
+		this.shockwaveSprite.blendMode = 'add';
+		this.shockwaveSprite.visible = false;
 		for (let i = 0; i < 2; i += 1) {
 			const edgeGlow = new Sprite({ texture: this.bank.glowLinear, anchor: { x: 0, y: 0.5 } });
 			edgeGlow.blendMode = 'add';
@@ -242,7 +257,7 @@ export class SpaceWavesPixiScene {
 			this.playerGlow,
 			this.playerSprite
 		);
-		this.fxGroup.addChild(this.particles.container);
+		this.fxGroup.addChild(this.particles.container, this.shardPool.container, this.shockwaveSprite);
 
 		this.updateViewportMetrics(this.width, this.height);
 		this.resizeObserver = new ResizeObserver((entries) => {
@@ -369,6 +384,7 @@ export class SpaceWavesPixiScene {
 		this.activeLevel = level;
 		this.activeTheme = theme;
 		this.endlessMode = endless;
+		this.ghostWasAlive.fill(0);
 		this.lastBoundaryEndX = -1;
 		this.applyThemeBackground(theme);
 		this.rebuildLevelGeometry(level, theme);
@@ -690,6 +706,7 @@ export class SpaceWavesPixiScene {
 
 	public resetTrail(worldX: number, worldY: number): void {
 		this.trail?.reset(worldX, worldY);
+		this.ghostWasAlive.fill(0);
 	}
 
 	public triggerShake(ampPx: number, durationSec: number): void {
@@ -697,11 +714,33 @@ export class SpaceWavesPixiScene {
 		this.shakeTime = Math.max(this.shakeTime, durationSec);
 	}
 
-	public emitCrash(worldX: number, worldY: number): void {
+	public emitCrash(worldX: number, worldY: number, reducedFlash = false): void {
 		const ppb = this.pixelsPerBlock;
 		const screenX = (worldX - this.cameraLeftX) * ppb;
 		const screenY = (VIEWPORT_HEIGHT_BLOCKS - worldY) * ppb;
-		this.particles?.emitCrashBurst(screenX, screenY, this.activeTheme?.accentColor ?? 0x68c3c9);
+		const tint = this.activeTheme?.accentColor ?? 0x68c3c9;
+		this.particles?.emitCrashBurst(screenX, screenY, tint, reducedFlash ? 10 : 22);
+		this.shardPool?.emitCrashBurst(screenX, screenY, tint, reducedFlash ? 5 : 14);
+		if (this.shockwaveSprite) {
+			this.shockwaveSprite.visible = true;
+			this.shockwaveSprite.x = screenX;
+			this.shockwaveSprite.y = screenY;
+			this.shockwaveSprite.tint = tint;
+			this.shockwaveSprite.alpha = reducedFlash ? 0.42 : 0.92;
+			this.shockwaveSprite.width = ppb * 0.6;
+			this.shockwaveSprite.height = ppb * 0.6;
+			this.shockwaveReduced = reducedFlash;
+			this.shockwaveTime = this.shockwaveDuration;
+		}
+	}
+
+	private emitGhostCrash(worldX: number, worldY: number): void {
+		const ppb = this.pixelsPerBlock;
+		const screenX = (worldX - this.cameraLeftX) * ppb;
+		const screenY = (VIEWPORT_HEIGHT_BLOCKS - worldY) * ppb;
+		if (screenX < -80 || screenX > this.width + 80) return;
+		this.particles?.emitCrashBurst(screenX, screenY, 0x94a3b8, 10);
+		this.shardPool?.emitCrashBurst(screenX, screenY, 0xcbd5e1, 6);
 	}
 
 	public emitSlideSpark(worldX: number, worldY: number, dirY: number): void {
@@ -730,10 +769,22 @@ export class SpaceWavesPixiScene {
 		for (let i = 0; i < MAX_GHOSTS; i += 1) {
 			const sp = this.ghostSprites[i];
 			const g = positions[i];
-			if (!g || !g.alive) {
+			if (!g) {
+				sp.visible = false;
+				this.ghostWasAlive[i] = 0;
+				continue;
+			}
+			if (!g.alive) {
+				if (this.ghostWasAlive[i] === 1) {
+					this.emitGhostCrash(this.ghostLastX[i], this.ghostLastY[i]);
+				}
+				this.ghostWasAlive[i] = 0;
 				sp.visible = false;
 				continue;
 			}
+			this.ghostWasAlive[i] = 1;
+			this.ghostLastX[i] = g.x;
+			this.ghostLastY[i] = g.y;
 			sp.visible = true;
 			sp.x = g.x * ppb;
 			sp.y = (VIEWPORT_HEIGHT_BLOCKS - g.y) * ppb;
@@ -846,6 +897,20 @@ export class SpaceWavesPixiScene {
 		}
 		this.trail?.sync(drawX, drawY, this.cameraLeftX, ppb);
 		this.particles?.update(frameDt);
+		this.shardPool?.update(frameDt);
+		if (this.shockwaveSprite && this.shockwaveTime > 0) {
+			this.shockwaveTime = Math.max(0, this.shockwaveTime - frameDt);
+			if (this.shockwaveTime <= 0) {
+				this.shockwaveSprite.visible = false;
+			} else {
+				const progress = 1 - this.shockwaveTime / this.shockwaveDuration;
+				const eased = 1 - (1 - progress) * (1 - progress);
+				const size = ppb * (0.5 + eased * 3.1);
+				this.shockwaveSprite.width = size;
+				this.shockwaveSprite.height = size;
+				this.shockwaveSprite.alpha = (this.shockwaveReduced ? 0.42 : 0.92) * (1 - progress);
+			}
+		}
 		this.host.app.renderer.render(this.host.app.stage);
 	}
 
@@ -855,6 +920,10 @@ export class SpaceWavesPixiScene {
 		this.trail = null;
 		this.particles?.destroy();
 		this.particles = null;
+		this.shardPool?.destroy();
+		this.shardPool = null;
+		this.shockwaveSprite?.destroy();
+		this.shockwaveSprite = null;
 		if (this.bgTexture) {
 			this.bgTexture.destroy(true);
 			this.bgTexture = null;

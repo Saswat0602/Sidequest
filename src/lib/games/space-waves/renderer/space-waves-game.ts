@@ -123,6 +123,8 @@ export class SpaceWavesGameController implements PlayableGame {
 	private unregisterBridge: (() => void) | null = null;
 	private hooks: SpaceWavesControllerHooks;
 	private reducedFlash = false;
+	private screenShake = true;
+	private resultShownAtMs = 0;
 	private unlockedWorlds: string[] = ['world1', 'world2', 'world3'];
 	private totalDiamonds = 0;
 	private endlessBestMeters = 0;
@@ -247,7 +249,12 @@ export class SpaceWavesGameController implements PlayableGame {
 		const starting = this.runState === 'READY';
 		if (starting) {
 			this.beginRunFromReady();
-		} else if (this.runState === 'RESULT_FAIL' || this.runState === 'RESULT_WIN') {
+		} else if (this.runState === 'RESULT_FAIL') {
+			if (performance.now() - this.resultShownAtMs >= 200) {
+				this.restartRun();
+			}
+			return;
+		} else if (this.runState === 'RESULT_WIN') {
 			return;
 		}
 		const bit = e.pointerType === 'touch' ? INPUT_TOUCH : INPUT_MOUSE;
@@ -343,6 +350,7 @@ export class SpaceWavesGameController implements PlayableGame {
 			);
 			if (this.freezeTimer <= 0) {
 				this.runState = 'RESULT_FAIL';
+				this.resultShownAtMs = performance.now();
 				this.emitHud(true);
 				this.menus?.showCrash(
 					this.currentLevel.name,
@@ -538,7 +546,7 @@ export class SpaceWavesGameController implements PlayableGame {
 	private handleCrash(): void {
 		this.crashPct = this.sim.getProgressPct();
 		this.sound.playCrash();
-		this.scene?.emitCrash(this.sim.currX, this.sim.currY);
+		this.scene?.emitCrash(this.sim.currX, this.sim.currY, this.reducedFlash);
 		this.inputQueue.clearAll(this.accumulator.getSimTimeSec());
 
 		const cps = this.sim.getCheckpoints();
@@ -581,7 +589,7 @@ export class SpaceWavesGameController implements PlayableGame {
 
 		this.freezeTimer = CRASH_FREEZE_SEC;
 		this.runState = 'CRASH_FREEZE';
-		if (!this.reducedFlash) {
+		if (!this.reducedFlash && this.screenShake) {
 			this.scene?.triggerShake(4.5, CRASH_FREEZE_SEC);
 		}
 		this.emitHud(true);
@@ -595,6 +603,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.classicBestPct = { ...state.classicBestPct };
 		this.classicCleanClear = { ...state.classicCleanClear };
 		this.reducedFlash = state.settings.reducedFlash;
+		this.screenShake = state.settings.screenShake;
 		this.sound.setVolume(state.settings.sfxVol);
 		const arrow =
 			SW_ARROW_CATALOG.find((a) => a.id === state.equipped.arrow) ?? SW_ARROW_CATALOG[0];
@@ -860,9 +869,10 @@ export class SpaceWavesGameController implements PlayableGame {
 			diamondsSession: this.diamondsSession,
 			crashPct: this.crashPct,
 			countdownSec: Math.max(0, Number(this.countdownTimer.toFixed(1))),
+			pbPct: this.classicBestPct[this.currentLevel.id] ?? 0,
 			racePositions: this.mode === 'race' ? [...this.raceAi.progressOut] : undefined
 		};
-		const key = `${snap.runState}|${snap.mode}|${snap.levelId}|${snap.progressPct}|${snap.meters}|${snap.attempt}|${snap.practiceFlagsLeft}|${snap.practiceCheckpoints}|${snap.diamondsSession}|${snap.countdownSec}`;
+		const key = `${snap.runState}|${snap.mode}|${snap.levelId}|${snap.progressPct}|${snap.meters}|${snap.attempt}|${snap.practiceFlagsLeft}|${snap.practiceCheckpoints}|${snap.diamondsSession}|${snap.countdownSec}|${snap.pbPct ?? 0}`;
 		if (!force && key === this.lastHudKey) return;
 		this.lastHudKey = key;
 		this.hud?.update(snap, this.totalDiamonds);
