@@ -15,6 +15,7 @@ import {
 } from '#lib/games/space-waves/game/level-linter.js';
 import { evalObstaclePos } from '#lib/games/space-waves/game/obstacle-eval.js';
 import {
+	resolveSlope45,
 	sweptCircleHitsSpike,
 	trySlideOnBlock
 } from '#lib/games/space-waves/game/swept-collision.js';
@@ -207,5 +208,92 @@ describe('Space Waves 240 Hz determinism, swept collision & level linter', () =>
 			]
 		});
 		expect(lintLevel(badGreen).ok).toBe(false);
+	});
+
+	it('matches slope45 collision exactly to drawn triangles for all 4 orientations (no phantom mid-air crash)', () => {
+		const out = { clampedY: 0, didSlide: false, slideAngleRad: 0 };
+		const cases: Array<{
+			orient: 'tl' | 'br' | 'bl' | 'tr';
+			x: number;
+			y: number;
+			air: [number, number];
+			solid: [number, number];
+			slide: [number, number, boolean];
+		}> = [
+			// w1-01 s1: bottom-right ramp rising right; top-left is open air
+			{ orient: 'tl', x: 46, y: 0, air: [46.2, 3.0], solid: [49.4, 0.8], slide: [47.0, 1.2, true] },
+			// w1-01 s2: top-left ceiling ramp; bottom-right is open air
+			{
+				orient: 'br',
+				x: 46,
+				y: 8,
+				air: [49.5, 9.0],
+				solid: [46.6, 11.2],
+				slide: [47.2, 8.95, true]
+			},
+			// bottom-left floor ramp; top-right is open air
+			{
+				orient: 'bl',
+				x: 10,
+				y: 0,
+				air: [13.5, 3.2],
+				solid: [10.6, 0.8],
+				slide: [11.0, 3.25, false]
+			},
+			// top-right ceiling ramp; bottom-left is open air
+			{
+				orient: 'tr',
+				x: 10,
+				y: 8,
+				air: [10.6, 8.8],
+				solid: [13.4, 11.2],
+				slide: [12.0, 9.75, false]
+			}
+		];
+
+		for (const c of cases) {
+			const obs = {
+				id: `s_${c.orient}`,
+				type: 'slope45' as const,
+				x: c.x,
+				y: c.y,
+				w: 4,
+				h: 4,
+				orientation: c.orient,
+				slideable: true
+			};
+			expect(
+				resolveSlope45(c.air[0] - 0.04, c.air[1], c.air[0], c.air[1], false, 1, true, obs, out),
+				`${c.orient} open air must NOT crash`
+			).toBe(0);
+			expect(
+				resolveSlope45(
+					c.solid[0] - 0.04,
+					c.solid[1],
+					c.solid[0],
+					c.solid[1],
+					false,
+					1,
+					true,
+					obs,
+					out
+				),
+				`${c.orient} solid interior MUST crash`
+			).toBe(2);
+			expect(
+				resolveSlope45(
+					c.slide[0] - 0.04,
+					c.slide[1],
+					c.slide[0],
+					c.slide[1],
+					c.slide[2],
+					1,
+					true,
+					obs,
+					out
+				),
+				`${c.orient} parallel approach MUST slide safely`
+			).toBe(1);
+		}
 	});
 });

@@ -235,6 +235,52 @@ export function trySlideOnBlock(
 	return false;
 }
 
+export interface SlopeTriangle {
+	readonly ax: number;
+	readonly ay: number;
+	readonly bx: number;
+	readonly by: number;
+	readonly cx: number;
+	readonly cy: number;
+}
+
+/**
+ * Single source of truth for 45° slope triangle vertices in Y-up world coordinates
+ * (used identically by physics collision and PixiJS rendering so hitboxes never drift).
+ */
+export function getSlope45WorldVertices(obs: ObstacleDef): SlopeTriangle {
+	const x0 = obs.x;
+	const y0 = obs.y;
+	const x1 = x0 + (obs.w ?? 1);
+	const y1 = y0 + (obs.h ?? 1);
+	switch (obs.orientation ?? 'bl') {
+		case 'tr':
+			return { ax: x0, ay: y1, bx: x1, by: y1, cx: x1, cy: y0 };
+		case 'bl':
+			return { ax: x0, ay: y1, bx: x0, by: y0, cx: x1, cy: y0 };
+		case 'br':
+			return { ax: x0, ay: y1, bx: x1, by: y1, cx: x0, cy: y0 };
+		default: // 'tl' — bottom-right ramp rising left-to-right (open air on top-left)
+			return { ax: x1, ay: y1, bx: x1, by: y0, cx: x0, cy: y0 };
+	}
+}
+
+function pointInTriangle(px: number, py: number, t: SlopeTriangle): boolean {
+	const d1 = (px - t.bx) * (t.ay - t.by) - (t.ax - t.bx) * (py - t.by);
+	const d2 = (px - t.cx) * (t.by - t.cy) - (t.bx - t.cx) * (py - t.cy);
+	const d3 = (px - t.ax) * (t.cy - t.ay) - (t.cx - t.ax) * (py - t.ay);
+	const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
+	const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
+	return !(hasNeg && hasPos);
+}
+
+function circleHitsTriangle(px: number, py: number, rSq: number, t: SlopeTriangle): boolean {
+	if (pointInTriangle(px, py, t)) return true;
+	if (distSqPointToSegment(px, py, t.ax, t.ay, t.bx, t.by) <= rSq) return true;
+	if (distSqPointToSegment(px, py, t.bx, t.by, t.cx, t.cy) <= rSq) return true;
+	return distSqPointToSegment(px, py, t.cx, t.cy, t.ax, t.ay) <= rSq;
+}
+
 /**
  * Resolves a 45° right-triangle slope ('bl' | 'br' | 'tl' | 'tr').
  * Returns: 0 = no hit, 1 = safe slide (out populated), 2 = fatal crash.
@@ -252,9 +298,10 @@ export function resolveSlope45(
 ): 0 | 1 | 2 {
 	const x0 = obs.x;
 	const y0 = obs.y;
-	const size = obs.w ?? 1;
-	const x1 = x0 + size;
-	const y1 = y0 + size;
+	const w = obs.w ?? 1;
+	const h = obs.h ?? 1;
+	const x1 = x0 + w;
+	const y1 = y0 + h;
 
 	if (
 		currX + SLIDE_HALO_RADIUS < x0 ||
@@ -267,31 +314,38 @@ export function resolveSlope45(
 
 	const orient = obs.orientation ?? 'bl';
 	const canSlide = allowSafeSlide && obs.slideable !== false;
+	const tri = getSlope45WorldVertices(obs);
 
+	// Outward unit normal pointing from the solid triangle interior into open AIR
+	// and signed perpendicular distance (positive = open air, negative = inside triangle).
 	let nx: number;
 	let ny: number;
 	let signedDist: number;
 	let hypAngle: number;
 
 	if (orient === 'bl') {
+		// Solid: bottom-left ((x0,y1),(x0,y0),(x1,y0)), air: top-right
 		nx = SQRT2_INV;
 		ny = SQRT2_INV;
-		signedDist = (currX - x0 + (currY - y0) - size) * SQRT2_INV;
+		signedDist = (currX - x0 + (currY - y0) - w) * SQRT2_INV;
 		hypAngle = -Math.PI * 0.25;
 	} else if (orient === 'br') {
-		nx = -SQRT2_INV;
-		ny = SQRT2_INV;
-		signedDist = (currY - y0 - (currX - x0)) * SQRT2_INV;
-		hypAngle = Math.PI * 0.25;
-	} else if (orient === 'tl') {
+		// Solid: top-left ((x0,y1),(x1,y1),(x0,y0)), air: bottom-right
 		nx = SQRT2_INV;
 		ny = -SQRT2_INV;
 		signedDist = (currX - x0 - (currY - y0)) * SQRT2_INV;
 		hypAngle = Math.PI * 0.25;
+	} else if (orient === 'tl') {
+		// Solid: bottom-right ((x1,y1),(x1,y0),(x0,y0)), air: top-left
+		nx = -SQRT2_INV;
+		ny = SQRT2_INV;
+		signedDist = (currY - y0 - (currX - x0)) * SQRT2_INV;
+		hypAngle = Math.PI * 0.25;
 	} else {
+		// 'tr' — Solid: top-right ((x0,y1),(x1,y1),(x1,y0)), air: bottom-left
 		nx = -SQRT2_INV;
 		ny = -SQRT2_INV;
-		signedDist = (size - (currX - x0) - (currY - y0)) * SQRT2_INV;
+		signedDist = (w - (currX - x0) - (currY - y0)) * SQRT2_INV;
 		hypAngle = -Math.PI * 0.25;
 	}
 
@@ -313,9 +367,11 @@ export function resolveSlope45(
 		return 1;
 	}
 
+	const rSq = FATAL_CORE_RADIUS * FATAL_CORE_RADIUS;
 	if (
-		signedDist <= FATAL_CORE_RADIUS &&
-		sweptCircleHitsAABB(prevX, prevY, currX, currY, FATAL_CORE_RADIUS, x0, y0, x1, y1)
+		circleHitsTriangle(currX, currY, rSq, tri) ||
+		circleHitsTriangle((prevX + currX) * 0.5, (prevY + currY) * 0.5, rSq, tri) ||
+		circleHitsTriangle(prevX, prevY, rSq, tri)
 	) {
 		return 2;
 	}

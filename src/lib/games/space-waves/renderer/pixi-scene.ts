@@ -9,6 +9,7 @@ import {
 	WORLD_FLOOR_Y
 } from '#lib/games/space-waves/game/constants.js';
 import { evalObstaclePos } from '#lib/games/space-waves/game/obstacle-eval.js';
+import { getSlope45WorldVertices } from '#lib/games/space-waves/game/swept-collision.js';
 import type {
 	LevelDef,
 	ObstacleDef,
@@ -494,25 +495,15 @@ export class SpaceWavesPixiScene {
 	}
 
 	private drawSlope(obs: ObstacleDef, theme: ThemePalette, ppb: number): void {
-		const x = obs.x * ppb;
-		const w = (obs.w ?? 4) * ppb;
-		const h = (obs.h ?? 4) * ppb;
-		const yTop = (VIEWPORT_HEIGHT_BLOCKS - (obs.y + (obs.h ?? 4))) * ppb;
-		const yBot = yTop + h;
-		let pts: number[];
-		switch (obs.orientation) {
-			case 'tr':
-				pts = [x, yTop, x + w, yTop, x + w, yBot];
-				break;
-			case 'bl':
-				pts = [x, yTop, x, yBot, x + w, yBot];
-				break;
-			case 'br':
-				pts = [x, yTop, x + w, yTop, x, yBot];
-				break;
-			default:
-				pts = [x + w, yTop, x + w, yBot, x, yBot];
-		}
+		const tri = getSlope45WorldVertices(obs);
+		const pts = [
+			tri.ax * ppb,
+			(VIEWPORT_HEIGHT_BLOCKS - tri.ay) * ppb,
+			tri.bx * ppb,
+			(VIEWPORT_HEIGHT_BLOCKS - tri.by) * ppb,
+			tri.cx * ppb,
+			(VIEWPORT_HEIGHT_BLOCKS - tri.cy) * ppb
+		];
 		this.levelStatic
 			.poly(pts)
 			.fill(theme.wallFill)
