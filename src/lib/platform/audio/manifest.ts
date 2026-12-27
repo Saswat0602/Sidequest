@@ -309,6 +309,7 @@ const SLUG_TO_AUDIO_PACK: Readonly<Record<string, AudioPackId | null>> = {
 	'space-dash': 'space-dash',
 	shooter: 'shooter',
 	'nebula-dash': 'nebula-dash',
+	'space-waves': null,
 	tetris: 'arcade1-10',
 	snake: 'arcade1-10',
 	suika: 'arcade1-10',

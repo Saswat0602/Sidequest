@@ -157,6 +157,13 @@ const CLIENT_RUNTIME_REGISTRY: Readonly<Record<string, ClientGameRuntimeEntry>> 
 		async () =>
 			(await import('#lib/games/nebula-dash/renderer/nebula-game.js')).createNebulaDashGame(),
 		async () => (await import('#lib/games/nebula-dash/progression/save.js')).nebulaSaveDescriptor
+	),
+	'space-waves': createImperativeRuntimeEntry(
+		'space-waves',
+		async () =>
+			(await import('#lib/games/space-waves/renderer/space-waves-game.js')).createSpaceWavesGame(),
+		async () =>
+			(await import('#lib/games/space-waves/progression/save.js')).spaceWavesSaveDescriptor
 	)
 };
 

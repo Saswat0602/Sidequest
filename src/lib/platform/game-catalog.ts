@@ -426,6 +426,49 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			],
 			emptyText: 'No sorties logged for this difficulty yet.'
 		}
+	}),
+	defineGame({
+		slug: 'space-waves',
+		title: 'Space Waves',
+		version: '1.0.0',
+		engine: 'pixi',
+		enabled: false,
+		genre: 'One-Button Precision Arcade',
+		categories: ['Arcade', 'Action'],
+		viewportMode: 'fill',
+		status: 'coming-soon',
+		tagline:
+			'Hold to climb at 45°, release to dive, slide across neon corridors, and clear 35 precision gauntlets.',
+		theme: GAME_ACCENT_PRESETS.cobalt,
+		inputSupport: touchAndKeyboard(false),
+		highlights: [
+			'240 Hz sub-tick precision',
+			'Classic, Practice, Endless & Race',
+			'35 handcrafted stages'
+		],
+		controlsSummary: 'Hold Space / W / ↑ / Click / Touch to Climb · Q/E Practice Flags · P Pause',
+		controls: [
+			{ keys: ['Space', 'W', '↑'], action: 'Hold to Climb · Release to Dive' },
+			{ keys: ['Q', 'E'], action: 'Place / Remove Practice Flag' },
+			{ keys: ['R'], action: 'Instant Retry' },
+			{ keys: ['P', 'Esc'], action: 'Pause' }
+		],
+		leaderboard: {
+			tabTestId: 'board-tab-space-waves',
+			tableLabel: 'Space Waves rankings',
+			primaryOptions: [
+				{ id: 'endless', label: 'Endless (m)' },
+				{ id: 'classic', label: 'Classic Clears' },
+				{ id: 'race', label: 'Race Wins' }
+			],
+			playerColumnLabel: 'Pilot',
+			scoreColumnLabel: 'Score',
+			metaColumns: [
+				{ key: 'meters', label: 'Distance', fallback: '0m' },
+				{ key: 'clears', label: 'Clears', fallback: '0' }
+			],
+			emptyText: 'No Space Waves runs posted yet.'
+		}
 	})
 ];
 
