@@ -606,6 +606,54 @@ export class SpaceWavesPixiScene {
 			return;
 		}
 
+		if (obs.type === 'spikeStrip') {
+			this.drawSpikeStrip(obs, theme, ppb);
+			return;
+		}
+
+		if (obs.type === 'orbMine') {
+			const r = obs.r ?? 0.65;
+			const glow = new Sprite({ texture: this.bank.glowRadial, anchor: 0.5 });
+			glow.blendMode = 'add';
+			glow.alpha = 0.42;
+			glow.tint = theme.hazardGlow;
+			glow.width = r * 2.9 * ppb;
+			glow.height = r * 2.9 * ppb;
+			const sp = new Sprite({ texture: this.bank.sprites.obs_orb_mine, anchor: 0.5 });
+			sp.width = r * 2.1 * ppb;
+			sp.height = r * 2.1 * ppb;
+			sp.x = obs.x * ppb;
+			sp.y = (VIEWPORT_HEIGHT_BLOCKS - obs.y) * ppb;
+			glow.x = sp.x;
+			glow.y = sp.y;
+			this.glowContainer.addChild(glow);
+			this.dynamicContainer.addChild(sp);
+			this.dynamicNodes.push({ def: obs, sprite: sp, glow, spinSpeed: 1.8 });
+			return;
+		}
+
+		if (obs.type === 'starCoin') {
+			const r = obs.r ?? 0.55;
+			const glow = new Sprite({ texture: this.bank.glowRadial, anchor: 0.5 });
+			glow.blendMode = 'add';
+			glow.alpha = 0.45;
+			glow.tint = 0xfde047;
+			glow.width = r * 2.8 * ppb;
+			glow.height = r * 2.8 * ppb;
+			const sp = new Sprite({ texture: this.bank.sprites.obs_star_coin, anchor: 0.5 });
+			sp.width = r * 2.1 * ppb;
+			sp.height = r * 2.1 * ppb;
+			sp.x = obs.x * ppb;
+			sp.y = (VIEWPORT_HEIGHT_BLOCKS - obs.y) * ppb;
+			glow.x = sp.x;
+			glow.y = sp.y;
+			this.glowContainer.addChild(glow);
+			this.dynamicContainer.addChild(sp);
+			this.diamondSprites.set(obs.id, sp);
+			this.dynamicNodes.push({ def: obs, sprite: sp, glow, spinSpeed: 0 });
+			return;
+		}
+
 		if (obs.type === 'saw' || obs.type === 'movingSaw') {
 			const r = obs.r ?? 1;
 			const key =
@@ -662,6 +710,56 @@ export class SpaceWavesPixiScene {
 			sp.height = VIEWPORT_HEIGHT_BLOCKS * ppb;
 			this.dynamicContainer.addChild(sp);
 			this.dynamicNodes.push({ def: obs, sprite: sp, glow: null, spinSpeed: 0 });
+		}
+	}
+
+	private drawSpikeStrip(obs: ObstacleDef, theme: ThemePalette, ppb: number): void {
+		const count = Math.max(1, Math.floor(obs.count ?? 3));
+		const orient = obs.orientation ?? 'up';
+		const isVert = orient === 'left' || orient === 'right';
+		const totalW = obs.w ?? (isVert ? 0.85 : count * 0.72);
+		const totalH = obs.h ?? (isVert ? count * 0.72 : 0.85);
+		const toothSpan = (isVert ? totalH : totalW) / count;
+		const g = this.levelStatic;
+
+		for (let i = 0; i < count; i += 1) {
+			let pts: number[];
+			if (orient === 'up') {
+				const x0 = (obs.x + i * toothSpan) * ppb;
+				const x1 = x0 + toothSpan * ppb;
+				const xm = (x0 + x1) * 0.5;
+				const yBase = (VIEWPORT_HEIGHT_BLOCKS - obs.y) * ppb;
+				const yTip = (VIEWPORT_HEIGHT_BLOCKS - (obs.y + totalH)) * ppb;
+				pts = [xm, yTip, x1, yBase, x0, yBase];
+			} else if (orient === 'down') {
+				const x0 = (obs.x + i * toothSpan) * ppb;
+				const x1 = x0 + toothSpan * ppb;
+				const xm = (x0 + x1) * 0.5;
+				const yBase = (VIEWPORT_HEIGHT_BLOCKS - (obs.y + totalH)) * ppb;
+				const yTip = (VIEWPORT_HEIGHT_BLOCKS - obs.y) * ppb;
+				pts = [xm, yTip, x1, yBase, x0, yBase];
+			} else if (orient === 'right') {
+				const y0 = (VIEWPORT_HEIGHT_BLOCKS - (obs.y + i * toothSpan)) * ppb;
+				const y1 = (VIEWPORT_HEIGHT_BLOCKS - (obs.y + (i + 1) * toothSpan)) * ppb;
+				const ym = (y0 + y1) * 0.5;
+				const xBase = obs.x * ppb;
+				const xTip = (obs.x + totalW) * ppb;
+				pts = [xTip, ym, xBase, y0, xBase, y1];
+			} else {
+				const y0 = (VIEWPORT_HEIGHT_BLOCKS - (obs.y + i * toothSpan)) * ppb;
+				const y1 = (VIEWPORT_HEIGHT_BLOCKS - (obs.y + (i + 1) * toothSpan)) * ppb;
+				const ym = (y0 + y1) * 0.5;
+				const xBase = (obs.x + totalW) * ppb;
+				const xTip = obs.x * ppb;
+				pts = [xTip, ym, xBase, y0, xBase, y1];
+			}
+			g.poly(pts)
+				.fill(theme.wallFill)
+				.stroke({ width: 3, color: 0x05070c, alpha: 0.7 })
+				.poly(pts)
+				.stroke({ width: 1.8, color: theme.hazardGlow })
+				.poly(pts)
+				.stroke({ width: 0.8, color: 0xffffff, alpha: 0.82 });
 		}
 	}
 

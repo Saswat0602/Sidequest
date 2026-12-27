@@ -298,11 +298,11 @@ Plan doc: [tasks/space-waves-v2-plan.md](./space-waves-v2-plan.md)
 **Description:** Extend `types.ts`, `swept-collision.ts`, `wave-physics.ts`, and `pixi-scene.ts` to support multi-tooth `spikeStrip` (`count` flush double-chevron spikes matching screenshots 7 & 8), rotating `orbMine`, bonus `starCoin` (`+25 XP`, `+15 ♦`), and per-level `themePaletteId` overrides (Emerald Hex, Slate Teal, Deep Space, Neon Grid, Lava Core, Void).
 
 **Acceptance criteria:**
-- [ ] `spikeStrip` shares forgiving inset hitboxes per tooth and aligns flush on floors/ceilings/blocks.
-- [ ] Per-level palette override swaps hex wall colors and backdrop cleanly without leaks.
+- [x] `spikeStrip` shares forgiving inset hitboxes per tooth and aligns flush on floors/ceilings/blocks.
+- [x] Per-level palette override swaps hex wall colors and backdrop cleanly without leaks.
 
 **Verification:**
-- [ ] `npx vitest run tests/unit/space-waves/`
+- [x] `npx vitest run tests/unit/space-waves/`
 
 **Dependencies:** Task 11
 

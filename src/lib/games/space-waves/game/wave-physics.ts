@@ -18,6 +18,7 @@ import {
 	sweptCircleHitsAABB,
 	sweptCircleHitsSaw,
 	sweptCircleHitsSpike,
+	sweptCircleHitsSpikeStrip,
 	trySlideOnBlock,
 	type SlideResult
 } from '#lib/games/space-waves/game/swept-collision.js';
@@ -28,6 +29,8 @@ export interface SimEvents {
 	finished: boolean;
 	diamondsPicked: number;
 	pickedDiamondIds: string[];
+	starCoinsPicked: number;
+	pickedStarCoinIds: string[];
 	directionChanged: boolean;
 	slideChanged: boolean;
 }
@@ -61,6 +64,8 @@ export class WaveSimulation {
 		finished: false,
 		diamondsPicked: 0,
 		pickedDiamondIds: [],
+		starCoinsPicked: 0,
+		pickedStarCoinIds: [],
 		directionChanged: false,
 		slideChanged: false
 	};
@@ -174,6 +179,8 @@ export class WaveSimulation {
 		ev.finished = false;
 		ev.diamondsPicked = 0;
 		ev.pickedDiamondIds.length = 0;
+		ev.starCoinsPicked = 0;
+		ev.pickedStarCoinIds.length = 0;
 		ev.directionChanged = holdingNow !== this.isHolding;
 		ev.slideChanged = false;
 		if (!this.level) return ev;
@@ -333,7 +340,12 @@ export class WaveSimulation {
 				ev.crashed = true;
 				return true;
 			}
-		} else if (obs.type === 'saw' || obs.type === 'movingSaw') {
+		} else if (obs.type === 'spikeStrip') {
+			if (sweptCircleHitsSpikeStrip(this.prevX, this.prevY, this.currX, this.currY, obs)) {
+				ev.crashed = true;
+				return true;
+			}
+		} else if (obs.type === 'saw' || obs.type === 'movingSaw' || obs.type === 'orbMine') {
 			evalObstaclePos(obs, this.elapsedLevelTime, this.evalScratch);
 			if (
 				sweptCircleHitsSaw(
@@ -343,7 +355,7 @@ export class WaveSimulation {
 					this.currY,
 					this.evalScratch.x,
 					this.evalScratch.y,
-					obs.r ?? 1.0
+					obs.r ?? (obs.type === 'orbMine' ? 0.65 : 1.0)
 				)
 			) {
 				ev.crashed = true;
@@ -357,6 +369,15 @@ export class WaveSimulation {
 				entry.collected = true;
 				ev.diamondsPicked += 1;
 				ev.pickedDiamondIds.push(obs.id);
+			}
+		} else if (obs.type === 'starCoin' && !entry.collected) {
+			const r = (obs.r ?? 0.55) + SLIDE_HALO_RADIUS;
+			const dx = this.currX - obs.x;
+			const dy = this.currY - obs.y;
+			if (dx * dx + dy * dy <= r * r) {
+				entry.collected = true;
+				ev.starCoinsPicked += 1;
+				ev.pickedStarCoinIds.push(obs.id);
 			}
 		} else if (!this.endlessMode && obs.type === 'finishLine' && this.currX >= obs.x) {
 			ev.finished = true;

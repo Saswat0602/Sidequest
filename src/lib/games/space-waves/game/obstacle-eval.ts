@@ -43,7 +43,13 @@ export function buildSpatialIndex(obstacles: readonly ObstacleDef[]): SpatialObs
 		let minX: number;
 		let maxX: number;
 
-		if (o.type === 'saw' || o.type === 'movingSaw' || o.type === 'diamond') {
+		if (
+			o.type === 'saw' ||
+			o.type === 'movingSaw' ||
+			o.type === 'orbMine' ||
+			o.type === 'diamond' ||
+			o.type === 'starCoin'
+		) {
 			const r = o.r ?? 0.5;
 			const reach =
 				o.motion?.kind === 'orbit'
@@ -53,6 +59,12 @@ export function buildSpatialIndex(obstacles: readonly ObstacleDef[]): SpatialObs
 						: 0;
 			minX = o.x - r - reach;
 			maxX = o.x + r + reach;
+		} else if (o.type === 'spikeStrip') {
+			const count = Math.max(1, Math.floor(o.count ?? 3));
+			const isVert = o.orientation === 'left' || o.orientation === 'right';
+			const w = o.w ?? (isVert ? 0.85 : count * 0.72);
+			minX = o.x;
+			maxX = o.x + w;
 		} else {
 			const w = o.w ?? 1;
 			minX = o.x;

@@ -35,7 +35,17 @@ export interface WorldDef {
 }
 
 export type ObstacleType =
-	'block' | 'slope45' | 'spike' | 'miniSpike' | 'saw' | 'movingSaw' | 'diamond' | 'finishLine';
+	| 'block'
+	| 'slope45'
+	| 'spike'
+	| 'miniSpike'
+	| 'spikeStrip'
+	| 'saw'
+	| 'movingSaw'
+	| 'orbMine'
+	| 'diamond'
+	| 'starCoin'
+	| 'finishLine';
 
 export interface MotionSpec {
 	readonly kind: 'linear' | 'orbit';
@@ -56,6 +66,7 @@ export interface ObstacleDef {
 	readonly r?: number;
 	readonly orientation?: 'up' | 'down' | 'left' | 'right' | 'tl' | 'tr' | 'bl' | 'br';
 	readonly slideable?: boolean;
+	readonly count?: number;
 	readonly motion?: MotionSpec;
 }
 
@@ -77,6 +88,7 @@ export interface LevelDef {
 	readonly musicTrackId: string;
 	readonly lengthBlocks: number;
 	readonly spawnY: number;
+	readonly themePaletteId?: string;
 	readonly obstacles: readonly ObstacleDef[];
 	readonly raceCenterline?: readonly RacePoint[];
 }

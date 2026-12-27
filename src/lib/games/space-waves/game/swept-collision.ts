@@ -176,6 +176,64 @@ export function sweptCircleHitsSpike(
 	return sweptCircleHitsAABB(ax, ay, bx, by, FATAL_CORE_RADIUS, minX, minY, maxX, maxY);
 }
 
+/**
+ * Flush multi-tooth spikeStrip check: evaluates each tooth independently using the same
+ * forgiving inset ratio as single spikes so razor tip grazes stay fair (zero allocations).
+ */
+export function sweptCircleHitsSpikeStrip(
+	ax: number,
+	ay: number,
+	bx: number,
+	by: number,
+	obs: ObstacleDef
+): boolean {
+	const count = Math.max(1, Math.floor(obs.count ?? 3));
+	const orient = obs.orientation ?? 'up';
+	const isVert = orient === 'left' || orient === 'right';
+	const totalW = obs.w ?? (isVert ? 0.85 : count * 0.72);
+	const totalH = obs.h ?? (isVert ? count * 0.72 : 0.85);
+	const toothSpan = isVert ? totalH / count : totalW / count;
+	const insetSpan = toothSpan * SPIKE_WIDTH_RATIO;
+
+	for (let i = 0; i < count; i += 1) {
+		let minX: number;
+		let maxX: number;
+		let minY: number;
+		let maxY: number;
+
+		if (orient === 'up') {
+			const baseX = obs.x + i * toothSpan;
+			minX = baseX + (toothSpan - insetSpan) * 0.5;
+			maxX = minX + insetSpan;
+			minY = obs.y + totalH * SPIKE_BASE_OFFSET_RATIO;
+			maxY = minY + totalH * SPIKE_HEIGHT_RATIO;
+		} else if (orient === 'down') {
+			const baseX = obs.x + i * toothSpan;
+			minX = baseX + (toothSpan - insetSpan) * 0.5;
+			maxX = minX + insetSpan;
+			maxY = obs.y + totalH - totalH * SPIKE_BASE_OFFSET_RATIO;
+			minY = maxY - totalH * SPIKE_HEIGHT_RATIO;
+		} else if (orient === 'right') {
+			const baseY = obs.y + i * toothSpan;
+			minX = obs.x + totalW * SPIKE_BASE_OFFSET_RATIO;
+			maxX = minX + totalW * SPIKE_HEIGHT_RATIO;
+			minY = baseY + (toothSpan - insetSpan) * 0.5;
+			maxY = minY + insetSpan;
+		} else {
+			const baseY = obs.y + i * toothSpan;
+			maxX = obs.x + totalW - totalW * SPIKE_BASE_OFFSET_RATIO;
+			minX = maxX - totalW * SPIKE_HEIGHT_RATIO;
+			minY = baseY + (toothSpan - insetSpan) * 0.5;
+			maxY = minY + insetSpan;
+		}
+
+		if (sweptCircleHitsAABB(ax, ay, bx, by, FATAL_CORE_RADIUS, minX, minY, maxX, maxY)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /** Forgiving saw circle check (zero Math.sqrt). */
 export function sweptCircleHitsSaw(
 	ax: number,

@@ -137,6 +137,7 @@ export class SpaceWavesGameController implements PlayableGame {
 	private toastTimer: ReturnType<typeof setTimeout> | null = null;
 	private dashboardVisible = false;
 	private runDiamondsPicked = 0;
+	private runStarCoinsPicked = 0;
 	private saveState: SpaceWavesSaveData = createDefaultSpaceWavesSave();
 	private container: HTMLElement | null = null;
 	private shellCtx: GameShellContext | null = null;
@@ -441,6 +442,9 @@ export class SpaceWavesGameController implements PlayableGame {
 			if (ev.diamondsPicked > 0) {
 				this.handlePickedDiamonds(ev.pickedDiamondIds);
 			}
+			if (ev.starCoinsPicked > 0) {
+				this.handlePickedStarCoins(ev.pickedStarCoinIds);
+			}
 			if (ev.crashed) {
 				this.handleCrash();
 				return;
@@ -505,6 +509,33 @@ export class SpaceWavesGameController implements PlayableGame {
 		if (awarded > 0) {
 			this.diamondsSession += awarded;
 			this.runDiamondsPicked += 1;
+			this.scene?.emitDiamond(this.sim.currX, this.sim.currY);
+			this.sound.playDiamond();
+		}
+	}
+
+	private handlePickedStarCoins(ids: readonly string[]): void {
+		let awarded = 0;
+		for (let i = 0; i < ids.length; i += 1) {
+			const id = ids[i];
+			this.collectedDiamondIds.add(id);
+			this.scene?.setDiamondCollected(id, true);
+			this.runStarCoinsPicked += 1;
+			if (this.mode === 'endless') {
+				awarded += 15;
+			} else if (this.mode === 'classic') {
+				const key = `${this.currentLevel.id}:${id}`;
+				if (!this.saveState.claimedDiamonds[key]) {
+					awarded += 25;
+					this.saveState = {
+						...this.saveState,
+						claimedDiamonds: { ...this.saveState.claimedDiamonds, [key]: true }
+					};
+				}
+			}
+		}
+		if (awarded > 0) {
+			this.diamondsSession += awarded;
 			this.scene?.emitDiamond(this.sim.currX, this.sim.currY);
 			this.sound.playDiamond();
 		}
@@ -580,6 +611,7 @@ export class SpaceWavesGameController implements PlayableGame {
 			progressPct,
 			meters,
 			diamondsPicked: this.runDiamondsPicked,
+			starCoinsPicked: this.runStarCoinsPicked,
 			won,
 			racePlace,
 			raceDifficulty: this.saveState.raceDifficulty,
@@ -913,7 +945,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.accumulator.reset(0);
 		this.inputQueue.clearAll(0);
 		this.lastFrameWallSec = performance.now() / 1000;
-		this.scene?.setLevel(target, getWorldTheme(target.worldId), isEndless);
+		this.scene?.setLevel(target, getWorldTheme(target.worldId, target.themePaletteId), isEndless);
 		if (isEndless) {
 			this.endlessStream.reset(Date.now() & 0xfffffff, 14);
 			this.syncEndlessBuffer();
@@ -934,6 +966,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.skinWardrobe?.hide();
 		this.setHudVisible(true);
 		this.runDiamondsPicked = 0;
+		this.runStarCoinsPicked = 0;
 		this.runState = 'READY';
 		this.stopLoop();
 		this.renderStatic();
@@ -987,6 +1020,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.skinWardrobe?.hide();
 		this.setHudVisible(true);
 		this.runDiamondsPicked = 0;
+		this.runStarCoinsPicked = 0;
 		this.runState = 'READY';
 		this.stopLoop();
 		this.renderStatic();

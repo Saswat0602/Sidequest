@@ -326,4 +326,57 @@ describe('Space Waves 240 Hz determinism, swept collision & level linter', () =>
 		});
 		expect(finalHolding).toBe(false);
 	});
+
+	it('resolves spikeStrip per tooth, orbMine collision, and starCoin pickup cleanly', () => {
+		const sim = new WaveSimulation();
+		sim.loadLevel(
+			makeLevel({
+				spawnY: 1.5,
+				lengthBlocks: 40,
+				obstacles: [{ id: 'sc1', type: 'starCoin', x: 1.2, y: 1.8, r: 0.55 }]
+			})
+		);
+		let gotCoin = false;
+		for (let i = 0; i < 60; i += 1) {
+			const ev = sim.step(true, 1 / 240);
+			if (ev.starCoinsPicked > 0) gotCoin = true;
+		}
+		expect(gotCoin).toBe(true);
+
+		const stripSim = new WaveSimulation();
+		stripSim.loadLevel(
+			makeLevel({
+				spawnY: 0.9,
+				lengthBlocks: 40,
+				obstacles: [{ id: 'st1', type: 'spikeStrip', x: 1.0, y: 0.5, count: 4, orientation: 'up' }]
+			})
+		);
+		let hitStrip = false;
+		for (let i = 0; i < 80; i += 1) {
+			const ev = stripSim.step(false, 1 / 240);
+			if (ev.crashed) {
+				hitStrip = true;
+				break;
+			}
+		}
+		expect(hitStrip).toBe(true);
+
+		const mineSim = new WaveSimulation();
+		mineSim.loadLevel(
+			makeLevel({
+				spawnY: 6.0,
+				lengthBlocks: 40,
+				obstacles: [{ id: 'm1', type: 'orbMine', x: 1.5, y: 6.0, r: 0.7 }]
+			})
+		);
+		let hitMine = false;
+		for (let i = 0; i < 80; i += 1) {
+			const ev = mineSim.step(i % 2 === 0, 1 / 240);
+			if (ev.crashed) {
+				hitMine = true;
+				break;
+			}
+		}
+		expect(hitMine).toBe(true);
+	});
 });
