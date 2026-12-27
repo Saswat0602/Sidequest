@@ -228,14 +228,14 @@ _(Does not overwrite existing Nebula Dash [`tasks/todo.md`](./todo.md).)_
 
 **Acceptance criteria:**
 
-- [ ] Clean mount/start/pause/resume/restart/resize/destroy lifecycle honoring `GameShellControlsBridge` and `ctx.signal`.
-- [ ] `Space` / `Enter` / `ArrowDown` / click / tap drops slab immediately with zero artificial delay and never activates focused HUD buttons.
-- [ ] Game Over smoothly zooms camera out to showcase full built tower before/alongside result card.
-- [ ] Both Day and Night themes are crisp and readable with zero horizontal/vertical overflow at `390×844` and `844×390`.
+- [x] Clean mount/start/pause/resume/restart/resize/destroy lifecycle honoring `GameShellControlsBridge` and `ctx.signal`.
+- [x] `Space` / `Enter` / `ArrowDown` / click / tap drops slab immediately with zero artificial delay and never activates focused HUD buttons.
+- [x] Game Over smoothly zooms camera out to showcase full built tower before/alongside result card.
+- [x] Both Day and Night themes are crisp and readable with zero horizontal/vertical overflow at `390×844` and `844×390`.
 
 **Verification:**
 
-- [ ] Build succeeds: `npm run check && npx eslint src/lib/games/stack-tower/`
+- [x] Build succeeds: `npm run check && npx eslint src/lib/games/stack-tower/`
 
 **Dependencies:** Task B3, Task B4
 
