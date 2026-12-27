@@ -18,12 +18,7 @@ export type FlipSliceMedal = 'none' | 'bronze' | 'silver' | 'gold';
 export type FlipSliceBiomeId = 'steel' | 'foundry' | 'dojo';
 
 export type TargetKind =
-	| 'neon_cube'
-	| 'alloy_cylinder'
-	| 'crystal_prism'
-	| 'combo_orb'
-	| 'armored_core'
-	| 'coin_stack';
+	'neon_cube' | 'alloy_cylinder' | 'crystal_prism' | 'combo_orb' | 'armored_core' | 'coin_stack';
 
 export type SurfaceKind =
 	'landing_pad' | 'bounce_pad' | 'spike_beam' | 'steel_anvil' | 'laser_barrier';

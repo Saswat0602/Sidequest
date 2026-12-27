@@ -6,7 +6,7 @@
 
 ## Overview
 
-Build **Flip Slice** (`/games/flip-slice`) as a production-grade *Slice Master*-style one-button angular-momentum blade arcade game in Side Quest, faithfully implementing the provided kit's **3-point blade rigid-body physics**, **29 pre-baked vector assets** (verified zero `<filter>`, zero `<text>`, zero `Orbitron`), **24-cue audio pack** (4 BGM + 20 SFX converted to `.ogg` + `.mp3`), **6 unlockable blades**, **6 target types**, **5 platforms/hazards**, **Fever Overdrive**, **Multiplier Gates**, **Finish Bonus Tower**, **12 handcrafted stages**, and **seeded Endless mode**.
+Build **Flip Slice** (`/games/flip-slice`) as a production-grade _Slice Master_-style one-button angular-momentum blade arcade game in Side Quest, faithfully implementing the provided kit's **3-point blade rigid-body physics**, **29 pre-baked vector assets** (verified zero `<filter>`, zero `<text>`, zero `Orbitron`), **24-cue audio pack** (4 BGM + 20 SFX converted to `.ogg` + `.mp3`), **6 unlockable blades**, **6 target types**, **5 platforms/hazards**, **Fever Overdrive**, **Multiplier Gates**, **Finish Bonus Tower**, **12 handcrafted stages**, and **seeded Endless mode**.
 
 ## Architecture Decisions
 
@@ -39,25 +39,25 @@ _(Audit result: **0** `<filter>` tags, **0** `<text>` tags, **0** `Orbitron` str
 
 ### 24 Audio Cues → `static/audio/flip-slice/` (`.ogg` + `.mp3`)
 
-| Cue | Loop | Deferred | Role |
-| :--- | :---: | :---: | :--- |
-| `bgm_menu` | Yes | Yes | Dashboard & Armory loop |
-| `bgm_gameplay_flow` | Yes | Yes | Stage combat flow loop |
-| `bgm_fever_overdrive` | Yes | Yes | Crossfaded Fever Mode loop |
-| `bgm_shatter_stinger` | No | No | Hazard / pit death stinger |
-| `flip_whoosh_01`, `flip_whoosh_02` | No | No | Alternating flip impulse whoosh |
-| `slice_clean_01`..`06` | No | No | Ascending combo slice chain (`1.2s` window) |
-| `slice_crystal` | No | No | High-value crystal prism cleave |
-| `slice_heavy_armor` | No | No | Armored core break / clang |
-| `blade_clang_anvil` | No | No | Anvil deflection metallic clang |
-| `blade_stick_pad` | No | No | Clean tip stick into landing pad |
-| `blade_shatter` | No | No | Fatal spike / laser shatter |
-| `bounce_pad` | No | No | Elastic bumper super launch |
-| `coin_pickup` | No | No | Coin stack / reward pickup |
-| `fever_activate` | No | No | 100% Fever ignition |
-| `gate_pass_x2`, `gate_pass_high` | No | No | Multiplier gate pass (`×2` vs `×5/×10`) |
-| `finish_stick_bonus` | No | No | Bonus tower slow-mo stick & payout |
-| `ui_equip_blade` | No | No | Blade Armory equip / unlock |
+| Cue                                | Loop | Deferred | Role                                        |
+| :--------------------------------- | :--: | :------: | :------------------------------------------ |
+| `bgm_menu`                         | Yes  |   Yes    | Dashboard & Armory loop                     |
+| `bgm_gameplay_flow`                | Yes  |   Yes    | Stage combat flow loop                      |
+| `bgm_fever_overdrive`              | Yes  |   Yes    | Crossfaded Fever Mode loop                  |
+| `bgm_shatter_stinger`              |  No  |    No    | Hazard / pit death stinger                  |
+| `flip_whoosh_01`, `flip_whoosh_02` |  No  |    No    | Alternating flip impulse whoosh             |
+| `slice_clean_01`..`06`             |  No  |    No    | Ascending combo slice chain (`1.2s` window) |
+| `slice_crystal`                    |  No  |    No    | High-value crystal prism cleave             |
+| `slice_heavy_armor`                |  No  |    No    | Armored core break / clang                  |
+| `blade_clang_anvil`                |  No  |    No    | Anvil deflection metallic clang             |
+| `blade_stick_pad`                  |  No  |    No    | Clean tip stick into landing pad            |
+| `blade_shatter`                    |  No  |    No    | Fatal spike / laser shatter                 |
+| `bounce_pad`                       |  No  |    No    | Elastic bumper super launch                 |
+| `coin_pickup`                      |  No  |    No    | Coin stack / reward pickup                  |
+| `fever_activate`                   |  No  |    No    | 100% Fever ignition                         |
+| `gate_pass_x2`, `gate_pass_high`   |  No  |    No    | Multiplier gate pass (`×2` vs `×5/×10`)     |
+| `finish_stick_bonus`               |  No  |    No    | Bonus tower slow-mo stick & payout          |
+| `ui_equip_blade`                   |  No  |    No    | Blade Armory equip / unlock                 |
 
 ## Planned Directory Layout
 
@@ -98,14 +98,14 @@ tests/e2e/flip-slice/flip-slice.spec.ts
 
 ## Risks and Mitigations
 
-| Risk | Impact | Mitigation |
-| :--- | :---: | :--- |
-| Fast-spinning blade skips past thin multiplier gates or coins | High | Swept segment check between `(prevTip, prevBase)` and `(currTip, currBase)` against target/gate AABBs inside `simulation.ts`. |
-| Hit-stop (`38 ms`) swallows player tap inputs | High | Pause only physics integration during `hitStopTimer > 0`; keep input tap buffer active and fire immediately when hit-stop expires. |
-| Bundle size bloat from embedding 29 SVG strings in JS chunk | Medium | Check exact size via `npm run check:chunks` (`< 500,000` bytes). All 29 kit SVGs are tiny geometric vectors; verify chunk stays well below limit. |
-| Unfair armored-core bounces frustrating beginners | Medium | Clearly telegraph Armored Core metallic sheen + show `SPIN FAST / CLEAVER` micro-hint on first clang bounce. |
-| Audio manifest mismatch failing `audio-manifest.test.ts` | Medium | Convert WAVs using exact cue IDs matching both `src/lib/platform/audio/manifest.ts` and `static/audio/audio_manifest.json`. |
-| Finish tower slow-mo (`0.25×` for `0.6s`) stalling quick retries | Low | Allow immediate `R` / Retry click cancellation at any point during slow-mo finish presentation. |
+| Risk                                                             | Impact | Mitigation                                                                                                                                        |
+| :--------------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Fast-spinning blade skips past thin multiplier gates or coins    |  High  | Swept segment check between `(prevTip, prevBase)` and `(currTip, currBase)` against target/gate AABBs inside `simulation.ts`.                     |
+| Hit-stop (`38 ms`) swallows player tap inputs                    |  High  | Pause only physics integration during `hitStopTimer > 0`; keep input tap buffer active and fire immediately when hit-stop expires.                |
+| Bundle size bloat from embedding 29 SVG strings in JS chunk      | Medium | Check exact size via `npm run check:chunks` (`< 500,000` bytes). All 29 kit SVGs are tiny geometric vectors; verify chunk stays well below limit. |
+| Unfair armored-core bounces frustrating beginners                | Medium | Clearly telegraph Armored Core metallic sheen + show `SPIN FAST / CLEAVER` micro-hint on first clang bounce.                                      |
+| Audio manifest mismatch failing `audio-manifest.test.ts`         | Medium | Convert WAVs using exact cue IDs matching both `src/lib/platform/audio/manifest.ts` and `static/audio/audio_manifest.json`.                       |
+| Finish tower slow-mo (`0.25×` for `0.6s`) stalling quick retries |  Low   | Allow immediate `R` / Retry click cancellation at any point during slow-mo finish presentation.                                                   |
 
 ## Open Questions
 

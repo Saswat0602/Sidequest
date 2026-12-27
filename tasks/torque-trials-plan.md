@@ -6,7 +6,7 @@
 
 ## Overview
 
-Build **Torque Trials** (`/games/torque-trials`) as a crisp, *Drive Mad*-meets-stunt-trials 2D suspension driver in Side Quest, faithfully implementing the provided kit's **240 Hz sub-stepped spring-damper solver** (4× sub-steps inside `60 Hz`), **28 pre-baked vector assets** (verified zero `<filter>`, zero `<text>`, zero `Orbitron`), **24-cue audio pack** (4 BGM + 20 SFX including **dual-loop real-time RPM engine & tire skid loops**!), **4 Star-unlocked vehicles**, **6 surface types**, **collapsing timber bridges**, **physics seesaws**, **destructible crates & explosive barrels**, **helmet roof-impact fail sensor**, **ghost car replay (`20 Hz` `Float32Array`)**, and **12 handcrafted stages** (seeded from the kit's 3 authored stages) + **Endless mode**.
+Build **Torque Trials** (`/games/torque-trials`) as a crisp, _Drive Mad_-meets-stunt-trials 2D suspension driver in Side Quest, faithfully implementing the provided kit's **240 Hz sub-stepped spring-damper solver** (4× sub-steps inside `60 Hz`), **28 pre-baked vector assets** (verified zero `<filter>`, zero `<text>`, zero `Orbitron`), **24-cue audio pack** (4 BGM + 20 SFX including **dual-loop real-time RPM engine & tire skid loops**!), **4 Star-unlocked vehicles**, **6 surface types**, **collapsing timber bridges**, **physics seesaws**, **destructible crates & explosive barrels**, **helmet roof-impact fail sensor**, **ghost car replay (`20 Hz` `Float32Array`)**, and **12 handcrafted stages** (seeded from the kit's 3 authored stages) + **Endless mode**.
 
 > **Scope update from kit:** Removed fuel-can starvation and the Bolts upgrade shop from the earlier draft — the kit cleanly focuses on **instant-retry (`< 100ms` `R`!) stunt trials** with **3-Star stage mastery** unlocking the 4 distinct vehicles (`0 / 6 / 14 / 24` stars).
 
@@ -49,28 +49,28 @@ _(Audit result: **0** `<filter>` tags, **0** `<text>` tags, **0** `Orbitron` str
 
 ### 24 Audio Cues → `static/audio/torque-trials/` (`.ogg` + `.mp3`)
 
-| Cue | Loop | Deferred | Role |
-| :--- | :---: | :---: | :--- |
-| `bgm_menu` | Yes | Yes | Garage & Stage dashboard loop |
-| `bgm_gameplay_drive` | Yes | Yes | Normal stages (1–7) |
-| `bgm_gameplay_stunt_rush` | Yes | Yes | Hard/Expert stages (8–12) |
-| `bgm_crash_stinger` | No | No | Wreck stinger |
-| `engine_idle_loop` | Yes | Yes | RPM-modulated idle loop |
-| `engine_rev_loop` | Yes | Yes | RPM-modulated rev loop |
-| `tire_skid_loop` | Yes | Yes | Wheel-slip skid loop |
-| `airtime_whoosh` | No | No | Big air transition |
-| `barrel_explode` | No | No | Explosive barrel blast |
-| `bridge_creak`, `bridge_snap` | No | No | Collapsing plank warnings & snap |
-| `chassis_scrape` | No | No | Low chassis ground scrape |
-| `checkpoint` | No | No | Mid-course beacon activation |
-| `countdown_beep`, `countdown_go` | No | No | Stage start countdown |
-| `crash_wreck` | No | No | Helmet/roof wreck |
-| `crate_smash` | No | No | Crate splinter burst |
-| `finish_fanfare`, `star_award` | No | No | Stage finish & star reveal |
-| `flip_complete` | No | No | Landed frontflip/backflip bonus |
-| `seesaw_clank` | No | No | Seesaw angle-stop hit |
-| `suspension_compress`, `suspension_bottom_out` | No | No | Shock absorption & hard stop |
-| `turbo_boost` | No | No | Boost pad surge |
+| Cue                                            | Loop | Deferred | Role                             |
+| :--------------------------------------------- | :--: | :------: | :------------------------------- |
+| `bgm_menu`                                     | Yes  |   Yes    | Garage & Stage dashboard loop    |
+| `bgm_gameplay_drive`                           | Yes  |   Yes    | Normal stages (1–7)              |
+| `bgm_gameplay_stunt_rush`                      | Yes  |   Yes    | Hard/Expert stages (8–12)        |
+| `bgm_crash_stinger`                            |  No  |    No    | Wreck stinger                    |
+| `engine_idle_loop`                             | Yes  |   Yes    | RPM-modulated idle loop          |
+| `engine_rev_loop`                              | Yes  |   Yes    | RPM-modulated rev loop           |
+| `tire_skid_loop`                               | Yes  |   Yes    | Wheel-slip skid loop             |
+| `airtime_whoosh`                               |  No  |    No    | Big air transition               |
+| `barrel_explode`                               |  No  |    No    | Explosive barrel blast           |
+| `bridge_creak`, `bridge_snap`                  |  No  |    No    | Collapsing plank warnings & snap |
+| `chassis_scrape`                               |  No  |    No    | Low chassis ground scrape        |
+| `checkpoint`                                   |  No  |    No    | Mid-course beacon activation     |
+| `countdown_beep`, `countdown_go`               |  No  |    No    | Stage start countdown            |
+| `crash_wreck`                                  |  No  |    No    | Helmet/roof wreck                |
+| `crate_smash`                                  |  No  |    No    | Crate splinter burst             |
+| `finish_fanfare`, `star_award`                 |  No  |    No    | Stage finish & star reveal       |
+| `flip_complete`                                |  No  |    No    | Landed frontflip/backflip bonus  |
+| `seesaw_clank`                                 |  No  |    No    | Seesaw angle-stop hit            |
+| `suspension_compress`, `suspension_bottom_out` |  No  |    No    | Shock absorption & hard stop     |
+| `turbo_boost`                                  |  No  |    No    | Boost pad surge                  |
 
 ## Planned Directory Layout
 
@@ -112,13 +112,13 @@ tests/e2e/torque-trials/torque-trials.spec.ts
 
 ## Risks and Mitigations
 
-| Risk | Impact | Mitigation |
-| :--- | :---: | :--- |
-| Stiff spring suspension explodes or tunnels through thin planks | High | **4× `240 Hz` sub-steps**, clamped max spring force, velocity damping, and bottom-out impulse stop; covered by a 6m vertical free-fall unit test. |
-| Large ghost arrays bloat MongoDB state sync documents | High | Keep ghost replays in local `sessionStorage` / IndexedDB (or cap cloud payload to <= 120 sampled points per stage only on best run) in `progression/save.ts` & `torque-trials-plugin.ts`. |
-| Engine/skid loops leak Web Audio nodes on exit or tab switch | High | Centralize loop lifecycle in `torque-audio.ts` with explicit `stopLoops()` on pause, `visibilitychange`, and `destroy()`. |
-| Dual mobile touch pedals stick on overlapping finger transitions | High | Track active `pointerId` per pedal independently with `pointercancel` cleanup + clear on `window.blur`. |
-| Stage 2/3 collapsing bridges leave player permanently stranded | Medium | Reaching `checkpoint` respawns cleanly onto the checkpoint platform; pressing `R` resets all bridge plank timers/positions in `< 100ms` with zero carried velocity. |
+| Risk                                                             | Impact | Mitigation                                                                                                                                                                                |
+| :--------------------------------------------------------------- | :----: | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stiff spring suspension explodes or tunnels through thin planks  |  High  | **4× `240 Hz` sub-steps**, clamped max spring force, velocity damping, and bottom-out impulse stop; covered by a 6m vertical free-fall unit test.                                         |
+| Large ghost arrays bloat MongoDB state sync documents            |  High  | Keep ghost replays in local `sessionStorage` / IndexedDB (or cap cloud payload to <= 120 sampled points per stage only on best run) in `progression/save.ts` & `torque-trials-plugin.ts`. |
+| Engine/skid loops leak Web Audio nodes on exit or tab switch     |  High  | Centralize loop lifecycle in `torque-audio.ts` with explicit `stopLoops()` on pause, `visibilitychange`, and `destroy()`.                                                                 |
+| Dual mobile touch pedals stick on overlapping finger transitions |  High  | Track active `pointerId` per pedal independently with `pointercancel` cleanup + clear on `window.blur`.                                                                                   |
+| Stage 2/3 collapsing bridges leave player permanently stranded   | Medium | Reaching `checkpoint` respawns cleanly onto the checkpoint platform; pressing `R` resets all bridge plank timers/positions in `< 100ms` with zero carried velocity.                       |
 
 ## Open Questions
 
