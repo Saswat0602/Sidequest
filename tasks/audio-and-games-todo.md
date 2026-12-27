@@ -435,14 +435,14 @@ _(Does not overwrite existing Nebula Dash [`tasks/todo.md`](./todo.md).)_
 
 **Acceptance criteria:**
 
-- [ ] Crisp HiDPI scaling across desktop (`<= 2`) and mobile (`<= 1.5`) in portrait (`390×844`) and landscape (`844×390`).
-- [ ] Dragging below the launch baseline shows clear cancel state and releases without firing.
-- [ ] Zero per-frame `CanvasGradient` / `Path2D` / object allocations inside `render()`.
-- [ ] Both Day and Night themes are sharp, restrained, and readable.
+- [x] Crisp HiDPI scaling across desktop (`<= 2`) and mobile (`<= 1.5`) in portrait (`390×844`) and landscape (`844×390`).
+- [x] Dragging below the launch baseline shows clear cancel state and releases without firing.
+- [x] Zero per-frame `CanvasGradient` / `Path2D` / object allocations inside `render()`.
+- [x] Both Day and Night themes are sharp, restrained, and readable.
 
 **Verification:**
 
-- [ ] Build succeeds: `npm run check && npx eslint src/lib/games/ricochet-breaker/`
+- [x] Build succeeds: `npm run check && npx eslint src/lib/games/ricochet-breaker/`
 
 **Dependencies:** Task C3, Task C4
 
