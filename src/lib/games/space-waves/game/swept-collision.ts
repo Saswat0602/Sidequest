@@ -1,0 +1,323 @@
+import {
+	CORNER_BEVEL_TOLERANCE,
+	FATAL_CORE_RADIUS,
+	SAW_HIT_RADIUS_RATIO,
+	SLIDE_HALO_RADIUS,
+	SPIKE_BASE_OFFSET_RATIO,
+	SPIKE_HEIGHT_RATIO,
+	SPIKE_WIDTH_RATIO,
+	SQRT2_INV
+} from '#lib/games/space-waves/game/constants.js';
+import type { ObstacleDef } from '#lib/games/space-waves/game/types.js';
+
+export interface SlideResult {
+	clampedY: number;
+	didSlide: boolean;
+	slideAngleRad: number;
+}
+
+/** Squared distance from point (px, py) to segment (ax, ay) -> (bx, by). */
+export function distSqPointToSegment(
+	px: number,
+	py: number,
+	ax: number,
+	ay: number,
+	bx: number,
+	by: number
+): number {
+	const abx = bx - ax;
+	const aby = by - ay;
+	const lenSq = abx * abx + aby * aby;
+	if (lenSq <= 1e-12) {
+		const dx = px - ax;
+		const dy = py - ay;
+		return dx * dx + dy * dy;
+	}
+	let t = ((px - ax) * abx + (py - ay) * aby) / lenSq;
+	if (t < 0) t = 0;
+	else if (t > 1) t = 1;
+	const dx = px - (ax + t * abx);
+	const dy = py - (ay + t * aby);
+	return dx * dx + dy * dy;
+}
+
+/** Squared distance from point (px, py) to axis-aligned box [minX, maxX] x [minY, maxY]. */
+export function distSqPointToAABB(
+	px: number,
+	py: number,
+	minX: number,
+	minY: number,
+	maxX: number,
+	maxY: number
+): number {
+	const cx = px < minX ? minX : px > maxX ? maxX : px;
+	const cy = py < minY ? minY : py > maxY ? maxY : py;
+	const dx = px - cx;
+	const dy = py - cy;
+	return dx * dx + dy * dy;
+}
+
+/** Slab test returning entry parameter t in [0, 1] if segment hits AABB, else -1. */
+export function segmentSlabAABB(
+	ax: number,
+	ay: number,
+	bx: number,
+	by: number,
+	minX: number,
+	minY: number,
+	maxX: number,
+	maxY: number
+): number {
+	const dx = bx - ax;
+	const dy = by - ay;
+	let tMin = 0;
+	let tMax = 1;
+
+	if (Math.abs(dx) < 1e-9) {
+		if (ax < minX || ax > maxX) return -1;
+	} else {
+		const inv = 1 / dx;
+		let t1 = (minX - ax) * inv;
+		let t2 = (maxX - ax) * inv;
+		if (t1 > t2) {
+			const tmp = t1;
+			t1 = t2;
+			t2 = tmp;
+		}
+		if (t1 > tMin) tMin = t1;
+		if (t2 < tMax) tMax = t2;
+		if (tMin > tMax) return -1;
+	}
+
+	if (Math.abs(dy) < 1e-9) {
+		if (ay < minY || ay > maxY) return -1;
+	} else {
+		const inv = 1 / dy;
+		let t1 = (minY - ay) * inv;
+		let t2 = (maxY - ay) * inv;
+		if (t1 > t2) {
+			const tmp = t1;
+			t1 = t2;
+			t2 = tmp;
+		}
+		if (t1 > tMin) tMin = t1;
+		if (t2 < tMax) tMax = t2;
+		if (tMin > tMax) return -1;
+	}
+
+	return tMin;
+}
+
+/** Swept circle (radius r) vs AABB with accurate rounded corners. */
+export function sweptCircleHitsAABB(
+	ax: number,
+	ay: number,
+	bx: number,
+	by: number,
+	r: number,
+	minX: number,
+	minY: number,
+	maxX: number,
+	maxY: number
+): boolean {
+	const t = segmentSlabAABB(ax, ay, bx, by, minX - r, minY - r, maxX + r, maxY + r);
+	if (t < 0) return false;
+	const rSq = r * r;
+	if (distSqPointToAABB(bx, by, minX, minY, maxX, maxY) <= rSq) return true;
+	const px = ax + (bx - ax) * t;
+	const py = ay + (by - ay) * t;
+	if (distSqPointToAABB(px, py, minX, minY, maxX, maxY) <= rSq) return true;
+	return distSqPointToAABB((ax + bx) * 0.5, (ay + by) * 0.5, minX, minY, maxX, maxY) <= rSq;
+}
+
+/** Forgiving spike inset AABB check anchored 10% above base so tip grazes feel fair. */
+export function sweptCircleHitsSpike(
+	ax: number,
+	ay: number,
+	bx: number,
+	by: number,
+	obs: ObstacleDef
+): boolean {
+	const w = obs.w ?? (obs.type === 'miniSpike' ? 0.5 : 1.0);
+	const h = obs.h ?? (obs.type === 'miniSpike' ? 0.5 : 1.0);
+	const orient = obs.orientation ?? 'up';
+
+	const insetW = w * SPIKE_WIDTH_RATIO;
+	const insetH = h * SPIKE_HEIGHT_RATIO;
+	const baseOff = h * SPIKE_BASE_OFFSET_RATIO;
+
+	let minX: number;
+	let maxX: number;
+	let minY: number;
+	let maxY: number;
+
+	if (orient === 'up') {
+		minX = obs.x + (w - insetW) * 0.5;
+		maxX = minX + insetW;
+		minY = obs.y + baseOff;
+		maxY = minY + insetH;
+	} else if (orient === 'down') {
+		minX = obs.x + (w - insetW) * 0.5;
+		maxX = minX + insetW;
+		maxY = obs.y + h - baseOff;
+		minY = maxY - insetH;
+	} else if (orient === 'right') {
+		minX = obs.x + w * SPIKE_BASE_OFFSET_RATIO;
+		maxX = minX + w * SPIKE_HEIGHT_RATIO;
+		minY = obs.y + (h - h * SPIKE_WIDTH_RATIO) * 0.5;
+		maxY = minY + h * SPIKE_WIDTH_RATIO;
+	} else {
+		maxX = obs.x + w - w * SPIKE_BASE_OFFSET_RATIO;
+		minX = maxX - w * SPIKE_HEIGHT_RATIO;
+		minY = obs.y + (h - h * SPIKE_WIDTH_RATIO) * 0.5;
+		maxY = minY + h * SPIKE_WIDTH_RATIO;
+	}
+
+	return sweptCircleHitsAABB(ax, ay, bx, by, FATAL_CORE_RADIUS, minX, minY, maxX, maxY);
+}
+
+/** Forgiving saw circle check (zero Math.sqrt). */
+export function sweptCircleHitsSaw(
+	ax: number,
+	ay: number,
+	bx: number,
+	by: number,
+	cx: number,
+	cy: number,
+	visualRadius: number
+): boolean {
+	const combined = FATAL_CORE_RADIUS + visualRadius * SAW_HIT_RADIUS_RATIO;
+	return distSqPointToSegment(cx, cy, ax, ay, bx, by) <= combined * combined;
+}
+
+/** Pass 1 for solid blocks: safe flat sliding + corner-bevel lip forgiveness. */
+export function trySlideOnBlock(
+	prevY: number,
+	currX: number,
+	currY: number,
+	wasSliding: boolean,
+	isHolding: boolean,
+	obs: ObstacleDef,
+	out: SlideResult
+): boolean {
+	const minX = obs.x;
+	const maxX = obs.x + (obs.w ?? 1);
+	const minY = obs.y;
+	const maxY = obs.y + (obs.h ?? 1);
+
+	if (currX + FATAL_CORE_RADIUS < minX || currX - FATAL_CORE_RADIUS > maxX) return false;
+
+	if (!isHolding) {
+		const coreBottom = currY - FATAL_CORE_RADIUS;
+		const haloBottom = currY - SLIDE_HALO_RADIUS;
+		const lipPenetration = maxY - coreBottom;
+		const fromAbove = prevY - FATAL_CORE_RADIUS >= maxY - CORNER_BEVEL_TOLERANCE;
+		const bevelOk = wasSliding && lipPenetration >= 0 && lipPenetration <= CORNER_BEVEL_TOLERANCE;
+		if (haloBottom <= maxY && (fromAbove || bevelOk) && prevY >= maxY - 0.1) {
+			out.clampedY = maxY + SLIDE_HALO_RADIUS;
+			out.didSlide = true;
+			out.slideAngleRad = 0;
+			return true;
+		}
+	} else {
+		const coreTop = currY + FATAL_CORE_RADIUS;
+		const haloTop = currY + SLIDE_HALO_RADIUS;
+		const lipPenetration = coreTop - minY;
+		const fromBelow = prevY + FATAL_CORE_RADIUS <= minY + CORNER_BEVEL_TOLERANCE;
+		const bevelOk = wasSliding && lipPenetration >= 0 && lipPenetration <= CORNER_BEVEL_TOLERANCE;
+		if (haloTop >= minY && (fromBelow || bevelOk) && prevY <= minY + 0.1) {
+			out.clampedY = minY - SLIDE_HALO_RADIUS;
+			out.didSlide = true;
+			out.slideAngleRad = 0;
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Resolves a 45° right-triangle slope ('bl' | 'br' | 'tl' | 'tr').
+ * Returns: 0 = no hit, 1 = safe slide (out populated), 2 = fatal crash.
+ */
+export function resolveSlope45(
+	prevX: number,
+	prevY: number,
+	currX: number,
+	currY: number,
+	isHolding: boolean,
+	slopeK: number,
+	allowSafeSlide: boolean,
+	obs: ObstacleDef,
+	out: SlideResult
+): 0 | 1 | 2 {
+	const x0 = obs.x;
+	const y0 = obs.y;
+	const size = obs.w ?? 1;
+	const x1 = x0 + size;
+	const y1 = y0 + size;
+
+	if (
+		currX + SLIDE_HALO_RADIUS < x0 ||
+		currX - SLIDE_HALO_RADIUS > x1 ||
+		currY + SLIDE_HALO_RADIUS < y0 ||
+		currY - SLIDE_HALO_RADIUS > y1
+	) {
+		return 0;
+	}
+
+	const orient = obs.orientation ?? 'bl';
+	const canSlide = allowSafeSlide && obs.slideable !== false;
+
+	let nx: number;
+	let ny: number;
+	let signedDist: number;
+	let hypAngle: number;
+
+	if (orient === 'bl') {
+		nx = SQRT2_INV;
+		ny = SQRT2_INV;
+		signedDist = (currX - x0 + (currY - y0) - size) * SQRT2_INV;
+		hypAngle = -Math.PI * 0.25;
+	} else if (orient === 'br') {
+		nx = -SQRT2_INV;
+		ny = SQRT2_INV;
+		signedDist = (currY - y0 - (currX - x0)) * SQRT2_INV;
+		hypAngle = Math.PI * 0.25;
+	} else if (orient === 'tl') {
+		nx = SQRT2_INV;
+		ny = -SQRT2_INV;
+		signedDist = (currX - x0 - (currY - y0)) * SQRT2_INV;
+		hypAngle = Math.PI * 0.25;
+	} else {
+		nx = -SQRT2_INV;
+		ny = -SQRT2_INV;
+		signedDist = (size - (currX - x0) - (currY - y0)) * SQRT2_INV;
+		hypAngle = -Math.PI * 0.25;
+	}
+
+	if (signedDist > SLIDE_HALO_RADIUS) return 0;
+
+	const dirY = isHolding ? slopeK : -slopeK;
+	const approachDot = nx + dirY * ny;
+	if (
+		canSlide &&
+		Math.abs(approachDot) <= 0.15 &&
+		signedDist >= -CORNER_BEVEL_TOLERANCE &&
+		currX >= x0 &&
+		currX <= x1
+	) {
+		const push = SLIDE_HALO_RADIUS - signedDist;
+		out.clampedY = currY + push * (ny > 0 ? Math.SQRT2 : -Math.SQRT2);
+		out.didSlide = true;
+		out.slideAngleRad = hypAngle;
+		return 1;
+	}
+
+	if (
+		signedDist <= FATAL_CORE_RADIUS &&
+		sweptCircleHitsAABB(prevX, prevY, currX, currY, FATAL_CORE_RADIUS, x0, y0, x1, y1)
+	) {
+		return 2;
+	}
+	return 0;
+}
