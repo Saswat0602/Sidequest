@@ -407,13 +407,13 @@ _(Does not overwrite existing Nebula Dash [`tasks/todo.md`](./todo.md).)_
 
 **Acceptance criteria:**
 
-- [ ] Rapid 100-ball simulated collisions never trigger more than 1 `brick_hit` per `65 ms`.
-- [ ] Danger state cleanly switches `bgm_gameplay` → `bgm_danger_low` and back when danger rows are cleared.
-- [ ] `ricochetBreakerSaveDescriptor` validates/recovers corrupted saves, persists `bestTurn`, `bestScore`, `bestMaxBalls`, and totals.
+- [x] Rapid 100-ball simulated collisions never trigger more than 1 `brick_hit` per `65 ms`.
+- [x] Danger state cleanly switches `bgm_gameplay` → `bgm_danger_low` and back when danger rows are cleared.
+- [x] `ricochetBreakerSaveDescriptor` validates/recovers corrupted saves, persists `bestTurn`, `bestScore`, `bestMaxBalls`, and totals.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/ricochet-breaker/save.test.ts tests/unit/ricochet-breaker/audio.test.ts`
+- [x] Tests pass: `npm run test:unit -- tests/unit/ricochet-breaker/save.test.ts tests/unit/ricochet-breaker/audio.test.ts`
 
 **Dependencies:** Task C1, Task C3
 
