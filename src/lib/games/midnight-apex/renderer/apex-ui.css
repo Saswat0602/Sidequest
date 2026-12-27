@@ -69,6 +69,7 @@
 
 .ma-topbar,
 .ma-panel-tray,
+.ma-showroom-footer,
 .ma-modal-card,
 .ma-tabs-row {
 	pointer-events: auto;
@@ -123,10 +124,6 @@
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
 	cursor: pointer;
-	transition:
-		color 120ms,
-		border-color 120ms,
-		background 120ms;
 }
 
 .ma-tab-btn:hover {
@@ -203,7 +200,12 @@
 .ma-filter-row {
 	display: flex;
 	flex-wrap: wrap;
+	align-items: center;
 	gap: 0.35rem;
+}
+
+.ma-badge {
+	white-space: nowrap;
 }
 
 .ma-grid-cars {

@@ -44,14 +44,14 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 
 **Acceptance criteria:**
 
-- [ ] `updateLoopParams` safely no-ops when the loop isn't active, muted, hidden-silenced, or after `releasePack()`.
-- [ ] Playback rate clamped `>= 0.4` and volume clamped `[0, 1]`; zero allocations on call.
-- [ ] Existing `playLoop`, `stopLoop`, `stopLoopsForPack`, and all game audio tests stay 100% green.
+- [x] `updateLoopParams` safely no-ops when the loop isn't active, muted, hidden-silenced, or after `releasePack()`.
+- [x] Playback rate clamped `>= 0.4` and volume clamped `[0, 1]`; zero allocations on call.
+- [x] Existing `playLoop`, `stopLoop`, `stopLoopsForPack`, and all game audio tests stay 100% green.
 
 **Verification:**
 
-- [ ] `npm run test:unit -- tests/unit/platform/audio-engine.test.ts` passes with new tests covering live rate/volume ramp, clamping, and post-release no-op.
-- [ ] `npm run check` passes.
+- [x] `npm run test:unit -- tests/unit/platform/audio-engine.test.ts` passes with new tests covering live rate/volume ramp, clamping, and post-release no-op.
+- [x] `npm run check` passes.
 
 **Dependencies:** None
 
@@ -72,13 +72,13 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 
 **Acceptance criteria:**
 
-- [ ] Zero `any`, `@ts-ignore`, or `eslint-disable`; strict readonly types throughout.
-- [ ] Zero imports from `three`, `window`, `document`, or Svelte in `src/lib/games/midnight-apex/game/`.
-- [ ] All 10 cars, 10 upgrade cards, 6 levels, 5 Heat tiers, 6 liveries, and 10 pickup/hazard defs match `Complete Kit.html` and `audio-manifest.json` `carEngineProfileMap`.
+- [x] Zero `any`, `@ts-ignore`, or `eslint-disable`; strict readonly types throughout.
+- [x] Zero imports from `three`, `window`, `document`, or Svelte in `src/lib/games/midnight-apex/game/`.
+- [x] All 10 cars, 10 upgrade cards, 6 levels, 5 Heat tiers, 6 liveries, and 10 pickup/hazard defs match `Complete Kit.html` and `audio-manifest.json` `carEngineProfileMap`.
 
 **Verification:**
 
-- [ ] `npm run check` passes with 0 errors/warnings.
+- [x] `npm run check` passes with 0 errors/warnings.
 
 **Dependencies:** None
 
@@ -100,15 +100,15 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 
 **Acceptance criteria:**
 
-- [ ] Runs identically in Node/Vitest at `FIXED_DT = 1/60` (`MAX_FRAME_DT = 0.05` via `FixedStepAccumulator`).
-- [ ] Zero per-frame object/array allocations in `step()` hot path (pre-allocated pools for traffic, cops, pickups, hazards, roadblocks, mines, sparks).
-- [ ] Boss Rival enters cleanly at 75% district distance, tracks HP/lead distance, triggers 2-phase transition on `Apex King`, and unlocks `car_10_omega_apex` on Stage 6 clear.
-- [ ] Pause, resume, instant retry, and active gadget cooldowns behave deterministically with zero stuck states.
+- [x] Runs identically in Node/Vitest at `FIXED_DT = 1/60` (`MAX_FRAME_DT = 0.05` via `FixedStepAccumulator`).
+- [x] Zero per-frame object/array allocations in `step()` hot path (pre-allocated pools for traffic, cops, pickups, hazards, roadblocks, mines, sparks).
+- [x] Boss Rival enters cleanly at 75% district distance, tracks HP/lead distance, triggers 2-phase transition on `Apex King`, and unlocks `car_10_omega_apex` on Stage 6 clear.
+- [x] Pause, resume, instant retry, and active gadget cooldowns behave deterministically with zero stuck states.
 
 **Verification:**
 
-- [ ] `npm run check` passes.
-- [ ] Pure boundary check: grep confirms zero `three`/`window`/`document`/`svelte` imports under `game/`.
+- [x] `npm run check` passes.
+- [x] Pure boundary check: grep confirms zero `three`/`window`/`document`/`svelte` imports under `game/`.
 
 **Dependencies:** Task 3
 
@@ -128,13 +128,13 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 
 **Acceptance criteria:**
 
-- [ ] Determinism test proves identical inputs produce identical `(score, distanceKm, roadX, combo)` across simulated 30/60/144 Hz frame splits.
-- [ ] Covers `Apex King` 2-phase burst damage transition without skipping phase or soft-locking.
-- [ ] Covers zero-allocation fixed pool reuse when spawning/recycling 200+ traffic/hazards.
+- [x] Determinism test proves identical inputs produce identical `(score, distanceKm, roadX, combo)` across simulated 30/60/144 Hz frame splits.
+- [x] Covers `Apex King` 2-phase burst damage transition without skipping phase or soft-locking.
+- [x] Covers zero-allocation fixed pool reuse when spawning/recycling 200+ traffic/hazards.
 
 **Verification:**
 
-- [ ] `npm run test:unit -- tests/unit/midnight-apex/` passes 100%.
+- [x] `npm run test:unit -- tests/unit/midnight-apex/` passes 100%.
 
 **Dependencies:** Task 3, Task 4
 
@@ -150,9 +150,9 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 
 ### Checkpoint 1: Foundation & Pure Simulation
 
-- [ ] `npm run test:unit -- tests/unit/platform/audio-manifest.test.ts tests/unit/platform/audio-engine.test.ts tests/unit/midnight-apex/` passes
-- [ ] `npm run check && npm run lint` passes (0 errors/warnings)
-- [ ] Commit Phase 1 cleanly locally
+- [x] `npm run test:unit -- tests/unit/platform/audio-manifest.test.ts tests/unit/platform/audio-engine.test.ts tests/unit/midnight-apex/` passes
+- [x] `npm run check && npm run lint` passes (0 errors/warnings)
+- [x] Commit Phase 1 cleanly locally
 
 ---
 
@@ -164,14 +164,14 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 
 **Acceptance criteria:**
 
-- [ ] Corrupted/missing save payloads fall back safely to starter state (`car_01_apex_gtr` unlocked, `$0` cash, Stage 1 open).
-- [ ] `validatePurchase` rejects insufficient funds, locked prerequisites, max-tier upgrades, and invalid IDs with `{ ok: false, status: 400 | 409, error }`, and returns idempotent `duplicate: true` on repeated request IDs.
-- [ ] `validateScore` rejects negative/NaN/impossibly high scores, invalid boards, and too-fast run durations.
+- [x] Corrupted/missing save payloads fall back safely to starter state (`car_01_apex_gtr` unlocked, `$0` cash, Stage 1 open).
+- [x] `validatePurchase` rejects insufficient funds, locked prerequisites, max-tier upgrades, and invalid IDs with `{ ok: false, status: 400 | 409, error }`, and returns idempotent `duplicate: true` on repeated request IDs.
+- [x] `validateScore` rejects negative/NaN/impossibly high scores, invalid boards, and too-fast run durations.
 
 **Verification:**
 
-- [ ] `npm run test:unit -- tests/unit/midnight-apex/save.test.ts tests/unit/server/midnight-apex-plugin.test.ts` passes.
-- [ ] `npm run check` passes.
+- [x] `npm run test:unit -- tests/unit/midnight-apex/save.test.ts tests/unit/server/midnight-apex-plugin.test.ts` passes.
+- [x] `npm run check` passes.
 
 **Dependencies:** Task 3, Task 4
 
@@ -193,14 +193,14 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 
 **Acceptance criteria:**
 
-- [ ] `client-registry.ts` lazily imports `createMidnightApexGame` and `midnightApexSaveDescriptor` (zero Three.js bytes on Hub `/`).
-- [ ] `server/games/registry.ts` stays purely static (no DB/env imports).
-- [ ] `static/thumbnails/midnight-apex.svg` renders cleanly without external fonts or filters.
+- [x] `client-registry.ts` lazily imports `createMidnightApexGame` and `midnightApexSaveDescriptor` (zero Three.js bytes on Hub `/`).
+- [x] `server/games/registry.ts` stays purely static (no DB/env imports).
+- [x] `static/thumbnails/midnight-apex.svg` renders cleanly without external fonts or filters.
 
 **Verification:**
 
-- [ ] `npm run test:unit -- tests/unit/platform/platform-catalog.test.ts tests/unit/platform/client-registry.test.ts tests/unit/platform/sitemap-and-seo.test.ts` (note: catalog test passes; `og/midnight-apex.png` generated in Task 12 or placeholder verified cleanly).
-- [ ] `npm run check` passes.
+- [x] `npm run test:unit -- tests/unit/platform/platform-catalog.test.ts tests/unit/platform/client-registry.test.ts tests/unit/platform/sitemap-and-seo.test.ts` (note: catalog test passes; `og/midnight-apex.png` generated in Task 12 or placeholder verified cleanly).
+- [x] `npm run check` passes.
 
 **Dependencies:** Task 6
 
@@ -219,9 +219,9 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 
 ### Checkpoint 2: Persistence & Platform Parity
 
-- [ ] `tests/unit/midnight-apex/`, `tests/unit/server/midnight-apex-plugin.test.ts`, and `tests/unit/platform/` all pass
-- [ ] `npm run check && npm run lint` passes
-- [ ] Commit Phase 2 cleanly locally
+- [x] `tests/unit/midnight-apex/`, `tests/unit/server/midnight-apex-plugin.test.ts`, and `tests/unit/platform/` all pass
+- [x] `npm run check && npm run lint` passes
+- [x] Commit Phase 2 cleanly locally
 
 ---
 
@@ -233,13 +233,13 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 
 **Acceptance criteria:**
 
-- [ ] Zero `any`, zero deprecated `r128` Three.js APIs.
-- [ ] Every created geometry, material, texture, and `InstancedMesh` is tracked inside a structured disposal list for deterministic teardown.
-- [ ] District biome swap updates sky color, `FogExp2`, gantry neon strips, road roughness (wet sheen in Stage 2 Shinjuku), and weather particle mode without reallocating the world.
+- [x] Zero `any`, zero deprecated `r128` Three.js APIs.
+- [x] Every created geometry, material, texture, and `InstancedMesh` is tracked inside a structured disposal list for deterministic teardown.
+- [x] District biome swap updates sky color, `FogExp2`, gantry neon strips, road roughness (wet sheen in Stage 2 Shinjuku), and weather particle mode without reallocating the world.
 
 **Verification:**
 
-- [ ] `npm run check && npm run lint` passes.
+- [x] `npm run check && npm run lint` passes.
 
 **Dependencies:** Task 3, Task 7
 
@@ -258,15 +258,15 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 
 **Acceptance criteria:**
 
-- [ ] Zero per-frame `new THREE.Vector3()` / array / object allocations inside `syncFrame()`.
-- [ ] `dispose()` disposes every owned `BufferGeometry`, `Material`, `Texture`, `InstancedMesh`, and `WebGLRenderer`.
-- [ ] `ApexAudio` checks `destroyed` guard before every async call and releases all loops + pack buffers on `destroy()`.
-- [ ] Renderer init errors are caught and surfaced cleanly to `GameShell` fallback (`reportFailure`).
+- [x] Zero per-frame `new THREE.Vector3()` / array / object allocations inside `syncFrame()`.
+- [x] `dispose()` disposes every owned `BufferGeometry`, `Material`, `Texture`, `InstancedMesh`, and `WebGLRenderer`.
+- [x] `ApexAudio` checks `destroyed` guard before every async call and releases all loops + pack buffers on `destroy()`.
+- [x] Renderer init errors are caught and surfaced cleanly to `GameShell` fallback (`reportFailure`).
 
 **Verification:**
 
-- [ ] `npm run check && npm run lint && npm run build` passes.
-- [ ] `check:chunks` confirms `three` stays split and largest chunk `< 500,000` bytes.
+- [x] `npm run check && npm run lint && npm run build` passes.
+- [x] `check:chunks` confirms `three` stays split and largest chunk `< 500,000` bytes.
 
 **Dependencies:** Task 1, Task 2, Task 4, Task 8
 
@@ -281,9 +281,9 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 
 ### Checkpoint 3: 3D Engine & Production Chunk Budget
 
-- [ ] `npm run check && npm run lint && npm run build` passes
-- [ ] Confirm Hub `/` chunk size does NOT grow with `three`
-- [ ] Commit Phase 3 cleanly locally
+- [x] `npm run check && npm run lint && npm run build` passes
+- [x] Confirm Hub `/` chunk size does NOT grow with `three`
+- [x] Commit Phase 3 cleanly locally
 
 ---
 
@@ -302,14 +302,14 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 
 **Acceptance criteria:**
 
-- [ ] Zero `innerHTML`, zero Tailwind CDN classes, explicit `.ma-hidden { display: none !important; }` beating Tailwind v4 layers.
-- [ ] Every clicked HUD/menu button calls `.blur()` so `Space` never accidentally activates focused UI.
-- [ ] Zero viewport overflow on `1280×720` desktop and `390×844` mobile; cards align CTAs horizontally across every row.
-- [ ] Full Day & Night mode contrast (`--ka-*` tokens) with crisp electric-cyan/crimson/amber hairline trim.
+- [x] Zero `innerHTML`, zero Tailwind CDN classes, explicit `.ma-hidden { display: none !important; }` beating Tailwind v4 layers.
+- [x] Every clicked HUD/menu button calls `.blur()` so `Space` never accidentally activates focused UI.
+- [x] Zero viewport overflow on `1280×720` desktop and `390×844` mobile; cards align CTAs horizontally across every row.
+- [x] Full Day & Night mode contrast (`--ka-*` tokens) with crisp electric-cyan/crimson/amber hairline trim.
 
 **Verification:**
 
-- [ ] `npm run check && npm run lint` passes.
+- [x] `npm run check && npm run lint` passes.
 
 **Dependencies:** Task 3, Task 6, Task 9
 
@@ -328,14 +328,14 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 
 **Acceptance criteria:**
 
-- [ ] Aborting/unmounting mid-`init()` disposes all listeners, timers, `ApexScene`, `ApexAudio`, and never mutates detached DOM.
-- [ ] Pressing `Space` on Showroom launches race; pressing `Space` in-run triggers Nitro; restarting cancels stale run token cleanly.
-- [ ] Completing a District triggers Perk Draft → next District (or Stage 6 victory unlocking `Omega Apex-01`), persisting save & submitting ranked score (`campaign` / `endless`).
-- [ ] Returns `GameRenderMetrics` (`drawCalls`, `geometries`, `textures`) to `GameShell` `?perf=1` overlay.
+- [x] Aborting/unmounting mid-`init()` disposes all listeners, timers, `ApexScene`, `ApexAudio`, and never mutates detached DOM.
+- [x] Pressing `Space` on Showroom launches race; pressing `Space` in-run triggers Nitro; restarting cancels stale run token cleanly.
+- [x] Completing a District triggers Perk Draft → next District (or Stage 6 victory unlocking `Omega Apex-01`), persisting save & submitting ranked score (`campaign` / `endless`).
+- [x] Returns `GameRenderMetrics` (`drawCalls`, `geometries`, `textures`) to `GameShell` `?perf=1` overlay.
 
 **Verification:**
 
-- [ ] `npm run verify:game -- midnight-apex --unit-only && npm run build` passes.
+- [x] `npm run verify:game -- midnight-apex --unit-only && npm run build` passes.
 
 **Dependencies:** Task 4, Task 6, Task 7, Task 9, Task 10
 
@@ -349,9 +349,9 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 
 ### Checkpoint 4: Game Build & Scoped Gate
 
-- [ ] `npm run verify:game -- midnight-apex --unit-only && npm run build` passes
-- [ ] `check:chunks` confirms all chunks `< 500,000` bytes
-- [ ] Commit Phase 4 cleanly locally
+- [x] `npm run verify:game -- midnight-apex --unit-only && npm run build` passes
+- [x] `check:chunks` confirms all chunks `< 500,000` bytes
+- [x] Commit Phase 4 cleanly locally
 
 ---
 
@@ -363,16 +363,16 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 
 **Acceptance criteria:**
 
-- [ ] `tests/e2e/midnight-apex/midnight-apex.spec.ts` passes with zero console/page errors.
-- [ ] 5× mount/exit cycle leaks zero listeners, audio voices, or growing WebGL geometries/textures.
-- [ ] `static/og/midnight-apex.png` exists at exact `1200×630` and is recorded in `ASSET_LICENSES.md`.
-- [ ] Visual screenshot audit confirms aligned CTAs, legible contrast in Day & Night, clear 3D car showcase, and zero horizontal overflow on mobile.
-- [ ] Full `npm run verify` passes 100% exit 0 (report skipped live MongoDB / Safari checks explicitly).
+- [x] `tests/e2e/midnight-apex/midnight-apex.spec.ts` passes with zero console/page errors.
+- [x] 5× mount/exit cycle leaks zero listeners, audio voices, or growing WebGL geometries/textures.
+- [x] `static/og/midnight-apex.png` exists at exact `1200×630` and is recorded in `ASSET_LICENSES.md`.
+- [x] Visual screenshot audit confirms aligned CTAs, legible contrast in Day & Night, clear 3D car showcase, and zero horizontal overflow on mobile.
+- [x] Full `npm run verify` passes 100% exit 0 (report skipped live MongoDB / Safari checks explicitly).
 
 **Verification:**
 
-- [ ] `npm run verify:game -- midnight-apex` passes.
-- [ ] `npm run verify` passes (`svelte-check`, Prettier, ESLint, Vitest, production build, `check:chunks`).
+- [x] `npm run verify:game -- midnight-apex` passes.
+- [x] `npm run verify` passes (`svelte-check`, Prettier, ESLint, Vitest, production build, `check:chunks`).
 
 **Dependencies:** Task 1–11
 
@@ -389,6 +389,6 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 
 ### Checkpoint 5: Complete & Verified
 
-- [ ] All acceptance criteria met across Tasks 1–12
-- [ ] `npm run verify:game -- midnight-apex` and `npm run verify` pass
-- [ ] Final summary documents verified results, skipped checks (live MongoDB / physical Safari), and zero pushes made
+- [x] All acceptance criteria met across Tasks 1–12
+- [x] `npm run verify:game -- midnight-apex` and `npm run verify` pass
+- [x] Final summary documents verified results, skipped checks (live MongoDB / physical Safari), and zero pushes made

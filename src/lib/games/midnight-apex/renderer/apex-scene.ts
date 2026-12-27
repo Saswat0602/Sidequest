@@ -542,17 +542,18 @@ export class ApexScene {
 		const k = 1 - Math.exp(-7 * dt);
 		const fovK = 1 - Math.exp(-6 * dt);
 		if (!isRacing) {
-			const r = 8.4;
-			const ang = this.orbitYaw + 0.55;
+			const r = 9.6;
+			const ang = this.orbitYaw + 0.62;
 			this.smoothCamX += (Math.sin(ang) * r - this.smoothCamX) * k;
-			this.smoothCamY += (3.15 + this.orbitPitch * 2.1 - this.smoothCamY) * k;
+			this.smoothCamY += (3.8 + this.orbitPitch * 2.1 - this.smoothCamY) * k;
 			this.smoothCamZ += (Math.cos(ang) * r - this.smoothCamZ) * k;
-			this.smoothFov += (55 - this.smoothFov) * fovK;
+			this.smoothFov += (54 - this.smoothFov) * fovK;
 			this.camera.position.set(this.smoothCamX, this.smoothCamY, this.smoothCamZ);
-			this.camera.lookAt(0, 0.9, 0);
+			// Aim slightly below the car so the entire supercar frames cleanly above the Showroom footer
+			this.camera.lookAt(0, -1.65, 0);
 		} else if (this.camMode === 1) {
-			this.camera.position.set(sim.roadX, 1.38, -0.7);
-			this.camera.lookAt(sim.roadX + sim.curve * 4.5, 1.1, -48);
+			this.camera.position.set(sim.roadX, 1.24, -1.68);
+			this.camera.lookAt(sim.roadX + sim.curve * 4.5, 1.05, -48);
 			const targetFov = sim.nitroActive ? 88 : 66 + (sim.speedKmh - 120) * 0.04;
 			this.smoothFov += (targetFov - this.smoothFov) * fovK;
 		} else {
