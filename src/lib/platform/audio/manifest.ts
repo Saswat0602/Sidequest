@@ -361,6 +361,32 @@ export const AUDIO_PACK_CUES = {
 		'slice_crystal',
 		'slice_heavy_armor',
 		'ui_equip_blade'
+	],
+	'torque-trials': [
+		'bgm_menu',
+		'bgm_gameplay_drive',
+		'bgm_gameplay_stunt_rush',
+		'bgm_crash_stinger',
+		'airtime_whoosh',
+		'barrel_explode',
+		'bridge_creak',
+		'bridge_snap',
+		'chassis_scrape',
+		'checkpoint',
+		'countdown_beep',
+		'countdown_go',
+		'crash_wreck',
+		'crate_smash',
+		'engine_idle_loop',
+		'engine_rev_loop',
+		'finish_fanfare',
+		'flip_complete',
+		'seesaw_clank',
+		'star_award',
+		'suspension_bottom_out',
+		'suspension_compress',
+		'tire_skid_loop',
+		'turbo_boost'
 	]
 } as const;
 
@@ -378,7 +404,8 @@ export const ACTIVE_AUDIO_PACKS = [
 	'space-waves',
 	'stack-tower',
 	'ricochet-breaker',
-	'flip-slice'
+	'flip-slice',
+	'torque-trials'
 ] as const;
 export type ActiveAudioPackId = (typeof ACTIVE_AUDIO_PACKS)[number];
 
@@ -429,7 +456,15 @@ export const DEFERRED_AUDIO_CUES: Readonly<Partial<Record<AudioPackId, readonly 
 		'combo_surge',
 		'stage_clear'
 	],
-	'flip-slice': ['bgm_menu', 'bgm_gameplay_flow', 'bgm_fever_overdrive']
+	'flip-slice': ['bgm_menu', 'bgm_gameplay_flow', 'bgm_fever_overdrive'],
+	'torque-trials': [
+		'bgm_menu',
+		'bgm_gameplay_drive',
+		'bgm_gameplay_stunt_rush',
+		'engine_idle_loop',
+		'engine_rev_loop',
+		'tire_skid_loop'
+	]
 };
 
 const SLUG_TO_AUDIO_PACK: Readonly<Record<string, AudioPackId | null>> = {
@@ -454,6 +489,7 @@ const SLUG_TO_AUDIO_PACK: Readonly<Record<string, AudioPackId | null>> = {
 	'stack-tower': 'stack-tower',
 	'ricochet-breaker': 'ricochet-breaker',
 	'flip-slice': 'flip-slice',
+	'torque-trials': 'torque-trials',
 	tetris: 'arcade1-10',
 	snake: 'arcade1-10',
 	suika: 'arcade1-10',

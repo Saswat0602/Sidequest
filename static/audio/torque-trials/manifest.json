@@ -1,0 +1,170 @@
+{
+  "bgm_menu": {
+    "src": "/audio/torque-trials/bgm_menu.ogg",
+    "loop": true,
+    "volume": 0.36,
+    "jitter": 0,
+    "description": "Torque Trials garage & stage dashboard loop"
+  },
+  "bgm_gameplay_drive": {
+    "src": "/audio/torque-trials/bgm_gameplay_drive.ogg",
+    "loop": true,
+    "volume": 0.38,
+    "jitter": 0,
+    "description": "Normal driving groove loop"
+  },
+  "bgm_gameplay_stunt_rush": {
+    "src": "/audio/torque-trials/bgm_gameplay_stunt_rush.ogg",
+    "loop": true,
+    "volume": 0.42,
+    "jitter": 0,
+    "description": "Hard/Expert stunt rush loop"
+  },
+  "bgm_crash_stinger": {
+    "src": "/audio/torque-trials/bgm_crash_stinger.ogg",
+    "loop": false,
+    "volume": 0.65,
+    "jitter": 0,
+    "description": "Roll-cage wreck stinger"
+  },
+  "airtime_whoosh": {
+    "src": "/audio/torque-trials/airtime_whoosh.ogg",
+    "loop": false,
+    "volume": 0.54,
+    "jitter": 0.03,
+    "description": "Big air rush whoosh"
+  },
+  "barrel_explode": {
+    "src": "/audio/torque-trials/barrel_explode.ogg",
+    "loop": false,
+    "volume": 0.85,
+    "jitter": 0.02,
+    "description": "Explosive hazard barrel blast"
+  },
+  "bridge_creak": {
+    "src": "/audio/torque-trials/bridge_creak.ogg",
+    "loop": false,
+    "volume": 0.62,
+    "jitter": 0.04,
+    "description": "Timber plank strain warning"
+  },
+  "bridge_snap": {
+    "src": "/audio/torque-trials/bridge_snap.ogg",
+    "loop": false,
+    "volume": 0.78,
+    "jitter": 0.03,
+    "description": "Collapsing bridge plank snap"
+  },
+  "chassis_scrape": {
+    "src": "/audio/torque-trials/chassis_scrape.ogg",
+    "loop": false,
+    "volume": 0.58,
+    "jitter": 0.04,
+    "description": "Metallic chassis scrape"
+  },
+  "checkpoint": {
+    "src": "/audio/torque-trials/checkpoint.ogg",
+    "loop": false,
+    "volume": 0.76,
+    "jitter": 0,
+    "description": "Checkpoint beacon chime"
+  },
+  "countdown_beep": {
+    "src": "/audio/torque-trials/countdown_beep.ogg",
+    "loop": false,
+    "volume": 0.62,
+    "jitter": 0,
+    "description": "Start countdown beep"
+  },
+  "countdown_go": {
+    "src": "/audio/torque-trials/countdown_go.ogg",
+    "loop": false,
+    "volume": 0.76,
+    "jitter": 0,
+    "description": "Start countdown go"
+  },
+  "crash_wreck": {
+    "src": "/audio/torque-trials/crash_wreck.ogg",
+    "loop": false,
+    "volume": 0.82,
+    "jitter": 0.02,
+    "description": "Helmet impact wreck crunch"
+  },
+  "crate_smash": {
+    "src": "/audio/torque-trials/crate_smash.ogg",
+    "loop": false,
+    "volume": 0.74,
+    "jitter": 0.04,
+    "description": "Destructible wood crate smash"
+  },
+  "engine_idle_loop": {
+    "src": "/audio/torque-trials/engine_idle_loop.ogg",
+    "loop": true,
+    "volume": 0.24,
+    "jitter": 0,
+    "description": "Engine idle RPM loop"
+  },
+  "engine_rev_loop": {
+    "src": "/audio/torque-trials/engine_rev_loop.ogg",
+    "loop": true,
+    "volume": 0.28,
+    "jitter": 0,
+    "description": "Engine rev RPM loop"
+  },
+  "finish_fanfare": {
+    "src": "/audio/torque-trials/finish_fanfare.ogg",
+    "loop": false,
+    "volume": 0.86,
+    "jitter": 0,
+    "description": "Checkered finish fanfare"
+  },
+  "flip_complete": {
+    "src": "/audio/torque-trials/flip_complete.ogg",
+    "loop": false,
+    "volume": 0.8,
+    "jitter": 0,
+    "description": "Clean landed flip bonus chime"
+  },
+  "seesaw_clank": {
+    "src": "/audio/torque-trials/seesaw_clank.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0.03,
+    "description": "Seesaw angle-stop metallic clank"
+  },
+  "star_award": {
+    "src": "/audio/torque-trials/star_award.ogg",
+    "loop": false,
+    "volume": 0.78,
+    "jitter": 0,
+    "description": "Stage star medal award"
+  },
+  "suspension_bottom_out": {
+    "src": "/audio/torque-trials/suspension_bottom_out.ogg",
+    "loop": false,
+    "volume": 0.72,
+    "jitter": 0.03,
+    "description": "Suspension hard bottom-out stop"
+  },
+  "suspension_compress": {
+    "src": "/audio/torque-trials/suspension_compress.ogg",
+    "loop": false,
+    "volume": 0.45,
+    "jitter": 0.04,
+    "description": "Coilover shock compression"
+  },
+  "tire_skid_loop": {
+    "src": "/audio/torque-trials/tire_skid_loop.ogg",
+    "loop": true,
+    "volume": 0.22,
+    "jitter": 0,
+    "description": "Wheel slip tire skid loop"
+  },
+  "turbo_boost": {
+    "src": "/audio/torque-trials/turbo_boost.ogg",
+    "loop": false,
+    "volume": 0.82,
+    "jitter": 0.02,
+    "description": "Boost strip surge"
+  }
+}
