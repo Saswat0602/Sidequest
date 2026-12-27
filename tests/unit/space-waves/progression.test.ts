@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	applyRunXpAndUnlocks,
 	canClaimDailyWheel,
 	claimDailyWheel,
 	computeClassicRunReward,
@@ -12,12 +13,17 @@ import {
 	SW_TRAIL_CATALOG,
 	unlockSpecialWorld
 } from '#lib/games/space-waves/progression/economy.js';
+import { xpForLevel } from '#lib/games/space-waves/progression/leveling.js';
 
-describe('Space Waves Diamond Economy & Cosmetics', () => {
-	it('ships 12 arrows, 8 trails, and 12 colors', () => {
-		expect(SW_ARROW_CATALOG.length).toBe(12);
-		expect(SW_TRAIL_CATALOG.length).toBe(8);
-		expect(SW_COLOR_CATALOG.length).toBe(12);
+describe('Space Waves v2 Diamond Economy, Cosmetics & Level-Up Unlocks', () => {
+	it('ships 18 arrows, 12 trail styles, and 16 colors with unique IDs', () => {
+		expect(SW_ARROW_CATALOG.length).toBe(18);
+		expect(SW_TRAIL_CATALOG.length).toBe(12);
+		expect(SW_COLOR_CATALOG.length).toBe(16);
+		expect(new Set(SW_ARROW_CATALOG.map((a) => a.id)).size).toBe(18);
+		expect(new Set(SW_TRAIL_CATALOG.map((t) => t.id)).size).toBe(12);
+		expect(new Set(SW_COLOR_CATALOG.map((c) => c.id)).size).toBe(16);
+		expect(SW_COLOR_CATALOG.filter((c) => c.gradientStops).length).toBe(4);
 	});
 
 	it('awards PB-delta diamonds once and prevents first-10% farming', () => {
@@ -44,7 +50,7 @@ describe('Space Waves Diamond Economy & Cosmetics', () => {
 		expect(canClaimDailyWheel(first!.state, day2)).toBe(true);
 	});
 
-	it('handles cosmetic purchases, equipping, and Special World 2000 unlock', () => {
+	it('handles cosmetic purchases, equipping, blocks buying level-only skins, and unlocks Special World', () => {
 		const rich = { ...createDefaultSaveData(), diamonds: 3000 };
 		const bought = purchaseOrEquipCosmetic(rich, 'arrows', 'cyber');
 		expect(bought).not.toBeNull();
@@ -52,17 +58,32 @@ describe('Space Waves Diamond Economy & Cosmetics', () => {
 		expect(bought!.equipped.arrow).toBe('cyber');
 		expect(bought!.ownedSkins.arrows).toContain('cyber');
 
-		// Re-equipping is free
+		// Level-only skin cannot be bought with diamonds before leveling up
+		expect(purchaseOrEquipCosmetic(bought!, 'arrows', 'dart')).toBeNull();
+
+		// Re-equipping owned is free
 		const reequip = purchaseOrEquipCosmetic(bought!, 'arrows', 'classic');
 		expect(reequip!.diamonds).toBe(2500);
 
-		// Unlock Special World
+		// Unlock Special World via diamonds
 		const unlocked = unlockSpecialWorld(bought!, SPECIAL_WORLD_ID);
 		expect(unlocked).not.toBeNull();
 		expect(unlocked!.diamonds).toBe(2500 - SPECIAL_WORLD_COST);
 		expect(unlocked!.unlockedWorlds).toContain(SPECIAL_WORLD_ID);
 
-		// Cannot afford expensive item with 500 remaining
-		expect(purchaseOrEquipCosmetic(unlocked!, 'arrows', 'singularity')).toBeNull();
+		// Cannot afford rainbow (7000) with 500 remaining
+		expect(purchaseOrEquipCosmetic(unlocked!, 'colors', 'rainbow')).toBeNull();
+	});
+
+	it('auto-unlocks milestone skins and Special World when reaching Lv.15', () => {
+		const base = createDefaultSaveData();
+		const res = applyRunXpAndUnlocks(base, xpForLevel(15));
+		expect(res.nextLevel).toBe(15);
+		expect(res.specialWorldUnlocked).toBe(true);
+		expect(res.state.unlockedWorlds).toContain(SPECIAL_WORLD_ID);
+		expect(res.state.ownedSkins.colors).toContain('cobalt');
+		expect(res.state.ownedSkins.trails).toContain('dashed');
+		expect(res.state.ownedSkins.arrows).toContain('dart');
+		expect(res.state.ownedSkins.arrows).toContain('rocket');
 	});
 });

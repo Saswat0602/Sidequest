@@ -8,20 +8,38 @@ import {
 } from '#lib/games/space-waves/game/rules.js';
 import {
 	createDefaultSaveData,
+	SPECIAL_WORLD_ID,
 	SW_ARROW_CATALOG,
 	SW_COLOR_CATALOG,
 	SW_TRAIL_CATALOG
 } from '#lib/games/space-waves/progression/economy.js';
-import type { SpaceWavesSaveData } from '#lib/games/space-waves/progression/types.js';
+import {
+	levelFromXp,
+	SPECIAL_WORLD_UNLOCK_LEVEL,
+	SW_LEVEL_MILESTONES,
+	type RaceDifficulty
+} from '#lib/games/space-waves/progression/leveling.js';
+import type {
+	DashboardThemeId,
+	SpaceWavesSaveData
+} from '#lib/games/space-waves/progression/types.js';
 
 export type { SpaceWavesSaveData } from '#lib/games/space-waves/progression/types.js';
 
-export const SPACE_WAVES_SAVE_SCHEMA_VERSION = 1;
+export const SPACE_WAVES_SAVE_SCHEMA_VERSION = 2;
 
 const VALID_ARROWS = new Set(SW_ARROW_CATALOG.map((a) => a.id));
 const VALID_TRAILS = new Set(SW_TRAIL_CATALOG.map((t) => t.id));
 const VALID_COLORS = new Set(SW_COLOR_CATALOG.map((c) => c.id));
 const VALID_WORLDS = new Set(SW_VALID_WORLD_IDS);
+const VALID_THEMES = new Set<DashboardThemeId>([
+	'deep-space',
+	'emerald-hex',
+	'slate-teal',
+	'lava-core',
+	'violet-void'
+]);
+const VALID_RACE_DIFF = new Set<RaceDifficulty>(['easy', 'medium', 'hard']);
 
 function sanitizePctMap(raw: unknown): Record<string, number> {
 	const out: Record<string, number> = {};
@@ -71,6 +89,10 @@ export function createDefaultSpaceWavesSave(): SpaceWavesSaveData {
 	return createDefaultSaveData();
 }
 
+/**
+ * Parses and migrates both `schemaVersion: 1` and `schemaVersion: 2` save payloads
+ * cleanly with zero data loss and safe corruption fallback.
+ */
 export function parseSpaceWavesSave(raw: unknown): SpaceWavesSaveData {
 	const def = createDefaultSaveData();
 	if (!isPlainRecord(raw)) return def;
@@ -79,6 +101,11 @@ export function parseSpaceWavesSave(raw: unknown): SpaceWavesSaveData {
 		typeof raw.diamonds === 'number' && Number.isFinite(raw.diamonds)
 			? Math.max(0, Math.min(SW_MAX_DIAMONDS, Math.floor(raw.diamonds)))
 			: 0;
+	const xp =
+		typeof raw.xp === 'number' && Number.isFinite(raw.xp)
+			? Math.max(0, Math.min(5_000_000, Math.floor(raw.xp)))
+			: 0;
+	const playerLevel = levelFromXp(xp).level;
 	const endlessBestMeters =
 		typeof raw.endlessBestMeters === 'number' && Number.isFinite(raw.endlessBestMeters)
 			? Math.max(0, Math.min(SW_MAX_ENDLESS_METERS, Math.floor(raw.endlessBestMeters)))
@@ -87,6 +114,11 @@ export function parseSpaceWavesSave(raw: unknown): SpaceWavesSaveData {
 		typeof raw.raceWins === 'number' && Number.isFinite(raw.raceWins)
 			? Math.max(0, Math.min(100_000, Math.floor(raw.raceWins)))
 			: 0;
+	const raceDifficulty: RaceDifficulty =
+		typeof raw.raceDifficulty === 'string' &&
+		VALID_RACE_DIFF.has(raw.raceDifficulty as RaceDifficulty)
+			? (raw.raceDifficulty as RaceDifficulty)
+			: 'easy';
 
 	const worldsSet = new Set<string>(['world1', 'world2', 'world3']);
 	if (Array.isArray(raw.unlockedWorlds)) {
@@ -94,21 +126,41 @@ export function parseSpaceWavesSave(raw: unknown): SpaceWavesSaveData {
 			if (typeof w === 'string' && VALID_WORLDS.has(w)) worldsSet.add(w);
 		}
 	}
+	if (playerLevel >= SPECIAL_WORLD_UNLOCK_LEVEL) worldsSet.add(SPECIAL_WORLD_ID);
 
 	const ownedRaw = isPlainRecord(raw.ownedSkins) ? raw.ownedSkins : {};
-	const ownedArrows = sanitizeOwned(ownedRaw.arrows, VALID_ARROWS, 'classic');
-	const ownedTrails = sanitizeOwned(ownedRaw.trails, VALID_TRAILS, 'solid');
-	const ownedColors = sanitizeOwned(ownedRaw.colors, VALID_COLORS, 'cyan');
+	const ownedArrowsSet = new Set(sanitizeOwned(ownedRaw.arrows, VALID_ARROWS, 'classic'));
+	const ownedTrailsSet = new Set(sanitizeOwned(ownedRaw.trails, VALID_TRAILS, 'solid'));
+	const ownedColorsSet = new Set(sanitizeOwned(ownedRaw.colors, VALID_COLORS, 'cyan'));
+
+	// Ensure milestone cosmetics matching current `playerLevel` are always unlocked.
+	for (const m of SW_LEVEL_MILESTONES) {
+		if (m.level <= playerLevel) {
+			if (m.category === 'arrows') ownedArrowsSet.add(m.itemId);
+			else if (m.category === 'trails') ownedTrailsSet.add(m.itemId);
+			else ownedColorsSet.add(m.itemId);
+		}
+	}
+
+	const ownedArrows = [...ownedArrowsSet];
+	const ownedTrails = [...ownedTrailsSet];
+	const ownedColors = [...ownedColorsSet];
 
 	const eqRaw = isPlainRecord(raw.equipped) ? raw.equipped : {};
 	const eqArrow =
-		typeof eqRaw.arrow === 'string' && ownedArrows.includes(eqRaw.arrow) ? eqRaw.arrow : 'classic';
+		typeof eqRaw.arrow === 'string' && ownedArrowsSet.has(eqRaw.arrow) ? eqRaw.arrow : 'classic';
 	const eqTrail =
-		typeof eqRaw.trail === 'string' && ownedTrails.includes(eqRaw.trail) ? eqRaw.trail : 'solid';
+		typeof eqRaw.trail === 'string' && ownedTrailsSet.has(eqRaw.trail) ? eqRaw.trail : 'solid';
 	const eqColor =
-		typeof eqRaw.color === 'string' && ownedColors.includes(eqRaw.color) ? eqRaw.color : 'cyan';
+		typeof eqRaw.color === 'string' && ownedColorsSet.has(eqRaw.color) ? eqRaw.color : 'cyan';
 
 	const settingsRaw = isPlainRecord(raw.settings) ? raw.settings : {};
+	const themeRaw = settingsRaw.themeId;
+	const themeId: DashboardThemeId =
+		typeof themeRaw === 'string' && VALID_THEMES.has(themeRaw as DashboardThemeId)
+			? (themeRaw as DashboardThemeId)
+			: 'deep-space';
+
 	const dayRaw = raw.lastDailySpinUtcDay;
 	const lastDailySpinUtcDay =
 		typeof dayRaw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dayRaw) ? dayRaw : null;
@@ -116,6 +168,9 @@ export function parseSpaceWavesSave(raw: unknown): SpaceWavesSaveData {
 	return {
 		schemaVersion: SPACE_WAVES_SAVE_SCHEMA_VERSION,
 		diamonds,
+		xp,
+		playerLevel,
+		raceDifficulty,
 		classicBestPct: sanitizePctMap(raw.classicBestPct),
 		classicCleanClear: sanitizeBoolMap(raw.classicCleanClear),
 		claimedDiamonds: sanitizeBoolMap(raw.claimedDiamonds),
@@ -136,7 +191,9 @@ export function parseSpaceWavesSave(raw: unknown): SpaceWavesSaveData {
 		settings: {
 			musicVol: clampUnit(settingsRaw.musicVol, def.settings.musicVol),
 			sfxVol: clampUnit(settingsRaw.sfxVol, def.settings.sfxVol),
-			reducedFlash: settingsRaw.reducedFlash === true
+			reducedFlash: settingsRaw.reducedFlash === true,
+			screenShake: settingsRaw.screenShake !== false,
+			themeId
 		}
 	};
 }
@@ -167,7 +224,10 @@ export function mergeSpaceWavesSaves(
 	local: SpaceWavesSaveData,
 	cloud: SpaceWavesSaveData
 ): SpaceWavesSaveData {
+	const xp = Math.max(local.xp, cloud.xp);
+	const playerLevel = levelFromXp(xp).level;
 	const worlds = new Set<string>([...cloud.unlockedWorlds, ...local.unlockedWorlds]);
+	if (playerLevel >= SPECIAL_WORLD_UNLOCK_LEVEL) worlds.add(SPECIAL_WORLD_ID);
 	const ownedArrows = new Set<string>([...cloud.ownedSkins.arrows, ...local.ownedSkins.arrows]);
 	const ownedTrails = new Set<string>([...cloud.ownedSkins.trails, ...local.ownedSkins.trails]);
 	const ownedColors = new Set<string>([...cloud.ownedSkins.colors, ...local.ownedSkins.colors]);
@@ -181,6 +241,9 @@ export function mergeSpaceWavesSaves(
 	return {
 		schemaVersion: SPACE_WAVES_SAVE_SCHEMA_VERSION,
 		diamonds: Math.max(cloud.diamonds, local.diamonds),
+		xp,
+		playerLevel,
+		raceDifficulty: local.raceDifficulty,
 		classicBestPct: mergePctMaps(local.classicBestPct, cloud.classicBestPct),
 		classicCleanClear: mergeBoolMaps(local.classicCleanClear, cloud.classicCleanClear),
 		claimedDiamonds: mergeBoolMaps(local.claimedDiamonds, cloud.claimedDiamonds),
@@ -206,7 +269,7 @@ export function extractSpaceWavesMetrics(save: SpaceWavesSaveData): UnifiedGameM
 	return {
 		bestScore: save.endlessBestMeters > 0 ? `${save.endlessBestMeters}m` : null,
 		stars: Object.values(save.classicCleanClear).filter(Boolean).length,
-		unlockedLevel: Math.max(1, Object.keys(save.classicBestPct).length),
+		unlockedLevel: Math.max(save.playerLevel, Object.keys(save.classicBestPct).length),
 		plays: save.raceWins + Object.keys(save.classicBestPct).length,
 		lastPlayed: null
 	};
@@ -215,9 +278,9 @@ export function extractSpaceWavesMetrics(save: SpaceWavesSaveData): UnifiedGameM
 export function summarizeSpaceWavesSave(save: SpaceWavesSaveData): string {
 	const clears = Object.values(save.classicCleanClear).filter(Boolean).length;
 	if (save.endlessBestMeters > 0) {
-		return `Best ${save.endlessBestMeters}m · ${clears} clears · ${save.diamonds} ◆`;
+		return `Lv.${save.playerLevel} · Best ${save.endlessBestMeters}m · ${clears} clears · ${save.diamonds} ◆`;
 	}
-	return `${clears} clears · ${save.diamonds} ◆`;
+	return `Lv.${save.playerLevel} · ${clears} clears · ${save.diamonds} ◆`;
 }
 
 export const spaceWavesSaveDescriptor: GameSaveDescriptor<SpaceWavesSaveData> = {

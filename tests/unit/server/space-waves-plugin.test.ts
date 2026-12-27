@@ -7,15 +7,40 @@ import { spaceWavesServerPlugin } from '#lib/server/games/space-waves-plugin.js'
 import type { GameScoreDoc } from '#lib/server/repositories/types.js';
 
 describe('Space Waves Save & Server Anti-Cheat Plugin', () => {
-	it('recovers cleanly from malformed/corrupted save payloads', () => {
+	it('recovers cleanly from malformed/corrupted save payloads and migrates v1 -> v2', () => {
 		const fallback = parseSpaceWavesSave('corrupted-string');
-		expect(fallback.schemaVersion).toBe(1);
+		expect(fallback.schemaVersion).toBe(2);
 		expect(fallback.diamonds).toBe(0);
+		expect(fallback.xp).toBe(0);
+		expect(fallback.playerLevel).toBe(1);
+		expect(fallback.raceDifficulty).toBe('easy');
 		expect(fallback.unlockedWorlds).toContain('world1');
 		expect(fallback.ownedSkins.arrows).toEqual(['classic']);
 
+		const migrated = parseSpaceWavesSave({
+			schemaVersion: 1,
+			diamonds: 850,
+			classicBestPct: { 'w1-01': 100 },
+			classicCleanClear: { 'w1-01': true },
+			endlessBestMeters: 120,
+			unlockedWorlds: ['world1', 'world2', 'world3'],
+			ownedSkins: { arrows: ['classic', 'cyber'], trails: ['solid'], colors: ['cyan'] },
+			equipped: { arrow: 'cyber', trail: 'solid', color: 'cyan' },
+			settings: { musicVol: 0.5, sfxVol: 0.9, reducedFlash: true }
+		});
+		expect(migrated.schemaVersion).toBe(2);
+		expect(migrated.diamonds).toBe(850);
+		expect(migrated.classicBestPct['w1-01']).toBe(100);
+		expect(migrated.classicCleanClear['w1-01']).toBe(true);
+		expect(migrated.endlessBestMeters).toBe(120);
+		expect(migrated.ownedSkins.arrows).toContain('cyber');
+		expect(migrated.settings.reducedFlash).toBe(true);
+		expect(migrated.settings.screenShake).toBe(true);
+		expect(migrated.settings.themeId).toBe('deep-space');
+
 		const sanitized = parseSpaceWavesSave({
 			diamonds: Number.NaN,
+			xp: -10,
 			endlessBestMeters: -50,
 			classicBestPct: { 'w1-01': 150, 'bad id!': 50 },
 			ownedSkins: { arrows: ['classic', 'hacked_ship'] },
@@ -23,6 +48,8 @@ describe('Space Waves Save & Server Anti-Cheat Plugin', () => {
 			lastDailySpinUtcDay: 'not-a-date'
 		});
 		expect(sanitized.diamonds).toBe(0);
+		expect(sanitized.xp).toBe(0);
+		expect(sanitized.playerLevel).toBe(1);
 		expect(sanitized.endlessBestMeters).toBe(0);
 		expect(sanitized.classicBestPct['w1-01']).toBe(100);
 		expect(sanitized.classicBestPct['bad id!']).toBeUndefined();

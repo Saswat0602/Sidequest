@@ -35,12 +35,12 @@ Plan doc: [tasks/space-waves-v2-plan.md](./space-waves-v2-plan.md)
 **Description:** Expand `progression/types.ts` and `progression/economy.ts` to **18 arrows**, **12 trail render styles**, and **16 colors** (including 4 special multi-stop gradient/plasma/magma palettes), tagging each item with `source: 'free' | 'shop' | 'level'`, `cost`, `unlockLevel`, and `premium` star flag. Upgrade `save.ts` to `schemaVersion: 2` with seamless `v1 -> v2` migration.
 
 **Acceptance criteria:**
-- [ ] Every cosmetic ID is globally unique with valid `unlockLevel` or `cost`.
-- [ ] `parseSpaceWavesSave(v1Json)` migrates diamonds, PBs, Clean Clears, unlocked worlds, skins, and settings cleanly with zero data loss.
-- [ ] Includes `xp`, `playerLevel`, `raceDifficulty` (`easy | medium | hard`), and `settings.themeId` / `settings.shakeEnabled` / `settings.musicVol`.
+- [x] Every cosmetic ID is globally unique with valid `unlockLevel` or `cost`.
+- [x] `parseSpaceWavesSave(v1Json)` migrates diamonds, PBs, Clean Clears, unlocked worlds, skins, and settings cleanly with zero data loss.
+- [x] Includes `xp`, `playerLevel`, `raceDifficulty` (`easy | medium | hard`), and `settings.themeId` / `settings.shakeEnabled` / `settings.musicVol`.
 
 **Verification:**
-- [ ] `npx vitest run tests/unit/space-waves/progression.test.ts tests/unit/server/space-waves-plugin.test.ts`
+- [x] `npx vitest run tests/unit/space-waves/progression.test.ts tests/unit/server/space-waves-plugin.test.ts`
 
 **Dependencies:** Task 1
 
@@ -56,9 +56,9 @@ Plan doc: [tasks/space-waves-v2-plan.md](./space-waves-v2-plan.md)
 ---
 
 ## Checkpoint 1: Progression Core (After Tasks 1–2)
-- [ ] Unit tests pass for XP curve, milestone unlocks, catalogs, and `v1 -> v2` migration
-- [ ] `npm run check && npm run lint` clean
-- [ ] Commit Phase 1 cleanly
+- [x] Unit tests pass for XP curve, milestone unlocks, catalogs, and `v1 -> v2` migration
+- [x] `npm run check && npm run lint` clean
+- [x] Commit Phase 1 cleanly
 
 ---
 
