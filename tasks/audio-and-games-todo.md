@@ -199,14 +199,14 @@ _(Does not overwrite existing Nebula Dash [`tasks/todo.md`](./todo.md).)_
 
 **Acceptance criteria:**
 
-- [ ] `playPerfect(combo)` maps `combo 1..8` to `perfect_01..08` and `8+` to `perfect_max_fever`.
-- [ ] `syncGameplayBgm(height, feverActive)` smoothly crossfades `chill` → `high` without restarting an already-playing track.
-- [ ] `stackTowerSaveDescriptor` validates/migrates corrupted payloads safely to defaults, separates `classic` / `rush` bests, and uses `schemaVersion: 1`.
-- [ ] Unit tests cover save parsing, merge monotonicity, corruption recovery, and audio cue selection.
+- [x] `playPerfect(combo)` maps `combo 1..8` to `perfect_01..08` and `8+` to `perfect_max_fever`.
+- [x] `syncGameplayBgm(height, feverActive)` smoothly crossfades `chill` → `high` without restarting an already-playing track.
+- [x] `stackTowerSaveDescriptor` validates/migrates corrupted payloads safely to defaults, separates `classic` / `rush` bests, and uses `schemaVersion: 1`.
+- [x] Unit tests cover save parsing, merge monotonicity, corruption recovery, and audio cue selection.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/stack-tower/save.test.ts tests/unit/stack-tower/audio.test.ts`
+- [x] Tests pass: `npm run test:unit -- tests/unit/stack-tower/save.test.ts tests/unit/stack-tower/audio.test.ts`
 
 **Dependencies:** Task B1, Task B2
 
