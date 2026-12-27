@@ -6,6 +6,7 @@ function createSharedAudioHarness() {
 	let contextConstructCount = 0;
 	const createdGains: Array<{
 		gain: { value: number; setTargetAtTime: ReturnType<typeof vi.fn> };
+		disconnect: ReturnType<typeof vi.fn>;
 	}> = [];
 	const createdOscillators: Array<{
 		frequency: {
@@ -17,6 +18,11 @@ function createSharedAudioHarness() {
 		start: ReturnType<typeof vi.fn>;
 		stop: ReturnType<typeof vi.fn>;
 		disconnect: ReturnType<typeof vi.fn>;
+		onended: (() => void) | null;
+	}> = [];
+	const createdFilters: Array<{
+		type: string;
+		frequency: { value: number; setTargetAtTime: ReturnType<typeof vi.fn> };
 	}> = [];
 	const closeSpy = vi.fn(() => Promise.resolve());
 
@@ -46,13 +52,17 @@ function createSharedAudioHarness() {
 			createdGains.push(node);
 			return node;
 		}),
-		createBiquadFilter: vi.fn(() => ({
-			type: 'lowpass',
-			Q: { value: 1 },
-			frequency: { value: 420, setTargetAtTime: vi.fn() },
-			connect: vi.fn(),
-			disconnect: vi.fn()
-		})),
+		createBiquadFilter: vi.fn(() => {
+			const filter = {
+				type: 'lowpass',
+				Q: { value: 1 },
+				frequency: { value: 420, setTargetAtTime: vi.fn() },
+				connect: vi.fn(),
+				disconnect: vi.fn()
+			};
+			createdFilters.push(filter);
+			return filter;
+		}),
 		createOscillator: vi.fn(() => {
 			const osc = {
 				type: 'sawtooth',
@@ -65,7 +75,8 @@ function createSharedAudioHarness() {
 				connect: vi.fn(),
 				start: vi.fn(),
 				stop: vi.fn(),
-				disconnect: vi.fn()
+				disconnect: vi.fn(),
+				onended: null as (() => void) | null
 			};
 			createdOscillators.push(osc);
 			return osc;
@@ -94,6 +105,7 @@ function createSharedAudioHarness() {
 	return {
 		fakeCtx,
 		createdGains,
+		createdFilters,
 		createdOscillators,
 		closeSpy,
 		getContextConstructCount: () => contextConstructCount
@@ -135,5 +147,50 @@ describe('Kerb Racing SoundEngine platformAudio unification', () => {
 		// Disposing Kerb synth tears down oscillators and synth bus without closing shared AudioContext
 		sound.dispose();
 		expect(closeSpy).not.toHaveBeenCalled();
+	});
+
+	it('disconnects ended tone bursts, modulates screech filter dynamically, and screeches on brake lock-up', () => {
+		const { createdGains, createdFilters, createdOscillators } = createSharedAudioHarness();
+		const engine = new SideQuestAudioEngine();
+		engine.unlock();
+		const sound = createSoundEngine(engine);
+		sound.unlock();
+
+		const oscBefore = createdOscillators.length;
+		const gainBefore = createdGains.length;
+		sound.playCue('sector');
+		const burstOsc = createdOscillators[oscBefore];
+		const burstGain = createdGains[gainBefore];
+		expect(typeof burstOsc.onended).toBe('function');
+		burstOsc.onended?.();
+		expect(burstOsc.disconnect).toHaveBeenCalledTimes(1);
+		expect(burstGain.disconnect).toHaveBeenCalledTimes(1);
+
+		const screechFilter = createdFilters.find((f) => f.type === 'bandpass');
+		const screechGain = createdGains[gainBefore - 1];
+		expect(screechFilter).toBeDefined();
+
+		// Brake lock-up at speed with zero slip still screeches and modulates bandpass filter
+		sound.update({
+			speedMps: 28,
+			rpmNormalized: 0.4,
+			gear: -1,
+			throttle: 0,
+			brake: 0.95,
+			slipAngle: 0,
+			surface: 'asphalt',
+			hitBarrierEdge: false,
+			paused: false
+		});
+		expect(screechFilter?.frequency.setTargetAtTime).toHaveBeenCalled();
+		const lockupCall = screechGain?.gain.setTargetAtTime.mock.calls.at(-1);
+		expect(lockupCall?.[0]).toBeGreaterThan(0.1);
+
+		// Reverse gear -1 must not dip engine pitch below idle baseFreq (58 Hz)
+		const engineOsc1 = createdOscillators[0];
+		const engineFreqCall = engineOsc1?.frequency.setTargetAtTime.mock.calls.at(-1);
+		expect(engineFreqCall?.[0]).toBeGreaterThanOrEqual(58 + 0.4 * 165 - 0.01);
+
+		sound.dispose();
 	});
 });

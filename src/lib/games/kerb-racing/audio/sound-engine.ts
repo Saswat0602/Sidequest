@@ -206,6 +206,10 @@ export function createSoundEngine(audio: PlatformAudioHandle = platformAudio): S
 
 		osc.connect(gain);
 		gain.connect(synthBus.bus);
+		osc.onended = () => {
+			osc.disconnect();
+			gain.disconnect();
+		};
 		osc.start(startAt);
 		osc.stop(startAt + duration + 0.02);
 	};
@@ -256,8 +260,9 @@ export function createSoundEngine(audio: PlatformAudioHandle = platformAudio): S
 			return;
 		}
 
-		// Engine pitch & harmonic filter
-		const baseFreq = 58 + telemetry.rpmNormalized * 165 + (telemetry.gear - 1) * 6;
+		// Engine pitch & harmonic filter (guard against reverse gear -1)
+		const gearIdx = Math.max(1, telemetry.gear) - 1;
+		const baseFreq = 58 + telemetry.rpmNormalized * 165 + gearIdx * 6;
 		engineOsc1.frequency.setTargetAtTime(baseFreq, now, 0.03);
 		engineOsc2.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.03);
 		engineFilter.frequency.setTargetAtTime(
@@ -278,14 +283,24 @@ export function createSoundEngine(audio: PlatformAudioHandle = platformAudio): S
 		kerbOsc.frequency.setTargetAtTime(34 + clamp(telemetry.speedMps, 0, 60) * 0.48, now, 0.03);
 		kerbGain.gain.setTargetAtTime(kerbLevel, now, 0.025);
 
-		// Tyre screech tied to slip angle & asphalt/kerb grip surfaces
+		// Tyre screech tied to slip angle & braking lock-up on asphalt/kerb grip surfaces
 		const slipMag = Math.abs(telemetry.slipAngle);
-		const screechActive =
-			telemetry.speedMps > 4.0 &&
-			(telemetry.surface === 'asphalt' || onRumble || onFlatKerb) &&
-			slipMag > 0.14;
-		const screechLevel = screechActive ? clamp((slipMag - 0.14) / 0.45, 0, 1) * 0.22 : 0;
-		screechGain.gain.setTargetAtTime(screechLevel, now, 0.03);
+		const onGripSurface = telemetry.surface === 'asphalt' || onRumble || onFlatKerb;
+		const slipIntensity =
+			telemetry.speedMps > 4.0 && onGripSurface && slipMag > 0.14
+				? clamp((slipMag - 0.14) / 0.45, 0, 1)
+				: 0;
+		const brakeLockup = (telemetry.brake ?? 0) > 0.7 && telemetry.speedMps > 12 && onGripSurface;
+		const lockupIntensity = brakeLockup ? clamp(((telemetry.brake ?? 0) - 0.7) / 0.3, 0.35, 1) : 0;
+		const screechIntensity = Math.max(slipIntensity, lockupIntensity);
+		if (screechFilter) {
+			screechFilter.frequency.setTargetAtTime(
+				960 + clamp(telemetry.speedMps, 0, 65) * 14 + screechIntensity * 480,
+				now,
+				0.03
+			);
+		}
+		screechGain.gain.setTargetAtTime(screechIntensity * 0.22, now, 0.03);
 
 		if (telemetry.hitBarrierEdge && telemetry.speedMps > 3) {
 			const impactGain = clamp(telemetry.speedMps / 40, 0.08, 0.35);

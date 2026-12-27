@@ -170,6 +170,7 @@ export function createEmptyAudioScratch(): AudioTelemetry {
 		rpmNormalized: 0,
 		gear: 1,
 		throttle: 0,
+		brake: 0,
 		slipAngle: 0,
 		surface: 'asphalt',
 		hitBarrierEdge: false,
@@ -188,6 +189,7 @@ export function writeSessionAudioTelemetry(
 		: normalizeRpm(session.vehicle.rpm);
 	out.gear = session.vehicle.gear;
 	out.throttle = session.vehicle.throttleApplied;
+	out.brake = session.vehicle.brakeApplied;
 	out.slipAngle = session.vehicle.slipAngle;
 	out.surface = session.vehicle.surface;
 	out.hitBarrierEdge = hitBarrierEdge;

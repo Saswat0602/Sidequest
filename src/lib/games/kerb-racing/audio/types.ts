@@ -7,6 +7,7 @@ export interface AudioTelemetry {
 	rpmNormalized: number;
 	gear: number;
 	throttle: number;
+	brake?: number;
 	slipAngle: number;
 	surface: SurfaceType;
 	hitBarrierEdge: boolean;

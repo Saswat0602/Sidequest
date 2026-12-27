@@ -15,6 +15,7 @@
 		HudState,
 		type SessionResultSummary
 	} from '#lib/games/kerb-racing/game/hud-state.svelte.js';
+	import { KerbRunTokenCoordinator } from '#lib/games/kerb-racing/game/run-tokens.js';
 	import {
 		type CarId,
 		getCarSpec,
@@ -82,9 +83,15 @@
 	let stateController: ReturnType<typeof createAccountStateController<CareerSaveData>> | null =
 		null;
 	let mounted = false;
-	let activeRunToken: string | null = null;
 	const ghostGuard = new AsyncRequestGuard<string>();
-	const runTokenGuard = new AsyncRequestGuard<string>();
+	const runTokens = new KerbRunTokenCoordinator({
+		isMounted: () => mounted,
+		getContextKey: () =>
+			owner && owner === authState.user?.id
+				? `${authState.user.id}:${activeTrack.id}:${save.selectedMode}`
+				: null,
+		requestToken: (boardKey) => authState.requestRunToken('kerb-racing', boardKey)
+	});
 
 	let resultsSummary = $state<SessionResultSummary | null>(null);
 	let sessionMedal = $state<MedalTier>('none');
@@ -117,16 +124,9 @@
 		}
 	}
 
-	function issueNextRunToken(): void {
-		const account = owner;
+	function issueSessionRunTokens(): void {
 		const boardKey = `${activeTrack.id}:${save.selectedMode}`;
-		const ticket = runTokenGuard.begin(`${account ?? ''}:${boardKey}`);
-		activeRunToken = null;
-		if (!account || account !== authState.user?.id) return;
-		void authState.requestRunToken('kerb-racing', boardKey).then((token) => {
-			const currentCtx = `${authState.user?.id ?? ''}:${activeTrack.id}:${save.selectedMode}`;
-			if (mounted && token && runTokenGuard.isCurrent(ticket, currentCtx)) activeRunToken = token;
-		});
+		runTokens.issueForSession(boardKey, save.selectedMode === 'race');
 	}
 
 	onMount(() => {
@@ -181,7 +181,7 @@
 			unsubscribeAudio();
 			unsubscribeRewards();
 			ghostGuard.invalidate();
-			runTokenGuard.invalidate();
+			runTokens.invalidate();
 			unregisterBridge?.();
 			window.removeEventListener('online', handleOnline);
 			window.removeEventListener('blur', autoPauseIfRacing);
@@ -232,14 +232,19 @@
 		shopError = null;
 		canvasControls?.restart();
 		void hydrateSavedGhost(activeTrack.id, save.selectedMode);
-		issueNextRunToken();
+		issueSessionRunTokens();
 		appPhase = 'racing';
 	}
 
 	function handleLapComplete(lapTimeSeconds: number, lapWallHits: number): void {
 		const isSignedIn = Boolean(owner && owner === authState.user?.id);
-		const runToken = isSignedIn ? activeRunToken : null;
-		if (isSignedIn) issueNextRunToken();
+		const boardKey = `${activeTrack.id}:${save.selectedMode}`;
+		const runToken = isSignedIn
+			? runTokens.consumeLapToken(
+					boardKey,
+					save.selectedMode === 'time-trial' || hud.lap < hud.targetLaps
+				)
+			: null;
 		const res = processLapCompletionOutcome({
 			save,
 			activeTrack,
@@ -259,10 +264,14 @@
 	function handleSessionFinish(summary: SessionResultSummary): void {
 		resultsSummary = summary;
 		const isSignedIn = Boolean(owner && owner === authState.user?.id);
-		const runToken = isSignedIn && summary.mode === 'race' ? activeRunToken : null;
-		if (runToken !== null) {
-			activeRunToken = null;
-			runTokenGuard.invalidate();
+		const isDnf =
+			Boolean(summary.dnf) ||
+			(summary.mode === 'race' &&
+				summary.targetLaps !== undefined &&
+				summary.lapTimes.length < summary.targetLaps);
+		const runToken = isSignedIn && summary.mode === 'race' ? runTokens.consumeFinishToken() : null;
+		if (isSignedIn && isDnf) {
+			runTokens.invalidate();
 		}
 		const res = processRaceFinishOutcome({
 			save,
@@ -321,8 +330,7 @@
 	};
 	const handleResetSelection = (patch: Partial<CareerSaveData>) => {
 		ghostGuard.invalidate();
-		runTokenGuard.invalidate();
-		activeRunToken = null;
+		runTokens.invalidate();
 		patchSave(patch);
 	};
 	const handleSelectCar = (id: CarId) =>

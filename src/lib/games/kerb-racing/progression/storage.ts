@@ -254,6 +254,7 @@ export const kerbSaveDescriptor: GameSaveDescriptor<CareerSaveData> = {
 export interface KerbScoreSubmissionInput {
 	readonly trackId: string;
 	readonly mode: SessionMode;
+	readonly trackDirection?: TrackDirection;
 	readonly carId: CarId;
 	readonly liveryId: LiveryId;
 	readonly handling: HandlingPresetId;
@@ -279,6 +280,7 @@ export function createKerbScoreSubmission(payload: KerbScoreSubmissionInput): Ga
 		meta: {
 			trackId: payload.trackId,
 			mode: payload.mode,
+			direction: payload.trackDirection === 'reverse' ? 'reverse' : 'forward',
 			carId: payload.carId,
 			liveryId: payload.liveryId,
 			handling: payload.handling,

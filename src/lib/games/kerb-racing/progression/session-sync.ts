@@ -6,6 +6,7 @@ import type {
 	SessionMode,
 	SpecClass
 } from '#lib/games/kerb-racing/progression/types.js';
+import type { TrackDirection } from '#lib/games/kerb-racing/track/types.js';
 import { authState } from '#lib/platform/auth/client-auth.svelte.js';
 import { loadReplayRecord, saveReplayRecord } from '#lib/platform/storage/replay-db.js';
 
@@ -13,6 +14,7 @@ export interface KerbRunScoreParams {
 	readonly owner: string | null;
 	readonly trackId: string;
 	readonly mode: SessionMode;
+	readonly trackDirection?: TrackDirection;
 	readonly carId: CarId;
 	readonly liveryId: LiveryId;
 	readonly handling: HandlingPresetId;
@@ -35,6 +37,7 @@ export function submitVerifiedKerbScore(params: KerbRunScoreParams): void {
 		createKerbScoreSubmission({
 			trackId: params.trackId,
 			mode: params.mode,
+			...(params.trackDirection ? { trackDirection: params.trackDirection } : {}),
 			carId: params.carId,
 			liveryId: params.liveryId,
 			handling: params.handling,
