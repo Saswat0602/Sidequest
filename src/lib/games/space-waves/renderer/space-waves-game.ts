@@ -147,6 +147,8 @@ export class SpaceWavesGameController implements PlayableGame {
 
 	private rafId = 0;
 	private lastFrameMs = 0;
+	private lastFrameWallSec = 0;
+	private lastFrameDtSec = 1 / 60;
 	private listenersBound = false;
 	private destroyed = false;
 
@@ -159,6 +161,20 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.emitHud(true);
 	}
 
+	/**
+	 * Maps an event wall-clock timestamp into the accumulator's simulation clock domain
+	 * so inputs stay sub-tick accurate WITHOUT ever drifting behind wall clock after stalls.
+	 */
+	private mapEventToSimTime(timeStampMs: number, immediateIfStarting: boolean): number {
+		const simNow = this.accumulator.getSimTimeSec();
+		if (immediateIfStarting) return simNow;
+		const evSec = normalizeEventTimeSec(timeStampMs);
+		const delta = evSec - this.lastFrameWallSec;
+		const maxOffset = Math.max(0.004, Math.min(0.02, this.lastFrameDtSec * 0.72));
+		const clampedOffset = delta < 0 ? 0 : delta > maxOffset ? maxOffset : delta;
+		return simNow + clampedOffset;
+	}
+
 	private readonly onKeyDown = (e: KeyboardEvent): void => {
 		if (this.destroyed) return;
 		const code = e.code;
@@ -166,7 +182,8 @@ export class SpaceWavesGameController implements PlayableGame {
 			e.preventDefault();
 			if (e.repeat) return;
 			this.sound.unlock();
-			if (this.runState === 'READY') {
+			const starting = this.runState === 'READY';
+			if (starting) {
 				this.beginRunFromReady();
 			} else if (this.runState === 'RESULT_FAIL' || this.runState === 'RESULT_WIN') {
 				if (code === 'Space') this.restartRun();
@@ -174,7 +191,7 @@ export class SpaceWavesGameController implements PlayableGame {
 			}
 			const bit =
 				code === 'Space' ? INPUT_KEY_SPACE : code === 'ArrowUp' ? INPUT_KEY_UP : INPUT_KEY_W;
-			this.inputQueue.setBit(bit, true, normalizeEventTimeSec(e.timeStamp));
+			this.inputQueue.setBit(bit, true, this.mapEventToSimTime(e.timeStamp, starting));
 			this.sound.playTap(true);
 			return;
 		}
@@ -216,7 +233,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
 			const bit =
 				code === 'Space' ? INPUT_KEY_SPACE : code === 'ArrowUp' ? INPUT_KEY_UP : INPUT_KEY_W;
-			this.inputQueue.setBit(bit, false, normalizeEventTimeSec(e.timeStamp));
+			this.inputQueue.setBit(bit, false, this.mapEventToSimTime(e.timeStamp, false));
 			if (!this.inputQueue.isHoldingLive() && this.runState === 'PLAYING') {
 				this.sound.playTap(false);
 			}
@@ -227,25 +244,26 @@ export class SpaceWavesGameController implements PlayableGame {
 		if (this.destroyed) return;
 		if (e.button !== 0 && e.pointerType === 'mouse') return;
 		this.sound.unlock();
-		if (this.runState === 'READY') {
+		const starting = this.runState === 'READY';
+		if (starting) {
 			this.beginRunFromReady();
 		} else if (this.runState === 'RESULT_FAIL' || this.runState === 'RESULT_WIN') {
 			return;
 		}
 		const bit = e.pointerType === 'touch' ? INPUT_TOUCH : INPUT_MOUSE;
-		this.inputQueue.setBit(bit, true, normalizeEventTimeSec(e.timeStamp));
+		this.inputQueue.setBit(bit, true, this.mapEventToSimTime(e.timeStamp, starting));
 		this.sound.playTap(true);
 	};
 
 	private readonly onPointerUp = (e: PointerEvent): void => {
 		if (this.destroyed) return;
 		const bit = e.pointerType === 'touch' ? INPUT_TOUCH : INPUT_MOUSE;
-		this.inputQueue.setBit(bit, false, normalizeEventTimeSec(e.timeStamp));
+		this.inputQueue.setBit(bit, false, this.mapEventToSimTime(e.timeStamp, false));
 	};
 
 	private readonly onBlur = (): void => {
 		if (this.destroyed) return;
-		this.inputQueue.clearAll(performance.now() / 1000);
+		this.inputQueue.clearAll(this.accumulator.getSimTimeSec());
 		if (this.runState === 'PLAYING' || this.runState === 'RESUME_COUNTDOWN') {
 			this.pause();
 		}
@@ -253,7 +271,7 @@ export class SpaceWavesGameController implements PlayableGame {
 
 	private readonly onVisibilityChange = (): void => {
 		if (this.destroyed || !document.hidden) return;
-		this.inputQueue.clearAll(performance.now() / 1000);
+		this.inputQueue.clearAll(this.accumulator.getSimTimeSec());
 		if (this.runState === 'PLAYING' || this.runState === 'RESUME_COUNTDOWN') {
 			this.pause();
 		}
@@ -290,7 +308,9 @@ export class SpaceWavesGameController implements PlayableGame {
 
 	private scheduleLoop(): void {
 		if (this.rafId !== 0 || this.destroyed) return;
-		this.lastFrameMs = performance.now();
+		const now = performance.now();
+		this.lastFrameMs = now;
+		this.lastFrameWallSec = now / 1000;
 		this.rafId = requestGameFrame(this.tick);
 	}
 
@@ -304,6 +324,10 @@ export class SpaceWavesGameController implements PlayableGame {
 
 	private stepFrame(rawDt: number): void {
 		const dt = Math.min(Math.max(rawDt, 0), 0.05);
+		this.lastFrameWallSec = performance.now() / 1000;
+		if (rawDt > 0.002 && rawDt < 0.05) {
+			this.lastFrameDtSec = this.lastFrameDtSec * 0.75 + rawDt * 0.25;
+		}
 		if (this.runState === 'CRASH_FREEZE') {
 			this.freezeTimer -= dt;
 			if (this.mode === 'race') {
@@ -349,7 +373,9 @@ export class SpaceWavesGameController implements PlayableGame {
 			if (this.countdownTimer <= 0) {
 				this.countdownTimer = 0;
 				this.runState = 'PLAYING';
-				this.accumulator.reset(performance.now() / 1000);
+				this.accumulator.reset(0);
+				this.inputQueue.clearAll(0);
+				this.lastFrameWallSec = performance.now() / 1000;
 				this.emitHud(true);
 			} else {
 				this.emitHud(false);
@@ -513,7 +539,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.crashPct = this.sim.getProgressPct();
 		this.sound.playCrash();
 		this.scene?.emitCrash(this.sim.currX, this.sim.currY);
-		this.inputQueue.clearAll(performance.now() / 1000);
+		this.inputQueue.clearAll(this.accumulator.getSimTimeSec());
 
 		const cps = this.sim.getCheckpoints();
 		if (this.mode === 'practice' && cps.length > 0 && this.practiceFlagsLeft > 0) {
@@ -608,7 +634,7 @@ export class SpaceWavesGameController implements PlayableGame {
 
 	private handleWin(): void {
 		this.sound.playWin();
-		this.inputQueue.clearAll(performance.now() / 1000);
+		this.inputQueue.clearAll(this.accumulator.getSimTimeSec());
 		const isClean = this.mode === 'classic';
 		let earned = this.diamondsSession;
 		let racePlace: number | undefined;
@@ -650,7 +676,9 @@ export class SpaceWavesGameController implements PlayableGame {
 	private beginRunFromReady(): void {
 		this.runState = 'PLAYING';
 		this.runStartMs = performance.now();
-		this.accumulator.reset(this.runStartMs / 1000);
+		this.lastFrameWallSec = this.runStartMs / 1000;
+		this.accumulator.reset(0);
+		this.inputQueue.clearAll(0);
 		this.scene?.resetTrail(this.sim.currX, this.sim.currY);
 		if (this.shellCtx?.owner && this.mode !== 'practice') {
 			const boardKey =
@@ -709,8 +737,9 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.crashPct = 0;
 		this.collectedDiamondIds.clear();
 		this.sim.loadLevel(target, isEndless);
-		this.inputQueue.clearAll(performance.now() / 1000);
-		this.accumulator.reset(performance.now() / 1000);
+		this.accumulator.reset(0);
+		this.inputQueue.clearAll(0);
+		this.lastFrameWallSec = performance.now() / 1000;
 		this.scene?.setLevel(target, getWorldTheme(target.worldId), isEndless);
 		if (isEndless) {
 			this.endlessGen.reset(Date.now() & 0xfffffff, 14);
@@ -752,8 +781,9 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.practiceFlagsLeft = PRACTICE_DEFAULT_FLAGS;
 		this.collectedDiamondIds.clear();
 		this.sim.loadLevel(this.currentLevel, isEndless);
-		this.inputQueue.clearAll(performance.now() / 1000);
-		this.accumulator.reset(performance.now() / 1000);
+		this.accumulator.reset(0);
+		this.inputQueue.clearAll(0);
+		this.lastFrameWallSec = performance.now() / 1000;
 		this.scene?.resetDiamonds();
 		this.scene?.resetTrail(0, this.currentLevel.spawnY);
 		this.scene?.setCheckpoints([]);
@@ -1051,7 +1081,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		if (this.runState !== 'PLAYING' && this.runState !== 'RESUME_COUNTDOWN') return;
 		this.prevStateBeforePause = this.runState;
 		this.runState = 'PAUSED';
-		this.inputQueue.clearAll(performance.now() / 1000);
+		this.inputQueue.clearAll(this.accumulator.getSimTimeSec());
 		this.stopLoop();
 		this.menus?.showPause(this.getMenuViewModel());
 		this.emitHud(true);
@@ -1061,7 +1091,9 @@ export class SpaceWavesGameController implements PlayableGame {
 		if (this.runState !== 'PAUSED' || this.destroyed) return;
 		this.menus?.hide();
 		this.runState = this.prevStateBeforePause;
-		this.accumulator.reset(performance.now() / 1000);
+		this.accumulator.reset(0);
+		this.inputQueue.clearAll(0);
+		this.lastFrameWallSec = performance.now() / 1000;
 		this.emitHud(true);
 		this.scheduleLoop();
 	}

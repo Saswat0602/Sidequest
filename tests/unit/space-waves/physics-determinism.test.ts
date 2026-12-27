@@ -296,4 +296,34 @@ describe('Space Waves 240 Hz determinism, swept collision & level linter', () =>
 			).toBe(1);
 		}
 	});
+
+	it('consumes input immediately on the first tick after reset and after clamped stalls', () => {
+		const queue = new InputQueue();
+		const acc = new WaveFixedAccumulator();
+		acc.reset(0);
+		queue.clearAll(0);
+
+		// Simulate immediate press when transitioning READY -> PLAYING (mapped offset = 0)
+		queue.setBit(INPUT_KEY_SPACE, true, acc.getSimTimeSec());
+		let firstTickHolding = false;
+		let checked = false;
+		acc.advance(1 / 60, (simTime) => {
+			const h = queue.consumeUpTo(simTime);
+			if (!checked) {
+				checked = true;
+				firstTickHolding = h;
+			}
+		});
+		expect(firstTickHolding).toBe(true);
+
+		// Simulate 200ms stall clamped to 50ms: relative-mapped release consumes on VERY next frame
+		const simNow = acc.getSimTimeSec();
+		const maxOffset = Math.min(0.02, (1 / 60) * 0.72);
+		queue.setBit(INPUT_KEY_SPACE, false, simNow + maxOffset);
+		let finalHolding = true;
+		acc.advance(0.2, (simTime) => {
+			finalHolding = queue.consumeUpTo(simTime);
+		});
+		expect(finalHolding).toBe(false);
+	});
 });

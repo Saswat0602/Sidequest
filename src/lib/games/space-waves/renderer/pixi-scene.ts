@@ -666,7 +666,7 @@ export class SpaceWavesPixiScene {
 			this.playerGlow.y = py;
 			const targetRot = -targetAngleRad;
 			this.playerSprite.rotation +=
-				(targetRot - this.playerSprite.rotation) * (1 - Math.exp(-frameDt / 0.028));
+				(targetRot - this.playerSprite.rotation) * (1 - Math.exp(-frameDt / 0.014));
 		}
 
 		if (this.endlessMode && this.activeTheme && drawX + 60 > this.lastBoundaryEndX) {
