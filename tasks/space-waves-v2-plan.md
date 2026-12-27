@@ -37,66 +37,78 @@ Phase 1: Save v2 (XP/Level-Up + Milestones + Extended Cosmetics)
 ## Task List
 
 ### Phase 1: XP / Level-Up Progression, Milestones & Save v2
+
 - [ ] Task 1: Add Pilot XP, Level-Up curve (`Lv.1–30`), Race difficulty tiers & milestone skin unlocks (`progression/leveling.ts`)
 - [ ] Task 2: Expand cosmetic catalogs (18 arrows, 12 trail styles, 16 colors incl. multi-stop gradients) & v1→v2 save migration (`progression/save.ts`, `progression/economy.ts`)
 
 ### Checkpoint 1: Progression Core
+
 - [ ] All unit tests pass for v1→v2 migration, XP curve, level-up unlocks, and cosmetic catalog uniqueness
 
 ### Phase 2: Hex-Textured Obstacles, Per-World Parallax & Rich VFX
+
 - [ ] Task 3: Procedural seamless hex-grid tile baker + double-rim beveled block/slope/spike-strip rendering (`renderer/hex-pattern.ts`, `renderer/pixi-scene.ts`)
 - [ ] Task 4: True 4-biome parallax (`stars`, `hex-grid`, `embers`, `void`) + animated Lava Core lethal rims & `glowLinear` edges
 - [ ] Task 5: Rich crash shockwave ring (`fx_shockwave_ring`), shards (`fx_shard`), diamond bursts, Race ghost crash bursts & PB% tick marker on progress bar
 
 ### Checkpoint 2: Visual Overhaul
+
 - [ ] Live Night & Day gameplay screenshots verify hex textures, bright double-rims, distinct biome parallax, and crisp FX at 60 FPS
 
 ### Phase 3: Unique Arrow SVGs, Real Multi-Style Trail Mesh & Animated Preview
+
 - [ ] Task 6: Extract remaining `Pack1.html` assets + author 8 new geometric Arrow SVGs (18 unique total) & star-badge icons (`renderer/assets/`)
 - [ ] Task 7: Bake procedural seamless trail style textures (dashed, double, dots, zigzag, cross, chain, plasma, prism) & tapered width mode in `TrailRibbonMesh` + real arrow body tinting
 - [ ] Task 8: Build lightweight live animated Canvas 2D Arrow+Trail Preview widget (`renderer/sw-preview.ts`) for `SKIN` & `SHOP`
 
 ### Checkpoint 3: Cosmetics & Live Preview
+
 - [ ] Switching any Arrow, Trail style, or Color updates both the live preview widget and in-game rendering immediately
 
 ### Phase 4: Production Dashboard, Separate `SKIN` / `SHOP` / `GIFT` / `SETTINGS` & Clean HUD
+
 - [ ] Task 9: Build full-bleed `SELECT A GAME MODE` Dashboard (`CLASSIC`, `ENDLESS`, `RACE` with Easy/Medium/Hard selector, floating `SHOP`/`GIFT` rails, top-right diamond pill, bottom `SKIN`/`SETTINGS` bar) + modularize `space-waves-game.ts`
 - [ ] Task 10: Split dedicated `SKIN` Wardrobe (`sw-skin-wardrobe.ts`) and `SHOP` Store (`sw-shop.ts`) with live preview, `★` milestone/premium badges, `LV.X` unlock labels & level-up reward toast
 - [ ] Task 11: Add spinning Daily Wheel (`GIFT` modal), clean `SETTINGS` panel (Music/SFX volume, Reduced Flash, Screen Shake, Theme Accent), and upgraded Pause / Crash / Win overlays (`LEVEL N`, embedded `%`, `PRACTICE (N)`, `NEXT STAGE ▶`)
 
 ### Checkpoint 4: Full Dashboard & UX Flow
+
 - [ ] First visit opens Dashboard cleanly; `CLASSIC`, `ENDLESS`, `RACE`, `SKIN`, `SHOP`, `GIFT`, and `SETTINGS` all work seamlessly on desktop (`1280×720`) and mobile (`390×844` & `844×390`)
 
 ### Phase 5: Handcrafted Sculpted Levels, New Obstacle Patterns & Endless Biome Shifts
+
 - [ ] Task 12: Add new visual/gameplay obstacle primitives: tight multi-tooth spike strips (`spikeStrip`), multi-saw clusters, and collectible `starCoin` / `orbMine`
 - [ ] Task 13: Handcraft 12+ signature sculpted levels across Worlds 1–3 & Special (diagonal tunnels, zigzag chutes, triple-saw corridors, split routes) + assign per-level hex palette themes
 - [ ] Task 14: Add Endless distance biome transitions (`150m / 350m / 600m`), milestone banners (`100m`, `300m`, `600m`), and subtle speed escalation (`1.0× -> 1.25×` capped dodgeably)
 
 ### Checkpoint 5: Content & Solvability Gate
+
 - [ ] CLI linter passes 100% of levels & Endless chunks; 240 Hz bot clears 100% of handcrafted Classic levels
 
 ### Phase 6: Audio Polish, Server Anti-Cheat Parity & Final Verification
+
 - [ ] Task 15: Update `space-waves-plugin.ts` for v2 schema, server-side purchase/reward/milestone validation & deterministic replay digest verification
 - [ ] Task 16: Add subtle procedural synth BGM loop (toggleable via `Music Volume` slider, zero external bloat) + BPM pulse on walls/saws/stars + level-up chime
 - [ ] Task 17: Expand cross-browser Playwright E2E suite (Dashboard navigation, Race difficulty, XP level-up unlock, SKIN vs SHOP separation, spinning Gift wheel, hex visual screenshots in 3+ biomes, 5× `?perf=1` leak check) + full `npm run verify` & memory sync
 
 ### Checkpoint Final: Production Ready
+
 - [ ] `npm run verify` & `npm run verify:game -- space-waves --all-browsers` green with zero errors/warnings
 - [ ] Clean atomic commits per task on `master`
 
 ## Risks and Mitigations
 
-| Risk | Impact | Mitigation |
-| --- | --- | --- |
-| Tiled hex pattern texture causes extra WebGL draw calls or shimmer on mobile | Med | Bake 1 seamless `128×128` pow2 `TextureSource` per theme palette with linear mipmapping and single `levelStatic` `Graphics` layer; cap mobile DPR at `1`. |
-| Changing trail styles causes GC churn or breaks 1-draw-call budget | High | Keep `TrailRibbonMesh` as one pre-allocated `Float32Array` strip; swap pre-baked repeat-wrapped textures and UVs instead of spawning sprite dots per frame. |
-| Save schema `v1 -> v2` breaks existing guest/cloud saves or `space-waves-plugin.test.ts` | High | Write explicit pure `migrateSaveV1ToV2()` preserving all v1 fields + add round-trip migration unit tests before touching UI. |
-| Handcrafted tight corridors accidentally become unbeatable | High | Validate every stage with both `scripts/lint-space-waves-levels.mjs` and the 240 Hz physics beam/lookahead bot in `runtime-integration.test.ts`. |
-| Dashboard/UI bloat increases shared `/` Hub bundle or violates Day/Night readability | Med | Keep all Space Waves DOM/CSS strictly lazy-loaded inside `src/lib/games/space-waves/renderer/`; verify `check:chunks` stays well below `500 kB` and inspect Day + Night screenshots. |
-| Procedural BGM sounds harsh or leaks audio nodes on route leave | Low | Route through `platformAudio.connectSynthBus()` with soft filtered synthwave chords, respect global mute/hidden silence, and disconnect cleanly on `destroy()`. |
+| Risk                                                                                     | Impact | Mitigation                                                                                                                                                                           |
+| ---------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tiled hex pattern texture causes extra WebGL draw calls or shimmer on mobile             | Med    | Bake 1 seamless `128×128` pow2 `TextureSource` per theme palette with linear mipmapping and single `levelStatic` `Graphics` layer; cap mobile DPR at `1`.                            |
+| Changing trail styles causes GC churn or breaks 1-draw-call budget                       | High   | Keep `TrailRibbonMesh` as one pre-allocated `Float32Array` strip; swap pre-baked repeat-wrapped textures and UVs instead of spawning sprite dots per frame.                          |
+| Save schema `v1 -> v2` breaks existing guest/cloud saves or `space-waves-plugin.test.ts` | High   | Write explicit pure `migrateSaveV1ToV2()` preserving all v1 fields + add round-trip migration unit tests before touching UI.                                                         |
+| Handcrafted tight corridors accidentally become unbeatable                               | High   | Validate every stage with both `scripts/lint-space-waves-levels.mjs` and the 240 Hz physics beam/lookahead bot in `runtime-integration.test.ts`.                                     |
+| Dashboard/UI bloat increases shared `/` Hub bundle or violates Day/Night readability     | Med    | Keep all Space Waves DOM/CSS strictly lazy-loaded inside `src/lib/games/space-waves/renderer/`; verify `check:chunks` stays well below `500 kB` and inspect Day + Night screenshots. |
+| Procedural BGM sounds harsh or leaks audio nodes on route leave                          | Low    | Route through `platformAudio.connectSynthBus()` with soft filtered synthwave chords, respect global mute/hidden silence, and disconnect cleanly on `destroy()`.                      |
 
 ## Open Questions
 
-1. **Color aesthetic on Dashboard:** Do you prefer **dark rich space palettes** per world (Deep Navy / Emerald Hex / Slate Teal / Lava Crimson / Violet Void — stays closer to Side Quest's matte restraint) or **bright saturated solid backgrounds** like the pink/orange/green screenshots? *(Default in plan: dark-to-vivid geometric world palettes with crisp white/tinted double-rim outlines, selectable in `SETTINGS`.)*
-2. **Real `.ogg`/`.mp3` music vs procedural synth BGM:** Should Phase 6 Task 16 generate a lightweight procedural BPM-synced synthwave loop (zero asset weight, instant) or wait until you provide licensed `.ogg`/`.mp3` EDM tracks for `static/audio/space-waves/`? *(Default in plan: procedural synthwave loop wired to `Music Volume`, easily swappable to `.ogg`/`.mp3` later.)*
-3. **Classic progression lock vs open-pick:** In the reference game, `LEVEL 7` / `LEVEL 10` unlock cosmetic skins (while levels remain open-pick). Should Classic levels stay **all open-pick** with milestone skins locked behind **Player Level `Lv.X`**, or also lock later Worlds? *(Default in plan: all Worlds 1–3 levels open-pick, Special World unlocked at `2,000 ◆` or `Lv.15`, and milestone skins unlocked by `Lv.2 / 5 / 7 / 10 / 15 / 20`.)*
+1. **Color aesthetic on Dashboard:** Do you prefer **dark rich space palettes** per world (Deep Navy / Emerald Hex / Slate Teal / Lava Crimson / Violet Void — stays closer to Side Quest's matte restraint) or **bright saturated solid backgrounds** like the pink/orange/green screenshots? _(Default in plan: dark-to-vivid geometric world palettes with crisp white/tinted double-rim outlines, selectable in `SETTINGS`.)_
+2. **Real `.ogg`/`.mp3` music vs procedural synth BGM:** Should Phase 6 Task 16 generate a lightweight procedural BPM-synced synthwave loop (zero asset weight, instant) or wait until you provide licensed `.ogg`/`.mp3` EDM tracks for `static/audio/space-waves/`? _(Default in plan: procedural synthwave loop wired to `Music Volume`, easily swappable to `.ogg`/`.mp3` later.)_
+3. **Classic progression lock vs open-pick:** In the reference game, `LEVEL 7` / `LEVEL 10` unlock cosmetic skins (while levels remain open-pick). Should Classic levels stay **all open-pick** with milestone skins locked behind **Player Level `Lv.X`**, or also lock later Worlds? _(Default in plan: all Worlds 1–3 levels open-pick, Special World unlocked at `2,000 ◆` or `Lv.15`, and milestone skins unlocked by `Lv.2 / 5 / 7 / 10 / 15 / 20`.)_
