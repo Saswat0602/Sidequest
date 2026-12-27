@@ -69,12 +69,12 @@ Plan doc: [tasks/space-waves-v2-plan.md](./space-waves-v2-plan.md)
 **Description:** Create `renderer/hex-pattern.ts` baking a crisp `128×128` seamless hexagonal pattern texture per world/level palette (tracked via `trackTexture`, disposed cleanly on theme change/destroy). Upgrade `pixi-scene.ts` blocks, ceilings, floors, and 45° slopes to render with tiled hex texture fill + dark inner bevel + razor-sharp bright white/tinted double-rim stroke matching the reference screenshots.
 
 **Acceptance criteria:**
-- [ ] Blocks, floors, ceilings, and 45° slopes render with crisp hex tiling and double-rim outlines (zero flat plain rectangles).
-- [ ] `trackTexture` count returns strictly to `0` after `5×` Hub mount/unmount cycles.
-- [ ] Mobile DPR remains capped at `1` (`<= 2` desktop) with zero per-frame allocations.
+- [x] Blocks, floors, ceilings, and 45° slopes render with crisp hex tiling and double-rim outlines (zero flat plain rectangles).
+- [x] `trackTexture` count returns strictly to `0` after `5×` Hub mount/unmount cycles.
+- [x] Mobile DPR remains capped at `1` (`<= 2` desktop) with zero per-frame allocations.
 
 **Verification:**
-- [ ] `npm run check && npm run lint && npm run verify:game -- space-waves`
+- [x] `npm run check && npm run lint && npm run verify:game -- space-waves`
 
 **Dependencies:** Task 2
 

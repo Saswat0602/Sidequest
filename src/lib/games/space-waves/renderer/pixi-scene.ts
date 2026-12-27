@@ -16,6 +16,7 @@ import type {
 	PracticeCheckpoint,
 	ThemePalette
 } from '#lib/games/space-waves/game/types.js';
+import { createHexPatternTexture } from '#lib/games/space-waves/renderer/hex-pattern.js';
 import { ParticlePool } from '#lib/games/space-waves/renderer/particle-pool.js';
 import {
 	bakeSpaceWavesAtlas,
@@ -78,6 +79,7 @@ export class SpaceWavesPixiScene {
 
 	private bank: SwTextureBank | null = null;
 	private bgTexture: Texture | null = null;
+	private hexTexture: Texture | null = null;
 	private bgSprite: Sprite | null = null;
 	private readonly bgGroup = new Container({ isRenderGroup: true });
 	private readonly worldGroup = new Container({ isRenderGroup: true });
@@ -338,7 +340,12 @@ export class SpaceWavesPixiScene {
 			this.bgTexture.destroy(true);
 			this.bgTexture = null;
 		}
+		if (this.hexTexture) {
+			this.hexTexture.destroy(true);
+			this.hexTexture = null;
+		}
 		this.bgTexture = createGradientTexture(theme.bgTop, theme.bgBottom);
+		this.hexTexture = createHexPatternTexture(theme);
 		if (!this.bgSprite) {
 			this.bgSprite = new Sprite({ texture: this.bgTexture });
 			this.bgGroup.addChildAt(this.bgSprite, 0);
@@ -375,19 +382,35 @@ export class SpaceWavesPixiScene {
 		const floorY = (VIEWPORT_HEIGHT_BLOCKS - WORLD_FLOOR_Y) * ppb;
 		const ceilY = (VIEWPORT_HEIGHT_BLOCKS - WORLD_CEILING_Y) * ppb;
 		const edgeColor = allowSlide ? theme.wallStroke : theme.hazardGlow;
+		const fillStyle = this.hexTexture
+			? { texture: this.hexTexture, textureSpace: 'global' as const }
+			: theme.wallFill;
 
 		this.boundaryGraphics.clear();
 		this.boundaryGraphics
 			.rect(sx, 0, spanW, ceilY)
-			.fill(theme.wallFill)
+			.fill(fillStyle)
 			.rect(sx, floorY, spanW, WORLD_FLOOR_Y * ppb + 8)
-			.fill(theme.wallFill)
+			.fill(fillStyle)
+			// Dark inner bevel rim + razor-sharp bright outer double-rim stroke
+			.moveTo(sx, ceilY - 3)
+			.lineTo(sx + spanW, ceilY - 3)
+			.stroke({ width: 6, color: 0x05070c, alpha: 0.72 })
 			.moveTo(sx, ceilY)
 			.lineTo(sx + spanW, ceilY)
-			.stroke({ width: 2.5, color: edgeColor })
+			.stroke({ width: 2.2, color: edgeColor })
+			.moveTo(sx, ceilY)
+			.lineTo(sx + spanW, ceilY)
+			.stroke({ width: 0.9, color: 0xffffff, alpha: 0.78 })
+			.moveTo(sx, floorY + 3)
+			.lineTo(sx + spanW, floorY + 3)
+			.stroke({ width: 6, color: 0x05070c, alpha: 0.72 })
 			.moveTo(sx, floorY)
 			.lineTo(sx + spanW, floorY)
-			.stroke({ width: 2.5, color: edgeColor });
+			.stroke({ width: 2.2, color: edgeColor })
+			.moveTo(sx, floorY)
+			.lineTo(sx + spanW, floorY)
+			.stroke({ width: 0.9, color: 0xffffff, alpha: 0.78 });
 		this.lastBoundaryEndX = endX;
 	}
 
@@ -408,10 +431,18 @@ export class SpaceWavesPixiScene {
 			const h = (obs.h ?? 1) * ppb;
 			const x = obs.x * ppb;
 			const y = (VIEWPORT_HEIGHT_BLOCKS - (obs.y + (obs.h ?? 1))) * ppb;
+			const edgeCol = obs.slideable === false ? theme.hazardGlow : theme.wallStroke;
+			const fillStyle = this.hexTexture
+				? { texture: this.hexTexture, textureSpace: 'global' as const }
+				: theme.wallFill;
 			this.levelStatic
 				.rect(x, y, w, h)
-				.fill(theme.wallFill)
-				.stroke({ width: 2, color: obs.slideable === false ? theme.hazardGlow : theme.wallStroke });
+				.fill(fillStyle)
+				.stroke({ width: 5, color: 0x05070c, alpha: 0.65 })
+				.rect(x, y, w, h)
+				.stroke({ width: 2, color: edgeCol })
+				.rect(x, y, w, h)
+				.stroke({ width: 0.9, color: 0xffffff, alpha: 0.72 });
 			return;
 		}
 		if (obs.type === 'slope45') {
@@ -504,10 +535,18 @@ export class SpaceWavesPixiScene {
 			tri.cx * ppb,
 			(VIEWPORT_HEIGHT_BLOCKS - tri.cy) * ppb
 		];
+		const edgeCol = obs.slideable === false ? theme.hazardGlow : theme.wallStroke;
+		const fillStyle = this.hexTexture
+			? { texture: this.hexTexture, textureSpace: 'global' as const }
+			: theme.wallFill;
 		this.levelStatic
 			.poly(pts)
-			.fill(theme.wallFill)
-			.stroke({ width: 2, color: obs.slideable === false ? theme.hazardGlow : theme.wallStroke });
+			.fill(fillStyle)
+			.stroke({ width: 5, color: 0x05070c, alpha: 0.65 })
+			.poly(pts)
+			.stroke({ width: 2, color: edgeCol })
+			.poly(pts)
+			.stroke({ width: 0.9, color: 0xffffff, alpha: 0.72 });
 	}
 
 	public setDiamondCollected(id: string, collected: boolean): void {
@@ -686,6 +725,10 @@ export class SpaceWavesPixiScene {
 		if (this.bgTexture) {
 			this.bgTexture.destroy(true);
 			this.bgTexture = null;
+		}
+		if (this.hexTexture) {
+			this.hexTexture.destroy(true);
+			this.hexTexture = null;
 		}
 		this.bank?.destroy();
 		this.bank = null;

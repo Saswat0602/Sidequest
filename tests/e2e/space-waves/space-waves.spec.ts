@@ -194,13 +194,13 @@ test.describe('Space Waves (240 Hz PixiJS v8 Precision Arcade)', () => {
 		await page.getByRole('button', { name: 'Spin Daily Wheel' }).click();
 		await expect(page.getByRole('button', { name: 'Wheel Claimed Today' })).toBeDisabled();
 
-		// Buy Cyber arrow (500), Frost Beam trail (400), Emerald color (750)
+		// Buy Cyber arrow (500), Frost Fade trail (400), Emerald color (750)
 		await page.getByRole('button', { name: /Cyber/i }).click();
 		await expect(page.getByRole('button', { name: /Cyber/i })).toContainText('Equipped');
-		await page.getByRole('button', { name: 'Trails (8)' }).click();
-		await page.getByRole('button', { name: /Frost Beam/i }).click();
-		await expect(page.getByRole('button', { name: /Frost Beam/i })).toContainText('Equipped');
-		await page.getByRole('button', { name: 'Colors (12)' }).click();
+		await page.getByRole('button', { name: 'Trails (12)' }).click();
+		await page.getByRole('button', { name: /Frost Fade/i }).click();
+		await expect(page.getByRole('button', { name: /Frost Fade/i })).toContainText('Equipped');
+		await page.getByRole('button', { name: 'Colors (16)' }).click();
 		await page.getByRole('button', { name: /Emerald/i }).click();
 		await expect(page.getByRole('button', { name: /Emerald/i })).toContainText('Equipped');
 
