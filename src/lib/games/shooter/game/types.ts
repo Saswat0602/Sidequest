@@ -2,6 +2,8 @@ export type ShooterArenaId = 'warehouse' | 'foundry' | 'reactor' | 'courtyard';
 
 export type ShooterMedal = 'none' | 'bronze' | 'silver' | 'gold';
 
+export type ShooterRank = 'none' | 'C' | 'B' | 'A' | 'S';
+
 export type ShooterPhase = 'menu' | 'playing' | 'paused' | 'wave-clear' | 'gameover';
 
 export type WeaponId = 'pistol' | 'smg' | 'shotgun' | 'railgun';
@@ -243,6 +245,7 @@ export interface ShooterStepEvents {
 	pickedUp: PickupKind | null;
 	dodged: boolean;
 	playerHurt: boolean;
+	sniperLocked: boolean;
 	bossEnraged: boolean;
 	bossDefeated: boolean;
 	bossX: number;
@@ -280,6 +283,12 @@ export interface ShooterHudSummary {
 	grenadeReadyRatio: number;
 	perks: import('./perks.js').RunPerks;
 	comboCount: number;
+	peakCombo: number;
+	streakLabel: string;
+	streakId: number;
+	bossActive: boolean;
+	bossHpRatio: number;
+	bossEnraged: boolean;
 	weaponMags: Readonly<Record<WeaponId, WeaponInventoryState>>;
 }
 

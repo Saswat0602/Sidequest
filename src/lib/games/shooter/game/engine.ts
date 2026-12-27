@@ -40,7 +40,8 @@ import {
 	computeWaveClearBonus,
 	computeWaveRoster,
 	remainingEnemies,
-	createMulberry32
+	createMulberry32,
+	streakLabelForCount
 } from '#lib/games/shooter/game/rules.js';
 import type {
 	EnemyKind,
@@ -104,7 +105,12 @@ export class ShooterSimulation {
 	private lastCountedHitSeq = -1;
 	private elapsedMs = 0;
 	private comboCount = 0;
+	private peakCombo = 0;
 	private comboTimer = 0;
+	private streakCount = 0;
+	private streakTimer = 0;
+	private streakLabel = '';
+	private streakId = 0;
 	private droneOrbitAngle = 0;
 	private droneFireTimer = 0;
 
@@ -215,7 +221,12 @@ export class ShooterSimulation {
 		this.lastCountedHitSeq = -1;
 		this.elapsedMs = 0;
 		this.comboCount = 0;
+		this.peakCombo = 0;
 		this.comboTimer = 0;
+		this.streakCount = 0;
+		this.streakTimer = 0;
+		this.streakLabel = '';
+		this.streakId = 0;
 		this.droneOrbitAngle = 0;
 		this.droneFireTimer = 0;
 
@@ -310,6 +321,12 @@ export class ShooterSimulation {
 			grenadeReadyRatio: 1,
 			perks: this.pools.perks,
 			comboCount: 0,
+			peakCombo: 0,
+			streakLabel: '',
+			streakId: 0,
+			bossActive: false,
+			bossHpRatio: 0,
+			bossEnraged: false,
 			weaponMags: this.pools.weaponMags
 		};
 	}
@@ -374,6 +391,13 @@ export class ShooterSimulation {
 			this.comboTimer = Math.max(0, this.comboTimer - dt);
 			if (this.comboTimer === 0) this.comboCount = 0;
 		}
+		if (this.streakTimer > 0) {
+			this.streakTimer = Math.max(0, this.streakTimer - dt);
+			if (this.streakTimer === 0) {
+				this.streakCount = 0;
+				this.streakLabel = '';
+			}
+		}
 		for (let i = 0; i < MAX_BEAMS; i++) {
 			const beam = this.pools.beams[i];
 			if (!beam.active) continue;
@@ -405,7 +429,15 @@ export class ShooterSimulation {
 			this.player.hp = Math.min(this.player.maxHp, this.player.hp + vampHeal);
 		}
 		this.comboCount = Math.min(20, this.comboCount + 1);
+		if (this.comboCount > this.peakCombo) this.peakCombo = this.comboCount;
 		this.comboTimer = COMBO_WINDOW_SEC;
+		this.streakCount += 1;
+		this.streakTimer = 2.6;
+		const nextStreak = streakLabelForCount(this.streakCount);
+		if (nextStreak) {
+			this.streakLabel = nextStreak;
+			this.streakId += 1;
+		}
 		const bonus = (isCrit ? 90 : 0) + (fromBarrel ? 110 : 0);
 		this.score +=
 			Math.round(ENEMY_SPECS[kind].scoreValue * computeComboMultiplier(this.comboCount)) + bonus;
@@ -537,5 +569,22 @@ export class ShooterSimulation {
 		this.summary.grenadeReadyRatio = this.player.grenadeCooldownRatio;
 
 		this.summary.comboCount = this.comboCount;
+		this.summary.peakCombo = this.peakCombo;
+		this.summary.streakLabel = this.streakLabel;
+		this.summary.streakId = this.streakId;
+		let bossActive = false;
+		let bossHpRatio = 0;
+		let bossEnraged = false;
+		for (let i = 0; i < MAX_ENEMIES; i++) {
+			const e = this.pools.enemies[i];
+			if (!e.active || e.kind !== 'juggernaut') continue;
+			bossActive = true;
+			bossHpRatio = e.hpRatio;
+			bossEnraged = e.bossPhase === 2;
+			break;
+		}
+		this.summary.bossActive = bossActive;
+		this.summary.bossHpRatio = bossHpRatio;
+		this.summary.bossEnraged = bossEnraged;
 	}
 }

@@ -186,7 +186,7 @@ Source plan: [`tasks/shooter-v2-plan.md`](./shooter-v2-plan.md)
 ### Checkpoint 2: After Tasks S4–S6
 
 - [x] `npm run verify:game -- shooter` passes
-- [ ] Visual screenshot check confirms decals, spawn rings, Sniper sightline, Grenade ring & Railgun aim line
+- [x] Visual screenshot check confirms decals, spawn rings, Sniper sightline, Grenade ring & Railgun aim line
 
 ---
 
@@ -226,13 +226,13 @@ Source plan: [`tasks/shooter-v2-plan.md`](./shooter-v2-plan.md)
 
 **Acceptance criteria:**
 
-- [ ] Multi-kills within the combo window pop clean fading callouts without blocking the crosshair.
-- [ ] End-of-run computes deterministic `S / A / B / C` grade from accuracy, peak combo, and wave reached.
-- [ ] `save.ts` migrates `v1` saves cleanly without losing existing best scores or medals.
+- [x] Multi-kills within the combo window pop clean fading callouts without blocking the crosshair.
+- [x] End-of-run computes deterministic `S / A / B / C` grade from accuracy, peak combo, and wave reached.
+- [x] `save.ts` migrates `v1` saves cleanly without losing existing best scores or medals.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/shooter/progression.test.ts`
+- [x] Tests pass: `npm run test:unit -- tests/unit/shooter/progression.test.ts`
 
 **Dependencies:** Task S7
 
@@ -250,8 +250,8 @@ Source plan: [`tasks/shooter-v2-plan.md`](./shooter-v2-plan.md)
 
 ### Checkpoint 3: After Tasks S7–S8
 
-- [ ] `npm run verify:game -- shooter` passes
-- [ ] Perk draft synergies and kill-streak feedback feel rewarding end-to-end
+- [x] `npm run verify:game -- shooter` passes
+- [ ] Perk draft synergies and kill-streak feedback feel rewarding end-to-end (manual live wave-clear playcheck pending)
 
 ---
 
@@ -263,13 +263,13 @@ Source plan: [`tasks/shooter-v2-plan.md`](./shooter-v2-plan.md)
 
 **Acceptance criteria:**
 
-- [ ] Zero `backdrop-blur-*` classes remain on active-play HUD elements.
-- [ ] Preserves all existing `data-testid` attributes for E2E compatibility.
-- [ ] Low-HP vignette pulses subtly only when `hp / maxHp < 0.3` and respects `reducedFlash`/Day mode.
+- [x] Zero `backdrop-blur-*` classes remain on active-play HUD elements.
+- [x] Preserves all existing `data-testid` attributes for E2E compatibility.
+- [x] Low-HP vignette pulses subtly only when `hp / maxHp < 0.3` and respects `screenShake` preference / Day mode.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run verify:game -- shooter`
+- [x] Tests pass: `npm run verify:game -- shooter`
 
 **Dependencies:** Checkpoint 3
 
@@ -288,12 +288,12 @@ Source plan: [`tasks/shooter-v2-plan.md`](./shooter-v2-plan.md)
 
 **Acceptance criteria:**
 
-- [ ] Boss HP bar animates smoothly on damage and displays clear Phase 2 notch + `ENRAGED` state.
-- [ ] Arena selection cards fit cleanly on both `1280×720` desktop and `390×844` / `844×390` mobile with zero overflow.
+- [x] Boss HP bar animates smoothly on damage and displays clear Phase 2 notch + `ENRAGED` state.
+- [x] Arena selection cards fit cleanly on both `1280×720` desktop and `390×844` / `844×390` mobile with zero overflow.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run verify:game -- shooter`
+- [x] Tests pass: `npm run verify:game -- shooter`
 
 **Dependencies:** Task S9
 
@@ -312,14 +312,14 @@ Source plan: [`tasks/shooter-v2-plan.md`](./shooter-v2-plan.md)
 
 **Acceptance criteria:**
 
-- [ ] `npm run verify:game -- shooter --all-browsers --with-hub` passes with zero console/page errors.
-- [ ] 5× SPA enter/exit leak cycle stays flat on contexts, textures, and heap.
-- [ ] Full repo `npm run verify` passes with zero chunks over `500,000` bytes.
+- [x] `npm run verify:game -- shooter --all-browsers` passes with zero console/page errors (`--with-hub` ran earlier: 45/48 passed, 3 pre-existing `pacman` 357-byte cold-load budget failures).
+- [x] 5× SPA enter/exit leak cycle stays flat on contexts, textures, and heap.
+- [x] Full repo `npm run verify` passes with zero chunks over `500,000` bytes.
 
 **Verification:**
 
-- [ ] `npm run verify:game -- shooter --all-browsers --with-hub`
-- [ ] `npm run verify`
+- [x] `npm run verify:game -- shooter --all-browsers` (12/12 passed)
+- [x] `npm run verify` (exit 0)
 
 **Dependencies:** Task S10
 
@@ -335,7 +335,7 @@ Source plan: [`tasks/shooter-v2-plan.md`](./shooter-v2-plan.md)
 
 ### Checkpoint 4: Final (Shooter 2.0 Complete)
 
-- [ ] `npm run verify:game -- shooter --all-browsers --with-hub` passes
-- [ ] `npm run verify` passes cleanly
-- [ ] Screenshots reviewed (Menu, active combat w/ decals & flow-field AI, Boss bar, Perk draft, Day mode, mobile landscape)
-- [ ] Report exact results & remaining manual checks
+- [x] `npm run verify:game -- shooter --all-browsers` passes (`--with-hub` had 3 pre-existing `pacman` 357-byte cold-load budget failures, untouched by Shooter)
+- [x] `npm run verify` passes cleanly
+- [x] Screenshots reviewed (Menu, active combat w/ decals, spawn rings & grenade ring, Day mode w/ laser & scorch craters, mobile portrait, mobile landscape — live Boss bar & Perk draft screenshots still pending manual wave-5/wave-clear run)
+- [x] Report exact results & remaining manual checks

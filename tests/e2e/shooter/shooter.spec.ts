@@ -4,7 +4,8 @@ import { checkHubCycles } from '../runtime-resources.js';
 test.describe('Shooter (Game #6 — PixiJS v8 Pure-TS Tactical Wave Arena)', () => {
 	test('launches via GameShell, swaps weapons, fires, reloads, toggles theme cleanly, and passes 5x ?perf=1 leak check', async ({
 		page
-	}) => {
+	}, testInfo) => {
+		const tag = testInfo.project.name;
 		const errors: string[] = [];
 		page.on('console', (msg) => {
 			if (msg.type() === 'error') errors.push(msg.text());
@@ -18,14 +19,25 @@ test.describe('Shooter (Game #6 — PixiJS v8 Pure-TS Tactical Wave Arena)', () 
 
 		await page.getByTestId('shooter-arena-foundry').click();
 		await page.getByTestId('shooter-menu-weapon-shotgun').click();
+		await page.screenshot({ path: `test-results/shooter-qa/${tag}-menu-night.png` });
 		await page.getByTestId('shooter-start-btn').click();
 		await expect(page.getByTestId('shooter-menu')).toHaveCount(0);
 		await expect(page.getByTestId('shooter-ammo')).toContainText('Shotgun');
 
-		// Weapon bar sits cleanly in upper tactical HUD (not buried at the bottom) & switches immediately
+		// Bottom-center tactical weapon & gadget dock with zero GPU backdrop-blur on active HUD
 		const barBox = await page.getByTestId('shooter-weapon-bar').boundingBox();
 		expect(barBox).not.toBeNull();
-		expect(barBox!.y).toBeLessThan(260);
+		expect(barBox!.y).toBeGreaterThan(500);
+		const blurCount = await page.evaluate(
+			() =>
+				document.querySelectorAll(
+					'[data-testid="shooter-hud-bar"] [class*="backdrop-blur"], [data-testid="shooter-weapon-bar"][class*="backdrop-blur"], [data-testid="shooter-weapon-bar"] [class*="backdrop-blur"]'
+				).length
+		);
+		expect(blurCount).toBe(0);
+
+		await page.getByTestId('shooter-grenade-btn').click();
+		await expect(page.getByTestId('shooter-grenade-btn')).toContainText('···');
 		await page.getByTestId('shooter-weapon-slot-smg').click();
 		await expect(page.getByTestId('shooter-ammo')).toContainText('SMG 30/');
 		await page.getByTestId('shooter-quick-swap-btn').click();
@@ -61,6 +73,7 @@ test.describe('Shooter (Game #6 — PixiJS v8 Pure-TS Tactical Wave Arena)', () 
 		await page.keyboard.press('Space');
 		await page.keyboard.press('KeyE');
 		await expect(page.getByTestId('shooter-ammo')).toContainText('Reloading');
+		await page.screenshot({ path: `test-results/shooter-qa/${tag}-combat-night.png` });
 
 		// Pause via P, switch Night -> Day theme cleanly, resume
 		await page.keyboard.press('KeyP');
@@ -70,6 +83,7 @@ test.describe('Shooter (Game #6 — PixiJS v8 Pure-TS Tactical Wave Arena)', () 
 		await page.getByTestId('shooter-resume-btn').click();
 		await expect(page.getByTestId('shooter-pause-modal')).toHaveCount(0);
 		await expect(page.getByTestId('shooter-weapon-slot-smg')).toHaveText(/SMG\s*30$/);
+		await page.screenshot({ path: `test-results/shooter-qa/${tag}-combat-day.png` });
 
 		await checkHubCycles(page, 'shooter', 'shooter-menu');
 		expect(errors).toEqual([]);
@@ -97,9 +111,17 @@ test.describe('Shooter (Game #6 — PixiJS v8 Pure-TS Tactical Wave Arena)', () 
 			await expect(page.getByTestId('shooter-start-btn')).toBeVisible({ timeout: 15_000 });
 			await expect(page.getByTestId('shooter-touch-controls')).toBeHidden();
 
-			// Real touch tap launches gameplay and reveals dual touch sticks
+			// Real touch tap launches gameplay and reveals dual touch sticks + Grenade button
 			await page.getByTestId('shooter-start-btn').tap();
 			await expect(page.getByTestId('shooter-touch-controls')).toBeVisible();
+			await expect(page.getByTestId('shooter-touch-grenade')).toBeVisible();
+			// Verify mobile portrait action strip and weapon dock do not overlap
+			const dockBox = await page.getByTestId('shooter-weapon-bar').boundingBox();
+			const grenBox = await page.getByTestId('shooter-touch-grenade').boundingBox();
+			expect(dockBox).not.toBeNull();
+			expect(grenBox).not.toBeNull();
+			expect(dockBox!.y + dockBox!.height).toBeLessThanOrEqual(grenBox!.y + 2);
+			await page.screenshot({ path: 'test-results/shooter-qa/mobile-portrait.png' });
 			await page.getByTestId('shooter-weapon-slot-railgun').tap();
 			await expect(page.getByTestId('shooter-ammo')).toContainText('Railgun');
 			await page.getByTestId('shooter-weapon-slot-pistol').tap();
@@ -145,6 +167,7 @@ test.describe('Shooter (Game #6 — PixiJS v8 Pure-TS Tactical Wave Arena)', () 
 
 			await page.setViewportSize({ width: 844, height: 390 });
 			await expect(page.getByTestId('shooter-touch-controls')).toBeVisible();
+			await page.screenshot({ path: 'test-results/shooter-qa/mobile-landscape.png' });
 			const landscape = await readViewportMetrics();
 			expect(landscape.scrollWidth).toBeLessThanOrEqual(landscape.innerWidth + 1);
 			if (landscape.clientWidth > 0) {

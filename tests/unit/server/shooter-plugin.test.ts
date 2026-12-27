@@ -212,3 +212,74 @@ it('bounds boss points by the number of fifth waves reached', () => {
 	).toBeNull();
 	expect(shooterServerPlugin.validateScore({ ...run, value: 47000 })).toBeNull();
 });
+
+it('validates canonical v2 rank grades and rejects forged rank or peakCombo claims', () => {
+	const v2Run = createShooterScoreSubmission({
+		arenaId: 'warehouse',
+		score: 4_200,
+		wave: 4,
+		wavesCleared: 3,
+		kills: 28,
+		critKills: 5,
+		barrelKills: 3,
+		shotsFired: 72,
+		shotsHit: 48,
+		durationMs: 42_000,
+		peakCombo: 8
+	});
+	const valid = shooterServerPlugin.validateScore(v2Run);
+	expect(valid).not.toBeNull();
+	expect(valid?.meta.rank).toBe('A');
+	expect(valid?.meta.peakCombo).toBe(8);
+
+	// Forged rank on low run is rejected
+	const lowRun = createShooterScoreSubmission({
+		arenaId: 'warehouse',
+		score: 400,
+		wave: 1,
+		wavesCleared: 0,
+		kills: 3,
+		critKills: 0,
+		barrelKills: 0,
+		shotsFired: 20,
+		shotsHit: 5,
+		durationMs: 12_000,
+		peakCombo: 1
+	});
+	expect(shooterServerPlugin.validateScore(lowRun)?.meta.rank).toBe('C');
+	expect(
+		shooterServerPlugin.validateScore({ ...lowRun, meta: { ...lowRun.meta, rank: 'S' } })
+	).toBeNull();
+	expect(
+		shooterServerPlugin.validateScore({ ...lowRun, meta: { ...lowRun.meta, peakCombo: 99 } })
+	).toBeNull();
+
+	// Reconciliation ignores tampered incoming bestRank and derives strictly from verified DB scores
+	const reconciled = shooterServerPlugin.reconcileState?.(
+		{
+			schemaVersion: 2,
+			selectedArenaId: 'warehouse',
+			records: {
+				warehouse: { bestScore: 99999, bestWave: 50, bestKills: 999, bestRank: 'S', runs: 1 }
+			}
+		},
+		null,
+		[
+			{
+				userId: 'u1',
+				handle: 'ace',
+				gameSlug: 'shooter',
+				boardKey: 'warehouse',
+				direction: 'desc',
+				value: 1_600,
+				sortKey: -1_600,
+				formattedValue: '1,600',
+				pointsEarned: 40,
+				meta: { arenaId: 'warehouse', wave: 2, kills: 10, medal: 'bronze', rank: 'B' },
+				updatedAt: new Date('2026-12-27T00:00:00.000Z')
+			}
+		]
+	);
+	const rec = (reconciled?.state.records as Record<string, { bestRank: string }>).warehouse;
+	expect(rec.bestRank).toBe('B');
+});

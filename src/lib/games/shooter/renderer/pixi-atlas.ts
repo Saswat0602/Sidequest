@@ -148,9 +148,12 @@ export function bakeShooterAtlas(renderer: Renderer, palette: ShooterPalette) {
 		for (const mask of DIGITS) drawTile((g) => drawDigit(g, mask));
 		const explosion = drawTile(drawExplosionFill);
 		const scorch = drawTile((g) => {
-			g.circle(0, 0, 26).fill({ color: 0x111110, alpha: 0.48 });
-			g.circle(0, 0, 17).fill({ color: 0x0a0a09, alpha: 0.55 });
-			g.circle(0, 0, 27).stroke({ width: 1.5, color: 0x262421, alpha: 0.35 });
+			g.poly([
+				0, -25, 9, -15, 24, -18, 16, -5, 26, 7, 13, 12, 18, 25, 3, 16, -10, 26, -12, 11, -26, 8,
+				-16, -4, -23, -18, -8, -14
+			]).fill({ color: 0x111110, alpha: 0.36 });
+			g.circle(0, 0, 11).fill({ color: 0x0b0b0a, alpha: 0.42 });
+			g.circle(0, 0, 18).stroke({ width: 1.4, color: 0x2c2924, alpha: 0.25 });
 		});
 		const splatter = drawTile((g) => {
 			g.ellipse(0, 0, 11, 7).fill({ color: 0xffffff, alpha: 0.34 });

@@ -1,10 +1,16 @@
-import type { ShooterArenaId, ShooterMedal, WeaponId } from '#lib/games/shooter/game/types.js';
+import type {
+	ShooterArenaId,
+	ShooterMedal,
+	ShooterRank,
+	WeaponId
+} from '#lib/games/shooter/game/types.js';
 
 export interface ShooterArenaRecord {
 	readonly bestScore: number;
 	readonly bestWave: number;
 	readonly bestKills: number;
 	readonly medal: ShooterMedal;
+	readonly bestRank: ShooterRank;
 	readonly runs: number;
 }
 
@@ -27,4 +33,5 @@ export interface ShooterRunReport {
 	readonly shotsFired: number;
 	readonly shotsHit: number;
 	readonly durationMs: number;
+	readonly peakCombo?: number;
 }

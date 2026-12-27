@@ -1,10 +1,13 @@
 import { ARENA_CODE, isShooterArenaId, SHOOTER_ARENAS } from '#lib/games/shooter/game/arenas.js';
 import {
+	bestShooterRank,
+	computeShooterRank,
 	evaluateShooterMedal,
 	formatShooterScore,
+	isShooterRank,
 	SHOOTER_MAX_SESSION_MS
 } from '#lib/games/shooter/game/rules.js';
-import type { ShooterArenaId, ShooterMedal } from '#lib/games/shooter/game/types.js';
+import type { ShooterArenaId, ShooterMedal, ShooterRank } from '#lib/games/shooter/game/types.js';
 import { isWeaponId } from '#lib/games/shooter/game/weapons.js';
 import type {
 	ShooterArenaRecord,
@@ -18,7 +21,7 @@ import type {
 } from '#lib/platform/progression/types.js';
 import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
 
-export const SHOOTER_SAVE_SCHEMA_VERSION = 1;
+export const SHOOTER_SAVE_SCHEMA_VERSION = 2;
 export const SHOOTER_MAX_SCORE = 5_000_000;
 
 const MEDAL_RANK: Readonly<Record<ShooterMedal, number>> = {
@@ -42,8 +45,12 @@ export function bestShooterMedal(a: ShooterMedal, b: ShooterMedal): ShooterMedal
 	return MEDAL_RANK[a] >= MEDAL_RANK[b] ? a : b;
 }
 
+function parseRank(raw: unknown): ShooterRank {
+	return isShooterRank(raw) ? raw : 'none';
+}
+
 function createEmptyRecord(): ShooterArenaRecord {
-	return { bestScore: 0, bestWave: 1, bestKills: 0, medal: 'none', runs: 0 };
+	return { bestScore: 0, bestWave: 1, bestKills: 0, medal: 'none', bestRank: 'none', runs: 0 };
 }
 
 function parseArenaRecord(raw: unknown, arenaId: ShooterArenaId): ShooterArenaRecord {
@@ -55,6 +62,7 @@ function parseArenaRecord(raw: unknown, arenaId: ShooterArenaId): ShooterArenaRe
 		bestWave: clampInt(rec.bestWave, 1, 200, 1),
 		bestKills: clampInt(rec.bestKills, 0, 50_000, 0),
 		medal: bestShooterMedal(parseMedal(rec.medal), derivedMedal),
+		bestRank: parseRank(rec.bestRank),
 		runs: clampInt(rec.runs, 0, 1_000_000, 0)
 	};
 }
@@ -102,6 +110,7 @@ function mergeArenaRecord(a: ShooterArenaRecord, b: ShooterArenaRecord): Shooter
 		bestWave: Math.max(a.bestWave, b.bestWave),
 		bestKills: Math.max(a.bestKills, b.bestKills),
 		medal: bestShooterMedal(a.medal, b.medal),
+		bestRank: bestShooterRank(a.bestRank, b.bestRank),
 		runs: Math.max(a.runs, b.runs)
 	};
 }
@@ -127,24 +136,40 @@ export function recordShooterRun(
 ): {
 	readonly save: ShooterSaveData;
 	readonly medal: ShooterMedal;
+	readonly rank: ShooterRank;
 	readonly isNewBest: boolean;
 } {
 	const safeScore = clampInt(run.score, 0, SHOOTER_MAX_SCORE, 0);
 	const safeWave = clampInt(run.wave, 1, 200, 1);
+	const safeWavesCleared = clampInt(run.wavesCleared, 0, safeWave, 0);
 	const safeKills = clampInt(run.kills, 0, 50_000, 0);
+	const safeShotsFired = clampInt(run.shotsFired, 0, 100_000, 0);
+	const safeShotsHit = clampInt(run.shotsHit, 0, safeShotsFired, 0);
+	const accuracyPct =
+		safeShotsFired > 0 ? Math.min(100, Math.round((safeShotsHit / safeShotsFired) * 100)) : 0;
+	const peakCombo = clampInt(run.peakCombo ?? 0, 0, 20, 0);
 	const prev = save.records[run.arenaId];
 	const medal = evaluateShooterMedal(safeScore, run.arenaId);
+	const rank = computeShooterRank({
+		wave: safeWave,
+		wavesCleared: safeWavesCleared,
+		accuracyPct,
+		peakCombo,
+		kills: safeKills
+	});
 	const isNewBest = safeScore > prev.bestScore;
 	const nextRecord: ShooterArenaRecord = {
 		bestScore: Math.max(prev.bestScore, safeScore),
 		bestWave: Math.max(prev.bestWave, safeWave),
 		bestKills: Math.max(prev.bestKills, safeKills),
 		medal: bestShooterMedal(prev.medal, medal),
+		bestRank: bestShooterRank(prev.bestRank, rank),
 		runs: prev.runs + 1
 	};
 	return {
 		save: {
 			...save,
+			schemaVersion: SHOOTER_SAVE_SCHEMA_VERSION,
 			selectedArenaId: run.arenaId,
 			records: {
 				...save.records,
@@ -152,6 +177,7 @@ export function recordShooterRun(
 			}
 		},
 		medal,
+		rank,
 		isNewBest
 	};
 }
@@ -207,9 +233,17 @@ export function createShooterScoreSubmission(
 	const safeShotsFired = clampInt(run.shotsFired, 0, 100_000, 0);
 	const safeShotsHit = clampInt(run.shotsHit, 0, safeShotsFired, 0);
 	const safeDurationMs = clampInt(run.durationMs, 1, SHOOTER_MAX_SESSION_MS, 1);
+	const safePeakCombo = clampInt(run.peakCombo ?? 0, 0, 20, 0);
 	const accuracyPct =
 		safeShotsFired > 0 ? Math.min(100, Math.round((safeShotsHit / safeShotsFired) * 100)) : 0;
 	const medal = evaluateShooterMedal(safeScore, run.arenaId);
+	const rank = computeShooterRank({
+		wave: safeWave,
+		wavesCleared: safeWavesCleared,
+		accuracyPct,
+		peakCombo: safePeakCombo,
+		kills: safeKills
+	});
 	const arenaIdx = ARENA_CODE[run.arenaId];
 
 	return {
@@ -236,7 +270,8 @@ export function createShooterScoreSubmission(
 			barrelKills: safeBarrelKills,
 			durationMs: safeDurationMs,
 			accuracyPct,
-			medal
+			medal,
+			...(run.peakCombo !== undefined ? { peakCombo: safePeakCombo, rank } : {})
 		}
 	};
 }

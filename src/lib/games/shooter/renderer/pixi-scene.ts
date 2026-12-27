@@ -55,13 +55,14 @@ export class ShooterPixiScene {
 		this.width = Math.max(320, host.clientWidth || 1280);
 		this.height = Math.max(240, host.clientHeight || 720);
 
+		const resolution = getCappedDevicePixelRatio();
 		const ready = await this.pixi.init({
 			width: this.width,
 			height: this.height,
 			backgroundColor: this.palette.background,
-			antialias: true,
+			antialias: resolution < 1.5,
 			preference: ['webgl', 'canvas'],
-			resolution: getCappedDevicePixelRatio(),
+			resolution,
 			autoDensity: true
 		});
 

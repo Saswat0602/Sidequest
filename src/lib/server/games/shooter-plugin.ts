@@ -5,16 +5,19 @@ import {
 	SHOOTER_ARENAS
 } from '#lib/games/shooter/game/arenas.js';
 import {
+	bestShooterRank,
 	BOSS_MINIONS_PER_WAVE,
 	computeMinimumShooterRunMs,
 	computeShooterMaxPlausibleScore,
+	computeShooterRank,
 	computeWaveTotalEnemies,
 	evaluateShooterMedal,
 	formatShooterScore,
+	isShooterRank,
 	SHOOTER_MAX_SESSION_MS,
 	SHOOTER_MIN_RUN_DURATION_MS
 } from '#lib/games/shooter/game/rules.js';
-import type { ShooterMedal } from '#lib/games/shooter/game/types.js';
+import type { ShooterMedal, ShooterRank } from '#lib/games/shooter/game/types.js';
 import {
 	bestShooterMedal,
 	extractShooterMetrics,
@@ -65,6 +68,7 @@ function reconcileShooterRecords(
 		let bestScore = prev?.bestScore ?? 0;
 		let bestWave = prev?.bestWave ?? 1;
 		let bestKills = prev?.bestKills ?? 0;
+		let bestRank: ShooterRank = prev?.bestRank ?? 'none';
 		let runs = Math.max(prev?.runs ?? 0, incoming.records[arena.id].runs);
 
 		for (const row of scores) {
@@ -80,6 +84,9 @@ function reconcileShooterRecords(
 			if (typeof k === 'number' && Number.isInteger(k) && k >= 0 && k <= 50_000) {
 				bestKills = Math.max(bestKills, k);
 			}
+			if (isShooterRank(row.meta.rank)) {
+				bestRank = bestShooterRank(bestRank, row.meta.rank);
+			}
 			runs = Math.max(runs, 1);
 		}
 
@@ -88,6 +95,7 @@ function reconcileShooterRecords(
 			bestWave,
 			bestKills,
 			medal: bestScore > 0 ? evaluateShooterMedal(bestScore, arena.id) : 'none',
+			bestRank,
 			runs
 		};
 		nextRecords[arena.id] = derived;
@@ -189,6 +197,33 @@ export const shooterServerPlugin: GameServerPlugin = {
 		);
 		if (score > maxPossible) return null;
 
+		const rawPeakCombo = raw.meta.peakCombo;
+		if (
+			rawPeakCombo !== undefined &&
+			(typeof rawPeakCombo !== 'number' ||
+				!Number.isInteger(rawPeakCombo) ||
+				rawPeakCombo < 0 ||
+				rawPeakCombo > 20)
+		) {
+			return null;
+		}
+		if (raw.meta.rank !== undefined && !isShooterRank(raw.meta.rank)) {
+			return null;
+		}
+		const peakCombo = typeof rawPeakCombo === 'number' ? rawPeakCombo : undefined;
+		const canonicalRank =
+			peakCombo !== undefined
+				? computeShooterRank({ wave, wavesCleared, accuracyPct, peakCombo, kills })
+				: undefined;
+		// Reject forged rank claims that exceed the server-recomputed canonical rank
+		if (
+			raw.meta.rank !== undefined &&
+			canonicalRank !== undefined &&
+			raw.meta.rank !== canonicalRank
+		) {
+			return null;
+		}
+
 		const medal = evaluateShooterMedal(score, arenaId);
 		return {
 			boardKey: arenaId,
@@ -205,7 +240,8 @@ export const shooterServerPlugin: GameServerPlugin = {
 				barrelKills,
 				durationMs,
 				accuracyPct,
-				medal
+				medal,
+				...(canonicalRank !== undefined ? { peakCombo, rank: canonicalRank } : {})
 			}
 		};
 	},

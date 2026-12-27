@@ -236,6 +236,7 @@ export function createShooterPools(): ShooterPools {
 			pickedUp: null,
 			dodged: false,
 			playerHurt: false,
+			sniperLocked: false,
 			bossEnraged: false,
 			bossDefeated: false,
 			bossX: 0,
@@ -331,6 +332,7 @@ export function clearEventsInPlace(events: ShooterStepEvents): void {
 	events.pickedUp = null;
 	events.dodged = false;
 	events.playerHurt = false;
+	events.sniperLocked = false;
 	events.bossEnraged = false;
 	events.bossDefeated = false;
 	events.waveCleared = false;

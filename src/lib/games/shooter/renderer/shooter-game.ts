@@ -1,7 +1,8 @@
 import { requestGameFrame, retireGameFrame } from '#lib/platform/engine/runtime-resources.js';
 import { createRankedRun } from '#lib/platform/progression/ranked-run.js';
 import { guardGameCallback } from '#lib/platform/engine/runtime-recovery.js';
-import type { ShooterArenaId, ShooterMedal } from '#lib/games/shooter/game/types.js';
+import type { ShooterArenaId, ShooterMedal, ShooterRank } from '#lib/games/shooter/game/types.js';
+import { SHOOTER_MIN_RUN_DURATION_MS } from '#lib/games/shooter/game/rules.js';
 import { WEAPON_SPECS } from '#lib/games/shooter/game/weapons.js';
 import { ShooterSimulation } from '#lib/games/shooter/game/engine.js';
 import {
@@ -61,7 +62,10 @@ export function createShooterGame(): PlayableGame {
 	let activeAccount: string | null = null;
 	let ranked: ReturnType<typeof createRankedRun> | undefined;
 	let lastMedal: ShooterMedal = 'none';
+	let lastRank: ShooterRank = 'none';
 	let lastIsNewBest = false;
+	let waveBreatherUntilMs = 0;
+	let waveBreatherTimer: ReturnType<typeof setTimeout> | null = null;
 	let initAbort: AbortController | null = null;
 	let cleanupListeners: (() => void) | null = null;
 	let unregisterBridge: (() => void) | null = null;
@@ -75,12 +79,21 @@ export function createShooterGame(): PlayableGame {
 	function choosePerk(slot: number): boolean {
 		if (sim.getPhase() !== 'wave-clear') return false;
 		if (sim.choosePerk(slot)) {
+			clearWaveBreather();
 			inputCtrl.resetAll();
 			renderOverlay();
 			startLoop();
 		}
 		return true;
 	}
+	function clearWaveBreather(): void {
+		if (waveBreatherTimer !== null) {
+			clearTimeout(waveBreatherTimer);
+			waveBreatherTimer = null;
+		}
+		waveBreatherUntilMs = 0;
+	}
+
 	function stopLoop(): void {
 		if (rafId !== 0) {
 			cancelAnimationFrame(rafId);
@@ -100,7 +113,9 @@ export function createShooterGame(): PlayableGame {
 			save,
 			summary,
 			medal: lastMedal,
-			isNewBest: lastIsNewBest
+			rank: lastRank,
+			isNewBest: lastIsNewBest,
+			showWaveBreather: phase === 'wave-clear' && performance.now() < waveBreatherUntilMs
 		});
 		touch?.syncVisibility(phase === 'playing');
 		notifyShell?.();
@@ -109,7 +124,9 @@ export function createShooterGame(): PlayableGame {
 	function startArenaRun(arenaId: ShooterArenaId): void {
 		if (scene?.isContextLost()) return;
 		lastMedal = 'none';
+		lastRank = 'none';
 		lastIsNewBest = false;
+		clearWaveBreather();
 		hitstopRemaining = 0;
 		inputCtrl.resetAll();
 		sim.startRun(arenaId, Date.now() & 0x7fffffff, save.selectedWeaponId);
@@ -143,16 +160,24 @@ export function createShooterGame(): PlayableGame {
 			barrelKills: summary.barrelKills,
 			shotsFired: summary.shotsFired,
 			shotsHit: summary.shotsHit,
-			durationMs: summary.elapsedMs
+			durationMs: summary.elapsedMs,
+			peakCombo: summary.peakCombo
 		};
 		const outcome = recordShooterRun(save, report);
 		save = outcome.save;
 		lastMedal = outcome.medal;
+		lastRank = outcome.rank;
 		lastIsNewBest = outcome.isNewBest;
 		stateController?.save(save);
 		void stateController?.sync();
 
-		if (summary.kills > 0) void ranked?.finish(createShooterScoreSubmission(report));
+		if (
+			summary.kills > 0 &&
+			summary.score >= 50 &&
+			summary.elapsedMs >= SHOOTER_MIN_RUN_DURATION_MS
+		) {
+			void ranked?.finish(createShooterScoreSubmission(report));
+		}
 		renderOverlay();
 	}
 
@@ -233,6 +258,50 @@ export function createShooterGame(): PlayableGame {
 			scene?.triggerShake(8.5, 0.18);
 			hitstopRemaining = Math.max(hitstopRemaining, 0.045);
 		}
+		if (events.grenadeThrown && !muted) {
+			platformAudio.playSynthTone({
+				fromFreq: 240,
+				toFreq: 520,
+				durationSec: 0.11,
+				volume: 0.18,
+				type: 'sine'
+			});
+		}
+		if (events.sniperLocked && !muted) {
+			platformAudio.playSynthTone({
+				fromFreq: 980,
+				toFreq: 1320,
+				durationSec: 0.09,
+				volume: 0.16,
+				type: 'square'
+			});
+		}
+		if (events.bossEnraged) {
+			if (!muted) {
+				platformAudio.playSynthTone({
+					fromFreq: 150,
+					toFreq: 72,
+					durationSec: 0.42,
+					volume: 0.28,
+					type: 'sawtooth'
+				});
+			}
+			scene?.triggerShake(10, 0.28);
+			hitstopRemaining = Math.max(hitstopRemaining, 0.055);
+		}
+		if (events.bossDefeated) {
+			if (!muted) {
+				platformAudio.playSynthTone({
+					fromFreq: 220,
+					toFreq: 55,
+					durationSec: 0.55,
+					volume: 0.3,
+					type: 'sawtooth'
+				});
+			}
+			scene?.triggerShake(12, 0.36);
+			hitstopRemaining = Math.max(hitstopRemaining, 0.055);
+		}
 		if (events.pickedUp && !muted) platformAudio.play('shooter', 'pickup_ammo');
 		if (events.waveCleared && !muted) platformAudio.play('shooter', 'wave_clear');
 		if (events.playerHurt) {
@@ -286,8 +355,14 @@ export function createShooterGame(): PlayableGame {
 		if (sim.getPhase() === 'wave-clear') {
 			stopLoop();
 			inputCtrl.resetAll();
+			clearWaveBreather();
+			waveBreatherUntilMs = performance.now() + 1400;
 			scene.render(sim.getSnapshot(), 1, 0, false);
 			renderOverlay();
+			waveBreatherTimer = setTimeout(() => {
+				waveBreatherTimer = null;
+				if (!destroyed && sim.getPhase() === 'wave-clear') renderOverlay();
+			}, 1420);
 			return;
 		}
 		if (isActivePlay()) {
@@ -382,6 +457,9 @@ export function createShooterGame(): PlayableGame {
 				},
 				onReload: () => {
 					if (isActivePlay()) inputCtrl.queueReload();
+				},
+				onThrowGrenade: () => {
+					if (isActivePlay()) inputCtrl.queueGrenade();
 				}
 			});
 
@@ -477,6 +555,7 @@ export function createShooterGame(): PlayableGame {
 		},
 		destroy() {
 			destroyed = true;
+			clearWaveBreather();
 			ranked?.dispose();
 			initAbort?.abort();
 			initAbort = null;

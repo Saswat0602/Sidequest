@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { computeShooterRank } from '#lib/games/shooter/game/rules.js';
 import {
 	createDefaultShooterSave,
 	createShooterScoreSubmission,
@@ -6,6 +7,7 @@ import {
 	mergeShooterSaves,
 	parseShooterSave,
 	recordShooterRun,
+	SHOOTER_SAVE_SCHEMA_VERSION,
 	shooterSaveDescriptor
 } from '#lib/games/shooter/progression/save.js';
 
@@ -106,5 +108,76 @@ describe('Shooter progression save & score builder', () => {
 			accuracyPct: 100,
 			medal: 'silver'
 		});
+	});
+
+	it('migrates v1 saves safely to v2 and computes deterministic S/A/B/C rank grades', () => {
+		const v1Legacy = {
+			schemaVersion: 1,
+			selectedArenaId: 'reactor',
+			selectedWeaponId: 'smg',
+			muted: false,
+			records: {
+				reactor: { bestScore: 4_500, bestWave: 4, bestKills: 29, medal: 'silver', runs: 3 }
+			}
+		};
+		const migrated = parseShooterSave(v1Legacy);
+		expect(migrated.schemaVersion).toBe(SHOOTER_SAVE_SCHEMA_VERSION);
+		expect(migrated.records.reactor).toEqual({
+			bestScore: 4_500,
+			bestWave: 4,
+			bestKills: 29,
+			medal: 'silver',
+			bestRank: 'none',
+			runs: 3
+		});
+
+		expect(
+			computeShooterRank({ wave: 6, wavesCleared: 5, accuracyPct: 80, peakCombo: 14, kills: 60 })
+		).toBe('S');
+		expect(
+			computeShooterRank({ wave: 4, wavesCleared: 3, accuracyPct: 60, peakCombo: 5, kills: 30 })
+		).toBe('A');
+		expect(
+			computeShooterRank({ wave: 2, wavesCleared: 1, accuracyPct: 45, peakCombo: 3, kills: 10 })
+		).toBe('B');
+		expect(
+			computeShooterRank({ wave: 1, wavesCleared: 0, accuracyPct: 20, peakCombo: 1, kills: 2 })
+		).toBe('C');
+		expect(
+			computeShooterRank({ wave: 1, wavesCleared: 0, accuracyPct: 0, peakCombo: 0, kills: 0 })
+		).toBe('none');
+
+		const outcome = recordShooterRun(migrated, {
+			arenaId: 'reactor',
+			score: 9_000,
+			wave: 6,
+			wavesCleared: 5,
+			kills: 60,
+			critKills: 12,
+			barrelKills: 5,
+			shotsFired: 100,
+			shotsHit: 80,
+			durationMs: 90_000,
+			peakCombo: 14
+		});
+		expect(outcome.rank).toBe('S');
+		expect(outcome.save.records.reactor.bestRank).toBe('S');
+		expect(outcome.save.schemaVersion).toBe(2);
+
+		const v2Sub = createShooterScoreSubmission({
+			arenaId: 'reactor',
+			score: 9_000,
+			wave: 6,
+			wavesCleared: 5,
+			kills: 60,
+			critKills: 12,
+			barrelKills: 5,
+			shotsFired: 100,
+			shotsHit: 80,
+			durationMs: 90_000,
+			peakCombo: 14
+		});
+		expect(v2Sub.meta?.rank).toBe('S');
+		expect(v2Sub.meta?.peakCombo).toBe(14);
 	});
 });

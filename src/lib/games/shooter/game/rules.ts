@@ -1,5 +1,10 @@
 import { getShooterArena } from '#lib/games/shooter/game/arenas.js';
-import type { EnemyKind, ShooterArenaId, ShooterMedal } from '#lib/games/shooter/game/types.js';
+import type {
+	EnemyKind,
+	ShooterArenaId,
+	ShooterMedal,
+	ShooterRank
+} from '#lib/games/shooter/game/types.js';
 import { ENEMY_SPECS } from '#lib/games/shooter/game/weapons.js';
 
 export const SHOOTER_MIN_RUN_DURATION_MS = 6_000;
@@ -78,6 +83,52 @@ export function evaluateShooterMedal(score: number, arenaId: ShooterArenaId): Sh
 	if (score >= parMedals.silver) return 'silver';
 	if (score >= parMedals.bronze) return 'bronze';
 	return 'none';
+}
+
+const RANK_ORDER: Readonly<Record<ShooterRank, number>> = {
+	none: 0,
+	C: 1,
+	B: 2,
+	A: 3,
+	S: 4
+};
+
+export function isShooterRank(value: unknown): value is ShooterRank {
+	return typeof value === 'string' && Object.hasOwn(RANK_ORDER, value);
+}
+
+export function bestShooterRank(a: ShooterRank, b: ShooterRank): ShooterRank {
+	return RANK_ORDER[a] >= RANK_ORDER[b] ? a : b;
+}
+
+export function computeShooterRank(input: {
+	readonly wave: number;
+	readonly wavesCleared: number;
+	readonly accuracyPct: number;
+	readonly peakCombo: number;
+	readonly kills: number;
+}): ShooterRank {
+	if (input.kills <= 0) return 'none';
+	const safeWave = Math.max(1, input.wave);
+	const safeCleared = Math.max(0, input.wavesCleared);
+	const safeAcc = Math.max(0, Math.min(100, input.accuracyPct));
+	const safeCombo = Math.max(0, Math.min(20, input.peakCombo));
+	const wavePts = Math.min(45, safeCleared * 9 + (safeWave > safeCleared ? 2 : 0));
+	const accPts = Math.min(30, Math.round(safeAcc * 0.42));
+	const comboPts = Math.min(25, safeCombo * 2);
+	const rating = wavePts + accPts + comboPts;
+	if (rating >= 78) return 'S';
+	if (rating >= 55) return 'A';
+	if (rating >= 32) return 'B';
+	return 'C';
+}
+
+export function streakLabelForCount(count: number): string {
+	if (count >= 5) return 'RAMPAGE';
+	if (count === 4) return 'QUAD KILL';
+	if (count === 3) return 'TRIPLE KILL';
+	if (count === 2) return 'DOUBLE KILL';
+	return '';
 }
 
 export function formatShooterScore(score: number): string {

@@ -573,10 +573,14 @@ function stepSniperSpecial(
 		e.windup = SNIPER_LOCK_SEC;
 	}
 	// Track player during first 0.45s, then lock angle for final 0.35s dodge window
+	const prevWindup = e.windup;
 	if (e.windup > 0.35 && los) {
 		e.aimAngle = Math.atan2(player.y - e.y, player.x - e.x);
 	}
 	e.windup = Math.max(0, e.windup - dt);
+	if (prevWindup > 0.35 && e.windup <= 0.35) {
+		pools.events.sniperLocked = true;
+	}
 	e.telegraphRatio = 1 - e.windup / SNIPER_LOCK_SEC;
 	if (e.windup > 0) return true;
 	e.telegraphRatio = 0;

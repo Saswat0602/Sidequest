@@ -66,7 +66,7 @@ export class ShooterDecalPool {
 		s.rotation = ((this.cursor * 47) % 360) * (Math.PI / 180);
 		s.scale.set(scale);
 		s.tint = 0xffffff;
-		s.alpha = 0.72;
+		s.alpha = 0.54;
 		s.visible = true;
 	}
 

@@ -58,10 +58,13 @@ export class ShooterTouchControls {
 		this.moveKnob = leftStick.knob;
 
 		const rightGroup = document.createElement('div');
-		rightGroup.className = 'flex items-end gap-2.5';
+		rightGroup.className = 'flex items-end gap-2';
 
 		const actions = document.createElement('div');
-		actions.className = 'pointer-events-auto flex flex-col gap-1.5';
+		actions.className =
+			'pointer-events-auto absolute inset-x-0 bottom-[106px] flex flex-row justify-center gap-1.5 sm:inset-x-auto sm:right-2 sm:bottom-[106px] sm:flex-row sm:gap-1';
+		this.container.className =
+			'pointer-events-none absolute inset-x-3 bottom-3 z-15 hidden items-end justify-between select-none';
 		actions.append(
 			this.makeActionButton('Grenade', 'shooter-touch-grenade', () => {
 				this.state.grenadePressed = true;
@@ -121,7 +124,7 @@ export class ShooterTouchControls {
 		const pad = document.createElement('div');
 		pad.setAttribute('data-testid', testId);
 		pad.className =
-			'pointer-events-auto relative flex h-24 w-24 items-center justify-center rounded-full border border-(--ka-border-strong) bg-(--ka-surface)/80 backdrop-blur-sm';
+			'pointer-events-auto relative flex h-24 w-24 items-center justify-center rounded-full border border-(--ka-border-strong) bg-(--ka-surface)/88';
 		pad.style.touchAction = 'none';
 
 		const text = document.createElement('span');
@@ -147,7 +150,7 @@ export class ShooterTouchControls {
 		btn.textContent = label;
 		btn.setAttribute('data-testid', testId);
 		btn.className =
-			'min-h-9 min-w-14 cursor-pointer rounded-lg border border-(--ka-border) bg-(--ka-surface)/92 px-2.5 py-1 text-[11px] font-semibold text-(--ka-ink) backdrop-blur-sm active:bg-(--ka-subtle)';
+			'min-h-9 min-w-14 cursor-pointer rounded-lg border border-(--ka-border) bg-(--ka-surface)/94 px-2.5 py-1 text-[11px] font-semibold text-(--ka-ink) active:bg-(--ka-subtle)';
 		btn.addEventListener('pointerdown', (e) => {
 			e.stopPropagation();
 			btn.blur();
