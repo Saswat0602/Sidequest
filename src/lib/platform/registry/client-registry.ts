@@ -181,6 +181,12 @@ const CLIENT_RUNTIME_REGISTRY: Readonly<Record<string, ClientGameRuntimeEntry>> 
 		async () =>
 			(await import('#lib/games/ricochet-breaker/progression/save.js'))
 				.ricochetBreakerSaveDescriptor
+	),
+	'flip-slice': createImperativeRuntimeEntry(
+		'flip-slice',
+		async () =>
+			(await import('#lib/games/flip-slice/renderer/flip-slice-game.js')).createFlipSliceGame(),
+		async () => (await import('#lib/games/flip-slice/progression/save.js')).flipSliceSaveDescriptor
 	)
 };
 

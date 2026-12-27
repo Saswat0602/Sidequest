@@ -550,6 +550,45 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			],
 			emptyText: 'No volleys logged yet.'
 		}
+	}),
+	defineGame({
+		slug: 'flip-slice',
+		title: 'Flip Slice',
+		version: '1.0.0',
+		engine: 'canvas2d',
+		enabled: true,
+		genre: 'Angular Blade Arcade',
+		categories: ['Arcade', 'Physics', 'Action'],
+		viewportMode: 'fill',
+		status: 'playable',
+		audioPack: 'flip-slice',
+		tagline:
+			'Flip a weighted blade through target corridors, ignite Fever mode, and stick the ×10 Bonus Tower.',
+		theme: GAME_ACCENT_PRESETS.crimson,
+		inputSupport: touchAndKeyboard(false),
+		highlights: ['3-point blade physics', '12 stages & Endless', '6 unlockable blades'],
+		controlsSummary: 'Space / W / ↑ / Tap to Flip · P Pause · R Instant Retry',
+		controls: [
+			{ keys: ['Space', 'W', '↑'], action: 'Flip Blade' },
+			{ keys: ['Tap'], action: 'Touch Flip' },
+			{ keys: ['P', 'Esc'], action: 'Pause' },
+			{ keys: ['R'], action: 'Instant Retry' }
+		],
+		leaderboard: {
+			tabTestId: 'board-tab-flip-slice',
+			tableLabel: 'Flip Slice rankings',
+			primaryOptions: [
+				{ id: 'campaign', label: 'Campaign' },
+				{ id: 'endless', label: 'Endless' }
+			],
+			playerColumnLabel: 'Slicer',
+			scoreColumnLabel: 'Score',
+			metaColumns: [
+				{ key: 'stage', label: 'Stage', fallback: '1' },
+				{ key: 'medal', label: 'Medal', fallback: 'none' }
+			],
+			emptyText: 'No runs sliced yet.'
+		}
 	})
 ];
 

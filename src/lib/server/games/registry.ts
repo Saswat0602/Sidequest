@@ -12,7 +12,8 @@ const PLUGIN_LOADERS: Readonly<Record<string, () => Promise<GameServerPlugin>>> 
 	'space-waves': async () => (await import('./space-waves-plugin.js')).spaceWavesServerPlugin,
 	'stack-tower': async () => (await import('./stack-tower-plugin.js')).stackTowerServerPlugin,
 	'ricochet-breaker': async () =>
-		(await import('./ricochet-breaker-plugin.js')).ricochetBreakerServerPlugin
+		(await import('./ricochet-breaker-plugin.js')).ricochetBreakerServerPlugin,
+	'flip-slice': async () => (await import('./flip-slice-plugin.js')).flipSliceServerPlugin
 };
 
 const pluginCache = new Map<string, Promise<GameServerPlugin | null>>();

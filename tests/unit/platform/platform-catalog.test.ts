@@ -38,7 +38,8 @@ describe('Platform game catalog, theme & storage helpers', () => {
 			'nebula-dash',
 			'space-waves',
 			'stack-tower',
-			'ricochet-breaker'
+			'ricochet-breaker',
+			'flip-slice'
 		]);
 
 		const accents = new Set(Object.values(GAME_ACCENT_PRESETS).map((p) => p.accent));
