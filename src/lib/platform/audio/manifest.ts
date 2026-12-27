@@ -305,6 +305,36 @@ export const AUDIO_PACK_CUES = {
 		'miss_fail',
 		'new_record',
 		'ui_start'
+	],
+	'ricochet-breaker': [
+		'bgm_menu',
+		'bgm_gameplay',
+		'bgm_danger_low',
+		'bgm_gameover_stinger',
+		'aim_tick',
+		'launch_volley',
+		'launch_ball_tick',
+		'wall_bounce',
+		'brick_hit_01',
+		'brick_hit_02',
+		'brick_hit_03',
+		'brick_hit_04',
+		'brick_hit_05',
+		'brick_hit_06',
+		'brick_hit_07',
+		'brick_hit_08',
+		'brick_break',
+		'brick_armor_hit',
+		'plus_ball_pickup',
+		'powerup_laser_row',
+		'powerup_bomb_blast',
+		'powerup_scatter',
+		'combo_surge',
+		'fast_forward',
+		'balls_recall',
+		'row_descend',
+		'danger_alert',
+		'stage_clear'
 	]
 } as const;
 
@@ -320,7 +350,8 @@ export const ACTIVE_AUDIO_PACKS = [
 	'shooter',
 	'nebula-dash',
 	'space-waves',
-	'stack-tower'
+	'stack-tower',
+	'ricochet-breaker'
 ] as const;
 export type ActiveAudioPackId = (typeof ACTIVE_AUDIO_PACKS)[number];
 
@@ -362,6 +393,14 @@ export const DEFERRED_AUDIO_CUES: Readonly<Partial<Record<AudioPackId, readonly 
 		'perfect_max_fever',
 		'milestone_10',
 		'new_record'
+	],
+	'ricochet-breaker': [
+		'bgm_menu',
+		'bgm_gameplay',
+		'bgm_danger_low',
+		'bgm_gameover_stinger',
+		'combo_surge',
+		'stage_clear'
 	]
 };
 
@@ -385,6 +424,7 @@ const SLUG_TO_AUDIO_PACK: Readonly<Record<string, AudioPackId | null>> = {
 	'nebula-dash': 'nebula-dash',
 	'space-waves': 'space-waves',
 	'stack-tower': 'stack-tower',
+	'ricochet-breaker': 'ricochet-breaker',
 	tetris: 'arcade1-10',
 	snake: 'arcade1-10',
 	suika: 'arcade1-10',

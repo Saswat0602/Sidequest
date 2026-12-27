@@ -321,14 +321,14 @@ _(Does not overwrite existing Nebula Dash [`tasks/todo.md`](./todo.md).)_
 
 **Acceptance criteria:**
 
-- [ ] 4 BGM/stinger tracks (`bgm_menu`, `bgm_gameplay`, `bgm_danger_low`, `bgm_gameover_stinger`) + 24 unique SFX exist as `.ogg` + `.mp3` in `static/audio/ricochet-breaker/`.
-- [ ] `bgm_gameplay`, `bgm_danger_low`, `bgm_gameover_stinger`, and `stage_clear` are deferred in `DEFERRED_AUDIO_CUES`.
-- [ ] Pack `.ogg` total `<= 450_000` bytes in `PACK_OGG_BUDGET_BYTES['ricochet-breaker']`.
-- [ ] `audio-manifest.test.ts` passes with updated `totalFiles`.
+- [x] 4 BGM/stinger tracks (`bgm_menu`, `bgm_gameplay`, `bgm_danger_low`, `bgm_gameover_stinger`) + 24 unique SFX exist as `.ogg` + `.mp3` in `static/audio/ricochet-breaker/`.
+- [x] `bgm_gameplay`, `bgm_danger_low`, `bgm_gameover_stinger`, and `stage_clear` are deferred in `DEFERRED_AUDIO_CUES`.
+- [x] Pack `.ogg` total `<= 450_000` bytes in `PACK_OGG_BUDGET_BYTES['ricochet-breaker']`.
+- [x] `audio-manifest.test.ts` passes with updated `totalFiles`.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/platform/audio-manifest.test.ts`
+- [x] Tests pass: `npm run test:unit -- tests/unit/platform/audio-manifest.test.ts`
 
 **Dependencies:** Checkpoint B
 

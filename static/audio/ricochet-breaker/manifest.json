@@ -1,0 +1,198 @@
+{
+  "bgm_menu": {
+    "src": "/audio/ricochet-breaker/bgm_menu.ogg",
+    "loop": true,
+    "volume": 0.36,
+    "jitter": 0,
+    "description": "Title & mode select loop (108 BPM)"
+  },
+  "bgm_gameplay": {
+    "src": "/audio/ricochet-breaker/bgm_gameplay.ogg",
+    "loop": true,
+    "volume": 0.4,
+    "jitter": 0,
+    "description": "Core brick-breaking loop (124 BPM)"
+  },
+  "bgm_danger_low": {
+    "src": "/audio/ricochet-breaker/bgm_danger_low.ogg",
+    "loop": true,
+    "volume": 0.42,
+    "jitter": 0,
+    "description": "Urgent danger-row loop (132 BPM)"
+  },
+  "bgm_gameover_stinger": {
+    "src": "/audio/ricochet-breaker/bgm_gameover_stinger.ogg",
+    "loop": false,
+    "volume": 0.72,
+    "jitter": 0,
+    "description": "Bricks breached bottom stinger"
+  },
+  "aim_tick": {
+    "src": "/audio/ricochet-breaker/aim_tick.ogg",
+    "loop": false,
+    "volume": 0.25,
+    "jitter": 0.04,
+    "description": "Subtle tick while aiming"
+  },
+  "launch_volley": {
+    "src": "/audio/ricochet-breaker/launch_volley.ogg",
+    "loop": false,
+    "volume": 0.7,
+    "jitter": 0.04,
+    "description": "Initial volley launch burst"
+  },
+  "launch_ball_tick": {
+    "src": "/audio/ricochet-breaker/launch_ball_tick.ogg",
+    "loop": false,
+    "volume": 0.3,
+    "jitter": 0.05,
+    "description": "Rapid emitter pip per ball fired"
+  },
+  "wall_bounce": {
+    "src": "/audio/ricochet-breaker/wall_bounce.ogg",
+    "loop": false,
+    "volume": 0.34,
+    "jitter": 0.05,
+    "description": "Wall rebound tick"
+  },
+  "brick_hit_01": {
+    "src": "/audio/ricochet-breaker/brick_hit_01.ogg",
+    "loop": false,
+    "volume": 0.5,
+    "jitter": 0.03,
+    "description": "Brick hit combo step 1"
+  },
+  "brick_hit_02": {
+    "src": "/audio/ricochet-breaker/brick_hit_02.ogg",
+    "loop": false,
+    "volume": 0.5,
+    "jitter": 0.03,
+    "description": "Brick hit combo step 2"
+  },
+  "brick_hit_03": {
+    "src": "/audio/ricochet-breaker/brick_hit_03.ogg",
+    "loop": false,
+    "volume": 0.52,
+    "jitter": 0.03,
+    "description": "Brick hit combo step 3"
+  },
+  "brick_hit_04": {
+    "src": "/audio/ricochet-breaker/brick_hit_04.ogg",
+    "loop": false,
+    "volume": 0.52,
+    "jitter": 0.03,
+    "description": "Brick hit combo step 4"
+  },
+  "brick_hit_05": {
+    "src": "/audio/ricochet-breaker/brick_hit_05.ogg",
+    "loop": false,
+    "volume": 0.54,
+    "jitter": 0.03,
+    "description": "Brick hit combo step 5"
+  },
+  "brick_hit_06": {
+    "src": "/audio/ricochet-breaker/brick_hit_06.ogg",
+    "loop": false,
+    "volume": 0.54,
+    "jitter": 0.03,
+    "description": "Brick hit combo step 6"
+  },
+  "brick_hit_07": {
+    "src": "/audio/ricochet-breaker/brick_hit_07.ogg",
+    "loop": false,
+    "volume": 0.56,
+    "jitter": 0.03,
+    "description": "Brick hit combo step 7"
+  },
+  "brick_hit_08": {
+    "src": "/audio/ricochet-breaker/brick_hit_08.ogg",
+    "loop": false,
+    "volume": 0.58,
+    "jitter": 0.03,
+    "description": "Brick hit combo step 8"
+  },
+  "brick_break": {
+    "src": "/audio/ricochet-breaker/brick_break.ogg",
+    "loop": false,
+    "volume": 0.78,
+    "jitter": 0.05,
+    "description": "Brick shattered at 0 HP"
+  },
+  "brick_armor_hit": {
+    "src": "/audio/ricochet-breaker/brick_armor_hit.ogg",
+    "loop": false,
+    "volume": 0.62,
+    "jitter": 0.04,
+    "description": "Armored brick metallic clink"
+  },
+  "plus_ball_pickup": {
+    "src": "/audio/ricochet-breaker/plus_ball_pickup.ogg",
+    "loop": false,
+    "volume": 0.82,
+    "jitter": 0.02,
+    "description": "Extra +1 ball orb pickup"
+  },
+  "powerup_laser_row": {
+    "src": "/audio/ricochet-breaker/powerup_laser_row.ogg",
+    "loop": false,
+    "volume": 0.84,
+    "jitter": 0.03,
+    "description": "Row/column laser beam trigger"
+  },
+  "powerup_bomb_blast": {
+    "src": "/audio/ricochet-breaker/powerup_bomb_blast.ogg",
+    "loop": false,
+    "volume": 0.88,
+    "jitter": 0.04,
+    "description": "3x3 bomb brick detonation"
+  },
+  "powerup_scatter": {
+    "src": "/audio/ricochet-breaker/powerup_scatter.ogg",
+    "loop": false,
+    "volume": 0.78,
+    "jitter": 0.04,
+    "description": "Scatter deflector orb hit"
+  },
+  "combo_surge": {
+    "src": "/audio/ricochet-breaker/combo_surge.ogg",
+    "loop": false,
+    "volume": 0.84,
+    "jitter": 0,
+    "description": "20+/50+ ricochet combo milestone"
+  },
+  "fast_forward": {
+    "src": "/audio/ricochet-breaker/fast_forward.ogg",
+    "loop": false,
+    "volume": 0.72,
+    "jitter": 0,
+    "description": "2x fast-forward toggle"
+  },
+  "balls_recall": {
+    "src": "/audio/ricochet-breaker/balls_recall.ogg",
+    "loop": false,
+    "volume": 0.74,
+    "jitter": 0,
+    "description": "Recall all active balls"
+  },
+  "row_descend": {
+    "src": "/audio/ricochet-breaker/row_descend.ogg",
+    "loop": false,
+    "volume": 0.6,
+    "jitter": 0.02,
+    "description": "Bricks descend one row"
+  },
+  "danger_alert": {
+    "src": "/audio/ricochet-breaker/danger_alert.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0,
+    "description": "Danger zone warning pulse"
+  },
+  "stage_clear": {
+    "src": "/audio/ricochet-breaker/stage_clear.ogg",
+    "loop": false,
+    "volume": 0.9,
+    "jitter": 0,
+    "description": "All-Clear board bonus fanfare"
+  }
+}
