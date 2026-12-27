@@ -109,12 +109,27 @@ export function bakeShooterAtlas(renderer: Renderer, palette: ShooterPalette) {
 				drawPickupEntity(g, { active: true, kind: 'ammo', x: 0, y: 0, pulsePhase: 0 }, palette)
 			)
 		};
-		const barrel = drawTile((g) =>
-			drawBarrelEntity(g, { active: true, x: 0, y: 0, hpRatio: 1, fuseFlash: 0 }, palette)
-		);
-		drawTile((g) =>
-			drawBarrelEntity(g, { active: true, x: 0, y: 0, hpRatio: 1, fuseFlash: 1 }, palette)
-		);
+		const drawBarrelPair = (kind: 'fuel' | 'cryo' | 'shock'): number => {
+			const first = drawTile((g) =>
+				drawBarrelEntity(g, { active: true, kind, x: 0, y: 0, hpRatio: 1, fuseFlash: 0 }, palette)
+			);
+			drawTile((g) =>
+				drawBarrelEntity(g, { active: true, kind, x: 0, y: 0, hpRatio: 1, fuseFlash: 1 }, palette)
+			);
+			return first;
+		};
+		const barrels = {
+			fuel: drawBarrelPair('fuel'),
+			cryo: drawBarrelPair('cryo'),
+			shock: drawBarrelPair('shock')
+		};
+		const grenade = drawTile((g) => {
+			g.circle(0, 0, 7)
+				.fill({ color: 0x3b4d3f })
+				.stroke({ width: 1.8, color: palette.playerStroke });
+			g.rect(-3, -9, 6, 4).fill({ color: 0x1f2421 });
+			g.circle(0, 0, 2.5).fill({ color: 0xe05a55 });
+		});
 		const projectiles = new Map<number, number>();
 		for (const [fromPlayer, radius, colorHex] of [
 			[true, 4.2, 0xf5c948],
@@ -175,7 +190,8 @@ export function bakeShooterAtlas(renderer: Renderer, palette: ShooterPalette) {
 			enemies,
 			player,
 			pickups,
-			barrel,
+			barrels,
+			grenade,
 			projectiles,
 			digits,
 			warningRing,

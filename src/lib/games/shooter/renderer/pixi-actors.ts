@@ -77,6 +77,9 @@ export class ShooterActorSprites {
 	}));
 	private readonly bolts = Array.from({ length: MAX_PROJECTILES }, createSprite);
 	private readonly sparkSprites = Array.from({ length: MAX_SPARKS }, createLineSprite);
+	private readonly grenadeBody = createSprite();
+	private readonly grenadeRing = createSprite();
+	private readonly grenadeShadow = createSprite();
 	private readonly player = new ShooterPlayerSprites();
 	private atlas: ReturnType<typeof bakeShooterAtlas> | null = null;
 	private sparkIndex = 0;
@@ -100,7 +103,15 @@ export class ShooterActorSprites {
 		for (const beam of this.beams) this.root.addChild(beam.edge, beam.core);
 		for (const enemy of this.enemies)
 			this.root.addChild(enemy.warning, enemy.ring, enemy.body, enemy.track, enemy.hp);
-		this.root.addChild(...this.bolts, ...this.sparkSprites, this.player.root, this.effects.root);
+		this.root.addChild(
+			...this.bolts,
+			this.grenadeRing,
+			this.grenadeShadow,
+			this.grenadeBody,
+			...this.sparkSprites,
+			this.player.root,
+			this.effects.root
+		);
 	}
 
 	refreshTextures(renderer: Renderer, palette: ShooterPalette): void {
@@ -150,12 +161,13 @@ export class ShooterActorSprites {
 			if (!barrel.active) continue;
 			placeSprite(
 				sprite,
-				atlas.tiles[atlas.barrel + (barrel.fuseFlash > 0 ? 1 : 0)],
+				atlas.tiles[atlas.barrels[barrel.kind] + (barrel.fuseFlash > 0 ? 1 : 0)],
 				barrel.x,
 				barrel.y
 			);
 			visible += 1;
 		}
+		this.updateGrenade(snap, atlas);
 		this.updateEffects(snap, atlas);
 		this.effects.update(dt, atlas, palette);
 		visible += this.updateEnemies(snap, atlas, alpha, palette);
@@ -253,7 +265,12 @@ export class ShooterActorSprites {
 			body.alpha = 1;
 			body.scale.set(1);
 			body.visible = true;
-			body.tint = enemy.kind === 'juggernaut' && enemy.bossPhase === 2 ? 0xffb8b4 : 0xffffff;
+			body.tint =
+				enemy.chillRatio > 0
+					? 0x8dd3ff
+					: enemy.kind === 'juggernaut' && enemy.bossPhase === 2
+						? 0xffb8b4
+						: 0xffffff;
 			hp.visible = track.visible = enemy.hpRatio < 1;
 			const alert = enemy.telegraphRatio > 0;
 			ring.visible = alert && enemy.kind === 'bomber';
@@ -314,6 +331,22 @@ export class ShooterActorSprites {
 			}
 		}
 		return visible;
+	}
+
+	private updateGrenade(snap: ShooterSnapshot, atlas: ReturnType<typeof bakeShooterAtlas>): void {
+		const g = snap.grenade;
+		this.grenadeBody.visible = this.grenadeRing.visible = this.grenadeShadow.visible = g.active;
+		if (!g.active) return;
+		placeSprite(this.grenadeRing, atlas.tiles[atlas.warningRing], g.x, g.y);
+		const pulse = 0.85 + Math.sin((1 - g.fuseRatio) * Math.PI * 10) * 0.12;
+		this.grenadeRing.scale.set((g.blastRadius / 30) * pulse);
+		this.grenadeRing.tint = 0xe05a55;
+		this.grenadeRing.alpha = 0.35 + (1 - g.fuseRatio) * 0.55;
+		placeSprite(this.grenadeShadow, atlas.tiles[atlas.scorch], g.x, g.y + 4);
+		this.grenadeShadow.scale.set(0.28);
+		this.grenadeShadow.alpha = 0.4;
+		placeSprite(this.grenadeBody, atlas.tiles[atlas.grenade], g.x, g.y - g.z);
+		this.grenadeBody.rotation = (1 - g.fuseRatio) * Math.PI * 5;
 	}
 
 	private updateProjectiles(

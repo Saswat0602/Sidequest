@@ -12,6 +12,7 @@ export interface ShooterTouchInputState {
 	firePressed: boolean;
 	dodgePressed: boolean;
 	reloadPressed: boolean;
+	grenadePressed: boolean;
 	cycleWeaponDelta: -1 | 0 | 1;
 }
 
@@ -48,10 +49,12 @@ export class ShooterInputController {
 	private firePressedQueued = false;
 	private reloadQueued = false;
 	private dodgeQueued = false;
+	private grenadeQueued = false;
 	private switchWeaponQueued: WeaponId | null = null;
 	private cycleDeltaQueued: -1 | 0 | 1 = 0;
 	private prevPadDodge = false;
 	private prevPadReload = false;
+	private prevPadGrenade = false;
 	private prevPadSwap = false;
 	private prevPadFire = false;
 
@@ -73,16 +76,22 @@ export class ShooterInputController {
 		this.reloadQueued = true;
 	}
 
+	queueGrenade(): void {
+		this.grenadeQueued = true;
+	}
+
 	resetAll(): void {
 		this.heldKeys.clear();
 		this.mouseFiring = false;
 		this.firePressedQueued = false;
 		this.reloadQueued = false;
 		this.dodgeQueued = false;
+		this.grenadeQueued = false;
 		this.switchWeaponQueued = null;
 		this.cycleDeltaQueued = 0;
 		this.prevPadDodge = false;
 		this.prevPadReload = false;
+		this.prevPadGrenade = false;
 		this.prevPadSwap = false;
 		this.prevPadFire = false;
 	}
@@ -110,6 +119,7 @@ export class ShooterInputController {
 				if (slot) this.switchWeaponQueued = slot;
 				else if (e.code === 'KeyQ') this.cycleDeltaQueued = 1;
 				else if (e.code === 'KeyE') this.reloadQueued = true;
+				else if (e.code === 'KeyG') this.grenadeQueued = true;
 				else if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
 					this.dodgeQueued = true;
 				}
@@ -137,7 +147,7 @@ export class ShooterInputController {
 				this.mouseFiring = true;
 				this.firePressedQueued = true;
 			} else if (e.button === 2) {
-				this.reloadQueued = true;
+				this.grenadeQueued = true;
 			}
 		};
 
@@ -215,12 +225,14 @@ export class ShooterInputController {
 		let firePressed = this.firePressedQueued;
 		let reloadPressed = this.reloadQueued;
 		let dodgePressed = this.dodgeQueued;
+		let grenadePressed = this.grenadeQueued;
 		let cycleDelta = this.cycleDeltaQueued;
 		const switchWeapon = this.switchWeaponQueued;
 
 		this.firePressedQueued = false;
 		this.reloadQueued = false;
 		this.dodgeQueued = false;
+		this.grenadeQueued = false;
 		this.cycleDeltaQueued = 0;
 		this.switchWeaponQueued = null;
 
@@ -251,6 +263,10 @@ export class ShooterInputController {
 			if (reloadBtn && !this.prevPadReload) reloadPressed = true;
 			this.prevPadReload = reloadBtn;
 
+			const grenadeBtn = Boolean(pad.buttons[4]?.pressed);
+			if (grenadeBtn && !this.prevPadGrenade) grenadePressed = true;
+			this.prevPadGrenade = grenadeBtn;
+
 			const swapBtn = Boolean(pad.buttons[5]?.pressed);
 			if (swapBtn && !this.prevPadSwap) cycleDelta = 1;
 			this.prevPadSwap = swapBtn;
@@ -270,6 +286,7 @@ export class ShooterInputController {
 			if (touch.firePressed) firePressed = true;
 			if (touch.dodgePressed) dodgePressed = true;
 			if (touch.reloadPressed) reloadPressed = true;
+			if (touch.grenadePressed) grenadePressed = true;
 			if (touch.cycleWeaponDelta !== 0) cycleDelta = touch.cycleWeaponDelta;
 		}
 
@@ -281,6 +298,7 @@ export class ShooterInputController {
 		out.firePressed = firePressed;
 		out.reloadPressed = reloadPressed;
 		out.dodgePressed = dodgePressed;
+		out.grenadePressed = grenadePressed;
 		out.switchWeapon = switchWeapon;
 		out.cycleWeaponDelta = cycleDelta;
 	}
@@ -307,6 +325,7 @@ export function createInputFrame(): ShooterInputFrame {
 		firePressed: false,
 		reloadPressed: false,
 		dodgePressed: false,
+		grenadePressed: false,
 		switchWeapon: null,
 		cycleWeaponDelta: 0
 	};

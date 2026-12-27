@@ -182,9 +182,22 @@ export function createShooterGame(): PlayableGame {
 		}
 		if (events.barrelExploded) {
 			if (!muted) platformAudio.play('shooter', 'barrel_explode', { pan: panForX(events.barrelX) });
-			scene?.emitSparks(events.barrelX, events.barrelY, 16, 280, 0xdb8c5a);
-			scene?.triggerShake(9, 0.2);
-			hitstopRemaining = Math.max(hitstopRemaining, 0.032);
+			const sparkColor =
+				events.barrelKind === 'cryo'
+					? 0x8dd3ff
+					: events.barrelKind === 'shock'
+						? 0x7dd3fc
+						: 0xdb8c5a;
+			scene?.emitSparks(events.barrelX, events.barrelY, 18, 280, sparkColor);
+			scene?.triggerShake(events.barrelKind === 'fuel' ? 9 : 6.5, 0.2);
+			hitstopRemaining = Math.max(hitstopRemaining, events.barrelKind === 'fuel' ? 0.032 : 0.02);
+		}
+		if (events.grenadeExploded) {
+			if (!muted)
+				platformAudio.play('shooter', 'barrel_explode', { pan: panForX(events.grenadeX) });
+			scene?.emitSparks(events.grenadeX, events.grenadeY, 22, 310, 0xe8a44a);
+			scene?.triggerShake(8.5, 0.18);
+			hitstopRemaining = Math.max(hitstopRemaining, 0.035);
 		}
 		if (events.pickedUp && !muted) platformAudio.play('shooter', 'pickup_ammo');
 		if (events.waveCleared && !muted) platformAudio.play('shooter', 'wave_clear');
@@ -227,6 +240,7 @@ export function createShooterGame(): PlayableGame {
 				events.hitEnemy ||
 				events.killBurstCount > 0 ||
 				events.barrelExploded ||
+				events.grenadeExploded ||
 				events.bossDefeated
 			) {
 				scene?.emitCombat(events, snapBefore.player);

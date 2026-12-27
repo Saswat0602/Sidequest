@@ -15,6 +15,7 @@ export const EMPTY_SHOOTER_TOUCH_STATE: ShooterTouchInputState = {
 	firePressed: false,
 	dodgePressed: false,
 	reloadPressed: false,
+	grenadePressed: false,
 	cycleWeaponDelta: 0
 };
 
@@ -41,6 +42,7 @@ export class ShooterTouchControls {
 		firePressed: false,
 		dodgePressed: false,
 		reloadPressed: false,
+		grenadePressed: false,
 		cycleWeaponDelta: 0
 	};
 
@@ -61,6 +63,9 @@ export class ShooterTouchControls {
 		const actions = document.createElement('div');
 		actions.className = 'pointer-events-auto flex flex-col gap-1.5';
 		actions.append(
+			this.makeActionButton('Grenade', 'shooter-touch-grenade', () => {
+				this.state.grenadePressed = true;
+			}),
 			this.makeActionButton('Roll', 'shooter-touch-roll', () => {
 				this.state.dodgePressed = true;
 			}),
@@ -96,6 +101,7 @@ export class ShooterTouchControls {
 		this.state.firePressed = false;
 		this.state.dodgePressed = false;
 		this.state.reloadPressed = false;
+		this.state.grenadePressed = false;
 		this.state.cycleWeaponDelta = 0;
 		return snapshot;
 	}

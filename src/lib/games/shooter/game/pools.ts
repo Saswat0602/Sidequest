@@ -35,6 +35,7 @@ export interface InternalEnemy extends EnemySnapshot {
 	windup: number;
 	charge: number;
 	spawnTimer: number;
+	chillTimer: number;
 	strafeSign: number;
 	strafeTimer: number;
 	staggerTimer: number;
@@ -98,6 +99,7 @@ export function createShooterPools(): ShooterPools {
 			hitFlash: 0,
 			telegraphRatio: 0,
 			spawnRatio: 0,
+			chillRatio: 0,
 			bossPhase: 0,
 			hp: 0,
 			maxHp: 46,
@@ -107,6 +109,7 @@ export function createShooterPools(): ShooterPools {
 			windup: 0,
 			charge: 0,
 			spawnTimer: 0,
+			chillTimer: 0,
 			strafeSign: 1,
 			strafeTimer: 1.5,
 			staggerTimer: 0,
@@ -140,6 +143,7 @@ export function createShooterPools(): ShooterPools {
 	for (let i = 0; i < MAX_BARRELS; i++) {
 		barrels.push({
 			active: false,
+			kind: 'fuel',
 			x: 0,
 			y: 0,
 			hpRatio: 1,
@@ -218,8 +222,13 @@ export function createShooterPools(): ShooterPools {
 			critKill: false,
 			critKillX: 600,
 			barrelExploded: false,
+			barrelKind: 'fuel',
 			barrelX: 0,
 			barrelY: 0,
+			grenadeThrown: false,
+			grenadeExploded: false,
+			grenadeX: 0,
+			grenadeY: 0,
 			pickedUp: null,
 			dodged: false,
 			playerHurt: false,
@@ -249,6 +258,7 @@ export function createInitialPlayerSnapshot(arena: ShooterArenaDef): PlayerSnaps
 		reloadProgress: 0,
 		rolling: false,
 		rollCooldownRatio: 1,
+		grenadeCooldownRatio: 1,
 		invulnerable: false,
 		hurtFlash: 0
 	};
@@ -274,6 +284,7 @@ export function resetBarrelsInPool(barrels: InternalBarrel[], arena: ShooterAren
 			const def = arena.barrels[i];
 			const b = barrels[i];
 			b.active = true;
+			b.kind = i === 1 ? 'cryo' : i === 3 ? 'shock' : 'fuel';
 			b.x = def.x;
 			b.y = def.y;
 			b.hp = BARREL_HP;
@@ -302,6 +313,9 @@ export function clearEventsInPlace(events: ShooterStepEvents): void {
 	events.killBurstCount = 0;
 	events.critKill = false;
 	events.barrelExploded = false;
+	events.barrelKind = 'fuel';
+	events.grenadeThrown = false;
+	events.grenadeExploded = false;
 	events.pickedUp = null;
 	events.dodged = false;
 	events.playerHurt = false;

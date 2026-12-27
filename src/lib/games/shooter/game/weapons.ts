@@ -13,6 +13,20 @@ export const BARREL_HP = 25;
 export const BARREL_BLAST_RADIUS = 152;
 export const BARREL_BLAST_DAMAGE = 170;
 export const BARREL_CHAIN_DELAY_SEC = 0.08;
+export const CRYO_BLAST_RADIUS = 175;
+export const CRYO_BLAST_DAMAGE = 65;
+export const CRYO_CHILL_SEC = 3.5;
+export const CRYO_SLOW_MULT = 0.65;
+export const SHOCK_ARC_RADIUS = 220;
+export const SHOCK_ARC_DAMAGE = 110;
+export const SHOCK_MAX_TARGETS = 4;
+
+export const GRENADE_COOLDOWN_SEC = 8;
+export const GRENADE_FUSE_SEC = 1.05;
+export const GRENADE_BLAST_RADIUS = 148;
+export const GRENADE_BLAST_DAMAGE = 210;
+export const GRENADE_MAX_DIST = 420;
+export const GRENADE_RADIUS = 7;
 
 export const PICKUP_RADIUS = 19;
 export const PICKUP_LIFETIME_SEC = 14;

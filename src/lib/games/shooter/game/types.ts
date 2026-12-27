@@ -11,6 +11,8 @@ export type EnemyKind =
 
 export type PickupKind = 'ammo' | 'medkit';
 
+export type BarrelKind = 'fuel' | 'cryo' | 'shock';
+
 export interface WeaponSpec {
 	readonly id: WeaponId;
 	readonly slot: 1 | 2 | 3 | 4;
@@ -96,6 +98,7 @@ export interface ShooterInputFrame {
 	firePressed: boolean;
 	reloadPressed: boolean;
 	dodgePressed: boolean;
+	grenadePressed: boolean;
 	switchWeapon: WeaponId | null;
 	cycleWeaponDelta: -1 | 0 | 1;
 }
@@ -120,6 +123,7 @@ export interface PlayerSnapshot {
 	reloadProgress: number;
 	rolling: boolean;
 	rollCooldownRatio: number;
+	grenadeCooldownRatio: number;
 	invulnerable: boolean;
 	hurtFlash: number;
 }
@@ -137,6 +141,7 @@ export interface EnemySnapshot {
 	hitFlash: number;
 	telegraphRatio: number;
 	spawnRatio: number;
+	chillRatio: number;
 	bossPhase: 0 | 1 | 2;
 }
 
@@ -155,10 +160,20 @@ export interface ProjectileSnapshot {
 
 export interface BarrelSnapshot {
 	active: boolean;
+	kind: BarrelKind;
 	x: number;
 	y: number;
 	hpRatio: number;
 	fuseFlash: number;
+}
+
+export interface GrenadeSnapshot {
+	active: boolean;
+	x: number;
+	y: number;
+	z: number;
+	fuseRatio: number;
+	blastRadius: number;
 }
 
 export interface PickupSnapshot {
@@ -210,8 +225,13 @@ export interface ShooterStepEvents {
 	critKill: boolean;
 	critKillX: number;
 	barrelExploded: boolean;
+	barrelKind: BarrelKind;
 	barrelX: number;
 	barrelY: number;
+	grenadeThrown: boolean;
+	grenadeExploded: boolean;
+	grenadeX: number;
+	grenadeY: number;
 	pickedUp: PickupKind | null;
 	dodged: boolean;
 	playerHurt: boolean;
@@ -247,6 +267,7 @@ export interface ShooterHudSummary {
 	reloadProgress: number;
 	cooldown: number;
 	rollReadyRatio: number;
+	grenadeReadyRatio: number;
 	perks: import('./perks.js').RunPerks;
 	comboCount: number;
 	weaponMags: Readonly<Record<WeaponId, WeaponInventoryState>>;
@@ -261,5 +282,6 @@ export interface ShooterSnapshot {
 	readonly pickups: readonly PickupSnapshot[];
 	readonly beams: readonly BeamTraceSnapshot[];
 	readonly explosions: readonly ExplosionRingSnapshot[];
+	readonly grenade: GrenadeSnapshot;
 	readonly summary: ShooterHudSummary;
 }

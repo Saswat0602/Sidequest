@@ -24,6 +24,8 @@ import {
 	ENEMY_SPECS,
 	BOMBER_RADIUS,
 	CHARGE_DISTANCE,
+	CRYO_CHILL_SEC,
+	CRYO_SLOW_MULT,
 	MAX_BARRELS,
 	MAX_ENEMIES,
 	MAX_PROJECTILES,
@@ -308,6 +310,12 @@ export function stepEnemiesCombat(
 			continue;
 		}
 		e.spawnRatio = 0;
+		if (e.chillTimer > 0) {
+			e.chillTimer = Math.max(0, e.chillTimer - dt);
+			e.chillRatio = e.chillTimer / CRYO_CHILL_SEC;
+		} else {
+			e.chillRatio = 0;
+		}
 		if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 6);
 		if (e.staggerTimer > 0) {
 			e.staggerTimer = Math.max(0, e.staggerTimer - dt);
@@ -367,8 +375,11 @@ export function stepEnemiesCombat(
 			sepVy = sepScratch.y * SEPARATION_SPEED;
 		}
 
-		enemyPosScratch.x = e.x + ((moveX * speedScale + perpX) * spec.speed + sepVx + e.knockVx) * dt;
-		enemyPosScratch.y = e.y + ((moveY * speedScale + perpY) * spec.speed + sepVy + e.knockVy) * dt;
+		const chillMult = e.chillTimer > 0 ? CRYO_SLOW_MULT : 1;
+		enemyPosScratch.x =
+			e.x + ((moveX * speedScale + perpX) * spec.speed * chillMult + sepVx + e.knockVx) * dt;
+		enemyPosScratch.y =
+			e.y + ((moveY * speedScale + perpY) * spec.speed * chillMult + sepVy + e.knockVy) * dt;
 		e.knockVx *= Math.max(0, 1 - dt * 10);
 		e.knockVy *= Math.max(0, 1 - dt * 10);
 

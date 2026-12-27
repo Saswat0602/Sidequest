@@ -145,8 +145,11 @@ export class ShooterPixiScene {
 			const ejectY = player.y + Math.sin(perp) * (10 + Math.random() * 8);
 			this.decals.stampCasing(atlas, ejectX, ejectY, player.aimAngle + (Math.random() - 0.5) * 1.6);
 		}
-		if (events.barrelExploded && atlas) {
+		if (events.barrelExploded && atlas && events.barrelKind === 'fuel') {
 			this.decals.stampScorch(atlas, events.barrelX, events.barrelY, 1.85);
+		}
+		if (events.grenadeExploded && atlas) {
+			this.decals.stampScorch(atlas, events.grenadeX, events.grenadeY, 1.75);
 		}
 		if (events.bossDefeated && atlas) {
 			this.decals.stampScorch(atlas, events.bossX, events.bossY, 2.4);

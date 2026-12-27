@@ -5,6 +5,9 @@ import {
 	BARREL_BLAST_RADIUS,
 	BARREL_CHAIN_DELAY_SEC,
 	BARREL_HP,
+	CRYO_BLAST_DAMAGE,
+	CRYO_BLAST_RADIUS,
+	CRYO_CHILL_SEC,
 	MAX_BARRELS,
 	MAX_BEAMS,
 	MAX_ENEMIES,
@@ -15,6 +18,9 @@ import {
 	PICKUP_RADIUS,
 	PLAYER_MAX_HP,
 	PLAYER_RADIUS,
+	SHOCK_ARC_DAMAGE,
+	SHOCK_ARC_RADIUS,
+	SHOCK_MAX_TARGETS,
 	WEAPON_ORDER,
 	WEAPON_SPECS
 } from '#lib/games/shooter/game/weapons.js';
@@ -67,11 +73,51 @@ function detonateBarrelInPool(
 	b.active = false;
 	b.detonating = false;
 	pools.events.barrelExploded = true;
+	pools.events.barrelKind = b.kind;
 	pools.events.barrelX = b.x;
 	pools.events.barrelY = b.y;
-	spawnExplosionInPool(pools, b.x, b.y, BARREL_BLAST_RADIUS);
 
-	const blastSq = BARREL_BLAST_RADIUS * BARREL_BLAST_RADIUS;
+	if (b.kind === 'cryo') {
+		detonateCryoCanister(pools, b, damageEnemy);
+	} else if (b.kind === 'shock') {
+		detonateShockNode(pools, b, damageEnemy);
+	} else {
+		spawnExplosionInPool(pools, b.x, b.y, BARREL_BLAST_RADIUS);
+		const blastSq = BARREL_BLAST_RADIUS * BARREL_BLAST_RADIUS;
+		for (let i = 0; i < MAX_ENEMIES; i++) {
+			const e = pools.enemies[i];
+			if (!e.active || e.spawnTimer > 0) continue;
+			const dx = e.x - b.x;
+			const dy = e.y - b.y;
+			const dSq = dx * dx + dy * dy;
+			if (dSq > blastSq) continue;
+			const d = Math.sqrt(dSq) || 1;
+			const falloff = 1 - (d / BARREL_BLAST_RADIUS) * 0.45;
+			const dmg = Math.round(BARREL_BLAST_DAMAGE * falloff);
+			damageEnemy(i, dmg, dx / d, dy / d, 320, false, true);
+		}
+	}
+
+	const chainSq = BARREL_BLAST_RADIUS * BARREL_BLAST_RADIUS;
+	for (let i = 0; i < MAX_BARRELS; i++) {
+		const other = pools.barrels[i];
+		if (!other.active || other.detonating || other === b) continue;
+		const dx = other.x - b.x;
+		const dy = other.y - b.y;
+		if (dx * dx + dy * dy <= chainSq) {
+			other.detonating = true;
+			other.chainTimer = BARREL_CHAIN_DELAY_SEC;
+		}
+	}
+}
+
+function detonateCryoCanister(
+	pools: ShooterPools,
+	b: InternalBarrel,
+	damageEnemy: EnemyDamageHandler
+): void {
+	spawnExplosionInPool(pools, b.x, b.y, CRYO_BLAST_RADIUS);
+	const blastSq = CRYO_BLAST_RADIUS * CRYO_BLAST_RADIUS;
 	for (let i = 0; i < MAX_ENEMIES; i++) {
 		const e = pools.enemies[i];
 		if (!e.active || e.spawnTimer > 0) continue;
@@ -79,21 +125,36 @@ function detonateBarrelInPool(
 		const dy = e.y - b.y;
 		const dSq = dx * dx + dy * dy;
 		if (dSq > blastSq) continue;
+		e.chillTimer = CRYO_CHILL_SEC;
+		e.chillRatio = 1;
 		const d = Math.sqrt(dSq) || 1;
-		const falloff = 1 - (d / BARREL_BLAST_RADIUS) * 0.45;
-		const dmg = Math.round(BARREL_BLAST_DAMAGE * falloff);
-		damageEnemy(i, dmg, dx / d, dy / d, 320, false, true);
+		damageEnemy(i, CRYO_BLAST_DAMAGE, dx / d, dy / d, 120, false, true);
 	}
+}
 
-	for (let i = 0; i < MAX_BARRELS; i++) {
-		const other = pools.barrels[i];
-		if (!other.active || other.detonating || other === b) continue;
-		const dx = other.x - b.x;
-		const dy = other.y - b.y;
-		if (dx * dx + dy * dy <= blastSq) {
-			other.detonating = true;
-			other.chainTimer = BARREL_CHAIN_DELAY_SEC;
-		}
+function detonateShockNode(
+	pools: ShooterPools,
+	b: InternalBarrel,
+	damageEnemy: EnemyDamageHandler
+): void {
+	spawnExplosionInPool(pools, b.x, b.y, 124);
+	const arcSq = SHOCK_ARC_RADIUS * SHOCK_ARC_RADIUS;
+	let hits = 0;
+	let prevX = b.x;
+	let prevY = b.y;
+	for (let i = 0; i < MAX_ENEMIES && hits < SHOCK_MAX_TARGETS; i++) {
+		const e = pools.enemies[i];
+		if (!e.active || e.spawnTimer > 0) continue;
+		const dx = e.x - b.x;
+		const dy = e.y - b.y;
+		const dSq = dx * dx + dy * dy;
+		if (dSq > arcSq) continue;
+		spawnBeamInPool(pools, prevX, prevY, e.x, e.y, 0x7dd3fc);
+		prevX = e.x;
+		prevY = e.y;
+		const d = Math.sqrt(dSq) || 1;
+		damageEnemy(i, SHOCK_ARC_DAMAGE, dx / d, dy / d, 200, false, true);
+		hits += 1;
 	}
 }
 

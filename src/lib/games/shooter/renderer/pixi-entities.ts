@@ -72,7 +72,9 @@ export function drawPickupEntity(g: Graphics, pk: PickupSnapshot, p: ShooterPale
 export function drawBarrelEntity(g: Graphics, b: BarrelSnapshot, p: ShooterPalette): void {
 	const r = BARREL_RADIUS;
 	const k = r * 0.62;
-	const fill = b.fuseFlash > 0 ? 0xf5c948 : p.barrelFill;
+	const baseFill = b.kind === 'cryo' ? 0x2c6e91 : b.kind === 'shock' ? 0x3b4252 : p.barrelFill;
+	const stripeFill = b.kind === 'cryo' ? 0x9be2ff : b.kind === 'shock' ? 0x7dd3fc : p.barrelStripe;
+	const fill = b.fuseFlash > 0 ? 0xf5c948 : baseFill;
 
 	// Ground shadow
 	g.ellipse(b.x + 3, b.y + 4, r, r * 0.85).fill({ color: p.wallShadow, alpha: 0.48 });
@@ -90,13 +92,27 @@ export function drawBarrelEntity(g: Graphics, b: BarrelSnapshot, p: ShooterPalet
 		.fill({ color: fill })
 		.stroke({ width: 2.2, color: p.playerStroke });
 
-	// Hazard band + lid rim + valve cap
-	g.rect(b.x - r + 2, b.y - 4, r * 2 - 4, 8).fill({ color: p.barrelStripe, alpha: 0.92 });
-	g.moveTo(b.x, b.y - 5)
-		.lineTo(b.x + 5, b.y + 4)
-		.lineTo(b.x - 5, b.y + 4)
-		.closePath()
-		.fill({ color: 0x141413 });
+	// Hazard band + distinct glyph per prop kind
+	g.rect(b.x - r + 2, b.y - 4, r * 2 - 4, 8).fill({ color: stripeFill, alpha: 0.92 });
+	if (b.kind === 'cryo') {
+		g.rect(b.x - 1.5, b.y - 8, 3, 16).fill({ color: 0xe6f7ff });
+		g.rect(b.x - 8, b.y - 1.5, 16, 3).fill({ color: 0xe6f7ff });
+	} else if (b.kind === 'shock') {
+		g.moveTo(b.x - 3, b.y - 8)
+			.lineTo(b.x + 3, b.y - 1)
+			.lineTo(b.x - 1, b.y - 1)
+			.lineTo(b.x + 4, b.y + 8)
+			.lineTo(b.x - 3, b.y + 1)
+			.lineTo(b.x + 1, b.y + 1)
+			.closePath()
+			.fill({ color: 0x0f172a });
+	} else {
+		g.moveTo(b.x, b.y - 5)
+			.lineTo(b.x + 5, b.y + 4)
+			.lineTo(b.x - 5, b.y + 4)
+			.closePath()
+			.fill({ color: 0x141413 });
+	}
 	g.rect(b.x + 4, b.y - 11, 5, 4).fill({ color: 0x141413 });
 }
 

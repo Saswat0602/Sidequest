@@ -11,6 +11,12 @@ import {
 	stepProjectilesCombat,
 	type CombatCallbacks
 } from '#lib/games/shooter/game/combat.js';
+import {
+	createGrenadeState,
+	resetGrenadeState,
+	stepGrenade,
+	tryThrowGrenade
+} from '#lib/games/shooter/game/gadgets.js';
 import { ArenaNavigationGrid } from '#lib/games/shooter/game/navigation.js';
 import {
 	stepPlayerFire,
@@ -54,6 +60,7 @@ import {
 import {
 	COMBO_WINDOW_SEC,
 	ENEMY_SPECS,
+	GRENADE_COOLDOWN_SEC,
 	MAX_BEAMS,
 	MAX_EXPLOSIONS,
 	PLAYER_MAX_HP,
@@ -68,6 +75,7 @@ export class ShooterSimulation {
 	private rngSeed = 0x51de9e57;
 	private readonly player: PlayerSnapshot;
 	private readonly pools: ShooterPools;
+	private readonly grenade = createGrenadeState();
 	private readonly nav = new ArenaNavigationGrid();
 	private readonly playerRt: PlayerStepRuntime = {
 		fireCooldown: 0,
@@ -135,6 +143,7 @@ export class ShooterSimulation {
 			pickups: this.pools.pickups,
 			beams: this.pools.beams,
 			explosions: this.pools.explosions,
+			grenade: this.grenade,
 			summary: this.summary
 		};
 		this.resetArenaState(true);
@@ -233,6 +242,23 @@ export class ShooterSimulation {
 			this.rng,
 			this.combatCallbacks
 		);
+		if (input.grenadePressed) {
+			tryThrowGrenade(
+				this.grenade,
+				this.player.x,
+				this.player.y,
+				this.player.aimX,
+				this.player.aimY,
+				this.pools
+			);
+		}
+		stepGrenade(this.grenade, this.arena, this.pools, dt, (idx, dmg, dx, dy, kb, crit, barrel) => {
+			applyDamageToEnemyAt(this.pools, idx, dmg, dx, dy, kb, crit, barrel, this.combatCallbacks);
+		});
+		this.player.grenadeCooldownRatio = Math.max(
+			0,
+			1 - this.grenade.cooldownTimer / GRENADE_COOLDOWN_SEC
+		);
 		stepBarrelsInPool(this.pools, dt, (idx, dmg, dx, dy, kb, crit, barrel) => {
 			applyDamageToEnemyAt(this.pools, idx, dmg, dx, dy, kb, crit, barrel, this.combatCallbacks);
 		});
@@ -269,6 +295,7 @@ export class ShooterSimulation {
 			reloadProgress: 0,
 			cooldown: 0,
 			rollReadyRatio: 1,
+			grenadeReadyRatio: 1,
 			perks: this.pools.perks,
 			comboCount: 0,
 			weaponMags: this.pools.weaponMags
@@ -288,6 +315,7 @@ export class ShooterSimulation {
 		this.playerRt.iframesTimer = 0;
 		this.playerRt.shotsFired = 0;
 		resetPoolsForArena(this.pools, this.arena);
+		resetGrenadeState(this.grenade);
 		this.nav.configure(this.arena);
 		this.nav.updateTarget(this.player.x, this.player.y, true);
 		if (previewOnly) this.phase = 'menu';
@@ -437,6 +465,7 @@ export class ShooterSimulation {
 		this.summary.reloadProgress = this.player.reloadProgress;
 		this.summary.cooldown = this.playerRt.fireCooldown;
 		this.summary.rollReadyRatio = this.player.rollCooldownRatio;
+		this.summary.grenadeReadyRatio = this.player.grenadeCooldownRatio;
 
 		this.summary.comboCount = this.comboCount;
 	}

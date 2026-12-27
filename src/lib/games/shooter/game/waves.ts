@@ -58,6 +58,8 @@ export function spawnWaveEnemyInPool(
 	slot.charge = 0;
 	slot.spawnTimer = ENEMY_SPAWN_DELAY_SEC;
 	slot.spawnRatio = 1;
+	slot.chillTimer = 0;
+	slot.chillRatio = 0;
 	slot.bossPhase = kind === 'juggernaut' ? 1 : 0;
 	slot.staggerTimer = 0;
 	slot.bossSummoned = false;
@@ -124,6 +126,8 @@ export function spawnBossMinionsInPool(
 		slot.charge = 0;
 		slot.spawnTimer = ENEMY_SPAWN_DELAY_SEC;
 		slot.spawnRatio = 1;
+		slot.chillTimer = 0;
+		slot.chillRatio = 0;
 		slot.bossPhase = 0;
 		slot.staggerTimer = 0;
 		slot.bossSummoned = false;

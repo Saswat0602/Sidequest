@@ -134,13 +134,13 @@ Source plan: [`tasks/shooter-v2-plan.md`](./shooter-v2-plan.md)
 
 **Acceptance criteria:**
 
-- [ ] Pressing `G` / Right-Click throws a grenade toward the cursor with visible fuse ring and detonation knockback.
-- [ ] Cryo blast slows affected enemies visibly (frost tint) and Shock Nodes chain up to 4 targets.
-- [ ] Touch UI exposes a dedicated Gadget button during active play.
+- [x] Pressing `G` / Right-Click throws a grenade toward the cursor with visible fuse ring and detonation knockback.
+- [x] Cryo blast slows affected enemies visibly (frost tint) and Shock Nodes chain up to 4 targets.
+- [x] Touch UI exposes a dedicated Gadget button during active play.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/shooter/gadgets-and-props.test.ts`
+- [x] Tests pass: `npm run test:unit -- tests/unit/shooter/gadgets-and-props.test.ts`
 
 **Dependencies:** Task S4
 

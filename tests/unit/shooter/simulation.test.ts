@@ -14,6 +14,7 @@ function emptyInput(overrides: Partial<ShooterInputFrame> = {}): ShooterInputFra
 		firePressed: false,
 		reloadPressed: false,
 		dodgePressed: false,
+		grenadePressed: false,
 		switchWeapon: null,
 		cycleWeaponDelta: 0,
 		...overrides

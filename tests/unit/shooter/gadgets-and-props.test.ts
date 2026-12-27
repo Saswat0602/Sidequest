@@ -1,0 +1,158 @@
+import { describe, expect, it, vi } from 'vitest';
+import { getShooterArena } from '#lib/games/shooter/game/arenas.js';
+import { damageBarrelInPool, stepBarrelsInPool } from '#lib/games/shooter/game/barrels.js';
+import { stepEnemiesCombat } from '#lib/games/shooter/game/combat.js';
+import {
+	createGrenadeState,
+	stepGrenade,
+	tryThrowGrenade
+} from '#lib/games/shooter/game/gadgets.js';
+import {
+	createInitialPlayerSnapshot,
+	createShooterPools,
+	resetBarrelsInPool
+} from '#lib/games/shooter/game/pools.js';
+import {
+	CRYO_CHILL_SEC,
+	CRYO_SLOW_MULT,
+	ENEMY_SPECS,
+	GRENADE_COOLDOWN_SEC,
+	SHOCK_MAX_TARGETS
+} from '#lib/games/shooter/game/weapons.js';
+import { FIXED_DT } from '#lib/platform/loop.js';
+
+describe('Shooter gadgets & interactive arena props', () => {
+	it('throws a frag grenade with cooldown, bounces once off walls, arcs, and detonates AoE', () => {
+		const arena = getShooterArena('warehouse');
+		const pools = createShooterPools();
+		const g = createGrenadeState();
+
+		expect(tryThrowGrenade(g, 600, 120, 600, 0, pools)).toBe(true);
+		expect(g.active).toBe(true);
+		expect(g.cooldownTimer).toBe(GRENADE_COOLDOWN_SEC);
+		expect(pools.events.grenadeThrown).toBe(true);
+		// Second throw blocked while active / cooling down
+		expect(tryThrowGrenade(g, 600, 120, 600, 200, pools)).toBe(false);
+
+		const enemy = pools.enemies[0];
+		Object.assign(enemy, {
+			active: true,
+			kind: 'rusher',
+			x: 600,
+			y: 90,
+			hp: 60,
+			maxHp: 60,
+			radius: ENEMY_SPECS.rusher.radius,
+			spawnTimer: 0,
+			spawnRatio: 0
+		});
+
+		const onDmg = vi.fn((idx: number, dmg: number) => {
+			pools.enemies[idx].hp -= dmg;
+		});
+
+		let sawArc = false;
+		let sawBounce = false;
+		let prevVy = g.vy;
+		for (let i = 0; i < 80; i++) {
+			stepGrenade(g, arena, pools, FIXED_DT, onDmg);
+			if (g.z > 10) sawArc = true;
+			if (g.active && prevVy < 0 && g.vy > 0) sawBounce = true;
+			prevVy = g.vy;
+		}
+		expect(sawArc).toBe(true);
+		expect(sawBounce).toBe(true);
+		expect(g.active).toBe(false);
+		expect(pools.events.grenadeExploded).toBe(true);
+		expect(onDmg).toHaveBeenCalled();
+		expect(enemy.hp).toBeLessThan(60);
+	});
+
+	it('chills enemies via Cryo canister and slows them by 35%', () => {
+		const arena = getShooterArena('warehouse');
+		const pools = createShooterPools();
+		resetBarrelsInPool(pools.barrels, arena);
+		const cryo = pools.barrels.find((b) => b.active && b.kind === 'cryo');
+		expect(cryo).toBeDefined();
+		if (!cryo) return;
+
+		const enemy = pools.enemies[0];
+		Object.assign(enemy, {
+			active: true,
+			kind: 'rusher',
+			x: cryo.x + 40,
+			y: cryo.y,
+			hp: 200,
+			maxHp: 200,
+			radius: ENEMY_SPECS.rusher.radius,
+			spawnTimer: 0,
+			spawnRatio: 0,
+			chillTimer: 0,
+			chillRatio: 0
+		});
+
+		damageBarrelInPool(pools, cryo, 50);
+		stepBarrelsInPool(pools, FIXED_DT, (idx, dmg) => {
+			pools.enemies[idx].hp -= dmg;
+		});
+		expect(enemy.chillTimer).toBeCloseTo(CRYO_CHILL_SEC);
+		expect(enemy.chillRatio).toBe(1);
+
+		// Compare 1-tick displacement of chilled vs unchilled rusher
+		const normal = pools.enemies[1];
+		Object.assign(normal, {
+			active: true,
+			kind: 'rusher',
+			x: enemy.x,
+			y: enemy.y + 80,
+			hp: 200,
+			maxHp: 200,
+			radius: ENEMY_SPECS.rusher.radius,
+			spawnTimer: 0,
+			spawnRatio: 0,
+			chillTimer: 0,
+			chillRatio: 0
+		});
+		const player = createInitialPlayerSnapshot(arena);
+		player.x = enemy.x - 200;
+		player.y = enemy.y;
+		const startX = enemy.x;
+		const startY = enemy.y;
+		const normalStartY = normal.y;
+		const cb = { onEnemyKilled: vi.fn(), onPlayerHit: vi.fn(), onShotLanded: vi.fn() };
+		stepEnemiesCombat(pools, arena, player, FIXED_DT, cb);
+		const chilledMove = Math.hypot(enemy.x - startX, enemy.y - startY);
+		const normalMove = Math.hypot(normal.x - startX, normal.y - normalStartY);
+		expect(chilledMove).toBeLessThan(normalMove * (CRYO_SLOW_MULT + 0.08));
+	});
+
+	it('arcs Shock Node lightning to at most 4 nearby enemies', () => {
+		const arena = getShooterArena('warehouse');
+		const pools = createShooterPools();
+		resetBarrelsInPool(pools.barrels, arena);
+		const shock = pools.barrels.find((b) => b.active && b.kind === 'shock');
+		expect(shock).toBeDefined();
+		if (!shock) return;
+
+		for (let i = 0; i < 6; i++) {
+			const e = pools.enemies[i];
+			Object.assign(e, {
+				active: true,
+				kind: 'rusher',
+				x: shock.x + (i - 2.5) * 28,
+				y: shock.y + 30,
+				hp: 200,
+				maxHp: 200,
+				radius: ENEMY_SPECS.rusher.radius,
+				spawnTimer: 0,
+				spawnRatio: 0
+			});
+		}
+
+		const hitFn = vi.fn();
+		damageBarrelInPool(pools, shock, 50);
+		stepBarrelsInPool(pools, FIXED_DT, hitFn);
+		expect(hitFn).toHaveBeenCalledTimes(SHOCK_MAX_TARGETS);
+		expect(pools.beams.filter((b) => b.active)).toHaveLength(SHOCK_MAX_TARGETS);
+	});
+});
