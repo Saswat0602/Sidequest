@@ -80,7 +80,8 @@ function injectStyles(): void {
 .tt-endless-row{grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 18px;border-radius:10px;border:1px solid var(--ka-border,#2c2c28);background:rgba(26,26,24,0.96);border-left:3px solid #a95826;}
 [data-theme='day'] .tt-endless-row{background:#fff;border-color:#dcdcd6;border-left-color:#a95826;}
 .tt-endless-row .tt-btn{min-width:170px;}
-.tt-card{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:10px;border:1px solid var(--ka-border,#2c2c28);background:rgba(26,26,24,0.94);color:inherit;text-align:left;}
+.tt-card{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:10px;border:1px solid var(--ka-border,#2c2c28);background:rgba(26,26,24,0.94);color:inherit;text-align:left;height:100%;}
+.tt-card .tt-btn{margin-top:auto;}
 [data-theme='day'] .tt-card{background:#fff;border-color:#dcdcd6;}
 .tt-card-title{font-size:13px;font-weight:800;}
 .tt-card-meta{font-size:11px;color:var(--ka-ink-muted,#b5b5ae);}

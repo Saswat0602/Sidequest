@@ -165,20 +165,23 @@ export class TorqueCanvasRenderer {
 		const pts = sim.stage.terrain;
 		if (pts.length < 2) return;
 		ctx.beginPath();
-		ctx.moveTo(pts[0].x, 960);
+		ctx.moveTo(pts[0].x - 900, 960);
+		ctx.lineTo(pts[0].x - 900, pts[0].y);
 		for (let i = 0; i < pts.length; i += 1) {
 			ctx.lineTo(pts[i].x, pts[i].y);
 		}
-		ctx.lineTo(pts[pts.length - 1].x, 960);
+		ctx.lineTo(pts[pts.length - 1].x + 900, pts[pts.length - 1].y);
+		ctx.lineTo(pts[pts.length - 1].x + 900, 960);
 		ctx.closePath();
 		ctx.fillStyle = this.night ? '#2a2420' : '#8b7b6c';
 		ctx.fill();
 
 		ctx.beginPath();
+		ctx.moveTo(pts[0].x - 900, pts[0].y);
 		for (let i = 0; i < pts.length; i += 1) {
-			if (i === 0) ctx.moveTo(pts[i].x, pts[i].y);
-			else ctx.lineTo(pts[i].x, pts[i].y);
+			ctx.lineTo(pts[i].x, pts[i].y);
 		}
+		ctx.lineTo(pts[pts.length - 1].x + 900, pts[pts.length - 1].y);
 		ctx.strokeStyle = this.night ? '#db8c5a' : '#8a461c';
 		ctx.lineWidth = 6;
 		ctx.lineJoin = 'round';
