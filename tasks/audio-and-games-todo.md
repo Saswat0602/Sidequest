@@ -143,15 +143,15 @@ _(Does not overwrite existing Nebula Dash [`tasks/todo.md`](./todo.md).)_
 
 **Acceptance criteria:**
 
-- [ ] Zero DOM, Three.js, or Svelte imports inside `src/lib/games/stack-tower/game/`.
-- [ ] `drop()` accurately handles exact snap, partial `+`/`-` overhang slice on both `x` and `z`, complete miss → `game_over`, and `3+` Perfect regrow capped at `BASE_SLAB_SIZE`.
-- [ ] Events returned per drop cleanly flag `perfectCombo`, `expanded`, `milestone10`, `dangerThin`, `enteredFever`, `passedBest`, and `missed` (zero allocations).
-- [ ] Rush 60s timer counts down strictly at `FIXED_DT = 1/60` and ends cleanly at `0`.
+- [x] Zero DOM, Three.js, or Svelte imports inside `src/lib/games/stack-tower/game/`.
+- [x] `drop()` accurately handles exact snap, partial `+`/`-` overhang slice on both `x` and `z`, complete miss → `game_over`, and `3+` Perfect regrow capped at `BASE_SLAB_SIZE`.
+- [x] Events returned per drop cleanly flag `perfectCombo`, `expanded`, `milestone10`, `dangerThin`, `enteredFever`, `passedBest`, and `missed` (zero allocations).
+- [x] Rush 60s timer counts down strictly at `FIXED_DT = 1/60` and ends cleanly at `0`.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/stack-tower/simulation.test.ts`
-- [ ] Build succeeds: `npm run check`
+- [x] Tests pass: `npm run test:unit -- tests/unit/stack-tower/simulation.test.ts`
+- [x] Build succeeds: `npm run check`
 
 **Dependencies:** None
 
