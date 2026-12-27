@@ -91,12 +91,12 @@ Plan doc: [tasks/space-waves-v2-plan.md](./space-waves-v2-plan.md)
 **Description:** Wire `theme.parallaxStyle` in `pixi-scene.ts` so every world looks unmistakably distinct: `stars` (2-depth drifting starfield), `grid` (scrolling Neon Grid perspective lines), `embers` (rising volcanic sparks + animated magma rim on `allowSafeSlide: false`), and `void` (high-contrast monochrome speed lines + gold accents). Add `glowLinear` edge halos on corridor ceilings/floors.
 
 **Acceptance criteria:**
-- [ ] Switching between Deep Space, Neon Grid, Lava Core, and Singularity visibly swaps both hex tile colors and parallax style.
-- [ ] Lava Core renders unmistakable animated crimson/amber lethal rims on every non-slideable edge.
-- [ ] Zero `BlurFilter` / `GlowFilter` passes introduced.
+- [x] Switching between Deep Space, Neon Grid, Lava Core, and Singularity visibly swaps both hex tile colors and parallax style.
+- [x] Lava Core renders unmistakable animated crimson/amber lethal rims on every non-slideable edge.
+- [x] Zero `BlurFilter` / `GlowFilter` passes introduced.
 
 **Verification:**
-- [ ] `npm run check && npm run build`
+- [x] `npm run check && npm run build`
 
 **Dependencies:** Task 3
 

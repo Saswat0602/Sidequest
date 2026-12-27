@@ -81,6 +81,9 @@ export class SpaceWavesPixiScene {
 	private bgTexture: Texture | null = null;
 	private hexTexture: Texture | null = null;
 	private bgSprite: Sprite | null = null;
+	private readonly parallaxGrid = new Graphics();
+	private readonly speedLines = new Graphics();
+	private readonly ceilGlow: Sprite[] = [];
 	private readonly bgGroup = new Container({ isRenderGroup: true });
 	private readonly worldGroup = new Container({ isRenderGroup: true });
 	private readonly fxGroup = new Container({ isRenderGroup: true });
@@ -188,8 +191,18 @@ export class SpaceWavesPixiScene {
 		stage.addChild(this.bgGroup, this.worldGroup, this.fxGroup);
 
 		this.buildStarfield();
+		this.parallaxGrid.eventMode = 'none';
+		this.speedLines.eventMode = 'none';
+		this.bgGroup.addChild(this.parallaxGrid, this.speedLines);
 		this.trail = new TrailRibbonMesh(this.activeTrailColor, 0.14);
 		this.particles = new ParticlePool(this.bank.sparkDot, true);
+		for (let i = 0; i < 2; i += 1) {
+			const edgeGlow = new Sprite({ texture: this.bank.glowLinear, anchor: { x: 0, y: 0.5 } });
+			edgeGlow.blendMode = 'add';
+			edgeGlow.alpha = 0.28;
+			this.ceilGlow.push(edgeGlow);
+			this.fxGroup.addChild(edgeGlow);
+		}
 		this.playerGlow = new Sprite({ texture: this.bank.glowRadial, anchor: 0.5 });
 		this.playerGlow.blendMode = 'add';
 		this.playerGlow.alpha = 0.55;
@@ -267,6 +280,18 @@ export class SpaceWavesPixiScene {
 		if (this.bgSprite) {
 			this.bgSprite.width = w;
 			this.bgSprite.height = h;
+		}
+		if (this.ceilGlow.length === 2) {
+			const ceilPx = (VIEWPORT_HEIGHT_BLOCKS - WORLD_CEILING_Y) * this.pixelsPerBlock;
+			const floorPx = (VIEWPORT_HEIGHT_BLOCKS - WORLD_FLOOR_Y) * this.pixelsPerBlock;
+			this.ceilGlow[0].x = 0;
+			this.ceilGlow[0].y = ceilPx;
+			this.ceilGlow[0].width = w;
+			this.ceilGlow[0].height = 24;
+			this.ceilGlow[1].x = 0;
+			this.ceilGlow[1].y = floorPx;
+			this.ceilGlow[1].width = w;
+			this.ceilGlow[1].height = 24;
 		}
 		if (this.playerSprite && this.playerGlow) {
 			const arrowSize = this.pixelsPerBlock * 0.72;
@@ -355,7 +380,50 @@ export class SpaceWavesPixiScene {
 		this.bgSprite.width = this.width;
 		this.bgSprite.height = this.height;
 		for (const st of this.stars) {
-			st.sprite.tint = theme.accentColor;
+			st.sprite.tint = theme.parallaxStyle === 'embers' ? 0xff7b33 : theme.accentColor;
+		}
+		for (const g of this.ceilGlow) {
+			g.tint = theme.parallaxStyle === 'embers' ? theme.hazardGlow : theme.wallStroke;
+			g.alpha = theme.parallaxStyle === 'embers' ? 0.42 : 0.24;
+		}
+		this.redrawParallaxLayer(theme, 0);
+	}
+
+	private redrawParallaxLayer(theme: ThemePalette, timeSec: number): void {
+		const w = this.width;
+		const h = this.height;
+		this.parallaxGrid.clear();
+		this.speedLines.clear();
+
+		if (theme.parallaxStyle === 'grid') {
+			const step = 64;
+			const scrollX = -((this.cameraLeftX * this.pixelsPerBlock * 0.25) % step);
+			for (let x = scrollX; x < w + step; x += step) {
+				this.parallaxGrid.moveTo(x, 0).lineTo(x, h);
+			}
+			for (let y = 0; y < h; y += step) {
+				this.parallaxGrid.moveTo(0, y).lineTo(w, y);
+			}
+			this.parallaxGrid.stroke({ width: 1, color: theme.accentColor, alpha: 0.14 });
+		} else if (theme.parallaxStyle === 'void') {
+			for (let i = 0; i < 14; i += 1) {
+				const ny = ((i * 79 + 13) % 100) / 100;
+				const len = 45 + (i % 4) * 38;
+				const speed = 120 + (i % 5) * 45;
+				const x = ((w - ((timeSec * speed + i * 190) % (w + len))) + w + len) % (w + len) - len;
+				const y = ny * h;
+				this.speedLines.moveTo(x, y).lineTo(x + len, y);
+			}
+			this.speedLines.stroke({ width: 1.4, color: theme.accentColor, alpha: 0.22 });
+		}
+	}
+
+	/** Allows Dashboard/Settings to preview a theme palette immediately behind overlays. */
+	public previewPalette(theme: ThemePalette): void {
+		this.activeTheme = theme;
+		this.applyThemeBackground(theme);
+		if (this.activeLevel) {
+			this.rebuildLevelGeometry(this.activeLevel, theme);
 		}
 	}
 
@@ -671,11 +739,34 @@ export class SpaceWavesPixiScene {
 
 		for (let i = 0; i < this.stars.length; i += 1) {
 			const st = this.stars[i];
-			const wrap =
-				(((st.nx * this.width - this.cameraLeftX * ppb * st.depth * 0.12) % this.width) +
-					this.width) %
-				this.width;
-			st.sprite.x = wrap;
+			if (this.activeTheme?.parallaxStyle === 'embers') {
+				const wrapX =
+					(((st.nx * this.width - this.cameraLeftX * ppb * st.depth * 0.2) % this.width) +
+						this.width) %
+					this.width;
+				const riseY =
+					(((st.ny * this.height - elapsedLevelTime * (28 + st.depth * 54)) % this.height) +
+						this.height) %
+					this.height;
+				st.sprite.x = wrapX;
+				st.sprite.y = riseY;
+			} else {
+				const wrap =
+					(((st.nx * this.width - this.cameraLeftX * ppb * st.depth * 0.12) % this.width) +
+						this.width) %
+					this.width;
+				st.sprite.x = wrap;
+				st.sprite.y = st.ny * this.height;
+			}
+		}
+
+		if (this.activeTheme) {
+			this.redrawParallaxLayer(this.activeTheme, elapsedLevelTime);
+			if (this.activeTheme.parallaxStyle === 'embers' && this.ceilGlow.length === 2) {
+				const pulse = 0.32 + 0.16 * Math.sin(elapsedLevelTime * 6.5);
+				this.ceilGlow[0].alpha = pulse;
+				this.ceilGlow[1].alpha = pulse;
+			}
 		}
 
 		for (let i = 0; i < this.dynamicNodes.length; i += 1) {
