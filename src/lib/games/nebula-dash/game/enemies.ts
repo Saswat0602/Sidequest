@@ -26,6 +26,31 @@ function expLerp(current: number, target: number, rate: number, dt: number): num
 
 export { spawnEnemyBullet };
 
+export interface WaveScaling {
+	readonly hpMult: number;
+	readonly speedMult: number;
+	readonly fireRateMult: number;
+	readonly bulletSpeedMult: number;
+	readonly eliteBonus: number;
+}
+
+/**
+ * Strictly monotonic per-wave difficulty scaling within and across sectors.
+ * Because waveIndex is 0..2 inside campaign sectors, max wave bump is always smaller
+ * than the next sector step so difficulty never dips on sector transitions.
+ */
+export function computeWaveScaling(sectorIndex: number, waveIndex: number): WaveScaling {
+	const s = Math.max(0, sectorIndex);
+	const w = Math.max(0, waveIndex);
+	return {
+		hpMult: 1 + s * 0.45 + w * 0.18,
+		speedMult: 1 + Math.min(0.32, s * 0.05 + w * 0.02),
+		fireRateMult: 1 + Math.min(0.75, s * 0.09 + w * 0.04),
+		bulletSpeedMult: 1 + Math.min(0.35, s * 0.05 + w * 0.02),
+		eliteBonus: Math.min(0.28, s * 0.045 + w * 0.02)
+	};
+}
+
 export function spawnEnemy(
 	pools: NebulaPools,
 	uid: number,
@@ -34,14 +59,16 @@ export function spawnEnemy(
 	spawnY: number,
 	sectorIndex: number,
 	diff: DifficultySpec,
-	rng: () => number
+	rng: () => number,
+	waveIndex = 0
 ): EnemySlot | null {
 	const slot = pools.acquire(pools.enemies);
 	if (!slot) return null;
 	const spec = ENEMY_ARCHETYPES[kind];
-	const sectorScale = 1 + sectorIndex * 0.28;
-	const isElite = kind !== 'swarmer' && rng() < diff.eliteChance;
-	const hpMult = sectorScale * diff.hpMult * (isElite ? 2.15 : 1);
+	const wave = computeWaveScaling(sectorIndex, waveIndex);
+	const eliteChance = Math.min(0.65, diff.eliteChance + wave.eliteBonus);
+	const isElite = kind !== 'swarmer' && rng() < eliteChance;
+	const hpMult = wave.hpMult * diff.hpMult * (isElite ? 2.15 : 1);
 	const hp = spec.hp * hpMult;
 	const size = spec.size * (isElite ? 1.15 : 1);
 	const x = clamp(spawnX, spec.radius + 20, NEBULA_WORLD_W - spec.radius - 20);
@@ -56,7 +83,7 @@ export function spawnEnemy(
 	slot.prevX = x;
 	slot.prevY = spawnY;
 	slot.vx = 0;
-	slot.vy = spec.speed;
+	slot.vy = spec.speed * wave.speedMult;
 	slot.targetY = 180;
 	slot.size = size;
 	slot.drawW = size;
@@ -64,12 +91,12 @@ export function spawnEnemy(
 	slot.radius = spec.radius * (isElite ? 1.14 : 1);
 	slot.hp = hp;
 	slot.maxHp = hp;
-	slot.speed = spec.speed * (isElite ? 1.1 : 1);
+	slot.speed = spec.speed * wave.speedMult * (isElite ? 1.1 : 1);
 	slot.score = Math.round(spec.score * (isElite ? 2.2 : 1) * diff.rewardMult);
 	slot.scrap = Math.round(spec.scrap * (isElite ? 2.0 : 1));
 	slot.color = isElite ? '#d49a4c' : spec.color;
-	slot.fireRate = spec.fireRate / diff.fireRateMult;
-	slot.fireTimer = 0.45 + rng() * slot.fireRate;
+	slot.fireRate = spec.fireRate / (diff.fireRateMult * wave.fireRateMult);
+	slot.fireTimer = 0.28 + rng() * (slot.fireRate * 0.65);
 	slot.beamCooldown = 5;
 	slot.patternIndex = 0;
 	slot.phaseNum = 1;
@@ -117,7 +144,7 @@ export function spawnBoss(
 ): EnemySlot | null {
 	const slot = pools.acquire(pools.enemies);
 	if (!slot) return null;
-	const scaledHp = Math.round(spec.hp * diff.hpMult);
+	const scaledHp = Math.round(spec.hp * diff.hpMult * (1 + Math.max(0, sectorIndex - 1) * 0.08));
 
 	slot.uid = uid;
 	slot.kind = 'boss';
@@ -190,7 +217,8 @@ export function stepEnemyAI(
 	nextUid: () => number,
 	sectorIndex: number,
 	activeCount: number,
-	onBossPhaseBanner: (name: string, phase: number) => void
+	onBossPhaseBanner: (name: string, phase: number) => void,
+	waveIndex = 0
 ): void {
 	e.prevX = e.x;
 	e.prevY = e.y;
@@ -226,7 +254,8 @@ export function stepEnemyAI(
 		return;
 	}
 
-	if (stepSpecialEnemyAI(e, player, diff, effDt, slowMult, pools, ev)) {
+	const wave = computeWaveScaling(sectorIndex, waveIndex);
+	if (stepSpecialEnemyAI(e, player, diff, effDt, slowMult, pools, ev, wave.bulletSpeedMult)) {
 		e.x = clamp(e.x, e.radius + 14, NEBULA_WORLD_W - e.radius - 14);
 		return;
 	}
@@ -243,7 +272,9 @@ export function stepEnemyAI(
 		ev,
 		nextUid,
 		sectorIndex,
-		activeCount
+		activeCount,
+		wave.bulletSpeedMult,
+		waveIndex
 	);
 }
 
@@ -301,9 +332,11 @@ function fireStandardEnemy(
 	ev: NebulaFrameEvents,
 	nextUid: () => number,
 	sectorIndex: number,
-	activeCount: number
+	activeCount: number,
+	waveBulletMult = 1,
+	waveIndex = 0
 ): void {
-	const bSpd = diff.bulletSpeedMult;
+	const bSpd = diff.bulletSpeedMult * waveBulletMult;
 	if (e.kind === 'sniper') {
 		if (e.telegraphTimer > 0) {
 			e.telegraphTimer -= effDt * slowMult;
@@ -426,7 +459,17 @@ function fireStandardEnemy(
 		spawnEnemyBullet(pools, e.x - 24, e.y + 24, -22, 118 * bSpd, 16, '#5fb4ad', 8, true);
 		spawnEnemyBullet(pools, e.x + 24, e.y + 24, 22, 118 * bSpd, 16, '#5fb4ad', 8, true);
 		if (activeCount < 20) {
-			const sw = spawnEnemy(pools, nextUid(), 'swarmer', e.x, e.y + 20, sectorIndex, diff, rng);
+			const sw = spawnEnemy(
+				pools,
+				nextUid(),
+				'swarmer',
+				e.x,
+				e.y + 20,
+				sectorIndex,
+				diff,
+				rng,
+				waveIndex
+			);
 			if (sw) spawnBurst(pools, rng, e.x, e.y + 20, '#5fb4ad', 8, 95);
 		}
 	}

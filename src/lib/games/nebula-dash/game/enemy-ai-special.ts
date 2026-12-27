@@ -35,7 +35,8 @@ export function stepSpecialEnemyAI(
 	effDt: number,
 	slowMult: number,
 	pools: NebulaPools,
-	ev: NebulaFrameEvents
+	ev: NebulaFrameEvents,
+	waveBulletMult = 1
 ): boolean {
 	if (e.kind === 'dart') {
 		// Tracks player X briefly during telegraph before accelerating straight down into a ram rush.
@@ -57,9 +58,9 @@ export function stepSpecialEnemyAI(
 		if (e.fireTimer <= 0 && e.y > 40) {
 			e.fireTimer = e.fireRate;
 			ev.enemySpreadShot = true;
-			const spd = 250 * diff.bulletSpeedMult;
-			spawnEnemyBullet(pools, e.x - 16, e.y + 18, -45, spd, 13, '#68c3c9', 5.2);
-			spawnEnemyBullet(pools, e.x + 16, e.y + 18, 45, spd, 13, '#68c3c9', 5.2);
+			const spd = 250 * diff.bulletSpeedMult * waveBulletMult;
+			spawnEnemyBullet(pools, e.x - 16, e.y + 18, -45 * waveBulletMult, spd, 13, '#68c3c9', 5.2);
+			spawnEnemyBullet(pools, e.x + 16, e.y + 18, 45 * waveBulletMult, spd, 13, '#68c3c9', 5.2);
 		}
 		return true;
 	}
@@ -71,7 +72,17 @@ export function stepSpecialEnemyAI(
 		if (e.fireTimer <= 0 && e.y > 55) {
 			e.fireTimer = e.fireRate;
 			ev.mineDeploy = true;
-			spawnEnemyBullet(pools, e.x, e.y + 20, 0, 88 * diff.bulletSpeedMult, 18, '#d49a4c', 9, true);
+			spawnEnemyBullet(
+				pools,
+				e.x,
+				e.y + 20,
+				0,
+				88 * diff.bulletSpeedMult * waveBulletMult,
+				18,
+				'#d49a4c',
+				9,
+				true
+			);
 		}
 		return true;
 	}

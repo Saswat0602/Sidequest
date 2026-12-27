@@ -125,12 +125,41 @@ function stepVisualPools(pools: NebulaPools, dt: number): void {
 	}
 }
 
+export const POWERUP_GRACE_SEC = 18;
+export const POWERUP_GRACE_KILLS = 10;
+export const POWERUP_DROP_COOLDOWN_S1 = 14;
+export const POWERUP_DROP_COOLDOWN_LATER = 10;
+export const PERMANENT_DROP_UNLOCK_SEC = 40;
+
+export interface DropPacerState {
+	elapsedRunSec: number;
+	kills: number;
+	sectorIndex: number;
+	waveIndex: number;
+	powerupCooldown: number;
+}
+
+export function createDropPacer(): DropPacerState {
+	return {
+		elapsedRunSec: 0,
+		kills: 0,
+		sectorIndex: 0,
+		waveIndex: 0,
+		powerupCooldown: 0
+	};
+}
+
+function isHeavyEnemyKind(kind: EnemySlot['kind']): boolean {
+	return kind === 'gunship' || kind === 'carrier' || kind === 'sentinel' || kind === 'minelayer';
+}
+
 export function spawnEnemyDrops(
 	pools: NebulaPools,
 	enemy: EnemySlot,
 	scrapMultiplier: number,
 	rng: () => number,
-	preferCombatPowerup = false
+	preferCombatPowerup = false,
+	pacer?: DropPacerState
 ): void {
 	const totalScrap = Math.max(1, Math.round(enemy.scrap * scrapMultiplier));
 	const orbCount = enemy.isBoss ? 22 : Math.min(6, Math.max(1, Math.round(totalScrap / 4)));
@@ -155,9 +184,9 @@ export function spawnEnemyDrops(
 	const crystalChance = enemy.isBoss
 		? 1.0
 		: enemy.isElite
-			? 0.65
+			? 0.55
 			: enemy.kind === 'gunship' || enemy.kind === 'carrier'
-				? 0.3
+				? 0.28
 				: 0.12;
 	if (rng() < crystalChance) {
 		const count = enemy.isBoss ? 4 + Math.floor(rng() * 3) : 1;
@@ -177,42 +206,55 @@ export function spawnEnemyDrops(
 			cr.life = 14;
 		}
 	}
-	const chance = enemy.isElite
-		? 0.72
-		: enemy.kind === 'gunship' || enemy.kind === 'carrier'
-			? 0.24
-			: 0.06;
-	if (!enemy.isBoss && rng() < chance) {
-		const pSlot = pools.acquire(pools.pickups);
-		if (pSlot) {
-			const ang = rng() * Math.PI * 2;
-			pSlot.x = enemy.x;
-			pSlot.y = enemy.y;
-			pSlot.prevX = pSlot.x;
-			pSlot.prevY = pSlot.y;
-			pSlot.vx = Math.cos(ang) * 45;
-			pSlot.vy = Math.sin(ang) * 45;
-			pSlot.value = 0;
-			const bonusRoll = rng();
-			if (bonusRoll < 0.14) {
-				pSlot.kind = 'weapon';
-			} else if (bonusRoll < 0.22) {
-				pSlot.kind = 'nuke';
-			} else if (bonusRoll < 0.31) {
-				pSlot.kind = 'magnet';
-			} else if (bonusRoll < 0.42) {
-				pSlot.kind = 'spread';
-			} else if (bonusRoll < 0.52) {
-				pSlot.kind = 'missile';
-			} else {
-				pSlot.kind = 'powerup';
-				let chosenPu = POWERUP_ORDER[Math.floor(rng() * POWERUP_ORDER.length)];
-				if (chosenPu === 'repair' && preferCombatPowerup) {
-					chosenPu = 'overdrive';
-				}
-				pSlot.powerupId = chosenPu;
-			}
-			pSlot.life = 22;
-		}
+	if (enemy.isBoss) return;
+	if (pacer) {
+		if (pacer.powerupCooldown > 0) return;
+		const inOpeningGrace =
+			pacer.sectorIndex === 0 &&
+			pacer.waveIndex === 0 &&
+			(pacer.elapsedRunSec < POWERUP_GRACE_SEC || pacer.kills < POWERUP_GRACE_KILLS);
+		if (inOpeningGrace) return;
 	}
+	const chance = enemy.isElite ? 0.28 : isHeavyEnemyKind(enemy.kind) ? 0.13 : 0.022;
+	if (rng() >= chance) return;
+
+	const pSlot = pools.acquire(pools.pickups);
+	if (!pSlot) return;
+	if (pacer) {
+		pacer.powerupCooldown =
+			pacer.sectorIndex === 0 ? POWERUP_DROP_COOLDOWN_S1 : POWERUP_DROP_COOLDOWN_LATER;
+	}
+	const ang = rng() * Math.PI * 2;
+	pSlot.x = enemy.x;
+	pSlot.y = enemy.y;
+	pSlot.prevX = pSlot.x;
+	pSlot.prevY = pSlot.y;
+	pSlot.vx = Math.cos(ang) * 45;
+	pSlot.vy = Math.sin(ang) * 45;
+	pSlot.value = 0;
+	const allowPermanent =
+		!pacer ||
+		pacer.sectorIndex > 0 ||
+		pacer.waveIndex >= 2 ||
+		pacer.elapsedRunSec >= PERMANENT_DROP_UNLOCK_SEC;
+	const bonusRoll = rng();
+	if (allowPermanent && bonusRoll < 0.1) {
+		pSlot.kind = 'weapon';
+	} else if (allowPermanent && bonusRoll < 0.15) {
+		pSlot.kind = 'nuke';
+	} else if (allowPermanent && bonusRoll < 0.24) {
+		pSlot.kind = 'spread';
+	} else if (allowPermanent && bonusRoll < 0.32) {
+		pSlot.kind = 'missile';
+	} else if (bonusRoll < 0.4) {
+		pSlot.kind = 'magnet';
+	} else {
+		pSlot.kind = 'powerup';
+		let chosenPu = POWERUP_ORDER[Math.floor(rng() * POWERUP_ORDER.length)];
+		if (chosenPu === 'repair' && preferCombatPowerup) {
+			chosenPu = 'overdrive';
+		}
+		pSlot.powerupId = chosenPu;
+	}
+	pSlot.life = 22;
 }

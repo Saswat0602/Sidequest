@@ -48,7 +48,11 @@ import {
 	purchaseShopUpgrade,
 	rollHangarDraftChoices
 } from '#lib/games/nebula-dash/game/hangar.js';
-import { stepPickupsAndFx } from '#lib/games/nebula-dash/game/pickups-fx.js';
+import {
+	createDropPacer,
+	stepPickupsAndFx,
+	type DropPacerState
+} from '#lib/games/nebula-dash/game/pickups-fx.js';
 import {
 	computePlayerStats,
 	createFreshPlayer,
@@ -148,6 +152,7 @@ export class NebulaSimulation {
 	private bossFinaleColor = '#d49a4c';
 	private readonly stats = createStatsScratch();
 	private readonly sweepScratch: SweepMetrics = createSweepScratch();
+	private readonly dropPacer: DropPacerState = createDropPacer();
 	private readonly summaryScratch: MutableNebulaRunSummary = createSummaryScratch();
 	private readonly powerupScratch: { id: ActivePowerupId; remaining: number; duration: number }[] =
 		[];
@@ -312,6 +317,11 @@ export class NebulaSimulation {
 		this.selectedDraftModule = null;
 		this.bossFinaleTimer = 0;
 		this.bossFinaleTick = 0;
+		this.dropPacer.elapsedRunSec = 0;
+		this.dropPacer.kills = 0;
+		this.dropPacer.sectorIndex = 0;
+		this.dropPacer.waveIndex = 0;
+		this.dropPacer.powerupCooldown = 0;
 		this.phase = 'playing';
 		this.beginSector(0);
 	}
@@ -388,6 +398,13 @@ export class NebulaSimulation {
 		if (this.phase !== 'playing') return this.events;
 
 		this.elapsedMs += dt * 1000;
+		if (this.dropPacer.powerupCooldown > 0) {
+			this.dropPacer.powerupCooldown = Math.max(0, this.dropPacer.powerupCooldown - dt);
+		}
+		this.dropPacer.elapsedRunSec = this.elapsedMs / 1000;
+		this.dropPacer.kills = this.kills;
+		this.dropPacer.sectorIndex = this.sectorIndex;
+		this.dropPacer.waveIndex = this.waveIndex;
 		const diff = DIFFICULTIES[this.difficulty];
 		computePlayerStats(this.player, diff, this.stats);
 		applyRunEconomyStats(this.stats, this.economy, this.player);
@@ -521,7 +538,7 @@ export class NebulaSimulation {
 
 	private sweepKilledEnemies(): void {
 		const hadBoss = this.bossSlot;
-		sweepSimKills(this, this.stats, this.rng, this.sweepScratch);
+		sweepSimKills(this, this.stats, this.rng, this.sweepScratch, this.dropPacer);
 		if (hadBoss && !this.bossSlot) {
 			this.bossFinaleX = hadBoss.x;
 			this.bossFinaleY = hadBoss.y;

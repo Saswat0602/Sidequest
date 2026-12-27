@@ -87,7 +87,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, DifficultySpec>> = {
 		bulletSpeedMult: 1.0,
 		fireRateMult: 1.0,
 		spawnMult: 1.0,
-		eliteChance: 0.12,
+		eliteChance: 0.06,
 		rewardMult: 1.0,
 		desc: 'Balanced arcade bullet density and clear boss telegraphs.'
 	},
@@ -99,7 +99,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, DifficultySpec>> = {
 		bulletSpeedMult: 1.18,
 		fireRateMult: 1.22,
 		spawnMult: 1.18,
-		eliteChance: 0.22,
+		eliteChance: 0.12,
 		rewardMult: 1.4,
 		desc: 'Faster volleys, elite squadrons, +35% HP, +40% Score & Alloy.'
 	},
@@ -111,7 +111,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, DifficultySpec>> = {
 		bulletSpeedMult: 1.36,
 		fireRateMult: 1.48,
 		spawnMult: 1.38,
-		eliteChance: 0.34,
+		eliteChance: 0.2,
 		rewardMult: 1.9,
 		desc: 'Dense curtains, rapid sniper locks, fierce bosses, +90% Score.'
 	}
@@ -323,31 +323,31 @@ export const ENEMY_ARCHETYPES: Readonly<Record<EnemyKind, EnemyArchetypeSpec>> =
 		sprite: 'enemy_scout',
 		size: 46,
 		radius: 22,
-		hp: 30,
+		hp: 54,
 		speed: 155,
 		score: 110,
 		scrap: 6,
 		color: '#7caae0',
-		fireRate: 1.9
+		fireRate: 1.75
 	},
 	interceptor: {
 		kind: 'interceptor',
 		sprite: 'enemy_interceptor',
 		size: 52,
 		radius: 24,
-		hp: 46,
+		hp: 84,
 		speed: 220,
 		score: 165,
 		scrap: 8,
 		color: '#a98cc9',
-		fireRate: 1.5
+		fireRate: 1.4
 	},
 	swarmer: {
 		kind: 'swarmer',
 		sprite: 'enemy_swarmer',
 		size: 40,
 		radius: 18,
-		hp: 20,
+		hp: 34,
 		speed: 295,
 		score: 90,
 		scrap: 4,
@@ -359,43 +359,43 @@ export const ENEMY_ARCHETYPES: Readonly<Record<EnemyKind, EnemyArchetypeSpec>> =
 		sprite: 'enemy_gunship',
 		size: 66,
 		radius: 32,
-		hp: 125,
+		hp: 225,
 		speed: 92,
 		score: 310,
 		scrap: 15,
 		color: '#d66970',
-		fireRate: 1.65
+		fireRate: 1.55
 	},
 	sniper: {
 		kind: 'sniper',
 		sprite: 'enemy_sniper',
 		size: 54,
 		radius: 25,
-		hp: 66,
+		hp: 125,
 		speed: 118,
 		score: 260,
 		scrap: 13,
 		color: '#d4ab4e',
-		fireRate: 2.5
+		fireRate: 2.35
 	},
 	carrier: {
 		kind: 'carrier',
 		sprite: 'enemy_carrier',
 		size: 74,
 		radius: 36,
-		hp: 185,
+		hp: 320,
 		speed: 74,
 		score: 400,
 		scrap: 20,
 		color: '#5fb4ad',
-		fireRate: 3.0
+		fireRate: 2.85
 	},
 	dart: {
 		kind: 'dart',
 		sprite: 'enemy_dart',
 		size: 46,
 		radius: 21,
-		hp: 42,
+		hp: 72,
 		speed: 245,
 		score: 150,
 		scrap: 7,
@@ -407,24 +407,24 @@ export const ENEMY_ARCHETYPES: Readonly<Record<EnemyKind, EnemyArchetypeSpec>> =
 		sprite: 'enemy_sentinel',
 		size: 62,
 		radius: 29,
-		hp: 165,
+		hp: 280,
 		speed: 98,
 		score: 360,
 		scrap: 18,
 		color: '#68c3c9',
-		fireRate: 2.1
+		fireRate: 1.95
 	},
 	minelayer: {
 		kind: 'minelayer',
 		sprite: 'enemy_minelayer',
 		size: 58,
 		radius: 27,
-		hp: 135,
+		hp: 240,
 		speed: 108,
 		score: 310,
 		scrap: 15,
 		color: '#d49a4c',
-		fireRate: 2.6
+		fireRate: 2.45
 	}
 };
 

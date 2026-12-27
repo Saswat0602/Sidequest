@@ -20,6 +20,7 @@ export interface SpawnTelegraph {
 	kind: EnemyKind;
 	x: number;
 	pathKind: EnemyPathKind;
+	waveIndex: number;
 	remaining: number;
 	duration: number;
 }
@@ -32,6 +33,7 @@ export function createSpawnTelegraphPool(): SpawnTelegraph[] {
 			kind: 'scout',
 			x: NEBULA_WORLD_W * 0.5,
 			pathKind: 'default',
+			waveIndex: 0,
 			remaining: 0,
 			duration: 0.45
 		});
@@ -51,7 +53,8 @@ export function queueSpawnTelegraph(
 	pool: SpawnTelegraph[],
 	kind: EnemyKind,
 	x: number,
-	pathKind: EnemyPathKind = 'default'
+	pathKind: EnemyPathKind = 'default',
+	waveIndex = 0
 ): boolean {
 	for (let i = 0; i < pool.length; i += 1) {
 		const slot = pool[i];
@@ -60,6 +63,7 @@ export function queueSpawnTelegraph(
 			slot.kind = kind;
 			slot.x = Math.max(40, Math.min(NEBULA_WORLD_W - 40, x));
 			slot.pathKind = pathKind;
+			slot.waveIndex = waveIndex;
 			slot.remaining = SPAWN_TELEGRAPH_DURATION;
 			slot.duration = SPAWN_TELEGRAPH_DURATION;
 			return true;
@@ -83,7 +87,17 @@ export function stepSpawnTelegraphs(
 		slot.remaining -= effDt;
 		if (slot.remaining <= 0) {
 			slot.active = false;
-			const spawned = spawnEnemy(pools, allocUid(), slot.kind, slot.x, -46, sectorIndex, diff, rng);
+			const spawned = spawnEnemy(
+				pools,
+				allocUid(),
+				slot.kind,
+				slot.x,
+				-46,
+				sectorIndex,
+				diff,
+				rng,
+				slot.waveIndex
+			);
 			if (spawned) spawned.pathKind = slot.pathKind;
 		}
 	}
@@ -117,13 +131,24 @@ export function spawnNextFromQueue(
 	sectorIndex: number,
 	diff: DifficultySpec,
 	rng: () => number,
-	allocUid: () => number
+	allocUid: () => number,
+	waveIndex = 0
 ): void {
 	const pathKind = next.pathKind ?? 'default';
 	if (needsSpawnTelegraph(next.kind) || formation === 'pincer') {
-		if (queueSpawnTelegraph(telegraphs, next.kind, next.x, pathKind)) return;
+		if (queueSpawnTelegraph(telegraphs, next.kind, next.x, pathKind, waveIndex)) return;
 	}
-	const spawned = spawnEnemy(pools, allocUid(), next.kind, next.x, -46, sectorIndex, diff, rng);
+	const spawned = spawnEnemy(
+		pools,
+		allocUid(),
+		next.kind,
+		next.x,
+		-46,
+		sectorIndex,
+		diff,
+		rng,
+		waveIndex
+	);
 	if (spawned) spawned.pathKind = pathKind;
 }
 

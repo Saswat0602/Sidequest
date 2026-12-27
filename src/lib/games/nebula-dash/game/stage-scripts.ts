@@ -61,6 +61,7 @@ const CAMPAIGN_SCRIPTS: Readonly<Record<string, readonly ScriptBeat[]>> = {
 		{ kind: 'gunship', nx: 0.25, pathKind: 'default' },
 		{ kind: 'gunship', nx: 0.75, pathKind: 'default' },
 		...diveLine('swarmer', 4),
+		...vWedge('swarmer', 3),
 		{ kind: 'gunship', nx: 0.5, pathKind: 'default' }
 	],
 	// Sector 2: Iron Vanguard Blockade
@@ -164,7 +165,10 @@ export function buildScriptedWaveQueue(
 	const margin = 60;
 	const usableW = NEBULA_WORLD_W - margin * 2;
 	const entries: WaveSpawnEntry[] = [];
-	const extraRounds = diff.id === 'nightmare' ? 2 : diff.id === 'ace' ? 1 : 0;
+	const extraRounds = Math.min(
+		10,
+		Math.max(0, waveIndex) * 3 + (diff.id === 'nightmare' ? 4 : diff.id === 'ace' ? 2 : 0)
+	);
 	for (let i = 0; i < script.length; i += 1) {
 		const beat = script[i];
 		const clampedNx = Math.max(0.06, Math.min(0.94, beat.nx));

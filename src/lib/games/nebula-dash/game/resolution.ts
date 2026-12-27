@@ -7,7 +7,7 @@ import {
 } from '#lib/games/nebula-dash/game/abilities.js';
 import { cancelEnemyBulletsForBoss } from '#lib/games/nebula-dash/game/bosses.js';
 import type { NebulaFrameEvents } from '#lib/games/nebula-dash/game/events.js';
-import { spawnEnemyDrops } from '#lib/games/nebula-dash/game/pickups-fx.js';
+import { spawnEnemyDrops, type DropPacerState } from '#lib/games/nebula-dash/game/pickups-fx.js';
 import type { NebulaPools } from '#lib/games/nebula-dash/game/pools.js';
 import type {
 	ComputedPlayerStats,
@@ -28,10 +28,11 @@ export function resolveEnemyDeath(
 	stats: ComputedPlayerStats,
 	rng: () => number,
 	ev: NebulaFrameEvents,
-	preferCombatPowerup = false
+	preferCombatPowerup = false,
+	pacer?: DropPacerState
 ): KillOutcome {
 	const gainedScore = Math.round(e.score * combo);
-	spawnEnemyDrops(pools, e, stats.scrapMultiplier, rng, preferCombatPowerup);
+	spawnEnemyDrops(pools, e, stats.scrapMultiplier, rng, preferCombatPowerup, pacer);
 
 	if (e.isBoss) {
 		e.bossState = 'DEFEATED';
@@ -148,7 +149,8 @@ export function sweepKilledEnemiesInPools(
 	stats: ComputedPlayerStats,
 	rng: () => number,
 	ev: NebulaFrameEvents,
-	state: SweepMetrics
+	state: SweepMetrics,
+	pacer?: DropPacerState
 ): void {
 	state.bossCleared = false;
 	for (let i = 0; i < pools.enemies.length; i += 1) {
@@ -168,6 +170,7 @@ export function sweepKilledEnemiesInPools(
 		}
 		const empGain = (e.isBoss ? 60 : e.isElite ? 14 : 7) * stats.empChargeMultiplier;
 		player.empCharge = Math.min(100, player.empCharge + empGain);
+		if (pacer) pacer.kills = state.kills;
 		const out = resolveEnemyDeath(
 			e,
 			state.combo,
@@ -175,7 +178,8 @@ export function sweepKilledEnemiesInPools(
 			stats,
 			rng,
 			ev,
-			player.hull >= player.maxHull * 0.9
+			player.hull >= player.maxHull * 0.9,
+			pacer
 		);
 		state.score += out.gainedScore;
 		if (out.wasBoss) {

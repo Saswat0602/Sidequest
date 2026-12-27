@@ -11,6 +11,7 @@ import {
 	type SpawnTelegraph
 } from '#lib/games/nebula-dash/game/engine-spawn.js';
 import type { NebulaFrameEvents, NebulaRunSummary } from '#lib/games/nebula-dash/game/events.js';
+import type { DropPacerState } from '#lib/games/nebula-dash/game/pickups-fx.js';
 import type { NebulaPools } from '#lib/games/nebula-dash/game/pools.js';
 import {
 	sweepKilledEnemiesInPools,
@@ -127,7 +128,8 @@ export function sweepSimKills(
 	sim: NebulaSimulation,
 	stats: ComputedPlayerStats,
 	rng: () => number,
-	scratch: SweepMetrics
+	scratch: SweepMetrics,
+	pacer?: DropPacerState
 ): void {
 	const prevKills = sim.kills;
 	scratch.kills = sim.kills;
@@ -138,7 +140,7 @@ export function sweepSimKills(
 	scratch.maxCombo = sim.maxCombo;
 	scratch.comboTimer = sim.comboTimer;
 	scratch.lastComboMilestone = sim.lastComboMilestone;
-	sweepKilledEnemiesInPools(sim.pools, sim.player, stats, rng, sim.events, scratch);
+	sweepKilledEnemiesInPools(sim.pools, sim.player, stats, rng, sim.events, scratch, pacer);
 	sim.kills = scratch.kills;
 	sim.elitesDestroyed = scratch.elitesDestroyed;
 	sim.bossesDefeated = scratch.bossesDefeated;
@@ -263,11 +265,14 @@ export function stepWavesAndEnemies(
 					host.sectorIndex,
 					diff,
 					host.rng,
-					host.allocUid
+					host.allocUid,
+					host.waveIndex
 				);
 				host.waveSpawned += 1;
 			}
-			host.spawnTimer = waveDef ? waveDef.interval / Math.sqrt(diff.spawnMult) : 0.4;
+			const cadenceScale =
+				Math.sqrt(diff.spawnMult) * (1 + host.waveIndex * 0.08 + host.sectorIndex * 0.04);
+			host.spawnTimer = waveDef ? Math.max(0.2, waveDef.interval / cadenceScale) : 0.36;
 		}
 	} else if (activeCount === 0 && countActiveTelegraphs(host.telegraphs) === 0) {
 		host.waveFallbackTimer = 0;
@@ -300,7 +305,8 @@ export function stepWavesAndEnemies(
 			host.allocUid,
 			host.sectorIndex,
 			activeCount,
-			(name, phase) => host.onBanner(name.toUpperCase(), `PHASE ${phase} OVERDRIVE`, true, 1.7)
+			(name, phase) => host.onBanner(name.toUpperCase(), `PHASE ${phase} OVERDRIVE`, true, 1.7),
+			host.waveIndex
 		);
 		if (!e.isBoss && e.y > NEBULA_WORLD_H + 72) {
 			e.active = false;

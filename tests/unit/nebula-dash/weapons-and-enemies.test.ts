@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { DIFFICULTIES } from '#lib/games/nebula-dash/game/catalog.js';
-import { spawnEnemy, stepEnemyAI } from '#lib/games/nebula-dash/game/enemies.js';
+import {
+	computeWaveScaling,
+	spawnEnemy,
+	stepEnemyAI
+} from '#lib/games/nebula-dash/game/enemies.js';
+import {
+	createDropPacer,
+	PERMANENT_DROP_UNLOCK_SEC,
+	POWERUP_DROP_COOLDOWN_S1,
+	POWERUP_GRACE_KILLS,
+	POWERUP_GRACE_SEC,
+	spawnEnemyDrops
+} from '#lib/games/nebula-dash/game/pickups-fx.js';
+import { buildScriptedWaveQueue } from '#lib/games/nebula-dash/game/stage-scripts.js';
 import { applySentinelShieldMitigation } from '#lib/games/nebula-dash/game/enemy-ai-special.js';
 import { createEmptyFrameEvents } from '#lib/games/nebula-dash/game/events.js';
 import { FLEET_SHIP_ORDER } from '#lib/games/nebula-dash/game/fleet-catalog.js';
@@ -142,5 +155,102 @@ describe('nebula-dash weapon specials, new enemies, and Leviathan boss', () => {
 			);
 			expect(ev.mineDeploy).toBe(true);
 		}
+	});
+
+	it('scales enemy HP, speed, fire rate, bullet speed, and elite bonus strictly on every wave', () => {
+		const sequence = [
+			[0, 0],
+			[0, 1],
+			[0, 2],
+			[1, 0],
+			[1, 1],
+			[2, 0],
+			[2, 1],
+			[2, 2],
+			[3, 0]
+		] as const;
+		let prev = computeWaveScaling(0, 0);
+		for (let i = 1; i < sequence.length; i += 1) {
+			const [s, w] = sequence[i];
+			const curr = computeWaveScaling(s, w);
+			expect(curr.hpMult).toBeGreaterThan(prev.hpMult);
+			expect(curr.speedMult).toBeGreaterThan(prev.speedMult);
+			expect(curr.fireRateMult).toBeGreaterThan(prev.fireRateMult);
+			expect(curr.bulletSpeedMult).toBeGreaterThan(prev.bulletSpeedMult);
+			expect(curr.eliteBonus).toBeGreaterThan(prev.eliteBonus);
+			prev = curr;
+		}
+
+		// Spawned enemies in later waves of the same sector have strictly higher HP and tighter fireRate
+		const pools = new NebulaPools();
+		const diff = DIFFICULTIES.ace;
+		const neverElite = () => 0.99;
+		const w1 = spawnEnemy(pools, 1, 'scout', 200, 100, 0, diff, neverElite, 0);
+		const w2 = spawnEnemy(pools, 2, 'scout', 260, 100, 0, diff, neverElite, 1);
+		const w3 = spawnEnemy(pools, 3, 'scout', 320, 100, 0, diff, neverElite, 2);
+		expect(w1 && w2 && w3).toBeTruthy();
+		if (w1 && w2 && w3) {
+			expect(w2.maxHp).toBeGreaterThan(w1.maxHp);
+			expect(w3.maxHp).toBeGreaterThan(w2.maxHp);
+			expect(w2.fireRate).toBeLessThan(w1.fireRate);
+			expect(w3.fireRate).toBeLessThan(w2.fireRate);
+		}
+
+		// Scripted waves grow in enemy count across Wave 1 -> Wave 2 -> Wave 3
+		const q1 = buildScriptedWaveQueue(0, 0, DIFFICULTIES.veteran);
+		const q2 = buildScriptedWaveQueue(0, 1, DIFFICULTIES.veteran);
+		const q3 = buildScriptedWaveQueue(0, 2, DIFFICULTIES.veteran);
+		expect(q1 && q2 && q3).toBeTruthy();
+		expect(q2?.length ?? 0).toBeGreaterThan(q1?.length ?? 0);
+		expect(q3?.length ?? 0).toBeGreaterThan(q2?.length ?? 0);
+	});
+
+	it('gates early power-up drops, enforces drop cooldown, and locks permanent pickups until later waves', () => {
+		const pools = new NebulaPools();
+		const diff = DIFFICULTIES.veteran;
+		const forcedDropRng = () => 0.01; // Always triggers drop + selects 'weapon' bonusRoll if allowed
+		const elite = spawnEnemy(pools, 1, 'gunship', 300, 200, 0, diff, () => 0.0, 0);
+		expect(elite).not.toBeNull();
+		if (!elite) return;
+
+		const countPowerups = () =>
+			pools.pickups.filter((p) => p.active && p.kind !== 'scrap' && p.kind !== 'crystal').length;
+
+		// 1. Inside early Wave 1 grace window -> zero power-up drops
+		const pacer = createDropPacer();
+		pacer.elapsedRunSec = 4;
+		pacer.kills = 2;
+		spawnEnemyDrops(pools, elite, 1, forcedDropRng, true, pacer);
+		expect(countPowerups()).toBe(0);
+
+		// 2. Past grace window, still early (< PERMANENT_DROP_UNLOCK_SEC, Wave 1) -> drops temporary pickup only, starts cooldown
+		pacer.elapsedRunSec = POWERUP_GRACE_SEC + 1;
+		pacer.kills = POWERUP_GRACE_KILLS + 1;
+		spawnEnemyDrops(pools, elite, 1, forcedDropRng, true, pacer);
+		const firstDrop = pools.pickups.find(
+			(p) => p.active && p.kind !== 'scrap' && p.kind !== 'crystal'
+		);
+		expect(firstDrop).toBeDefined();
+		expect(['magnet', 'powerup']).toContain(firstDrop?.kind);
+		expect(['weapon', 'spread', 'missile', 'nuke']).not.toContain(firstDrop?.kind);
+		expect(pacer.powerupCooldown).toBe(POWERUP_DROP_COOLDOWN_S1);
+
+		// 3. While on cooldown -> blocked
+		pools.clearPool(pools.pickups);
+		spawnEnemyDrops(pools, elite, 1, forcedDropRng, true, pacer);
+		expect(countPowerups()).toBe(0);
+
+		// 4. Cooldown expired & past permanent unlock -> weapon upgrade allowed
+		pacer.powerupCooldown = 0;
+		pacer.elapsedRunSec = PERMANENT_DROP_UNLOCK_SEC + 2;
+		spawnEnemyDrops(pools, elite, 1, forcedDropRng, true, pacer);
+		const permDrop = pools.pickups.find(
+			(p) => p.active && p.kind !== 'scrap' && p.kind !== 'crystal'
+		);
+		expect(permDrop?.kind).toBe('weapon');
+
+		// 5. Fresh player starts below 100% EMP charge so Wave 1 cannot be instantly wiped at t=0
+		const fresh = createFreshPlayer('valkyrie');
+		expect(fresh.empCharge).toBeLessThan(100);
 	});
 });
