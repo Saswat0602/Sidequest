@@ -1,0 +1,32 @@
+import { FIXED_DT } from '#lib/platform/loop.js';
+
+export const FLIP_SLICE_FIXED_DT = FIXED_DT;
+export const FLIP_SLICE_BASE_GRAVITY = 1650;
+export const FLIP_SLICE_TAP_COOLDOWN_SEC = 0.09;
+export const FLIP_SLICE_HIT_STOP_SEC = 0.038;
+export const FLIP_SLICE_COMBO_WINDOW_SEC = 1.2;
+export const FLIP_SLICE_FEVER_PER_SLICE = 0.14;
+export const FLIP_SLICE_FEVER_COMBO_ORB_BOOST = 0.28;
+export const FLIP_SLICE_FEVER_DURATION_SEC = 6.5;
+export const FLIP_SLICE_FEVER_IDLE_DELAY_SEC = 2.5;
+export const FLIP_SLICE_FEVER_DECAY_PER_SEC = 0.12;
+export const FLIP_SLICE_ARMOR_PIERCE_MIN_ANG_VEL = 12.0;
+export const FLIP_SLICE_HANDLE_BOUNCE_RESTITUTION = 0.48;
+export const FLIP_SLICE_TIP_LOCAL_RATIO = -0.55;
+export const FLIP_SLICE_HANDLE_LOCAL_RATIO = 0.45;
+export const FLIP_SLICE_FLOOR_Y = 540;
+export const FLIP_SLICE_CEIL_Y = 24;
+export const FLIP_SLICE_PIT_Y = 740;
+export const FLIP_SLICE_FINISH_SLOWMO_SEC = 0.6;
+export const FLIP_SLICE_FINISH_SLOWMO_SCALE = 0.25;
+export const FLIP_SLICE_WORLD_H = 600;
+export const FLIP_SLICE_LOGICAL_W = 960;
+
+export const FLIP_SLICE_HALF_POOL_CAP = 48;
+export const FLIP_SLICE_PARTICLE_POOL_CAP = 96;
+export const FLIP_SLICE_POPUP_POOL_CAP = 24;
+export const FLIP_SLICE_TRAIL_POOL_CAP = 24;
+export const FLIP_SLICE_TAP_BUFFER_SEC = 0.14;
+
+export const FLIP_SLICE_MAX_SCORE = 5_000_000;
+export const FLIP_SLICE_MIN_RUN_MS = 2_500;
