@@ -64,7 +64,7 @@ export const NIGHT_SHOOTER_PALETTE: ShooterPalette = {
 	enemyHpTrack: 0x2c2c28
 };
 
-export const MAX_SPARKS = 48;
+export const MAX_SPARKS = 96;
 const SPARK_STRIDE = 6; // x, y, vx, vy, ttl, color
 
 /** Fixed-capacity numeric particle ring buffer for zero-GC muzzle/impact/explosion sparks. */
@@ -88,6 +88,32 @@ export class ShooterSparkPool {
 			this.data[idx + 2] = Math.cos(angle) * mag;
 			this.data[idx + 3] = Math.sin(angle) * mag;
 			this.data[idx + 4] = 0.22 + Math.random() * 0.14;
+			this.data[idx + 5] = colorHex;
+		}
+	}
+
+	emitDirectionalBurst(
+		x: number,
+		y: number,
+		dirX: number,
+		dirY: number,
+		count: number,
+		speed: number,
+		colorHex: number
+	): void {
+		const hasDir = Math.hypot(dirX, dirY) > 0.1;
+		const baseAngle = hasDir ? Math.atan2(dirY, dirX) : 0;
+		for (let i = 0; i < count; i++) {
+			const idx = this.cursor * SPARK_STRIDE;
+			this.cursor = (this.cursor + 1) % MAX_SPARKS;
+			const spread = hasDir ? (Math.random() - 0.5) * 1.65 : (Math.PI * 2 * i) / count;
+			const angle = baseAngle + spread;
+			const mag = speed * (0.45 + Math.random() * 0.85);
+			this.data[idx] = x;
+			this.data[idx + 1] = y;
+			this.data[idx + 2] = Math.cos(angle) * mag;
+			this.data[idx + 3] = Math.sin(angle) * mag;
+			this.data[idx + 4] = 0.24 + Math.random() * 0.22;
 			this.data[idx + 5] = colorHex;
 		}
 	}

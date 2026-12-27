@@ -114,6 +114,10 @@ export class ShooterActorSprites {
 		this.atlas = null;
 	}
 
+	getAtlas(): ReturnType<typeof bakeShooterAtlas> | null {
+		return this.atlas;
+	}
+
 	update(
 		snap: ShooterSnapshot,
 		alpha: number,

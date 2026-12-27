@@ -205,6 +205,15 @@ export function createShooterPools(): ShooterPools {
 			hitEnemy: false,
 			heavyKill: false,
 			hits: Array.from({ length: MAX_ENEMIES }, () => ({ damage: 0, critical: false, x: 0, y: 0 })),
+			killBursts: Array.from({ length: 12 }, () => ({
+				x: 0,
+				y: 0,
+				dirX: 1,
+				dirY: 0,
+				kind: 'rusher' as const,
+				colorHex: 0xd94440
+			})),
+			killBurstCount: 0,
 			hitX: 600,
 			critKill: false,
 			critKillX: 600,
@@ -290,6 +299,7 @@ export function clearEventsInPlace(events: ShooterStepEvents): void {
 	}
 	events.heavyKill = false;
 	events.hitEnemy = false;
+	events.killBurstCount = 0;
 	events.critKill = false;
 	events.barrelExploded = false;
 	events.pickedUp = null;

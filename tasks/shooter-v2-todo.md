@@ -107,13 +107,13 @@ Source plan: [`tasks/shooter-v2-plan.md`](./shooter-v2-plan.md)
 
 **Acceptance criteria:**
 
-- [ ] Killed enemies burst into directional debris particles and leave subtle Theme-safe floor marks instead of vanishing instantly.
-- [ ] Barrel/bomb explosions stamp persistent scorch craters clamped to `MAX_DECALS = 96` (zero memory growth over long runs).
-- [ ] Decals clear cleanly on arena switch / restart and preserve `0` GC allocations per tick.
+- [x] Killed enemies burst into directional debris particles and leave subtle Theme-safe floor marks instead of vanishing instantly.
+- [x] Barrel/bomb explosions stamp persistent scorch craters clamped to `MAX_DECALS = 96` (zero memory growth over long runs).
+- [x] Decals clear cleanly on arena switch / restart and preserve `0` GC allocations per tick.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run verify:game -- shooter --unit-only`
+- [x] Tests pass: `npm run verify:game -- shooter --unit-only`
 
 **Dependencies:** Checkpoint 1
 

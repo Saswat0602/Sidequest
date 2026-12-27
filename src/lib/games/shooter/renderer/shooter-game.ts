@@ -222,7 +222,15 @@ export function createShooterGame(): PlayableGame {
 				inputScratch
 			);
 			const events = sim.stepFixed(fixedDt, inputScratch);
-			if (events.firedWeapon || events.hitEnemy) scene?.emitCombat(events, snapBefore.player);
+			if (
+				events.firedWeapon ||
+				events.hitEnemy ||
+				events.killBurstCount > 0 ||
+				events.barrelExploded ||
+				events.bossDefeated
+			) {
+				scene?.emitCombat(events, snapBefore.player);
+			}
 			if (events.heavyKill) hitstopRemaining = Math.max(hitstopRemaining, 0.035);
 			dispatchAudioAndFx(events, snapBefore.arena.width);
 		});

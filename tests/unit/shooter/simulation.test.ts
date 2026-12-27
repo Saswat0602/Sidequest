@@ -132,6 +132,7 @@ describe('Shooter 60 Hz deterministic simulation', () => {
 
 		// Kite and target closest enemy until Wave 1 clears
 		let waveCleared = false;
+		let sawKillBurst = false;
 		for (let t = 0; t < 2_400 && !waveCleared; t++) {
 			const snap = sim.getSnapshot();
 			let nearest = null;
@@ -163,9 +164,11 @@ describe('Shooter 60 Hz deterministic simulation', () => {
 					firePressed: t % 12 === 0
 				})
 			);
+			if (ev.killBurstCount > 0) sawKillBurst = true;
 			if (ev.waveCleared) waveCleared = true;
 		}
 		expect(waveCleared).toBe(true);
+		expect(sawKillBurst).toBe(true);
 		expect(sim.getSummary().wavesCleared).toBe(1);
 		expect(sim.getSummary().kills).toBeGreaterThanOrEqual(4);
 		expect(sim.getSummary().score).toBeGreaterThan(400);

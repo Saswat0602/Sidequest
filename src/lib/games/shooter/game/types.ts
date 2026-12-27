@@ -187,6 +187,15 @@ export interface ExplosionRingSnapshot {
 	lifeRatio: number;
 }
 
+export interface KillBurstEvent {
+	x: number;
+	y: number;
+	dirX: number;
+	dirY: number;
+	kind: EnemyKind;
+	colorHex: number;
+}
+
 export interface ShooterStepEvents {
 	firedWeapon: WeaponId | null;
 	firedX: number;
@@ -195,6 +204,8 @@ export interface ShooterStepEvents {
 	hitEnemy: boolean;
 	heavyKill: boolean;
 	hits: { damage: number; critical: boolean; x: number; y: number }[];
+	killBursts: KillBurstEvent[];
+	killBurstCount: number;
 	hitX: number;
 	critKill: boolean;
 	critKillX: number;

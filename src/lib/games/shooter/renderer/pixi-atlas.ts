@@ -132,6 +132,21 @@ export function bakeShooterAtlas(renderer: Renderer, palette: ShooterPalette) {
 		const digits = frames.length;
 		for (const mask of DIGITS) drawTile((g) => drawDigit(g, mask));
 		const explosion = drawTile(drawExplosionFill);
+		const scorch = drawTile((g) => {
+			g.circle(0, 0, 26).fill({ color: 0x111110, alpha: 0.48 });
+			g.circle(0, 0, 17).fill({ color: 0x0a0a09, alpha: 0.55 });
+			g.circle(0, 0, 27).stroke({ width: 1.5, color: 0x262421, alpha: 0.35 });
+		});
+		const splatter = drawTile((g) => {
+			g.ellipse(0, 0, 11, 7).fill({ color: 0xffffff, alpha: 0.34 });
+			g.circle(11, -3, 3.2).fill({ color: 0xffffff, alpha: 0.3 });
+			g.circle(8, 6, 2.4).fill({ color: 0xffffff, alpha: 0.28 });
+			g.circle(-9, 2, 2.2).fill({ color: 0xffffff, alpha: 0.26 });
+		});
+		const casing = drawTile((g) => {
+			g.roundRect(-3.5, -1.5, 7, 3, 0.8).fill({ color: 0xc68a3c, alpha: 0.72 });
+			g.rect(1.5, -1.5, 2, 3).fill({ color: 0x8d5e21, alpha: 0.8 });
+		});
 		const reticle = drawTile((g) => drawReticle(g, palette));
 		const reload = frames.length;
 		for (let step = 1; step <= RELOAD_STEPS; step += 1) {
@@ -165,6 +180,9 @@ export function bakeShooterAtlas(renderer: Renderer, palette: ShooterPalette) {
 			digits,
 			warningRing,
 			explosion,
+			scorch,
+			splatter,
+			casing,
 			reticle,
 			reload,
 			tiles,

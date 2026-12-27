@@ -133,6 +133,7 @@ export function applyDamageToEnemyAt(
 	if (e.hp > 0) return;
 
 	e.active = false;
+	recordKillBurst(pools, e.kind, e.x, e.y, dirX, dirY);
 	if (e.kind === 'juggernaut') {
 		spawnExplosionInPool(pools, e.x, e.y, 136);
 		spawnExplosionInPool(pools, e.x - 24, e.y + 18, 92);
@@ -559,7 +560,28 @@ function stepSpecial(
 		spawnExplosionInPool(pools, e.x, e.y, BOMBER_RADIUS);
 		if (los && dist <= BOMBER_RADIUS) cb.onPlayerHit(spec.touchDamage);
 		e.active = false;
+		recordKillBurst(pools, e.kind, e.x, e.y, 0, 0);
 		cb.onEnemyKilled(e.kind, e.x, e.y, false, false);
 	} else e.charge = chargeDur;
 	return true;
+}
+
+function recordKillBurst(
+	pools: ShooterPools,
+	kind: EnemyKind,
+	x: number,
+	y: number,
+	dirX: number,
+	dirY: number
+): void {
+	const idx = pools.events.killBurstCount;
+	if (idx >= pools.events.killBursts.length) return;
+	const burst = pools.events.killBursts[idx];
+	burst.x = x;
+	burst.y = y;
+	burst.dirX = dirX;
+	burst.dirY = dirY;
+	burst.kind = kind;
+	burst.colorHex = ENEMY_SPECS[kind].colorHex;
+	pools.events.killBurstCount = idx + 1;
 }

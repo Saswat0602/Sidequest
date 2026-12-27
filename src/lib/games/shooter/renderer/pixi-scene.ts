@@ -4,6 +4,7 @@ import { Graphics } from 'pixi.js';
 import type { ShooterArenaDef, ShooterSnapshot } from '#lib/games/shooter/game/types.js';
 import { ShooterActorSprites } from '#lib/games/shooter/renderer/pixi-actors.js';
 import { drawArenaStatic } from '#lib/games/shooter/renderer/pixi-arena.js';
+import { ShooterDecalPool } from '#lib/games/shooter/renderer/pixi-decals.js';
 import {
 	DAY_SHOOTER_PALETTE,
 	NIGHT_SHOOTER_PALETTE,
@@ -20,6 +21,7 @@ export class ShooterPixiScene {
 	private readonly pixi = new PixiHost(() => this.actors.destroyTextures());
 	private readonly app = this.pixi.app;
 	private readonly staticLayer = new Graphics();
+	private readonly decals = new ShooterDecalPool();
 	private readonly actors = new ShooterActorSprites();
 	private arena: ShooterArenaDef | null = null;
 	private palette: ShooterPalette = NIGHT_SHOOTER_PALETTE;
@@ -37,7 +39,7 @@ export class ShooterPixiScene {
 	private webglContext: ReturnType<typeof observeWebGLContext> | null = null;
 
 	constructor() {
-		this.app.stage.addChild(this.staticLayer, this.actors.root);
+		this.app.stage.addChild(this.staticLayer, this.decals.root, this.actors.root);
 	}
 
 	async init(
@@ -112,6 +114,7 @@ export class ShooterPixiScene {
 		this.muzzleFlashTime = 0;
 		this.actors.sparks.clear();
 		this.actors.effects.clear();
+		this.decals.clear();
 		if (this.initialized) this.redrawStaticArena();
 	}
 
@@ -135,6 +138,44 @@ export class ShooterPixiScene {
 
 	emitCombat(events: ShooterStepEvents, player: PlayerSnapshot): void {
 		this.actors.effects.emit(events, player);
+		const atlas = this.actors.getAtlas();
+		if (events.firedWeapon && events.firedWeapon !== 'railgun' && atlas) {
+			const perp = player.aimAngle + Math.PI * 0.5;
+			const ejectX = player.x + Math.cos(perp) * (10 + Math.random() * 8);
+			const ejectY = player.y + Math.sin(perp) * (10 + Math.random() * 8);
+			this.decals.stampCasing(atlas, ejectX, ejectY, player.aimAngle + (Math.random() - 0.5) * 1.6);
+		}
+		if (events.barrelExploded && atlas) {
+			this.decals.stampScorch(atlas, events.barrelX, events.barrelY, 1.85);
+		}
+		if (events.bossDefeated && atlas) {
+			this.decals.stampScorch(atlas, events.bossX, events.bossY, 2.4);
+			this.actors.sparks.emitBurst(events.bossX, events.bossY, 32, 340, 0xf5c948);
+		}
+		for (let i = 0; i < events.killBurstCount; i++) {
+			const kill = events.killBursts[i];
+			const heavy = kill.kind === 'bruiser' || kill.kind === 'bomber' || kill.kind === 'juggernaut';
+			const sparkCount = kill.kind === 'juggernaut' ? 24 : heavy ? 16 : 9;
+			this.actors.sparks.emitDirectionalBurst(
+				kill.x,
+				kill.y,
+				kill.dirX,
+				kill.dirY,
+				sparkCount,
+				heavy ? 280 : 210,
+				kill.colorHex
+			);
+			if (!atlas) continue;
+			if (kill.kind === 'bomber' || kill.kind === 'juggernaut') {
+				this.decals.stampScorch(atlas, kill.x, kill.y, kill.kind === 'juggernaut' ? 2.1 : 1.4);
+			}
+			const angle = Math.atan2(kill.dirY, kill.dirX);
+			this.decals.stampSplatter(atlas, kill.x, kill.y, angle, kill.colorHex, heavy ? 1.35 : 0.95);
+		}
+	}
+	stampScorch(x: number, y: number, scale = 1.6): void {
+		const atlas = this.actors.getAtlas();
+		if (atlas) this.decals.stampScorch(atlas, x, y, scale);
 	}
 	emitSparks(x: number, y: number, count: number, speed: number, colorHex: number): void {
 		this.actors.sparks.emitBurst(x, y, count, speed, colorHex);
