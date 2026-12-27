@@ -3,7 +3,11 @@ import {
 	mergeSpaceWavesSaves,
 	parseSpaceWavesSave
 } from '#lib/games/space-waves/progression/save.js';
-import { spaceWavesServerPlugin } from '#lib/server/games/space-waves-plugin.js';
+import {
+	computeAndApplySpaceWavesRunReward,
+	spaceWavesServerPlugin,
+	validateSpaceWavesPurchase
+} from '#lib/server/games/space-waves-plugin.js';
 import type { GameScoreDoc } from '#lib/server/repositories/types.js';
 
 describe('Space Waves Save & Server Anti-Cheat Plugin', () => {
@@ -113,5 +117,56 @@ describe('Space Waves Save & Server Anti-Cheat Plugin', () => {
 		]);
 		expect(contrib.arcadePoints).toBe(250);
 		expect(contrib.raceWins).toBe(1);
+	});
+
+	it('rejects spoofed v2 payloads and enforces server-authoritative purchases & rewards', () => {
+		expect(
+			spaceWavesServerPlugin.validateState({ schemaVersion: 2, xp: -50, playerLevel: 1 })
+		).toBeNull();
+		expect(
+			spaceWavesServerPlugin.validateState({ schemaVersion: 2, xp: 10, playerLevel: 20 })
+		).toBeNull();
+		expect(
+			spaceWavesServerPlugin.validateState({ schemaVersion: 2, raceDifficulty: 'impossible' })
+		).toBeNull();
+
+		const base = parseSpaceWavesSave({ diamonds: 1000, xp: 0, playerLevel: 1 });
+		// Unknown or level-only items rejected from diamond shop purchase
+		expect(validateSpaceWavesPurchase(base, 'arrows', 'nonexistent')).toBeNull();
+		expect(validateSpaceWavesPurchase(base, 'arrows', 'shuriken')).toBeNull();
+		// Valid shop item deducts exact catalog price & rejects duplicate purchase
+		const bought = validateSpaceWavesPurchase(base, 'arrows', 'cyber');
+		expect(bought?.cost).toBe(500);
+		expect(bought?.state.diamonds).toBe(500);
+		expect(validateSpaceWavesPurchase(bought?.state, 'arrows', 'cyber')).toBeNull();
+
+		// Practice runs strictly rejected from server rewards
+		expect(
+			computeAndApplySpaceWavesRunReward(base, {
+				mode: 'practice',
+				levelId: 'w1-01',
+				difficulty: 'green',
+				progressPct: 100,
+				meters: 0,
+				diamondsPicked: 2,
+				won: true
+			})
+		).toBeNull();
+
+		// Classic clean clear grants exact PB-delta + bonus + XP & levels up Pilot Lv.1 -> Lv.2
+		const reward = computeAndApplySpaceWavesRunReward(base, {
+			mode: 'classic',
+			levelId: 'w1-01',
+			difficulty: 'green',
+			progressPct: 100,
+			meters: 0,
+			diamondsPicked: 1,
+			starCoinsPicked: 1,
+			won: true
+		});
+		expect(reward?.diamondsEarned).toBe(185);
+		expect(reward?.xpGained).toBeGreaterThanOrEqual(120);
+		expect(reward?.leveledUp).toBe(true);
+		expect(reward?.state.ownedSkins.colors).toContain('cobalt');
 	});
 });

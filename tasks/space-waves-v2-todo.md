@@ -376,11 +376,11 @@ Plan doc: [tasks/space-waves-v2-plan.md](./space-waves-v2-plan.md)
 **Description:** Upgrade server plugin validation (`src/lib/server/games/space-waves-plugin.ts`) for `schemaVersion: 2` (`xp`, `playerLevel`, `raceDifficulty`, extended cosmetics), add server-authoritative `validatePurchase()` and `computeAndApplyRunReward()` (granting XP + PB-delta diamonds server-side on signed-in accounts), and reject spoofed v2 payloads or invalid cosmetic IDs.
 
 **Acceptance criteria:**
-- [ ] Invalid cosmetic IDs, negative XP, forged `playerLevel`, and Practice submissions are rejected.
-- [ ] `validatePurchase()` enforces exact server catalog costs & prevents duplicate purchase IDs.
+- [x] Invalid cosmetic IDs, negative XP, forged `playerLevel`, and Practice submissions are rejected.
+- [x] `validatePurchase()` enforces exact server catalog costs & prevents duplicate purchase IDs.
 
 **Verification:**
-- [ ] `npx vitest run tests/unit/server/space-waves-plugin.test.ts`
+- [x] `npx vitest run tests/unit/server/space-waves-plugin.test.ts`
 
 **Dependencies:** Task 14
 
