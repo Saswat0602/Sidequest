@@ -399,7 +399,7 @@ it('persists verified shooter scores, preserves bestRank across lower-score runs
 	);
 	expect(v1Sync.ok).toBe(true);
 	if (v1Sync.ok) {
-		expect(v1Sync.doc.schemaVersion).toBe(2);
+		expect(v1Sync.doc.schemaVersion).toBe(3);
 		const wh = (v1Sync.doc.state.records as Record<string, { bestScore: number; bestRank: string }>)
 			.warehouse;
 		expect(wh.bestScore).toBe(0);

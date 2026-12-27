@@ -1,4 +1,5 @@
 import { Container, Sprite, Texture } from 'pixi.js';
+import { WEAPON_SPECS } from '../game/weapons.js';
 import type { PlayerSnapshot, ShooterStepEvents } from '../game/types.js';
 import { applyAtlasTexture, type bakeShooterAtlas } from './pixi-atlas.js';
 import type { ShooterPalette } from './pixi-palette.js';
@@ -53,7 +54,7 @@ export class CombatEffects {
 	}
 
 	emit(events: ShooterStepEvents, player: PlayerSnapshot): void {
-		if (events.firedWeapon && events.firedWeapon !== 'railgun') {
+		if (events.firedWeapon && !WEAPON_SPECS[events.firedWeapon].hitscan) {
 			const shell = this.brass[this.nextShell];
 			this.nextShell = (this.nextShell + 1) % this.brass.length;
 			shell.sprite.position.set(player.x, player.y);

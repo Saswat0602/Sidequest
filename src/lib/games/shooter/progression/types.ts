@@ -3,8 +3,10 @@ import type {
 	ShooterFireMode,
 	ShooterMedal,
 	ShooterRank,
+	ShooterUpgradeId,
 	WeaponId
 } from '#lib/games/shooter/game/types.js';
+import type { WalletState } from '#lib/platform/progression/economy.js';
 
 export interface ShooterArenaRecord {
 	readonly bestScore: number;
@@ -22,6 +24,11 @@ export interface ShooterSaveData {
 	readonly fireMode: ShooterFireMode;
 	readonly muted: boolean;
 	readonly records: Readonly<Record<ShooterArenaId, ShooterArenaRecord>>;
+	readonly wallet?: WalletState;
+	readonly unlockedWeapons?: readonly WeaponId[];
+	readonly loadout?: readonly WeaponId[];
+	readonly upgrades?: Readonly<Record<ShooterUpgradeId, number>>;
+	readonly recentPurchaseIds?: readonly string[];
 }
 
 export interface ShooterRunReport {

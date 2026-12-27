@@ -27,7 +27,7 @@ function overlapsCircleRect(cx: number, cy: number, r: number, rect: CoverRect):
 }
 
 describe('Shooter weapon specs & arena layouts', () => {
-	it('defines 4 distinct weapons with unique slots and balanced reload/ammo specs', () => {
+	it('defines 8 distinct weapons with unique slots and balanced reload/ammo specs', () => {
 		const slots = new Set<number>();
 		for (const id of WEAPON_ORDER) {
 			const spec = WEAPON_SPECS[id];
@@ -39,7 +39,7 @@ describe('Shooter weapon specs & arena layouts', () => {
 			expect(spec.critMultiplier).toBeGreaterThan(1);
 			slots.add(spec.slot);
 		}
-		expect(slots.size).toBe(4);
+		expect(slots.size).toBe(8);
 		expect(WEAPON_SPECS.pistol.infiniteReserve).toBe(true);
 		expect(WEAPON_SPECS.railgun.hitscan).toBe(true);
 		expect(WEAPON_SPECS.railgun.piercing).toBe(true);

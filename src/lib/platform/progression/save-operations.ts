@@ -13,7 +13,7 @@ const POLICIES: Readonly<Record<string, SavePolicy | undefined>> = {
 	},
 	shooter: {
 		recordCounter: 'runs',
-		preferences: ['muted', 'selectedArenaId', 'selectedWeaponId', 'fireMode']
+		preferences: ['muted', 'selectedArenaId', 'selectedWeaponId', 'fireMode', 'loadout']
 	},
 	'nebula-dash': {
 		recordCounter: 'runs',

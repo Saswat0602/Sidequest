@@ -8,7 +8,25 @@ export type ShooterPhase = 'menu' | 'playing' | 'paused' | 'wave-clear' | 'gameo
 
 export type ShooterFireMode = 'auto' | 'manual';
 
-export type WeaponId = 'pistol' | 'smg' | 'shotgun' | 'railgun';
+export type WeaponId =
+	'pistol' | 'smg' | 'shotgun' | 'railgun' | 'rifle' | 'flamer' | 'minigun' | 'plasma';
+
+export type ShooterUpgradeId = 'hull' | 'damage' | 'reload' | 'mobility' | 'grenade' | 'scavenger';
+
+export interface ShooterUpgradeSpec {
+	readonly id: ShooterUpgradeId;
+	readonly name: string;
+	readonly desc: string;
+	readonly maxRank: number;
+	readonly baseCost: number;
+	readonly costStep: number;
+}
+
+export interface ShooterRunEconomyConfig {
+	readonly operatorLevel: number;
+	readonly upgrades: Readonly<Record<ShooterUpgradeId, number>>;
+	readonly loadout: readonly WeaponId[];
+}
 
 export type EnemyKind =
 	'rusher' | 'trooper' | 'bruiser' | 'shielder' | 'bomber' | 'sniper' | 'juggernaut';
@@ -19,10 +37,12 @@ export type BarrelKind = 'fuel' | 'cryo' | 'shock';
 
 export interface WeaponSpec {
 	readonly id: WeaponId;
-	readonly slot: 1 | 2 | 3 | 4;
+	readonly slot: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 	readonly label: string;
 	readonly shortLabel: string;
 	readonly audioCue: 'gun_pistol' | 'gun_smg' | 'gun_shotgun' | 'gun_railgun';
+	readonly pitchRate?: number;
+	readonly roleTag: string;
 	readonly magSize: number;
 	readonly startingReserve: number;
 	readonly maxReserve: number;
@@ -292,6 +312,7 @@ export interface ShooterHudSummary {
 	bossActive: boolean;
 	bossHpRatio: number;
 	bossEnraged: boolean;
+	loadout: readonly WeaponId[];
 	weaponMags: Readonly<Record<WeaponId, WeaponInventoryState>>;
 }
 

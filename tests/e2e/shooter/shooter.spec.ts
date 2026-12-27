@@ -22,6 +22,15 @@ test.describe('Shooter (Game #6 — PixiJS v8 Pure-TS Tactical Wave Arena)', () 
 		await expect(page.getByTestId('shooter-mode-auto')).toHaveAttribute('aria-pressed', 'true');
 		await expect(page.getByTestId('shooter-mode-manual')).toHaveAttribute('aria-pressed', 'false');
 		await page.screenshot({ path: `test-results/shooter-qa/${tag}-menu-night.png` });
+		await page.getByTestId('shooter-open-arsenal').click();
+		await expect(page.getByTestId('shooter-arsenal-modal')).toBeVisible();
+		await page.getByTestId('shooter-arsenal-card-minigun').click();
+		await page.screenshot({ path: `test-results/shooter-qa/${tag}-arsenal-night.png` });
+		await page.getByTestId('shooter-arsenal-close').click();
+		await page.getByTestId('shooter-open-armory').click();
+		await expect(page.getByTestId('shooter-armory-modal')).toBeVisible();
+		await page.screenshot({ path: `test-results/shooter-qa/${tag}-armory-night.png` });
+		await page.getByTestId('shooter-armory-close').click();
 		await page.getByTestId('shooter-mode-manual').click();
 		await expect(page.getByTestId('shooter-mode-manual')).toHaveAttribute('aria-pressed', 'true');
 		await page.getByTestId('shooter-start-btn').click();

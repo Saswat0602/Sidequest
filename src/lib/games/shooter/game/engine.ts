@@ -1,5 +1,10 @@
 import { getShooterArena } from '#lib/games/shooter/game/arenas.js';
 import {
+	computeShooterEconomyModifiers,
+	createZeroShooterUpgrades,
+	type ShooterEconomyModifiers
+} from '#lib/games/shooter/game/armory-catalog.js';
+import {
 	refillAmmoInPool,
 	spawnPickupInPool,
 	stepBarrelsInPool,
@@ -53,6 +58,7 @@ import type {
 	ShooterHudSummary,
 	ShooterInputFrame,
 	ShooterPhase,
+	ShooterRunEconomyConfig,
 	ShooterSnapshot,
 	ShooterStepEvents,
 	WeaponId
@@ -70,6 +76,7 @@ import {
 	MAX_ENEMIES,
 	MAX_EXPLOSIONS,
 	PLAYER_MAX_HP,
+	STARTER_WEAPON_ORDER,
 	WEAPON_SPECS
 } from '#lib/games/shooter/game/weapons.js';
 
@@ -77,6 +84,10 @@ export class ShooterSimulation {
 	private arena: ShooterArenaDef;
 	private startingWeaponId: WeaponId = 'pistol';
 	private fireMode: ShooterFireMode = 'auto';
+	private loadout: readonly WeaponId[] = STARTER_WEAPON_ORDER;
+	private econMods: ShooterEconomyModifiers = computeShooterEconomyModifiers(
+		createZeroShooterUpgrades()
+	);
 	private phase: ShooterPhase = 'menu';
 	private readonly autoTargetScratch = { x: 0, y: 0 };
 	private readonly effectiveInputScratch: ShooterInputFrame = {
@@ -230,10 +241,18 @@ export class ShooterSimulation {
 	startRun(
 		arenaId: ShooterArenaId = this.arena.id,
 		seed: number = this.rngSeed,
-		startingWeaponId: WeaponId = this.startingWeaponId
+		startingWeaponId: WeaponId = this.startingWeaponId,
+		economyConfig?: ShooterRunEconomyConfig
 	): void {
 		this.arena = getShooterArena(arenaId);
 		this.startingWeaponId = startingWeaponId;
+		this.econMods = computeShooterEconomyModifiers(
+			economyConfig?.upgrades ?? createZeroShooterUpgrades()
+		);
+		this.loadout =
+			economyConfig?.loadout && economyConfig.loadout.length > 0
+				? economyConfig.loadout
+				: STARTER_WEAPON_ORDER;
 		this.rngSeed = seed >>> 0 || 0x51de9e57;
 		this.rng = createMulberry32(this.rngSeed);
 		this.phase = 'playing';
@@ -278,8 +297,25 @@ export class ShooterSimulation {
 		this.elapsedMs += Math.round(dt * 1000);
 		this.decayTimers(dt);
 		const stepInput = this.resolveStepInput(input);
-		stepWeaponAndReload(dt, stepInput, this.player, this.pools, this.playerRt);
-		stepPlayerMovement(dt, stepInput, this.player, this.arena, this.pools, this.playerRt);
+		stepWeaponAndReload(
+			dt,
+			stepInput,
+			this.player,
+			this.pools,
+			this.playerRt,
+			this.loadout,
+			this.econMods.reloadScale
+		);
+		stepPlayerMovement(
+			dt,
+			stepInput,
+			this.player,
+			this.arena,
+			this.pools,
+			this.playerRt,
+			this.econMods.speedMult,
+			this.econMods.dashCooldownScale
+		);
 		stepPlayerFire(
 			stepInput,
 			this.player,
@@ -287,7 +323,9 @@ export class ShooterSimulation {
 			this.pools,
 			this.playerRt,
 			this.rng,
-			this.combatCallbacks
+			this.combatCallbacks,
+			this.econMods.damageMult,
+			this.econMods.reloadScale
 		);
 		if (stepInput.grenadePressed) {
 			tryThrowGrenade(
@@ -296,15 +334,23 @@ export class ShooterSimulation {
 				this.player.y,
 				this.player.aimX,
 				this.player.aimY,
-				this.pools
+				this.pools,
+				this.econMods.grenadeCooldownScale
 			);
 		}
-		stepGrenade(this.grenade, this.arena, this.pools, dt, (idx, dmg, dx, dy, kb, crit, barrel) => {
-			applyDamageToEnemyAt(this.pools, idx, dmg, dx, dy, kb, crit, barrel, this.combatCallbacks);
-		});
+		stepGrenade(
+			this.grenade,
+			this.arena,
+			this.pools,
+			dt,
+			(idx, dmg, dx, dy, kb, crit, barrel) => {
+				applyDamageToEnemyAt(this.pools, idx, dmg, dx, dy, kb, crit, barrel, this.combatCallbacks);
+			},
+			this.econMods.grenadeDamageMult
+		);
 		this.player.grenadeCooldownRatio = Math.max(
 			0,
-			1 - this.grenade.cooldownTimer / GRENADE_COOLDOWN_SEC
+			1 - this.grenade.cooldownTimer / (GRENADE_COOLDOWN_SEC * this.econMods.grenadeCooldownScale)
 		);
 		stepBarrelsInPool(this.pools, dt, (idx, dmg, dx, dy, kb, crit, barrel) => {
 			applyDamageToEnemyAt(this.pools, idx, dmg, dx, dy, kb, crit, barrel, this.combatCallbacks);
@@ -312,7 +358,7 @@ export class ShooterSimulation {
 		stepProjectilesCombat(this.pools, this.arena, this.player, dt, this.combatCallbacks);
 		stepEnemiesCombat(this.pools, this.arena, this.player, dt, this.combatCallbacks, this.nav);
 		this.stepTacticalDrone(dt);
-		stepPickupsInPool(this.pools, this.player, dt);
+		stepPickupsInPool(this.pools, this.player, dt, this.econMods.pickupRadiusMult);
 		this.updateWaveProgression(dt);
 		this.syncSummary();
 		return this.pools.events;
@@ -383,6 +429,7 @@ export class ShooterSimulation {
 			bossActive: false,
 			bossHpRatio: 0,
 			bossEnraged: false,
+			loadout: this.loadout,
 			weaponMags: this.pools.weaponMags
 		};
 	}
@@ -391,6 +438,9 @@ export class ShooterSimulation {
 		this.snapshot.arena = this.arena;
 		const initial = createInitialPlayerSnapshot(this.arena);
 		Object.assign(this.player, initial);
+		const boostedMaxHp = PLAYER_MAX_HP + (previewOnly ? 0 : this.econMods.maxHpBonus);
+		this.player.maxHp = boostedMaxHp;
+		this.player.hp = boostedMaxHp;
 		this.player.activeWeapon = this.startingWeaponId;
 		this.playerRt.fireCooldown = 0;
 		this.playerRt.reloadTimer = 0;
@@ -643,5 +693,6 @@ export class ShooterSimulation {
 		this.summary.bossActive = bossActive;
 		this.summary.bossHpRatio = bossHpRatio;
 		this.summary.bossEnraged = bossEnraged;
+		this.summary.loadout = this.loadout;
 	}
 }

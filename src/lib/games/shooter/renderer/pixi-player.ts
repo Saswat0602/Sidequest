@@ -151,10 +151,11 @@ export class ShooterPlayerSprites {
 		const distance = MUZZLE_DISTANCE[player.activeWeapon];
 		const muzzleX = x + cos * distance;
 		const muzzleY = y + sin * distance;
-		const isRail = player.activeWeapon === 'railgun';
-		this.sight.visible = isRail || player.activeWeapon === 'pistol';
+		const isBeam = WEAPON_SPECS[player.activeWeapon].hitscan;
+		this.sight.visible =
+			isBeam || player.activeWeapon === 'pistol' || player.activeWeapon === 'rifle';
 		if (this.sight.visible) {
-			if (isRail) {
+			if (isBeam) {
 				const originX = x + cos * (PLAYER_RADIUS + 8);
 				const originY = y + sin * (PLAYER_RADIUS + 8);
 				clipRayToArenaAndCovers(
@@ -162,11 +163,11 @@ export class ShooterPlayerSprites {
 					originY,
 					cos,
 					sin,
-					WEAPON_SPECS.railgun.range,
+					WEAPON_SPECS[player.activeWeapon].range,
 					arena,
 					sightEndScratch
 				);
-				this.sight.tint = 0x8cc2eb;
+				this.sight.tint = player.activeWeapon === 'plasma' ? 0xc084fc : 0x8cc2eb;
 				this.sight.alpha = 0.42;
 				positionLineSprite(this.sight, originX, originY, sightEndScratch.x, sightEndScratch.y, 1.6);
 			} else {

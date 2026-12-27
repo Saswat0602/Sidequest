@@ -201,7 +201,11 @@ export function createShooterPools(): ShooterPools {
 			pistol: { mag: WEAPON_SPECS.pistol.magSize, reserve: 0 },
 			smg: { mag: WEAPON_SPECS.smg.magSize, reserve: WEAPON_SPECS.smg.startingReserve },
 			shotgun: { mag: WEAPON_SPECS.shotgun.magSize, reserve: WEAPON_SPECS.shotgun.startingReserve },
-			railgun: { mag: WEAPON_SPECS.railgun.magSize, reserve: WEAPON_SPECS.railgun.startingReserve }
+			railgun: { mag: WEAPON_SPECS.railgun.magSize, reserve: WEAPON_SPECS.railgun.startingReserve },
+			rifle: { mag: WEAPON_SPECS.rifle.magSize, reserve: WEAPON_SPECS.rifle.startingReserve },
+			flamer: { mag: WEAPON_SPECS.flamer.magSize, reserve: WEAPON_SPECS.flamer.startingReserve },
+			minigun: { mag: WEAPON_SPECS.minigun.magSize, reserve: WEAPON_SPECS.minigun.startingReserve },
+			plasma: { mag: WEAPON_SPECS.plasma.magSize, reserve: WEAPON_SPECS.plasma.startingReserve }
 		},
 		events: {
 			firedWeapon: null,

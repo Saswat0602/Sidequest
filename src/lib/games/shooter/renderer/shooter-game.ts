@@ -1,22 +1,42 @@
 import { requestGameFrame, retireGameFrame } from '#lib/platform/engine/runtime-resources.js';
 import { createRankedRun } from '#lib/platform/progression/ranked-run.js';
 import { guardGameCallback } from '#lib/platform/engine/runtime-recovery.js';
+import {
+	computeShooterRunReward,
+	SHOOTER_MAX_LEVEL
+} from '#lib/games/shooter/game/armory-catalog.js';
 import type {
 	ShooterArenaId,
 	ShooterFireMode,
 	ShooterMedal,
-	ShooterRank
+	ShooterRank,
+	ShooterUpgradeId,
+	WeaponId
 } from '#lib/games/shooter/game/types.js';
 import { SHOOTER_MIN_RUN_DURATION_MS } from '#lib/games/shooter/game/rules.js';
 import { WEAPON_SPECS } from '#lib/games/shooter/game/weapons.js';
 import { ShooterSimulation } from '#lib/games/shooter/game/engine.js';
 import {
+	applyShooterPurchase,
+	readShooterEconomy,
+	toggleShooterLoadoutWeapon
+} from '#lib/games/shooter/progression/economy.js';
+import {
 	createDefaultShooterSave,
 	createShooterScoreSubmission,
+	parseShooterSave,
 	recordShooterRun,
 	shooterSaveDescriptor
 } from '#lib/games/shooter/progression/save.js';
 import type { ShooterSaveData } from '#lib/games/shooter/progression/types.js';
+import {
+	applyRunRewardToWallet,
+	type RunRewardSummary
+} from '#lib/platform/progression/economy.js';
+import {
+	createPurchaseId,
+	submitServerPurchase
+} from '#lib/platform/progression/purchase-client.js';
 import { ShooterPixiScene } from '#lib/games/shooter/renderer/pixi-scene.js';
 import { ShooterHudOverlay } from '#lib/games/shooter/renderer/shooter-hud.js';
 import {
@@ -69,6 +89,9 @@ export function createShooterGame(): PlayableGame {
 	let lastMedal: ShooterMedal = 'none';
 	let lastRank: ShooterRank = 'none';
 	let lastIsNewBest = false;
+	let lastRewardSummary: RunRewardSummary | null = null;
+	let purchasePending = false;
+	let economyError: string | null = null;
 	let waveBreatherUntilMs = 0;
 	let waveBreatherTimer: ReturnType<typeof setTimeout> | null = null;
 	let initAbort: AbortController | null = null;
@@ -120,6 +143,7 @@ export function createShooterGame(): PlayableGame {
 			medal: lastMedal,
 			rank: lastRank,
 			isNewBest: lastIsNewBest,
+			rewardSummary: lastRewardSummary,
 			showWaveBreather: phase === 'wave-clear' && performance.now() < waveBreatherUntilMs
 		});
 		touch?.syncVisibility(phase === 'playing');
@@ -138,15 +162,63 @@ export function createShooterGame(): PlayableGame {
 		setFireMode(sim.getFireMode() === 'auto' ? 'manual' : 'auto');
 	}
 
+	function executePurchase(kind: 'weapon' | 'upgrade', itemId: string): void {
+		if (purchasePending) return;
+		economyError = null;
+		const purchaseId = createPurchaseId();
+		const signedIn = (authState.user?.id ?? null) !== null && authState.user?.id === activeAccount;
+		if (!signedIn) {
+			const local = applyShooterPurchase(save, kind, itemId, purchaseId);
+			if (!local.ok) {
+				economyError = local.error;
+			} else {
+				save = local.save;
+				stateController?.save(save);
+			}
+			hud?.refreshSubModals(save, false, economyError);
+			renderOverlay();
+			return;
+		}
+		purchasePending = true;
+		hud?.refreshSubModals(save, true, null);
+		void submitServerPurchase({
+			slug: 'shooter',
+			accountId: activeAccount ?? '',
+			request: { purchaseId, kind, itemId },
+			online: authState.online
+		}).then((res) => {
+			purchasePending = false;
+			if (destroyed) return;
+			if (!res.ok) {
+				economyError = res.error;
+			} else {
+				save = parseShooterSave(res.purchase.state);
+				stateController?.save(save);
+			}
+			hud?.refreshSubModals(save, false, economyError);
+			renderOverlay();
+		});
+	}
+
 	function startArenaRun(arenaId: ShooterArenaId): void {
 		if (scene?.isContextLost()) return;
 		lastMedal = 'none';
 		lastRank = 'none';
 		lastIsNewBest = false;
+		lastRewardSummary = null;
+		economyError = null;
 		clearWaveBreather();
 		hitstopRemaining = 0;
 		inputCtrl.resetAll();
-		sim.startRun(arenaId, Date.now() & 0x7fffffff, save.selectedWeaponId);
+		const econ = readShooterEconomy(save);
+		const starter = econ.unlockedWeapons.includes(save.selectedWeaponId)
+			? save.selectedWeaponId
+			: econ.loadout[0];
+		sim.startRun(arenaId, Date.now() & 0x7fffffff, starter, {
+			operatorLevel: econ.wallet.level,
+			upgrades: econ.upgrades,
+			loadout: econ.loadout
+		});
 		const snap = sim.getSnapshot();
 		scene?.setArena(snap.arena);
 		scene?.render(snap, 1, 0, false);
@@ -185,6 +257,25 @@ export function createShooterGame(): PlayableGame {
 		lastMedal = outcome.medal;
 		lastRank = outcome.rank;
 		lastIsNewBest = outcome.isNewBest;
+
+		const econ = readShooterEconomy(save);
+		const rewardDelta = computeShooterRunReward({
+			score: summary.score,
+			wavesCleared: summary.wavesCleared,
+			kills: summary.kills,
+			critKills: summary.critKills,
+			barrelKills: summary.barrelKills,
+			durationMs: summary.elapsedMs,
+			rank: outcome.rank,
+			scavengerRank: econ.upgrades.scavenger
+		});
+		const reward = applyRunRewardToWallet(econ.wallet, rewardDelta, SHOOTER_MAX_LEVEL);
+		lastRewardSummary = reward;
+		const signedIn = (authState.user?.id ?? null) !== null && authState.user?.id === activeAccount;
+		if (!signedIn && (reward.xpEarned > 0 || reward.coinsEarned > 0)) {
+			save = { ...save, wallet: reward.wallet };
+		}
+
 		stateController?.save(save);
 		void stateController?.sync();
 
@@ -208,16 +299,24 @@ export function createShooterGame(): PlayableGame {
 
 		if (events.firedWeapon) {
 			const spec = WEAPON_SPECS[events.firedWeapon];
-			if (!muted) platformAudio.play('shooter', spec.audioCue, { pan: panForX(events.firedX) });
+			if (!muted) {
+				platformAudio.play('shooter', spec.audioCue, {
+					pan: panForX(events.firedX),
+					...(spec.pitchRate ? { rate: spec.pitchRate } : {})
+				});
+			}
 			const recoilPx =
-				events.firedWeapon === 'railgun'
+				events.firedWeapon === 'railgun' || events.firedWeapon === 'plasma'
 					? 9
 					: events.firedWeapon === 'shotgun'
 						? 7
-						: events.firedWeapon === 'smg'
+						: events.firedWeapon === 'smg' || events.firedWeapon === 'flamer'
 							? 2.8
 							: 4.5;
-			scene?.triggerMuzzleFlash(events.firedWeapon === 'railgun' ? 0.095 : 0.06, recoilPx);
+			scene?.triggerMuzzleFlash(
+				events.firedWeapon === 'railgun' || events.firedWeapon === 'plasma' ? 0.095 : 0.06,
+				recoilPx
+			);
 			scene?.triggerShake(spec.screenShake, 0.09);
 		}
 		if (events.dryClicked && !muted) platformAudio.play('shooter', 'dry_click');
@@ -446,13 +545,30 @@ export function createShooterGame(): PlayableGame {
 					scene?.render(sim.getSnapshot(), 1, 0, false);
 					renderOverlay();
 				},
-				onSelectMenuWeapon: (weaponId) => {
-					save = { ...save, selectedWeaponId: weaponId };
+				onSelectMenuWeapon: (weaponId: WeaponId) => {
+					const econ = readShooterEconomy(save);
+					if (!econ.unlockedWeapons.includes(weaponId)) return;
+					const nextLoadout = econ.loadout.includes(weaponId)
+						? econ.loadout
+						: [...econ.loadout.slice(0, 3), weaponId];
+					save = { ...save, selectedWeaponId: weaponId, loadout: nextLoadout };
 					stateController?.save(save);
 					sim.selectWeapon(weaponId);
 					scene?.render(sim.getSnapshot(), 1, 0, false);
+					hud?.refreshSubModals(save, purchasePending, economyError);
 					renderOverlay();
 				},
+				onToggleLoadout: (weaponId: WeaponId) => {
+					const next = toggleShooterLoadoutWeapon(save, weaponId);
+					if (!next) return;
+					save = next;
+					stateController?.save(save);
+					sim.selectWeapon(save.selectedWeaponId);
+					hud?.refreshSubModals(save, purchasePending, economyError);
+					renderOverlay();
+				},
+				onBuyWeapon: (weaponId: WeaponId) => executePurchase('weapon', weaponId),
+				onBuyUpgrade: (upgradeId: ShooterUpgradeId) => executePurchase('upgrade', upgradeId),
 				onSetFireMode: setFireMode,
 				onToggleFireMode: toggleFireMode,
 				onStartPlay: () => startArenaRun(save.selectedArenaId),
@@ -538,6 +654,7 @@ export function createShooterGame(): PlayableGame {
 
 			cleanupListeners = inputCtrl.attach(hud.canvasSlot, {
 				choosePerk,
+				weaponForSlot: (slotIdx) => sim.getSummary().loadout[slotIdx] ?? null,
 				isPlaying: isActivePlay,
 				onAutoPause: () => this.pause(),
 				onToggleFireMode: toggleFireMode,

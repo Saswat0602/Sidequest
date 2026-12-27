@@ -1,4 +1,5 @@
 import type { ShooterStepEvents, PlayerSnapshot } from '../game/types.js';
+import { WEAPON_SPECS } from '../game/weapons.js';
 import { mapArenaAim } from './arena-aim.js';
 import { Graphics } from 'pixi.js';
 import type { ShooterArenaDef, ShooterSnapshot } from '#lib/games/shooter/game/types.js';
@@ -149,7 +150,7 @@ export class ShooterPixiScene {
 	emitCombat(events: ShooterStepEvents, player: PlayerSnapshot): void {
 		this.actors.effects.emit(events, player);
 		const atlas = this.actors.getAtlas();
-		if (events.firedWeapon && events.firedWeapon !== 'railgun' && atlas) {
+		if (events.firedWeapon && !WEAPON_SPECS[events.firedWeapon].hitscan && atlas) {
 			const perp = player.aimAngle + Math.PI * 0.5;
 			const ejectX = player.x + Math.cos(perp) * (10 + Math.random() * 8);
 			const ejectY = player.y + Math.sin(perp) * (10 + Math.random() * 8);

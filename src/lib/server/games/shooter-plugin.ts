@@ -5,6 +5,10 @@ import {
 	SHOOTER_ARENAS
 } from '#lib/games/shooter/game/arenas.js';
 import {
+	computeShooterRunReward,
+	SHOOTER_MAX_LEVEL
+} from '#lib/games/shooter/game/armory-catalog.js';
+import {
 	bestShooterRank,
 	BOSS_MINIONS_PER_WAVE,
 	computeMinimumShooterRunMs,
@@ -19,6 +23,11 @@ import {
 } from '#lib/games/shooter/game/rules.js';
 import type { ShooterMedal, ShooterRank } from '#lib/games/shooter/game/types.js';
 import {
+	applyShooterPurchase,
+	normalizeShooterLoadout,
+	readShooterEconomy
+} from '#lib/games/shooter/progression/economy.js';
+import {
 	bestShooterMedal,
 	extractShooterMetrics,
 	mergeShooterSaves,
@@ -28,6 +37,7 @@ import {
 	shooterSaveDescriptor
 } from '#lib/games/shooter/progression/save.js';
 import type { ShooterArenaRecord, ShooterSaveData } from '#lib/games/shooter/progression/types.js';
+import { applyRunRewardToWallet } from '#lib/platform/progression/economy.js';
 import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
 import type { GameServerPlugin, ValidatedScoreInput } from '#lib/server/games/types.js';
 import type { GameScoreDoc } from '#lib/server/repositories/types.js';
@@ -106,13 +116,33 @@ function reconcileShooterRecords(
 		nextRecords[arena.id] = derived;
 	}
 
+	const incomingEcon = readShooterEconomy(incoming);
+	const existingEcon = existing ? readShooterEconomy(existing) : null;
+	const wallet = existingEcon ? existingEcon.wallet : incomingEcon.wallet;
+	const unlockedWeapons = existingEcon
+		? existingEcon.unlockedWeapons
+		: incomingEcon.unlockedWeapons;
+	const upgrades = existingEcon ? existingEcon.upgrades : incomingEcon.upgrades;
+	const recentPurchaseIds = existingEcon
+		? existingEcon.recentPurchaseIds
+		: incomingEcon.recentPurchaseIds;
+	const loadout = normalizeShooterLoadout(incomingEcon.loadout, unlockedWeapons);
+	const selectedWeaponId = unlockedWeapons.includes(incoming.selectedWeaponId)
+		? incoming.selectedWeaponId
+		: loadout[0];
+
 	return {
 		schemaVersion: SHOOTER_SAVE_SCHEMA_VERSION,
 		selectedArenaId: incoming.selectedArenaId,
-		selectedWeaponId: incoming.selectedWeaponId,
+		selectedWeaponId,
 		fireMode: incoming.fireMode,
 		muted: incoming.muted,
-		records: nextRecords
+		records: nextRecords,
+		wallet,
+		unlockedWeapons,
+		loadout,
+		upgrades,
+		recentPurchaseIds
 	};
 }
 
@@ -136,6 +166,53 @@ export const shooterServerPlugin: GameServerPlugin = {
 
 	extractMetrics(state) {
 		return extractShooterMetrics(parseShooterSave(state));
+	},
+
+	computeAndApplyRunReward(validated, rawState) {
+		const save = parseShooterSave(rawState);
+		const econ = readShooterEconomy(save);
+		const wavesCleared =
+			typeof validated.meta.wavesCleared === 'number' ? validated.meta.wavesCleared : 0;
+		const kills = typeof validated.meta.kills === 'number' ? validated.meta.kills : 0;
+		const critKills = typeof validated.meta.critKills === 'number' ? validated.meta.critKills : 0;
+		const barrelKills =
+			typeof validated.meta.barrelKills === 'number' ? validated.meta.barrelKills : 0;
+		const durationMs =
+			typeof validated.meta.durationMs === 'number' ? validated.meta.durationMs : 6_000;
+		const rank: ShooterRank = isShooterRank(validated.meta.rank) ? validated.meta.rank : 'none';
+		const delta = computeShooterRunReward({
+			score: validated.value,
+			wavesCleared,
+			kills,
+			critKills,
+			barrelKills,
+			durationMs,
+			rank,
+			scavengerRank: econ.upgrades.scavenger
+		});
+		const summary = applyRunRewardToWallet(econ.wallet, delta, SHOOTER_MAX_LEVEL);
+		const nextSave: ShooterSaveData = {
+			...save,
+			wallet: summary.wallet,
+			unlockedWeapons: econ.unlockedWeapons,
+			loadout: econ.loadout,
+			upgrades: econ.upgrades,
+			recentPurchaseIds: econ.recentPurchaseIds
+		};
+		return { ...envelope(nextSave), summary };
+	},
+
+	validatePurchase(currentState, request) {
+		const save = parseShooterSave(currentState);
+		const outcome = applyShooterPurchase(save, request.kind, request.itemId, request.purchaseId);
+		if (!outcome.ok) return { ok: false, status: 400, error: outcome.error };
+		return {
+			ok: true,
+			duplicate: outcome.duplicate,
+			coinsSpent: outcome.coinsSpent,
+			wallet: outcome.wallet,
+			...envelope(outcome.save)
+		};
 	},
 
 	validateScore(raw: unknown): ValidatedScoreInput | null {

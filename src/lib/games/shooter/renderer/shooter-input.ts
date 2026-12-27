@@ -18,6 +18,7 @@ export interface ShooterTouchInputState {
 
 export interface ShooterInputCallbacks {
 	readonly choosePerk: (slot: number) => boolean;
+	readonly weaponForSlot: (slotIndex: number) => WeaponId | null;
 	readonly isPlaying: () => boolean;
 	readonly onAutoPause: () => void;
 	readonly onThemeToggle: () => void;
@@ -32,12 +33,12 @@ function deadzone(v: number): number {
 	return ((a - DEADZONE) / (1 - DEADZONE)) * (v < 0 ? -1 : 1);
 }
 
-function weaponFromCode(code: string): WeaponId | null {
-	if (code === 'Digit1') return 'pistol';
-	if (code === 'Digit2') return 'smg';
-	if (code === 'Digit3') return 'shotgun';
-	if (code === 'Digit4') return 'railgun';
-	return null;
+function slotIndexFromCode(code: string): number {
+	if (code === 'Digit1') return 0;
+	if (code === 'Digit2') return 1;
+	if (code === 'Digit3') return 2;
+	if (code === 'Digit4') return 3;
+	return -1;
 }
 
 export class ShooterInputController {
@@ -112,13 +113,15 @@ export class ShooterInputController {
 				e.preventDefault();
 			}
 			if (!e.repeat && cb.isPlaying()) {
-				const slot = weaponFromCode(e.code);
-				if (slot && cb.choosePerk(Number(e.code.slice(-1)) - 1)) {
+				const slotIdx = slotIndexFromCode(e.code);
+				if (slotIdx >= 0 && cb.choosePerk(slotIdx)) {
 					e.preventDefault();
 					return;
 				}
-				if (slot) this.switchWeaponQueued = slot;
-				else if (e.code === 'KeyQ') this.cycleDeltaQueued = 1;
+				if (slotIdx >= 0) {
+					const mapped = cb.weaponForSlot(slotIdx);
+					if (mapped) this.switchWeaponQueued = mapped;
+				} else if (e.code === 'KeyQ') this.cycleDeltaQueued = 1;
 				else if (e.code === 'KeyE') this.reloadQueued = true;
 				else if (e.code === 'KeyG') this.grenadeQueued = true;
 				else if (e.code === 'KeyT') cb.onToggleFireMode();

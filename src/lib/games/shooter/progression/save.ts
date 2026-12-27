@@ -1,4 +1,5 @@
 import { ARENA_CODE, isShooterArenaId, SHOOTER_ARENAS } from '#lib/games/shooter/game/arenas.js';
+import { createZeroShooterUpgrades } from '#lib/games/shooter/game/armory-catalog.js';
 import {
 	bestShooterRank,
 	computeShooterRank,
@@ -13,12 +14,20 @@ import type {
 	ShooterMedal,
 	ShooterRank
 } from '#lib/games/shooter/game/types.js';
-import { isWeaponId } from '#lib/games/shooter/game/weapons.js';
+import { isWeaponId, STARTER_WEAPON_ORDER } from '#lib/games/shooter/game/weapons.js';
+import {
+	mergeShooterEconomy,
+	normalizeShooterLoadout,
+	normalizeShooterUpgrades,
+	normalizeUnlockedWeapons
+} from '#lib/games/shooter/progression/economy.js';
 import type {
 	ShooterArenaRecord,
 	ShooterRunReport,
 	ShooterSaveData
 } from '#lib/games/shooter/progression/types.js';
+import { createDefaultWallet, normalizeWallet } from '#lib/platform/progression/economy.js';
+import { SHOOTER_MAX_LEVEL } from '#lib/games/shooter/game/armory-catalog.js';
 import type {
 	GameSaveDescriptor,
 	GameScoreSubmission,
@@ -26,7 +35,7 @@ import type {
 } from '#lib/platform/progression/types.js';
 import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
 
-export const SHOOTER_SAVE_SCHEMA_VERSION = 2;
+export const SHOOTER_SAVE_SCHEMA_VERSION = 3;
 export const SHOOTER_MAX_SCORE = 5_000_000;
 
 const MEDAL_RANK: Readonly<Record<ShooterMedal, number>> = {
@@ -88,7 +97,12 @@ export function createDefaultShooterSave(): ShooterSaveData {
 			foundry: createEmptyRecord(),
 			reactor: createEmptyRecord(),
 			courtyard: createEmptyRecord()
-		}
+		},
+		wallet: createDefaultWallet(),
+		unlockedWeapons: [...STARTER_WEAPON_ORDER],
+		loadout: [...STARTER_WEAPON_ORDER],
+		upgrades: createZeroShooterUpgrades(),
+		recentPurchaseIds: []
 	};
 }
 
@@ -96,14 +110,18 @@ export function parseShooterSave(raw: unknown): ShooterSaveData {
 	const defaults = createDefaultShooterSave();
 	if (!isPlainRecord(raw)) return defaults;
 	const rawRecords = isPlainRecord(raw.records) ? raw.records : {};
+	const unlockedWeapons = normalizeUnlockedWeapons(raw.unlockedWeapons);
+	const loadout = normalizeShooterLoadout(raw.loadout, unlockedWeapons);
+	const rawWeapon = isWeaponId(raw.selectedWeaponId)
+		? raw.selectedWeaponId
+		: defaults.selectedWeaponId;
+	const selectedWeaponId = unlockedWeapons.includes(rawWeapon) ? rawWeapon : loadout[0];
 	return {
 		schemaVersion: SHOOTER_SAVE_SCHEMA_VERSION,
 		selectedArenaId: isShooterArenaId(raw.selectedArenaId)
 			? raw.selectedArenaId
 			: defaults.selectedArenaId,
-		selectedWeaponId: isWeaponId(raw.selectedWeaponId)
-			? raw.selectedWeaponId
-			: defaults.selectedWeaponId,
+		selectedWeaponId,
 		fireMode: parseFireMode(raw.fireMode),
 		muted: raw.muted === true,
 		records: {
@@ -111,7 +129,14 @@ export function parseShooterSave(raw: unknown): ShooterSaveData {
 			foundry: parseArenaRecord(rawRecords.foundry, 'foundry'),
 			reactor: parseArenaRecord(rawRecords.reactor, 'reactor'),
 			courtyard: parseArenaRecord(rawRecords.courtyard, 'courtyard')
-		}
+		},
+		wallet: raw.wallet ? normalizeWallet(raw.wallet, SHOOTER_MAX_LEVEL) : createDefaultWallet(),
+		unlockedWeapons,
+		loadout,
+		upgrades: normalizeShooterUpgrades(raw.upgrades),
+		recentPurchaseIds: Array.isArray(raw.recentPurchaseIds)
+			? raw.recentPurchaseIds.filter((x): x is string => typeof x === 'string').slice(-30)
+			: []
 	};
 }
 
@@ -127,10 +152,13 @@ function mergeArenaRecord(a: ShooterArenaRecord, b: ShooterArenaRecord): Shooter
 }
 
 export function mergeShooterSaves(local: ShooterSaveData, cloud: ShooterSaveData): ShooterSaveData {
+	const econ = mergeShooterEconomy(local, cloud);
 	return {
 		schemaVersion: SHOOTER_SAVE_SCHEMA_VERSION,
 		selectedArenaId: local.selectedArenaId,
-		selectedWeaponId: local.selectedWeaponId,
+		selectedWeaponId: econ.unlockedWeapons.includes(local.selectedWeaponId)
+			? local.selectedWeaponId
+			: econ.loadout[0],
 		fireMode: local.fireMode,
 		muted: local.muted,
 		records: {
@@ -138,7 +166,8 @@ export function mergeShooterSaves(local: ShooterSaveData, cloud: ShooterSaveData
 			foundry: mergeArenaRecord(local.records.foundry, cloud.records.foundry),
 			reactor: mergeArenaRecord(local.records.reactor, cloud.records.reactor),
 			courtyard: mergeArenaRecord(local.records.courtyard, cloud.records.courtyard)
-		}
+		},
+		...econ
 	};
 }
 

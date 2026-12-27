@@ -169,7 +169,7 @@ describe('Shooter progression save & score builder', () => {
 		});
 		expect(outcome.rank).toBe('S');
 		expect(outcome.save.records.reactor.bestRank).toBe('S');
-		expect(outcome.save.schemaVersion).toBe(2);
+		expect(outcome.save.schemaVersion).toBe(3);
 
 		const v2Sub = createShooterScoreSubmission({
 			arenaId: 'reactor',

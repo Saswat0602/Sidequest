@@ -177,7 +177,12 @@ export function spawnPickupInPool(
 	}
 }
 
-export function stepPickupsInPool(pools: ShooterPools, player: PlayerSnapshot, dt: number): void {
+export function stepPickupsInPool(
+	pools: ShooterPools,
+	player: PlayerSnapshot,
+	dt: number,
+	pickupRadiusMult = 1
+): void {
 	for (let i = 0; i < MAX_PICKUPS; i++) {
 		const pk = pools.pickups[i];
 		if (!pk.active) continue;
@@ -189,12 +194,12 @@ export function stepPickupsInPool(pools: ShooterPools, player: PlayerSnapshot, d
 		}
 		const dx = pk.x - player.x;
 		const dy = pk.y - player.y;
-		const pickR = PLAYER_RADIUS + PICKUP_RADIUS;
+		const pickR = PLAYER_RADIUS + PICKUP_RADIUS * pickupRadiusMult;
 		if (dx * dx + dy * dy <= pickR * pickR) {
 			pk.active = false;
 			pools.events.pickedUp = pk.kind;
 			if (pk.kind === 'medkit') {
-				player.hp = Math.min(PLAYER_MAX_HP, player.hp + PICKUP_MEDKIT_HEAL);
+				player.hp = Math.min(player.maxHp || PLAYER_MAX_HP, player.hp + PICKUP_MEDKIT_HEAL);
 			} else {
 				refillAmmoInPool(pools, 0.45);
 			}

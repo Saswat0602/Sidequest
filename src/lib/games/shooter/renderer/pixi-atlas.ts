@@ -95,11 +95,15 @@ export function bakeShooterAtlas(renderer: Renderer, palette: ShooterPalette) {
 			bomber: drawEnemies('bomber'),
 			juggernaut: drawEnemies('juggernaut')
 		};
-		const player = {
+		const player: Record<WeaponId, number> = {
 			pistol: drawPlayer('pistol'),
 			smg: drawPlayer('smg'),
 			shotgun: drawPlayer('shotgun'),
-			railgun: drawPlayer('railgun')
+			railgun: drawPlayer('railgun'),
+			rifle: drawPlayer('rifle'),
+			flamer: drawPlayer('flamer'),
+			minigun: drawPlayer('minigun'),
+			plasma: drawPlayer('plasma')
 		};
 		const pickups = {
 			medkit: drawTile((g) =>
@@ -135,6 +139,10 @@ export function bakeShooterAtlas(renderer: Renderer, palette: ShooterPalette) {
 			[true, 4.2, 0xf5c948],
 			[true, 4.2, 0x94adc2],
 			[true, 3.8, 0xe05a55],
+			[true, 4.2, 0x63b3ed],
+			[true, 4.8, 0xf97316],
+			[true, 4.2, 0xeab308],
+			[true, 6.2, 0xc084fc],
 			[false, 5.2, 0xe05a55],
 			[false, 4.4, 0xf59e0b]
 		] as const) {

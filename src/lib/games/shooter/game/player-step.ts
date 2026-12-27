@@ -72,7 +72,8 @@ export function findAutoFireTarget(
 export function tryStartReloadForPlayer(
 	player: PlayerSnapshot,
 	pools: ShooterPools,
-	rt: PlayerStepRuntime
+	rt: PlayerStepRuntime,
+	reloadScale = 1
 ): void {
 	if (player.reloading) return;
 	const spec = WEAPON_SPECS[player.activeWeapon];
@@ -80,7 +81,7 @@ export function tryStartReloadForPlayer(
 	if (state.mag >= pools.perks.capacity(spec.magSize)) return;
 	if (!spec.infiniteReserve && state.reserve <= 0) return;
 
-	rt.reloadTotal = spec.reloadDurationSec * pools.perks.reloadScale;
+	rt.reloadTotal = spec.reloadDurationSec * pools.perks.reloadScale * reloadScale;
 	rt.reloadTimer = rt.reloadTotal;
 	rt.activeReloadAttempted = false;
 	rt.empoweredMag = false;
@@ -130,13 +131,17 @@ export function stepWeaponAndReload(
 	input: ShooterInputFrame,
 	player: PlayerSnapshot,
 	pools: ShooterPools,
-	rt: PlayerStepRuntime
+	rt: PlayerStepRuntime,
+	loadout: readonly WeaponId[] = WEAPON_ORDER,
+	reloadScale = 1
 ): void {
 	let nextWeapon: WeaponId | null = input.switchWeapon;
 	if (!nextWeapon && input.cycleWeaponDelta !== 0) {
-		const idx = WEAPON_ORDER.indexOf(player.activeWeapon);
-		const nextIdx = (idx + input.cycleWeaponDelta + WEAPON_ORDER.length) % WEAPON_ORDER.length;
-		nextWeapon = WEAPON_ORDER[nextIdx];
+		const cycle = loadout.length > 0 ? loadout : WEAPON_ORDER;
+		const idx = cycle.indexOf(player.activeWeapon);
+		const safeIdx = idx >= 0 ? idx : 0;
+		const nextIdx = (safeIdx + input.cycleWeaponDelta + cycle.length) % cycle.length;
+		nextWeapon = cycle[nextIdx];
 	}
 
 	if (nextWeapon && nextWeapon !== player.activeWeapon) {
@@ -153,7 +158,7 @@ export function stepWeaponAndReload(
 
 	if (input.reloadPressed) {
 		if (player.reloading) tryActiveReload(player, pools, rt);
-		else tryStartReloadForPlayer(player, pools, rt);
+		else tryStartReloadForPlayer(player, pools, rt, reloadScale);
 	}
 
 	if (!player.reloading) return;
@@ -170,7 +175,9 @@ export function stepPlayerMovement(
 	player: PlayerSnapshot,
 	arena: ShooterArenaDef,
 	pools: ShooterPools,
-	rt: PlayerStepRuntime
+	rt: PlayerStepRuntime,
+	speedMult = 1,
+	dashCooldownScale = 1
 ): void {
 	player.prevX = player.x;
 	player.prevY = player.y;
@@ -191,9 +198,10 @@ export function stepPlayerMovement(
 		player.aimY = input.aimY;
 	}
 
+	const rollCd = DODGE_COOLDOWN_SEC * pools.perks.dashScale * dashCooldownScale;
 	if (input.dodgePressed && !player.rolling && rt.rollCooldown <= 0) {
 		rt.rollTimer = DODGE_DURATION_SEC;
-		rt.rollCooldown = DODGE_COOLDOWN_SEC * pools.perks.dashScale;
+		rt.rollCooldown = rollCd;
 		rt.iframesTimer = DODGE_IFRAMES_SEC;
 		player.rolling = true;
 		rt.rollDirX = moveLen > 0.15 ? moveX / moveLen : Math.cos(player.aimAngle);
@@ -205,23 +213,20 @@ export function stepPlayerMovement(
 	posScratch.y = player.y;
 	if (rt.rollTimer > 0) {
 		rt.rollTimer = Math.max(0, rt.rollTimer - dt);
-		const stepSpeed = PLAYER_SPEED * DODGE_SPEED_MULTIPLIER;
+		const stepSpeed = PLAYER_SPEED * speedMult * DODGE_SPEED_MULTIPLIER;
 		posScratch.x += rt.rollDirX * stepSpeed * dt;
 		posScratch.y += rt.rollDirY * stepSpeed * dt;
 		if (rt.rollTimer === 0) player.rolling = false;
 	} else {
-		posScratch.x += moveX * PLAYER_SPEED * dt;
-		posScratch.y += moveY * PLAYER_SPEED * dt;
+		posScratch.x += moveX * PLAYER_SPEED * speedMult * dt;
+		posScratch.y += moveY * PLAYER_SPEED * speedMult * dt;
 	}
 
 	resolveCircleArenaCollision(posScratch, PLAYER_RADIUS, arena);
 	player.x = posScratch.x;
 	player.y = posScratch.y;
 	player.invulnerable = rt.iframesTimer > 0;
-	player.rollCooldownRatio = Math.max(
-		0,
-		1 - rt.rollCooldown / (DODGE_COOLDOWN_SEC * pools.perks.dashScale)
-	);
+	player.rollCooldownRatio = Math.max(0, 1 - rt.rollCooldown / rollCd);
 }
 
 export function stepPlayerFire(
@@ -231,7 +236,9 @@ export function stepPlayerFire(
 	pools: ShooterPools,
 	rt: PlayerStepRuntime,
 	rng: () => number,
-	combatCb: CombatCallbacks
+	combatCb: CombatCallbacks,
+	damageMult = 1,
+	reloadScale = 1
 ): void {
 	if (player.rolling || player.reloading) return;
 	if (!input.firing && !input.firePressed) return;
@@ -243,10 +250,10 @@ export function stepPlayerFire(
 	if (state.mag <= 0) {
 		if (input.firePressed) {
 			pools.events.dryClicked = true;
-			tryStartReloadForPlayer(player, pools, rt);
+			tryStartReloadForPlayer(player, pools, rt, reloadScale);
 			rt.fireCooldown = 0.22;
 		} else if (rt.fireCooldown <= 0 && (spec.infiniteReserve || state.reserve > 0)) {
-			tryStartReloadForPlayer(player, pools, rt);
+			tryStartReloadForPlayer(player, pools, rt, reloadScale);
 			rt.fireCooldown = 0.22;
 		}
 		return;
@@ -263,7 +270,7 @@ export function stepPlayerFire(
 	const muzzleDist = PLAYER_RADIUS + 8;
 	const originX = player.x + Math.cos(player.aimAngle) * muzzleDist;
 	const originY = player.y + Math.sin(player.aimAngle) * muzzleDist;
-	const dmgMult = rt.empoweredMag ? ACTIVE_RELOAD_BONUS_MULT : 1;
+	const dmgMult = (rt.empoweredMag ? ACTIVE_RELOAD_BONUS_MULT : 1) * damageMult;
 	const baseDamage = Math.round(spec.damage * dmgMult);
 	if (state.mag === 0) {
 		rt.empoweredMag = false;
@@ -287,7 +294,22 @@ export function stepPlayerFire(
 		return;
 	}
 
-	const colorHex = weaponId === 'shotgun' ? 0xe05a55 : weaponId === 'smg' ? 0x94adc2 : 0xf5c948;
+	const colorHex =
+		weaponId === 'shotgun'
+			? 0xe05a55
+			: weaponId === 'smg'
+				? 0x94adc2
+				: weaponId === 'rifle'
+					? 0x63b3ed
+					: weaponId === 'flamer'
+						? 0xf97316
+						: weaponId === 'minigun'
+							? 0xeab308
+							: weaponId === 'plasma'
+								? 0xc084fc
+								: 0xf5c948;
+	const boltRadius =
+		weaponId === 'shotgun' ? 3.8 : weaponId === 'flamer' ? 4.8 : weaponId === 'plasma' ? 6.2 : 4.2;
 	for (let i = 0; i < spec.pellets; i++) {
 		const offset =
 			spec.pellets > 1
@@ -301,14 +323,14 @@ export function stepPlayerFire(
 			originY,
 			Math.cos(angle) * spec.projectileSpeed,
 			Math.sin(angle) * spec.projectileSpeed,
-			weaponId === 'shotgun' ? 3.8 : 4.2,
+			boltRadius,
 			colorHex,
 			baseDamage,
 			spec.critMultiplier + pools.perks.critBonus,
 			spec.knockback,
 			spec.range,
 			rt.shotsFired,
-			weaponId === 'shotgun',
+			weaponId === 'shotgun' || weaponId === 'plasma',
 			pools.perks.hasRicochet ? 1 : 0
 		);
 	}

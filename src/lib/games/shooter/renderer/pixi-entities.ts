@@ -217,7 +217,11 @@ export const MUZZLE_DISTANCE: Readonly<Record<WeaponId, number>> = {
 	pistol: 25,
 	smg: 29,
 	shotgun: 31,
-	railgun: 33
+	railgun: 33,
+	rifle: 33,
+	flamer: 31,
+	minigun: 34,
+	plasma: 34
 };
 
 function drawPlayerWeaponSilhouette(
@@ -250,10 +254,41 @@ function drawPlayerWeaponSilhouette(
 		traceRotBox(g, px, py, cos, sin, 12, 1, 18, 4).fill({ color: 0x1d232a });
 		return;
 	}
-	// railgun: twin split accelerator rails + glowing plasma core
-	traceRotBox(g, px, py, cos, sin, 3, -2, 29, 3.2).fill({ color: 0x3b4d5e });
-	traceRotBox(g, px, py, cos, sin, 3, 3.8, 29, 3.2).fill({ color: 0x3b4d5e });
-	traceRotBox(g, px, py, cos, sin, 8, 1.2, 20, 2.6).fill({ color: 0x8cc2eb });
+	if (weaponId === 'railgun') {
+		traceRotBox(g, px, py, cos, sin, 3, -2, 29, 3.2).fill({ color: 0x3b4d5e });
+		traceRotBox(g, px, py, cos, sin, 3, 3.8, 29, 3.2).fill({ color: 0x3b4d5e });
+		traceRotBox(g, px, py, cos, sin, 8, 1.2, 20, 2.6).fill({ color: 0x8cc2eb });
+		return;
+	}
+	if (weaponId === 'rifle') {
+		traceRotBox(g, px, py, cos, sin, 3, 0, 30, 5.2)
+			.fill({ color: 0x2a3b4c })
+			.stroke({ width: 1.2, color: p.playerStroke });
+		traceRotBox(g, px, py, cos, sin, 10, -2, 8, 2.2).fill({ color: 0x63b3ed });
+		return;
+	}
+	if (weaponId === 'flamer') {
+		traceRotBox(g, px, py, cos, sin, 2, -1, 24, 7.5)
+			.fill({ color: 0x452a20 })
+			.stroke({ width: 1.2, color: p.playerStroke });
+		traceRotBox(g, px, py, cos, sin, 10, 6.2, 10, 4.2).fill({ color: 0xf97316 });
+		traceRotBox(g, px, py, cos, sin, 24, 0, 6, 5.5).fill({ color: 0x24282e });
+		return;
+	}
+	if (weaponId === 'minigun') {
+		traceRotBox(g, px, py, cos, sin, 4, -2, 13, 9.5)
+			.fill({ color: 0x2c343e })
+			.stroke({ width: 1.2, color: p.playerStroke });
+		traceRotBox(g, px, py, cos, sin, 16, -2, 17, 2.4).fill({ color: 0xeab308 });
+		traceRotBox(g, px, py, cos, sin, 16, 1.6, 17, 2.4).fill({ color: 0x9aa6b2 });
+		traceRotBox(g, px, py, cos, sin, 16, 5.2, 17, 2.4).fill({ color: 0xeab308 });
+		return;
+	}
+	// plasma cannon
+	traceRotBox(g, px, py, cos, sin, 2, -2.5, 29, 10)
+		.fill({ color: 0x2e2545 })
+		.stroke({ width: 1.2, color: p.playerStroke });
+	traceRotBox(g, px, py, cos, sin, 11, 0.5, 16, 4).fill({ color: 0xc084fc });
 }
 
 export function drawPlayerBody(

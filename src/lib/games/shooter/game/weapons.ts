@@ -41,7 +41,20 @@ export const MAX_PICKUPS = 16;
 export const MAX_BEAMS = 8;
 export const MAX_EXPLOSIONS = 12;
 
-export const WEAPON_ORDER: readonly WeaponId[] = ['pistol', 'smg', 'shotgun', 'railgun'];
+export const MAX_SHOOTER_LOADOUT_SIZE = 4;
+
+export const STARTER_WEAPON_ORDER: readonly WeaponId[] = ['pistol', 'smg', 'shotgun', 'railgun'];
+
+export const WEAPON_ORDER: readonly WeaponId[] = [
+	'pistol',
+	'smg',
+	'shotgun',
+	'railgun',
+	'rifle',
+	'flamer',
+	'minigun',
+	'plasma'
+];
 
 export const WEAPON_SPECS: Readonly<Record<WeaponId, WeaponSpec>> = {
 	pistol: {
@@ -49,6 +62,7 @@ export const WEAPON_SPECS: Readonly<Record<WeaponId, WeaponSpec>> = {
 		slot: 1,
 		label: 'Service Pistol',
 		shortLabel: 'Pistol',
+		roleTag: 'Sidearm · ∞',
 		audioCue: 'gun_pistol',
 		magSize: 12,
 		startingReserve: 0,
@@ -72,6 +86,7 @@ export const WEAPON_SPECS: Readonly<Record<WeaponId, WeaponSpec>> = {
 		slot: 2,
 		label: 'Tactical SMG',
 		shortLabel: 'SMG',
+		roleTag: 'Rapid Fire',
 		audioCue: 'gun_smg',
 		magSize: 30,
 		startingReserve: 90,
@@ -95,6 +110,7 @@ export const WEAPON_SPECS: Readonly<Record<WeaponId, WeaponSpec>> = {
 		slot: 3,
 		label: 'Breach Shotgun',
 		shortLabel: 'Shotgun',
+		roleTag: '6× Spread',
 		audioCue: 'gun_shotgun',
 		magSize: 6,
 		startingReserve: 18,
@@ -118,6 +134,7 @@ export const WEAPON_SPECS: Readonly<Record<WeaponId, WeaponSpec>> = {
 		slot: 4,
 		label: 'Arc Railgun',
 		shortLabel: 'Railgun',
+		roleTag: 'Pierce Beam',
 		audioCue: 'gun_railgun',
 		magSize: 4,
 		startingReserve: 8,
@@ -135,6 +152,106 @@ export const WEAPON_SPECS: Readonly<Record<WeaponId, WeaponSpec>> = {
 		piercing: true,
 		knockback: 310,
 		screenShake: 7.5
+	},
+	rifle: {
+		id: 'rifle',
+		slot: 5,
+		label: 'Vanguard Rifle',
+		shortLabel: 'Rifle',
+		roleTag: '3× Burst',
+		audioCue: 'gun_pistol',
+		pitchRate: 1.18,
+		magSize: 24,
+		startingReserve: 72,
+		maxReserve: 144,
+		infiniteReserve: false,
+		fireCooldownSec: 0.26,
+		reloadDurationSec: 1.2,
+		pellets: 3,
+		spreadRad: 0.055,
+		damage: 26,
+		critMultiplier: 1.65,
+		projectileSpeed: 1080,
+		range: 1050,
+		hitscan: false,
+		piercing: false,
+		knockback: 95,
+		screenShake: 2.6
+	},
+	flamer: {
+		id: 'flamer',
+		slot: 6,
+		label: 'Pyro Lance',
+		shortLabel: 'Pyro',
+		roleTag: 'Thermal Stream',
+		audioCue: 'gun_smg',
+		pitchRate: 0.62,
+		magSize: 45,
+		startingReserve: 135,
+		maxReserve: 270,
+		infiniteReserve: false,
+		fireCooldownSec: 0.06,
+		reloadDurationSec: 1.38,
+		pellets: 2,
+		spreadRad: 0.26,
+		damage: 15,
+		critMultiplier: 1.25,
+		projectileSpeed: 540,
+		range: 340,
+		hitscan: false,
+		piercing: false,
+		knockback: 28,
+		screenShake: 1.1
+	},
+	minigun: {
+		id: 'minigun',
+		slot: 7,
+		label: 'Vulcan Rotary',
+		shortLabel: 'Vulcan',
+		roleTag: 'Heavy Rotary',
+		audioCue: 'gun_smg',
+		pitchRate: 0.78,
+		magSize: 60,
+		startingReserve: 180,
+		maxReserve: 360,
+		infiniteReserve: false,
+		fireCooldownSec: 0.055,
+		reloadDurationSec: 1.85,
+		pellets: 1,
+		spreadRad: 0.13,
+		damage: 19,
+		critMultiplier: 1.45,
+		projectileSpeed: 960,
+		range: 840,
+		hitscan: false,
+		piercing: false,
+		knockback: 72,
+		screenShake: 2.1
+	},
+	plasma: {
+		id: 'plasma',
+		slot: 8,
+		label: 'Nova Cannon',
+		shortLabel: 'Nova',
+		roleTag: 'Pierce Energy',
+		audioCue: 'gun_railgun',
+		pitchRate: 0.74,
+		magSize: 5,
+		startingReserve: 15,
+		maxReserve: 30,
+		infiniteReserve: false,
+		fireCooldownSec: 0.68,
+		reloadDurationSec: 1.6,
+		pellets: 1,
+		spreadRad: 0,
+		damage: 145,
+		critMultiplier: 1.75,
+		projectileSpeed: 640,
+		range: 1120,
+		hitscan: true,
+		piercing: true,
+		knockback: 350,
+		screenShake: 8.2
 	}
 };
 
@@ -240,7 +357,7 @@ export const ENEMY_SPECS: Readonly<Record<EnemyKind, EnemySpec>> = {
 };
 
 export function isWeaponId(value: unknown): value is WeaponId {
-	return value === 'pistol' || value === 'smg' || value === 'shotgun' || value === 'railgun';
+	return typeof value === 'string' && Object.hasOwn(WEAPON_SPECS, value);
 }
 
 export const BOMBER_RADIUS = 106;

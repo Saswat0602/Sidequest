@@ -57,7 +57,8 @@ export function tryThrowGrenade(
 	originY: number,
 	targetX: number,
 	targetY: number,
-	pools: ShooterPools
+	pools: ShooterPools,
+	cooldownScale = 1
 ): boolean {
 	if (g.active || g.cooldownTimer > 0) return false;
 	const dx = targetX - originX;
@@ -77,7 +78,7 @@ export function tryThrowGrenade(
 	g.vy = ny * speed;
 	g.fuseTimer = GRENADE_FUSE_SEC;
 	g.fuseRatio = 1;
-	g.cooldownTimer = GRENADE_COOLDOWN_SEC;
+	g.cooldownTimer = GRENADE_COOLDOWN_SEC * cooldownScale;
 	g.bouncesLeft = 1;
 	pools.events.grenadeThrown = true;
 	return true;
@@ -88,7 +89,8 @@ export function stepGrenade(
 	arena: ShooterArenaDef,
 	pools: ShooterPools,
 	dt: number,
-	damageEnemy: EnemyDamageHandler
+	damageEnemy: EnemyDamageHandler,
+	damageMult = 1
 ): void {
 	if (g.cooldownTimer > 0) {
 		g.cooldownTimer = Math.max(0, g.cooldownTimer - dt);
@@ -131,14 +133,15 @@ export function stepGrenade(
 	g.z = progress < 0.7 ? Math.sin((progress / 0.7) * Math.PI) * 28 : 0;
 
 	if (g.fuseTimer <= 0) {
-		detonateGrenade(g, pools, damageEnemy);
+		detonateGrenade(g, pools, damageEnemy, damageMult);
 	}
 }
 
 function detonateGrenade(
 	g: InternalGrenade,
 	pools: ShooterPools,
-	damageEnemy: EnemyDamageHandler
+	damageEnemy: EnemyDamageHandler,
+	damageMult: number
 ): void {
 	g.active = false;
 	g.z = 0;
@@ -158,7 +161,7 @@ function detonateGrenade(
 		if (dSq > blastSq) continue;
 		const d = Math.sqrt(dSq) || 1;
 		const falloff = 1 - (d / GRENADE_BLAST_RADIUS) * 0.42;
-		const dmg = Math.round(GRENADE_BLAST_DAMAGE * falloff);
+		const dmg = Math.round(GRENADE_BLAST_DAMAGE * damageMult * falloff);
 		damageEnemy(i, dmg, dx / d, dy / d, 360, false, true);
 	}
 
