@@ -9,6 +9,9 @@ export class SpaceWavesSoundEngine {
 	private diamondStreak = 0;
 	private lastDiamondAt = 0;
 	private sfxVol = 0.8;
+	private musicVol = 0.55;
+	private lastBeatIndex = -1;
+	private lastHalfBeatIndex = -1;
 	private readonly unlockHandler = (): void => {
 		platformAudio.unlock();
 	};
@@ -17,6 +20,62 @@ export class SpaceWavesSoundEngine {
 
 	public setVolume(vol: number): void {
 		this.sfxVol = Math.max(0, Math.min(1, vol));
+	}
+
+	public setMusicVolume(vol: number): void {
+		this.musicVol = Math.max(0, Math.min(1, vol));
+	}
+
+	public resetBgmClock(): void {
+		this.lastBeatIndex = -1;
+		this.lastHalfBeatIndex = -1;
+	}
+
+	/**
+	 * Zero-timer BPM-synced procedural synthwave pulse driven strictly by `elapsedLevelTime`.
+	 * Automatically pauses when the simulation stops and leaks zero audio nodes.
+	 */
+	public tickBgm(elapsedLevelTime: number, bpm: number, worldId: string): void {
+		if (this.destroyed || this.musicVol <= 0.01 || platformAudio.muted) return;
+		const safeBpm = Math.max(90, Math.min(180, bpm));
+		const beats = elapsedLevelTime * (safeBpm / 60);
+		const beatIdx = Math.floor(beats);
+		const halfIdx = Math.floor(beats * 2);
+
+		const rootHz =
+			worldId === 'special'
+				? 69.3 // C#2
+				: worldId === 'world3'
+					? 73.42 // D2
+					: worldId === 'world2'
+						? 92.5 // F#2
+						: 110.0; // A2
+
+		if (beatIdx !== this.lastBeatIndex && beatIdx >= 0) {
+			this.lastBeatIndex = beatIdx;
+			const barStep = beatIdx % 4;
+			const mult = barStep === 3 ? 1.1892 : barStep === 2 ? 0.8909 : 1.0;
+			platformAudio.playSynthTone({
+				fromFreq: rootHz * mult * 1.45,
+				toFreq: rootHz * mult * 0.55,
+				durationSec: 0.14,
+				volume: 0.055 * this.musicVol,
+				type: 'sine'
+			});
+		}
+
+		if (halfIdx !== this.lastHalfBeatIndex && halfIdx >= 0) {
+			this.lastHalfBeatIndex = halfIdx;
+			const arp = [2, 2.378, 3, 2.67, 2, 3.56, 3, 2.378];
+			const freq = rootHz * arp[halfIdx % arp.length];
+			platformAudio.playSynthTone({
+				fromFreq: freq,
+				toFreq: freq * 1.01,
+				durationSec: 0.085,
+				volume: 0.022 * this.musicVol,
+				type: 'triangle'
+			});
+		}
 	}
 
 	public attach(): void {
@@ -103,6 +162,17 @@ export class SpaceWavesSoundEngine {
 			toFreq: 1046.5,
 			durationSec: 0.34,
 			volume: 0.16 * this.sfxVol,
+			type: 'triangle'
+		});
+	}
+
+	public playLevelUp(): void {
+		if (this.destroyed || this.sfxVol <= 0.01) return;
+		platformAudio.playSynthTone({
+			fromFreq: 440,
+			toFreq: 880,
+			durationSec: 0.24,
+			volume: 0.14 * this.sfxVol,
 			type: 'triangle'
 		});
 	}

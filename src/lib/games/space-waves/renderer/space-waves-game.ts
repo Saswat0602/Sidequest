@@ -458,6 +458,13 @@ export class SpaceWavesGameController implements PlayableGame {
 		if (this.mode === 'endless' && this.runState === 'PLAYING') {
 			this.syncEndlessBuffer();
 		}
+		if (this.runState === 'PLAYING') {
+			this.sound.tickBgm(
+				this.sim.elapsedLevelTime,
+				this.currentLevel.bpm,
+				this.currentLevel.worldId
+			);
+		}
 
 		if (this.sim.isSliding && this.runState === 'PLAYING') {
 			this.sparkCooldown -= dt;
@@ -626,6 +633,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		const unlockNames = outcome.unlockedItems.map((u) => u.label);
 		if (outcome.specialWorldUnlocked) unlockNames.push('Singularity World');
 		if (outcome.nextLevel > outcome.prevLevel) {
+			this.sound.playLevelUp();
 			const extra = unlockNames.length > 0 ? ` · Unlocked: ${unlockNames.join(', ')}` : '';
 			this.showLevelUpToast(`LEVEL UP! Pilot Lv.${outcome.nextLevel}${extra}`);
 		}
@@ -706,6 +714,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.reducedFlash = state.settings.reducedFlash;
 		this.screenShake = state.settings.screenShake;
 		this.sound.setVolume(state.settings.sfxVol);
+		this.sound.setMusicVolume(state.settings.musicVol);
 		const arrow =
 			SW_ARROW_CATALOG.find((a) => a.id === state.equipped.arrow) ?? SW_ARROW_CATALOG[0];
 		const color =
@@ -947,6 +956,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.sim.loadLevel(target, isEndless);
 		this.accumulator.reset(0);
 		this.inputQueue.clearAll(0);
+		this.sound.resetBgmClock();
 		this.lastFrameWallSec = performance.now() / 1000;
 		this.scene?.setLevel(target, getWorldTheme(target.worldId, target.themePaletteId), isEndless);
 		if (isEndless) {
@@ -997,6 +1007,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.sim.loadLevel(this.currentLevel, isEndless);
 		this.accumulator.reset(0);
 		this.inputQueue.clearAll(0);
+		this.sound.resetBgmClock();
 		this.lastFrameWallSec = performance.now() / 1000;
 		this.scene?.resetDiamonds();
 		this.scene?.resetTrail(0, this.currentLevel.spawnY);

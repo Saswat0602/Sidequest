@@ -977,10 +977,19 @@ export class SpaceWavesPixiScene {
 						((((w - ((elapsedLevelTime * sl.speed + sl.phase) % span)) % span) + span) % span) -
 						sl.len;
 				}
-			} else if (this.activeTheme.parallaxStyle === 'embers' && this.ceilGlow.length === 2) {
-				const pulse = 0.32 + 0.16 * Math.sin(elapsedLevelTime * 6.5);
-				this.ceilGlow[0].alpha = pulse;
-				this.ceilGlow[1].alpha = pulse;
+			}
+			// Subtle BPM-synced visual rim & player aura pulse (zero allocations)
+			if (this.ceilGlow.length === 2) {
+				const bpm = this.activeLevel?.bpm ?? 128;
+				const wave = Math.cos((elapsedLevelTime * Math.PI * bpm) / 60);
+				const beat = wave * wave * wave * wave;
+				const base = this.activeTheme.parallaxStyle === 'embers' ? 0.32 : 0.18;
+				const alpha = base + 0.16 * beat;
+				this.ceilGlow[0].alpha = alpha;
+				this.ceilGlow[1].alpha = alpha;
+				if (this.playerGlow) {
+					this.playerGlow.alpha = 0.48 + 0.14 * beat;
+				}
 			}
 		}
 

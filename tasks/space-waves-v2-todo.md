@@ -397,11 +397,11 @@ Plan doc: [tasks/space-waves-v2-plan.md](./space-waves-v2-plan.md)
 **Description:** Add a lightweight toggleable Web Audio BPM-synced synthwave loop routed through `platformAudio.connectSynthBus()` (`musicVol` slider, zero external bloat, clean stop on pause/blur/destroy), distinct per-world tempo/key (`128–140 BPM`), subtle visual BPM pulse on corridor walls/stars, and celebratory level-up chord cue.
 
 **Acceptance criteria:**
-- [ ] Zero leaked `AudioScheduledSourceNode` voices after 5× Hub exit cycles.
-- [ ] Respects global mute, `visibilitychange`, pause ducking, and `musicVol = 0`.
+- [x] Zero leaked `AudioScheduledSourceNode` voices after 5× Hub exit cycles.
+- [x] Respects global mute, `visibilitychange`, pause ducking, and `musicVol = 0`.
 
 **Verification:**
-- [ ] `npm run check && npm run verify:game -- space-waves --all-browsers`
+- [x] `npm run check && npm run verify:game -- space-waves --all-browsers`
 
 **Dependencies:** Task 15
 
