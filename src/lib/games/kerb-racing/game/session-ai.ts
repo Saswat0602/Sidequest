@@ -28,12 +28,69 @@ export interface AiStepContext {
 	readonly slipstreamBuf: Float64Array;
 }
 
+function writeCooldownControl(
+	slot: AiRacerSlot,
+	trackIndex: TrackSpatialIndex,
+	raceElapsedTime: number,
+	out: VehicleControlInput
+): void {
+	const v = slot.vehicle;
+	const finishElapsed =
+		slot.entry.finishTime !== null ? raceElapsedTime - slot.entry.finishTime : 0;
+	out.handbrake = false;
+	out.shiftUpPressed = false;
+	out.shiftDownPressed = false;
+
+	if (finishElapsed >= 3.5 || v.speed < 0.25) {
+		out.throttle = 0;
+		out.brake = v.speed > 0.25 ? 0.65 : 0;
+		out.steer = 0;
+		return;
+	}
+
+	// Pull gently toward the right shoulder and cruise down to cool-down pace.
+	const shoulderD = Math.max(0, trackIndex.definition.roadHalfWidth - 1.6);
+	const lookS = (v.trackS + 14 / trackIndex.totalLength) % 1;
+	trackIndex.spline.sampleInto(lookS, slot.runtime.splineScratch);
+	const tx = slot.runtime.splineScratch.position.x + slot.runtime.splineScratch.right.x * shoulderD;
+	const tz = slot.runtime.splineScratch.position.z + slot.runtime.splineScratch.right.z * shoulderD;
+	const desiredYaw = Math.atan2(-(tx - v.x), -(tz - v.z));
+	let yawError = v.yaw - desiredYaw;
+	while (yawError > Math.PI) yawError -= Math.PI * 2;
+	while (yawError < -Math.PI) yawError += Math.PI * 2;
+
+	out.steer = Math.max(-0.5, Math.min(0.5, yawError * 1.4));
+	const targetSpeed = finishElapsed < 1.8 ? 10 : 0;
+	if (v.forwardSpeed > targetSpeed + 0.8) {
+		out.throttle = 0;
+		out.brake = Math.min(0.65, (v.forwardSpeed - targetSpeed) / 14);
+	} else {
+		out.throttle = targetSpeed > 0 ? 0.2 : 0;
+		out.brake = 0;
+	}
+}
+
 /** Advances all AI opponents on the grid by one fixed physics timestep. */
 export function stepAiRacerSlots(ctx: AiStepContext): void {
 	for (let i = 0; i < ctx.aiSlots.length; i += 1) {
 		const slot = ctx.aiSlots[i];
 		const v = slot.vehicle;
 		const prevS = v.trackS;
+
+		if (slot.entry.finished) {
+			writeCooldownControl(slot, ctx.trackIndex, ctx.raceElapsedTime, ctx.aiInputScratch);
+			stepVehicle(
+				v,
+				ctx.aiInputScratch,
+				ctx.trackIndex,
+				ctx.dt,
+				ctx.scratchProjection,
+				slot.tuning,
+				0
+			);
+			advanceUnwrappedProgress(slot.entry, prevS, v.trackS);
+			continue;
+		}
 
 		stepAiControl(
 			slot.runtime,
@@ -58,10 +115,11 @@ export function stepAiRacerSlots(ctx: AiStepContext): void {
 		const aiTiming = slot.timer.step(ctx.dt, prevS, v.trackS);
 		slot.entry.lap = Math.min(slot.timer.getSnapshot(v.trackS).lap, ctx.targetLaps);
 		if (aiTiming.completedLapTime !== null) {
+			slot.completedLaps += 1;
 			if (slot.entry.bestLapTime === null || aiTiming.completedLapTime < slot.entry.bestLapTime) {
 				slot.entry.bestLapTime = aiTiming.completedLapTime;
 			}
-			if (!slot.entry.finished && slot.entry.unwrappedProgress >= ctx.targetLaps - 0.15) {
+			if (!slot.entry.finished && slot.completedLaps >= ctx.targetLaps) {
 				slot.entry.finished = true;
 				slot.entry.finishTime = ctx.raceElapsedTime;
 			}

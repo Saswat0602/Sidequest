@@ -6,6 +6,7 @@
 	interface Props {
 		muted: boolean;
 		canFinishEarly?: boolean;
+		completedLapsCount?: number;
 		onResume: () => void;
 		onRestart: () => void;
 		onToggleMute: () => void;
@@ -16,12 +17,15 @@
 	let {
 		muted,
 		canFinishEarly = false,
+		completedLapsCount = 0,
 		onResume,
 		onRestart,
 		onToggleMute,
 		onFinishEarly,
 		onQuitToMenu
 	}: Props = $props();
+
+	let confirmingRetire = $state(false);
 </script>
 
 <div
@@ -83,14 +87,41 @@
 			</div>
 
 			{#if canFinishEarly && onFinishEarly}
-				<button
-					type="button"
-					data-testid="finish-early-btn"
-					onclick={onFinishEarly}
-					class="w-full rounded-lg bg-(--ka-cta-bg) px-4 py-2 text-sm font-semibold text-(--ka-cta-ink) transition-colors hover:bg-(--ka-cta-hover) focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
-				>
-					Finish &amp; View Results
-				</button>
+				{#if completedLapsCount === 0 && confirmingRetire}
+					<div class="grid grid-cols-2 gap-2">
+						<button
+							type="button"
+							data-testid="cancel-retire-btn"
+							onclick={() => (confirmingRetire = false)}
+							class="rounded-lg border border-(--ka-hud-border) bg-(--ka-hud-card) px-3 py-2 text-xs font-semibold text-(--ka-hud-secondary) transition-colors hover:text-(--ka-hud-ink) focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
+						>
+							Keep Driving
+						</button>
+						<button
+							type="button"
+							data-testid="confirm-retire-btn"
+							onclick={() => {
+								confirmingRetire = false;
+								onFinishEarly();
+							}}
+							class="rounded-lg bg-[#b92b27] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#9f221f] focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
+						>
+							Confirm DNF
+						</button>
+					</div>
+				{:else}
+					<button
+						type="button"
+						data-testid="finish-early-btn"
+						onclick={() => {
+							if (completedLapsCount === 0) confirmingRetire = true;
+							else onFinishEarly();
+						}}
+						class="w-full rounded-lg bg-(--ka-cta-bg) px-4 py-2 text-sm font-semibold text-(--ka-cta-ink) transition-colors hover:bg-(--ka-cta-hover) focus-visible:ring-2 focus-visible:ring-[#b92b27] focus-visible:outline-none"
+					>
+						{completedLapsCount === 0 ? 'Retire & View Results (DNF)' : 'Finish & View Results'}
+					</button>
+				{/if}
 			{/if}
 
 			<button

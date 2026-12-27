@@ -29,6 +29,7 @@ export interface SessionResultSummary {
 	gridCount: number;
 	targetLaps?: number;
 	wallHits?: number;
+	dnf?: boolean;
 	standings: readonly StandingSummaryRow[];
 }
 
@@ -110,6 +111,8 @@ export class HudState {
 	cameraMode = $state<CameraMode>('chase');
 	paused = $state(false);
 	muted = $state(false);
+	dnfCountdownSeconds = $state<number | null>(null);
+	playerDnf = $state(false);
 	bannerText = $state<string | null>(null);
 	bannerTone = $state<BannerTone>('sector');
 
@@ -168,6 +171,8 @@ export class HudState {
 		this.rewinding = snapshot.rewinding;
 		this.rewindFillRatio = snapshot.rewindFillRatio;
 		this.paused = snapshot.paused;
+		this.dnfCountdownSeconds = snapshot.dnfCountdownSeconds;
+		this.playerDnf = snapshot.playerDnf;
 
 		if (this.bannerTimeoutSec > 0) {
 			this.bannerTimeoutSec -= frameDt;

@@ -19,6 +19,7 @@ import {
 } from '#lib/games/kerb-racing/game/session-types.js';
 import {
 	advanceUnwrappedProgress,
+	estimateCircuitReferenceSpeed,
 	type RaceEntrantState,
 	type StandingSummaryRow,
 	updateRaceStandings
@@ -71,6 +72,8 @@ const LIGHTS_HOLD_SEC = 0.26;
 const GRID_LEAD_METERS = 12;
 const GRID_ROW_SPACING_METERS = 7.5;
 const GRID_LANE_OFFSET_METERS = 2.2;
+const POST_LEADER_DNF_GRACE_SEC = 20;
+const ALL_AI_FINISHED_DNF_DELAY_SEC = 3;
 
 function wrapS(s: number): number {
 	const wrapped = s % 1;
@@ -116,14 +119,18 @@ export class RaceSession {
 	launchRpmNormalized = 0.15;
 	slipstreaming = false;
 	raceElapsedTime = 0;
+	dnfCountdownSeconds: number | null = null;
+	playerDnf = false;
 
 	private tuning: VehicleTuning;
 	private playerLiveryHex: string;
+	private referenceSpeedMps: number;
 	lightTimer = 0;
 	private prevHitBarrier = false;
 	private prevWallContact = false;
 	private rewindStepToggle = false;
 	private slipstreamBuf = new Float64Array(MAX_GRID_RIVALS + 1);
+	private finishedBuf = new Uint8Array(MAX_GRID_RIVALS + 1);
 	private playerEntry: RaceEntrantState;
 
 	private readonly scratchProjection: TrackProjection = createEmptyTrackProjection();
@@ -156,6 +163,11 @@ export class RaceSession {
 		this.ghostRecorder = new LapGhostRecorder(mode === 'time-trial');
 		this.playerLiveryHex = playerLiveryHex;
 		this.trackIndex = new TrackSpatialIndex(this.definition);
+		this.referenceSpeedMps = estimateCircuitReferenceSpeed(
+			this.trackIndex.totalLength,
+			this.definition.parTimes.silver,
+			this.tuning.car.topSpeedScale
+		);
 		this.racingLine = new RacingLineProfile(this.trackIndex);
 		this.timing = new LapTimer();
 
@@ -167,6 +179,11 @@ export class RaceSession {
 
 	setTuning(tuning: VehicleTuning): void {
 		this.tuning = tuning;
+		this.referenceSpeedMps = estimateCircuitReferenceSpeed(
+			this.trackIndex.totalLength,
+			this.definition.parTimes.silver,
+			tuning.car.topSpeedScale
+		);
 	}
 
 	setPlayerLivery(liveryHex: string): void {
@@ -225,10 +242,11 @@ export class RaceSession {
 					tuning: resolveVehicleTuning(spec.carId, 'sport'),
 					timer: new LapTimer(),
 					vehicle: aiVehicle,
-					entry: aiEntry
+					entry: aiEntry,
+					completedLaps: 0
 				});
 			}
-			updateRaceStandings(this.standings, this.trackIndex.totalLength);
+			updateRaceStandings(this.standings, this.trackIndex.totalLength, this.referenceSpeedMps);
 			this.countdownActive = true;
 			this.lightsLit = 0;
 			this.lightTimer = LIGHT_STEP_SEC;
@@ -242,6 +260,8 @@ export class RaceSession {
 		this.launchRpmNormalized = 0.15;
 		this.slipstreaming = false;
 		this.raceElapsedTime = 0;
+		this.dnfCountdownSeconds = null;
+		this.playerDnf = false;
 		this.wallHits = 0;
 		this.lapWallHits = 0;
 		this.lastCompletedLapWallHits = 0;
@@ -252,6 +272,7 @@ export class RaceSession {
 		this.ghostActive = false;
 		this.rewindBuffer.clear();
 		this.slipstreamBuf.fill(0);
+		this.finishedBuf.fill(0);
 	}
 
 	private stepCountdown(dt: number, input: InputFrame): SessionStepEvents {
@@ -314,10 +335,14 @@ export class RaceSession {
 			if (this.mode === 'time-trial') this.rewindBuffer.clear();
 		}
 
+		this.finishedBuf[0] = this.playerEntry.finished ? 1 : 0;
+		for (let i = 0; i < this.aiSlots.length; i += 1) {
+			this.finishedBuf[i + 1] = this.aiSlots[i].entry.finished ? 1 : 0;
+		}
 		for (let i = 0; i < this.vehicles.length; i += 1) {
 			this.slipstreamBuf[i] =
 				this.vehicles.length > 1
-					? computeSlipstreamFactor(i, this.vehicles, this.trackIndex.totalLength)
+					? computeSlipstreamFactor(i, this.vehicles, this.trackIndex.totalLength, this.finishedBuf)
 					: 0;
 		}
 		this.slipstreaming = this.slipstreamBuf[0] > 0.12;
@@ -345,9 +370,18 @@ export class RaceSession {
 
 		this.stepAiRacers(dt);
 
+		this.finishedBuf[0] = this.playerEntry.finished ? 1 : 0;
+		for (let i = 0; i < this.aiSlots.length; i += 1) {
+			this.finishedBuf[i + 1] = this.aiSlots[i].entry.finished ? 1 : 0;
+		}
 		const carImpact =
 			this.vehicles.length > 1
-				? resolveCarCollisions(this.vehicles, this.trackIndex, this.scratchProjection)
+				? resolveCarCollisions(
+						this.vehicles,
+						this.trackIndex,
+						this.scratchProjection,
+						this.finishedBuf
+					)
 				: 0;
 		const anyCollision = this.vehicle.hitBarrier || carImpact > 2.2;
 		const hitBarrierEdge = anyCollision && !this.prevHitBarrier;
@@ -406,7 +440,30 @@ export class RaceSession {
 		}
 
 		if (this.vehicles.length > 1) {
-			updateRaceStandings(this.standings, this.trackIndex.totalLength);
+			updateRaceStandings(this.standings, this.trackIndex.totalLength, this.referenceSpeedMps);
+		}
+
+		if (this.mode === 'race' && this.aiSlots.length > 0 && !this.playerEntry.finished) {
+			let finishedAiCount = 0;
+			for (let i = 0; i < this.aiSlots.length; i += 1) {
+				if (this.aiSlots[i].entry.finished) finishedAiCount += 1;
+			}
+			const allAiFinished = finishedAiCount === this.aiSlots.length;
+			if (finishedAiCount > 0) {
+				if (this.dnfCountdownSeconds === null) {
+					this.dnfCountdownSeconds = allAiFinished
+						? ALL_AI_FINISHED_DNF_DELAY_SEC
+						: POST_LEADER_DNF_GRACE_SEC;
+				} else if (allAiFinished && this.dnfCountdownSeconds > ALL_AI_FINISHED_DNF_DELAY_SEC) {
+					this.dnfCountdownSeconds = ALL_AI_FINISHED_DNF_DELAY_SEC;
+				}
+				this.dnfCountdownSeconds = Math.max(0, this.dnfCountdownSeconds - dt);
+				if (this.dnfCountdownSeconds <= 0) {
+					this.playerDnf = true;
+					this.sessionComplete = true;
+					sessionCompleted = true;
+				}
+			}
 		}
 
 		return {
@@ -467,6 +524,8 @@ export class RaceSession {
 			rewindFillRatio: this.rewindBuffer.getFillRatio(),
 			paused: this.paused,
 			completedLapsCount: this.lapTimes.length,
+			dnfCountdownSeconds: this.dnfCountdownSeconds,
+			playerDnf: this.playerDnf,
 			aiSlots: this.aiSlots
 		});
 	}

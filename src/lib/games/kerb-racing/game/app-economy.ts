@@ -169,12 +169,17 @@ export function processRaceFinishOutcome(input: {
 	if (input.summary.mode !== 'race') {
 		return { medal, nextSave: null, rewards: null, unlockedTrackName: null };
 	}
-	const unlock = recordRaceFinishUnlock(
-		input.save,
-		input.activeTrack,
-		input.summary.playerPosition,
-		TRACK_CATALOG
-	);
+	const targetLaps = input.summary.targetLaps ?? nextSave.raceLaps;
+	const completedLaps = input.summary.lapTimes.length;
+	const isDnf = Boolean(input.summary.dnf) || completedLaps < targetLaps;
+	const unlock = isDnf
+		? { save: input.save, unlockedTrackId: null }
+		: recordRaceFinishUnlock(
+				input.save,
+				input.activeTrack,
+				input.summary.playerPosition,
+				TRACK_CATALOG
+			);
 	let nextSave = unlock.save;
 	let rewards: RunRewardSummary | null = null;
 	if (!input.isSignedIn) {
@@ -183,13 +188,13 @@ export function processRaceFinishOutcome(input: {
 			medal,
 			aiDifficulty: nextSave.aiDifficulty,
 			playerPosition: input.summary.playerPosition,
-			completedLaps: input.summary.lapTimes.length,
-			targetLaps: input.summary.targetLaps ?? nextSave.raceLaps,
+			completedLaps,
+			targetLaps,
 			wallHits: input.summary.wallHits ?? 0
 		});
 		nextSave = rewarded.save;
 		rewards = withUnlockMilestones(rewarded.summary);
-	} else if (input.summary.bestLapSeconds !== null) {
+	} else if (!isDnf && input.summary.bestLapSeconds !== null) {
 		submitVerifiedKerbScore({
 			owner: input.owner,
 			trackId: input.activeTrack.id,
@@ -202,8 +207,8 @@ export function processRaceFinishOutcome(input: {
 			aiDifficulty: nextSave.aiDifficulty,
 			wallHits: input.summary.wallHits ?? 0,
 			rewardKind: 'race-finish',
-			completedLaps: input.summary.lapTimes.length,
-			targetLaps: input.summary.targetLaps ?? nextSave.raceLaps,
+			completedLaps,
+			targetLaps,
 			specClass: input.specClass,
 			engineRank: nextSave.carUpgrades.engine,
 			runToken: input.runToken

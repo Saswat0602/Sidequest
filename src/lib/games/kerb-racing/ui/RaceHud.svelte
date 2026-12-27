@@ -261,6 +261,20 @@
 		launchRpmNormalized={hud.launchRpmNormalized}
 	/>
 
+	{#if hud.dnfCountdownSeconds !== null}
+		<div class="flex justify-center">
+			<div
+				data-testid="dnf-countdown"
+				role="status"
+				aria-live="polite"
+				class="rounded-full border px-4 py-1.5 font-mono text-xs font-bold tracking-wider uppercase shadow-lg backdrop-blur-md"
+				style="background-color: var(--ka-warn-bg); border-color: var(--ka-warn-border); color: var(--ka-warn-ink);"
+			>
+				Checkered Flag · Finish in {Math.ceil(hud.dnfCountdownSeconds)}s
+			</div>
+		</div>
+	{/if}
+
 	<!-- Transient sector / lap split banner -->
 	{#if hud.bannerText}
 		<div class="flex justify-center">

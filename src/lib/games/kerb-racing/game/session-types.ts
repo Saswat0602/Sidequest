@@ -64,6 +64,8 @@ export interface TelemetrySnapshot {
 	rewindFillRatio: number;
 	paused: boolean;
 	completedLapsCount: number;
+	dnfCountdownSeconds: number | null;
+	playerDnf: boolean;
 }
 
 export interface SessionStepEvents {
@@ -85,6 +87,7 @@ export interface AiRacerSlot {
 	readonly timer: LapTimer;
 	readonly vehicle: VehicleState;
 	readonly entry: RaceEntrantState;
+	completedLaps: number;
 }
 
 export const EMPTY_STEP_EVENTS: SessionStepEvents = {
@@ -169,6 +172,8 @@ export function populateSessionTelemetry(
 		readonly rewindFillRatio: number;
 		readonly paused: boolean;
 		readonly completedLapsCount: number;
+		readonly dnfCountdownSeconds: number | null;
+		readonly playerDnf: boolean;
 		readonly aiSlots: readonly AiRacerSlot[];
 	}
 ): TelemetrySnapshot {
@@ -216,6 +221,8 @@ export function populateSessionTelemetry(
 	out.rewindFillRatio = source.rewindFillRatio;
 	out.paused = source.paused;
 	out.completedLapsCount = source.completedLapsCount;
+	out.dnfCountdownSeconds = source.dnfCountdownSeconds;
+	out.playerDnf = source.playerDnf;
 
 	const aiCount = source.aiSlots.length;
 	while (out.opponentDots.length < aiCount) {

@@ -158,7 +158,9 @@ export function createEmptyTelemetryScratch(): TelemetrySnapshot {
 		rewinding: false,
 		rewindFillRatio: 0,
 		paused: false,
-		completedLapsCount: 0
+		completedLapsCount: 0,
+		dnfCountdownSeconds: null,
+		playerDnf: false
 	};
 }
 
@@ -199,6 +201,9 @@ export function buildSessionResultSummary(session: RaceSession): SessionResultSu
 	const totalTimeSeconds = session.raceElapsedTime > 0 ? session.raceElapsedTime : totalLapSum;
 	const standings = session.buildStandingSummary();
 	const playerRow = standings.find((r) => r.isPlayer);
+	const dnf =
+		session.mode === 'race' &&
+		(session.playerDnf || !playerRow?.finished || session.lapTimes.length < session.targetLaps);
 	return {
 		trackId: session.definition.id,
 		mode: session.mode,
@@ -209,6 +214,7 @@ export function buildSessionResultSummary(session: RaceSession): SessionResultSu
 		gridCount: session.vehicles.length,
 		targetLaps: session.targetLaps,
 		wallHits: session.wallHits,
+		dnf,
 		standings
 	};
 }
@@ -244,9 +250,12 @@ export function applyKerbStepEvents(input: {
 			);
 		}
 		syncHudNow(0);
-		if (events.sessionCompleted) input.onSessionFinish?.(buildSessionResultSummary(session));
 	} else if (events.completedSector !== null) {
 		hud.applyStepEvents(events);
 		sound?.playCue('sector');
+	}
+	if (events.sessionCompleted) {
+		syncHudNow(0);
+		input.onSessionFinish?.(buildSessionResultSummary(session));
 	}
 }

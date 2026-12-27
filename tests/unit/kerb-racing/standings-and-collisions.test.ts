@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	advanceUnwrappedProgress,
+	estimateCircuitReferenceSpeed,
 	type RaceEntrantState,
 	updateRaceStandings
 } from '#lib/games/kerb-racing/game/standings.js';
@@ -136,5 +137,27 @@ describe('Task 16 — Car Collisions, Slipstream & Standings', () => {
 		expect(entries[0].gapToLeaderSeconds).toBe(0);
 		expect(entries[1].id).toBe('p1');
 		expect(entries[1].gapToLeaderSeconds).toBeCloseTo(0.5, 4);
+	});
+
+	it('excludes finished cars from collisions and slipstream and scales reference speed by circuit', () => {
+		const track = new TrackSpatialIndex(CLUB_CIRCUIT);
+		const projection = createEmptyTrackProjection();
+		const carA = createVehicleState(track, 0.05, 0);
+		const carB = createVehicleState(track, 0.051, 0);
+		carA.x = carB.x - 0.4;
+		carA.z = carB.z - 0.4;
+		carA.vx = 25;
+		carA.vz = -20;
+		carA.forwardSpeed = 30;
+		carB.vx = 0;
+		carB.vz = 0;
+
+		const finishedFlags = new Uint8Array([0, 1]);
+		expect(resolveCarCollisions([carA, carB], track, projection, finishedFlags)).toBe(0);
+		expect(computeSlipstreamFactor(0, [carA, carB], track.totalLength, finishedFlags)).toBe(0);
+
+		const clubSpeed = estimateCircuitReferenceSpeed(1100, 32, 1.0);
+		const fastCircuitSpeed = estimateCircuitReferenceSpeed(2400, 42, 1.1);
+		expect(fastCircuitSpeed).toBeGreaterThan(clubSpeed + 10);
 	});
 });

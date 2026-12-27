@@ -70,17 +70,20 @@ function resolveSpherePair(
 export function resolveCarCollisions(
 	vehicles: readonly VehicleState[],
 	track: TrackSpatialIndex,
-	projectionScratch: TrackProjection
+	projectionScratch: TrackProjection,
+	finishedFlags?: Uint8Array
 ): number {
 	const count = vehicles.length;
 	let playerPeakImpact = 0;
 
 	for (let i = 0; i < count; i += 1) {
+		if (finishedFlags && finishedFlags[i] === 1) continue;
 		const a = vehicles[i];
 		const afx = -Math.sin(a.yaw) * SPHERE_LONG_OFFSET;
 		const afz = -Math.cos(a.yaw) * SPHERE_LONG_OFFSET;
 
 		for (let j = i + 1; j < count; j += 1) {
+			if (finishedFlags && finishedFlags[j] === 1) continue;
 			const b = vehicles[j];
 			const centerDx = b.x - a.x;
 			const centerDz = b.z - a.z;
@@ -138,14 +141,17 @@ export function resolveCarCollisions(
 export function computeSlipstreamFactor(
 	targetIndex: number,
 	vehicles: readonly VehicleState[],
-	trackLength: number
+	trackLength: number,
+	finishedFlags?: Uint8Array
 ): number {
+	if (finishedFlags && finishedFlags[targetIndex] === 1) return 0;
 	const self = vehicles[targetIndex];
 	if (!self || self.forwardSpeed < 10) return 0;
 
 	let best = 0;
 	for (let i = 0; i < vehicles.length; i += 1) {
 		if (i === targetIndex) continue;
+		if (finishedFlags && finishedFlags[i] === 1) continue;
 		const other = vehicles[i];
 		const aheadMeters = wrapS(other.trackS - self.trackS) * trackLength;
 		if (aheadMeters < 3.5 || aheadMeters > 26.0) continue;

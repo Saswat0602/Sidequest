@@ -1,6 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('#lib/games/kerb-racing/progression/session-sync.js', () => ({
+	submitVerifiedKerbScore: vi.fn(),
+	fetchOwnerTimeTrialGhost: vi.fn(async () => null),
+	saveOwnerTimeTrialGhost: vi.fn()
+}));
+
+import { processRaceFinishOutcome } from '#lib/games/kerb-racing/game/app-economy.js';
+import { buildSessionResultSummary } from '#lib/games/kerb-racing/game/canvas-sync.js';
 import { RaceSession } from '#lib/games/kerb-racing/game/session.js';
 import { DEFAULT_VEHICLE_TUNING } from '#lib/games/kerb-racing/physics/catalog.js';
+import { createDefaultCareerSave } from '#lib/games/kerb-racing/progression/career.js';
 import { TRACK_CATALOG } from '#lib/games/kerb-racing/track/catalog.js';
 import { CLUB_CIRCUIT } from '#lib/games/kerb-racing/track/circuits/club-circuit.js';
 import { createEmptyInputFrame } from '#lib/platform/input/types.js';
@@ -87,5 +97,76 @@ describe('Task 17 — RaceSession Grid Start & F1 Launch Control', () => {
 		expect(session.wallHits).toBe(0);
 		expect(session.lapWallHits).toBe(0);
 		expect(session.lastCompletedLapWallHits).toBe(0);
+	});
+
+	it('ends race cleanly with DNF when player stays stopped and AI racers finish, slowing finished AI and keeping 0 XP/Cr', () => {
+		const dt = 1 / 60;
+		const session = new RaceSession(CLUB_CIRCUIT, DEFAULT_VEHICLE_TUNING, 'race', '#b92b27', {
+			gridRivals: 2,
+			laps: 1,
+			aiDifficulty: 'pro',
+			direction: 'forward'
+		});
+		const input = createEmptyInputFrame();
+		let dnfEventSeen = false;
+
+		for (let i = 0; i < 60 * 120; i += 1) {
+			const events = session.step(dt, input);
+			if (events.sessionCompleted) {
+				dnfEventSeen = true;
+				expect(events.completedLapTime).toBeNull();
+				break;
+			}
+		}
+
+		expect(dnfEventSeen).toBe(true);
+		expect(session.sessionComplete).toBe(true);
+		expect(session.playerDnf).toBe(true);
+		expect(session.aiSlots.every((slot) => slot.entry.finished)).toBe(true);
+		expect(session.aiSlots.every((slot) => slot.completedLaps === 1)).toBe(true);
+		// Finished AI decelerates into cool-down instead of racing indefinitely at full speed
+		for (const slot of session.aiSlots) {
+			expect(slot.vehicle.speed).toBeLessThan(12);
+		}
+
+		const summary = buildSessionResultSummary(session);
+		expect(summary.dnf).toBe(true);
+		expect(summary.lapTimes.length).toBe(0);
+
+		const save = createDefaultCareerSave(TRACK_CATALOG);
+		const outcome = processRaceFinishOutcome({
+			save,
+			activeTrack: CLUB_CIRCUIT,
+			summary,
+			owner: null,
+			isSignedIn: false,
+			specClass: 'stock',
+			runToken: null
+		});
+		expect(outcome.rewards?.xpEarned).toBe(0);
+		expect(outcome.rewards?.coinsEarned).toBe(0);
+		expect(outcome.unlockedTrackName).toBeNull();
+	});
+
+	it('advances AI, timing, and standings on a KeyR reset tick instead of skipping the tick', () => {
+		const dt = 1 / 60;
+		const session = new RaceSession(CLUB_CIRCUIT, DEFAULT_VEHICLE_TUNING, 'race', '#b92b27', {
+			gridRivals: 1,
+			laps: 1,
+			aiDifficulty: 'club'
+		});
+		const input = createEmptyInputFrame();
+		// Clear countdown
+		while (session.countdownActive) session.step(dt, input);
+		const aiBefore = session.aiSlots[0].vehicle.x;
+		const zBefore = session.aiSlots[0].vehicle.z;
+		const elapsedBefore = session.raceElapsedTime;
+
+		input.resetPressed = true;
+		session.step(dt, input);
+		expect(session.raceElapsedTime).toBeGreaterThan(elapsedBefore);
+		expect(
+			Math.hypot(session.aiSlots[0].vehicle.x - aiBefore, session.aiSlots[0].vehicle.z - zBefore)
+		).toBeGreaterThan(0);
 	});
 });

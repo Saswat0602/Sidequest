@@ -37,6 +37,22 @@
 	}: Props = $props();
 
 	const lv = $derived(rewards ? getLevelProgress(rewards.wallet.xp, KERB_MAX_DRIVER_LEVEL) : null);
+	const isRaceDnf = $derived(
+		Boolean(summary.dnf) ||
+			(summary.mode === 'race' &&
+				summary.targetLaps !== undefined &&
+				summary.lapTimes.length < summary.targetLaps)
+	);
+
+	function formatStandingStatus(row: SessionResultSummary['standings'][number]): string {
+		if (!row.finished) {
+			return isRaceDnf || row.isPlayer ? 'DNF' : 'Running';
+		}
+		if (row.position === 1) {
+			return row.finishTime !== null ? formatLapTime(row.finishTime) : 'LEADER';
+		}
+		return `+${row.gapToLeaderSeconds.toFixed(1)}s`;
+	}
 </script>
 
 <div
@@ -53,10 +69,11 @@
 	>
 		<div class="flex items-center justify-between gap-2">
 			<span
+				data-testid="results-heading-status"
 				class="text-xs font-semibold tracking-[0.18em] uppercase"
 				style="color: var(--ka-warn-ink);"
 			>
-				Circuit {track.levelNumber} Complete
+				{isRaceDnf ? 'Race Ended (DNF)' : `Circuit ${track.levelNumber} Complete`}
 			</span>
 			<div class="flex items-center gap-1.5">
 				{#if summary.mode === 'race'}
@@ -64,13 +81,13 @@
 						data-testid="results-position"
 						class="rounded bg-[#b92b27] px-2 py-0.5 font-mono text-xs font-bold text-white uppercase"
 					>
-						P{summary.playerPosition} / {summary.gridCount}
+						{isRaceDnf ? 'DNF' : `P${summary.playerPosition} / ${summary.gridCount}`}
 					</span>
 				{/if}
 				<span
 					class="border border-(--ka-hud-border) px-2 py-0.5 text-xs font-semibold text-(--ka-hud-ink) uppercase"
 				>
-					{medalEarned === 'none' ? 'Finished' : `${medalEarned} Medal`}
+					{isRaceDnf ? 'Unfinished' : medalEarned === 'none' ? 'Finished' : `${medalEarned} Medal`}
 				</span>
 			</div>
 		</div>
@@ -161,13 +178,7 @@
 							></span>
 							<span>{row.name}</span>
 						</span>
-						<span>
-							{row.position === 1
-								? row.finished && row.finishTime !== null
-									? formatLapTime(row.finishTime)
-									: 'LEADER'
-								: `+${row.gapToLeaderSeconds.toFixed(1)}s`}
-						</span>
+						<span>{formatStandingStatus(row)}</span>
 					</li>
 				{/each}
 			</ul>

@@ -57,6 +57,20 @@ function compareEntrants(a: RaceEntrantState, b: RaceEntrantState): number {
 }
 
 /**
+ * Derives a circuit-specific average racing speed (m/s) from track length and silver par time.
+ */
+export function estimateCircuitReferenceSpeed(
+	trackLength: number,
+	silverParSeconds: number,
+	carTopSpeedScale = 1
+): number {
+	const safePar = Math.max(10, silverParSeconds);
+	const base = trackLength / safePar;
+	const scaled = base * Math.max(0.85, Math.min(1.25, carTopSpeedScale));
+	return Math.max(20, Math.min(68, scaled));
+}
+
+/**
  * Sorts standings in place (finished by finishTime ascending, then active racers
  * by unwrapped race progress descending) and updates positions + gaps.
  */

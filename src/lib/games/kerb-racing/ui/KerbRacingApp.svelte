@@ -428,7 +428,8 @@
 		{#if appPhase === 'paused'}
 			<PauseModal
 				{muted}
-				canFinishEarly={hud.completedLapsCount > 0}
+				canFinishEarly={true}
+				completedLapsCount={hud.completedLapsCount}
 				onResume={handleTogglePause}
 				onRestart={startDrivingSession}
 				onToggleMute={handleToggleMute}
