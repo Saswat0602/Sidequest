@@ -494,14 +494,14 @@ _(Does not overwrite existing Nebula Dash [`tasks/todo.md`](./todo.md).)_
 
 **Acceptance criteria:**
 
-- [ ] All Chromium, WebKit, and Mobile Chrome tests pass with zero console/page errors.
-- [ ] 5× enter/exit cycle shows flat heap/resource counts and zero lingering audio loops or RAF handles.
-- [ ] Full repo `npm run verify` passes with zero errors and chunks under `500,000` bytes.
+- [x] All Chromium, WebKit, and Mobile Chrome tests pass with zero console/page errors.
+- [x] 5× enter/exit cycle shows flat heap/resource counts and zero lingering audio loops or RAF handles.
+- [x] Full repo `npm run verify` passes with zero errors and chunks under `500,000` bytes.
 
 **Verification:**
 
-- [ ] `npm run verify:game -- ricochet-breaker --all-browsers --with-hub`
-- [ ] `npm run verify`
+- [x] `npm run verify:game -- ricochet-breaker --all-browsers --with-hub`
+- [x] `npm run verify`
 
 **Dependencies:** Task C6
 
@@ -515,7 +515,7 @@ _(Does not overwrite existing Nebula Dash [`tasks/todo.md`](./todo.md).)_
 
 ### Checkpoint C: Final (All 3 Tracks Complete)
 
-- [ ] `npm run verify` passes across the whole repository
-- [ ] All 3 audio packs pass `audio-manifest.test.ts` with `.ogg` + `.mp3` pairs under explicit budgets
-- [ ] `.agent/memory/decisions.md` and `.agent/memory/known-issues.md` updated
-- [ ] Exact verification results reported (incl. any manual audio/DB checks still pending)
+- [x] `npm run verify` passes across the whole repository
+- [x] All 3 audio packs pass `audio-manifest.test.ts` with `.ogg` + `.mp3` pairs under explicit budgets
+- [x] `.agent/memory/decisions.md` and `.agent/memory/known-issues.md` updated
+- [x] Exact verification results reported (incl. any manual audio/DB checks still pending)

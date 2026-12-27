@@ -36,7 +36,9 @@ describe('Platform game catalog, theme & storage helpers', () => {
 			'pacman',
 			'shooter',
 			'nebula-dash',
-			'space-waves'
+			'space-waves',
+			'stack-tower',
+			'ricochet-breaker'
 		]);
 
 		const accents = new Set(Object.values(GAME_ACCENT_PRESETS).map((p) => p.accent));

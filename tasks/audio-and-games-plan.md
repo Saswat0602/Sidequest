@@ -129,14 +129,14 @@ Audio Pack Audit & ffmpeg (.ogg + .mp3) Pipeline [Existing /opt/homebrew/bin/ffm
 
 ## Risks and Mitigations
 
-| Risk                                                                           | Impact | Mitigation                                                                                                                                             |
-| ------------------------------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `.ogg` pack sizes exceed 160 KB default budget in `audio-manifest.test.ts`     | Med    | Encode BGM cleanly at ~48–64k Vorbis + SFX mono; record realistic per-pack caps in `PACK_OGG_BUDGET_BYTES` (same pattern as `nebula-dash: 850_000`).   |
-| MP3 Safari fallbacks have encoder padding at loop boundaries                   | Low    | `.ogg` is primary for gapless loops in Chrome/Firefox/Edge/modern Safari; `.mp3` stays strictly as fallback satisfying `audio-manifest.test.ts`.       |
-| 100-ball volley in Ricochet Breaker clips/distorts audio with `brick_hit` spam | High   | Enforce strict per-cue throttle (`>= 65 ms` gap / max ~14 voices/sec) and cap simultaneous active SFX voices in `ricochet-audio.ts`.                   |
-| Three.js chunk/WebGL leaks in Stack Tower 3D                                   | High   | Reuse 1 `BoxGeometry`, dispose all materials/geometries/shadow targets/`WebGLRenderer` in `destroy()`, verify 5× SPA enter/exit leak test.            |
-| `portal_speed_down` / `portal_wave_mode` in Space Waves pack have no portals   | Low    | Confirm whether to drop those 2 unused WAVs or keep them deferred until speed/mini portals ship (avoid dead code).                                     |
-| Ball tunneling or infinite horizontal bounce in Ricochet Breaker               | High   | Sub-stepped swept circle-vs-AABB + horizontal-loop anti-stall `vy` nudge + unit tests covering flat angles & corner impacts.                           |
+| Risk                                                                           | Impact | Mitigation                                                                                                                                           |
+| ------------------------------------------------------------------------------ | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.ogg` pack sizes exceed 160 KB default budget in `audio-manifest.test.ts`     | Med    | Encode BGM cleanly at ~48–64k Vorbis + SFX mono; record realistic per-pack caps in `PACK_OGG_BUDGET_BYTES` (same pattern as `nebula-dash: 850_000`). |
+| MP3 Safari fallbacks have encoder padding at loop boundaries                   | Low    | `.ogg` is primary for gapless loops in Chrome/Firefox/Edge/modern Safari; `.mp3` stays strictly as fallback satisfying `audio-manifest.test.ts`.     |
+| 100-ball volley in Ricochet Breaker clips/distorts audio with `brick_hit` spam | High   | Enforce strict per-cue throttle (`>= 65 ms` gap / max ~14 voices/sec) and cap simultaneous active SFX voices in `ricochet-audio.ts`.                 |
+| Three.js chunk/WebGL leaks in Stack Tower 3D                                   | High   | Reuse 1 `BoxGeometry`, dispose all materials/geometries/shadow targets/`WebGLRenderer` in `destroy()`, verify 5× SPA enter/exit leak test.           |
+| `portal_speed_down` / `portal_wave_mode` in Space Waves pack have no portals   | Low    | Confirm whether to drop those 2 unused WAVs or keep them deferred until speed/mini portals ship (avoid dead code).                                   |
+| Ball tunneling or infinite horizontal bounce in Ricochet Breaker               | High   | Sub-stepped swept circle-vs-AABB + horizontal-loop anti-stall `vy` nudge + unit tests covering flat angles & corner impacts.                         |
 | Space Waves procedural `tickBgm()` clashes with real `.ogg` BGM                | Med    | Gate `tickBgm()` behind `!platformAudio.isBgmActive()` (or music-loaded flag) while keeping visual BPM rim pulse driven by `elapsedLevelTime` & BPM. |
 
 ---

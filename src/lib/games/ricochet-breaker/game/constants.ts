@@ -5,13 +5,13 @@ export const BREACH_ROW = 8;
 
 export const CHAMBER_WIDTH = 420;
 export const CHAMBER_HEIGHT = 600;
-export const CHAMBER_PAD_TOP = 32;
-export const CHAMBER_PAD_BOTTOM = 44;
+export const CHAMBER_PAD_TOP = 30;
+export const CHAMBER_PAD_BOTTOM = 68;
 export const CELL_W = CHAMBER_WIDTH / GRID_COLS;
 export const CELL_H = 52;
 export const BRICK_GAP = 3;
 
-export const LAUNCH_Y = CHAMBER_HEIGHT - 18;
+export const LAUNCH_Y = CHAMBER_HEIGHT - 62;
 export const BALL_RADIUS = 7;
 export const BALL_SPEED = 700;
 export const BALL_EMIT_INTERVAL_SEC = 0.055;

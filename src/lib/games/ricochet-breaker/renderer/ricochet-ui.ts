@@ -71,7 +71,7 @@ export class RicochetUi {
 		top.className = 'rb-top';
 
 		const left = document.createElement('div');
-		left.style.cssText = 'display:flex;gap:18px;';
+		left.style.cssText = 'display:flex;gap:18px;flex-wrap:wrap;';
 		const turnBox = document.createElement('div');
 		turnBox.className = 'rb-stat';
 		turnBox.innerHTML = '<span class="rb-lbl">Turn</span>';
@@ -87,16 +87,15 @@ export class RicochetUi {
 		this.bestVal.className = 'rb-val';
 		this.bestVal.dataset.testid = 'rb-hud-best';
 		bestBox.appendChild(this.bestVal);
-		left.append(turnBox, bestBox);
 
-		const center = document.createElement('div');
-		center.className = 'rb-stat';
-		center.style.textAlign = 'center';
-		center.innerHTML = '<span class="rb-lbl">Score</span>';
+		const scoreBox = document.createElement('div');
+		scoreBox.className = 'rb-stat';
+		scoreBox.innerHTML = '<span class="rb-lbl">Score</span>';
 		this.scoreVal = document.createElement('span');
 		this.scoreVal.className = 'rb-val';
 		this.scoreVal.dataset.testid = 'rb-hud-score';
-		center.appendChild(this.scoreVal);
+		scoreBox.appendChild(this.scoreVal);
+		left.append(turnBox, bestBox, scoreBox);
 
 		const right = document.createElement('div');
 		right.style.cssText = 'display:flex;align-items:center;gap:12px;';
@@ -119,7 +118,7 @@ export class RicochetUi {
 			this.cb.onPause();
 		});
 		right.append(ballsBox, pauseBtn);
-		top.append(left, center, right);
+		top.append(left, right);
 
 		const bottom = document.createElement('div');
 		this.volleyRow = document.createElement('div');
