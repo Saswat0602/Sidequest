@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * @typedef {{ type: string, x: number, y: number, w?: number, h?: number }} Obstacle
+ * @typedef {{ id?: string, type: string, x: number, y: number, w?: number, h?: number, count?: number }} Obstacle
  * @typedef {{ id: string, worldId: string, difficulty: string, speedTier: number, allowSafeSlide: boolean, lengthBlocks: number, spawnY: number, obstacles: Obstacle[] }} LevelJson
  * @typedef {{ id: string, widthBlocks: number, entryHalfGap: number, exitHalfGap: number }} ChunkJson
  */

@@ -346,11 +346,11 @@ Plan doc: [tasks/space-waves-v2-plan.md](./space-waves-v2-plan.md)
 **Description:** Upgrade `endless-stream.ts` and `endless-chunks.json` with `spikeStrip` / multi-saw patterns, smooth biome palette swaps at `150 m` (Neon Grid), `350 m` (Lava Core), `600 m` (Singularity), subtle milestone toast banners (`100 m`, `300 m`, `600 m`), and gentle capped speed scaling (`1.0× -> 1.25×`).
 
 **Acceptance criteria:**
-- [ ] Crossing `150 m`, `350 m`, and `600 m` transitions hex tile colors and parallax cleanly with zero stutter.
-- [ ] Endless 240 Hz bot survives `50+ m` cleanly across stitched transitions.
+- [x] Crossing `150 m`, `350 m`, and `600 m` transitions hex tile colors and parallax cleanly with zero stutter.
+- [x] Endless 240 Hz bot survives `50+ m` cleanly across stitched transitions.
 
 **Verification:**
-- [ ] `npx vitest run tests/unit/space-waves/endless-generator.test.ts tests/unit/space-waves/runtime-integration.test.ts`
+- [x] `npx vitest run tests/unit/space-waves/endless-generator.test.ts tests/unit/space-waves/runtime-integration.test.ts`
 
 **Dependencies:** Task 13
 
@@ -364,8 +364,8 @@ Plan doc: [tasks/space-waves-v2-plan.md](./space-waves-v2-plan.md)
 ---
 
 ## Checkpoint 5: Content & Solvability Gate (After Tasks 12–14)
-- [ ] All 35 handcrafted levels + Endless chunks pass CLI linter & 240 Hz solvability proof
-- [ ] Screenshots confirm Emerald Hex, Teal Saw Cluster, and Lava Core visual richness
+- [x] All 35 handcrafted levels + Endless chunks pass CLI linter & 240 Hz solvability proof
+- [x] Screenshots confirm Emerald Hex, Teal Saw Cluster, and Lava Core visual richness
 
 ---
 

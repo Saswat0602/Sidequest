@@ -542,12 +542,15 @@ export class SpaceWavesGameController implements PlayableGame {
 	}
 
 	private syncEndlessBuffer(): void {
-		this.endlessStream.sync(
+		const ev = this.endlessStream.sync(
 			this.sim,
 			this.scene,
 			this.currentLevel.worldId,
 			this.collectedDiamondIds
 		);
+		if (ev.milestoneLabel) {
+			this.showLevelUpToast(ev.milestoneLabel);
+		}
 	}
 
 	private persistSave(state: SpaceWavesSaveData): void {

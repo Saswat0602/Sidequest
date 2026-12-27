@@ -53,6 +53,7 @@ export class WaveSimulation {
 	private level: LevelDef | null = null;
 	private spatial: SpatialObstacle[] = [];
 	private vx: number = SPEED_TIERS[1.0];
+	private baseVx: number = SPEED_TIERS[1.0];
 	private slopeK: number = WAVE_SLOPE.normal;
 	private readonly checkpoints: PracticeCheckpoint[] = [];
 
@@ -74,7 +75,8 @@ export class WaveSimulation {
 		this.level = level;
 		this.endlessMode = endless;
 		this.spatial = buildSpatialIndex(level.obstacles);
-		this.vx = SPEED_TIERS[level.speedTier];
+		this.baseVx = SPEED_TIERS[level.speedTier];
+		this.vx = this.baseVx;
 		this.slopeK = WAVE_SLOPE[level.waveMode];
 		this.checkpoints.length = 0;
 		this.resetTo(0, level.spawnY, 0, false);
@@ -108,6 +110,12 @@ export class WaveSimulation {
 
 	getSpeed(): number {
 		return this.vx;
+	}
+
+	/** Gently scales horizontal speed during Endless runs without breaking determinism. */
+	setSpeedMultiplier(multiplier: number): void {
+		const clamped = Math.max(0.5, Math.min(1.35, multiplier));
+		this.vx = this.baseVx * clamped;
 	}
 
 	getSlope(): number {
