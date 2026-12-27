@@ -82,7 +82,14 @@ export class SpaceWavesPixiScene {
 	private hexTexture: Texture | null = null;
 	private bgSprite: Sprite | null = null;
 	private readonly parallaxGrid = new Graphics();
-	private readonly speedLines = new Graphics();
+	private readonly speedLineContainer = new Container();
+	private readonly speedLineSprites: Array<{
+		sprite: Sprite;
+		ny: number;
+		len: number;
+		speed: number;
+		phase: number;
+	}> = [];
 	private readonly ceilGlow: Sprite[] = [];
 	private readonly bgGroup = new Container({ isRenderGroup: true });
 	private readonly worldGroup = new Container({ isRenderGroup: true });
@@ -192,8 +199,10 @@ export class SpaceWavesPixiScene {
 
 		this.buildStarfield();
 		this.parallaxGrid.eventMode = 'none';
-		this.speedLines.eventMode = 'none';
-		this.bgGroup.addChild(this.parallaxGrid, this.speedLines);
+		this.speedLineContainer.eventMode = 'none';
+		this.speedLineContainer.interactiveChildren = false;
+		this.bgGroup.addChild(this.parallaxGrid, this.speedLineContainer);
+		this.buildSpeedLines();
 		this.trail = new TrailRibbonMesh(this.activeTrailColor, 0.14);
 		this.particles = new ParticlePool(this.bank.sparkDot, true);
 		for (let i = 0; i < 2; i += 1) {
@@ -271,6 +280,27 @@ export class SpaceWavesPixiScene {
 		}
 	}
 
+	private buildSpeedLines(): void {
+		if (!this.bank) return;
+		for (let i = 0; i < 14; i += 1) {
+			const sprite = new Sprite({ texture: this.bank.glowLinear, anchor: { x: 0, y: 0.5 } });
+			const len = 50 + (i % 4) * 42;
+			sprite.width = len;
+			sprite.height = 2.4;
+			sprite.alpha = 0.34;
+			sprite.blendMode = 'add';
+			this.speedLineSprites.push({
+				sprite,
+				ny: ((i * 79 + 13) % 100) / 100,
+				len,
+				speed: 120 + (i % 5) * 45,
+				phase: i * 190
+			});
+			this.speedLineContainer.addChild(sprite);
+		}
+		this.speedLineContainer.visible = false;
+	}
+
 	private updateViewportMetrics(w: number, h: number): void {
 		this.pixelsPerBlock = h / VIEWPORT_HEIGHT_BLOCKS;
 		this.lookaheadWidthBlocks = Math.min(
@@ -307,6 +337,12 @@ export class SpaceWavesPixiScene {
 		}
 		for (const s of this.stars) {
 			s.sprite.y = s.ny * h;
+		}
+		for (const sl of this.speedLineSprites) {
+			sl.sprite.y = sl.ny * h;
+		}
+		if (this.activeTheme) {
+			this.rebuildStaticParallax(this.activeTheme);
 		}
 	}
 
@@ -386,35 +422,31 @@ export class SpaceWavesPixiScene {
 			g.tint = theme.parallaxStyle === 'embers' ? theme.hazardGlow : theme.wallStroke;
 			g.alpha = theme.parallaxStyle === 'embers' ? 0.42 : 0.24;
 		}
-		this.redrawParallaxLayer(theme, 0);
+		this.rebuildStaticParallax(theme);
 	}
 
-	private redrawParallaxLayer(theme: ThemePalette, timeSec: number): void {
+	private rebuildStaticParallax(theme: ThemePalette): void {
 		const w = this.width;
 		const h = this.height;
 		this.parallaxGrid.clear();
-		this.speedLines.clear();
-
-		if (theme.parallaxStyle === 'grid') {
+		this.parallaxGrid.x = 0;
+		const isGrid = theme.parallaxStyle === 'grid';
+		this.parallaxGrid.visible = isGrid;
+		if (isGrid) {
 			const step = 64;
-			const scrollX = -((this.cameraLeftX * this.pixelsPerBlock * 0.25) % step);
-			for (let x = scrollX; x < w + step; x += step) {
+			for (let x = -step; x <= w + step * 2; x += step) {
 				this.parallaxGrid.moveTo(x, 0).lineTo(x, h);
 			}
-			for (let y = 0; y < h; y += step) {
-				this.parallaxGrid.moveTo(0, y).lineTo(w, y);
+			for (let y = 0; y <= h; y += step) {
+				this.parallaxGrid.moveTo(-step, y).lineTo(w + step * 2, y);
 			}
-			this.parallaxGrid.stroke({ width: 1, color: theme.accentColor, alpha: 0.14 });
-		} else if (theme.parallaxStyle === 'void') {
-			for (let i = 0; i < 14; i += 1) {
-				const ny = ((i * 79 + 13) % 100) / 100;
-				const len = 45 + (i % 4) * 38;
-				const speed = 120 + (i % 5) * 45;
-				const x = ((w - ((timeSec * speed + i * 190) % (w + len))) + w + len) % (w + len) - len;
-				const y = ny * h;
-				this.speedLines.moveTo(x, y).lineTo(x + len, y);
-			}
-			this.speedLines.stroke({ width: 1.4, color: theme.accentColor, alpha: 0.22 });
+			this.parallaxGrid.stroke({ width: 1, color: theme.accentColor, alpha: 0.16 });
+		}
+		const isVoid = theme.parallaxStyle === 'void';
+		this.speedLineContainer.visible = isVoid;
+		for (const sl of this.speedLineSprites) {
+			sl.sprite.tint = theme.accentColor;
+			sl.sprite.y = sl.ny * h;
 		}
 	}
 
@@ -761,8 +793,18 @@ export class SpaceWavesPixiScene {
 		}
 
 		if (this.activeTheme) {
-			this.redrawParallaxLayer(this.activeTheme, elapsedLevelTime);
-			if (this.activeTheme.parallaxStyle === 'embers' && this.ceilGlow.length === 2) {
+			if (this.activeTheme.parallaxStyle === 'grid') {
+				this.parallaxGrid.x = -((this.cameraLeftX * ppb * 0.25) % 64);
+			} else if (this.activeTheme.parallaxStyle === 'void') {
+				const w = this.width;
+				for (let i = 0; i < this.speedLineSprites.length; i += 1) {
+					const sl = this.speedLineSprites[i];
+					const span = w + sl.len;
+					sl.sprite.x =
+						((((w - ((elapsedLevelTime * sl.speed + sl.phase) % span)) % span) + span) % span) -
+						sl.len;
+				}
+			} else if (this.activeTheme.parallaxStyle === 'embers' && this.ceilGlow.length === 2) {
 				const pulse = 0.32 + 0.16 * Math.sin(elapsedLevelTime * 6.5);
 				this.ceilGlow[0].alpha = pulse;
 				this.ceilGlow[1].alpha = pulse;
