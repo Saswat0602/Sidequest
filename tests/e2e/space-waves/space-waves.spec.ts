@@ -13,7 +13,7 @@ function trackRuntimeErrors(page: Page): string[] {
 	return errors;
 }
 
-async function openSpaceWavesAsGuest(page: Page): Promise<void> {
+async function openSpaceWavesAsGuest(page: Page, startClassic = true): Promise<void> {
 	await page.goto('/games/space-waves');
 	const canvas = page.locator('.sw-root canvas');
 	const guestBtn = page.getByTestId('guest-continue-btn');
@@ -25,6 +25,11 @@ async function openSpaceWavesAsGuest(page: Page): Promise<void> {
 		await guestBtn.click({ timeout: 5_000 }).catch(() => {});
 	}
 	await expect(canvas).toBeVisible({ timeout: 15_000 });
+	await expect(page.getByTestId('sw-dashboard-overlay')).toBeVisible({ timeout: 10_000 });
+	if (startClassic) {
+		await page.getByTestId('sw-dash-classic-start-btn').click();
+		await expect(page.locator('.sw-ready-hint')).toBeVisible();
+	}
 }
 
 test.describe('Space Waves (240 Hz PixiJS v8 Precision Arcade)', () => {
@@ -207,8 +212,10 @@ test.describe('Space Waves (240 Hz PixiJS v8 Precision Arcade)', () => {
 		await page.getByRole('button', { name: /Emerald/i }).click();
 		await expect(page.getByRole('button', { name: /Emerald/i })).toContainText('Equipped');
 
-		// Return to Stages & unlock Singularity (2,000)
+		// Return to Dashboard -> Select Level -> unlock Singularity (2,000)
 		await page.getByRole('button', { name: 'Back' }).click();
+		await expect(page.getByTestId('sw-dashboard-overlay')).toBeVisible();
+		await page.getByTestId('sw-dash-select-level-btn').click();
 		await page.getByRole('button', { name: /Singularity/i }).click();
 		await page.getByRole('button', { name: /Unlock \(2000/i }).click();
 		await expect(page.getByRole('button', { name: /Void Threshold/i })).toBeVisible();
@@ -227,9 +234,26 @@ test.describe('Space Waves (240 Hz PixiJS v8 Precision Arcade)', () => {
 	});
 
 	test('renders cleanly on mobile portrait with zero horizontal overflow', async ({ page }) => {
-		await page.setViewportSize({ width: 390, height: 844 });
 		const errors = trackRuntimeErrors(page);
-		await openSpaceWavesAsGuest(page);
+		await page.setViewportSize({ width: 1280, height: 720 });
+		await openSpaceWavesAsGuest(page, false);
+		await page.screenshot({ path: `${ARTIFACT_DIR}/space-waves-dashboard.png` });
+
+		// Cycle Race difficulty & verify persistence across reload
+		await page.getByTestId('sw-race-diff-next').click();
+		await expect(page.getByTestId('sw-race-diff-label')).toHaveText('MEDIUM');
+		await page.reload();
+		await openSpaceWavesAsGuest(page, false);
+		await expect(page.getByTestId('sw-race-diff-label')).toHaveText('MEDIUM');
+
+		// Mobile portrait overflow check on both Dashboard & gameplay
+		await page.setViewportSize({ width: 390, height: 844 });
+		const dashOverflow = await page.evaluate(
+			() => document.documentElement.scrollWidth > window.innerWidth
+		);
+		expect(dashOverflow).toBe(false);
+		await page.screenshot({ path: `${ARTIFACT_DIR}/space-waves-dashboard-mobile.png` });
+		await page.getByTestId('sw-dash-classic-start-btn').click();
 		const hasOverflow = await page.evaluate(
 			() => document.documentElement.scrollWidth > window.innerWidth
 		);

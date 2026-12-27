@@ -12,7 +12,6 @@ import {
 	RESUME_COUNTDOWN_SEC,
 	VIEWPORT_HEIGHT_BLOCKS
 } from '#lib/games/space-waves/game/constants.js';
-import { EndlessGenerator } from '#lib/games/space-waves/game/endless-generator.js';
 import { WaveFixedAccumulator } from '#lib/games/space-waves/game/fixed-loop.js';
 import {
 	INPUT_KEY_SPACE,
@@ -33,7 +32,6 @@ import type {
 	GameMode,
 	HudSnapshot,
 	LevelDef,
-	ObstacleDef,
 	RunState
 } from '#lib/games/space-waves/game/types.js';
 import { WaveSimulation } from '#lib/games/space-waves/game/wave-physics.js';
@@ -49,18 +47,24 @@ import {
 	SW_TRAIL_CATALOG,
 	unlockSpecialWorld
 } from '#lib/games/space-waves/progression/economy.js';
+import type { RaceDifficulty } from '#lib/games/space-waves/progression/leveling.js';
 import {
 	createDefaultSpaceWavesSave,
 	spaceWavesSaveDescriptor,
 	type SpaceWavesSaveData
 } from '#lib/games/space-waves/progression/save.js';
+import { EndlessStreamController } from '#lib/games/space-waves/renderer/endless-stream.js';
 import { SpaceWavesPixiScene } from '#lib/games/space-waves/renderer/pixi-scene.js';
 import { SpaceWavesSoundEngine } from '#lib/games/space-waves/renderer/sound-engine.js';
+import { SpaceWavesDashboard } from '#lib/games/space-waves/renderer/sw-dashboard.js';
 import { SpaceWavesHud } from '#lib/games/space-waves/renderer/sw-hud.js';
 import { SpaceWavesMenus, type SwMenuViewModel } from '#lib/games/space-waves/renderer/sw-menus.js';
 import { SpaceWavesShop } from '#lib/games/space-waves/renderer/sw-shop.js';
 import { injectSpaceWavesStyles } from '#lib/games/space-waves/renderer/sw-theme.js';
-import { getWorldTheme } from '#lib/games/space-waves/renderer/theme-palettes.js';
+import {
+	getDashboardPalette,
+	getWorldTheme
+} from '#lib/games/space-waves/renderer/theme-palettes.js';
 
 const DEFAULT_LEVEL = w101Raw as LevelDef;
 const ENDLESS_CHUNKS = endlessChunksRaw as readonly EndlessChunkDef[];
@@ -104,9 +108,8 @@ export class SpaceWavesGameController implements PlayableGame {
 	private readonly inputQueue = new InputQueue();
 	private readonly sound = new SpaceWavesSoundEngine();
 	private readonly raceAi = new RaceAiDirector();
-	private readonly endlessGen = new EndlessGenerator(ENDLESS_CHUNKS, 0x2468ace1);
+	private readonly endlessStream = new EndlessStreamController(ENDLESS_CHUNKS, 0x2468ace1);
 	private readonly collectedDiamondIds = new Set<string>();
-	private readonly endlessObstacleScratch: ObstacleDef[] = [];
 
 	private accountSave: AccountStateController<SpaceWavesSaveData> | null = null;
 	private activeRunToken: string | null = null;
@@ -115,8 +118,10 @@ export class SpaceWavesGameController implements PlayableGame {
 	private scene: SpaceWavesPixiScene | null = null;
 	private rootEl: HTMLDivElement | null = null;
 	private hud: SpaceWavesHud | null = null;
+	private dashboard: SpaceWavesDashboard | null = null;
 	private menus: SpaceWavesMenus | null = null;
 	private shop: SpaceWavesShop | null = null;
+	private dashboardVisible = false;
 	private saveState: SpaceWavesSaveData = createDefaultSpaceWavesSave();
 	private container: HTMLElement | null = null;
 	private shellCtx: GameShellContext | null = null;
@@ -490,26 +495,10 @@ export class SpaceWavesGameController implements PlayableGame {
 	}
 
 	private syncEndlessBuffer(): void {
-		const camX = this.scene?.getCameraLeftX() ?? Math.max(0, this.sim.currX - 6);
-		if (!this.endlessGen.update(camX)) return;
-		const active = this.endlessGen.getActive();
-		this.endlessObstacleScratch.length = 0;
-		let minX = Number.POSITIVE_INFINITY;
-		let maxX = Number.NEGATIVE_INFINITY;
-		for (let i = 0; i < active.length; i += 1) {
-			const chunk = active[i];
-			if (chunk.worldStartX < minX) minX = chunk.worldStartX;
-			if (chunk.worldEndX > maxX) maxX = chunk.worldEndX;
-			for (let j = 0; j < chunk.obstacles.length; j += 1) {
-				this.endlessObstacleScratch.push(chunk.obstacles[j]);
-			}
-		}
-		this.sim.setEndlessObstacles(this.endlessObstacleScratch, this.collectedDiamondIds);
-		this.scene?.syncEndlessObstacles(
-			this.endlessObstacleScratch,
-			getWorldTheme(this.currentLevel.worldId),
-			Number.isFinite(minX) ? minX : 0,
-			Number.isFinite(maxX) ? maxX : 80,
+		this.endlessStream.sync(
+			this.sim,
+			this.scene,
+			this.currentLevel.worldId,
 			this.collectedDiamondIds
 		);
 	}
@@ -726,12 +715,41 @@ export class SpaceWavesGameController implements PlayableGame {
 		};
 	}
 
+	public openDashboard(): void {
+		if (this.runState === 'PLAYING' || this.runState === 'RESUME_COUNTDOWN') {
+			this.pause();
+		}
+		this.runState = 'MENU';
+		this.dashboardVisible = true;
+		this.stopLoop();
+		this.menus?.hide();
+		this.shop?.hide();
+		this.scene?.previewPalette(getDashboardPalette(this.saveState.settings.themeId));
+		this.dashboard?.show(this.saveState, this.lastClassicLevel.name);
+		this.renderStatic();
+		this.emitHud(true);
+	}
+
+	private cycleRaceDifficulty(dir: -1 | 1): void {
+		const order: readonly RaceDifficulty[] = ['easy', 'medium', 'hard'];
+		const idx = order.indexOf(this.saveState.raceDifficulty);
+		const nextDiff = order[(idx + dir + order.length) % order.length];
+		const next: SpaceWavesSaveData = { ...this.saveState, raceDifficulty: nextDiff };
+		this.persistSave(next);
+		if (this.dashboardVisible) {
+			this.dashboard?.show(this.saveState, this.lastClassicLevel.name);
+		}
+	}
+
 	public openMenu(): void {
 		if (this.runState === 'PLAYING' || this.runState === 'RESUME_COUNTDOWN') {
 			this.pause();
 		}
 		this.runState = 'MENU';
+		this.dashboardVisible = false;
 		this.stopLoop();
+		this.dashboard?.hide();
+		this.shop?.hide();
 		this.menus?.showStages(this.getMenuViewModel());
 		this.emitHud(true);
 	}
@@ -758,18 +776,20 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.lastFrameWallSec = performance.now() / 1000;
 		this.scene?.setLevel(target, getWorldTheme(target.worldId), isEndless);
 		if (isEndless) {
-			this.endlessGen.reset(Date.now() & 0xfffffff, 14);
+			this.endlessStream.reset(Date.now() & 0xfffffff, 14);
 			this.syncEndlessBuffer();
 		} else {
 			this.hideAlreadyClaimedClassicDiamonds();
 		}
 		if (mode === 'race') {
-			this.raceAi.reset(target, Date.now() & 0xfffffff);
+			this.raceAi.reset(target, Date.now() & 0xfffffff, this.saveState.raceDifficulty);
 			this.scene?.syncGhosts(this.raceAi.ghosts);
 		} else {
 			this.raceAi.stop();
 			this.scene?.syncGhosts([]);
 		}
+		this.dashboardVisible = false;
+		this.dashboard?.hide();
 		this.menus?.hide();
 		this.shop?.hide();
 		this.runState = 'READY';
@@ -804,13 +824,17 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.scene?.resetTrail(0, this.currentLevel.spawnY);
 		this.scene?.setCheckpoints([]);
 		if (isEndless) {
-			this.endlessGen.reset((Date.now() + this.attempt * 17) & 0xfffffff, 14);
+			this.endlessStream.reset((Date.now() + this.attempt * 17) & 0xfffffff, 14);
 			this.syncEndlessBuffer();
 		} else {
 			this.hideAlreadyClaimedClassicDiamonds();
 		}
 		if (this.mode === 'race') {
-			this.raceAi.reset(this.currentLevel, (Date.now() + this.attempt * 31) & 0xfffffff);
+			this.raceAi.reset(
+				this.currentLevel,
+				(Date.now() + this.attempt * 31) & 0xfffffff,
+				this.saveState.raceDifficulty
+			);
 			this.scene?.syncGhosts(this.raceAi.ghosts);
 		} else {
 			this.raceAi.stop();
@@ -1004,6 +1028,40 @@ export class SpaceWavesGameController implements PlayableGame {
 				this.shop?.show(this.saveState);
 			}
 		});
+		this.dashboard = new SpaceWavesDashboard({
+			onStartClassic: () => this.loadLevel(this.lastClassicLevel, 'classic'),
+			onOpenStages: () => this.openMenu(),
+			onStartEndless: () => this.loadLevel(ENDLESS_BASE_LEVEL, 'endless'),
+			onStartRace: () => {
+				const raceTarget =
+					this.lastClassicLevel.raceCenterline && this.lastClassicLevel.raceCenterline.length >= 2
+						? this.lastClassicLevel
+						: (this.menuLevels.find((l) => l.raceCenterline && l.raceCenterline.length >= 2) ??
+							this.lastClassicLevel);
+				this.loadLevel(raceTarget, 'race');
+			},
+			onCycleRaceDifficulty: (dir) => this.cycleRaceDifficulty(dir),
+			onOpenShop: () => {
+				this.dashboardVisible = false;
+				this.dashboard?.hide();
+				this.shop?.show(this.saveState);
+			},
+			onOpenSkin: () => {
+				this.dashboardVisible = false;
+				this.dashboard?.hide();
+				this.shop?.show(this.saveState);
+			},
+			onOpenGift: () => {
+				this.dashboardVisible = false;
+				this.dashboard?.hide();
+				this.shop?.show(this.saveState);
+			},
+			onOpenSettings: () => {
+				this.dashboardVisible = false;
+				this.dashboard?.hide();
+				this.menus?.showPause(this.getMenuViewModel());
+			}
+		});
 		this.shop = new SpaceWavesShop({
 			onPurchaseOrEquip: (category, itemId) => {
 				const next = purchaseOrEquipCosmetic(this.saveState, category, itemId);
@@ -1023,10 +1081,10 @@ export class SpaceWavesGameController implements PlayableGame {
 			},
 			onClose: () => {
 				this.shop?.hide();
-				this.menus?.showStages(this.getMenuViewModel());
+				this.openDashboard();
 			}
 		});
-		rootEl.append(this.hud.root, this.menus.root, this.shop.root);
+		rootEl.append(this.hud.root, this.dashboard.root, this.menus.root, this.shop.root);
 
 		onProgress?.(75);
 		this.sound.attach();
@@ -1040,16 +1098,22 @@ export class SpaceWavesGameController implements PlayableGame {
 			void this.accountSave.sync().then((synced) => {
 				if (this.destroyed || !synced) return;
 				this.applySaveToRuntime(synced);
+				if (this.dashboardVisible) {
+					this.dashboard?.show(this.saveState, this.lastClassicLevel.name);
+				}
 				this.emitHud(true);
 			});
 		}
 		this.loadLevel(DEFAULT_LEVEL, 'classic');
+		this.openDashboard();
 		this.bindListeners();
 
 		void loadAllClassicLevels().then((levels) => {
 			if (this.destroyed || levels.length === 0) return;
 			this.menuLevels = levels;
-			if (this.runState === 'MENU') this.menus?.showStages(this.getMenuViewModel());
+			if (this.runState === 'MENU' && !this.dashboardVisible) {
+				this.menus?.showStages(this.getMenuViewModel());
+			}
 		});
 
 		if (ctx.registerShellBridge) {
@@ -1134,6 +1198,8 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.accountSave = null;
 		this.hud?.destroy();
 		this.hud = null;
+		this.dashboard?.destroy();
+		this.dashboard = null;
 		this.menus?.destroy();
 		this.menus = null;
 		this.shop?.destroy();

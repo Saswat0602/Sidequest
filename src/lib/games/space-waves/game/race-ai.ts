@@ -6,6 +6,10 @@ import {
 	WORLD_FLOOR_Y
 } from '#lib/games/space-waves/game/constants.js';
 import type { LevelDef, RacePoint } from '#lib/games/space-waves/game/types.js';
+import {
+	getRaceDifficultyParams,
+	type RaceDifficulty
+} from '#lib/games/space-waves/progression/leveling.js';
 
 export const RACE_RIVAL_COUNT = 5;
 
@@ -60,7 +64,7 @@ export class RaceAiDirector {
 	private slopeK: number = WAVE_SLOPE.normal;
 	private active = false;
 
-	public reset(level: LevelDef, seed = 0x51a7beef): void {
+	public reset(level: LevelDef, seed = 0x51a7beef, difficulty: RaceDifficulty = 'easy'): void {
 		this.lengthBlocks = Math.max(1, level.lengthBlocks);
 		this.vx = SPEED_TIERS[level.speedTier];
 		this.slopeK = WAVE_SLOPE[level.waveMode];
@@ -74,11 +78,14 @@ export class RaceAiDirector {
 					];
 		this.active = true;
 
+		const params = getRaceDifficultyParams(difficulty);
+		const dbSpan = params.maxDeadband - params.minDeadband;
+		const svSpan = params.maxSurvival - params.minSurvival;
 		const rng = { seed: seed >>> 0 || 1 };
 		this.ghosts.length = 0;
 		for (let i = 0; i < RACE_RIVAL_COUNT; i += 1) {
-			const deadband = 0.15 + nextSeeded(rng) * 0.3;
-			const survivalChance = 0.7 + nextSeeded(rng) * 0.22;
+			const deadband = params.minDeadband + nextSeeded(rng) * dbSpan;
+			const survivalChance = params.minSurvival + nextSeeded(rng) * svSpan;
 			const survives = nextSeeded(rng) < survivalChance;
 			const crashFraction = 0.22 + nextSeeded(rng) * 0.65;
 			this.ghosts.push({

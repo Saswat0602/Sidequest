@@ -219,12 +219,12 @@ Plan doc: [tasks/space-waves-v2-plan.md](./space-waves-v2-plan.md)
 **Description:** Extract Endless stream management (`renderer/endless-stream.ts`) from `space-waves-game.ts` so every module stays `< 450` lines. Build `sw-dashboard.ts` matching the reference layout: full-bleed atmospheric backdrop, 3 mode cards (**CLASSIC** with `SELECT LEVEL` + `START`, **ENDLESS** with best `m` + `START`, **RACE** with `◄ EASY / MEDIUM / HARD ►` + `START`), floating `SHOP`/`GIFT` rails, top-right diamond + Pilot Level/XP badge, and bottom `SKIN` / `SETTINGS` bar.
 
 **Acceptance criteria:**
-- [ ] Initial `/games/space-waves` entry opens cleanly onto the **Mode Dashboard** (with live animated star/grid backdrop behind it).
-- [ ] Race difficulty switcher persists `easy | medium | hard` and calibrates AI ghost survival/deadbands.
-- [ ] Clean responsive layout on desktop (`1280×720`), mobile portrait (`390×844`), and mobile landscape (`844×390`).
+- [x] Initial `/games/space-waves` entry opens cleanly onto the **Mode Dashboard** (with live animated star/grid backdrop behind it).
+- [x] Race difficulty switcher persists `easy | medium | hard` and calibrates AI ghost survival/deadbands.
+- [x] Clean responsive layout on desktop (`1280×720`), mobile portrait (`390×844`), and mobile landscape (`844×390`).
 
 **Verification:**
-- [ ] `npm run check && npm run verify:game -- space-waves`
+- [x] `npm run check && npm run verify:game -- space-waves`
 
 **Dependencies:** Task 8
 

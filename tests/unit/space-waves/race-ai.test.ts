@@ -40,12 +40,21 @@ describe('Space Waves Race AI ghost rivals', () => {
 			expect(a.ghosts[i].x).toBe(b.ghosts[i].x);
 			expect(a.ghosts[i].y).toBe(b.ghosts[i].y);
 			expect(a.ghosts[i].alive).toBe(b.ghosts[i].alive);
-			expect(a.ghosts[i].deadband).toBeGreaterThanOrEqual(0.15);
+			expect(a.ghosts[i].deadband).toBeGreaterThanOrEqual(0.26);
 			expect(a.ghosts[i].deadband).toBeLessThanOrEqual(0.45);
-			expect(a.ghosts[i].survivalRoll).toBeGreaterThanOrEqual(0.7);
-			expect(a.ghosts[i].survivalRoll).toBeLessThanOrEqual(0.92);
+			expect(a.ghosts[i].survivalRoll).toBeGreaterThanOrEqual(0.62);
+			expect(a.ghosts[i].survivalRoll).toBeLessThanOrEqual(0.8);
 		}
 		expect(a.progressOut.length).toBe(6);
+
+		const hard = new RaceAiDirector();
+		hard.reset(RACE_LEVEL, 99, 'hard');
+		for (let i = 0; i < RACE_RIVAL_COUNT; i += 1) {
+			expect(hard.ghosts[i].deadband).toBeGreaterThanOrEqual(0.12);
+			expect(hard.ghosts[i].deadband).toBeLessThanOrEqual(0.24);
+			expect(hard.ghosts[i].survivalRoll).toBeGreaterThanOrEqual(0.85);
+			expect(hard.ghosts[i].survivalRoll).toBeLessThanOrEqual(0.96);
+		}
 	});
 
 	it('clamps progress cleanly in [0, 1] through finish line', () => {
