@@ -141,9 +141,9 @@ export class StackTowerScene {
 		camera.lookAt(0, this.camY, 0);
 		this.camera = camera;
 
-		const hemi = new THREE.HemisphereLight(0xf8f8f5, 0x3b3d4a, 1.05);
-		const dir = new THREE.DirectionalLight(0xffffff, 1.15);
-		dir.position.set(9, 18, 12);
+		const hemi = new THREE.HemisphereLight(0xffffff, 0x4a5064, 1.45);
+		const dir = new THREE.DirectionalLight(0xfffaf2, 1.75);
+		dir.position.set(10, 20, 6);
 		if (!isMobile) {
 			dir.castShadow = true;
 			dir.shadow.mapSize.set(1024, 1024);
@@ -247,8 +247,8 @@ export class StackTowerScene {
 		this.isNight = isNight;
 		this.syncThemeBackground(paletteId, isNight);
 		if (this.hemiLight && this.dirLight) {
-			this.hemiLight.intensity = isNight ? 1.0 : 1.18;
-			this.dirLight.intensity = isNight ? 1.15 : 0.95;
+			this.hemiLight.intensity = isNight ? 1.4 : 1.5;
+			this.dirLight.intensity = isNight ? 1.75 : 1.4;
 		}
 		this.lastStackCount = -1;
 	}

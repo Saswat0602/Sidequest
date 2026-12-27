@@ -286,13 +286,13 @@ _(Does not overwrite existing Nebula Dash [`tasks/todo.md`](./todo.md).)_
 
 **Acceptance criteria:**
 
-- [ ] All Chromium, WebKit, and Mobile Chrome tests pass with zero console/page errors.
-- [ ] 5× enter/exit cycle shows flat heap/resource counts and zero lingering WebGL contexts or audio loops.
-- [ ] Hub `/` cold load fetches zero Three.js / Stack Tower bytes.
+- [x] All Chromium, WebKit, and Mobile Chrome tests pass with zero console/page errors.
+- [x] 5× enter/exit cycle shows flat heap/resource counts and zero lingering WebGL contexts or audio loops.
+- [x] Hub `/` cold load fetches zero Three.js / Stack Tower bytes.
 
 **Verification:**
 
-- [ ] `npm run verify:game -- stack-tower --all-browsers --with-hub`
+- [x] `npm run verify:game -- stack-tower --all-browsers --with-hub`
 
 **Dependencies:** Task B6
 
@@ -306,10 +306,10 @@ _(Does not overwrite existing Nebula Dash [`tasks/todo.md`](./todo.md).)_
 
 ### Checkpoint B: After Tasks B1–B7 (Stack Tower 3D Complete)
 
-- [ ] `npm run verify:game -- stack-tower --all-browsers --with-hub` passes
-- [ ] `npm run check:chunks` shows zero chunks over `500,000` bytes
-- [ ] Update `.agent/memory/decisions.md` and note manual audio/replica-DB checks
-- [ ] Review with user before starting Track C
+- [x] `npm run verify:game -- stack-tower --all-browsers --with-hub` passes
+- [x] `npm run check:chunks` shows zero chunks over `500,000` bytes
+- [x] Update `.agent/memory/decisions.md` and note manual audio/replica-DB checks
+- [x] Review with user before starting Track C
 
 ---
 

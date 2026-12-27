@@ -18,40 +18,40 @@ export const STACK_PALETTES: readonly StackPaletteMood[] = [
 		label: 'Dawn',
 		skyTopDay: '#d7e2ea',
 		skyBottomDay: '#f4ebe4',
-		skyTopNight: '#12151f',
-		skyBottomNight: '#23202d',
-		accentHex: 0xb96c5a,
-		stops: [0x3d556e, 0x567085, 0x7a8a99, 0xa8928d, 0xc7927e, 0xd4a987, 0xb57c6a, 0x6f6178]
+		skyTopNight: '#171c29',
+		skyBottomNight: '#2c2738',
+		accentHex: 0xc97b68,
+		stops: [0x587694, 0x7290a8, 0x94a8b8, 0xc2a8a2, 0xdc9f8b, 0xe8be98, 0xcc907d, 0x8b7b96]
 	},
 	{
 		id: 'harbor',
 		label: 'Harbor',
 		skyTopDay: '#d4e4e7',
 		skyBottomDay: '#eef2ef',
-		skyTopNight: '#0f171a',
-		skyBottomNight: '#1c2b2f',
-		accentHex: 0x3b8f8c,
-		stops: [0x264653, 0x2f6168, 0x3e7d7b, 0x5d9689, 0x8fb09e, 0xc8b58a, 0xb97c5e, 0x4b5c6b]
+		skyTopNight: '#131d21',
+		skyBottomNight: '#24353b',
+		accentHex: 0x4fb3ae,
+		stops: [0x3c6e7f, 0x488a91, 0x57a6a1, 0x79b8a8, 0xa8cbb8, 0xdcc99c, 0xcf9072, 0x677c8f]
 	},
 	{
 		id: 'amber',
 		label: 'Amber',
 		skyTopDay: '#eae2d6',
 		skyBottomDay: '#f6f1ea',
-		skyTopNight: '#171412',
-		skyBottomNight: '#2b221b',
-		accentHex: 0xb97c3e,
-		stops: [0x4a3f3a, 0x6c5142, 0x8f6246, 0xb3784a, 0xcf9558, 0xd9b372, 0xa67a58, 0x5b504d]
+		skyTopNight: '#1f1a17',
+		skyBottomNight: '#362a21',
+		accentHex: 0xd1904e,
+		stops: [0x6e5e56, 0x8f6c58, 0xb57f5c, 0xd49664, 0xe8af6e, 0xedd08c, 0xc4946f, 0x7f706b]
 	},
 	{
 		id: 'nocturne',
 		label: 'Nocturne',
 		skyTopDay: '#dde1ec',
 		skyBottomDay: '#f0eef5',
-		skyTopNight: '#111114',
-		skyBottomNight: '#1f202c',
-		accentHex: 0x6e7bb5,
-		stops: [0x2b3042, 0x3a435e, 0x4e5b7d, 0x69769c, 0x8b92b5, 0xa992a8, 0x856d8a, 0x4b4661]
+		skyTopNight: '#151621',
+		skyBottomNight: '#282a3b',
+		accentHex: 0x8694cf,
+		stops: [0x47506d, 0x56648a, 0x6c7da8, 0x8796bf, 0xa6aed4, 0xc4abbf, 0xa087a6, 0x6b6587]
 	}
 ];
 
