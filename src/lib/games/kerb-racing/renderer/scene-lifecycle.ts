@@ -279,6 +279,10 @@ export function createKerbControlsHandle(input: {
 	readonly currPoses: readonly PoseSlot[];
 	readonly getSound: () => SoundEngineHandle | null;
 	readonly syncHudNow: (dt?: number) => void;
+	readonly onResetCar?: () => void;
+	readonly onShiftUp?: () => void;
+	readonly onShiftDown?: () => void;
+	readonly onSetRewindHeld?: (held: boolean) => void;
 	readonly onPauseToggle?: () => void;
 	readonly onMuteToggle?: () => void;
 	readonly onSessionFinish?: (
@@ -292,7 +296,7 @@ export function createKerbControlsHandle(input: {
 			const session = input.getSession();
 			const viewport = input.getViewport();
 			if (!session || !viewport || !input.meshes.carMesh) return;
-			session.restart(false);
+			session.restart(session.mode === 'time-trial');
 			input.accumulator.reset();
 			syncSessionPoseSlots(session, input.prevPoses, input.currPoses);
 			input.meshes.fxPool?.clear();
@@ -314,6 +318,10 @@ export function createKerbControlsHandle(input: {
 			input.hud.cameraMode = input.cameraRig.cycleMode();
 		},
 		setTouchInput: (touch) => input.inputController.setTouchOverride(touch),
+		resetCar: () => input.onResetCar?.(),
+		shiftUp: () => input.onShiftUp?.(),
+		shiftDown: () => input.onShiftDown?.(),
+		setRewindHeld: (held) => input.onSetRewindHeld?.(held),
 		loadGhostSamples: (samples) => {
 			input.getSession()?.ghostRecorder.loadBestSamples(samples);
 		},

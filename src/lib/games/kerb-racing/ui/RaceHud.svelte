@@ -5,6 +5,7 @@
 		formatLapTime,
 		type HudState
 	} from '#lib/games/kerb-racing/game/hud-state.svelte.js';
+	import type { TransmissionMode } from '#lib/games/kerb-racing/progression/types.js';
 	import type { TrackDefinition } from '#lib/games/kerb-racing/track/types.js';
 	import CountdownOverlay from '#lib/games/kerb-racing/ui/CountdownOverlay.svelte';
 	import Minimap from '#lib/games/kerb-racing/ui/Minimap.svelte';
@@ -19,13 +20,30 @@
 	interface Props {
 		track: TrackDefinition;
 		hud: HudState;
+		transmission?: TransmissionMode;
 		onTogglePause: () => void;
 		onToggleMute: () => void;
 		onCycleCamera: () => void;
 		onTouchChange: (touch: TouchInputOverride | null) => void;
+		onTouchReset?: () => void;
+		onTouchShiftUp?: () => void;
+		onTouchShiftDown?: () => void;
+		onTouchRewindChange?: (held: boolean) => void;
 	}
 
-	let { track, hud, onTogglePause, onToggleMute, onCycleCamera, onTouchChange }: Props = $props();
+	let {
+		track,
+		hud,
+		transmission = 'auto',
+		onTogglePause,
+		onToggleMute,
+		onCycleCamera,
+		onTouchChange,
+		onTouchReset,
+		onTouchShiftUp,
+		onTouchShiftDown,
+		onTouchRewindChange
+	}: Props = $props();
 
 	let manualTouchOverride = $state<boolean | null>(null);
 	const touchControlsEnabled = $derived(
@@ -49,18 +67,27 @@
 	const tyreHeatTone = $derived(
 		hud.tyreHeat >= 0.8 ? '#b92b27' : hud.tyreHeat >= 0.55 ? '#d97706' : '#2d7a5e'
 	);
-	const steerOffsetPct = $derived(Math.max(-1, Math.min(1, hud.steer / 0.52)) * 42);
+	const steerOffsetPct = $derived(
+		Math.max(-1, Math.min(1, hud.steer / Math.max(0.05, hud.maxSteer))) * 42
+	);
+	const gearLabel = $derived(hud.gear < 0 ? 'R' : `G${hud.gear}`);
 	const cameraLabel = $derived(
 		hud.cameraMode === 'chase' ? 'Chase' : hud.cameraMode === 'hood' ? 'Hood' : 'High'
 	);
 
+	function displayedSectorSplit(index: 0 | 1 | 2): number | null {
+		const active = hud.currentSectorSplits[index];
+		if (active !== null) return active;
+		return hud.currentSector === 1 ? hud.lastSectorSplits[index] : null;
+	}
+
 	function sectorStyle(index: 0 | 1 | 2): string {
-		const last = hud.lastSectorSplits[index];
+		const val = displayedSectorSplit(index);
 		const best = hud.bestSectorSplits[index];
-		if (last === null) {
+		if (val === null) {
 			return 'border-color: var(--ka-hud-border); color: var(--ka-hud-muted);';
 		}
-		if (best !== null && last <= best + 0.001) {
+		if (best !== null && val <= best + 0.001) {
 			return 'background-color: var(--ka-sage-bg); border-color: var(--ka-sage-border); color: var(--ka-sage-ink);';
 		}
 		return 'background-color: var(--ka-warn-bg); border-color: var(--ka-warn-border); color: var(--ka-warn-ink);';
@@ -173,7 +200,7 @@
 			>
 				{#each [0, 1, 2] as idx (idx)}
 					{@const sIdx = idx as 0 | 1 | 2}
-					{@const val = hud.lastSectorSplits[sIdx]}
+					{@const val = displayedSectorSplit(sIdx)}
 					<span class="rounded border px-1.5 py-0.25" style={sectorStyle(sIdx)}>
 						S{idx + 1}
 						{val !== null ? `${val.toFixed(2)}s` : '--'}
@@ -256,7 +283,9 @@
 				class="hidden rounded-lg border border-(--ka-hud-border) bg-(--ka-hud-panel) px-3 py-2 text-[11px] text-(--ka-hud-secondary) backdrop-blur-md sm:block"
 			>
 				<span class="font-semibold text-(--ka-hud-ink)">Drive:</span> WASD / Arrows ·
-				<span class="font-semibold text-(--ka-hud-ink)">Shift:</span> Q/E ·
+				{#if transmission === 'manual'}
+					<span class="font-semibold text-(--ka-hud-ink)">Shift:</span> Q/E ·
+				{/if}
 				<span class="font-semibold text-(--ka-hud-ink)">Drift:</span> Space ·
 				<span class="font-semibold text-(--ka-hud-ink)">Cam:</span> C ·
 				{#if hud.mode === 'time-trial'}
@@ -305,7 +334,7 @@
 							data-testid="gear-value"
 							class="rounded border border-(--ka-warn-border) bg-(--ka-warn-bg) px-2 py-0.5 font-mono text-xs font-bold text-(--ka-warn-ink) sm:text-sm"
 						>
-							G{hud.gear}
+							{gearLabel}
 						</span>
 					</div>
 				</div>
@@ -380,7 +409,15 @@
 		</div>
 
 		{#if touchControlsEnabled}
-			<TouchControls {onTouchChange} />
+			<TouchControls
+				{transmission}
+				mode={hud.mode}
+				{onTouchChange}
+				onReset={onTouchReset}
+				onShiftUp={onTouchShiftUp}
+				onShiftDown={onTouchShiftDown}
+				onRewindChange={onTouchRewindChange}
+			/>
 		{/if}
 	</div>
 </div>

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { VEHICLE_CONSTANTS } from '#lib/games/kerb-racing/physics/constants.js';
+
 	interface Props {
 		countdownActive: boolean;
 		lightsLit: number;
@@ -8,7 +10,12 @@
 
 	let { countdownActive, lightsLit, lightsOutActive, launchRpmNormalized }: Props = $props();
 
-	const rpm = $derived(Math.round(2200 + launchRpmNormalized * (8800 - 2200)));
+	const rpm = $derived(
+		Math.round(
+			VEHICLE_CONSTANTS.idleRpm +
+				launchRpmNormalized * (VEHICLE_CONSTANTS.maxRpm - VEHICLE_CONSTANTS.idleRpm)
+		)
+	);
 	const inSweetSpot = $derived(launchRpmNormalized >= 0.6 && launchRpmNormalized <= 0.82);
 	const overRev = $derived(launchRpmNormalized > 0.82);
 	const fillColor = $derived(inSweetSpot ? '#2e7d52' : overRev ? '#b92b27' : 'var(--ka-hud-ink)');
@@ -58,7 +65,7 @@
 			{#if countdownActive}
 				<div class="flex flex-col gap-1">
 					<div class="flex items-center justify-between font-mono text-[10px]">
-						<span class="text-(--ka-hud-secondary) uppercase">Hold Throttle</span>
+						<span class="text-(--ka-hud-secondary) uppercase">Feather RPM (60–82%)</span>
 						<span class="font-semibold tabular-nums">{rpm} RPM</span>
 					</div>
 					<div class="relative h-2 w-full overflow-hidden rounded-full bg-(--ka-hud-track)">

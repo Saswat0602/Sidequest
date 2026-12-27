@@ -6,6 +6,7 @@ import type {
 import type { LapTimer, SectorNumber } from '#lib/games/kerb-racing/game/timing.js';
 import type { VehicleTuning } from '#lib/games/kerb-racing/physics/catalog.js';
 import type { VehicleState } from '#lib/games/kerb-racing/physics/types.js';
+import { computeMaxSteer, normalizeRpm } from '#lib/games/kerb-racing/physics/vehicle.js';
 import type { SessionMode } from '#lib/games/kerb-racing/progression/types.js';
 import type { SurfaceType } from '#lib/games/kerb-racing/track/types.js';
 
@@ -26,6 +27,7 @@ export interface TelemetrySnapshot {
 	throttle: number;
 	brake: number;
 	steer: number;
+	maxSteer: number;
 	slipAngle: number;
 	tyreSlip: number;
 	tyreHeat: number;
@@ -42,6 +44,7 @@ export interface TelemetrySnapshot {
 	lastLapTime: number | null;
 	liveDelta: number | null;
 	currentSector: SectorNumber;
+	currentSectorSplits: readonly [number | null, number | null, number | null];
 	lastSectorSplits: readonly [number | null, number | null, number | null];
 	bestSectorSplits: readonly [number | null, number | null, number | null];
 	trackS: number;
@@ -174,10 +177,11 @@ export function populateSessionTelemetry(
 	out.speedKmh = Math.round(v.speed * 3.6);
 	out.speedMps = v.speed;
 	out.gear = v.gear;
-	out.rpmNormalized = Math.max(0, Math.min(1, (v.rpm - 2200) / (8800 - 2200)));
+	out.rpmNormalized = normalizeRpm(v.rpm);
 	out.throttle = v.throttleApplied;
 	out.brake = v.brakeApplied;
 	out.steer = v.steerAngle;
+	out.maxSteer = computeMaxSteer(v.forwardSpeed);
 	out.slipAngle = v.slipAngle;
 	out.tyreSlip = v.tyreSlip;
 	out.tyreHeat = v.tyreHeat;
@@ -194,6 +198,7 @@ export function populateSessionTelemetry(
 	out.lastLapTime = source.timingSnap.lastLapTime;
 	out.liveDelta = source.timingSnap.liveDelta;
 	out.currentSector = source.timingSnap.currentSector;
+	out.currentSectorSplits = source.timingSnap.currentSectorSplits;
 	out.lastSectorSplits = source.timingSnap.lastSectorSplits;
 	out.bestSectorSplits = source.timingSnap.bestSectorSplits;
 	out.trackS = v.trackS;

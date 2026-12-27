@@ -278,7 +278,7 @@ export class RaceSession {
 		if (this.rewindStepToggle && this.rewindBuffer.getCount() > 0) {
 			const popped = this.rewindBuffer.popInto(this.vehicle, this.lapStateScratch);
 			if (popped.popped) {
-				this.timing.restoreActiveState(this.lapStateScratch);
+				this.timing.restoreActiveState(this.lapStateScratch, this.vehicle.trackS);
 				this.playerEntry.unwrappedProgress = popped.unwrappedProgress;
 				this.playerEntry.trackS = this.vehicle.trackS;
 				this.ghostRecorder.truncateAfterTime(this.lapStateScratch.currentLapTime);
@@ -306,11 +306,12 @@ export class RaceSession {
 		this.rewinding = false;
 		this.raceElapsedTime += dt;
 
-		if (input.resetPressed) {
+		const playerReset = input.resetPressed;
+		if (playerReset) {
 			resetVehicleToCenterline(this.vehicle, this.trackIndex);
 			this.prevHitBarrier = false;
+			this.prevWallContact = false;
 			if (this.mode === 'time-trial') this.rewindBuffer.clear();
-			return EMPTY_STEP_EVENTS;
 		}
 
 		for (let i = 0; i < this.vehicles.length; i += 1) {
@@ -322,16 +323,18 @@ export class RaceSession {
 		this.slipstreaming = this.slipstreamBuf[0] > 0.12;
 
 		const prevPlayerS = this.vehicle.trackS;
-		stepVehicle(
-			this.vehicle,
-			input,
-			this.trackIndex,
-			dt,
-			this.scratchProjection,
-			this.tuning,
-			this.slipstreamBuf[0],
-			this.transmission
-		);
+		if (!playerReset) {
+			stepVehicle(
+				this.vehicle,
+				input,
+				this.trackIndex,
+				dt,
+				this.scratchProjection,
+				this.tuning,
+				this.slipstreamBuf[0],
+				this.transmission
+			);
+		}
 
 		advanceUnwrappedProgress(this.playerEntry, prevPlayerS, this.vehicle.trackS);
 		const timingEvents = this.timing.step(dt, prevPlayerS, this.vehicle.trackS);

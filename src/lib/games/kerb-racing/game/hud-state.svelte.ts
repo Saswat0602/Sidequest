@@ -9,6 +9,7 @@ import {
 	formatLapTime,
 	type SectorNumber
 } from '#lib/games/kerb-racing/game/timing.js';
+import { VEHICLE_CONSTANTS } from '#lib/games/kerb-racing/physics/constants.js';
 import type { SessionMode } from '#lib/games/kerb-racing/progression/types.js';
 import type { CameraMode } from '#lib/games/kerb-racing/renderer/camera.js';
 import type { SurfaceType } from '#lib/games/kerb-racing/track/types.js';
@@ -41,6 +42,10 @@ export interface GameCanvasControls {
 	finishEarly: () => void;
 	cycleCamera: () => void;
 	setTouchInput: (touch: TouchInputOverride | null) => void;
+	resetCar?: () => void;
+	shiftUp?: () => void;
+	shiftDown?: () => void;
+	setRewindHeld?: (held: boolean) => void;
 	loadGhostSamples?: (samples: readonly GhostSample[]) => void;
 	getRenderMetrics?: () => { drawCalls: number; geometries: number; textures: number } | null;
 }
@@ -58,6 +63,7 @@ export class HudState {
 	throttle = $state(0);
 	brake = $state(0);
 	steer = $state(0);
+	maxSteer = $state<number>(VEHICLE_CONSTANTS.maxSteerLowSpeed);
 	tyreSlip = $state(0);
 	tyreHeat = $state(0.15);
 	drsActive = $state(false);
@@ -73,6 +79,11 @@ export class HudState {
 	lastLapTime = $state<number | null>(null);
 	liveDelta = $state<number | null>(null);
 	currentSector = $state<SectorNumber>(1);
+	currentSectorSplits = $state<readonly [number | null, number | null, number | null]>([
+		null,
+		null,
+		null
+	]);
 	lastSectorSplits = $state<readonly [number | null, number | null, number | null]>([
 		null,
 		null,
@@ -112,6 +123,7 @@ export class HudState {
 		this.throttle = snapshot.throttle;
 		this.brake = snapshot.brake;
 		this.steer = snapshot.steer;
+		this.maxSteer = snapshot.maxSteer;
 		this.tyreSlip = snapshot.tyreSlip;
 		this.tyreHeat = snapshot.tyreHeat;
 		this.drsActive = snapshot.drsActive;
@@ -127,6 +139,11 @@ export class HudState {
 		this.lastLapTime = snapshot.lastLapTime;
 		this.liveDelta = snapshot.liveDelta;
 		this.currentSector = snapshot.currentSector;
+		this.currentSectorSplits = [
+			snapshot.currentSectorSplits[0],
+			snapshot.currentSectorSplits[1],
+			snapshot.currentSectorSplits[2]
+		];
 		this.lastSectorSplits = [
 			snapshot.lastSectorSplits[0],
 			snapshot.lastSectorSplits[1],

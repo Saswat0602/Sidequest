@@ -14,6 +14,7 @@ export interface TimingSnapshot {
 	lastLapTime: number | null;
 	liveDelta: number | null;
 	currentSector: SectorNumber;
+	currentSectorSplits: readonly [number | null, number | null, number | null];
 	lastSectorSplits: readonly [number | null, number | null, number | null];
 	bestSectorSplits: readonly [number | null, number | null, number | null];
 }
@@ -159,6 +160,7 @@ export class LapTimer {
 			lastLapTime: this.lastLapTime,
 			liveDelta: this.computeLiveDelta(currentS),
 			currentSector: (this.highestSector + 1) as SectorNumber,
+			currentSectorSplits: [...this.currentSectors],
 			lastSectorSplits: [...this.lastSectors],
 			bestSectorSplits: [...this.bestSectors]
 		};
@@ -189,13 +191,32 @@ export class LapTimer {
 		return out;
 	}
 
-	restoreActiveState(state: ActiveLapState): void {
+	restoreActiveState(state: ActiveLapState, restoredS?: number): void {
 		this.lap = state.lap;
 		this.currentLapTime = Math.max(0, state.currentLapTime);
 		this.highestSector = state.highestSector;
 		this.currentSectors[0] = state.sector1Time;
 		this.currentSectors[1] = state.sector2Time;
 		this.currentSectors[2] = null;
+
+		const defaultCutoff = state.highestSector === 0 ? 0 : state.highestSector === 1 ? 33 : 66;
+		const cutoffBin =
+			restoredS !== undefined
+				? Math.max(
+						0,
+						Math.min(
+							CURVE_BINS - 1,
+							Math.floor(Math.max(0, Math.min(0.9999, restoredS)) * CURVE_BINS)
+						)
+					)
+				: defaultCutoff;
+		for (let i = Math.max(1, cutoffBin); i < CURVE_BINS; i += 1) {
+			this.activeBins[i] = -1;
+		}
+		this.activeBins[0] = 0;
+		if (restoredS !== undefined && cutoffBin > 0) {
+			this.recordActiveBin(restoredS);
+		}
 	}
 
 	private recordActiveBin(nextS: number): void {

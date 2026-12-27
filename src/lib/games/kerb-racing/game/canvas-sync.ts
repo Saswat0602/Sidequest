@@ -6,7 +6,9 @@ import type {
 	SessionResultSummary
 } from '#lib/games/kerb-racing/game/hud-state.svelte.js';
 import type { RaceSession, TelemetrySnapshot } from '#lib/games/kerb-racing/game/session.js';
+import { VEHICLE_CONSTANTS } from '#lib/games/kerb-racing/physics/constants.js';
 import type { VehicleState } from '#lib/games/kerb-racing/physics/types.js';
+import { normalizeRpm } from '#lib/games/kerb-racing/physics/vehicle.js';
 import {
 	MAX_GRID_RIVALS,
 	type TrackAtmosphereMode
@@ -120,6 +122,7 @@ export function createEmptyTelemetryScratch(): TelemetrySnapshot {
 		throttle: 0,
 		brake: 0,
 		steer: 0,
+		maxSteer: VEHICLE_CONSTANTS.maxSteerLowSpeed,
 		slipAngle: 0,
 		tyreSlip: 0,
 		tyreHeat: 0.15,
@@ -136,6 +139,7 @@ export function createEmptyTelemetryScratch(): TelemetrySnapshot {
 		lastLapTime: null,
 		liveDelta: null,
 		currentSector: 1,
+		currentSectorSplits: [null, null, null],
 		lastSectorSplits: [null, null, null],
 		bestSectorSplits: [null, null, null],
 		trackS: 0,
@@ -179,7 +183,7 @@ export function writeSessionAudioTelemetry(
 	out.speedMps = session.vehicle.speed;
 	out.rpmNormalized = session.countdownActive
 		? session.launchRpmNormalized
-		: Math.max(0, Math.min(1, (session.vehicle.rpm - 2200) / (8800 - 2200)));
+		: normalizeRpm(session.vehicle.rpm);
 	out.gear = session.vehicle.gear;
 	out.throttle = session.vehicle.throttleApplied;
 	out.slipAngle = session.vehicle.slipAngle;

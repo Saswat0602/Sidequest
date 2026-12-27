@@ -1,4 +1,5 @@
 import type { ActiveLapState } from '#lib/games/kerb-racing/game/timing.js';
+import { VEHICLE_CONSTANTS } from '#lib/games/kerb-racing/physics/constants.js';
 import type { VehicleState } from '#lib/games/kerb-racing/physics/types.js';
 
 function copyVehicleStateInto(src: VehicleState, dst: VehicleState): void {
@@ -51,7 +52,7 @@ function createZeroVehicleSnapshot(): VehicleState {
 		pitch: 0,
 		roll: 0,
 		suspensionHeave: 0,
-		rpm: 2200,
+		rpm: VEHICLE_CONSTANTS.idleRpm,
 		gear: 1,
 		wheelRotation: 0,
 		throttleApplied: 0,

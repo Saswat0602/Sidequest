@@ -13,6 +13,7 @@ export interface CarSpec {
 	readonly drivetrain: string;
 	readonly tagline: string;
 	readonly topSpeedScale: number;
+	// Ratio metadata corresponding to engineAccel/brakeDecel; physics reads engineAccel/brakeDecel directly to avoid double-scaling.
 	readonly accelScale: number;
 	readonly brakeScale: number;
 	readonly gripScale: number;

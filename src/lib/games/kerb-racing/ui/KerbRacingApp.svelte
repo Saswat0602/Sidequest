@@ -415,10 +415,15 @@
 		<RaceHud
 			track={activeTrack}
 			{hud}
+			transmission={save.transmission}
 			onTogglePause={handleTogglePause}
 			onToggleMute={handleToggleMute}
 			onCycleCamera={() => canvasControls?.cycleCamera()}
 			onTouchChange={(touch: TouchInputOverride | null) => canvasControls?.setTouchInput(touch)}
+			onTouchReset={() => canvasControls?.resetCar?.()}
+			onTouchShiftUp={() => canvasControls?.shiftUp?.()}
+			onTouchShiftDown={() => canvasControls?.shiftDown?.()}
+			onTouchRewindChange={(held: boolean) => canvasControls?.setRewindHeld?.(held)}
 		/>
 		{#if appPhase === 'paused'}
 			<PauseModal

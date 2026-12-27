@@ -132,6 +132,10 @@
 	const telemetryScratch = createEmptyTelemetryScratch();
 	const audioScratch = createEmptyAudioScratch();
 	const stepInput = createEmptyInputFrame();
+	let touchRewindHeld = false;
+	let queuedTouchReset = false;
+	let queuedTouchShiftUp = false;
+	let queuedTouchShiftDown = false;
 
 	function syncHudNow(dt = 0): void {
 		if (!sessionRef) return;
@@ -151,10 +155,13 @@
 		stepInput.brake = frameInput.brake;
 		stepInput.steer = frameInput.steer;
 		stepInput.handbrake = frameInput.handbrake;
-		stepInput.rewindHeld = frameInput.rewindHeld;
-		if (frameInput.resetPressed) stepInput.resetPressed = true;
-		if (frameInput.shiftUpPressed) stepInput.shiftUpPressed = true;
-		if (frameInput.shiftDownPressed) stepInput.shiftDownPressed = true;
+		stepInput.rewindHeld = frameInput.rewindHeld || touchRewindHeld;
+		if (frameInput.resetPressed || queuedTouchReset) stepInput.resetPressed = true;
+		if (frameInput.shiftUpPressed || queuedTouchShiftUp) stepInput.shiftUpPressed = true;
+		if (frameInput.shiftDownPressed || queuedTouchShiftDown) stepInput.shiftDownPressed = true;
+		queuedTouchReset = false;
+		queuedTouchShiftUp = false;
+		queuedTouchShiftDown = false;
 
 		let hitBarrierEdge = false;
 		let resetTriggered = false;
@@ -294,6 +301,18 @@
 				currPoses,
 				getSound: () => soundRef,
 				syncHudNow,
+				onResetCar: () => {
+					queuedTouchReset = true;
+				},
+				onShiftUp: () => {
+					queuedTouchShiftUp = true;
+				},
+				onShiftDown: () => {
+					queuedTouchShiftDown = true;
+				},
+				onSetRewindHeld: (held: boolean) => {
+					touchRewindHeld = held;
+				},
 				onPauseToggle,
 				onMuteToggle,
 				onSessionFinish

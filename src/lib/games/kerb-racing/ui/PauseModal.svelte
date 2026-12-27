@@ -126,7 +126,9 @@
 			<div class="font-semibold">Controls</div>
 			<ul class="mt-1.5 space-y-1 text-[11px] text-(--ka-hud-secondary)">
 				<li>WASD / Arrows — Throttle, Brake &amp; Steer</li>
-				<li>Space — Handbrake Drift · R — Reset to Track</li>
+				<li>Q / E — Shift Down / Up (Manual Transmission)</li>
+				<li>Space — Handbrake Drift · C — Cycle Camera</li>
+				<li>Backspace — Rewind (Time Trial) · R — Reset to Track</li>
 				<li>M — Toggle Audio · P — Pause</li>
 			</ul>
 		</div>

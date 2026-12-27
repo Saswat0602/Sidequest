@@ -27,10 +27,37 @@ function isInsideDrsZone(def: TrackDefinition, s: number): boolean {
 	return false;
 }
 
+/** Computes active speed-sensitive steering lock (radians). */
+export function computeMaxSteer(forwardSpeed: number): number {
+	const speedBlend = clamp(Math.abs(forwardSpeed) / VEHICLE_CONSTANTS.steerSpeedTransition, 0, 1);
+	return (
+		VEHICLE_CONSTANTS.maxSteerLowSpeed +
+		(VEHICLE_CONSTANTS.maxSteerHighSpeed - VEHICLE_CONSTANTS.maxSteerLowSpeed) * speedBlend
+	);
+}
+
+/** Normalizes engine RPM into [0, 1] using shared VEHICLE_CONSTANTS bounds. */
+export function normalizeRpm(rpm: number): number {
+	const span = VEHICLE_CONSTANTS.maxRpm - VEHICLE_CONSTANTS.idleRpm;
+	return clamp((rpm - VEHICLE_CONSTANTS.idleRpm) / Math.max(1, span), 0, 1);
+}
+
+function computeReverseRpm(forwardSpeed: number): number {
+	const ratio = clamp(
+		Math.abs(forwardSpeed) / Math.max(1, VEHICLE_CONSTANTS.maxReverseSpeed),
+		0,
+		1
+	);
+	return VEHICLE_CONSTANTS.idleRpm + ratio * (VEHICLE_CONSTANTS.maxRpm - VEHICLE_CONSTANTS.idleRpm);
+}
+
 function computeAutoGearAndRpm(
 	forwardSpeed: number,
 	tops: readonly number[]
 ): { gear: number; rpm: number } {
+	if (forwardSpeed < -0.5) {
+		return { gear: -1, rpm: computeReverseRpm(forwardSpeed) };
+	}
 	const absSpeed = Math.max(0, forwardSpeed);
 	let gearIndex = 0;
 	while (gearIndex < tops.length - 1 && absSpeed > tops[gearIndex] * 0.93) {
@@ -45,6 +72,7 @@ function computeAutoGearAndRpm(
 }
 
 function computeManualRpm(forwardSpeed: number, gear: number, tops: readonly number[]): number {
+	if (gear < 0) return computeReverseRpm(forwardSpeed);
 	const idx = clamp(gear - 1, 0, tops.length - 1);
 	const prevTop = idx === 0 ? 0 : tops[idx - 1] * 0.52;
 	const currTop = tops[idx];
@@ -224,9 +252,11 @@ function updateTelemetryAndSuspension(
 	const heatRate = targetHeat > state.tyreHeat ? 0.42 : 0.14 * (tuning.tyreCoolingScale ?? 1);
 	state.tyreHeat = clamp(state.tyreHeat + (targetHeat - state.tyreHeat) * heatRate * dt, 0.15, 1);
 
-	const targetPitch = clamp(-aLong * 0.0022, -0.045, 0.045);
+	// Positive rotation.x lifts the -Z nose on throttle (squat) and dives on braking.
+	const targetPitch = clamp(aLong * 0.0022, -0.045, 0.045);
 	const lateralG = state.forwardSpeed * state.yawRate;
-	const targetRoll = clamp(lateralG * 0.0028, -0.065, 0.065);
+	// Positive rotation.z dips the -X left side, leaning toward the outside of right turns (yawRate < 0).
+	const targetRoll = clamp(-lateralG * 0.0028, -0.065, 0.065);
 	const suspAlpha = clamp(14 * dt, 0, 1);
 	state.pitch += (targetPitch - state.pitch) * suspAlpha;
 
@@ -240,17 +270,20 @@ function updateTelemetryAndSuspension(
 
 	const tops = tuning.car.gearTopSpeeds;
 	if (transmission === 'manual') {
-		state.gear = clamp(state.gear, 1, tops.length);
+		if (state.forwardSpeed < -0.5) {
+			state.gear = -1;
+		} else if (state.gear < 0 && state.forwardSpeed >= 0.25) {
+			state.gear = 1;
+		} else if (state.gear !== -1) {
+			state.gear = clamp(state.gear, 1, tops.length);
+		}
 		state.rpm = computeManualRpm(state.forwardSpeed, state.gear, tops);
 	} else {
 		const { gear, rpm } = computeAutoGearAndRpm(state.forwardSpeed, tops);
 		state.gear = gear;
 		state.rpm = rpm;
 	}
-	const rpmNorm =
-		(state.rpm - VEHICLE_CONSTANTS.idleRpm) /
-		(VEHICLE_CONSTANTS.maxRpm - VEHICLE_CONSTANTS.idleRpm);
-	state.shiftLight = rpmNorm >= 0.86;
+	state.shiftLight = state.gear > 0 && normalizeRpm(state.rpm) >= 0.86;
 }
 
 /**
@@ -272,12 +305,6 @@ export function stepVehicle(
 	const steer = clamp(input.steer, -1, 1);
 	const tops = tuning.car.gearTopSpeeds;
 
-	if (transmission === 'manual') {
-		if (input.shiftUpPressed && state.gear < tops.length) state.gear += 1;
-		else if (input.shiftDownPressed && state.gear > 1) state.gear -= 1;
-		else state.gear = clamp(state.gear, 1, tops.length);
-	}
-
 	const fx = -Math.sin(state.yaw);
 	const fz = -Math.cos(state.yaw);
 	const rx = Math.cos(state.yaw);
@@ -286,23 +313,42 @@ export function stepVehicle(
 	let vLong = state.vx * fx + state.vz * fz;
 	let vLat = state.vx * rx + state.vz * rz;
 
+	if (transmission === 'manual') {
+		if (input.shiftUpPressed) {
+			state.gear = state.gear < 0 ? 1 : Math.min(tops.length, state.gear + 1);
+		} else if (input.shiftDownPressed) {
+			if (state.gear > 1) state.gear -= 1;
+			else if (state.gear === 1 && vLong < -0.1) state.gear = -1;
+		} else if (state.gear !== -1) {
+			state.gear = clamp(state.gear, 1, tops.length);
+		}
+	}
+
 	track.projectPointInto(state.x, state.z, projectionScratch, state.trackS);
 	const surfaceProps = projectionScratch.properties;
 	const drsActive =
 		vLong > 18 && throttle > 0.7 && isInsideDrsZone(track.definition, projectionScratch.s);
-	const gearTop = tops[clamp(state.gear - 1, 0, tops.length - 1)] ?? 66;
+	const gearTop = state.gear > 0 ? (tops[clamp(state.gear - 1, 0, tops.length - 1)] ?? 66) : 66;
 	const limiterCut =
-		transmission === 'manual' && state.gear < tops.length && vLong > gearTop * 1.03 ? 0.2 : 1.0;
+		transmission === 'manual' &&
+		state.gear > 0 &&
+		state.gear < tops.length &&
+		vLong > gearTop * 1.03
+			? 0.2
+			: 1.0;
 
 	const speedBlend = clamp(Math.abs(vLong) / VEHICLE_CONSTANTS.steerSpeedTransition, 0, 1);
-	const maxSteer =
-		VEHICLE_CONSTANTS.maxSteerLowSpeed +
-		(VEHICLE_CONSTANTS.maxSteerHighSpeed - VEHICLE_CONSTANTS.maxSteerLowSpeed) * speedBlend;
+	const maxSteer = computeMaxSteer(vLong);
 	let steerAngle = steer * maxSteer;
 
+	// Right turn yields yawRate < 0 and vLat < 0 (currentSlip < 0); oppose slide by adding +currentSlip.
 	const currentSlip = Math.abs(vLong) > 4 ? Math.atan2(vLat, Math.abs(vLong)) : 0;
-	if (tuning.handling.counterSteerAssist > 0 && Math.abs(currentSlip) > 0.1 && vLong > 4) {
-		steerAngle += clamp(-currentSlip * tuning.handling.counterSteerAssist, -0.25, 0.25);
+	if (tuning.handling.counterSteerAssist > 0 && Math.abs(currentSlip) > 0.08 && vLong > 4) {
+		steerAngle = clamp(
+			steerAngle + clamp(currentSlip * tuning.handling.counterSteerAssist, -0.25, 0.25),
+			-maxSteer,
+			maxSteer
+		);
 	}
 
 	const aLong = computeLongitudinalAccel(
@@ -333,12 +379,23 @@ export function stepVehicle(
 
 	const weightShift = clamp((aLong / GRAVITY) * tuning.car.weightTransferRate, -0.28, 0.28);
 	const turnGripFactor = clamp(combinedGrip * (1 - weightShift * 0.35), 0.35, 1.35);
+	const absVLong = Math.abs(vLong);
+	// Cap yaw rate within available lateral tyre grip so assist stabilizes instead of snapping sideways.
+	const yawGripBudget =
+		VEHICLE_CONSTANTS.maxLateralAccel *
+		combinedGrip *
+		(1 + tuning.handling.escAssist * 0.28) *
+		(1.06 - tuning.handling.escAssist * 0.2);
+	const maxYawForGrip = Math.min(
+		VEHICLE_CONSTANTS.maxYawRate,
+		yawGripBudget / Math.max(absVLong, 0.5)
+	);
 	const desiredYawRate =
-		Math.abs(vLong) > 0.25
+		absVLong > 0.25
 			? clamp(
 					((-steerAngle * vLong) / tuning.car.wheelbase) * turnGripFactor,
-					-VEHICLE_CONSTANTS.maxYawRate,
-					VEHICLE_CONSTANTS.maxYawRate
+					-maxYawForGrip,
+					maxYawForGrip
 				)
 			: 0;
 

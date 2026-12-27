@@ -90,4 +90,48 @@ describe('LapTimer', () => {
 		const slowDelta = timer.computeLiveDelta(prevS);
 		expect(slowDelta ?? 0).toBeGreaterThan(5.0);
 	});
+
+	it('clears stale activeBins past restored progress on rewind and exposes currentSectorSplits', () => {
+		const timer = new LapTimer();
+		let prevS = 0;
+		const savedState = {
+			lap: 1,
+			currentLapTime: 0,
+			highestSector: 0 as 0 | 1 | 2,
+			sector1Time: null as number | null,
+			sector2Time: null as number | null
+		};
+		// Drive slowly to s = 0.72 (saving state at s = 0.40)
+		for (let i = 1; i <= 1296; i += 1) {
+			const nextS = (i / 1800) % 1;
+			timer.step(FIXED_DT, prevS, nextS);
+			if (i === 720) timer.copyActiveState(savedState);
+			prevS = nextS;
+		}
+		expect(timer.getSnapshot(prevS).currentSectorSplits[0]).not.toBeNull();
+		expect(timer.getSnapshot(prevS).currentSectorSplits[1]).not.toBeNull();
+
+		// Rewind back to s = 0.40 and complete the remainder much faster (6s vs 9.6s)
+		timer.restoreActiveState(savedState, 0.4);
+		prevS = 0.4;
+		for (let i = 1; i <= 360; i += 1) {
+			const nextS = i === 360 ? 0.001 : 0.4 + (i / 360) * 0.6;
+			timer.step(FIXED_DT, prevS, nextS);
+			prevS = nextS;
+		}
+		const bestAfterRewind = timer.getSnapshot(0.01).bestLapTime;
+		expect(bestAfterRewind).toBeCloseTo(18.0, 1);
+
+		// On Lap 2 reaching s = 0.72 in 12s vs reference 15.2s (12s + 0.32/0.6*6s):
+		// delta must be ~ -3.2s (if stale 21.6s bin remained, delta would be ~ -9.6s)
+		prevS = 0.001;
+		for (let i = 1; i <= 720; i += 1) {
+			const nextS = (i / 1000) % 1;
+			timer.step(FIXED_DT, prevS, nextS);
+			prevS = nextS;
+		}
+		const delta = timer.computeLiveDelta(0.72);
+		expect(delta).not.toBeNull();
+		expect(delta ?? 0).toBeCloseTo(-3.2, 0);
+	});
 });
