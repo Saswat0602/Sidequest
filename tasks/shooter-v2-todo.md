@@ -251,7 +251,7 @@ Source plan: [`tasks/shooter-v2-plan.md`](./shooter-v2-plan.md)
 ### Checkpoint 3: After Tasks S7–S8
 
 - [x] `npm run verify:game -- shooter` passes
-- [x] Perk draft (`1.4s` breather + category tags), Run #2 kill-streak reset, and Wave 5 Boss HP bar (`ENRAGED` 50% notch + perk badges) visually verified in Chromium via live simulation/HUD modules (`test-results/shooter-qa/qa-*.png`); subjective balance feel playtest remains optional manual QA.
+- [x] Perk draft (`1.4s` breather + category tags), Run #2 kill-streak reset, and Wave 5 Boss HP bar (`ENRAGED` 50% notch + perk badges, centered cleanly across desktop `1280×720`/`1024×768`, tablet `768×1024`, `640×480`, and mobile `844×390`/`390×844` via `lg:grid-cols-[1fr_auto_1fr]`) visually verified in Chromium via live simulation/HUD modules; subjective balance feel playtest remains optional manual QA.
 
 ---
 

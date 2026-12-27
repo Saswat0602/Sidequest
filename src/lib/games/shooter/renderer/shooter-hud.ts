@@ -111,7 +111,7 @@ export class ShooterHudOverlay {
 		this.topBar = document.createElement('div');
 		this.topBar.setAttribute('data-testid', 'shooter-hud-bar');
 		this.topBar.className =
-			'pointer-events-none absolute top-2.5 right-3 left-3 z-10 flex flex-wrap items-start justify-between gap-2';
+			'pointer-events-none absolute top-2.5 right-3 left-3 z-10 flex flex-wrap items-start justify-between gap-2 lg:grid lg:grid-cols-[1fr_auto_1fr]';
 
 		const leftPill = document.createElement('div');
 		leftPill.className =
@@ -150,7 +150,7 @@ export class ShooterHudOverlay {
 		this.bossWrap = document.createElement('div');
 		this.bossWrap.setAttribute('data-testid', 'shooter-boss-bar');
 		this.bossWrap.className =
-			'pointer-events-none hidden w-[min(360px,80vw)] rounded-lg border border-(--ka-border) bg-(--ka-surface)/96 px-3 py-1.5';
+			'pointer-events-none hidden w-[min(360px,calc(100vw-24px))] max-w-full rounded-lg border border-(--ka-border) bg-(--ka-surface)/96 px-3 py-1.5 lg:w-[340px]';
 		this.bossTitle = document.createElement('span');
 		this.bossTitle.className =
 			'mb-1 block text-center font-mono text-[10px] font-bold tracking-[0.16em] text-[#c9534c] uppercase';
@@ -166,11 +166,11 @@ export class ShooterHudOverlay {
 		this.streakBanner.className =
 			'pointer-events-none hidden rounded border border-(--ka-border) bg-(--ka-surface)/94 px-3 py-1 font-mono text-xs font-bold tracking-[0.18em] text-[#d4a442] uppercase';
 
-		leftPill.classList.add('order-1');
-		rightPill.classList.add('order-2', 'sm:order-3');
+		leftPill.classList.add('order-1', 'max-w-full', 'lg:justify-self-start');
+		rightPill.classList.add('order-2', 'max-w-full', 'lg:order-3', 'lg:justify-self-end');
 		const centerStack = document.createElement('div');
 		centerStack.className =
-			'order-3 flex w-full flex-col items-center gap-1 sm:order-2 sm:w-auto sm:flex-1';
+			'order-3 flex w-full min-w-0 flex-col items-center gap-1 lg:order-2 lg:w-[340px] lg:justify-self-center';
 		centerStack.append(this.bossWrap, this.badges, this.streakBanner);
 
 		this.topBar.append(leftPill, centerStack, rightPill);
@@ -322,8 +322,8 @@ export class ShooterHudOverlay {
 			if (this.streakHideTimer !== null) {
 				clearTimeout(this.streakHideTimer);
 				this.streakHideTimer = null;
-				this.streakBanner.classList.add('hidden');
 			}
+			this.streakBanner.classList.add('hidden');
 		}
 		if (s.phase === 'playing' && s.streakId !== this.lastStreakId && s.streakLabel) {
 			this.lastStreakId = s.streakId;
