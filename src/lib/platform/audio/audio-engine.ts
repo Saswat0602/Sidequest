@@ -11,6 +11,7 @@ import {
 } from '#lib/platform/audio/manifest-loader.js';
 import type {
 	AudioPrefs,
+	LoopModulationOptions,
 	PlatformAudioHandle,
 	PlaySfxOptions,
 	SfxOutputConnection,
@@ -295,6 +296,35 @@ export class SideQuestAudioEngine implements PlatformAudioHandle {
 		if (!voice) return;
 		this.activeLoops.delete(id);
 		fadeOutVoice(this.ctx, voice, fadeSec);
+	}
+
+	updateLoopParams<P extends AudioPackId>(
+		packId: P,
+		cue: AudioCueKey<P>,
+		opts: LoopModulationOptions
+	): void {
+		const ctx = this.ctx;
+		if (!ctx || this.muted || this.hiddenSilenced || ctx.state !== 'running') return;
+		const voice = this.activeLoops.get(`${packId}/${cue}`);
+		if (!voice) return;
+		const now = ctx.currentTime;
+		const tc = Math.max(0.01, opts.timeConstantSec ?? 0.05);
+		if (opts.volume !== undefined) {
+			const nextVol = clampAudio(opts.volume, 0.0001, 1);
+			if (typeof voice.gain.gain.setTargetAtTime === 'function') {
+				voice.gain.gain.setTargetAtTime(nextVol, now, tc);
+			} else {
+				voice.gain.gain.value = nextVol;
+			}
+		}
+		if (opts.rate !== undefined) {
+			const nextRate = clampAudio(opts.rate, 0.4, 3);
+			if (typeof voice.source.playbackRate.setTargetAtTime === 'function') {
+				voice.source.playbackRate.setTargetAtTime(nextRate, now, tc);
+			} else {
+				voice.source.playbackRate.value = nextRate;
+			}
+		}
 	}
 
 	stopLoopsForPack(packId: AudioPackId, fadeSec = 0.2): void {

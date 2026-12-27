@@ -3,7 +3,7 @@ import { SideQuestAudioEngine } from '#lib/platform/audio/audio-engine.js';
 
 interface CreatedSourceSpy {
 	loop: boolean;
-	playbackRate: { value: number };
+	playbackRate: { value: number; setTargetAtTime?: ReturnType<typeof vi.fn> };
 	start: ReturnType<typeof vi.fn>;
 	stop: ReturnType<typeof vi.fn>;
 	disconnect: ReturnType<typeof vi.fn>;
@@ -57,9 +57,15 @@ function createFakeAudioEnv() {
 			onended: null as (() => void) | null
 		})),
 		createBufferSource: vi.fn(() => {
+			const rateParam = {
+				value: 1,
+				setTargetAtTime: vi.fn((target: number) => {
+					rateParam.value = target;
+				})
+			};
 			const src: CreatedSourceSpy = {
 				loop: false,
-				playbackRate: { value: 1 },
+				playbackRate: rateParam,
 				start: vi.fn(),
 				stop: vi.fn(),
 				disconnect: vi.fn()
@@ -498,5 +504,28 @@ describe('Side Quest Platform AudioEngine', () => {
 		expect(fetchedUrls).not.toContain('/audio/audio_manifest.json');
 		expect(fetchedUrls).not.toContain('/audio/pingpong/manifest.json');
 		expect(engine.play('neon-dash', 'jump')).toBe(true);
+	});
+
+	it('modulates active loop volume and playback rate safely and no-ops after release or mute', async () => {
+		const { sources } = createFakeAudioEnv();
+		const engine = new SideQuestAudioEngine();
+		engine.unlock();
+		await engine.playLoop('skyhook', 'wind_loop', { volume: 0.2, rate: 1 });
+		expect(sources).toHaveLength(1);
+
+		engine.updateLoopParams('skyhook', 'wind_loop', { volume: 1.5, rate: 0.1 });
+		expect(sources[0]?.playbackRate.value).toBe(0.4);
+
+		engine.updateLoopParams('skyhook', 'wind_loop', { volume: 0.45, rate: 1.8 });
+		expect(sources[0]?.playbackRate.value).toBe(1.8);
+
+		engine.setMuted(true);
+		engine.updateLoopParams('skyhook', 'wind_loop', { rate: 2.2 });
+		expect(sources[0]?.playbackRate.value).toBe(1.8);
+
+		engine.setMuted(false);
+		engine.releasePack('skyhook');
+		engine.updateLoopParams('skyhook', 'wind_loop', { rate: 2.5 });
+		expect(sources[0]?.playbackRate.value).toBe(1.8);
 	});
 });

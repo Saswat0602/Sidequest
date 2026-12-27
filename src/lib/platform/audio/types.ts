@@ -20,6 +20,12 @@ export interface PlaySfxOptions {
 	readonly pan?: number;
 }
 
+export interface LoopModulationOptions {
+	readonly volume?: number;
+	readonly rate?: number;
+	readonly timeConstantSec?: number;
+}
+
 export interface SynthToneOptions {
 	readonly fromFreq: number;
 	readonly toFreq: number;
@@ -69,6 +75,11 @@ export interface PlatformAudioHandle {
 		opts?: PlaySfxOptions
 	) => Promise<void>;
 	stopLoop: <P extends AudioPackId>(packId: P, cue: AudioCueKey<P>, fadeSec?: number) => void;
+	updateLoopParams?: <P extends AudioPackId>(
+		packId: P,
+		cue: AudioCueKey<P>,
+		opts: LoopModulationOptions
+	) => void;
 	stopLoopsForPack: (packId: AudioPackId, fadeSec?: number) => void;
 	setSlowMo: (active: boolean) => void;
 	setHiddenSilenced: (hidden: boolean) => void;
