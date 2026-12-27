@@ -36,6 +36,7 @@ export function createTrailSwatchCanvas(trail: SwTrailItem, color: SwColorItem):
 	ctx.save();
 	ctx.translate(28, 28);
 	ctx.rotate(-Math.PI / 4);
+	ctx.translate(-30, -9);
 	ctx.globalAlpha = trail.alpha;
 	drawTrailPattern(
 		ctx,

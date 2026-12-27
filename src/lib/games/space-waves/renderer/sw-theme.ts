@@ -102,7 +102,7 @@ const SW_CSS = `
 }
 .sw-pb-label {
 	position: absolute;
-	top: -15px;
+	top: 10px;
 	left: 50%;
 	transform: translateX(-50%);
 	font-size: 9px;
@@ -110,7 +110,7 @@ const SW_CSS = `
 	letter-spacing: 0.04em;
 	color: #e5b96a;
 	white-space: nowrap;
-	text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+	text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
 .sw-race-dot {
 	position: absolute;
@@ -505,6 +505,11 @@ const SW_CSS = `
 	background: #f4f4f1;
 	border: 1px solid #ffffff;
 	color: #111318;
+}
+[data-theme='day'] .sw-mode-start-btn {
+	background: #141413;
+	border-color: #141413;
+	color: #f4f4f1;
 }
 .sw-mode-start-btn:hover {
 	background: var(--sw-accent, #68c3c9);

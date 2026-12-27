@@ -409,6 +409,7 @@ export class SpaceWavesPixiScene {
 		this.activeTheme = theme;
 		this.endlessMode = endless;
 		this.ghostWasAlive.fill(0);
+		this.clearFx();
 		this.lastBoundaryEndX = -1;
 		this.applyThemeBackground(theme);
 		this.rebuildLevelGeometry(level, theme);
@@ -829,6 +830,15 @@ export class SpaceWavesPixiScene {
 	public resetTrail(worldX: number, worldY: number): void {
 		this.trail?.reset(worldX, worldY);
 		this.ghostWasAlive.fill(0);
+		this.clearFx();
+	}
+
+	public clearFx(): void {
+		this.particles?.clear();
+		this.shardPool?.clear();
+		this.shockwaveTime = 0;
+		if (this.shockwaveSprite) this.shockwaveSprite.visible = false;
+		this.shakeTime = 0;
 	}
 
 	public triggerShake(ampPx: number, durationSec: number): void {

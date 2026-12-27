@@ -280,6 +280,167 @@ test.describe('Space Waves (240 Hz PixiJS v8 Precision Arcade)', () => {
 		expect(errors).toEqual([]);
 	});
 
+	test('spins GIFT wheel live, verifies SKIN/SHOP locked captions & persists SETTINGS', async ({
+		page
+	}) => {
+		const errors = trackRuntimeErrors(page);
+		await page.setViewportSize({ width: 1280, height: 720 });
+		await openSpaceWavesAsGuest(page, false);
+
+		// 1. Open GIFT wheel BEFORE claiming -> capture ready state -> spin & verify rotation + reward
+		await page.getByTestId('sw-dash-gift-btn').click();
+		await expect(page.getByTestId('sw-gift-overlay')).toBeVisible();
+		await page.screenshot({ path: `${ARTIFACT_DIR}/sw-v2-gift-ready.png` });
+		await page.getByTestId('sw-gift-spin-btn').click();
+		await expect(page.getByTestId('sw-gift-spin-btn')).toHaveText('SPINNING...');
+		const transform = await page.locator('.sw-wheel-rotor').evaluate((el) => el.style.transform);
+		expect(transform).not.toBe('rotate(0deg)');
+		await expect(page.getByTestId('sw-gift-spin-btn')).toHaveText('CLAIMED TODAY', {
+			timeout: 4_500
+		});
+		await expect(page.getByTestId('sw-gift-status')).toHaveText(/Won \+\d+ ◆!/);
+		await page.getByTestId('sw-gift-back-btn').click();
+
+		// 2. Open SKIN Wardrobe -> check locked shop & level captions + Trails tab screenshot
+		await page.getByTestId('sw-dash-skin-btn').click();
+		await expect(page.getByTestId('sw-skin-overlay')).toBeVisible();
+		await page.getByRole('button', { name: 'Cyber', exact: true }).click();
+		await expect(page.getByTestId('sw-preview-caption')).toHaveText('BUY IT FROM THE SHOP');
+		await page.getByRole('button', { name: 'Dart', exact: true }).click();
+		await expect(page.getByTestId('sw-preview-caption')).toHaveText('UNLOCKS AT LV.5');
+		await page.getByRole('button', { name: 'Trails (12)' }).click();
+		await page.screenshot({ path: `${ARTIFACT_DIR}/sw-v2-skin-trails.png` });
+
+		// Cross-navigate directly from SKIN -> SHOP -> Colors tab screenshot & locked level caption
+		await page.getByTestId('sw-skin-to-shop-btn').click();
+		await expect(page.getByTestId('sw-shop-overlay')).toBeVisible();
+		await page.screenshot({ path: `${ARTIFACT_DIR}/sw-v2-shop-trails.png` });
+		await page.getByRole('button', { name: 'Arrows (18)' }).click();
+		await page.screenshot({ path: `${ARTIFACT_DIR}/sw-v2-shop-arrows.png` });
+		await page.getByRole('button', { name: 'Colors (16)' }).click();
+		await page.getByRole('button', { name: /Aurora Prism/i }).click();
+		await expect(page.getByTestId('sw-preview-caption')).toHaveText('UNLOCKS AT LV.12');
+		await page.screenshot({ path: `${ARTIFACT_DIR}/sw-v2-shop-colors.png` });
+		await page.getByRole('button', { name: 'Back' }).click();
+
+		// 3. Configure SETTINGS -> verify live Slate Teal preview & persistence across reload
+		await page.getByTestId('sw-dash-settings-btn').click();
+		await expect(page.getByTestId('sw-settings-overlay')).toBeVisible();
+		await page.getByLabel('Music Volume').fill('25');
+		await page.getByLabel('SFX Volume').fill('40');
+		await page.getByTestId('sw-toggle-shake').click();
+		await page.getByTestId('sw-toggle-flash').click();
+		await page.getByTestId('sw-theme-slate-teal').click();
+		await page.screenshot({ path: `${ARTIFACT_DIR}/sw-v2-settings-teal.png` });
+
+		await page.reload();
+		await openSpaceWavesAsGuest(page, false);
+		await page.getByTestId('sw-dash-settings-btn').click();
+		await expect(page.getByText('Music Volume (25%)')).toBeVisible();
+		await expect(page.getByText('SFX Volume (40%)')).toBeVisible();
+		await expect(page.getByTestId('sw-toggle-shake')).toHaveText('Screen Shake: OFF');
+		await expect(page.getByTestId('sw-toggle-flash')).toHaveText('Reduced Flash: ON');
+		await expect(page.getByTestId('sw-theme-slate-teal')).toHaveClass(/sw-theme-chip-active/);
+		expect(errors).toEqual([]);
+	});
+
+	test('verifies live biome gameplay visuals (prism trail, spikeStrip, starCoin), click-scrim retry & mobile landscape', async ({
+		page
+	}) => {
+		const errors = trackRuntimeErrors(page);
+		await page.setViewportSize({ width: 1280, height: 720 });
+		await openSpaceWavesAsGuest(page, false);
+
+		// Seed high-tier cosmetics so we visually inspect unique arrow + rainbow prism trail + aurora color
+		await page.evaluate(() => {
+			const save = {
+				schemaVersion: 2,
+				diamonds: 5000,
+				xp: 1200,
+				playerLevel: 12,
+				raceDifficulty: 'hard',
+				classicBestPct: {},
+				classicCleanClear: {},
+				claimedDiamonds: {},
+				endlessBestMeters: 185,
+				raceWins: 2,
+				unlockedWorlds: ['world1', 'world2', 'world3', 'special'],
+				ownedSkins: {
+					arrows: ['classic', 'shuriken'],
+					trails: ['solid', 'prism'],
+					colors: ['cyan', 'aurora']
+				},
+				equipped: { arrow: 'shuriken', trail: 'prism', color: 'aurora' },
+				lastDailySpinUtcDay: null,
+				settings: {
+					musicVol: 0,
+					sfxVol: 0.4,
+					reducedFlash: false,
+					screenShake: true,
+					themeId: 'emerald-hex'
+				}
+			};
+			sessionStorage.setItem('sq_game_v1_space-waves/guest', JSON.stringify(save));
+		});
+		await page.reload();
+		await openSpaceWavesAsGuest(page, false);
+
+		// Launch #02 Starlight Drift (emerald-hex grid biome + spikeStrips + starCoin + orbMine)
+		await page.getByTestId('sw-dash-select-level-btn').click();
+		await page.getByRole('button', { name: /Starlight Drift/i }).click();
+		await expect(page.locator('.sw-ready-hint')).toBeVisible();
+		await page.keyboard.down('Space');
+		await page.waitForTimeout(320);
+		await page.keyboard.up('Space');
+		await page.waitForTimeout(320);
+		await page.keyboard.down('Space');
+		await page.waitForTimeout(260);
+		await page.keyboard.up('Space');
+		await page.screenshot({ path: `${ARTIFACT_DIR}/sw-v2-play-emerald.png` });
+
+		// Switch to #03 (slate-teal biome) and capture mid-flight
+		await page.getByRole('button', { name: 'Stages' }).click();
+		await page.locator('.sw-level-card').nth(2).click();
+		await page.keyboard.down('Space');
+		await page.waitForTimeout(260);
+		await page.keyboard.up('Space');
+		await page.waitForTimeout(240);
+		await page.screenshot({ path: `${ARTIFACT_DIR}/sw-v2-play-teal.png` });
+
+		// Crash deliberately & test click-anywhere on scrim (outside panel) after 200ms guard
+		await page.keyboard.down('Space');
+		await expect(page.getByTestId('sw-crash-overlay')).toBeVisible({ timeout: 10_000 });
+		await page.keyboard.up('Space');
+		await page.screenshot({ path: `${ARTIFACT_DIR}/sw-v2-crash.png` });
+		await page.waitForTimeout(260);
+		await page.mouse.click(24, 360);
+		await expect(page.locator('.sw-ready-hint')).toBeVisible();
+		await expect(page.getByTestId('sw-hud-attempt')).toHaveText('ATT 2');
+
+		// Return to Dashboard via Pause -> HOME -> mobile landscape (844x390) zero overflow + Day mode visual check
+		await page.keyboard.down('Space');
+		await page.waitForTimeout(100);
+		await page.keyboard.up('Space');
+		await page.keyboard.press('KeyP');
+		await expect(page.getByTestId('sw-pause-overlay')).toBeVisible();
+		await page.getByRole('button', { name: 'HOME' }).click();
+		await expect(page.getByTestId('sw-dashboard-overlay')).toBeVisible();
+		await page.setViewportSize({ width: 844, height: 390 });
+		const landOverflow = await page.evaluate(
+			() => document.documentElement.scrollWidth > window.innerWidth
+		);
+		expect(landOverflow).toBe(false);
+		await page.screenshot({ path: `${ARTIFACT_DIR}/sw-v2-dashboard-landscape.png` });
+
+		await page.setViewportSize({ width: 1280, height: 720 });
+		const dayBtn = page.getByRole('button', { name: /Switch to Day mode|Day/i }).first();
+		if (await dayBtn.isVisible().catch(() => false)) {
+			await dayBtn.click();
+		}
+		await page.screenshot({ path: `${ARTIFACT_DIR}/sw-v2-dashboard-day.png` });
+		expect(errors).toEqual([]);
+	});
+
 	test('releases all Pixi renderers, contexts, textures & frames across 5x Hub cycles', async ({
 		page
 	}) => {

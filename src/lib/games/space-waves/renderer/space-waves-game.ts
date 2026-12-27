@@ -875,6 +875,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.stopLoop();
 		this.hideAllSubOverlays();
 		this.setHudVisible(false);
+		this.scene?.clearFx();
 		this.scene?.previewPalette(getDashboardPalette(this.saveState.settings.themeId));
 		this.dashboard?.show(this.saveState, this.lastClassicLevel.name);
 		this.renderStatic();
