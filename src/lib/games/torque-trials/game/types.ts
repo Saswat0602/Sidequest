@@ -1,0 +1,225 @@
+export type SurfaceType = 'road' | 'wood' | 'steel' | 'mud' | 'ice' | 'boost';
+
+export type VehicleId = 'buggy_mk1' | 'crawler_titan' | 'apex_rally' | 'monster_rig';
+
+export type TorquePhase = 'menu' | 'playing' | 'paused' | 'crashed' | 'finished';
+
+export type TorqueMode = 'campaign' | 'endless';
+
+export interface VehicleProfile {
+	readonly id: VehicleId;
+	readonly name: string;
+	readonly unlockStars: number;
+	readonly chassisSprite: string;
+	readonly wheelSprite: string;
+	readonly mass: number;
+	readonly momentOfInertia: number;
+	readonly wheelRadius: number;
+	readonly wheelBaseHalf: number;
+	readonly wheelMountY: number;
+	readonly helmetOffset: readonly [number, number];
+	readonly suspensionRestLength: number;
+	readonly suspensionMaxTravel: number;
+	readonly springStiffness: number;
+	readonly springDamping: number;
+	readonly engineTorque: number;
+	readonly maxWheelAngularSpeed: number;
+	readonly brakeTorque: number;
+	readonly driveType: 'RWD' | 'AWD';
+	readonly airPitchBackTorque: number;
+	readonly airPitchForwardTorque: number;
+	readonly angularDamping: number;
+	readonly desc: string;
+}
+
+export interface TerrainPoint {
+	readonly x: number;
+	readonly y: number;
+	readonly surface?: SurfaceType;
+}
+
+export interface CollapsingBridgeDef {
+	readonly id: string;
+	readonly startX: number;
+	readonly endX: number;
+	readonly y: number;
+	readonly plankCount: number;
+	readonly breakDelaySec: number;
+}
+
+export interface SeesawDef {
+	readonly id: string;
+	readonly pivotX: number;
+	readonly pivotY: number;
+	readonly halfLength: number;
+	readonly maxAngleDeg: number;
+	readonly returnStiffness: number;
+}
+
+export interface StagePropDef {
+	readonly type: 'ramp' | 'boost_pad' | 'barrel' | 'crate' | 'checkpoint' | 'mud' | 'ice';
+	readonly x: number;
+	readonly y: number;
+	readonly angleDeg?: number;
+	readonly scale?: number;
+}
+
+export interface TorqueStageDef {
+	readonly stageId: string;
+	readonly index: number;
+	readonly title: string;
+	readonly difficulty: 'normal' | 'hard' | 'expert';
+	readonly bgmKey: 'bgm_gameplay_drive' | 'bgm_gameplay_stunt_rush';
+	readonly gravity: number;
+	readonly parTimeSec: number;
+	readonly goldTimeSec: number;
+	readonly spawn: readonly [number, number];
+	readonly finishX: number;
+	readonly terrain: readonly TerrainPoint[];
+	readonly bridges: readonly CollapsingBridgeDef[];
+	readonly seesaws: readonly SeesawDef[];
+	readonly props: readonly StagePropDef[];
+}
+
+export interface RuntimePlank {
+	readonly x1: number;
+	readonly x2: number;
+	readonly baseY: number;
+	y: number;
+	vy: number;
+	rot: number;
+	rotVel: number;
+	loadTimer: number;
+	readonly breakDelaySec: number;
+	creaked: boolean;
+	broken: boolean;
+}
+
+export interface RuntimeSeesaw {
+	readonly id: string;
+	readonly pivotX: number;
+	readonly pivotY: number;
+	readonly halfLength: number;
+	readonly maxAngleRad: number;
+	readonly returnStiffness: number;
+	angle: number;
+	angVel: number;
+	hitStopCooldown: number;
+}
+
+export interface RuntimeProp {
+	readonly type: StagePropDef['type'];
+	readonly x: number;
+	readonly y: number;
+	readonly angleRad: number;
+	readonly scale: number;
+	active: boolean;
+	triggered: boolean;
+}
+
+export interface WheelRuntime {
+	compression: number;
+	worldX: number;
+	worldY: number;
+	rot: number;
+	grounded: boolean;
+	surface: SurfaceType;
+	slipping: boolean;
+}
+
+export interface ChassisState {
+	x: number;
+	y: number;
+	vx: number;
+	vy: number;
+	angle: number;
+	angVel: number;
+	wheelSpeed: number;
+	rear: WheelRuntime;
+	front: WheelRuntime;
+	airtime: number;
+	airAngleAccum: number;
+	pendingFlips: number;
+	upsideDownTimer: number;
+	boostTimer: number;
+}
+
+export interface TorqueParticleSlot {
+	active: boolean;
+	x: number;
+	y: number;
+	vx: number;
+	vy: number;
+	size: number;
+	life: number;
+	maxLife: number;
+	kind: 'dust' | 'spark' | 'flame' | 'ring';
+}
+
+export interface TorquePopupSlot {
+	active: boolean;
+	x: number;
+	y: number;
+	vy: number;
+	text: string;
+	color: string;
+	life: number;
+	maxLife: number;
+}
+
+export interface TorqueInputState {
+	gas: boolean;
+	brake: boolean;
+}
+
+export interface TorqueFrameEvents {
+	bottomOut: boolean;
+	compress: boolean;
+	scrape: boolean;
+	bridgeCreak: boolean;
+	bridgeSnap: boolean;
+	seesawClank: boolean;
+	crateSmash: boolean;
+	barrelExplode: boolean;
+	boostPad: boolean;
+	checkpoint: boolean;
+	flipComplete: boolean;
+	airtimeWhoosh: boolean;
+	crashed: boolean;
+	finished: boolean;
+	shakeMag: number;
+	shakeDuration: number;
+}
+
+export interface TorqueHudSnapshot {
+	readonly phase: TorquePhase;
+	readonly mode: TorqueMode;
+	readonly stageIndex: number;
+	readonly stageTitle: string;
+	readonly difficulty: TorqueStageDef['difficulty'];
+	readonly bgmKey: TorqueStageDef['bgmKey'];
+	readonly progressPct: number;
+	readonly meters: number;
+	readonly elapsedSec: number;
+	readonly parTimeSec: number;
+	readonly goldTimeSec: number;
+	readonly speedKmh: number;
+	readonly rpmRatio: number;
+	readonly skidding: boolean;
+	readonly flipsLanded: number;
+	readonly airtimeBestSec: number;
+	readonly starsEarned: number;
+	readonly usedCheckpoint: boolean;
+	readonly selectedVehicleId: VehicleId;
+}
+
+export interface TerrainHit {
+	hit: boolean;
+	y: number;
+	nx: number;
+	ny: number;
+	surface: SurfaceType;
+	bridgePlankIdx: number;
+	seesawIdx: number;
+	seesawArm: number;
+}
