@@ -10,6 +10,7 @@ import {
 	pointToSegmentDistSq,
 	resolveCircleArenaCollision
 } from '#lib/games/shooter/game/collision.js';
+import type { ArenaNavigationGrid } from '#lib/games/shooter/game/navigation.js';
 import type {
 	InternalEnemy,
 	InternalProjectile,
@@ -41,6 +42,9 @@ export interface CombatCallbacks {
 
 const rayEndScratch = { x: 0, y: 0 };
 const enemyPosScratch = { x: 0, y: 0 };
+const flowDirScratch = { x: 0, y: 0 };
+const sepScratch = { x: 0, y: 0 };
+const SEPARATION_SPEED = 115;
 
 export function spawnProjectileInPool(
 	pools: ShooterPools,
@@ -257,8 +261,13 @@ export function stepEnemiesCombat(
 	arena: ShooterArenaDef,
 	player: PlayerSnapshot,
 	dt: number,
-	cb: CombatCallbacks
+	cb: CombatCallbacks,
+	nav?: ArenaNavigationGrid
 ): void {
+	if (nav) {
+		nav.updateTarget(player.x, player.y);
+		nav.rebuildSeparationBuckets(pools.enemies);
+	}
 	for (let i = 0; i < MAX_ENEMIES; i++) {
 		const e = pools.enemies[i];
 		if (!e.active) continue;
@@ -292,8 +301,23 @@ export function stepEnemiesCombat(
 			speedScale = dist < spec.preferredRange * 0.65 ? -0.35 : 0.15;
 		}
 
-		enemyPosScratch.x = e.x + (nx * spec.speed * speedScale + e.knockVx) * dt;
-		enemyPosScratch.y = e.y + (ny * spec.speed * speedScale + e.knockVy) * dt;
+		let moveX = nx;
+		let moveY = ny;
+		if (nav && !hasLos) {
+			nav.sampleFlowDir(e.x, e.y, player.x, player.y, flowDirScratch);
+			moveX = flowDirScratch.x;
+			moveY = flowDirScratch.y;
+		}
+		let sepVx = 0;
+		let sepVy = 0;
+		if (nav) {
+			nav.computeSeparationForIndex(pools.enemies, i, sepScratch);
+			sepVx = sepScratch.x * SEPARATION_SPEED;
+			sepVy = sepScratch.y * SEPARATION_SPEED;
+		}
+
+		enemyPosScratch.x = e.x + (moveX * spec.speed * speedScale + sepVx + e.knockVx) * dt;
+		enemyPosScratch.y = e.y + (moveY * spec.speed * speedScale + sepVy + e.knockVy) * dt;
 		e.knockVx *= Math.max(0, 1 - dt * 10);
 		e.knockVy *= Math.max(0, 1 - dt * 10);
 

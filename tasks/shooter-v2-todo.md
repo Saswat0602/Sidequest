@@ -15,14 +15,14 @@ Source plan: [`tasks/shooter-v2-plan.md`](./shooter-v2-plan.md)
 
 **Acceptance criteria:**
 
-- [ ] `src/lib/games/shooter/game/navigation.ts` computes flow vectors around all 4 arenas' `covers[]` with zero allocations inside `stepFixed()`.
-- [ ] Enemies stuck behind a warehouse/foundry/reactor/courtyard cover block cleanly navigate around it within `<= 2.5s` in a headless Vitest test.
-- [ ] Active enemies apply soft separation impulses so 15+ simultaneous rushers maintain readable spacing instead of collapsing to distance `< radius`.
+- [x] `src/lib/games/shooter/game/navigation.ts` computes flow vectors around all 4 arenas' `covers[]` with zero allocations inside `stepFixed()`.
+- [x] Enemies stuck behind a warehouse/foundry/reactor/courtyard cover block cleanly navigate around it within `<= 2.5s` in a headless Vitest test.
+- [x] Active enemies apply soft separation impulses so 15+ simultaneous rushers maintain readable spacing instead of collapsing to distance `< radius`.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/shooter/navigation.test.ts`
-- [ ] Build succeeds: `npm run check`
+- [x] Tests pass: `npm run test:unit -- tests/unit/shooter/navigation.test.ts`
+- [x] Build succeeds: `npm run check`
 
 **Dependencies:** None
 

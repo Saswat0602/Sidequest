@@ -11,6 +11,7 @@ import {
 	stepProjectilesCombat,
 	type CombatCallbacks
 } from '#lib/games/shooter/game/combat.js';
+import { ArenaNavigationGrid } from '#lib/games/shooter/game/navigation.js';
 import {
 	stepPlayerFire,
 	stepPlayerMovement,
@@ -62,6 +63,7 @@ export class ShooterSimulation {
 	private rngSeed = 0x51de9e57;
 	private readonly player: PlayerSnapshot;
 	private readonly pools: ShooterPools;
+	private readonly nav = new ArenaNavigationGrid();
 	private readonly playerRt: PlayerStepRuntime = {
 		fireCooldown: 0,
 		reloadTimer: 0,
@@ -221,7 +223,7 @@ export class ShooterSimulation {
 			applyDamageToEnemyAt(this.pools, idx, dmg, dx, dy, kb, crit, barrel, this.combatCallbacks);
 		});
 		stepProjectilesCombat(this.pools, this.arena, this.player, dt, this.combatCallbacks);
-		stepEnemiesCombat(this.pools, this.arena, this.player, dt, this.combatCallbacks);
+		stepEnemiesCombat(this.pools, this.arena, this.player, dt, this.combatCallbacks, this.nav);
 		stepPickupsInPool(this.pools, this.player, dt);
 		this.updateWaveProgression(dt);
 		this.syncSummary();
@@ -272,6 +274,8 @@ export class ShooterSimulation {
 		this.playerRt.iframesTimer = 0;
 		this.playerRt.shotsFired = 0;
 		resetPoolsForArena(this.pools, this.arena);
+		this.nav.configure(this.arena);
+		this.nav.updateTarget(this.player.x, this.player.y, true);
 		if (previewOnly) this.phase = 'menu';
 	}
 
