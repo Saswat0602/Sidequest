@@ -1,0 +1,332 @@
+{
+	"id": "w2-04",
+	"worldId": "world2",
+	"index": 4,
+	"name": "Phase Tunnel",
+	"difficulty": "yellow",
+	"speedTier": 1,
+	"waveMode": "normal",
+	"allowSafeSlide": true,
+	"bpm": 132,
+	"musicTrackId": "bgm_neon_grid",
+	"lengthBlocks": 245,
+	"spawnY": 6,
+	"obstacles": [
+		{
+			"id": "b0a",
+			"type": "block",
+			"x": 17,
+			"y": 0,
+			"w": 4,
+			"h": 3.03,
+			"slideable": true
+		},
+		{
+			"id": "b0b",
+			"type": "block",
+			"x": 17,
+			"y": 5.38,
+			"w": 4,
+			"h": 6.62,
+			"slideable": true
+		},
+		{
+			"id": "s1",
+			"type": "slope45",
+			"x": 31,
+			"y": 8,
+			"w": 4,
+			"h": 4,
+			"orientation": "br",
+			"slideable": true
+		},
+		{
+			"id": "sp1",
+			"type": "spike",
+			"x": 37,
+			"y": 10.5,
+			"w": 1,
+			"h": 1,
+			"orientation": "down"
+		},
+		{
+			"id": "d1",
+			"type": "diamond",
+			"x": 33,
+			"y": 5.9,
+			"r": 0.45
+		},
+		{
+			"id": "sw2",
+			"type": "saw",
+			"x": 47,
+			"y": 9.1,
+			"r": 1.25
+		},
+		{
+			"id": "p3",
+			"type": "block",
+			"x": 59,
+			"y": 8,
+			"w": 5,
+			"h": 4,
+			"slideable": true
+		},
+		{
+			"id": "b4a",
+			"type": "block",
+			"x": 73,
+			"y": 0,
+			"w": 4,
+			"h": 6.23,
+			"slideable": true
+		},
+		{
+			"id": "b4b",
+			"type": "block",
+			"x": 73,
+			"y": 8.58,
+			"w": 4,
+			"h": 3.42,
+			"slideable": true
+		},
+		{
+			"id": "d4",
+			"type": "diamond",
+			"x": 75,
+			"y": 7.4,
+			"r": 0.45
+		},
+		{
+			"id": "s5",
+			"type": "slope45",
+			"x": 87,
+			"y": 8,
+			"w": 4,
+			"h": 4,
+			"orientation": "br",
+			"slideable": true
+		},
+		{
+			"id": "sp5",
+			"type": "spike",
+			"x": 93,
+			"y": 10.5,
+			"w": 1,
+			"h": 1,
+			"orientation": "down"
+		},
+		{
+			"id": "sw6",
+			"type": "saw",
+			"x": 103,
+			"y": 8.7,
+			"r": 1.25
+		},
+		{
+			"id": "p7",
+			"type": "block",
+			"x": 115,
+			"y": 8,
+			"w": 5,
+			"h": 4,
+			"slideable": true
+		},
+		{
+			"id": "d7",
+			"type": "diamond",
+			"x": 117,
+			"y": 5.3,
+			"r": 0.45
+		},
+		{
+			"id": "b8a",
+			"type": "block",
+			"x": 129,
+			"y": 0,
+			"w": 4,
+			"h": 5.83,
+			"slideable": true
+		},
+		{
+			"id": "b8b",
+			"type": "block",
+			"x": 129,
+			"y": 8.18,
+			"w": 4,
+			"h": 3.82,
+			"slideable": true
+		},
+		{
+			"id": "s9",
+			"type": "slope45",
+			"x": 143,
+			"y": 8,
+			"w": 4,
+			"h": 4,
+			"orientation": "br",
+			"slideable": true
+		},
+		{
+			"id": "sp9",
+			"type": "spike",
+			"x": 149,
+			"y": 10.5,
+			"w": 1,
+			"h": 1,
+			"orientation": "down"
+		},
+		{
+			"id": "sw10",
+			"type": "saw",
+			"x": 159,
+			"y": 8.3,
+			"r": 1.25
+		},
+		{
+			"id": "d10",
+			"type": "diamond",
+			"x": 159,
+			"y": 6.8,
+			"r": 0.45
+		},
+		{
+			"id": "p11",
+			"type": "block",
+			"x": 171,
+			"y": 8,
+			"w": 5,
+			"h": 4,
+			"slideable": true
+		},
+		{
+			"id": "b12a",
+			"type": "block",
+			"x": 185,
+			"y": 0,
+			"w": 4,
+			"h": 5.42,
+			"slideable": true
+		},
+		{
+			"id": "b12b",
+			"type": "block",
+			"x": 185,
+			"y": 7.77,
+			"w": 4,
+			"h": 4.23,
+			"slideable": true
+		},
+		{
+			"id": "s13",
+			"type": "slope45",
+			"x": 199,
+			"y": 8,
+			"w": 4,
+			"h": 4,
+			"orientation": "br",
+			"slideable": true
+		},
+		{
+			"id": "sp13",
+			"type": "spike",
+			"x": 205,
+			"y": 10.5,
+			"w": 1,
+			"h": 1,
+			"orientation": "down"
+		},
+		{
+			"id": "d13",
+			"type": "diamond",
+			"x": 201,
+			"y": 4.7,
+			"r": 0.45
+		},
+		{
+			"id": "sw14",
+			"type": "saw",
+			"x": 215,
+			"y": 7.9,
+			"r": 1.25
+		},
+		{
+			"id": "fin",
+			"type": "finishLine",
+			"x": 245,
+			"y": 0,
+			"w": 1,
+			"h": 12
+		}
+	],
+	"raceCenterline": [
+		{
+			"x": 0,
+			"y": 6
+		},
+		{
+			"x": 19,
+			"y": 4.2
+		},
+		{
+			"x": 33,
+			"y": 5.9
+		},
+		{
+			"x": 47,
+			"y": 7.6
+		},
+		{
+			"x": 61,
+			"y": 5.7
+		},
+		{
+			"x": 75,
+			"y": 7.4
+		},
+		{
+			"x": 89,
+			"y": 5.5
+		},
+		{
+			"x": 103,
+			"y": 7.2
+		},
+		{
+			"x": 117,
+			"y": 5.3
+		},
+		{
+			"x": 131,
+			"y": 7
+		},
+		{
+			"x": 145,
+			"y": 5.1
+		},
+		{
+			"x": 159,
+			"y": 6.8
+		},
+		{
+			"x": 173,
+			"y": 4.9
+		},
+		{
+			"x": 187,
+			"y": 6.6
+		},
+		{
+			"x": 201,
+			"y": 4.7
+		},
+		{
+			"x": 215,
+			"y": 6.4
+		},
+		{
+			"x": 245,
+			"y": 6
+		}
+	]
+}

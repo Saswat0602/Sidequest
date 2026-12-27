@@ -1,0 +1,255 @@
+{
+	"id": "w1-06",
+	"worldId": "world1",
+	"index": 6,
+	"name": "Comet Ridge",
+	"difficulty": "yellow",
+	"speedTier": 1,
+	"waveMode": "normal",
+	"allowSafeSlide": true,
+	"bpm": 128,
+	"musicTrackId": "bgm_deep_space",
+	"lengthBlocks": 245,
+	"spawnY": 6,
+	"obstacles": [
+		{
+			"id": "b0a",
+			"type": "block",
+			"x": 17,
+			"y": 0,
+			"w": 4,
+			"h": 4.83,
+			"slideable": true
+		},
+		{
+			"id": "b0b",
+			"type": "block",
+			"x": 17,
+			"y": 7.17,
+			"w": 4,
+			"h": 4.83,
+			"slideable": true
+		},
+		{
+			"id": "s1",
+			"type": "slope45",
+			"x": 32,
+			"y": 8,
+			"w": 4,
+			"h": 4,
+			"orientation": "br",
+			"slideable": true
+		},
+		{
+			"id": "sp1",
+			"type": "spike",
+			"x": 38,
+			"y": 10.5,
+			"w": 1,
+			"h": 1,
+			"orientation": "down"
+		},
+		{
+			"id": "d1",
+			"type": "diamond",
+			"x": 34,
+			"y": 7.7,
+			"r": 0.45
+		},
+		{
+			"id": "sw2",
+			"type": "saw",
+			"x": 49,
+			"y": 7.3,
+			"r": 1.25
+		},
+		{
+			"id": "p3",
+			"type": "block",
+			"x": 62,
+			"y": 8,
+			"w": 5,
+			"h": 4,
+			"slideable": true
+		},
+		{
+			"id": "b4a",
+			"type": "block",
+			"x": 77,
+			"y": 0,
+			"w": 4,
+			"h": 4.42,
+			"slideable": true
+		},
+		{
+			"id": "b4b",
+			"type": "block",
+			"x": 77,
+			"y": 6.77,
+			"w": 4,
+			"h": 5.23,
+			"slideable": true
+		},
+		{
+			"id": "d4",
+			"type": "diamond",
+			"x": 79,
+			"y": 5.6,
+			"r": 0.45
+		},
+		{
+			"id": "s5",
+			"type": "slope45",
+			"x": 92,
+			"y": 8,
+			"w": 4,
+			"h": 4,
+			"orientation": "br",
+			"slideable": true
+		},
+		{
+			"id": "sp5",
+			"type": "spike",
+			"x": 98,
+			"y": 10.5,
+			"w": 1,
+			"h": 1,
+			"orientation": "down"
+		},
+		{
+			"id": "sw6",
+			"type": "saw",
+			"x": 109,
+			"y": 6.9,
+			"r": 1.25
+		},
+		{
+			"id": "p7",
+			"type": "block",
+			"x": 122,
+			"y": 8,
+			"w": 5,
+			"h": 4,
+			"slideable": true
+		},
+		{
+			"id": "d7",
+			"type": "diamond",
+			"x": 124,
+			"y": 7.1,
+			"r": 0.45
+		},
+		{
+			"id": "b8a",
+			"type": "block",
+			"x": 137,
+			"y": 0,
+			"w": 4,
+			"h": 4.03,
+			"slideable": true
+		},
+		{
+			"id": "b8b",
+			"type": "block",
+			"x": 137,
+			"y": 6.38,
+			"w": 4,
+			"h": 5.62,
+			"slideable": true
+		},
+		{
+			"id": "s9",
+			"type": "slope45",
+			"x": 152,
+			"y": 8,
+			"w": 4,
+			"h": 4,
+			"orientation": "br",
+			"slideable": true
+		},
+		{
+			"id": "sp9",
+			"type": "spike",
+			"x": 158,
+			"y": 10.5,
+			"w": 1,
+			"h": 1,
+			"orientation": "down"
+		},
+		{
+			"id": "sw10",
+			"type": "saw",
+			"x": 169,
+			"y": 6.5,
+			"r": 1.25
+		},
+		{
+			"id": "d10",
+			"type": "diamond",
+			"x": 169,
+			"y": 5,
+			"r": 0.45
+		},
+		{
+			"id": "p11",
+			"type": "block",
+			"x": 182,
+			"y": 8,
+			"w": 5,
+			"h": 4,
+			"slideable": true
+		},
+		{
+			"id": "b12a",
+			"type": "block",
+			"x": 197,
+			"y": 0,
+			"w": 4,
+			"h": 3.63,
+			"slideable": true
+		},
+		{
+			"id": "b12b",
+			"type": "block",
+			"x": 197,
+			"y": 5.97,
+			"w": 4,
+			"h": 6.03,
+			"slideable": true
+		},
+		{
+			"id": "s13",
+			"type": "slope45",
+			"x": 212,
+			"y": 8,
+			"w": 4,
+			"h": 4,
+			"orientation": "br",
+			"slideable": true
+		},
+		{
+			"id": "sp13",
+			"type": "spike",
+			"x": 218,
+			"y": 10.5,
+			"w": 1,
+			"h": 1,
+			"orientation": "down"
+		},
+		{
+			"id": "d13",
+			"type": "diamond",
+			"x": 214,
+			"y": 6.5,
+			"r": 0.45
+		},
+		{
+			"id": "fin",
+			"type": "finishLine",
+			"x": 245,
+			"y": 0,
+			"w": 1,
+			"h": 12
+		}
+	]
+}

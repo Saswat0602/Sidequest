@@ -1,0 +1,276 @@
+{
+	"id": "w2-08",
+	"worldId": "world2",
+	"index": 8,
+	"name": "Matrix Clamp",
+	"difficulty": "orange",
+	"speedTier": 2,
+	"waveMode": "normal",
+	"allowSafeSlide": true,
+	"bpm": 132,
+	"musicTrackId": "bgm_neon_grid",
+	"lengthBlocks": 290,
+	"spawnY": 6,
+	"obstacles": [
+		{
+			"id": "b0a",
+			"type": "block",
+			"x": 21,
+			"y": 0,
+			"w": 4,
+			"h": 3.35,
+			"slideable": true
+		},
+		{
+			"id": "b0b",
+			"type": "block",
+			"x": 21,
+			"y": 5.05,
+			"w": 4,
+			"h": 6.95,
+			"slideable": true
+		},
+		{
+			"id": "s1",
+			"type": "slope45",
+			"x": 39,
+			"y": 8,
+			"w": 4,
+			"h": 4,
+			"orientation": "br",
+			"slideable": true
+		},
+		{
+			"id": "sp1",
+			"type": "spike",
+			"x": 45,
+			"y": 10.5,
+			"w": 1,
+			"h": 1,
+			"orientation": "down"
+		},
+		{
+			"id": "d1",
+			"type": "diamond",
+			"x": 41,
+			"y": 5.9,
+			"r": 0.45
+		},
+		{
+			"id": "sw2",
+			"type": "movingSaw",
+			"x": 59,
+			"y": 9.1,
+			"r": 1.35,
+			"motion": {
+				"kind": "linear",
+				"axis": "y",
+				"amp": 1,
+				"freqHz": 0.35,
+				"phase": 1.4
+			}
+		},
+		{
+			"id": "p3",
+			"type": "block",
+			"x": 75,
+			"y": 8,
+			"w": 5,
+			"h": 4,
+			"slideable": true
+		},
+		{
+			"id": "b4a",
+			"type": "block",
+			"x": 93,
+			"y": 0,
+			"w": 4,
+			"h": 6.55,
+			"slideable": true
+		},
+		{
+			"id": "b4b",
+			"type": "block",
+			"x": 93,
+			"y": 8.25,
+			"w": 4,
+			"h": 3.75,
+			"slideable": true
+		},
+		{
+			"id": "d4",
+			"type": "diamond",
+			"x": 95,
+			"y": 7.4,
+			"r": 0.45
+		},
+		{
+			"id": "s5",
+			"type": "slope45",
+			"x": 111,
+			"y": 8,
+			"w": 4,
+			"h": 4,
+			"orientation": "br",
+			"slideable": true
+		},
+		{
+			"id": "sp5",
+			"type": "spike",
+			"x": 117,
+			"y": 10.5,
+			"w": 1,
+			"h": 1,
+			"orientation": "down"
+		},
+		{
+			"id": "sw6",
+			"type": "movingSaw",
+			"x": 131,
+			"y": 8.7,
+			"r": 1.35,
+			"motion": {
+				"kind": "linear",
+				"axis": "y",
+				"amp": 1,
+				"freqHz": 0.35,
+				"phase": 4.199999999999999
+			}
+		},
+		{
+			"id": "p7",
+			"type": "block",
+			"x": 147,
+			"y": 8,
+			"w": 5,
+			"h": 4,
+			"slideable": true
+		},
+		{
+			"id": "d7",
+			"type": "diamond",
+			"x": 149,
+			"y": 5.3,
+			"r": 0.45
+		},
+		{
+			"id": "b8a",
+			"type": "block",
+			"x": 165,
+			"y": 0,
+			"w": 4,
+			"h": 6.15,
+			"slideable": true
+		},
+		{
+			"id": "b8b",
+			"type": "block",
+			"x": 165,
+			"y": 7.85,
+			"w": 4,
+			"h": 4.15,
+			"slideable": true
+		},
+		{
+			"id": "s9",
+			"type": "slope45",
+			"x": 183,
+			"y": 8,
+			"w": 4,
+			"h": 4,
+			"orientation": "br",
+			"slideable": true
+		},
+		{
+			"id": "sp9",
+			"type": "spike",
+			"x": 189,
+			"y": 10.5,
+			"w": 1,
+			"h": 1,
+			"orientation": "down"
+		},
+		{
+			"id": "sw10",
+			"type": "movingSaw",
+			"x": 203,
+			"y": 8.3,
+			"r": 1.35,
+			"motion": {
+				"kind": "linear",
+				"axis": "y",
+				"amp": 1,
+				"freqHz": 0.35,
+				"phase": 7
+			}
+		},
+		{
+			"id": "d10",
+			"type": "diamond",
+			"x": 203,
+			"y": 6.8,
+			"r": 0.45
+		},
+		{
+			"id": "p11",
+			"type": "block",
+			"x": 219,
+			"y": 8,
+			"w": 5,
+			"h": 4,
+			"slideable": true
+		},
+		{
+			"id": "b12a",
+			"type": "block",
+			"x": 237,
+			"y": 0,
+			"w": 4,
+			"h": 5.75,
+			"slideable": true
+		},
+		{
+			"id": "b12b",
+			"type": "block",
+			"x": 237,
+			"y": 7.45,
+			"w": 4,
+			"h": 4.55,
+			"slideable": true
+		},
+		{
+			"id": "s13",
+			"type": "slope45",
+			"x": 255,
+			"y": 8,
+			"w": 4,
+			"h": 4,
+			"orientation": "br",
+			"slideable": true
+		},
+		{
+			"id": "sp13",
+			"type": "spike",
+			"x": 261,
+			"y": 10.5,
+			"w": 1,
+			"h": 1,
+			"orientation": "down"
+		},
+		{
+			"id": "d13",
+			"type": "diamond",
+			"x": 257,
+			"y": 4.7,
+			"r": 0.45
+		},
+		{
+			"id": "fin",
+			"type": "finishLine",
+			"x": 290,
+			"y": 0,
+			"w": 1,
+			"h": 12
+		}
+	]
+}
