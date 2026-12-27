@@ -57,7 +57,7 @@ export class SpaceWavesHud {
 		});
 
 		this.levelLabel = document.createElement('span');
-		this.levelLabel.className = 'sw-chip sw-chip-muted';
+		this.levelLabel.className = 'sw-chip sw-chip-muted sw-level-chip';
 		this.levelLabel.textContent = 'First Ignition';
 		left.append(menuBtn, this.levelLabel);
 
@@ -80,6 +80,7 @@ export class SpaceWavesHud {
 
 		this.progressText = document.createElement('span');
 		this.progressText.className = 'sw-chip';
+		this.progressText.dataset.testid = 'sw-hud-pct';
 		this.progressText.style.alignSelf = 'center';
 		this.progressText.textContent = '0%';
 		progressWrap.append(track, this.progressText);
@@ -89,10 +90,12 @@ export class SpaceWavesHud {
 
 		this.attemptChip = document.createElement('span');
 		this.attemptChip.className = 'sw-chip sw-chip-muted';
+		this.attemptChip.dataset.testid = 'sw-hud-attempt';
 		this.attemptChip.textContent = 'ATT 1';
 
 		this.diamondChip = document.createElement('span');
 		this.diamondChip.className = 'sw-chip';
+		this.diamondChip.dataset.testid = 'sw-hud-diamonds';
 		this.diamondChip.textContent = '0 ◆';
 
 		this.pauseBtn = document.createElement('button');
@@ -155,14 +158,15 @@ export class SpaceWavesHud {
 	}
 
 	public update(snap: HudSnapshot, totalDiamonds: number): void {
-		if (snap.levelName !== this.lastLevelName) {
-			this.lastLevelName = snap.levelName;
-			this.levelLabel.textContent =
-				snap.mode === 'endless'
-					? 'Endless'
-					: snap.mode === 'race'
-						? `Race · ${snap.levelName}`
-						: snap.levelName;
+		const modeLabel =
+			snap.mode === 'endless'
+				? 'Endless'
+				: snap.mode === 'race'
+					? `Race · ${snap.levelName}`
+					: snap.levelName;
+		if (modeLabel !== this.lastLevelName) {
+			this.lastLevelName = modeLabel;
+			this.levelLabel.textContent = modeLabel;
 		}
 
 		const pctText =

@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectReleased, readResources } from '../runtime-resources.js';
 
+const ARTIFACT_DIR =
+	'/Users/saswatranjan/.gemini/antigravity/brain/99a4f77f-8d0f-453d-8d32-ffcf46df9144';
+
 function trackRuntimeErrors(page: Page): string[] {
 	const errors: string[] = [];
 	page.on('console', (msg) => {
@@ -10,61 +13,212 @@ function trackRuntimeErrors(page: Page): string[] {
 	return errors;
 }
 
+async function openSpaceWavesAsGuest(page: Page): Promise<void> {
+	await page.goto('/games/space-waves');
+	const canvas = page.locator('.sw-root canvas');
+	const guestBtn = page.getByTestId('guest-continue-btn');
+	const winner = await Promise.race([
+		canvas.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'canvas' as const),
+		guestBtn.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'guest' as const)
+	]);
+	if (winner === 'guest') {
+		await guestBtn.click({ timeout: 5_000 }).catch(() => {});
+	}
+	await expect(canvas).toBeVisible({ timeout: 15_000 });
+}
+
 test.describe('Space Waves (240 Hz PixiJS v8 Precision Arcade)', () => {
-	test('launches from Hub, flies with Space, pauses, switches Stages & claims Daily Wheel', async ({
+	test('persists Classic crash PB% & delta diamonds without double-counting across reload', async ({
 		page
 	}) => {
 		const errors = trackRuntimeErrors(page);
-		await page.goto('/games/space-waves');
-		await page.getByTestId('guest-continue-btn').click();
-
-		await expect(page.locator('.sw-root canvas')).toBeVisible({ timeout: 15_000 });
+		await openSpaceWavesAsGuest(page);
 		await expect(page.locator('.sw-ready-hint')).toBeVisible();
 
-		// Start run with Space hold & verify HUD advances cleanly
+		// Hold Space into w1-01 obstacles until crash (~1.6–4s)
+		await page.keyboard.down('Space');
+		await expect(page.getByTestId('sw-crash-overlay')).toBeVisible({ timeout: 10_000 });
+		await page.keyboard.up('Space');
+
+		const heading = (await page.getByTestId('sw-crash-overlay').locator('h2').textContent()) ?? '';
+		const match = /Crashed at (\d+)%/.exec(heading);
+		expect(match, `Expected crash % heading, got "${heading}"`).not.toBeNull();
+		const crashPct = Number(match![1]);
+		expect(crashPct).toBeGreaterThan(0);
+
+		const hudDiamondsText = (await page.getByTestId('sw-hud-diamonds').textContent()) ?? '0 ◆';
+		const hudDiamonds = Number.parseInt(hudDiamondsText, 10);
+		expect(hudDiamonds).toBeGreaterThanOrEqual(crashPct);
+		// Ensure Crash overlay doesn't double-count earned diamonds in the HUD chip
+		const runDiamondsText =
+			(await page.getByTestId('sw-crash-overlay').locator('.sw-stat-row').textContent()) ?? '';
+		const runMatch = /\+(\d+)/.exec(runDiamondsText);
+		const runEarned = runMatch ? Number(runMatch[1]) : 0;
+		expect(hudDiamonds).toBe(runEarned);
+
+		// Reload page and confirm PB% + diamonds persisted via guest sessionStorage
+		await page.reload();
+		await openSpaceWavesAsGuest(page);
+		const reloadedDiamonds = Number.parseInt(
+			(await page.getByTestId('sw-hud-diamonds').textContent()) ?? '0',
+			10
+		);
+		expect(reloadedDiamonds).toBe(hudDiamonds);
+
+		await page.getByRole('button', { name: 'Stages' }).click();
+		await expect(page.getByTestId('sw-menu-overlay')).toBeVisible();
+		await expect(page.getByText(`PB ${crashPct}%`)).toBeVisible();
+		expect(errors).toEqual([]);
+	});
+
+	test('runs Practice Mode Q/E checkpoints, 0.8s respawn countdown & 0-flag fallthrough', async ({
+		page
+	}) => {
+		const errors = trackRuntimeErrors(page);
+		await openSpaceWavesAsGuest(page);
+
+		// Switch to World 3 Lava Core (allowSafeSlide: false -> instant crash on floor/ceiling)
+		await page.getByRole('button', { name: 'Stages' }).click();
+		await page.getByRole('button', { name: 'Lava Core' }).click();
+		await page.getByRole('button', { name: /Ember Entry/i }).click();
+
+		// Start, pause quickly, toggle Practice Mode ON
+		await page.keyboard.down('Space');
+		await page.waitForTimeout(80);
+		await page.keyboard.up('Space');
+		await page.keyboard.press('KeyP');
+		await expect(page.getByTestId('sw-pause-overlay')).toBeVisible();
+		await page.getByRole('button', { name: /Practice Mode/i }).click();
+		await expect(page.getByRole('button', { name: /Practice: ON/i })).toBeVisible();
+
+		// Test SFX Volume slider + Reduced Flash toggle inside Pause
+		await page.getByRole('button', { name: /Reduced Flash: OFF/i }).click();
+		await expect(page.getByRole('button', { name: /Reduced Flash: ON/i })).toBeVisible();
+		await page.getByLabel('SFX Volume').fill('35');
+		await expect(page.getByText('SFX Volume (35%)')).toBeVisible();
+
+		await page.getByRole('button', { name: 'Resume', exact: true }).click();
+		await expect(page.getByRole('button', { name: '+ Flag [Q]' })).toBeVisible();
+
+		// Place checkpoint with Q, then let ship dive into Lava Core floor -> countdown respawn!
+		await page.keyboard.press('KeyQ');
+		await expect(page.getByText(/FLAGS 5 · CP 1/)).toBeVisible();
+		await expect(page.getByTestId('sw-hud-pct')).toHaveText(/Resume in/, { timeout: 6_000 });
+		await expect(page.getByText(/FLAGS 4 · CP 1/)).toBeVisible();
+
+		// Wait until resumed, remove checkpoint with E, then crash -> full Crash overlay!
+		await expect(page.getByTestId('sw-hud-pct')).toHaveText(/%/, { timeout: 3_000 });
+		await page.keyboard.press('KeyE');
+		await expect(page.getByText(/FLAGS 4 · CP 0/)).toBeVisible();
+		await expect(page.getByTestId('sw-crash-overlay')).toBeVisible({ timeout: 6_000 });
+
+		expect(errors).toEqual([]);
+	});
+
+	test('streams Endless chunks live, tracks meters, and persists Race AI HUD dots', async ({
+		page
+	}) => {
+		const errors = trackRuntimeErrors(page);
+		await openSpaceWavesAsGuest(page);
+		await expect(page.locator('.sw-ready-hint')).toBeVisible({ timeout: 10_000 });
 		await page.keyboard.down('Space');
 		await page.waitForTimeout(350);
 		await page.keyboard.up('Space');
-		await page.waitForTimeout(150);
+		await page.waitForTimeout(100);
+		// Capture live Night gameplay screenshot showing zigzag trail, arrow, corridor & HUD
+		await page.screenshot({ path: `${ARTIFACT_DIR}/space-waves-night.png` });
 
-		const pctChip = page.locator('.sw-progress-wrap .sw-chip');
-		const pctText = (await pctChip.textContent()) ?? '0%';
-		expect(pctText).toMatch(/\d+%|Crashed/);
-
-		// Open Pause via P (or retry first if crashed during hold)
-		const retryBtn = page.getByRole('button', { name: /Retry/i });
-		if (await retryBtn.isVisible().catch(() => false)) {
-			await retryBtn.click();
-			await page.keyboard.down('Space');
-			await page.waitForTimeout(120);
-			await page.keyboard.up('Space');
-		}
-		await page.keyboard.press('KeyP');
-		await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
-
-		// Toggle Practice Mode from Pause and confirm mobile Q/E buttons appear
-		await page.getByRole('button', { name: /Practice Mode/i }).click();
-		await expect(page.getByRole('button', { name: /Practice: ON/i })).toBeVisible();
-		await page.getByRole('button', { name: 'Resume', exact: true }).click();
-		await expect(page.getByRole('button', { name: '+ Flag [Q]' })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Undo [E]' })).toBeVisible();
-
-		// Open Stages menu and confirm all 4 World tabs
+		// Switch to Endless and verify label + live meter progression
 		await page.getByRole('button', { name: 'Stages' }).click();
-		await expect(page.getByRole('button', { name: 'Deep Space' })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Neon Grid' })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Lava Core' })).toBeVisible();
-		await expect(page.getByRole('button', { name: /Singularity/i })).toBeVisible();
+		await page.getByRole('button', { name: 'Endless', exact: true }).click();
+		await expect(page.locator('.sw-level-chip')).toHaveText('Endless');
+		await page.keyboard.down('Space');
+		await page.waitForTimeout(450);
+		await page.keyboard.up('Space');
+		const mText = (await page.getByTestId('sw-hud-pct').textContent()) ?? '0 m';
+		expect(mText).toMatch(/\d+\s*m/);
 
-		// Open Shop & claim UTC Daily Wheel once
+		// Open Stages and start Race mode; confirm it picks a Classic course (NOT "Race · Endless")
+		await page.getByRole('button', { name: 'Stages' }).click();
+		await page.getByRole('button', { name: 'Race', exact: true }).click();
+		await expect(page.locator('.sw-level-chip')).toHaveText(/Race · /);
+		await expect(page.locator('.sw-level-chip')).not.toHaveText('Race · Endless');
+		const visibleDots = await page
+			.locator('.sw-race-dot')
+			.evaluateAll((els) => els.filter((el) => getComputedStyle(el).display !== 'none').length);
+		expect(visibleDots).toBe(6);
+
+		// Toggle Day mode on GameShell and capture Day screenshot
+		const dayBtn = page.getByRole('button', { name: /Switch to Day mode|Day/i }).first();
+		if (await dayBtn.isVisible().catch(() => false)) {
+			await dayBtn.click();
+		}
+		await page.getByRole('button', { name: 'Stages' }).click();
+		await page.screenshot({ path: `${ARTIFACT_DIR}/space-waves-day-stages.png` });
+
+		expect(errors).toEqual([]);
+	});
+
+	test('buys/equips Arrow, Trail & Color, claims Daily Wheel & unlocks Special World persistently', async ({
+		page
+	}) => {
+		const errors = trackRuntimeErrors(page);
+		await openSpaceWavesAsGuest(page);
+
+		// Seed guest sessionStorage save with 3,500 diamonds to test Shop + Special World unlock
+		await page.evaluate(() => {
+			const save = {
+				schemaVersion: 1,
+				diamonds: 3500,
+				classicBestPct: {},
+				classicCleanClear: {},
+				claimedDiamonds: {},
+				endlessBestMeters: 0,
+				raceWins: 0,
+				unlockedWorlds: ['world1', 'world2', 'world3'],
+				ownedSkins: { arrows: ['classic'], trails: ['solid'], colors: ['cyan'] },
+				equipped: { arrow: 'classic', trail: 'solid', color: 'cyan' },
+				lastDailySpinUtcDay: null,
+				settings: { musicVol: 0.7, sfxVol: 0.8, reducedFlash: false }
+			};
+			sessionStorage.setItem('sq_game_v1_space-waves/guest', JSON.stringify(save));
+		});
+		await page.reload();
+		await openSpaceWavesAsGuest(page);
+		await expect(page.getByTestId('sw-hud-diamonds')).toHaveText('3500 ◆');
+
+		// Open Shop: claim Daily Wheel once
+		await page.getByRole('button', { name: 'Stages' }).click();
 		await page.getByRole('button', { name: 'Shop' }).click();
-		await expect(page.getByRole('button', { name: 'Arrows (12)' })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Trails (8)' })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Colors (12)' })).toBeVisible();
-		const spinBtn = page.getByRole('button', { name: 'Spin Daily Wheel' });
-		await expect(spinBtn).toBeEnabled();
-		await spinBtn.click();
+		await expect(page.getByTestId('sw-shop-overlay')).toBeVisible();
+		await page.getByRole('button', { name: 'Spin Daily Wheel' }).click();
 		await expect(page.getByRole('button', { name: 'Wheel Claimed Today' })).toBeDisabled();
+
+		// Buy Cyber arrow (500), Frost Beam trail (400), Emerald color (750)
+		await page.getByRole('button', { name: /Cyber/i }).click();
+		await expect(page.getByRole('button', { name: /Cyber/i })).toContainText('Equipped');
+		await page.getByRole('button', { name: 'Trails (8)' }).click();
+		await page.getByRole('button', { name: /Frost Beam/i }).click();
+		await expect(page.getByRole('button', { name: /Frost Beam/i })).toContainText('Equipped');
+		await page.getByRole('button', { name: 'Colors (12)' }).click();
+		await page.getByRole('button', { name: /Emerald/i }).click();
+		await expect(page.getByRole('button', { name: /Emerald/i })).toContainText('Equipped');
+
+		// Return to Stages & unlock Singularity (2,000)
+		await page.getByRole('button', { name: 'Back' }).click();
+		await page.getByRole('button', { name: /Singularity/i }).click();
+		await page.getByRole('button', { name: /Unlock \(2000/i }).click();
+		await expect(page.getByRole('button', { name: /Void Threshold/i })).toBeVisible();
+
+		// Reload & confirm all purchases + Singularity unlock + Daily Wheel lock persisted
+		await page.reload();
+		await openSpaceWavesAsGuest(page);
+		await page.getByRole('button', { name: 'Stages' }).click();
+		await page.getByRole('button', { name: 'Singularity' }).click();
+		await expect(page.getByRole('button', { name: /Void Threshold/i })).toBeVisible();
+		await page.getByRole('button', { name: 'Shop' }).click();
+		await expect(page.getByRole('button', { name: 'Wheel Claimed Today' })).toBeDisabled();
+		await expect(page.getByRole('button', { name: /Cyber/i })).toContainText('Equipped');
 
 		expect(errors).toEqual([]);
 	});
@@ -72,9 +226,7 @@ test.describe('Space Waves (240 Hz PixiJS v8 Precision Arcade)', () => {
 	test('renders cleanly on mobile portrait with zero horizontal overflow', async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		const errors = trackRuntimeErrors(page);
-		await page.goto('/games/space-waves');
-		await page.getByTestId('guest-continue-btn').click();
-		await expect(page.locator('.sw-root canvas')).toBeVisible({ timeout: 15_000 });
+		await openSpaceWavesAsGuest(page);
 		const hasOverflow = await page.evaluate(
 			() => document.documentElement.scrollWidth > window.innerWidth
 		);

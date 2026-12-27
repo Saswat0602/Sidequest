@@ -36,6 +36,7 @@ export class SpaceWavesShop {
 
 	public show(state: SpaceWavesSaveData, wheelMessage?: string): void {
 		this.root.style.display = 'flex';
+		this.root.dataset.testid = 'sw-shop-overlay';
 		const panel = document.createElement('div');
 		panel.className = 'sw-panel';
 

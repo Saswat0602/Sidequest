@@ -1,12 +1,19 @@
 import type { LevelDef } from '#lib/games/space-waves/game/types.js';
+import w101Raw from '#lib/games/space-waves/levels/world1/w1-01.json';
+
+const W1_01 = w101Raw as LevelDef;
 
 const WORLD_LOADERS: Readonly<Record<string, () => Promise<readonly LevelDef[]>>> = {
 	world1: async () => {
-		const mods = import.meta.glob<LevelDef>('#lib/games/space-waves/levels/world1/*.json', {
-			import: 'default'
-		});
+		const mods = import.meta.glob<LevelDef>(
+			[
+				'#lib/games/space-waves/levels/world1/*.json',
+				'!#lib/games/space-waves/levels/world1/w1-01.json'
+			],
+			{ import: 'default' }
+		);
 		const entries = await Promise.all(Object.values(mods).map((load) => load()));
-		return entries.sort((a, b) => a.index - b.index);
+		return [W1_01, ...entries].sort((a, b) => a.index - b.index);
 	},
 	world2: async () => {
 		const mods = import.meta.glob<LevelDef>('#lib/games/space-waves/levels/world2/*.json', {

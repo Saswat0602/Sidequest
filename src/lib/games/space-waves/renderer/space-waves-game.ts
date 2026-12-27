@@ -1,12 +1,18 @@
 import { platformAudio } from '#lib/platform/audio/audio-engine.js';
+import { authState } from '#lib/platform/auth/client-auth.svelte.js';
 import { requestGameFrame, retireGameFrame } from '#lib/platform/engine/runtime-resources.js';
 import type { GameShellContext, PlayableGame } from '#lib/platform/engine/types.js';
+import {
+	createAccountStateController,
+	type AccountStateController
+} from '#lib/platform/progression/game-storage.js';
 import {
 	CRASH_FREEZE_SEC,
 	PRACTICE_DEFAULT_FLAGS,
 	RESUME_COUNTDOWN_SEC,
 	VIEWPORT_HEIGHT_BLOCKS
 } from '#lib/games/space-waves/game/constants.js';
+import { EndlessGenerator } from '#lib/games/space-waves/game/endless-generator.js';
 import { WaveFixedAccumulator } from '#lib/games/space-waves/game/fixed-loop.js';
 import {
 	INPUT_KEY_SPACE,
@@ -17,26 +23,35 @@ import {
 	InputQueue
 } from '#lib/games/space-waves/game/input-queue.js';
 import { RaceAiDirector } from '#lib/games/space-waves/game/race-ai.js';
+import {
+	SW_BOARD_CLASSIC,
+	SW_BOARD_ENDLESS,
+	SW_BOARD_RACE
+} from '#lib/games/space-waves/game/rules.js';
 import type {
+	EndlessChunkDef,
 	GameMode,
 	HudSnapshot,
 	LevelDef,
+	ObstacleDef,
 	RunState
 } from '#lib/games/space-waves/game/types.js';
 import { WaveSimulation } from '#lib/games/space-waves/game/wave-physics.js';
-import w101Raw from '#lib/games/space-waves/levels/world1/w1-01.json';
+import endlessChunksRaw from '#lib/games/space-waves/levels/endless-chunks.json';
 import { loadAllClassicLevels } from '#lib/games/space-waves/levels/level-loader.js';
+import w101Raw from '#lib/games/space-waves/levels/world1/w1-01.json';
 import {
 	claimDailyWheel,
 	computeClassicRunReward,
 	purchaseOrEquipCosmetic,
 	SW_ARROW_CATALOG,
 	SW_COLOR_CATALOG,
+	SW_TRAIL_CATALOG,
 	unlockSpecialWorld
 } from '#lib/games/space-waves/progression/economy.js';
 import {
 	createDefaultSpaceWavesSave,
-	parseSpaceWavesSave,
+	spaceWavesSaveDescriptor,
 	type SpaceWavesSaveData
 } from '#lib/games/space-waves/progression/save.js';
 import { SpaceWavesPixiScene } from '#lib/games/space-waves/renderer/pixi-scene.js';
@@ -48,24 +63,28 @@ import { injectSpaceWavesStyles } from '#lib/games/space-waves/renderer/sw-theme
 import { getWorldTheme } from '#lib/games/space-waves/renderer/theme-palettes.js';
 
 const DEFAULT_LEVEL = w101Raw as LevelDef;
-const SW_SAVE_STORAGE_KEY = 'sidequest:space-waves:save:v1';
+const ENDLESS_CHUNKS = endlessChunksRaw as readonly EndlessChunkDef[];
+const ENDLESS_BASE_LEVEL: LevelDef = {
+	id: 'endless',
+	worldId: 'world1',
+	index: 0,
+	name: 'Endless',
+	difficulty: 'green',
+	speedTier: 1.0,
+	waveMode: 'normal',
+	allowSafeSlide: true,
+	bpm: 128,
+	musicTrackId: 'bgm_deep_space',
+	lengthBlocks: 999_999,
+	spawnY: 6.0,
+	obstacles: []
+};
 
-function loadLocalSave(): SpaceWavesSaveData {
-	try {
-		const raw = localStorage.getItem(SW_SAVE_STORAGE_KEY);
-		if (!raw) return createDefaultSpaceWavesSave();
-		return parseSpaceWavesSave(JSON.parse(raw));
-	} catch {
-		return createDefaultSpaceWavesSave();
-	}
-}
-
-function persistLocalSave(state: SpaceWavesSaveData): void {
-	try {
-		localStorage.setItem(SW_SAVE_STORAGE_KEY, JSON.stringify(state));
-	} catch {
-		// Ignore quota/storage errors in restricted/incognito browsers.
-	}
+function normalizeEventTimeSec(timeStampMs: number): number {
+	const nowSec = performance.now() / 1000;
+	const evSec = timeStampMs / 1000;
+	if (!Number.isFinite(evSec) || Math.abs(evSec - nowSec) > 1.0) return nowSec;
+	return evSec;
 }
 
 export interface SpaceWavesControllerHooks {
@@ -85,6 +104,13 @@ export class SpaceWavesGameController implements PlayableGame {
 	private readonly inputQueue = new InputQueue();
 	private readonly sound = new SpaceWavesSoundEngine();
 	private readonly raceAi = new RaceAiDirector();
+	private readonly endlessGen = new EndlessGenerator(ENDLESS_CHUNKS, 0x2468ace1);
+	private readonly collectedDiamondIds = new Set<string>();
+	private readonly endlessObstacleScratch: ObstacleDef[] = [];
+
+	private accountSave: AccountStateController<SpaceWavesSaveData> | null = null;
+	private activeRunToken: string | null = null;
+	private runStartMs = 0;
 
 	private scene: SpaceWavesPixiScene | null = null;
 	private rootEl: HTMLDivElement | null = null;
@@ -107,9 +133,11 @@ export class SpaceWavesGameController implements PlayableGame {
 	private runState: RunState = 'READY';
 	private mode: GameMode = 'classic';
 	private currentLevel: LevelDef = DEFAULT_LEVEL;
+	private lastClassicLevel: LevelDef = DEFAULT_LEVEL;
 	private attempt = 1;
 	private practiceFlagsLeft = PRACTICE_DEFAULT_FLAGS;
 	private diamondsSession = 0;
+	private lastRunEarned = 0;
 	private crashPct = 0;
 	private freezeTimer = 0;
 	private countdownTimer = 0;
@@ -146,7 +174,7 @@ export class SpaceWavesGameController implements PlayableGame {
 			}
 			const bit =
 				code === 'Space' ? INPUT_KEY_SPACE : code === 'ArrowUp' ? INPUT_KEY_UP : INPUT_KEY_W;
-			this.inputQueue.setBit(bit, true, e.timeStamp / 1000);
+			this.inputQueue.setBit(bit, true, normalizeEventTimeSec(e.timeStamp));
 			this.sound.playTap(true);
 			return;
 		}
@@ -167,9 +195,17 @@ export class SpaceWavesGameController implements PlayableGame {
 				e.preventDefault();
 				this.resume();
 			}
-		} else if (code === 'KeyQ' && this.mode === 'practice' && this.runState === 'PLAYING') {
+		} else if (
+			code === 'KeyQ' &&
+			this.mode === 'practice' &&
+			(this.runState === 'PLAYING' || this.runState === 'RESUME_COUNTDOWN')
+		) {
 			this.placeCheckpoint();
-		} else if (code === 'KeyE' && this.mode === 'practice' && this.runState === 'PLAYING') {
+		} else if (
+			code === 'KeyE' &&
+			this.mode === 'practice' &&
+			(this.runState === 'PLAYING' || this.runState === 'RESUME_COUNTDOWN')
+		) {
 			this.removeCheckpoint();
 		}
 	};
@@ -180,7 +216,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
 			const bit =
 				code === 'Space' ? INPUT_KEY_SPACE : code === 'ArrowUp' ? INPUT_KEY_UP : INPUT_KEY_W;
-			this.inputQueue.setBit(bit, false, e.timeStamp / 1000);
+			this.inputQueue.setBit(bit, false, normalizeEventTimeSec(e.timeStamp));
 			if (!this.inputQueue.isHoldingLive() && this.runState === 'PLAYING') {
 				this.sound.playTap(false);
 			}
@@ -197,14 +233,14 @@ export class SpaceWavesGameController implements PlayableGame {
 			return;
 		}
 		const bit = e.pointerType === 'touch' ? INPUT_TOUCH : INPUT_MOUSE;
-		this.inputQueue.setBit(bit, true, e.timeStamp / 1000);
+		this.inputQueue.setBit(bit, true, normalizeEventTimeSec(e.timeStamp));
 		this.sound.playTap(true);
 	};
 
 	private readonly onPointerUp = (e: PointerEvent): void => {
 		if (this.destroyed) return;
 		const bit = e.pointerType === 'touch' ? INPUT_TOUCH : INPUT_MOUSE;
-		this.inputQueue.setBit(bit, false, e.timeStamp / 1000);
+		this.inputQueue.setBit(bit, false, normalizeEventTimeSec(e.timeStamp));
 	};
 
 	private readonly onBlur = (): void => {
@@ -289,8 +325,9 @@ export class SpaceWavesGameController implements PlayableGame {
 					this.crashPct,
 					this.sim.getMeters(),
 					this.mode,
-					this.diamondsSession,
-					this.attempt
+					this.lastRunEarned,
+					this.attempt,
+					this.endlessBestMeters
 				);
 			}
 			return;
@@ -348,9 +385,7 @@ export class SpaceWavesGameController implements PlayableGame {
 				this.scene?.pushTrailCorner(this.sim.currX, this.sim.currY);
 			}
 			if (ev.diamondsPicked > 0) {
-				this.diamondsSession += ev.diamondsPicked * 10;
-				this.scene?.emitDiamond(this.sim.currX, this.sim.currY);
-				this.sound.playDiamond();
+				this.handlePickedDiamonds(ev.pickedDiamondIds);
 			}
 			if (ev.crashed) {
 				this.handleCrash();
@@ -361,6 +396,10 @@ export class SpaceWavesGameController implements PlayableGame {
 				return;
 			}
 		});
+
+		if (this.mode === 'endless' && this.runState === 'PLAYING') {
+			this.syncEndlessBuffer();
+		}
 
 		if (this.sim.isSliding && this.runState === 'PLAYING') {
 			this.sparkCooldown -= dt;
@@ -390,6 +429,86 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.emitHud(false);
 	}
 
+	private handlePickedDiamonds(ids: readonly string[]): void {
+		let awarded = 0;
+		for (let i = 0; i < ids.length; i += 1) {
+			const id = ids[i];
+			this.collectedDiamondIds.add(id);
+			this.scene?.setDiamondCollected(id, true);
+			if (this.mode === 'endless') {
+				awarded += 5;
+			} else if (this.mode === 'classic') {
+				const key = `${this.currentLevel.id}:${id}`;
+				if (!this.saveState.claimedDiamonds[key]) {
+					awarded += 10;
+					this.saveState = {
+						...this.saveState,
+						claimedDiamonds: { ...this.saveState.claimedDiamonds, [key]: true }
+					};
+				}
+			}
+		}
+		if (awarded > 0) {
+			this.diamondsSession += awarded;
+			this.scene?.emitDiamond(this.sim.currX, this.sim.currY);
+			this.sound.playDiamond();
+		}
+	}
+
+	private syncEndlessBuffer(): void {
+		const camX = this.scene?.getCameraLeftX() ?? Math.max(0, this.sim.currX - 6);
+		if (!this.endlessGen.update(camX)) return;
+		const active = this.endlessGen.getActive();
+		this.endlessObstacleScratch.length = 0;
+		let minX = Number.POSITIVE_INFINITY;
+		let maxX = Number.NEGATIVE_INFINITY;
+		for (let i = 0; i < active.length; i += 1) {
+			const chunk = active[i];
+			if (chunk.worldStartX < minX) minX = chunk.worldStartX;
+			if (chunk.worldEndX > maxX) maxX = chunk.worldEndX;
+			for (let j = 0; j < chunk.obstacles.length; j += 1) {
+				this.endlessObstacleScratch.push(chunk.obstacles[j]);
+			}
+		}
+		this.sim.setEndlessObstacles(this.endlessObstacleScratch, this.collectedDiamondIds);
+		this.scene?.syncEndlessObstacles(
+			this.endlessObstacleScratch,
+			getWorldTheme(this.currentLevel.worldId),
+			Number.isFinite(minX) ? minX : 0,
+			Number.isFinite(maxX) ? maxX : 80,
+			this.collectedDiamondIds
+		);
+	}
+
+	private persistSave(state: SpaceWavesSaveData): void {
+		this.applySaveToRuntime(state);
+		this.accountSave?.save(state);
+	}
+
+	private submitRankedScore(
+		boardKey: string,
+		value: number,
+		meta: Readonly<Record<string, string | number | boolean>>
+	): void {
+		if (!this.shellCtx?.owner || this.mode === 'practice') return;
+		const direction: 'asc' | 'desc' = boardKey === SW_BOARD_RACE ? 'asc' : 'desc';
+		const formattedValue =
+			boardKey === SW_BOARD_ENDLESS
+				? `${value}m`
+				: boardKey === SW_BOARD_RACE
+					? `#${value}`
+					: `${value}%`;
+		void authState.submitGameScore(this.slug, {
+			boardKey,
+			direction,
+			value,
+			formattedValue,
+			runToken: this.activeRunToken ?? undefined,
+			meta
+		});
+		this.activeRunToken = null;
+	}
+
 	private handleCrash(): void {
 		this.crashPct = this.sim.getProgressPct();
 		this.sound.playCrash();
@@ -408,6 +527,32 @@ export class SpaceWavesGameController implements PlayableGame {
 			return;
 		}
 
+		if (this.mode === 'classic' && this.crashPct > 0) {
+			this.lastRunEarned = this.recordClassicProgress(this.crashPct, false);
+			this.diamondsSession = 0;
+			this.submitRankedScore(SW_BOARD_CLASSIC, this.crashPct, {
+				mode: 'classic',
+				levelId: this.currentLevel.id,
+				clean: false
+			});
+		} else if (this.mode === 'endless') {
+			const meters = this.sim.getMeters();
+			const nextBest = Math.max(this.saveState.endlessBestMeters, meters);
+			this.lastRunEarned = this.diamondsSession;
+			const nextState: SpaceWavesSaveData = {
+				...this.saveState,
+				diamonds: this.saveState.diamonds + this.diamondsSession,
+				endlessBestMeters: nextBest
+			};
+			this.diamondsSession = 0;
+			this.persistSave(nextState);
+			if (meters > 0) {
+				this.submitRankedScore(SW_BOARD_ENDLESS, meters, { mode: 'endless' });
+			}
+		} else {
+			this.lastRunEarned = 0;
+		}
+
 		this.freezeTimer = CRASH_FREEZE_SEC;
 		this.runState = 'CRASH_FREEZE';
 		if (!this.reducedFlash) {
@@ -424,11 +569,14 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.classicBestPct = { ...state.classicBestPct };
 		this.classicCleanClear = { ...state.classicCleanClear };
 		this.reducedFlash = state.settings.reducedFlash;
+		this.sound.setVolume(state.settings.sfxVol);
 		const arrow =
 			SW_ARROW_CATALOG.find((a) => a.id === state.equipped.arrow) ?? SW_ARROW_CATALOG[0];
 		const color =
 			SW_COLOR_CATALOG.find((c) => c.id === state.equipped.color) ?? SW_COLOR_CATALOG[0];
-		this.scene?.setCosmetics(arrow.spriteKey, 0xffffff, color.hex);
+		const trail =
+			SW_TRAIL_CATALOG.find((t) => t.id === state.equipped.trail) ?? SW_TRAIL_CATALOG[0];
+		this.scene?.setCosmetics(arrow.spriteKey, 0xffffff, color.hex, trail.alpha);
 	}
 
 	private recordClassicProgress(runPct: number, isCleanWin: boolean): number {
@@ -445,27 +593,76 @@ export class SpaceWavesGameController implements PlayableGame {
 				? { ...this.saveState.classicCleanClear, [this.currentLevel.id]: true }
 				: this.saveState.classicCleanClear
 		};
-		this.applySaveToRuntime(nextState);
-		persistLocalSave(nextState);
+		this.persistSave(nextState);
 		return earned;
+	}
+
+	private computeRacePlacement(): number {
+		let place = 1;
+		for (let i = 0; i < this.raceAi.ghosts.length; i += 1) {
+			const g = this.raceAi.ghosts[i];
+			if (g.finished && g.x >= this.sim.currX) place += 1;
+		}
+		return Math.min(6, place);
 	}
 
 	private handleWin(): void {
 		this.sound.playWin();
 		this.inputQueue.clearAll(performance.now() / 1000);
 		const isClean = this.mode === 'classic';
-		const earned = isClean ? this.recordClassicProgress(100, true) : this.diamondsSession;
+		let earned = this.diamondsSession;
+		let racePlace: number | undefined;
+
+		if (isClean) {
+			earned = this.recordClassicProgress(100, true);
+			this.submitRankedScore(SW_BOARD_CLASSIC, 100, {
+				mode: 'classic',
+				levelId: this.currentLevel.id,
+				clean: true
+			});
+		} else if (this.mode === 'race') {
+			racePlace = this.computeRacePlacement();
+			const bonus = racePlace === 1 ? 100 : 25;
+			earned += bonus;
+			const nextState: SpaceWavesSaveData = {
+				...this.saveState,
+				diamonds: this.saveState.diamonds + earned,
+				raceWins: this.saveState.raceWins + (racePlace === 1 ? 1 : 0)
+			};
+			this.persistSave(nextState);
+			this.submitRankedScore(SW_BOARD_RACE, racePlace, { mode: 'race' });
+		}
+
 		this.diamondsSession = 0;
 		this.runState = 'RESULT_WIN';
 		this.stopLoop();
 		this.emitHud(true);
-		this.menus?.showWin(this.currentLevel.name, this.mode, earned, this.attempt, isClean);
+		this.menus?.showWin(
+			this.currentLevel.name,
+			this.mode,
+			earned,
+			this.attempt,
+			isClean,
+			racePlace
+		);
 	}
 
 	private beginRunFromReady(): void {
 		this.runState = 'PLAYING';
-		this.accumulator.reset(performance.now() / 1000);
+		this.runStartMs = performance.now();
+		this.accumulator.reset(this.runStartMs / 1000);
 		this.scene?.resetTrail(this.sim.currX, this.sim.currY);
+		if (this.shellCtx?.owner && this.mode !== 'practice') {
+			const boardKey =
+				this.mode === 'endless'
+					? SW_BOARD_ENDLESS
+					: this.mode === 'race'
+						? SW_BOARD_RACE
+						: SW_BOARD_CLASSIC;
+			void authState.requestRunToken(this.slug, boardKey).then((tok) => {
+				if (!this.destroyed) this.activeRunToken = tok;
+			});
+		}
 		this.emitHud(true);
 		this.scheduleLoop();
 	}
@@ -480,6 +677,7 @@ export class SpaceWavesGameController implements PlayableGame {
 			activeMode: this.mode,
 			activeLevel: this.currentLevel,
 			reducedFlash: this.reducedFlash,
+			sfxVol: this.saveState.settings.sfxVol,
 			endlessBestMeters: this.endlessBestMeters
 		};
 	}
@@ -495,18 +693,33 @@ export class SpaceWavesGameController implements PlayableGame {
 	}
 
 	public loadLevel(level: LevelDef, mode: GameMode = 'classic'): void {
-		this.currentLevel = level;
+		const isEndless = mode === 'endless';
+		const target = isEndless
+			? ENDLESS_BASE_LEVEL
+			: level.id === 'endless'
+				? this.lastClassicLevel
+				: level;
+		if (!isEndless) this.lastClassicLevel = target;
+		this.currentLevel = target;
 		this.mode = mode;
 		this.attempt = 1;
 		this.practiceFlagsLeft = PRACTICE_DEFAULT_FLAGS;
 		this.diamondsSession = 0;
+		this.lastRunEarned = 0;
 		this.crashPct = 0;
-		this.sim.loadLevel(level);
+		this.collectedDiamondIds.clear();
+		this.sim.loadLevel(target, isEndless);
 		this.inputQueue.clearAll(performance.now() / 1000);
 		this.accumulator.reset(performance.now() / 1000);
-		this.scene?.setLevel(level, getWorldTheme(level.worldId));
+		this.scene?.setLevel(target, getWorldTheme(target.worldId), isEndless);
+		if (isEndless) {
+			this.endlessGen.reset(Date.now() & 0xfffffff, 14);
+			this.syncEndlessBuffer();
+		} else {
+			this.hideAlreadyClaimedClassicDiamonds();
+		}
 		if (mode === 'race') {
-			this.raceAi.reset(level, Date.now() & 0xfffffff);
+			this.raceAi.reset(target, Date.now() & 0xfffffff);
 			this.scene?.syncGhosts(this.raceAi.ghosts);
 		} else {
 			this.raceAi.stop();
@@ -520,16 +733,36 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.emitHud(true);
 	}
 
+	private hideAlreadyClaimedClassicDiamonds(): void {
+		if (this.mode !== 'classic') return;
+		const prefix = `${this.currentLevel.id}:`;
+		for (const obs of this.currentLevel.obstacles) {
+			if (obs.type === 'diamond' && this.saveState.claimedDiamonds[`${prefix}${obs.id}`]) {
+				this.scene?.setDiamondCollected(obs.id, true);
+			}
+		}
+	}
+
 	public restartRun(): void {
+		const isEndless = this.mode === 'endless';
 		this.attempt += 1;
 		this.crashPct = 0;
+		this.diamondsSession = 0;
+		this.lastRunEarned = 0;
 		this.practiceFlagsLeft = PRACTICE_DEFAULT_FLAGS;
-		this.sim.loadLevel(this.currentLevel);
+		this.collectedDiamondIds.clear();
+		this.sim.loadLevel(this.currentLevel, isEndless);
 		this.inputQueue.clearAll(performance.now() / 1000);
 		this.accumulator.reset(performance.now() / 1000);
 		this.scene?.resetDiamonds();
 		this.scene?.resetTrail(0, this.currentLevel.spawnY);
 		this.scene?.setCheckpoints([]);
+		if (isEndless) {
+			this.endlessGen.reset((Date.now() + this.attempt * 17) & 0xfffffff, 14);
+			this.syncEndlessBuffer();
+		} else {
+			this.hideAlreadyClaimedClassicDiamonds();
+		}
 		if (this.mode === 'race') {
 			this.raceAi.reset(this.currentLevel, (Date.now() + this.attempt * 31) & 0xfffffff);
 			this.scene?.syncGhosts(this.raceAi.ghosts);
@@ -678,13 +911,19 @@ export class SpaceWavesGameController implements PlayableGame {
 		});
 		this.menus = new SpaceWavesMenus({
 			onSelectLevel: (level, mode) => this.loadLevel(level, mode),
-			onStartEndless: () => this.loadLevel(this.currentLevel, 'endless'),
-			onStartRace: (level) => this.loadLevel(level, 'race'),
+			onStartEndless: () => this.loadLevel(ENDLESS_BASE_LEVEL, 'endless'),
+			onStartRace: (level) => {
+				const raceTarget =
+					level.id === 'endless'
+						? (this.menuLevels.find((l) => l.raceCenterline && l.raceCenterline.length >= 2) ??
+							this.lastClassicLevel)
+						: level;
+				this.loadLevel(raceTarget, 'race');
+			},
 			onUnlockWorld: (worldId) => {
 				const next = unlockSpecialWorld(this.saveState, worldId);
 				if (next) {
-					this.applySaveToRuntime(next);
-					persistLocalSave(next);
+					this.persistSave(next);
 					this.menus?.showStages(this.getMenuViewModel());
 				}
 			},
@@ -700,9 +939,15 @@ export class SpaceWavesGameController implements PlayableGame {
 						reducedFlash: !this.saveState.settings.reducedFlash
 					}
 				};
-				this.applySaveToRuntime(next);
-				persistLocalSave(next);
+				this.persistSave(next);
 				if (this.runState === 'PAUSED') this.menus?.showPause(this.getMenuViewModel());
+			},
+			onSetSfxVolume: (vol) => {
+				const next: SpaceWavesSaveData = {
+					...this.saveState,
+					settings: { ...this.saveState.settings, sfxVol: vol }
+				};
+				this.persistSave(next);
 			},
 			onResume: () => this.resume(),
 			onRetry: () => this.restartRun(),
@@ -716,8 +961,7 @@ export class SpaceWavesGameController implements PlayableGame {
 			onPurchaseOrEquip: (category, itemId) => {
 				const next = purchaseOrEquipCosmetic(this.saveState, category, itemId);
 				if (next) {
-					this.applySaveToRuntime(next);
-					persistLocalSave(next);
+					this.persistSave(next);
 					this.shop?.show(this.saveState);
 					this.emitHud(true);
 				}
@@ -725,8 +969,7 @@ export class SpaceWavesGameController implements PlayableGame {
 			onSpinDailyWheel: () => {
 				const res = claimDailyWheel(this.saveState, Math.random());
 				if (res) {
-					this.applySaveToRuntime(res.state);
-					persistLocalSave(res.state);
+					this.persistSave(res.state);
 					this.shop?.show(this.saveState, `Daily Wheel: +${res.awarded} ◆!`);
 					this.emitHud(true);
 				}
@@ -740,7 +983,19 @@ export class SpaceWavesGameController implements PlayableGame {
 
 		onProgress?.(75);
 		this.sound.attach();
-		this.applySaveToRuntime(loadLocalSave());
+		this.accountSave = createAccountStateController<SpaceWavesSaveData>(
+			spaceWavesSaveDescriptor,
+			ctx.owner,
+			() => !this.destroyed
+		);
+		this.applySaveToRuntime(this.accountSave.load());
+		if (ctx.owner) {
+			void this.accountSave.sync().then((synced) => {
+				if (this.destroyed || !synced) return;
+				this.applySaveToRuntime(synced);
+				this.emitHud(true);
+			});
+		}
 		this.loadLevel(DEFAULT_LEVEL, 'classic');
 		this.bindListeners();
 
@@ -827,6 +1082,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.unregisterBridge?.();
 		this.unregisterBridge = null;
 		this.sound.destroy();
+		this.accountSave = null;
 		this.hud?.destroy();
 		this.hud = null;
 		this.menus?.destroy();

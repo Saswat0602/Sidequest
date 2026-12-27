@@ -23,9 +23,29 @@ const SW_CSS = `
 }
 .sw-hud-top {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: 12px;
+	gap: 8px;
+}
+@media (max-width: 600px) {
+	.sw-hud {
+		padding: 8px 10px;
+	}
+	.sw-hud-group {
+		gap: 6px;
+	}
+	.sw-chip,
+	.sw-btn {
+		padding: 4px 8px;
+		font-size: 11px;
+	}
+	.sw-level-chip {
+		display: none;
+	}
+	.sw-progress-wrap {
+		min-width: 72px;
+	}
 }
 .sw-hud-group {
 	display: flex;
@@ -34,19 +54,19 @@ const SW_CSS = `
 }
 .sw-chip {
 	pointer-events: none;
-	background: var(--ka-hud-bg, rgba(20, 20, 19, 0.9));
-	border: 1px solid var(--ka-border, #2c2c28);
+	background: var(--ka-hud-panel, rgba(20, 20, 19, 0.9));
+	border: 1px solid var(--ka-hud-border, #2c2c28);
 	padding: 5px 10px;
 	border-radius: 4px;
 	font-size: 12px;
 	font-weight: 600;
 	letter-spacing: 0.04em;
 	font-variant-numeric: tabular-nums;
-	color: var(--ka-ink, #f4f4f1);
+	color: var(--ka-hud-ink, #f4f4f1);
 	white-space: nowrap;
 }
 .sw-chip-muted {
-	color: var(--ka-muted, #b5b5ae);
+	color: var(--ka-hud-secondary, #b5b5ae);
 }
 .sw-progress-wrap {
 	flex: 1;
@@ -59,8 +79,8 @@ const SW_CSS = `
 	position: relative;
 	width: 100%;
 	height: 6px;
-	background: rgba(255, 255, 255, 0.14);
-	border: 1px solid var(--ka-border, #2c2c28);
+	background: var(--ka-hud-track, #2c2c28);
+	border: 1px solid var(--ka-hud-border, #2c2c28);
 	border-radius: 2px;
 	overflow: visible;
 }
@@ -107,7 +127,7 @@ const SW_CSS = `
 	letter-spacing: 0.03em;
 }
 .sw-btn:hover {
-	background: var(--ka-surface-subtle, #242421);
+	background: var(--ka-subtle, #242421);
 }
 .sw-btn-accent {
 	background: #255387;
@@ -118,18 +138,21 @@ const SW_CSS = `
 	background: #2e639e;
 }
 .sw-btn-flag-add {
-	border-color: #1f6e4a;
-	color: #86efac;
+	border-color: var(--ka-sage-border, #1f6e4a);
+	background: var(--ka-sage-bg, rgba(22, 38, 30, 0.9));
+	color: var(--ka-sage-ink, #86cba6);
 }
 .sw-btn-flag-del {
-	border-color: #7f1d1d;
-	color: #fca5a5;
+	border-color: var(--ka-warn-border, #7f1d1d);
+	background: var(--ka-warn-bg, rgba(42, 23, 22, 0.9));
+	color: var(--ka-warn-ink, #e88d89);
 }
 .sw-ready-hint {
 	pointer-events: none;
 	align-self: center;
-	background: var(--ka-hud-bg, rgba(20, 20, 19, 0.9));
-	border: 1px solid var(--ka-border, #2c2c28);
+	background: var(--ka-hud-panel, rgba(20, 20, 19, 0.9));
+	border: 1px solid var(--ka-hud-border, #2c2c28);
+	color: var(--ka-hud-ink, #f4f4f1);
 	padding: 8px 16px;
 	border-radius: 4px;
 	font-size: 13px;
@@ -139,7 +162,7 @@ const SW_CSS = `
 .sw-overlay {
 	position: absolute;
 	inset: 0;
-	background: rgba(12, 12, 11, 0.82);
+	background: var(--ka-hud-scrim, rgba(12, 12, 11, 0.78));
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -180,7 +203,7 @@ const SW_CSS = `
 .sw-subtitle {
 	margin: 0;
 	font-size: 12px;
-	color: var(--ka-muted, #b5b5ae);
+	color: var(--ka-ink-secondary, #b5b5ae);
 }
 .sw-tabs {
 	display: flex;
@@ -200,7 +223,7 @@ const SW_CSS = `
 .sw-level-card {
 	cursor: pointer;
 	text-align: left;
-	background: var(--ka-surface-subtle, #242421);
+	background: var(--ka-subtle, #242421);
 	border: 1px solid var(--ka-border, #2c2c28);
 	border-radius: 4px;
 	padding: 10px;
@@ -229,7 +252,7 @@ const SW_CSS = `
 }
 .sw-level-meta {
 	font-size: 11px;
-	color: var(--ka-muted, #b5b5ae);
+	color: var(--ka-ink-secondary, #b5b5ae);
 	font-variant-numeric: tabular-nums;
 }
 .sw-actions {

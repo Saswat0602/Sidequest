@@ -112,6 +112,9 @@ export class SpaceWavesPixiScene {
 	private activeArrowKey: SwArrowSpriteKey = 'arrow_classic';
 	private activeArrowColor = 0xffffff;
 	private activeTrailColor = 0x68c3c9;
+	private activeTrailAlpha = 0.92;
+	private endlessMode = false;
+	private lastBoundaryEndX = -1;
 	private shakeTime = 0;
 	private shakeAmp = 0;
 	private evalScratch = { x: 0, y: 0 };
@@ -279,26 +282,54 @@ export class SpaceWavesPixiScene {
 		}
 	}
 
-	public setCosmetics(arrowKey: SwArrowSpriteKey, arrowTint: number, trailTint: number): void {
+	public setCosmetics(
+		arrowKey: SwArrowSpriteKey,
+		arrowTint: number,
+		trailTint: number,
+		trailAlpha = 0.92
+	): void {
 		this.activeArrowKey = arrowKey;
 		this.activeArrowColor = arrowTint;
 		this.activeTrailColor = trailTint;
+		this.activeTrailAlpha = trailAlpha;
 		if (this.bank && this.playerSprite) {
 			this.playerSprite.texture = this.bank.sprites[arrowKey];
 			this.playerSprite.tint = arrowTint;
 		}
 		if (this.playerGlow) this.playerGlow.tint = trailTint;
 		this.trail?.setColor(trailTint);
+		this.trail?.setAlpha(trailAlpha);
 	}
 
-	public setLevel(level: LevelDef, theme: ThemePalette): void {
+	public setLevel(level: LevelDef, theme: ThemePalette, endless = false): void {
 		this.activeLevel = level;
 		this.activeTheme = theme;
+		this.endlessMode = endless;
+		this.lastBoundaryEndX = -1;
 		this.applyThemeBackground(theme);
 		this.rebuildLevelGeometry(level, theme);
+		this.trail?.setAlpha(this.activeTrailAlpha);
 		this.trail?.reset(0, level.spawnY);
 		this.particles?.clear();
 		this.setCheckpoints([]);
+	}
+
+	/** Rebuilds active chunk obstacles for Endless mode without touching trail/particles. */
+	public syncEndlessObstacles(
+		obstacles: readonly ObstacleDef[],
+		theme: ThemePalette,
+		minX: number,
+		maxX: number,
+		collectedIds: ReadonlySet<string>
+	): void {
+		const ppb = this.pixelsPerBlock;
+		this.levelStatic.clear();
+		this.clearDynamicNodes();
+		this.drawBoundarySpan(minX - 24, maxX + 48, theme, true);
+		for (const obs of obstacles) {
+			if (obs.type === 'diamond' && collectedIds.has(obs.id)) continue;
+			this.addObstacleVisual(obs, theme, ppb);
+		}
 	}
 
 	private applyThemeBackground(theme: ThemePalette): void {
@@ -331,28 +362,39 @@ export class SpaceWavesPixiScene {
 		this.glowContainer.removeChildren();
 	}
 
+	private drawBoundarySpan(
+		startX: number,
+		endX: number,
+		theme: ThemePalette,
+		allowSlide: boolean
+	): void {
+		const ppb = this.pixelsPerBlock;
+		const spanW = (endX - startX) * ppb;
+		const sx = startX * ppb;
+		const floorY = (VIEWPORT_HEIGHT_BLOCKS - WORLD_FLOOR_Y) * ppb;
+		const ceilY = (VIEWPORT_HEIGHT_BLOCKS - WORLD_CEILING_Y) * ppb;
+		const edgeColor = allowSlide ? theme.wallStroke : theme.hazardGlow;
+
+		this.boundaryGraphics.clear();
+		this.boundaryGraphics
+			.rect(sx, 0, spanW, ceilY)
+			.fill(theme.wallFill)
+			.rect(sx, floorY, spanW, WORLD_FLOOR_Y * ppb + 8)
+			.fill(theme.wallFill)
+			.moveTo(sx, ceilY)
+			.lineTo(sx + spanW, ceilY)
+			.stroke({ width: 2.5, color: edgeColor })
+			.moveTo(sx, floorY)
+			.lineTo(sx + spanW, floorY)
+			.stroke({ width: 2.5, color: edgeColor });
+		this.lastBoundaryEndX = endX;
+	}
+
 	private rebuildLevelGeometry(level: LevelDef, theme: ThemePalette): void {
 		const ppb = this.pixelsPerBlock;
 		this.levelStatic.clear();
-		this.boundaryGraphics.clear();
 		this.clearDynamicNodes();
-
-		const totalW = (level.lengthBlocks + 48) * ppb;
-		const floorY = (VIEWPORT_HEIGHT_BLOCKS - WORLD_FLOOR_Y) * ppb;
-		const ceilY = (VIEWPORT_HEIGHT_BLOCKS - WORLD_CEILING_Y) * ppb;
-		const edgeColor = level.allowSafeSlide ? theme.wallStroke : theme.hazardGlow;
-
-		this.boundaryGraphics
-			.rect(-24 * ppb, 0, totalW, ceilY)
-			.fill(theme.wallFill)
-			.rect(-24 * ppb, floorY, totalW, WORLD_FLOOR_Y * ppb + 8)
-			.fill(theme.wallFill)
-			.moveTo(-24 * ppb, ceilY)
-			.lineTo(totalW, ceilY)
-			.stroke({ width: 2.5, color: edgeColor })
-			.moveTo(-24 * ppb, floorY)
-			.lineTo(totalW, floorY)
-			.stroke({ width: 2.5, color: edgeColor });
+		this.drawBoundarySpan(-24, level.lengthBlocks + 48, theme, level.allowSafeSlide);
 
 		for (const obs of level.obstacles) {
 			this.addObstacleVisual(obs, theme, ppb);
@@ -569,6 +611,10 @@ export class SpaceWavesPixiScene {
 		}
 	}
 
+	public getCameraLeftX(): number {
+		return this.cameraLeftX;
+	}
+
 	public renderFrame(
 		drawX: number,
 		drawY: number,
@@ -632,6 +678,9 @@ export class SpaceWavesPixiScene {
 				(targetRot - this.playerSprite.rotation) * (1 - Math.exp(-frameDt / 0.028));
 		}
 
+		if (this.endlessMode && this.activeTheme && drawX + 60 > this.lastBoundaryEndX) {
+			this.drawBoundarySpan(this.cameraLeftX - 24, drawX + 120, this.activeTheme, true);
+		}
 		this.trail?.sync(drawX, drawY, this.cameraLeftX, ppb);
 		this.particles?.update(frameDt);
 		this.host.app.renderer.render(this.host.app.stage);

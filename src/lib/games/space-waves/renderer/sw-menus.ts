@@ -15,6 +15,7 @@ export interface SwMenuViewModel {
 	readonly activeMode: GameMode;
 	readonly activeLevel: LevelDef;
 	readonly reducedFlash: boolean;
+	readonly sfxVol: number;
 	readonly endlessBestMeters: number;
 }
 
@@ -25,6 +26,7 @@ export interface SwMenuCallbacks {
 	readonly onUnlockWorld: (worldId: string) => void;
 	readonly onTogglePractice: () => void;
 	readonly onToggleReducedFlash: () => void;
+	readonly onSetSfxVolume: (vol: number) => void;
 	readonly onResume: () => void;
 	readonly onRetry: () => void;
 	readonly onOpenStages: () => void;
@@ -80,6 +82,7 @@ export class SpaceWavesMenus {
 
 	public showStages(vm: SwMenuViewModel): void {
 		this.root.style.display = 'flex';
+		this.root.dataset.testid = 'sw-menu-overlay';
 		const panel = document.createElement('div');
 		panel.className = 'sw-panel';
 
@@ -194,6 +197,7 @@ export class SpaceWavesMenus {
 
 	public showPause(vm: SwMenuViewModel): void {
 		this.root.style.display = 'flex';
+		this.root.dataset.testid = 'sw-pause-overlay';
 		const panel = document.createElement('div');
 		panel.className = 'sw-panel sw-panel-narrow';
 
@@ -221,7 +225,25 @@ export class SpaceWavesMenus {
 			makeBtn('Stages', 'sw-btn', () => this.callbacks.onOpenStages())
 		);
 
-		panel.append(header, actions);
+		const volRow = document.createElement('label');
+		volRow.className = 'sw-stat-row';
+		volRow.style.alignItems = 'center';
+		const volLabel = document.createElement('span');
+		volLabel.textContent = `SFX Volume (${Math.round(vm.sfxVol * 100)}%)`;
+		const volInput = document.createElement('input');
+		volInput.type = 'range';
+		volInput.min = '0';
+		volInput.max = '100';
+		volInput.value = String(Math.round(vm.sfxVol * 100));
+		volInput.ariaLabel = 'SFX Volume';
+		volInput.addEventListener('input', () => {
+			const v = Number(volInput.value) / 100;
+			volLabel.textContent = `SFX Volume (${Math.round(v * 100)}%)`;
+			this.callbacks.onSetSfxVolume(v);
+		});
+		volRow.append(volLabel, volInput);
+
+		panel.append(header, actions, volRow);
 		this.root.replaceChildren(panel);
 	}
 
@@ -231,9 +253,11 @@ export class SpaceWavesMenus {
 		meters: number,
 		mode: GameMode,
 		diamondsEarned: number,
-		attempt: number
+		attempt: number,
+		endlessBest = 0
 	): void {
 		this.root.style.display = 'flex';
+		this.root.dataset.testid = 'sw-crash-overlay';
 		const panel = document.createElement('div');
 		panel.className = 'sw-panel sw-panel-narrow';
 
@@ -244,7 +268,10 @@ export class SpaceWavesMenus {
 		h2.textContent = mode === 'endless' ? `${meters} m` : `Crashed at ${crashPct}%`;
 		const sub = document.createElement('span');
 		sub.className = 'sw-subtitle';
-		sub.textContent = `${levelName} · Attempt ${attempt}`;
+		sub.textContent =
+			mode === 'endless'
+				? `Best ${endlessBest} m · Attempt ${attempt}`
+				: `${levelName} · Attempt ${attempt}`;
 		header.append(h2, sub);
 
 		const stat = document.createElement('div');
@@ -271,9 +298,11 @@ export class SpaceWavesMenus {
 		mode: GameMode,
 		diamondsEarned: number,
 		attempt: number,
-		isClean: boolean
+		isClean: boolean,
+		racePlace?: number
 	): void {
 		this.root.style.display = 'flex';
+		this.root.dataset.testid = 'sw-win-overlay';
 		const panel = document.createElement('div');
 		panel.className = 'sw-panel sw-panel-narrow';
 
@@ -281,7 +310,12 @@ export class SpaceWavesMenus {
 		header.className = 'sw-panel-header';
 		const h2 = document.createElement('h2');
 		h2.className = 'sw-title';
-		h2.textContent = isClean ? '100% Clean Clear' : 'Stage Complete';
+		h2.textContent =
+			mode === 'race' && racePlace
+				? `Finished #${racePlace} / 6`
+				: isClean
+					? '100% Clean Clear'
+					: 'Stage Complete';
 		const sub = document.createElement('span');
 		sub.className = 'sw-subtitle';
 		sub.textContent = `${levelName} · ${mode.toUpperCase()} · ATT ${attempt}`;

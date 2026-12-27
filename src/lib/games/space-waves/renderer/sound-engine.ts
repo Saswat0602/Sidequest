@@ -8,11 +8,16 @@ export class SpaceWavesSoundEngine {
 	private lastSlideAt = 0;
 	private diamondStreak = 0;
 	private lastDiamondAt = 0;
+	private sfxVol = 0.8;
 	private readonly unlockHandler = (): void => {
 		platformAudio.unlock();
 	};
 	private attached = false;
 	private destroyed = false;
+
+	public setVolume(vol: number): void {
+		this.sfxVol = Math.max(0, Math.min(1, vol));
+	}
 
 	public attach(): void {
 		if (this.attached || this.destroyed || typeof document === 'undefined') return;
@@ -26,18 +31,18 @@ export class SpaceWavesSoundEngine {
 	}
 
 	public playTap(climbing: boolean): void {
-		if (this.destroyed) return;
+		if (this.destroyed || this.sfxVol <= 0.01) return;
 		platformAudio.playSynthTone({
 			fromFreq: climbing ? 340 : 230,
 			toFreq: climbing ? 490 : 180,
 			durationSec: 0.045,
-			volume: 0.08,
+			volume: 0.08 * this.sfxVol,
 			type: 'triangle'
 		});
 	}
 
 	public playSlideTick(): void {
-		if (this.destroyed) return;
+		if (this.destroyed || this.sfxVol <= 0.01) return;
 		const now = performance.now();
 		if (now - this.lastSlideAt < 75) return;
 		this.lastSlideAt = now;
@@ -45,13 +50,13 @@ export class SpaceWavesSoundEngine {
 			fromFreq: 190,
 			toFreq: 155,
 			durationSec: 0.032,
-			volume: 0.035,
+			volume: 0.035 * this.sfxVol,
 			type: 'sawtooth'
 		});
 	}
 
 	public playDiamond(): void {
-		if (this.destroyed) return;
+		if (this.destroyed || this.sfxVol <= 0.01) return;
 		const now = performance.now();
 		if (now - this.lastDiamondAt < 1800) {
 			this.diamondStreak = Math.min(8, this.diamondStreak + 1);
@@ -64,40 +69,40 @@ export class SpaceWavesSoundEngine {
 			fromFreq: 660 * mult,
 			toFreq: 1120 * mult,
 			durationSec: 0.14,
-			volume: 0.12,
+			volume: 0.12 * this.sfxVol,
 			type: 'sine'
 		});
 	}
 
 	public playCheckpoint(): void {
-		if (this.destroyed) return;
+		if (this.destroyed || this.sfxVol <= 0.01) return;
 		platformAudio.playSynthTone({
 			fromFreq: 440,
 			toFreq: 740,
 			durationSec: 0.16,
-			volume: 0.11,
+			volume: 0.11 * this.sfxVol,
 			type: 'triangle'
 		});
 	}
 
 	public playCrash(): void {
-		if (this.destroyed) return;
+		if (this.destroyed || this.sfxVol <= 0.01) return;
 		platformAudio.playSynthTone({
 			fromFreq: 185,
 			toFreq: 46,
 			durationSec: 0.24,
-			volume: 0.2,
+			volume: 0.2 * this.sfxVol,
 			type: 'sawtooth'
 		});
 	}
 
 	public playWin(): void {
-		if (this.destroyed) return;
+		if (this.destroyed || this.sfxVol <= 0.01) return;
 		platformAudio.playSynthTone({
 			fromFreq: 523.25,
 			toFreq: 1046.5,
 			durationSec: 0.34,
-			volume: 0.16,
+			volume: 0.16 * this.sfxVol,
 			type: 'triangle'
 		});
 	}

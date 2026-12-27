@@ -27,6 +27,7 @@ export interface SimEvents {
 	crashed: boolean;
 	finished: boolean;
 	diamondsPicked: number;
+	pickedDiamondIds: string[];
 	directionChanged: boolean;
 	slideChanged: boolean;
 }
@@ -54,21 +55,46 @@ export class WaveSimulation {
 
 	private readonly evalScratch: EvalPos = { x: 0, y: 0 };
 	private readonly slideScratch: SlideResult = { clampedY: 0, didSlide: false, slideAngleRad: 0 };
+	private endlessMode = false;
 	readonly events: SimEvents = {
 		crashed: false,
 		finished: false,
 		diamondsPicked: 0,
+		pickedDiamondIds: [],
 		directionChanged: false,
 		slideChanged: false
 	};
 
-	loadLevel(level: LevelDef): void {
+	loadLevel(level: LevelDef, endless = false): void {
 		this.level = level;
+		this.endlessMode = endless;
 		this.spatial = buildSpatialIndex(level.obstacles);
 		this.vx = SPEED_TIERS[level.speedTier];
 		this.slopeK = WAVE_SLOPE[level.waveMode];
 		this.checkpoints.length = 0;
 		this.resetTo(0, level.spawnY, 0, false);
+	}
+
+	/** Replaces active spatial obstacles during Endless streaming while preserving kinematics. */
+	setEndlessObstacles(obstacles: LevelDef['obstacles'], collectedIds?: ReadonlySet<string>): void {
+		const next = buildSpatialIndex(obstacles);
+		if (collectedIds && collectedIds.size > 0) {
+			for (let i = 0; i < next.length; i += 1) {
+				if (collectedIds.has(next[i].def.id)) next[i].collected = true;
+			}
+		}
+		this.spatial = next;
+		this.activeWindowStart = 0;
+		while (
+			this.activeWindowStart < this.spatial.length &&
+			this.spatial[this.activeWindowStart].maxX < this.currX - 1.5
+		) {
+			this.activeWindowStart += 1;
+		}
+	}
+
+	isEndless(): boolean {
+		return this.endlessMode;
 	}
 
 	getLoadedLevel(): LevelDef | null {
@@ -147,6 +173,7 @@ export class WaveSimulation {
 		ev.crashed = false;
 		ev.finished = false;
 		ev.diamondsPicked = 0;
+		ev.pickedDiamondIds.length = 0;
 		ev.directionChanged = holdingNow !== this.isHolding;
 		ev.slideChanged = false;
 		if (!this.level) return ev;
@@ -251,7 +278,7 @@ export class WaveSimulation {
 			if (this.checkFatalOrPickup(entry, holdingNow, allowSlide, ev)) return ev;
 		}
 
-		if (this.currX >= this.level.lengthBlocks) ev.finished = true;
+		if (!this.endlessMode && this.currX >= this.level.lengthBlocks) ev.finished = true;
 		this.isSliding = slidingNow;
 		this.targetAngleRad = nextAngle;
 		ev.slideChanged = slidingNow !== wasSliding;
@@ -329,8 +356,9 @@ export class WaveSimulation {
 			if (dx * dx + dy * dy <= r * r) {
 				entry.collected = true;
 				ev.diamondsPicked += 1;
+				ev.pickedDiamondIds.push(obs.id);
 			}
-		} else if (obs.type === 'finishLine' && this.currX >= obs.x) {
+		} else if (!this.endlessMode && obs.type === 'finishLine' && this.currX >= obs.x) {
 			ev.finished = true;
 			return true;
 		}
