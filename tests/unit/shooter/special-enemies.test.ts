@@ -17,7 +17,7 @@ import {
 import { FIXED_DT } from '#lib/platform/loop.js';
 
 const arena = getShooterArena('warehouse');
-function setup(kind: 'shielder' | 'bomber' | 'juggernaut') {
+function setup(kind: 'shielder' | 'bomber' | 'sniper' | 'juggernaut') {
 	const pools = createShooterPools();
 	const player = createInitialPlayerSnapshot(arena);
 	const enemy = pools.enemies[0];
@@ -26,11 +26,24 @@ function setup(kind: 'shielder' | 'bomber' | 'juggernaut') {
 		kind,
 		x: 550,
 		y: 400,
-		hp: 100,
-		maxHp: 100,
-		radius: ENEMY_SPECS[kind].radius
+		hp: kind === 'juggernaut' ? 400 : 100,
+		maxHp: kind === 'juggernaut' ? 400 : 100,
+		radius: ENEMY_SPECS[kind].radius,
+		bossPhase: kind === 'juggernaut' ? 1 : 0,
+		bossSummoned: false,
+		staggerTimer: 0,
+		spawnTimer: 0,
+		spawnRatio: 0,
+		windup: 0,
+		charge: 0,
+		shootTimer: 0
 	});
-	const cb = { onEnemyKilled: vi.fn(), onPlayerHit: vi.fn(), onShotLanded: vi.fn() };
+	const cb = {
+		onEnemyKilled: vi.fn(),
+		onPlayerHit: vi.fn(),
+		onShotLanded: vi.fn(),
+		onBossEnraged: vi.fn()
+	};
 	const advance = (ticks: number) => {
 		for (let i = 0; i < ticks; i++) stepEnemiesCombat(pools, arena, player, FIXED_DT, cb);
 	};
@@ -110,4 +123,54 @@ it('lets players dodge a locked charge', () => {
 	expect(enemy.y).toBe(400);
 	advance(17);
 	expect(cb.onPlayerHit).not.toHaveBeenCalled();
+});
+
+it('telegraphs sniper laser lock for 0.8s, locks aim late, and fires high-speed bolt', () => {
+	const { pools, player, enemy, advance } = setup('sniper');
+	enemy.x = 200;
+	enemy.y = 280;
+	player.x = 600;
+	player.y = 280;
+
+	advance(10);
+	expect(enemy.windup).toBeGreaterThan(0.5);
+	expect(enemy.telegraphRatio).toBeGreaterThan(0);
+	expect(pools.projectiles.some((p) => p.active)).toBe(false);
+
+	// Advance into final lock window (<= 0.35s left), then sidestep player down
+	advance(22);
+	const lockedAngle = enemy.aimAngle;
+	player.y = 520;
+	advance(22);
+	const bolts = pools.projectiles.filter((p) => p.active && !p.fromPlayer);
+	expect(bolts).toHaveLength(1);
+	expect(Math.atan2(bolts[0].vy, bolts[0].vx)).toBeCloseTo(lockedAngle, 3);
+	expect(Math.hypot(bolts[0].vx, bolts[0].vy)).toBeCloseTo(ENEMY_SPECS.sniper.projectileSpeed, 0);
+});
+
+it('transitions juggernaut boss to phase 2 under burst damage and fires 16 enraged bolts', () => {
+	const { pools, player, enemy, advance, cb } = setup('juggernaut');
+	enemy.x = 400;
+	enemy.y = 280;
+	player.x = 600;
+	player.y = 280;
+
+	// Burst railgun damage straight from 100% -> 25% HP
+	fireHitscanBeam(pools, arena, 600, 280, Math.PI, 400, 300, 1, 0, 1, cb);
+	expect(enemy.bossPhase).toBe(2);
+	expect(pools.events.bossEnraged).toBe(true);
+	expect(cb.onBossEnraged).toHaveBeenCalledTimes(1);
+	expect(enemy.staggerTimer).toBeGreaterThan(0);
+
+	// Advance past stagger + windup + charge -> 16-bolt ring
+	advance(150);
+	const bolts = pools.projectiles.filter((p) => p.active && !p.fromPlayer);
+	expect(bolts.length).toBeGreaterThanOrEqual(16);
+
+	// Finish boss -> chain explosions & bossDefeated event
+	const killAngle = Math.atan2(enemy.y - 280, enemy.x - 600);
+	fireHitscanBeam(pools, arena, 600, 280, killAngle, 800, 500, 1, 0, 2, cb);
+	expect(enemy.active).toBe(false);
+	expect(pools.events.bossDefeated).toBe(true);
+	expect(pools.explosions.filter((ex) => ex.active).length).toBeGreaterThanOrEqual(3);
 });

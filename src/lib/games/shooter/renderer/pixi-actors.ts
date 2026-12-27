@@ -1,5 +1,6 @@
 import { CombatEffects } from './combat-effects.js';
 import { Container, Sprite, Texture, type Renderer } from 'pixi.js';
+import { clipRayToArenaAndCovers } from '#lib/games/shooter/game/collision.js';
 import type { ShooterSnapshot } from '#lib/games/shooter/game/types.js';
 import {
 	BOMBER_RADIUS,
@@ -27,6 +28,8 @@ import {
 } from '#lib/games/shooter/renderer/pixi-palette.js';
 import { ShooterPlayerSprites } from '#lib/games/shooter/renderer/pixi-player.js';
 import { createLineSprite, positionLineSprite } from '#lib/platform/engine/pixi-line.js';
+
+const sniperEndScratch = { x: 0, y: 0 };
 
 function createSprite(): Sprite {
 	const sprite = new Sprite(Texture.EMPTY);
@@ -227,6 +230,7 @@ export class ShooterActorSprites {
 			const y = enemy.prevY + (enemy.y - enemy.prevY) * alpha;
 			if (enemy.spawnRatio > 0) {
 				body.visible = true;
+				body.tint = 0xffffff;
 				const tile = atlas.enemies[enemy.kind];
 				placeSprite(body, atlas.tiles[tile], x, y);
 				body.rotation = enemy.aimAngle;
@@ -245,6 +249,7 @@ export class ShooterActorSprites {
 			body.alpha = 1;
 			body.scale.set(1);
 			body.visible = true;
+			body.tint = enemy.kind === 'juggernaut' && enemy.bossPhase === 2 ? 0xffb8b4 : 0xffffff;
 			hp.visible = track.visible = enemy.hpRatio < 1;
 			const alert = enemy.telegraphRatio > 0;
 			ring.visible = alert && enemy.kind === 'bomber';
@@ -268,17 +273,40 @@ export class ShooterActorSprites {
 				ring.alpha = 0.5 + enemy.telegraphRatio * 0.5;
 			}
 			if (warning.visible) {
-				const length = enemy.kind === 'juggernaut' ? CHARGE_DISTANCE : 170;
-				warning.tint = 0xe05a55;
-				warning.alpha = 0.35 + enemy.telegraphRatio * 0.6;
-				positionLineSprite(
-					warning,
-					x,
-					y,
-					x + Math.cos(enemy.aimAngle) * length,
-					y + Math.sin(enemy.aimAngle) * length,
-					1.8
-				);
+				if (enemy.kind === 'sniper') {
+					clipRayToArenaAndCovers(
+						x,
+						y,
+						Math.cos(enemy.aimAngle),
+						Math.sin(enemy.aimAngle),
+						1200,
+						snap.arena,
+						sniperEndScratch
+					);
+					const locked = enemy.telegraphRatio >= 0.55;
+					warning.tint = locked ? 0xff4545 : 0xe05a55;
+					warning.alpha = locked ? 0.92 : 0.35 + enemy.telegraphRatio * 0.45;
+					positionLineSprite(
+						warning,
+						x,
+						y,
+						sniperEndScratch.x,
+						sniperEndScratch.y,
+						locked ? 2.6 : 1.4
+					);
+				} else {
+					const length = enemy.kind === 'juggernaut' ? CHARGE_DISTANCE : 170;
+					warning.tint = 0xe05a55;
+					warning.alpha = 0.35 + enemy.telegraphRatio * 0.6;
+					positionLineSprite(
+						warning,
+						x,
+						y,
+						x + Math.cos(enemy.aimAngle) * length,
+						y + Math.sin(enemy.aimAngle) * length,
+						1.8
+					);
+				}
 			}
 		}
 		return visible;

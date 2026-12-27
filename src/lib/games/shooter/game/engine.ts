@@ -27,6 +27,7 @@ import {
 	type ShooterPools
 } from '#lib/games/shooter/game/pools.js';
 import {
+	BOSS_MINIONS_PER_WAVE,
 	computeComboMultiplier,
 	computeWaveClearBonus,
 	computeWaveRoster,
@@ -45,7 +46,11 @@ import type {
 	ShooterStepEvents,
 	WeaponId
 } from '#lib/games/shooter/game/types.js';
-import { countActiveEnemiesInPool, spawnWaveEnemyInPool } from '#lib/games/shooter/game/waves.js';
+import {
+	countActiveEnemiesInPool,
+	spawnBossMinionsInPool,
+	spawnWaveEnemyInPool
+} from '#lib/games/shooter/game/waves.js';
 import {
 	COMBO_WINDOW_SEC,
 	ENEMY_SPECS,
@@ -109,7 +114,16 @@ export class ShooterSimulation {
 			},
 			onEnemyKilled: (kind, x, y, isCrit, fromBarrel) =>
 				this.handleEnemyKilled(kind, x, y, isCrit, fromBarrel),
-			onPlayerHit: (amount) => this.damagePlayer(amount)
+			onPlayerHit: (amount) => this.damagePlayer(amount),
+			onBossEnraged: () =>
+				spawnBossMinionsInPool(
+					this.pools,
+					this.arena,
+					this.wave,
+					BOSS_MINIONS_PER_WAVE,
+					this.player.x,
+					this.player.y
+				)
 		};
 		this.summary = this.createSummaryStruct();
 		this.snapshot = {

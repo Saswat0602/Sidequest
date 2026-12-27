@@ -89,6 +89,7 @@ export function bakeShooterAtlas(renderer: Renderer, palette: ShooterPalette) {
 		const enemies = {
 			rusher: drawEnemies('rusher'),
 			trooper: drawEnemies('trooper'),
+			sniper: drawEnemies('sniper'),
 			bruiser: drawEnemies('bruiser'),
 			shielder: drawEnemies('shielder'),
 			bomber: drawEnemies('bomber'),

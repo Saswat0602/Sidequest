@@ -7,6 +7,7 @@ export const SHOOTER_MAX_SESSION_MS = 3_600_000;
 export const SHOOTER_MAX_COMBO_MULTIPLIER = 2.0;
 export const SHOOTER_CRIT_SCORE_BONUS = 90;
 export const SHOOTER_BARREL_SCORE_BONUS = 110;
+export const BOSS_MINIONS_PER_WAVE = 2;
 
 export function createMulberry32(seed: number): () => number {
 	let state = seed >>> 0;
@@ -23,6 +24,7 @@ const WAVE_ORDER: readonly EnemyKind[] = [
 	'juggernaut',
 	'rusher',
 	'trooper',
+	'sniper',
 	'bruiser',
 	'shielder',
 	'bomber'
@@ -30,21 +32,31 @@ const WAVE_ORDER: readonly EnemyKind[] = [
 
 export function computeWaveRoster(
 	wave: number,
-	out: WaveRoster = { rusher: 0, trooper: 0, bruiser: 0, shielder: 0, bomber: 0, juggernaut: 0 }
+	out: WaveRoster = {
+		rusher: 0,
+		trooper: 0,
+		sniper: 0,
+		bruiser: 0,
+		shielder: 0,
+		bomber: 0,
+		juggernaut: 0
+	}
 ): WaveRoster {
 	const level = Math.max(1, Math.min(99, Math.floor(wave)));
 	// Replace existing slots to preserve historical kill totals and the pool cap.
 	out.juggernaut = wave % 5 === 0 ? 1 : 0;
 	out.bomber = level >= 4 ? Math.min(4, Math.floor(level / 4)) : 0;
 	out.shielder = Math.min(3, Math.floor(level / 3));
+	const baseTrooper = (level >= 2 ? Math.min(12, Math.floor(level * 1.15)) : 1) - out.shielder;
+	out.sniper = level >= 3 ? Math.min(2, Math.floor((level - 1) / 2), Math.max(0, baseTrooper)) : 0;
+	out.trooper = baseTrooper - out.sniper;
 	out.rusher = Math.min(18, 3 + level * 2) - out.bomber;
-	out.trooper = (level >= 2 ? Math.min(12, Math.floor(level * 1.15)) : 1) - out.shielder;
 	out.bruiser = Math.min(6, Math.floor((level - 1) / 2)) - out.juggernaut;
 	return out;
 }
 
 export function remainingEnemies(q: WaveRoster): number {
-	return q.rusher + q.trooper + q.bruiser + q.shielder + q.bomber + q.juggernaut;
+	return q.rusher + q.trooper + q.sniper + q.bruiser + q.shielder + q.bomber + q.juggernaut;
 }
 
 export function computeWaveTotalEnemies(wave: number): number {

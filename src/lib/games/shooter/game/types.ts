@@ -6,7 +6,8 @@ export type ShooterPhase = 'menu' | 'playing' | 'paused' | 'wave-clear' | 'gameo
 
 export type WeaponId = 'pistol' | 'smg' | 'shotgun' | 'railgun';
 
-export type EnemyKind = 'rusher' | 'trooper' | 'bruiser' | 'shielder' | 'bomber' | 'juggernaut';
+export type EnemyKind =
+	'rusher' | 'trooper' | 'bruiser' | 'shielder' | 'bomber' | 'sniper' | 'juggernaut';
 
 export type PickupKind = 'ammo' | 'medkit';
 
@@ -136,6 +137,7 @@ export interface EnemySnapshot {
 	hitFlash: number;
 	telegraphRatio: number;
 	spawnRatio: number;
+	bossPhase: 0 | 1 | 2;
 }
 
 export interface ProjectileSnapshot {
@@ -202,6 +204,10 @@ export interface ShooterStepEvents {
 	pickedUp: PickupKind | null;
 	dodged: boolean;
 	playerHurt: boolean;
+	bossEnraged: boolean;
+	bossDefeated: boolean;
+	bossX: number;
+	bossY: number;
 	waveCleared: boolean;
 	gameOver: boolean;
 }

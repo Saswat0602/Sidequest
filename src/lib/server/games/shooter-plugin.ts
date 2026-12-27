@@ -5,6 +5,7 @@ import {
 	SHOOTER_ARENAS
 } from '#lib/games/shooter/game/arenas.js';
 import {
+	BOSS_MINIONS_PER_WAVE,
 	computeMinimumShooterRunMs,
 	computeShooterMaxPlausibleScore,
 	computeWaveTotalEnemies,
@@ -172,7 +173,9 @@ export const shooterServerPlugin: GameServerPlugin = {
 		}
 
 		const clearedKills = minKillsThroughWaves(wavesCleared);
-		const maxKills = clearedKills + (wave > wavesCleared ? computeWaveTotalEnemies(wave) : 0);
+		const bossMinionCap = Math.floor(wave / 5) * BOSS_MINIONS_PER_WAVE;
+		const maxKills =
+			clearedKills + (wave > wavesCleared ? computeWaveTotalEnemies(wave) : 0) + bossMinionCap;
 		if (wave > wavesCleared + 1 || kills < clearedKills || kills > maxKills) {
 			return null;
 		}

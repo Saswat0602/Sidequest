@@ -37,6 +37,8 @@ export interface InternalEnemy extends EnemySnapshot {
 	spawnTimer: number;
 	strafeSign: number;
 	strafeTimer: number;
+	staggerTimer: number;
+	bossSummoned: boolean;
 }
 
 export interface InternalProjectile extends ProjectileSnapshot {
@@ -96,6 +98,7 @@ export function createShooterPools(): ShooterPools {
 			hitFlash: 0,
 			telegraphRatio: 0,
 			spawnRatio: 0,
+			bossPhase: 0,
 			hp: 0,
 			maxHp: 46,
 			knockVx: 0,
@@ -105,7 +108,9 @@ export function createShooterPools(): ShooterPools {
 			charge: 0,
 			spawnTimer: 0,
 			strafeSign: 1,
-			strafeTimer: 1.5
+			strafeTimer: 1.5,
+			staggerTimer: 0,
+			bossSummoned: false
 		});
 	}
 
@@ -209,6 +214,10 @@ export function createShooterPools(): ShooterPools {
 			pickedUp: null,
 			dodged: false,
 			playerHurt: false,
+			bossEnraged: false,
+			bossDefeated: false,
+			bossX: 0,
+			bossY: 0,
 			waveCleared: false,
 			gameOver: false
 		}
@@ -286,6 +295,8 @@ export function clearEventsInPlace(events: ShooterStepEvents): void {
 	events.pickedUp = null;
 	events.dodged = false;
 	events.playerHurt = false;
+	events.bossEnraged = false;
+	events.bossDefeated = false;
 	events.waveCleared = false;
 	events.gameOver = false;
 }

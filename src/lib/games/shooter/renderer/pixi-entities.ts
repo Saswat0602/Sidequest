@@ -156,6 +156,24 @@ export function drawEnemyActor(
 			.fill({ color: 0x2c343d })
 			.stroke({ width: 1.5, color: p.playerStroke });
 		traceRotBox(g, ex, ey, cos, sin, 4, -5, 4, 10).fill({ color: 0xf59e0b });
+	} else if (e.kind === 'sniper') {
+		// Sleek hooded marksman + extended precision barrel + laser optic
+		g.moveTo(rx(ex, 12, 0, cos, sin), ry(ey, 12, 0, cos, sin))
+			.lineTo(rx(ex, -10, -13, cos, sin), ry(ey, -10, -13, cos, sin))
+			.lineTo(rx(ex, -15, 0, cos, sin), ry(ey, -15, 0, cos, sin))
+			.lineTo(rx(ex, -10, 13, cos, sin), ry(ey, -10, 13, cos, sin))
+			.closePath()
+			.fill({ color: fill })
+			.stroke({ width: 2, color: p.playerStroke });
+		// Long marksman rifle barrel
+		traceRotBox(g, ex, ey, cos, sin, 2, -2, 27, 4)
+			.fill({ color: 0x202329 })
+			.stroke({ width: 1.2, color: p.playerStroke });
+		traceRotBox(g, ex, ey, cos, sin, 10, -3.5, 6, 7).fill({ color: 0x3b4d5e });
+		// Laser emitter lens
+		traceRotBox(g, ex, ey, cos, sin, 26, -1.5, 4, 3).fill({ color: 0xe05a55 });
+		// Visor diamond
+		traceRotBox(g, ex, ey, cos, sin, -2, -3.5, 5, 7).fill({ color: 0xd8b4fe });
 	} else {
 		// Heavy shielded juggernaut mech: chamfered hull + front ballistic shield + twin cannons
 		g.moveTo(rx(ex, -18, -19, cos, sin), ry(ey, -18, -19, cos, sin))

@@ -19,6 +19,7 @@ import type {
 import type { EnemyKind, PlayerSnapshot, ShooterArenaDef } from '#lib/games/shooter/game/types.js';
 import {
 	BARREL_RADIUS,
+	BOSS_ENRAGED_STAGGER_SEC,
 	ENEMY_SPAWN_DELAY_SEC,
 	ENEMY_SPECS,
 	BOMBER_RADIUS,
@@ -26,7 +27,8 @@ import {
 	MAX_BARRELS,
 	MAX_ENEMIES,
 	MAX_PROJECTILES,
-	PLAYER_RADIUS
+	PLAYER_RADIUS,
+	SNIPER_LOCK_SEC
 } from '#lib/games/shooter/game/weapons.js';
 
 export interface CombatCallbacks {
@@ -39,6 +41,7 @@ export interface CombatCallbacks {
 		fromBarrel: boolean
 	) => void;
 	readonly onPlayerHit: (amount: number) => void;
+	readonly onBossEnraged?: (x: number, y: number) => void;
 }
 
 const rayEndScratch = { x: 0, y: 0 };
@@ -112,9 +115,32 @@ export function applyDamageToEnemyAt(
 	e.knockVy += dirY * knockback;
 	pools.events.hitEnemy = true;
 	pools.events.hitX = e.x;
+	if (e.kind === 'juggernaut' && e.bossPhase <= 1 && e.hp > 0 && e.hp <= e.maxHp * 0.5) {
+		e.bossPhase = 2;
+		e.staggerTimer = BOSS_ENRAGED_STAGGER_SEC;
+		e.windup = 0;
+		e.charge = 0;
+		e.telegraphRatio = 0;
+		e.shootTimer = 0.7;
+		pools.events.bossEnraged = true;
+		pools.events.bossX = e.x;
+		pools.events.bossY = e.y;
+		if (!e.bossSummoned) {
+			e.bossSummoned = true;
+			cb.onBossEnraged?.(e.x, e.y);
+		}
+	}
 	if (e.hp > 0) return;
 
 	e.active = false;
+	if (e.kind === 'juggernaut') {
+		spawnExplosionInPool(pools, e.x, e.y, 136);
+		spawnExplosionInPool(pools, e.x - 24, e.y + 18, 92);
+		spawnExplosionInPool(pools, e.x + 26, e.y - 16, 92);
+		pools.events.bossDefeated = true;
+		pools.events.bossX = e.x;
+		pools.events.bossY = e.y;
+	}
 	if (heavy || e.kind === 'juggernaut') pools.events.heavyKill = true;
 	if (isCrit) {
 		pools.events.critKill = true;
@@ -282,6 +308,11 @@ export function stepEnemiesCombat(
 		}
 		e.spawnRatio = 0;
 		if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 6);
+		if (e.staggerTimer > 0) {
+			e.staggerTimer = Math.max(0, e.staggerTimer - dt);
+			e.hitFlash = Math.max(e.hitFlash, 0.55);
+			continue;
+		}
 
 		const spec = ENEMY_SPECS[e.kind];
 		const dx = player.x - e.x;
@@ -299,8 +330,8 @@ export function stepEnemiesCombat(
 
 		const hasLos = hasLineOfSight(e.x, e.y, player.x, player.y, arena);
 		if (
-			(e.kind === 'bomber' || e.kind === 'juggernaut') &&
-			stepSpecial(pools, e, arena, dt, dist, hasLos, cb)
+			(e.kind === 'bomber' || e.kind === 'juggernaut' || e.kind === 'sniper') &&
+			stepSpecial(pools, e, arena, player, dt, dist, hasLos, cb)
 		)
 			continue;
 		let speedScale = 1;
@@ -347,7 +378,7 @@ export function stepEnemiesCombat(
 		if (e.kind === 'bomber' || e.kind === 'juggernaut') continue;
 		if (dist <= e.radius + PLAYER_RADIUS) cb.onPlayerHit(spec.touchDamage);
 
-		if (spec.shootCooldownSec > 0) {
+		if (spec.shootCooldownSec > 0 && e.kind !== 'sniper') {
 			e.shootTimer -= dt;
 			e.telegraphRatio = e.shootTimer < 0.38 ? Math.max(0, 1 - e.shootTimer / 0.38) : 0;
 			if (e.shootTimer <= 0 && hasLos) {
@@ -425,28 +456,76 @@ function fireEnemyBolts(
 
 const WINDUP_SEC = 0.65;
 const CHARGE_SEC = 0.4;
+const ENRAGED_CHARGE_SEC = 0.32;
+
+function stepSniperSpecial(
+	pools: ShooterPools,
+	e: InternalEnemy,
+	player: PlayerSnapshot,
+	dt: number,
+	los: boolean
+): boolean {
+	const spec = ENEMY_SPECS.sniper;
+	if (!e.windup) {
+		e.shootTimer = Math.max(0, e.shootTimer - dt);
+		if (!los || e.shootTimer > 0) return false;
+		e.windup = SNIPER_LOCK_SEC;
+	}
+	// Track player during first 0.45s, then lock angle for final 0.35s dodge window
+	if (e.windup > 0.35 && los) {
+		e.aimAngle = Math.atan2(player.y - e.y, player.x - e.x);
+	}
+	e.windup = Math.max(0, e.windup - dt);
+	e.telegraphRatio = 1 - e.windup / SNIPER_LOCK_SEC;
+	if (e.windup > 0) return true;
+	e.telegraphRatio = 0;
+	const ax = Math.cos(e.aimAngle);
+	const ay = Math.sin(e.aimAngle);
+	spawnProjectileInPool(
+		pools,
+		false,
+		e.x + ax * e.radius,
+		e.y + ay * e.radius,
+		ax * spec.projectileSpeed,
+		ay * spec.projectileSpeed,
+		4.2,
+		0xe05a55,
+		spec.projectileDamage,
+		1,
+		0,
+		1200,
+		0
+	);
+	e.shootTimer = spec.shootCooldownSec;
+	return true;
+}
 
 function stepSpecial(
 	pools: ShooterPools,
 	e: InternalEnemy,
 	arena: ShooterArenaDef,
+	player: PlayerSnapshot,
 	dt: number,
 	dist: number,
 	los: boolean,
 	cb: CombatCallbacks
 ): boolean {
+	if (e.kind === 'sniper') return stepSniperSpecial(pools, e, player, dt, los);
 	const bomber = e.kind === 'bomber';
+	const enraged = e.kind === 'juggernaut' && e.bossPhase === 2;
 	const spec = ENEMY_SPECS[e.kind];
+	const chargeDur = enraged ? ENRAGED_CHARGE_SEC : CHARGE_SEC;
 	if (e.charge > 0) {
-		const step = (Math.min(dt, e.charge) * CHARGE_DISTANCE) / CHARGE_SEC;
+		const step = (Math.min(dt, e.charge) * CHARGE_DISTANCE) / chargeDur;
 		e.x += Math.cos(e.aimAngle) * step;
 		e.y += Math.sin(e.aimAngle) * step;
 		resolveCircleArenaCollision(e, e.radius, arena);
 		if (dist <= e.radius + PLAYER_RADIUS) cb.onPlayerHit(spec.touchDamage);
 		e.charge = Math.max(0, e.charge - dt);
 		if (!e.charge) {
-			for (let i = 0; i < 12; i++) {
-				const angle = (i * Math.PI) / 6;
+			const boltCount = enraged ? 16 : 12;
+			for (let i = 0; i < boltCount; i++) {
+				const angle = (i * Math.PI * 2) / boltCount;
 				spawnProjectileInPool(
 					pools,
 					false,
@@ -463,7 +542,7 @@ function stepSpecial(
 					0
 				);
 			}
-			e.shootTimer = spec.shootCooldownSec;
+			e.shootTimer = enraged ? spec.shootCooldownSec * 0.68 : spec.shootCooldownSec;
 		}
 		return true;
 	}
@@ -481,6 +560,6 @@ function stepSpecial(
 		if (los && dist <= BOMBER_RADIUS) cb.onPlayerHit(spec.touchDamage);
 		e.active = false;
 		cb.onEnemyKilled(e.kind, e.x, e.y, false, false);
-	} else e.charge = CHARGE_SEC;
+	} else e.charge = chargeDur;
 	return true;
 }

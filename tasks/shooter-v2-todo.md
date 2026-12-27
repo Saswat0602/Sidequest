@@ -70,13 +70,13 @@ Source plan: [`tasks/shooter-v2-plan.md`](./shooter-v2-plan.md)
 
 **Acceptance criteria:**
 
-- [ ] `sniper` locks aim with a visible warning line for `0.8s` before firing a high-speed bolt.
-- [ ] `juggernaut` transitions cleanly at `<= 50%` HP into Phase 2 without stalling even under burst railgun damage.
-- [ ] `rules.ts` & `shooter-plugin.ts` validate `sniper` kills & boss phase bonuses cleanly.
+- [x] `sniper` locks aim with a visible warning line for `0.8s` before firing a high-speed bolt.
+- [x] `juggernaut` transitions cleanly at `<= 50%` HP into Phase 2 without stalling even under burst railgun damage.
+- [x] `rules.ts` & `shooter-plugin.ts` validate `sniper` kills & boss phase bonuses cleanly.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/shooter/special-enemies.test.ts tests/unit/server/shooter-plugin.test.ts`
+- [x] Tests pass: `npm run test:unit -- tests/unit/shooter/special-enemies.test.ts tests/unit/server/shooter-plugin.test.ts`
 
 **Dependencies:** Task S2
 
@@ -94,8 +94,8 @@ Source plan: [`tasks/shooter-v2-plan.md`](./shooter-v2-plan.md)
 
 ### Checkpoint 1: After Tasks S1–S3
 
-- [ ] `npm run verify:game -- shooter` passes (check, lint, unit, Chromium E2E, chunks)
-- [ ] Verify enemies navigate around cover and spread apart cleanly in real gameplay
+- [x] `npm run verify:game -- shooter` passes (check, lint, unit, Chromium E2E, chunks)
+- [x] Verify enemies navigate around cover and spread apart cleanly in real gameplay
 
 ---
 

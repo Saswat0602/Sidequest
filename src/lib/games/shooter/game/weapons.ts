@@ -195,6 +195,20 @@ export const ENEMY_SPECS: Readonly<Record<EnemyKind, EnemySpec>> = {
 		preferredRange: 0,
 		colorHex: 0xc7642e
 	},
+	sniper: {
+		kind: 'sniper',
+		label: 'Sniper',
+		radius: 15,
+		maxHp: 68,
+		speed: 112,
+		touchDamage: 12,
+		scoreValue: 230,
+		shootCooldownSec: 3.1,
+		projectileSpeed: 980,
+		projectileDamage: 24,
+		preferredRange: 440,
+		colorHex: 0x7a4f96
+	},
 	juggernaut: {
 		kind: 'juggernaut',
 		label: 'Juggernaut',
@@ -218,3 +232,5 @@ export function isWeaponId(value: unknown): value is WeaponId {
 export const BOMBER_RADIUS = 106;
 export const CHARGE_DISTANCE = 340;
 export const ENEMY_SPAWN_DELAY_SEC = 0.9;
+export const SNIPER_LOCK_SEC = 0.8;
+export const BOSS_ENRAGED_STAGGER_SEC = 0.55;

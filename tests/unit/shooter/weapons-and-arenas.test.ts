@@ -50,6 +50,7 @@ describe('Shooter weapon specs & arena layouts', () => {
 			'bruiser',
 			'shielder',
 			'bomber',
+			'sniper',
 			'juggernaut'
 		]);
 	});
