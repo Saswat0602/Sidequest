@@ -243,12 +243,12 @@ Plan doc: [tasks/space-waves-v2-plan.md](./space-waves-v2-plan.md)
 **Description:** Separate ownership/equipping (`SKIN`) from purchasing (`SHOP`), both featuring the live `sw-preview.ts` stage, icon tabs (`Trails`, `Arrows`, `Colors`), `★` premium/milestone corner badges, `LV.X` badges for level-up unlocks, diamond prices (`free`, `500–8,000 ♦`), and top-left `← Back` + cross-navigation shortcut (`SHOP ↔ SKIN`). Add a concise Level-Up reward toast when completing runs.
 
 **Acceptance criteria:**
-- [ ] Players can unlock skins via **either** reaching `LV.X` **or** buying with diamonds in `SHOP`.
-- [ ] `SKIN` displays owned items bright, locked items dimmed with exact requirement label.
-- [ ] Buying or leveling up unlocks and equips cleanly, persisting across reloads.
+- [x] Players can unlock skins via **either** reaching `LV.X` **or** buying with diamonds in `SHOP`.
+- [x] `SKIN` displays owned items bright, locked items dimmed with exact requirement label.
+- [x] Buying or leveling up unlocks and equips cleanly, persisting across reloads.
 
 **Verification:**
-- [ ] `npm run check && npm run verify:game -- space-waves`
+- [x] `npm run check && npm run verify:game -- space-waves`
 
 **Dependencies:** Task 9
 

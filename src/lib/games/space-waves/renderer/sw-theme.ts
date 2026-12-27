@@ -585,6 +585,209 @@ const SW_CSS = `
 	text-align: center;
 	color: #f4f4f1;
 }
+.sw-cos-overlay {
+	position: absolute;
+	inset: 0;
+	z-index: 14;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 16px 20px;
+	background: linear-gradient(180deg, rgba(10, 14, 24, 0.84) 0%, rgba(10, 14, 24, 0.94) 100%);
+	color: #f4f4f1;
+	overflow: hidden;
+}
+.sw-cos-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+.sw-cos-icon-btn {
+	cursor: pointer;
+	width: 38px;
+	height: 38px;
+	border-radius: 6px;
+	border: 1px solid rgba(255, 255, 255, 0.45);
+	background: rgba(16, 20, 30, 0.85);
+	color: #f8fafc;
+	font-size: 16px;
+	font-weight: 800;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 6px;
+}
+.sw-cos-icon-btn:hover {
+	border-color: var(--sw-accent, #68c3c9);
+}
+.sw-cos-icon-btn img {
+	width: 22px;
+	height: 22px;
+	display: block;
+}
+.sw-cos-title {
+	margin: 0;
+	font-size: 22px;
+	font-weight: 800;
+	letter-spacing: 0.12em;
+	color: #ffffff;
+}
+.sw-cos-body {
+	flex: 1;
+	min-height: 0;
+	display: grid;
+	grid-template-columns: 220px minmax(0, 1fr);
+	gap: 18px;
+	align-items: start;
+}
+.sw-cos-preview-col {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	position: sticky;
+	top: 0;
+}
+.sw-cos-grid-col {
+	min-height: 0;
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+.sw-cos-tabs {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 6px;
+}
+.sw-cos-tab {
+	cursor: pointer;
+	border-radius: 5px;
+	border: 1px solid rgba(255, 255, 255, 0.4);
+	background: rgba(18, 22, 32, 0.72);
+	color: #e2e8f0;
+	padding: 9px 10px;
+	font-size: 12px;
+	font-weight: 800;
+	letter-spacing: 0.05em;
+}
+.sw-cos-tab-active {
+	background: #ffffff;
+	border-color: #ffffff;
+	color: #0f172a;
+}
+.sw-cos-grid {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+	gap: 8px;
+	padding-right: 4px;
+	align-content: start;
+}
+.sw-cos-tile {
+	position: relative;
+	cursor: pointer;
+	aspect-ratio: 1;
+	border-radius: 6px;
+	border: 1px solid rgba(255, 255, 255, 0.24);
+	background: rgba(255, 255, 255, 0.08);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	padding: 6px;
+	color: #ffffff;
+}
+.sw-cos-tile-shop {
+	aspect-ratio: auto;
+	min-height: 82px;
+}
+.sw-cos-tile:hover {
+	border-color: var(--sw-accent, #68c3c9);
+	background: rgba(255, 255, 255, 0.14);
+}
+.sw-cos-tile-equipped {
+	border: 2px solid #ffffff;
+	background: rgba(255, 255, 255, 0.2);
+}
+.sw-cos-tile-locked {
+	opacity: 0.5;
+}
+.sw-cos-tile-img,
+.sw-cos-swatch-canvas {
+	width: 44px;
+	height: 44px;
+	display: block;
+}
+.sw-cos-color-swatch {
+	width: 40px;
+	height: 40px;
+	border-radius: 4px;
+	border: 1px solid rgba(255, 255, 255, 0.4);
+	display: block;
+}
+.sw-cos-star {
+	position: absolute;
+	top: 2px;
+	right: 4px;
+	font-size: 11px;
+	color: #fde047;
+	line-height: 1;
+}
+.sw-cos-lv {
+	position: absolute;
+	bottom: 2px;
+	left: 50%;
+	transform: translateX(-50%);
+	font-size: 9px;
+	font-weight: 800;
+	letter-spacing: 0.04em;
+	color: #e2e8f0;
+	background: rgba(15, 23, 42, 0.85);
+	padding: 1px 4px;
+	border-radius: 3px;
+	white-space: nowrap;
+}
+.sw-cos-price {
+	font-size: 11px;
+	font-weight: 800;
+	font-variant-numeric: tabular-nums;
+	color: #f8fafc;
+}
+.sw-toast {
+	position: absolute;
+	top: 56px;
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 30;
+	background: rgba(16, 20, 30, 0.96);
+	border: 1px solid #e5b96a;
+	color: #fef08a;
+	padding: 8px 16px;
+	border-radius: 6px;
+	font-size: 12px;
+	font-weight: 800;
+	letter-spacing: 0.05em;
+	pointer-events: none;
+	white-space: nowrap;
+}
+@media (max-width: 720px) {
+	.sw-cos-overlay {
+		padding: 10px 12px;
+		gap: 10px;
+	}
+	.sw-cos-body {
+		grid-template-columns: 1fr;
+		overflow-y: auto;
+	}
+	.sw-cos-preview-col {
+		position: static;
+	}
+}
 @media (max-width: 720px) {
 	.sw-dash-overlay {
 		padding: 10px 12px;

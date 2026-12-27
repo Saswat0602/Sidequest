@@ -212,9 +212,17 @@ test.describe('Space Waves (240 Hz PixiJS v8 Precision Arcade)', () => {
 		await page.getByRole('button', { name: /Emerald/i }).click();
 		await expect(page.getByRole('button', { name: /Emerald/i })).toContainText('Equipped');
 
-		// Return to Dashboard -> Select Level -> unlock Singularity (2,000)
+		// Return to Dashboard -> open SKIN Wardrobe -> verify preview -> jump back to Dashboard
 		await page.getByRole('button', { name: 'Back' }).click();
 		await expect(page.getByTestId('sw-dashboard-overlay')).toBeVisible();
+		await page.getByTestId('sw-dash-skin-btn').click();
+		await expect(page.getByTestId('sw-skin-overlay')).toBeVisible();
+		await expect(page.getByTestId('sw-preview-stage')).toBeVisible();
+		await page.screenshot({ path: `${ARTIFACT_DIR}/space-waves-skin.png` });
+		await page.getByTestId('sw-skin-back-btn').click();
+		await expect(page.getByTestId('sw-dashboard-overlay')).toBeVisible();
+
+		// Select Level -> unlock Singularity (2,000)
 		await page.getByTestId('sw-dash-select-level-btn').click();
 		await page.getByRole('button', { name: /Singularity/i }).click();
 		await page.getByRole('button', { name: /Unlock \(2000/i }).click();
