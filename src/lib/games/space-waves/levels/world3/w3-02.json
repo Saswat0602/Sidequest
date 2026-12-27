@@ -41,6 +41,13 @@
 			"slideable": false
 		},
 		{
+			"id": "d1",
+			"type": "diamond",
+			"x": 31,
+			"y": 7.7,
+			"r": 0.45
+		},
+		{
 			"id": "sp1",
 			"type": "spike",
 			"x": 35,
@@ -48,13 +55,6 @@
 			"w": 1,
 			"h": 1,
 			"orientation": "down"
-		},
-		{
-			"id": "d1",
-			"type": "diamond",
-			"x": 31,
-			"y": 7.7,
-			"r": 0.45
 		},
 		{
 			"id": "sw2",
@@ -105,6 +105,14 @@
 			"r": 0.45
 		},
 		{
+			"id": "v2_ss_1",
+			"type": "spikeStrip",
+			"x": 77,
+			"y": 0.5,
+			"count": 5,
+			"orientation": "up"
+		},
+		{
 			"id": "s5",
 			"type": "slope45",
 			"x": 81,
@@ -136,6 +144,13 @@
 				"freqHz": 0.54,
 				"phase": 4.199999999999999
 			}
+		},
+		{
+			"id": "v2_sc_0",
+			"type": "starCoin",
+			"x": 99,
+			"y": 2.9,
+			"r": 0.55
 		},
 		{
 			"id": "p7",
@@ -221,6 +236,14 @@
 			"slideable": false
 		},
 		{
+			"id": "v2_ss_3",
+			"type": "spikeStrip",
+			"x": 159,
+			"y": 0.5,
+			"count": 4,
+			"orientation": "up"
+		},
+		{
 			"id": "b12a",
 			"type": "block",
 			"x": 172,
@@ -239,6 +262,13 @@
 			"slideable": false
 		},
 		{
+			"id": "v2_sc_1",
+			"type": "starCoin",
+			"x": 181,
+			"y": 9.1,
+			"r": 0.55
+		},
+		{
 			"id": "s13",
 			"type": "slope45",
 			"x": 185,
@@ -249,6 +279,13 @@
 			"slideable": false
 		},
 		{
+			"id": "d13",
+			"type": "diamond",
+			"x": 187,
+			"y": 5.3,
+			"r": 0.45
+		},
+		{
 			"id": "sp13",
 			"type": "spike",
 			"x": 191,
@@ -256,13 +293,6 @@
 			"w": 1,
 			"h": 1,
 			"orientation": "down"
-		},
-		{
-			"id": "d13",
-			"type": "diamond",
-			"x": 187,
-			"y": 5.3,
-			"r": 0.45
 		},
 		{
 			"id": "sw14",
@@ -295,5 +325,6 @@
 			"w": 1,
 			"h": 12
 		}
-	]
+	],
+	"themePaletteId": "lava-core"
 }

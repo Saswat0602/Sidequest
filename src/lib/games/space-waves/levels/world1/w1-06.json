@@ -41,6 +41,13 @@
 			"slideable": true
 		},
 		{
+			"id": "d1",
+			"type": "diamond",
+			"x": 34,
+			"y": 7.7,
+			"r": 0.45
+		},
+		{
 			"id": "sp1",
 			"type": "spike",
 			"x": 38,
@@ -50,11 +57,12 @@
 			"orientation": "down"
 		},
 		{
-			"id": "d1",
-			"type": "diamond",
-			"x": 34,
-			"y": 7.7,
-			"r": 0.45
+			"id": "v2_ss_0",
+			"type": "spikeStrip",
+			"x": 44,
+			"y": 10.65,
+			"count": 5,
+			"orientation": "down"
 		},
 		{
 			"id": "sw2",
@@ -98,6 +106,14 @@
 			"r": 0.45
 		},
 		{
+			"id": "v2_ss_1",
+			"type": "spikeStrip",
+			"x": 85,
+			"y": 0.5,
+			"count": 3,
+			"orientation": "up"
+		},
+		{
 			"id": "s5",
 			"type": "slope45",
 			"x": 92,
@@ -115,6 +131,13 @@
 			"w": 1,
 			"h": 1,
 			"orientation": "down"
+		},
+		{
+			"id": "v2_sc_0",
+			"type": "starCoin",
+			"x": 103,
+			"y": 2.9,
+			"r": 0.55
 		},
 		{
 			"id": "sw6",
@@ -177,6 +200,14 @@
 			"orientation": "down"
 		},
 		{
+			"id": "v2_ss_3",
+			"type": "spikeStrip",
+			"x": 167,
+			"y": 0.5,
+			"count": 5,
+			"orientation": "up"
+		},
+		{
 			"id": "sw10",
 			"type": "saw",
 			"x": 169,
@@ -200,6 +231,13 @@
 			"slideable": true
 		},
 		{
+			"id": "v2_sc_1",
+			"type": "starCoin",
+			"x": 191,
+			"y": 9.1,
+			"r": 0.55
+		},
+		{
 			"id": "b12a",
 			"type": "block",
 			"x": 197,
@@ -218,6 +256,14 @@
 			"slideable": true
 		},
 		{
+			"id": "v2_ss_4",
+			"type": "spikeStrip",
+			"x": 208,
+			"y": 10.65,
+			"count": 3,
+			"orientation": "down"
+		},
+		{
 			"id": "s13",
 			"type": "slope45",
 			"x": 212,
@@ -226,6 +272,13 @@
 			"h": 4,
 			"orientation": "br",
 			"slideable": true
+		},
+		{
+			"id": "d13",
+			"type": "diamond",
+			"x": 214,
+			"y": 6.5,
+			"r": 0.45
 		},
 		{
 			"id": "sp13",
@@ -237,13 +290,6 @@
 			"orientation": "down"
 		},
 		{
-			"id": "d13",
-			"type": "diamond",
-			"x": 214,
-			"y": 6.5,
-			"r": 0.45
-		},
-		{
 			"id": "fin",
 			"type": "finishLine",
 			"x": 245,
@@ -251,5 +297,6 @@
 			"w": 1,
 			"h": 12
 		}
-	]
+	],
+	"themePaletteId": "deep-space"
 }

@@ -41,6 +41,13 @@
 			"slideable": true
 		},
 		{
+			"id": "d1",
+			"type": "diamond",
+			"x": 37,
+			"y": 6.8,
+			"r": 0.45
+		},
+		{
 			"id": "sp1",
 			"type": "miniSpike",
 			"x": 41,
@@ -50,11 +57,12 @@
 			"orientation": "down"
 		},
 		{
-			"id": "d1",
-			"type": "diamond",
-			"x": 37,
-			"y": 6.8,
-			"r": 0.45
+			"id": "v2_ss_0",
+			"type": "spikeStrip",
+			"x": 44,
+			"y": 0.5,
+			"count": 5,
+			"orientation": "up"
 		},
 		{
 			"id": "sw2",
@@ -136,6 +144,14 @@
 				"freqHz": 0.43,
 				"phase": 4.199999999999999
 			}
+		},
+		{
+			"id": "v2_ss_2",
+			"type": "spikeStrip",
+			"x": 112,
+			"y": 0.5,
+			"count": 4,
+			"orientation": "up"
 		},
 		{
 			"id": "p7",
@@ -221,6 +237,14 @@
 			"slideable": true
 		},
 		{
+			"id": "v2_ss_4",
+			"type": "spikeStrip",
+			"x": 180,
+			"y": 0.5,
+			"count": 3,
+			"orientation": "up"
+		},
+		{
 			"id": "b12a",
 			"type": "block",
 			"x": 189,
@@ -249,6 +273,13 @@
 			"slideable": true
 		},
 		{
+			"id": "d13",
+			"type": "diamond",
+			"x": 205,
+			"y": 5.6,
+			"r": 0.45
+		},
+		{
 			"id": "sp13",
 			"type": "miniSpike",
 			"x": 209,
@@ -258,11 +289,12 @@
 			"orientation": "down"
 		},
 		{
-			"id": "d13",
-			"type": "diamond",
-			"x": 205,
-			"y": 5.6,
-			"r": 0.45
+			"id": "v2_ss_5",
+			"type": "spikeStrip",
+			"x": 214,
+			"y": 10.65,
+			"count": 4,
+			"orientation": "down"
 		},
 		{
 			"id": "sw14",
@@ -353,5 +385,6 @@
 			"w": 1,
 			"h": 12
 		}
-	]
+	],
+	"themePaletteId": "violet-void"
 }

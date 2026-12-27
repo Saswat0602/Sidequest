@@ -31,6 +31,14 @@
 			"slideable": false
 		},
 		{
+			"id": "v2_ss_0",
+			"type": "spikeStrip",
+			"x": 28,
+			"y": 10.65,
+			"count": 3,
+			"orientation": "down"
+		},
+		{
 			"id": "s1",
 			"type": "slope45",
 			"x": 34,
@@ -41,6 +49,13 @@
 			"slideable": false
 		},
 		{
+			"id": "d1",
+			"type": "diamond",
+			"x": 36,
+			"y": 6.9,
+			"r": 0.45
+		},
+		{
 			"id": "sp1",
 			"type": "miniSpike",
 			"x": 40,
@@ -48,13 +63,6 @@
 			"w": 1,
 			"h": 0.5,
 			"orientation": "down"
-		},
-		{
-			"id": "d1",
-			"type": "diamond",
-			"x": 36,
-			"y": 6.9,
-			"r": 0.45
 		},
 		{
 			"id": "sw2",
@@ -77,6 +85,14 @@
 			"w": 5,
 			"h": 4,
 			"slideable": false
+		},
+		{
+			"id": "v2_ss_1",
+			"type": "spikeStrip",
+			"x": 69,
+			"y": 0.5,
+			"count": 4,
+			"orientation": "up"
 		},
 		{
 			"id": "b4a",
@@ -136,6 +152,14 @@
 			}
 		},
 		{
+			"id": "v2_ss_2",
+			"type": "spikeStrip",
+			"x": 110,
+			"y": 10.65,
+			"count": 5,
+			"orientation": "down"
+		},
+		{
 			"id": "p7",
 			"type": "block",
 			"x": 118,
@@ -178,6 +202,21 @@
 			"h": 4,
 			"orientation": "br",
 			"slideable": false
+		},
+		{
+			"id": "v2_sc_0",
+			"type": "starCoin",
+			"x": 147,
+			"y": 2.9,
+			"r": 0.55
+		},
+		{
+			"id": "v2_ss_3",
+			"type": "spikeStrip",
+			"x": 151,
+			"y": 0.5,
+			"count": 3,
+			"orientation": "up"
 		},
 		{
 			"id": "sp9",
@@ -246,6 +285,13 @@
 			"slideable": false
 		},
 		{
+			"id": "d13",
+			"type": "diamond",
+			"x": 204,
+			"y": 4.5,
+			"r": 0.45
+		},
+		{
 			"id": "sp13",
 			"type": "miniSpike",
 			"x": 208,
@@ -253,13 +299,6 @@
 			"w": 1,
 			"h": 0.5,
 			"orientation": "down"
-		},
-		{
-			"id": "d13",
-			"type": "diamond",
-			"x": 204,
-			"y": 4.5,
-			"r": 0.45
 		},
 		{
 			"id": "sw14",
@@ -282,6 +321,14 @@
 			"w": 5,
 			"h": 4,
 			"slideable": false
+		},
+		{
+			"id": "v2_ss_5",
+			"type": "spikeStrip",
+			"x": 233,
+			"y": 0.5,
+			"count": 5,
+			"orientation": "up"
 		},
 		{
 			"id": "b16a",
@@ -476,5 +523,6 @@
 			"x": 330,
 			"y": 6
 		}
-	]
+	],
+	"themePaletteId": "singularity"
 }

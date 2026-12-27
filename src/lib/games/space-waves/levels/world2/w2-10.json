@@ -31,6 +31,14 @@
 			"slideable": true
 		},
 		{
+			"id": "v2_ss_0",
+			"type": "spikeStrip",
+			"x": 28,
+			"y": 10.65,
+			"count": 3,
+			"orientation": "down"
+		},
+		{
 			"id": "s1",
 			"type": "slope45",
 			"x": 35,
@@ -41,6 +49,13 @@
 			"slideable": true
 		},
 		{
+			"id": "d1",
+			"type": "diamond",
+			"x": 37,
+			"y": 7.7,
+			"r": 0.45
+		},
+		{
 			"id": "sp1",
 			"type": "miniSpike",
 			"x": 41,
@@ -48,13 +63,6 @@
 			"w": 1,
 			"h": 0.5,
 			"orientation": "down"
-		},
-		{
-			"id": "d1",
-			"type": "diamond",
-			"x": 37,
-			"y": 7.7,
-			"r": 0.45
 		},
 		{
 			"id": "sw2",
@@ -78,6 +86,14 @@
 			"w": 5,
 			"h": 4,
 			"slideable": true
+		},
+		{
+			"id": "v2_ss_1",
+			"type": "spikeStrip",
+			"x": 69,
+			"y": 0.5,
+			"count": 4,
+			"orientation": "up"
 		},
 		{
 			"id": "b4a",
@@ -138,6 +154,14 @@
 			}
 		},
 		{
+			"id": "v2_ss_2",
+			"type": "spikeStrip",
+			"x": 110,
+			"y": 10.65,
+			"count": 5,
+			"orientation": "down"
+		},
+		{
 			"id": "p7",
 			"type": "block",
 			"x": 119,
@@ -172,6 +196,13 @@
 			"slideable": true
 		},
 		{
+			"id": "v2_sc_0",
+			"type": "starCoin",
+			"x": 142,
+			"y": 2.9,
+			"r": 0.55
+		},
+		{
 			"id": "s9",
 			"type": "slope45",
 			"x": 147,
@@ -180,6 +211,14 @@
 			"h": 4,
 			"orientation": "br",
 			"slideable": true
+		},
+		{
+			"id": "v2_ss_3",
+			"type": "spikeStrip",
+			"x": 151,
+			"y": 0.5,
+			"count": 3,
+			"orientation": "up"
 		},
 		{
 			"id": "sp9",
@@ -221,6 +260,13 @@
 			"slideable": true
 		},
 		{
+			"id": "v2_mine_0",
+			"type": "orbMine",
+			"x": 186,
+			"y": 9.8,
+			"r": 0.62
+		},
+		{
 			"id": "b12a",
 			"type": "block",
 			"x": 189,
@@ -249,6 +295,13 @@
 			"slideable": true
 		},
 		{
+			"id": "d13",
+			"type": "diamond",
+			"x": 205,
+			"y": 6.5,
+			"r": 0.45
+		},
+		{
 			"id": "sp13",
 			"type": "miniSpike",
 			"x": 209,
@@ -256,13 +309,6 @@
 			"w": 1,
 			"h": 0.5,
 			"orientation": "down"
-		},
-		{
-			"id": "d13",
-			"type": "diamond",
-			"x": 205,
-			"y": 6.5,
-			"r": 0.45
 		},
 		{
 			"id": "sw14",
@@ -286,6 +332,14 @@
 			"w": 5,
 			"h": 4,
 			"slideable": true
+		},
+		{
+			"id": "v2_ss_5",
+			"type": "spikeStrip",
+			"x": 233,
+			"y": 0.5,
+			"count": 5,
+			"orientation": "up"
 		},
 		{
 			"id": "b16a",
@@ -481,5 +535,6 @@
 			"x": 320,
 			"y": 6
 		}
-	]
+	],
+	"themePaletteId": "deep-space"
 }

@@ -321,12 +321,12 @@ Plan doc: [tasks/space-waves-v2-plan.md](./space-waves-v2-plan.md)
 **Description:** Replace formulaic 4-step templates in Worlds 1–3 & Special with authentic, varied handcrafted set-pieces inspired by screenshots 7 & 8: narrow spike-lined chutes, connected 45° diagonal caverns, flanking 3-saw clusters, oscillating gate gauntlets, and bonus `starCoin` risk-reward paths. Assign vibrant distinct hex palettes across levels (Emerald, Teal, Indigo, Crimson, Violet, Void).
 
 **Acceptance criteria:**
-- [ ] Zero consecutive stages share the same obstacle sequence.
-- [ ] `scripts/lint-space-waves-levels.mjs` passes 100% of 35 levels with `0` errors.
-- [ ] 240 Hz beam/lookahead bot clears **35/35 levels to `100%`** with exact visual↔hitbox parity.
+- [x] Zero consecutive stages share the same obstacle sequence.
+- [x] `scripts/lint-space-waves-levels.mjs` passes 100% of 35 levels with `0` errors.
+- [x] 240 Hz beam/lookahead bot clears **35/35 levels to `100%`** with exact visual↔hitbox parity.
 
 **Verification:**
-- [ ] `node scripts/lint-space-waves-levels.mjs && npx vitest run tests/unit/space-waves/runtime-integration.test.ts`
+- [x] `node scripts/lint-space-waves-levels.mjs && npx vitest run tests/unit/space-waves/runtime-integration.test.ts`
 
 **Dependencies:** Task 12
 

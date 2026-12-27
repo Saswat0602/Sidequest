@@ -41,6 +41,13 @@
 			"slideable": false
 		},
 		{
+			"id": "d1",
+			"type": "diamond",
+			"x": 31,
+			"y": 7.3,
+			"r": 0.45
+		},
+		{
 			"id": "sp1",
 			"type": "spike",
 			"x": 35,
@@ -48,13 +55,6 @@
 			"w": 1,
 			"h": 1,
 			"orientation": "down"
-		},
-		{
-			"id": "d1",
-			"type": "diamond",
-			"x": 31,
-			"y": 7.3,
-			"r": 0.45
 		},
 		{
 			"id": "sw2",
@@ -68,6 +68,14 @@
 				"freqHz": 0.42,
 				"phase": 1.8
 			}
+		},
+		{
+			"id": "v2_ss_0",
+			"type": "spikeStrip",
+			"x": 44,
+			"y": 10.65,
+			"count": 5,
+			"orientation": "down"
 		},
 		{
 			"id": "p3",
@@ -114,6 +122,14 @@
 			"slideable": false
 		},
 		{
+			"id": "v2_ss_1",
+			"type": "spikeStrip",
+			"x": 85,
+			"y": 0.5,
+			"count": 3,
+			"orientation": "up"
+		},
+		{
 			"id": "sp5",
 			"type": "spike",
 			"x": 87,
@@ -152,6 +168,13 @@
 			"r": 0.45
 		},
 		{
+			"id": "v2_sc_0",
+			"type": "starCoin",
+			"x": 111,
+			"y": 2.9,
+			"r": 0.55
+		},
+		{
 			"id": "b8a",
 			"type": "block",
 			"x": 120,
@@ -168,6 +191,14 @@
 			"w": 4,
 			"h": 4.95,
 			"slideable": false
+		},
+		{
+			"id": "v2_ss_2",
+			"type": "spikeStrip",
+			"x": 126,
+			"y": 10.65,
+			"count": 4,
+			"orientation": "down"
 		},
 		{
 			"id": "s9",
@@ -218,6 +249,14 @@
 			"slideable": false
 		},
 		{
+			"id": "v2_ss_3",
+			"type": "spikeStrip",
+			"x": 167,
+			"y": 0.5,
+			"count": 5,
+			"orientation": "up"
+		},
+		{
 			"id": "b12a",
 			"type": "block",
 			"x": 172,
@@ -246,6 +285,13 @@
 			"slideable": false
 		},
 		{
+			"id": "d13",
+			"type": "diamond",
+			"x": 187,
+			"y": 4.9,
+			"r": 0.45
+		},
+		{
 			"id": "sp13",
 			"type": "spike",
 			"x": 191,
@@ -253,13 +299,6 @@
 			"w": 1,
 			"h": 1,
 			"orientation": "down"
-		},
-		{
-			"id": "d13",
-			"type": "diamond",
-			"x": 187,
-			"y": 4.9,
-			"r": 0.45
 		},
 		{
 			"id": "sw14",
@@ -273,6 +312,21 @@
 				"freqHz": 0.42,
 				"phase": 12.6
 			}
+		},
+		{
+			"id": "v2_sc_1",
+			"type": "starCoin",
+			"x": 207,
+			"y": 9.1,
+			"r": 0.55
+		},
+		{
+			"id": "v2_ss_4",
+			"type": "spikeStrip",
+			"x": 208,
+			"y": 10.65,
+			"count": 3,
+			"orientation": "down"
 		},
 		{
 			"id": "p15",
@@ -335,5 +389,6 @@
 			"w": 1,
 			"h": 12
 		}
-	]
+	],
+	"themePaletteId": "lava-core"
 }

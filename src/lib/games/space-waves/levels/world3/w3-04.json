@@ -41,6 +41,13 @@
 			"slideable": false
 		},
 		{
+			"id": "d1",
+			"type": "diamond",
+			"x": 31,
+			"y": 5.7,
+			"r": 0.45
+		},
+		{
 			"id": "sp1",
 			"type": "spike",
 			"x": 35,
@@ -48,13 +55,6 @@
 			"w": 1,
 			"h": 1,
 			"orientation": "down"
-		},
-		{
-			"id": "d1",
-			"type": "diamond",
-			"x": 31,
-			"y": 5.7,
-			"r": 0.45
 		},
 		{
 			"id": "sw2",
@@ -115,6 +115,14 @@
 			"slideable": false
 		},
 		{
+			"id": "v2_ss_1",
+			"type": "spikeStrip",
+			"x": 83,
+			"y": 0.5,
+			"count": 4,
+			"orientation": "up"
+		},
+		{
 			"id": "sp5",
 			"type": "spike",
 			"x": 87,
@@ -154,6 +162,13 @@
 			"r": 0.45
 		},
 		{
+			"id": "v2_sc_0",
+			"type": "starCoin",
+			"x": 111,
+			"y": 2.9,
+			"r": 0.55
+		},
+		{
 			"id": "b8a",
 			"type": "block",
 			"x": 120,
@@ -189,6 +204,13 @@
 			"w": 1,
 			"h": 1,
 			"orientation": "down"
+		},
+		{
+			"id": "v2_mine_0",
+			"type": "orbMine",
+			"x": 144,
+			"y": 9.8,
+			"r": 0.62
 		},
 		{
 			"id": "sw10",
@@ -249,6 +271,13 @@
 			"slideable": false
 		},
 		{
+			"id": "d13",
+			"type": "diamond",
+			"x": 187,
+			"y": 6.9,
+			"r": 0.45
+		},
+		{
 			"id": "sp13",
 			"type": "spike",
 			"x": 191,
@@ -258,11 +287,12 @@
 			"orientation": "down"
 		},
 		{
-			"id": "d13",
-			"type": "diamond",
-			"x": 187,
-			"y": 6.9,
-			"r": 0.45
+			"id": "v2_ss_3",
+			"type": "spikeStrip",
+			"x": 193,
+			"y": 0.5,
+			"count": 3,
+			"orientation": "up"
 		},
 		{
 			"id": "sw14",
@@ -398,5 +428,6 @@
 			"x": 250,
 			"y": 6
 		}
-	]
+	],
+	"themePaletteId": "lava-core"
 }

@@ -31,6 +31,14 @@
 			"slideable": true
 		},
 		{
+			"id": "v2_ss_0",
+			"type": "spikeStrip",
+			"x": 28,
+			"y": 10.65,
+			"count": 3,
+			"orientation": "down"
+		},
+		{
 			"id": "s1",
 			"type": "slope45",
 			"x": 31,
@@ -41,6 +49,13 @@
 			"slideable": true
 		},
 		{
+			"id": "d1",
+			"type": "diamond",
+			"x": 33,
+			"y": 5.9,
+			"r": 0.45
+		},
+		{
 			"id": "sp1",
 			"type": "spike",
 			"x": 37,
@@ -48,13 +63,6 @@
 			"w": 1,
 			"h": 1,
 			"orientation": "down"
-		},
-		{
-			"id": "d1",
-			"type": "diamond",
-			"x": 33,
-			"y": 5.9,
-			"r": 0.45
 		},
 		{
 			"id": "sw2",
@@ -98,6 +106,14 @@
 			"r": 0.45
 		},
 		{
+			"id": "v2_ss_1",
+			"type": "spikeStrip",
+			"x": 83,
+			"y": 0.5,
+			"count": 4,
+			"orientation": "up"
+		},
+		{
 			"id": "s5",
 			"type": "slope45",
 			"x": 87,
@@ -122,6 +138,13 @@
 			"x": 103,
 			"y": 8.7,
 			"r": 1.25
+		},
+		{
+			"id": "v2_sc_0",
+			"type": "starCoin",
+			"x": 109,
+			"y": 2.9,
+			"r": 0.55
 		},
 		{
 			"id": "p7",
@@ -156,6 +179,21 @@
 			"w": 4,
 			"h": 3.82,
 			"slideable": true
+		},
+		{
+			"id": "v2_ss_2",
+			"type": "spikeStrip",
+			"x": 138,
+			"y": 10.65,
+			"count": 5,
+			"orientation": "down"
+		},
+		{
+			"id": "v2_mine_0",
+			"type": "orbMine",
+			"x": 141,
+			"y": 9.8,
+			"r": 0.62
 		},
 		{
 			"id": "s9",
@@ -218,6 +256,21 @@
 			"slideable": true
 		},
 		{
+			"id": "v2_ss_3",
+			"type": "spikeStrip",
+			"x": 193,
+			"y": 0.5,
+			"count": 3,
+			"orientation": "up"
+		},
+		{
+			"id": "v2_sc_1",
+			"type": "starCoin",
+			"x": 197,
+			"y": 9.1,
+			"r": 0.55
+		},
+		{
 			"id": "s13",
 			"type": "slope45",
 			"x": 199,
@@ -228,6 +281,13 @@
 			"slideable": true
 		},
 		{
+			"id": "d13",
+			"type": "diamond",
+			"x": 201,
+			"y": 4.7,
+			"r": 0.45
+		},
+		{
 			"id": "sp13",
 			"type": "spike",
 			"x": 205,
@@ -235,13 +295,6 @@
 			"w": 1,
 			"h": 1,
 			"orientation": "down"
-		},
-		{
-			"id": "d13",
-			"type": "diamond",
-			"x": 201,
-			"y": 4.7,
-			"r": 0.45
 		},
 		{
 			"id": "sw14",
@@ -328,5 +381,6 @@
 			"x": 245,
 			"y": 6
 		}
-	]
+	],
+	"themePaletteId": "violet-void"
 }

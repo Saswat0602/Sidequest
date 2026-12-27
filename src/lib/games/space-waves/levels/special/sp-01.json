@@ -31,6 +31,14 @@
 			"slideable": true
 		},
 		{
+			"id": "v2_ss_0",
+			"type": "spikeStrip",
+			"x": 28,
+			"y": 0.5,
+			"count": 3,
+			"orientation": "up"
+		},
+		{
 			"id": "s1",
 			"type": "slope45",
 			"x": 35,
@@ -41,6 +49,13 @@
 			"slideable": true
 		},
 		{
+			"id": "d1",
+			"type": "diamond",
+			"x": 37,
+			"y": 6.9,
+			"r": 0.45
+		},
+		{
 			"id": "sp1",
 			"type": "spike",
 			"x": 41,
@@ -48,13 +63,6 @@
 			"w": 1,
 			"h": 1,
 			"orientation": "down"
-		},
-		{
-			"id": "d1",
-			"type": "diamond",
-			"x": 37,
-			"y": 6.9,
-			"r": 0.45
 		},
 		{
 			"id": "sw2",
@@ -68,6 +76,14 @@
 				"freqHz": 0.5,
 				"phase": 1.8
 			}
+		},
+		{
+			"id": "v2_ss_1",
+			"type": "spikeStrip",
+			"x": 62,
+			"y": 10.65,
+			"count": 4,
+			"orientation": "down"
 		},
 		{
 			"id": "p3",
@@ -102,6 +118,14 @@
 			"x": 85,
 			"y": 5.4,
 			"r": 0.45
+		},
+		{
+			"id": "v2_ss_2",
+			"type": "spikeStrip",
+			"x": 96,
+			"y": 0.5,
+			"count": 5,
+			"orientation": "up"
 		},
 		{
 			"id": "s5",
@@ -170,6 +194,13 @@
 			"slideable": true
 		},
 		{
+			"id": "v2_mine_0",
+			"type": "orbMine",
+			"x": 162,
+			"y": 2.2,
+			"r": 0.62
+		},
+		{
 			"id": "s9",
 			"type": "slope45",
 			"x": 163,
@@ -178,6 +209,14 @@
 			"h": 4,
 			"orientation": "br",
 			"slideable": true
+		},
+		{
+			"id": "v2_ss_4",
+			"type": "spikeStrip",
+			"x": 164,
+			"y": 0.5,
+			"count": 4,
+			"orientation": "up"
 		},
 		{
 			"id": "sp9",
@@ -236,6 +275,13 @@
 			"slideable": true
 		},
 		{
+			"id": "v2_sc_1",
+			"type": "starCoin",
+			"x": 218,
+			"y": 2.9,
+			"r": 0.55
+		},
+		{
 			"id": "s13",
 			"type": "slope45",
 			"x": 227,
@@ -246,6 +292,21 @@
 			"slideable": true
 		},
 		{
+			"id": "d13",
+			"type": "diamond",
+			"x": 229,
+			"y": 4.5,
+			"r": 0.45
+		},
+		{
+			"id": "v2_ss_6",
+			"type": "spikeStrip",
+			"x": 232,
+			"y": 0.5,
+			"count": 3,
+			"orientation": "up"
+		},
+		{
 			"id": "sp13",
 			"type": "spike",
 			"x": 233,
@@ -253,13 +314,6 @@
 			"w": 1,
 			"h": 1,
 			"orientation": "down"
-		},
-		{
-			"id": "d13",
-			"type": "diamond",
-			"x": 229,
-			"y": 4.5,
-			"r": 0.45
 		},
 		{
 			"id": "sw14",
@@ -365,5 +419,6 @@
 			"x": 280,
 			"y": 6
 		}
-	]
+	],
+	"themePaletteId": "singularity"
 }

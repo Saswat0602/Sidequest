@@ -41,6 +41,21 @@
 			"slideable": true
 		},
 		{
+			"id": "d1",
+			"type": "diamond",
+			"x": 33,
+			"y": 6.8,
+			"r": 0.45
+		},
+		{
+			"id": "v2_ss_0",
+			"type": "spikeStrip",
+			"x": 36,
+			"y": 0.5,
+			"count": 4,
+			"orientation": "up"
+		},
+		{
 			"id": "sp1",
 			"type": "spike",
 			"x": 37,
@@ -48,13 +63,6 @@
 			"w": 1,
 			"h": 1,
 			"orientation": "down"
-		},
-		{
-			"id": "d1",
-			"type": "diamond",
-			"x": 33,
-			"y": 6.8,
-			"r": 0.45
 		},
 		{
 			"id": "sw2",
@@ -124,6 +132,21 @@
 			"r": 1.25
 		},
 		{
+			"id": "v2_ss_2",
+			"type": "spikeStrip",
+			"x": 104,
+			"y": 0.5,
+			"count": 3,
+			"orientation": "up"
+		},
+		{
+			"id": "v2_sc_0",
+			"type": "starCoin",
+			"x": 113,
+			"y": 9.1,
+			"r": 0.55
+		},
+		{
 			"id": "p7",
 			"type": "block",
 			"x": 115,
@@ -158,6 +181,14 @@
 			"slideable": true
 		},
 		{
+			"id": "v2_ss_3",
+			"type": "spikeStrip",
+			"x": 138,
+			"y": 10.65,
+			"count": 4,
+			"orientation": "down"
+		},
+		{
 			"id": "s9",
 			"type": "slope45",
 			"x": 143,
@@ -175,6 +206,13 @@
 			"w": 1,
 			"h": 1,
 			"orientation": "down"
+		},
+		{
+			"id": "v2_mine_0",
+			"type": "orbMine",
+			"x": 150,
+			"y": 2.2,
+			"r": 0.62
 		},
 		{
 			"id": "sw10",
@@ -198,6 +236,14 @@
 			"w": 5,
 			"h": 4,
 			"slideable": true
+		},
+		{
+			"id": "v2_ss_4",
+			"type": "spikeStrip",
+			"x": 172,
+			"y": 0.5,
+			"count": 5,
+			"orientation": "up"
 		},
 		{
 			"id": "b12a",
@@ -228,6 +274,20 @@
 			"slideable": true
 		},
 		{
+			"id": "d13",
+			"type": "diamond",
+			"x": 201,
+			"y": 5.6,
+			"r": 0.45
+		},
+		{
+			"id": "v2_sc_1",
+			"type": "starCoin",
+			"x": 203,
+			"y": 2.9,
+			"r": 0.55
+		},
+		{
 			"id": "sp13",
 			"type": "spike",
 			"x": 205,
@@ -235,13 +295,6 @@
 			"w": 1,
 			"h": 1,
 			"orientation": "down"
-		},
-		{
-			"id": "d13",
-			"type": "diamond",
-			"x": 201,
-			"y": 5.6,
-			"r": 0.45
 		},
 		{
 			"id": "sw14",
@@ -267,5 +320,6 @@
 			"w": 1,
 			"h": 12
 		}
-	]
+	],
+	"themePaletteId": "deep-space"
 }

@@ -61,6 +61,13 @@ function lintOne(level) {
 		errors.push(`minGap ${minGap.toFixed(2)} < ${required.toFixed(2)} for ${level.difficulty}`);
 	}
 
+	for (const o of level.obstacles) {
+		if (o.type === 'spikeStrip') {
+			const c = /** @type {{ count?: number }} */ (o).count ?? 3;
+			if (c < 1 || c > 16) errors.push(`spikeStrip ${o.id} invalid count ${c}`);
+		}
+	}
+
 	const safeVx = vx || 10.386;
 	const duration = level.lengthBlocks / safeVx;
 	const turnMs = Math.max(0, ((minGap - FATAL_CORE_D * Math.SQRT2) / (2 * safeVx)) * 1000);

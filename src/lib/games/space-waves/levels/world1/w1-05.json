@@ -41,6 +41,21 @@
 			"slideable": true
 		},
 		{
+			"id": "d1",
+			"type": "diamond",
+			"x": 34,
+			"y": 6.8,
+			"r": 0.45
+		},
+		{
+			"id": "v2_ss_0",
+			"type": "spikeStrip",
+			"x": 36,
+			"y": 0.5,
+			"count": 4,
+			"orientation": "up"
+		},
+		{
 			"id": "sp1",
 			"type": "spike",
 			"x": 38,
@@ -48,13 +63,6 @@
 			"w": 1,
 			"h": 1,
 			"orientation": "down"
-		},
-		{
-			"id": "d1",
-			"type": "diamond",
-			"x": 34,
-			"y": 6.8,
-			"r": 0.45
 		},
 		{
 			"id": "sw2",
@@ -71,6 +79,14 @@
 			"w": 5,
 			"h": 4,
 			"slideable": true
+		},
+		{
+			"id": "v2_ss_1",
+			"type": "spikeStrip",
+			"x": 70,
+			"y": 10.65,
+			"count": 5,
+			"orientation": "down"
 		},
 		{
 			"id": "b4a",
@@ -117,11 +133,26 @@
 			"orientation": "down"
 		},
 		{
+			"id": "v2_ss_2",
+			"type": "spikeStrip",
+			"x": 104,
+			"y": 0.5,
+			"count": 3,
+			"orientation": "up"
+		},
+		{
 			"id": "sw6",
 			"type": "saw",
 			"x": 109,
 			"y": 6,
 			"r": 1.25
+		},
+		{
+			"id": "v2_sc_0",
+			"type": "starCoin",
+			"x": 109,
+			"y": 9.1,
+			"r": 0.55
 		},
 		{
 			"id": "p7",
@@ -158,6 +189,13 @@
 			"slideable": true
 		},
 		{
+			"id": "v2_mine_0",
+			"type": "orbMine",
+			"x": 144,
+			"y": 2.2,
+			"r": 0.62
+		},
+		{
 			"id": "s9",
 			"type": "slope45",
 			"x": 152,
@@ -191,6 +229,14 @@
 			"r": 0.45
 		},
 		{
+			"id": "v2_ss_4",
+			"type": "spikeStrip",
+			"x": 172,
+			"y": 0.5,
+			"count": 5,
+			"orientation": "up"
+		},
+		{
 			"id": "p11",
 			"type": "block",
 			"x": 182,
@@ -198,6 +244,13 @@
 			"w": 5,
 			"h": 4,
 			"slideable": true
+		},
+		{
+			"id": "v2_sc_1",
+			"type": "starCoin",
+			"x": 195,
+			"y": 2.9,
+			"r": 0.55
 		},
 		{
 			"id": "b12a",
@@ -218,6 +271,14 @@
 			"slideable": true
 		},
 		{
+			"id": "v2_ss_5",
+			"type": "spikeStrip",
+			"x": 206,
+			"y": 10.65,
+			"count": 3,
+			"orientation": "down"
+		},
+		{
 			"id": "s13",
 			"type": "slope45",
 			"x": 212,
@@ -226,6 +287,13 @@
 			"h": 4,
 			"orientation": "br",
 			"slideable": true
+		},
+		{
+			"id": "d13",
+			"type": "diamond",
+			"x": 214,
+			"y": 5.6,
+			"r": 0.45
 		},
 		{
 			"id": "sp13",
@@ -237,13 +305,6 @@
 			"orientation": "down"
 		},
 		{
-			"id": "d13",
-			"type": "diamond",
-			"x": 214,
-			"y": 5.6,
-			"r": 0.45
-		},
-		{
 			"id": "fin",
 			"type": "finishLine",
 			"x": 240,
@@ -251,5 +312,6 @@
 			"w": 1,
 			"h": 12
 		}
-	]
+	],
+	"themePaletteId": "neon-grid"
 }

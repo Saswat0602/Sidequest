@@ -41,6 +41,13 @@
 			"slideable": false
 		},
 		{
+			"id": "d1",
+			"type": "diamond",
+			"x": 36,
+			"y": 5.3,
+			"r": 0.45
+		},
+		{
 			"id": "sp1",
 			"type": "spike",
 			"x": 40,
@@ -48,13 +55,6 @@
 			"w": 1,
 			"h": 1,
 			"orientation": "down"
-		},
-		{
-			"id": "d1",
-			"type": "diamond",
-			"x": 36,
-			"y": 5.3,
-			"r": 0.45
 		},
 		{
 			"id": "sw2",
@@ -114,6 +114,14 @@
 			"slideable": false
 		},
 		{
+			"id": "v2_ss_1",
+			"type": "spikeStrip",
+			"x": 91,
+			"y": 0.5,
+			"count": 5,
+			"orientation": "up"
+		},
+		{
 			"id": "sp5",
 			"type": "spike",
 			"x": 96,
@@ -150,6 +158,13 @@
 			"x": 120,
 			"y": 5.9,
 			"r": 0.45
+		},
+		{
+			"id": "v2_sc_0",
+			"type": "starCoin",
+			"x": 128,
+			"y": 2.9,
+			"r": 0.55
 		},
 		{
 			"id": "b8a",
@@ -236,6 +251,14 @@
 			"slideable": false
 		},
 		{
+			"id": "v2_ss_3",
+			"type": "spikeStrip",
+			"x": 201,
+			"y": 0.5,
+			"count": 4,
+			"orientation": "up"
+		},
+		{
 			"id": "s13",
 			"type": "slope45",
 			"x": 202,
@@ -246,6 +269,13 @@
 			"slideable": false
 		},
 		{
+			"id": "d13",
+			"type": "diamond",
+			"x": 204,
+			"y": 6.5,
+			"r": 0.45
+		},
+		{
 			"id": "sp13",
 			"type": "spike",
 			"x": 208,
@@ -253,13 +283,6 @@
 			"w": 1,
 			"h": 1,
 			"orientation": "down"
-		},
-		{
-			"id": "d13",
-			"type": "diamond",
-			"x": 204,
-			"y": 6.5,
-			"r": 0.45
 		},
 		{
 			"id": "sw14",
@@ -348,5 +371,6 @@
 			"w": 1,
 			"h": 12
 		}
-	]
+	],
+	"themePaletteId": "violet-void"
 }

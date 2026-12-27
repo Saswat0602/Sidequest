@@ -48,6 +48,14 @@
 			"r": 0.45
 		},
 		{
+			"id": "v2_ss_0",
+			"type": "spikeStrip",
+			"x": 44,
+			"y": 0.5,
+			"count": 5,
+			"orientation": "up"
+		},
+		{
 			"id": "sw2",
 			"type": "saw",
 			"x": 49,
@@ -164,6 +172,13 @@
 			"r": 0.45
 		},
 		{
+			"id": "v2_sc_1",
+			"type": "starCoin",
+			"x": 176,
+			"y": 2.9,
+			"r": 0.55
+		},
+		{
 			"id": "p11",
 			"type": "block",
 			"x": 182,
@@ -171,6 +186,14 @@
 			"w": 5,
 			"h": 3.61,
 			"slideable": true
+		},
+		{
+			"id": "v2_ss_3",
+			"type": "spikeStrip",
+			"x": 188,
+			"y": 10.65,
+			"count": 5,
+			"orientation": "down"
 		},
 		{
 			"id": "b12a",
@@ -198,5 +221,6 @@
 			"w": 1,
 			"h": 12
 		}
-	]
+	],
+	"themePaletteId": "slate-teal"
 }

@@ -48,6 +48,14 @@
 			"r": 0.45
 		},
 		{
+			"id": "v2_ss_0",
+			"type": "spikeStrip",
+			"x": 36,
+			"y": 10.65,
+			"count": 4,
+			"orientation": "down"
+		},
+		{
 			"id": "sw2",
 			"type": "saw",
 			"x": 47,
@@ -99,6 +107,13 @@
 			"slideable": true
 		},
 		{
+			"id": "v2_sc_0",
+			"type": "starCoin",
+			"x": 97,
+			"y": 2.9,
+			"r": 0.55
+		},
+		{
 			"id": "sw6",
 			"type": "saw",
 			"x": 103,
@@ -140,6 +155,13 @@
 			"slideable": true
 		},
 		{
+			"id": "v2_mine_0",
+			"type": "orbMine",
+			"x": 135,
+			"y": 9.8,
+			"r": 0.62
+		},
+		{
 			"id": "s9",
 			"type": "slope45",
 			"x": 143,
@@ -164,6 +186,14 @@
 			"r": 0.45
 		},
 		{
+			"id": "v2_ss_3",
+			"type": "spikeStrip",
+			"x": 159,
+			"y": 0.5,
+			"count": 4,
+			"orientation": "up"
+		},
+		{
 			"id": "p11",
 			"type": "block",
 			"x": 171,
@@ -171,6 +201,13 @@
 			"w": 5,
 			"h": 3.61,
 			"slideable": true
+		},
+		{
+			"id": "v2_sc_1",
+			"type": "starCoin",
+			"x": 178,
+			"y": 9.1,
+			"r": 0.55
 		},
 		{
 			"id": "b12a",
@@ -215,5 +252,6 @@
 			"w": 1,
 			"h": 12
 		}
-	]
+	],
+	"themePaletteId": "slate-teal"
 }
