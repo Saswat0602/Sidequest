@@ -171,6 +171,16 @@ const CLIENT_RUNTIME_REGISTRY: Readonly<Record<string, ClientGameRuntimeEntry>> 
 			(await import('#lib/games/stack-tower/renderer/stack-game.js')).createStackTowerGame(),
 		async () =>
 			(await import('#lib/games/stack-tower/progression/save.js')).stackTowerSaveDescriptor
+	),
+	'ricochet-breaker': createImperativeRuntimeEntry(
+		'ricochet-breaker',
+		async () =>
+			(
+				await import('#lib/games/ricochet-breaker/renderer/ricochet-game.js')
+			).createRicochetBreakerGame(),
+		async () =>
+			(await import('#lib/games/ricochet-breaker/progression/save.js'))
+				.ricochetBreakerSaveDescriptor
 	)
 };
 

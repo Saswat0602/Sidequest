@@ -462,14 +462,14 @@ _(Does not overwrite existing Nebula Dash [`tasks/todo.md`](./todo.md).)_
 
 **Acceptance criteria:**
 
-- [ ] `ricochet-breaker` appears on `/` Hub with distinct card thumbnail, leaderboard (`Endless`), and clean non-neon accent.
-- [ ] Server plugin enforces `getMinRunDurationMs`, bounded `maxBalls` & `score`, and monotonic merges.
-- [ ] Registry parity, SEO/sitemap, and OG tests all pass.
+- [x] `ricochet-breaker` appears on `/` Hub with distinct card thumbnail, leaderboard (`Endless`), and clean non-neon accent.
+- [x] Server plugin enforces `getMinRunDurationMs`, bounded `maxBalls` & `score`, and monotonic merges.
+- [x] Registry parity, SEO/sitemap, and OG tests all pass.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/server/ricochet-breaker-plugin.test.ts tests/unit/platform/client-registry.test.ts tests/unit/platform/sitemap-and-seo.test.ts`
-- [ ] Build succeeds: `npm run build && npm run check:chunks`
+- [x] Tests pass: `npm run test:unit -- tests/unit/server/ricochet-breaker-plugin.test.ts tests/unit/platform/client-registry.test.ts tests/unit/platform/sitemap-and-seo.test.ts`
+- [x] Build succeeds: `npm run build && npm run check:chunks`
 
 **Dependencies:** Task C5
 

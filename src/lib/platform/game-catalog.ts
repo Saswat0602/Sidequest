@@ -508,6 +508,46 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			],
 			emptyText: 'No towers logged yet.'
 		}
+	}),
+	defineGame({
+		slug: 'ricochet-breaker',
+		title: 'Ricochet Breaker',
+		version: '1.0.0',
+		engine: 'canvas2d',
+		enabled: true,
+		genre: 'Volley Brick Breaker',
+		categories: ['Arcade', 'Physics'],
+		viewportMode: 'fill',
+		status: 'playable',
+		audioPack: 'ricochet-breaker',
+		tagline:
+			'Bank volleys off walls, collect +1 orbs, and chain bombs and lasers through descending rows.',
+		theme: GAME_ACCENT_PRESETS.forest,
+		inputSupport: touchAndKeyboard(false),
+		highlights: [
+			'1-bounce aim raycast',
+			'Bombs, Lasers & Scatter orbs',
+			'2× Fast-Forward & Recall'
+		],
+		controlsSummary: 'Drag Up & Release to Fire · Space 2× Speed · ↓ Recall · P Pause',
+		controls: [
+			{ keys: ['Drag', 'Release'], action: 'Aim & Fire Volley' },
+			{ keys: ['Space'], action: 'Toggle 2× Speed' },
+			{ keys: ['↓'], action: 'Recall Balls' },
+			{ keys: ['P', 'Esc'], action: 'Pause' }
+		],
+		leaderboard: {
+			tabTestId: 'board-tab-ricochet-breaker',
+			tableLabel: 'Ricochet Breaker Endless rankings',
+			primaryOptions: [{ id: 'endless', label: 'Endless' }],
+			playerColumnLabel: 'Player',
+			scoreColumnLabel: 'Score',
+			metaColumns: [
+				{ key: 'turn', label: 'Turn', fallback: '1' },
+				{ key: 'medal', label: 'Medal', fallback: 'none' }
+			],
+			emptyText: 'No volleys logged yet.'
+		}
 	})
 ];
 

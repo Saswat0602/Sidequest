@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 180" width="400" height="180">
+  <rect width="400" height="180" fill="#141413"/>
+  <rect x="64" y="12" width="272" height="156" rx="4" fill="#181817" stroke="#2c2c28" stroke-width="2"/>
+  <!-- Brick rows -->
+  <g>
+    <rect x="74" y="22" width="46" height="24" rx="4" fill="#2c7553"/>
+    <rect x="125" y="22" width="46" height="24" rx="4" fill="#46618f"/>
+    <rect x="176" y="22" width="46" height="24" rx="4" fill="#b9612f" stroke="#f6d58e" stroke-width="1.5"/>
+    <rect x="278" y="22" width="46" height="24" rx="4" fill="#44596e" stroke="#e4e4df" stroke-width="1.2" stroke-opacity="0.5"/>
+    <rect x="125" y="52" width="46" height="24" rx="4" fill="#286e68"/>
+    <rect x="227" y="52" width="46" height="24" rx="4" fill="#a95e32"/>
+  </g>
+  <!-- +1 & laser orbs -->
+  <circle cx="250" cy="34" r="10" fill="none" stroke="#62b38a" stroke-width="2"/>
+  <circle cx="97" cy="64" r="10" fill="none" stroke="#e2c275" stroke-width="2"/>
+  <!-- 1-bounce aim ray -->
+  <polyline points="196,154 328,88 262,56" fill="none" stroke="#e2c275" stroke-width="2" stroke-dasharray="5 6"/>
+  <circle cx="328" cy="88" r="4" fill="#e2c275"/>
+  <!-- Ball stream -->
+  <circle cx="196" cy="154" r="6.5" fill="#62b38a"/>
+  <circle cx="218" cy="143" r="5" fill="#f4f4f1" opacity="0.9"/>
+  <circle cx="240" cy="132" r="5" fill="#f4f4f1" opacity="0.72"/>
+  <circle cx="262" cy="121" r="5" fill="#f4f4f1" opacity="0.55"/>
+</svg>
