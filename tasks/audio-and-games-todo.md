@@ -381,14 +381,14 @@ _(Does not overwrite existing Nebula Dash [`tasks/todo.md`](./todo.md).)_
 
 **Acceptance criteria:**
 
-- [ ] Zero `.filter()` / array / object allocations inside `step()` during a 100-ball volley.
-- [ ] All special interactions (`+1`, laser line, bomb `3×3`, scatter deflect, All-Clear bonus) fire clean event flags for audio/VFX.
-- [ ] Smooth recall brings every remaining ball cleanly to `nextLaunchX` and advances the turn without dropping pending balls.
-- [ ] Unit tests prove turn completion, bomb chain, laser pierce, All-Clear bonus, danger trigger, and game-over breach.
+- [x] Zero `.filter()` / array / object allocations inside `step()` during a 100-ball volley.
+- [x] All special interactions (`+1`, laser line, bomb `3×3`, scatter deflect, All-Clear bonus) fire clean event flags for audio/VFX.
+- [x] Smooth recall brings every remaining ball cleanly to `nextLaunchX` and advances the turn without dropping pending balls.
+- [x] Unit tests prove turn completion, bomb chain, laser pierce, All-Clear bonus, danger trigger, and game-over breach.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/ricochet-breaker/simulation.test.ts`
+- [x] Tests pass: `npm run test:unit -- tests/unit/ricochet-breaker/simulation.test.ts`
 
 **Dependencies:** Task C2
 
