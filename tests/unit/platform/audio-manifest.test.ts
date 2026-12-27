@@ -35,7 +35,8 @@ describe('Platform Audio Manifest & Static Assets Parity', () => {
 
 		const PACK_OGG_BUDGET_BYTES: Readonly<Record<string, number>> = {
 			'nebula-dash': 850_000,
-			'space-waves': 520_000
+			'space-waves': 520_000,
+			'stack-tower': 420_000
 		};
 		const DEFAULT_PACK_OGG_BUDGET_BYTES = 160_000;
 
@@ -71,7 +72,7 @@ describe('Platform Audio Manifest & Static Assets Parity', () => {
 			expect(packOggBytes, `${packId} .ogg exceeds budget`).toBeLessThanOrEqual(packBudget);
 		}
 
-		expect(totalFiles).toBe(147);
+		expect(totalFiles).toBe(168);
 	});
 
 	it('maps catalog slugs cleanly onto audio packs without cross-contamination', () => {
@@ -81,6 +82,7 @@ describe('Platform Audio Manifest & Static Assets Parity', () => {
 		expect(resolveAudioPack('shooter')).toBe('shooter');
 		expect(resolveAudioPack('nebula-dash')).toBe('nebula-dash');
 		expect(resolveAudioPack('space-waves')).toBe('space-waves');
+		expect(resolveAudioPack('stack-tower')).toBe('stack-tower');
 		expect(resolveAudioPack('treasure-hunt')).toBe('treasure');
 		expect(resolveAudioPack('tresure')).toBe('treasure');
 		expect(resolveAudioPack('tetris')).toBe('arcade1-10');

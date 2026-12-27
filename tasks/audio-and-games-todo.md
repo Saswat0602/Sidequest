@@ -114,14 +114,14 @@ _(Does not overwrite existing Nebula Dash [`tasks/todo.md`](./todo.md).)_
 
 **Acceptance criteria:**
 
-- [ ] 4 BGM/stinger tracks (`bgm_menu`, `bgm_gameplay_chill`, `bgm_gameplay_high`, `bgm_gameover_stinger`) + 17 unique SFX exist as `.ogg` + `.mp3` in `static/audio/stack-tower/`.
-- [ ] `bgm_gameplay_chill`, `bgm_gameplay_high`, and rare stingers are deferred in `DEFERRED_AUDIO_CUES`.
-- [ ] Pack `.ogg` total `<= 450_000` bytes in `PACK_OGG_BUDGET_BYTES['stack-tower']`.
-- [ ] `audio-manifest.test.ts` passes with updated `totalFiles`.
+- [x] 4 BGM/stinger tracks (`bgm_menu`, `bgm_gameplay_chill`, `bgm_gameplay_high`, `bgm_gameover_stinger`) + 17 unique SFX exist as `.ogg` + `.mp3` in `static/audio/stack-tower/`.
+- [x] `bgm_gameplay_chill`, `bgm_gameplay_high`, and rare stingers are deferred in `DEFERRED_AUDIO_CUES`.
+- [x] Pack `.ogg` total `<= 450_000` bytes in `PACK_OGG_BUDGET_BYTES['stack-tower']`.
+- [x] `audio-manifest.test.ts` passes with updated `totalFiles`.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/platform/audio-manifest.test.ts`
+- [x] Tests pass: `npm run test:unit -- tests/unit/platform/audio-manifest.test.ts`
 
 **Dependencies:** Checkpoint A (or can run right after A1)
 

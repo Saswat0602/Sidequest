@@ -1,0 +1,149 @@
+{
+  "bgm_menu": {
+    "src": "/audio/stack-tower/bgm_menu.ogg",
+    "loop": true,
+    "volume": 0.36,
+    "jitter": 0,
+    "description": "Title & mode select ambient loop (100 BPM)"
+  },
+  "bgm_gameplay_chill": {
+    "src": "/audio/stack-tower/bgm_gameplay_chill.ogg",
+    "loop": true,
+    "volume": 0.4,
+    "jitter": 0,
+    "description": "Stacking ambient loop for floors 1-19 (112 BPM)"
+  },
+  "bgm_gameplay_high": {
+    "src": "/audio/stack-tower/bgm_gameplay_high.ogg",
+    "loop": true,
+    "volume": 0.42,
+    "jitter": 0,
+    "description": "High-altitude / Fever loop (118 BPM)"
+  },
+  "bgm_gameover_stinger": {
+    "src": "/audio/stack-tower/bgm_gameover_stinger.ogg",
+    "loop": false,
+    "volume": 0.72,
+    "jitter": 0,
+    "description": "Tower collapse run-over stinger"
+  },
+  "drop_place": {
+    "src": "/audio/stack-tower/drop_place.ogg",
+    "loop": false,
+    "volume": 0.8,
+    "jitter": 0.04,
+    "description": "Slab landed with partial trim"
+  },
+  "slice_trim": {
+    "src": "/audio/stack-tower/slice_trim.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0.05,
+    "description": "Sliced overhang falls off"
+  },
+  "perfect_01": {
+    "src": "/audio/stack-tower/perfect_01.ogg",
+    "loop": false,
+    "volume": 0.82,
+    "jitter": 0,
+    "description": "Perfect streak step 1"
+  },
+  "perfect_02": {
+    "src": "/audio/stack-tower/perfect_02.ogg",
+    "loop": false,
+    "volume": 0.83,
+    "jitter": 0,
+    "description": "Perfect streak step 2"
+  },
+  "perfect_03": {
+    "src": "/audio/stack-tower/perfect_03.ogg",
+    "loop": false,
+    "volume": 0.84,
+    "jitter": 0,
+    "description": "Perfect streak step 3"
+  },
+  "perfect_04": {
+    "src": "/audio/stack-tower/perfect_04.ogg",
+    "loop": false,
+    "volume": 0.85,
+    "jitter": 0,
+    "description": "Perfect streak step 4"
+  },
+  "perfect_05": {
+    "src": "/audio/stack-tower/perfect_05.ogg",
+    "loop": false,
+    "volume": 0.86,
+    "jitter": 0,
+    "description": "Perfect streak step 5"
+  },
+  "perfect_06": {
+    "src": "/audio/stack-tower/perfect_06.ogg",
+    "loop": false,
+    "volume": 0.87,
+    "jitter": 0,
+    "description": "Perfect streak step 6"
+  },
+  "perfect_07": {
+    "src": "/audio/stack-tower/perfect_07.ogg",
+    "loop": false,
+    "volume": 0.88,
+    "jitter": 0,
+    "description": "Perfect streak step 7"
+  },
+  "perfect_08": {
+    "src": "/audio/stack-tower/perfect_08.ogg",
+    "loop": false,
+    "volume": 0.9,
+    "jitter": 0,
+    "description": "Perfect streak step 8"
+  },
+  "perfect_max_fever": {
+    "src": "/audio/stack-tower/perfect_max_fever.ogg",
+    "loop": false,
+    "volume": 0.9,
+    "jitter": 0,
+    "description": "8+ Perfect streak Fever activation"
+  },
+  "block_expand": {
+    "src": "/audio/stack-tower/block_expand.ogg",
+    "loop": false,
+    "volume": 0.82,
+    "jitter": 0,
+    "description": "Streak rewards wider slab expansion"
+  },
+  "milestone_10": {
+    "src": "/audio/stack-tower/milestone_10.ogg",
+    "loop": false,
+    "volume": 0.84,
+    "jitter": 0,
+    "description": "Every 10-floor altitude milestone"
+  },
+  "danger_thin": {
+    "src": "/audio/stack-tower/danger_thin.ogg",
+    "loop": false,
+    "volume": 0.72,
+    "jitter": 0,
+    "description": "Remaining slab width below 25 percent"
+  },
+  "miss_fail": {
+    "src": "/audio/stack-tower/miss_fail.ogg",
+    "loop": false,
+    "volume": 0.86,
+    "jitter": 0,
+    "description": "Complete miss game over"
+  },
+  "new_record": {
+    "src": "/audio/stack-tower/new_record.ogg",
+    "loop": false,
+    "volume": 0.88,
+    "jitter": 0,
+    "description": "Passed previous best height marker"
+  },
+  "ui_start": {
+    "src": "/audio/stack-tower/ui_start.ogg",
+    "loop": false,
+    "volume": 0.8,
+    "jitter": 0,
+    "description": "Start run or retry transition"
+  }
+}

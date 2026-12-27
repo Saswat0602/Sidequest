@@ -282,6 +282,29 @@ export const AUDIO_PACK_CUES = {
 		'race_finish_1st',
 		'shop_unlock',
 		'wheel_tick'
+	],
+	'stack-tower': [
+		'bgm_menu',
+		'bgm_gameplay_chill',
+		'bgm_gameplay_high',
+		'bgm_gameover_stinger',
+		'drop_place',
+		'slice_trim',
+		'perfect_01',
+		'perfect_02',
+		'perfect_03',
+		'perfect_04',
+		'perfect_05',
+		'perfect_06',
+		'perfect_07',
+		'perfect_08',
+		'perfect_max_fever',
+		'block_expand',
+		'milestone_10',
+		'danger_thin',
+		'miss_fail',
+		'new_record',
+		'ui_start'
 	]
 } as const;
 
@@ -296,7 +319,8 @@ export const ACTIVE_AUDIO_PACKS = [
 	'pacman',
 	'shooter',
 	'nebula-dash',
-	'space-waves'
+	'space-waves',
+	'stack-tower'
 ] as const;
 export type ActiveAudioPackId = (typeof ACTIVE_AUDIO_PACKS)[number];
 
@@ -325,6 +349,19 @@ export const DEFERRED_AUDIO_CUES: Readonly<Partial<Record<AudioPackId, readonly 
 		'race_finish_1st',
 		'shop_unlock',
 		'wheel_tick'
+	],
+	'stack-tower': [
+		'bgm_menu',
+		'bgm_gameplay_chill',
+		'bgm_gameplay_high',
+		'bgm_gameover_stinger',
+		'perfect_05',
+		'perfect_06',
+		'perfect_07',
+		'perfect_08',
+		'perfect_max_fever',
+		'milestone_10',
+		'new_record'
 	]
 };
 
@@ -347,6 +384,7 @@ const SLUG_TO_AUDIO_PACK: Readonly<Record<string, AudioPackId | null>> = {
 	shooter: 'shooter',
 	'nebula-dash': 'nebula-dash',
 	'space-waves': 'space-waves',
+	'stack-tower': 'stack-tower',
 	tetris: 'arcade1-10',
 	snake: 'arcade1-10',
 	suika: 'arcade1-10',
