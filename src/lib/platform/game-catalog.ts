@@ -432,11 +432,11 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		title: 'Space Waves',
 		version: '1.0.0',
 		engine: 'pixi',
-		enabled: false,
+		enabled: true,
 		genre: 'One-Button Precision Arcade',
 		categories: ['Arcade', 'Action'],
 		viewportMode: 'fill',
-		status: 'coming-soon',
+		status: 'playable',
 		tagline:
 			'Hold to climb at 45°, release to dive, slide across neon corridors, and clear 35 precision gauntlets.',
 		theme: GAME_ACCENT_PRESETS.cobalt,
