@@ -254,14 +254,14 @@ _(Does not overwrite existing Nebula Dash [`tasks/todo.md`](./todo.md).)_
 
 **Acceptance criteria:**
 
-- [ ] `stack-tower` appears on `/` Hub with distinct card thumbnail, leaderboard tabs (`Classic`, `Rush 60s`), and clean non-neon accent.
-- [ ] Server plugin rejects impossible heights/scores/durations and merges `bestHeight*` / `bestScore*` monotonically.
-- [ ] Registry parity, SEO/sitemap, and OG tests all pass.
+- [x] `stack-tower` appears on `/` Hub with distinct card thumbnail, leaderboard tabs (`Classic`, `Rush 60s`), and clean non-neon accent.
+- [x] Server plugin rejects impossible heights/scores/durations and merges `bestHeight*` / `bestScore*` monotonically.
+- [x] Registry parity, SEO/sitemap, and OG tests all pass.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/server/stack-tower-plugin.test.ts tests/unit/platform/client-registry.test.ts tests/unit/platform/sitemap-and-seo.test.ts`
-- [ ] Build succeeds: `npm run build && npm run check:chunks`
+- [x] Tests pass: `npm run test:unit -- tests/unit/server/stack-tower-plugin.test.ts tests/unit/platform/client-registry.test.ts tests/unit/platform/sitemap-and-seo.test.ts`
+- [x] Build succeeds: `npm run build && npm run check:chunks`
 
 **Dependencies:** Task B5
 

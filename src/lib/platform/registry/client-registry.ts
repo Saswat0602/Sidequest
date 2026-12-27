@@ -164,6 +164,13 @@ const CLIENT_RUNTIME_REGISTRY: Readonly<Record<string, ClientGameRuntimeEntry>> 
 			(await import('#lib/games/space-waves/renderer/space-waves-game.js')).createSpaceWavesGame(),
 		async () =>
 			(await import('#lib/games/space-waves/progression/save.js')).spaceWavesSaveDescriptor
+	),
+	'stack-tower': createImperativeRuntimeEntry(
+		'stack-tower',
+		async () =>
+			(await import('#lib/games/stack-tower/renderer/stack-game.js')).createStackTowerGame(),
+		async () =>
+			(await import('#lib/games/stack-tower/progression/save.js')).stackTowerSaveDescriptor
 	)
 };
 

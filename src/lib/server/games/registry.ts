@@ -9,7 +9,8 @@ const PLUGIN_LOADERS: Readonly<Record<string, () => Promise<GameServerPlugin>>> 
 	pacman: async () => (await import('./pacman-plugin.js')).pacmanServerPlugin,
 	shooter: async () => (await import('./shooter-plugin.js')).shooterServerPlugin,
 	'nebula-dash': async () => (await import('./nebula-dash-plugin.js')).nebulaDashServerPlugin,
-	'space-waves': async () => (await import('./space-waves-plugin.js')).spaceWavesServerPlugin
+	'space-waves': async () => (await import('./space-waves-plugin.js')).spaceWavesServerPlugin,
+	'stack-tower': async () => (await import('./stack-tower-plugin.js')).stackTowerServerPlugin
 };
 
 const pluginCache = new Map<string, Promise<GameServerPlugin | null>>();

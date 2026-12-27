@@ -470,6 +470,44 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			],
 			emptyText: 'No Space Waves runs posted yet.'
 		}
+	}),
+	defineGame({
+		slug: 'stack-tower',
+		title: 'Stack Tower 3D',
+		version: '1.0.0',
+		engine: 'three',
+		enabled: true,
+		genre: 'Isometric Timing Slicer',
+		categories: ['Arcade', 'Physics'],
+		viewportMode: 'fill',
+		status: 'playable',
+		audioPack: 'stack-tower',
+		tagline:
+			'Align gliding 3D slabs with pinpoint timing, slice overhangs live, and chain Perfect streaks.',
+		theme: GAME_ACCENT_PRESETS.indigo,
+		inputSupport: touchAndKeyboard(false),
+		highlights: ['Classic & Rush 60s', '3+ Perfect slab regrow', '4 Dawn-to-Nocturne moods'],
+		controlsSummary: 'Space / Click / Tap to Drop · P Pause · R Retry',
+		controls: [
+			{ keys: ['Space', '↓', 'Tap'], action: 'Drop & Align Slab' },
+			{ keys: ['P', 'Esc'], action: 'Pause' },
+			{ keys: ['R'], action: 'Quick Retry' }
+		],
+		leaderboard: {
+			tabTestId: 'board-tab-stack-tower',
+			tableLabel: 'Stack Tower 3D rankings',
+			primaryOptions: [
+				{ id: 'classic', label: 'Classic' },
+				{ id: 'rush', label: 'Rush 60s' }
+			],
+			playerColumnLabel: 'Builder',
+			scoreColumnLabel: 'Score',
+			metaColumns: [
+				{ key: 'height', label: 'Floors', fallback: '0' },
+				{ key: 'medal', label: 'Medal', fallback: 'none' }
+			],
+			emptyText: 'No towers logged yet.'
+		}
 	})
 ];
 
