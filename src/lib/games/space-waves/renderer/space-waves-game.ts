@@ -611,7 +611,14 @@ export class SpaceWavesGameController implements PlayableGame {
 			SW_COLOR_CATALOG.find((c) => c.id === state.equipped.color) ?? SW_COLOR_CATALOG[0];
 		const trail =
 			SW_TRAIL_CATALOG.find((t) => t.id === state.equipped.trail) ?? SW_TRAIL_CATALOG[0];
-		this.scene?.setCosmetics(arrow.spriteKey, 0xffffff, color.hex, trail.alpha);
+		this.scene?.setCosmetics(
+			arrow.spriteKey,
+			color.hex,
+			color.hex,
+			trail.alpha,
+			trail.style,
+			color.gradientStops
+		);
 	}
 
 	private recordClassicProgress(runPct: number, isCleanWin: boolean): number {

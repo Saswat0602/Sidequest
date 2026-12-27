@@ -25,6 +25,8 @@ import {
 import type { SwArrowSpriteKey } from '#lib/games/space-waves/renderer/svg-defs.js';
 import { hexToCss } from '#lib/games/space-waves/renderer/theme-palettes.js';
 import { TrailRibbonMesh } from '#lib/games/space-waves/renderer/trail-ribbon.js';
+import { TrailTextureCache } from '#lib/games/space-waves/renderer/trail-styles.js';
+import type { SwTrailStyleId } from '#lib/games/space-waves/progression/types.js';
 
 interface DynamicNode {
 	readonly def: ObstacleDef;
@@ -103,6 +105,7 @@ export class SpaceWavesPixiScene {
 	private readonly ghostContainer = new Container();
 
 	private trail: TrailRibbonMesh | null = null;
+	private trailTextures: TrailTextureCache | null = null;
 	private particles: ParticlePool | null = null;
 	private shardPool: ParticlePool | null = null;
 	private shockwaveSprite: Sprite | null = null;
@@ -134,6 +137,8 @@ export class SpaceWavesPixiScene {
 	private activeArrowColor = 0xffffff;
 	private activeTrailColor = 0x68c3c9;
 	private activeTrailAlpha = 0.92;
+	private activeTrailStyle: SwTrailStyleId = 'solid';
+	private activeGradientStops: readonly string[] | undefined = undefined;
 	private endlessMode = false;
 	private lastBoundaryEndX = -1;
 	private shakeTime = 0;
@@ -212,6 +217,8 @@ export class SpaceWavesPixiScene {
 		this.bgGroup.addChild(this.parallaxGrid, this.speedLineContainer);
 		this.buildSpeedLines();
 		this.trail = new TrailRibbonMesh(this.activeTrailColor, 0.14);
+		this.trailTextures = new TrailTextureCache();
+		this.applyTrailStyle();
 		this.particles = new ParticlePool(this.bank.sparkDot, true);
 		this.shardPool = new ParticlePool(this.bank.sprites.fx_shard, false);
 		this.shockwaveSprite = new Sprite({
@@ -361,23 +368,40 @@ export class SpaceWavesPixiScene {
 		}
 	}
 
+	private applyTrailStyle(): void {
+		if (!this.trail || !this.trailTextures) return;
+		const useUnTinted =
+			this.activeTrailStyle === 'prism' ||
+			(this.activeGradientStops !== undefined && this.activeGradientStops.length >= 2);
+		const tex = this.trailTextures.getTexture(this.activeTrailStyle, this.activeGradientStops);
+		this.trail.setStyleTexture(
+			tex,
+			this.activeTrailStyle,
+			useUnTinted ? 0xffffff : this.activeTrailColor,
+			this.activeTrailAlpha
+		);
+	}
+
 	public setCosmetics(
 		arrowKey: SwArrowSpriteKey,
 		arrowTint: number,
 		trailTint: number,
-		trailAlpha = 0.92
+		trailAlpha = 0.92,
+		trailStyle: SwTrailStyleId = 'solid',
+		gradientStops?: readonly string[]
 	): void {
 		this.activeArrowKey = arrowKey;
 		this.activeArrowColor = arrowTint;
 		this.activeTrailColor = trailTint;
 		this.activeTrailAlpha = trailAlpha;
+		this.activeTrailStyle = trailStyle;
+		this.activeGradientStops = gradientStops;
 		if (this.bank && this.playerSprite) {
 			this.playerSprite.texture = this.bank.sprites[arrowKey];
 			this.playerSprite.tint = arrowTint;
 		}
 		if (this.playerGlow) this.playerGlow.tint = trailTint;
-		this.trail?.setColor(trailTint);
-		this.trail?.setAlpha(trailAlpha);
+		this.applyTrailStyle();
 	}
 
 	public setLevel(level: LevelDef, theme: ThemePalette, endless = false): void {
@@ -918,6 +942,8 @@ export class SpaceWavesPixiScene {
 		this.clearDynamicNodes();
 		this.trail?.destroy();
 		this.trail = null;
+		this.trailTextures?.destroy();
+		this.trailTextures = null;
 		this.particles?.destroy();
 		this.particles = null;
 		this.shardPool?.destroy();
