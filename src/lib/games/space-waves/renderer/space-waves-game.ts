@@ -1,16 +1,585 @@
-import type { PlayableGame } from '#lib/platform/engine/types.js';
+import { platformAudio } from '#lib/platform/audio/audio-engine.js';
+import { requestGameFrame, retireGameFrame } from '#lib/platform/engine/runtime-resources.js';
+import type { GameShellContext, PlayableGame } from '#lib/platform/engine/types.js';
+import {
+	CRASH_FREEZE_SEC,
+	PRACTICE_DEFAULT_FLAGS,
+	RESUME_COUNTDOWN_SEC,
+	VIEWPORT_HEIGHT_BLOCKS
+} from '#lib/games/space-waves/game/constants.js';
+import { WaveFixedAccumulator } from '#lib/games/space-waves/game/fixed-loop.js';
+import {
+	INPUT_KEY_SPACE,
+	INPUT_KEY_UP,
+	INPUT_KEY_W,
+	INPUT_MOUSE,
+	INPUT_TOUCH,
+	InputQueue
+} from '#lib/games/space-waves/game/input-queue.js';
+import type {
+	GameMode,
+	HudSnapshot,
+	LevelDef,
+	RunState
+} from '#lib/games/space-waves/game/types.js';
+import { WaveSimulation } from '#lib/games/space-waves/game/wave-physics.js';
+import w101Raw from '#lib/games/space-waves/levels/world1/w1-01.json';
+import { SpaceWavesPixiScene } from '#lib/games/space-waves/renderer/pixi-scene.js';
+import { SpaceWavesSoundEngine } from '#lib/games/space-waves/renderer/sound-engine.js';
+import { getWorldTheme } from '#lib/games/space-waves/renderer/theme-palettes.js';
+
+const DEFAULT_LEVEL = w101Raw as LevelDef;
+
+export interface SpaceWavesControllerHooks {
+	readonly onHudChange?: (snapshot: HudSnapshot) => void;
+	readonly onFixedStep?: (sim: WaveSimulation, dt: number) => void;
+}
+
+/**
+ * Imperative `PlayableGame` lifecycle controller for Space Waves.
+ * Decouples the 240 Hz fixed-timestep simulation from the PixiJS v8 renderer and DOM chrome.
+ */
+export class SpaceWavesGameController implements PlayableGame {
+	public readonly slug = 'space-waves';
+
+	private readonly sim = new WaveSimulation();
+	private readonly accumulator = new WaveFixedAccumulator();
+	private readonly inputQueue = new InputQueue();
+	private readonly sound = new SpaceWavesSoundEngine();
+
+	private scene: SpaceWavesPixiScene | null = null;
+	private container: HTMLElement | null = null;
+	private shellCtx: GameShellContext | null = null;
+	private unregisterBridge: (() => void) | null = null;
+	private hooks: SpaceWavesControllerHooks;
+
+	private runState: RunState = 'READY';
+	private mode: GameMode = 'classic';
+	private currentLevel: LevelDef = DEFAULT_LEVEL;
+	private attempt = 1;
+	private practiceFlagsLeft = PRACTICE_DEFAULT_FLAGS;
+	private diamondsSession = 0;
+	private crashPct = 0;
+	private freezeTimer = 0;
+	private countdownTimer = 0;
+	private sparkCooldown = 0;
+	private lastHudKey = '';
+	private prevStateBeforePause: RunState = 'PLAYING';
+
+	private rafId = 0;
+	private lastFrameMs = 0;
+	private listenersBound = false;
+	private destroyed = false;
+
+	constructor(hooks: SpaceWavesControllerHooks = {}) {
+		this.hooks = hooks;
+	}
+
+	public setHooks(hooks: SpaceWavesControllerHooks): void {
+		this.hooks = hooks;
+		this.emitHud(true);
+	}
+
+	private readonly onKeyDown = (e: KeyboardEvent): void => {
+		if (this.destroyed) return;
+		const code = e.code;
+		if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
+			e.preventDefault();
+			if (e.repeat) return;
+			this.sound.unlock();
+			if (this.runState === 'READY') {
+				this.beginRunFromReady();
+			} else if (this.runState === 'RESULT_FAIL' || this.runState === 'RESULT_WIN') {
+				if (code === 'Space') this.restartRun();
+				return;
+			}
+			const bit =
+				code === 'Space' ? INPUT_KEY_SPACE : code === 'ArrowUp' ? INPUT_KEY_UP : INPUT_KEY_W;
+			this.inputQueue.setBit(bit, true, e.timeStamp / 1000);
+			this.sound.playTap(true);
+			return;
+		}
+		if (e.repeat) return;
+		if (
+			code === 'KeyR' &&
+			(this.runState === 'PLAYING' ||
+				this.runState === 'RESULT_FAIL' ||
+				this.runState === 'RESULT_WIN')
+		) {
+			e.preventDefault();
+			this.restartRun();
+		} else if (code === 'KeyP' || code === 'Escape') {
+			if (this.runState === 'PLAYING' || this.runState === 'RESUME_COUNTDOWN') {
+				e.preventDefault();
+				this.pause();
+			} else if (this.runState === 'PAUSED') {
+				e.preventDefault();
+				this.resume();
+			}
+		} else if (code === 'KeyQ' && this.mode === 'practice' && this.runState === 'PLAYING') {
+			this.placeCheckpoint();
+		} else if (code === 'KeyE' && this.mode === 'practice' && this.runState === 'PLAYING') {
+			this.removeCheckpoint();
+		}
+	};
+
+	private readonly onKeyUp = (e: KeyboardEvent): void => {
+		if (this.destroyed) return;
+		const code = e.code;
+		if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
+			const bit =
+				code === 'Space' ? INPUT_KEY_SPACE : code === 'ArrowUp' ? INPUT_KEY_UP : INPUT_KEY_W;
+			this.inputQueue.setBit(bit, false, e.timeStamp / 1000);
+			if (!this.inputQueue.isHoldingLive() && this.runState === 'PLAYING') {
+				this.sound.playTap(false);
+			}
+		}
+	};
+
+	private readonly onPointerDown = (e: PointerEvent): void => {
+		if (this.destroyed) return;
+		if (e.button !== 0 && e.pointerType === 'mouse') return;
+		this.sound.unlock();
+		if (this.runState === 'READY') {
+			this.beginRunFromReady();
+		} else if (this.runState === 'RESULT_FAIL' || this.runState === 'RESULT_WIN') {
+			return;
+		}
+		const bit = e.pointerType === 'touch' ? INPUT_TOUCH : INPUT_MOUSE;
+		this.inputQueue.setBit(bit, true, e.timeStamp / 1000);
+		this.sound.playTap(true);
+	};
+
+	private readonly onPointerUp = (e: PointerEvent): void => {
+		if (this.destroyed) return;
+		const bit = e.pointerType === 'touch' ? INPUT_TOUCH : INPUT_MOUSE;
+		this.inputQueue.setBit(bit, false, e.timeStamp / 1000);
+	};
+
+	private readonly onBlur = (): void => {
+		if (this.destroyed) return;
+		this.inputQueue.clearAll(performance.now() / 1000);
+		if (this.runState === 'PLAYING' || this.runState === 'RESUME_COUNTDOWN') {
+			this.pause();
+		}
+	};
+
+	private readonly onVisibilityChange = (): void => {
+		if (this.destroyed || !document.hidden) return;
+		this.inputQueue.clearAll(performance.now() / 1000);
+		if (this.runState === 'PLAYING' || this.runState === 'RESUME_COUNTDOWN') {
+			this.pause();
+		}
+	};
+
+	private readonly tick = (nowMs: number): void => {
+		if (this.destroyed) return;
+		this.rafId = 0;
+
+		const rawDt = this.lastFrameMs > 0 ? (nowMs - this.lastFrameMs) / 1000 : 1 / 60;
+		this.lastFrameMs = nowMs;
+
+		try {
+			this.stepFrame(rawDt);
+		} catch (error: unknown) {
+			this.stopLoop();
+			this.shellCtx?.reportFailure?.(error);
+			return;
+		}
+
+		if (this.needsAnimationLoop()) {
+			this.scheduleLoop();
+		}
+	};
+
+	private needsAnimationLoop(): boolean {
+		return (
+			!this.destroyed &&
+			(this.runState === 'PLAYING' ||
+				this.runState === 'CRASH_FREEZE' ||
+				this.runState === 'RESUME_COUNTDOWN')
+		);
+	}
+
+	private scheduleLoop(): void {
+		if (this.rafId !== 0 || this.destroyed) return;
+		this.lastFrameMs = performance.now();
+		this.rafId = requestGameFrame(this.tick);
+	}
+
+	private stopLoop(): void {
+		if (this.rafId === 0) return;
+		const id = this.rafId;
+		this.rafId = 0;
+		cancelAnimationFrame(id);
+		retireGameFrame(id);
+	}
+
+	private stepFrame(rawDt: number): void {
+		const dt = Math.min(Math.max(rawDt, 0), 0.05);
+		if (this.runState === 'CRASH_FREEZE') {
+			this.freezeTimer -= dt;
+			this.scene?.renderFrame(
+				this.sim.currX,
+				this.sim.currY,
+				this.sim.targetAngleRad,
+				this.sim.elapsedLevelTime,
+				dt,
+				false
+			);
+			if (this.freezeTimer <= 0) {
+				this.runState = 'RESULT_FAIL';
+				this.emitHud(true);
+			}
+			return;
+		}
+
+		if (this.runState === 'RESUME_COUNTDOWN') {
+			this.countdownTimer -= dt;
+			this.scene?.renderFrame(
+				this.sim.currX,
+				this.sim.currY,
+				this.sim.targetAngleRad,
+				this.sim.elapsedLevelTime,
+				dt,
+				true
+			);
+			if (this.countdownTimer <= 0) {
+				this.countdownTimer = 0;
+				this.runState = 'PLAYING';
+				this.accumulator.reset(performance.now() / 1000);
+				this.emitHud(true);
+			} else {
+				this.emitHud(false);
+			}
+			return;
+		}
+
+		if (this.runState !== 'PLAYING') {
+			this.scene?.renderFrame(
+				this.sim.currX,
+				this.sim.currY,
+				this.sim.targetAngleRad,
+				this.sim.elapsedLevelTime,
+				dt,
+				true
+			);
+			return;
+		}
+
+		const alpha = this.accumulator.advance(dt, (simTimeSec, fixedDt) => {
+			if (this.runState !== 'PLAYING') return;
+			const holding = this.inputQueue.consumeUpTo(simTimeSec);
+			const ev = this.sim.step(holding, fixedDt);
+			this.hooks.onFixedStep?.(this.sim, fixedDt);
+
+			if (ev.directionChanged || ev.slideChanged) {
+				this.scene?.pushTrailCorner(this.sim.currX, this.sim.currY);
+			}
+			if (ev.diamondsPicked > 0) {
+				this.diamondsSession += ev.diamondsPicked * 10;
+				this.scene?.emitDiamond(this.sim.currX, this.sim.currY);
+				this.sound.playDiamond();
+			}
+			if (ev.crashed) {
+				this.handleCrash();
+				return;
+			}
+			if (ev.finished) {
+				this.handleWin();
+				return;
+			}
+		});
+
+		if (this.sim.isSliding && this.runState === 'PLAYING') {
+			this.sparkCooldown -= dt;
+			if (this.sparkCooldown <= 0) {
+				this.sparkCooldown = 0.04;
+				const dirY = this.sim.currY > VIEWPORT_HEIGHT_BLOCKS * 0.5 ? 1 : -1;
+				this.scene?.emitSlideSpark(this.sim.currX, this.sim.currY, dirY);
+				this.sound.playSlideTick();
+			}
+		} else {
+			this.sparkCooldown = 0;
+		}
+
+		const drawX = this.sim.prevX + (this.sim.currX - this.sim.prevX) * alpha;
+		const drawY = this.sim.prevY + (this.sim.currY - this.sim.prevY) * alpha;
+		this.scene?.renderFrame(
+			drawX,
+			drawY,
+			this.sim.targetAngleRad,
+			this.sim.elapsedLevelTime,
+			dt,
+			this.runState === 'PLAYING'
+		);
+		this.emitHud(false);
+	}
+
+	private handleCrash(): void {
+		this.crashPct = this.sim.getProgressPct();
+		this.sound.playCrash();
+		this.scene?.emitCrash(this.sim.currX, this.sim.currY);
+		this.scene?.triggerShake(4.5, CRASH_FREEZE_SEC);
+		this.inputQueue.clearAll(performance.now() / 1000);
+
+		const cps = this.sim.getCheckpoints();
+		if (this.mode === 'practice' && cps.length > 0 && this.practiceFlagsLeft > 0) {
+			this.practiceFlagsLeft -= 1;
+			const top = cps[cps.length - 1];
+			this.sim.resetTo(top.x, top.y, top.elapsedLevelTime, false);
+			this.scene?.resetTrail(top.x, top.y);
+			this.countdownTimer = RESUME_COUNTDOWN_SEC;
+			this.runState = 'RESUME_COUNTDOWN';
+			this.emitHud(true);
+			return;
+		}
+
+		this.freezeTimer = CRASH_FREEZE_SEC;
+		this.runState = 'CRASH_FREEZE';
+		this.emitHud(true);
+	}
+
+	private handleWin(): void {
+		this.sound.playWin();
+		this.inputQueue.clearAll(performance.now() / 1000);
+		this.runState = 'RESULT_WIN';
+		this.stopLoop();
+		this.emitHud(true);
+	}
+
+	private beginRunFromReady(): void {
+		this.runState = 'PLAYING';
+		this.accumulator.reset(performance.now() / 1000);
+		this.scene?.resetTrail(this.sim.currX, this.sim.currY);
+		this.emitHud(true);
+		this.scheduleLoop();
+	}
+
+	public loadLevel(level: LevelDef, mode: GameMode = 'classic'): void {
+		this.currentLevel = level;
+		this.mode = mode;
+		this.attempt = 1;
+		this.practiceFlagsLeft = PRACTICE_DEFAULT_FLAGS;
+		this.diamondsSession = 0;
+		this.crashPct = 0;
+		this.sim.loadLevel(level);
+		this.inputQueue.clearAll(performance.now() / 1000);
+		this.accumulator.reset(performance.now() / 1000);
+		this.scene?.setLevel(level, getWorldTheme(level.worldId));
+		this.runState = 'READY';
+		this.stopLoop();
+		this.renderStatic();
+		this.emitHud(true);
+	}
+
+	public restartRun(): void {
+		this.attempt += 1;
+		this.crashPct = 0;
+		this.practiceFlagsLeft = PRACTICE_DEFAULT_FLAGS;
+		this.sim.loadLevel(this.currentLevel);
+		this.inputQueue.clearAll(performance.now() / 1000);
+		this.accumulator.reset(performance.now() / 1000);
+		this.scene?.resetDiamonds();
+		this.scene?.resetTrail(0, this.currentLevel.spawnY);
+		this.scene?.setCheckpoints([]);
+		this.runState = 'READY';
+		this.stopLoop();
+		this.renderStatic();
+		this.emitHud(true);
+	}
+
+	public placeCheckpoint(): void {
+		if (this.mode !== 'practice') return;
+		this.sim.pushCheckpoint();
+		this.scene?.setCheckpoints(this.sim.getCheckpoints());
+		this.sound.playCheckpoint();
+		this.emitHud(true);
+	}
+
+	public removeCheckpoint(): void {
+		if (this.mode !== 'practice') return;
+		this.sim.popCheckpoint();
+		this.scene?.setCheckpoints(this.sim.getCheckpoints());
+		this.emitHud(true);
+	}
+
+	public setMode(mode: GameMode): void {
+		if (this.mode === mode) return;
+		this.mode = mode;
+		this.practiceFlagsLeft = PRACTICE_DEFAULT_FLAGS;
+		this.sim.clearCheckpoints();
+		this.scene?.setCheckpoints([]);
+		this.emitHud(true);
+	}
+
+	private renderStatic(): void {
+		this.scene?.renderFrame(
+			this.sim.currX,
+			this.sim.currY,
+			this.sim.targetAngleRad,
+			this.sim.elapsedLevelTime,
+			0,
+			true
+		);
+	}
+
+	private emitHud(force: boolean): void {
+		const snap: HudSnapshot = {
+			runState: this.runState,
+			mode: this.mode,
+			levelId: this.currentLevel.id,
+			levelName: this.currentLevel.name,
+			progressPct: this.sim.getProgressPct(),
+			meters: this.sim.getMeters(),
+			attempt: this.attempt,
+			practiceFlagsLeft: this.practiceFlagsLeft,
+			practiceCheckpoints: this.sim.getCheckpoints().length,
+			diamondsSession: this.diamondsSession,
+			crashPct: this.crashPct,
+			countdownSec: Math.max(0, Number(this.countdownTimer.toFixed(1)))
+		};
+		const key = `${snap.runState}|${snap.mode}|${snap.levelId}|${snap.progressPct}|${snap.meters}|${snap.attempt}|${snap.practiceFlagsLeft}|${snap.practiceCheckpoints}|${snap.diamondsSession}|${snap.countdownSec}`;
+		if (!force && key === this.lastHudKey) return;
+		this.lastHudKey = key;
+		this.hooks.onHudChange?.(snap);
+		this.shellCtx?.notifyStateChange?.();
+	}
+
+	private bindListeners(): void {
+		if (this.listenersBound || !this.scene) return;
+		this.listenersBound = true;
+		window.addEventListener('keydown', this.onKeyDown, { passive: false });
+		window.addEventListener('keyup', this.onKeyUp);
+		window.addEventListener('blur', this.onBlur);
+		document.addEventListener('visibilitychange', this.onVisibilityChange);
+		this.scene.canvas.addEventListener('pointerdown', this.onPointerDown);
+		window.addEventListener('pointerup', this.onPointerUp);
+		window.addEventListener('pointercancel', this.onPointerUp);
+	}
+
+	private unbindListeners(): void {
+		if (!this.listenersBound) return;
+		this.listenersBound = false;
+		window.removeEventListener('keydown', this.onKeyDown);
+		window.removeEventListener('keyup', this.onKeyUp);
+		window.removeEventListener('blur', this.onBlur);
+		document.removeEventListener('visibilitychange', this.onVisibilityChange);
+		this.scene?.canvas.removeEventListener('pointerdown', this.onPointerDown);
+		window.removeEventListener('pointerup', this.onPointerUp);
+		window.removeEventListener('pointercancel', this.onPointerUp);
+	}
+
+	public async init(
+		container: HTMLElement,
+		ctx: GameShellContext,
+		onProgress?: (pct: number) => void
+	): Promise<void> {
+		this.container = container;
+		this.shellCtx = ctx;
+		onProgress?.(15);
+
+		const scene = new SpaceWavesPixiScene(container, {
+			onContextLost: () => {
+				if (this.runState === 'PLAYING') this.pause();
+			}
+		});
+		this.scene = scene;
+
+		const ok = await scene.init();
+		if (!ok || this.destroyed || ctx.signal?.aborted) {
+			scene.destroy();
+			if (this.scene === scene) this.scene = null;
+			return;
+		}
+
+		onProgress?.(75);
+		this.sound.attach();
+		this.loadLevel(DEFAULT_LEVEL, 'classic');
+		this.bindListeners();
+
+		if (ctx.registerShellBridge) {
+			this.unregisterBridge = ctx.registerShellBridge({
+				canPause: () =>
+					this.runState === 'PLAYING' ||
+					this.runState === 'PAUSED' ||
+					this.runState === 'RESUME_COUNTDOWN',
+				isPaused: () => this.runState === 'PAUSED',
+				canRestart: () => true,
+				isMuted: () => platformAudio.muted,
+				handlesOwnShortcuts: { pause: true, restart: true },
+				onPauseToggle: () => {
+					if (this.runState === 'PAUSED') this.resume();
+					else if (this.runState === 'PLAYING' || this.runState === 'RESUME_COUNTDOWN') {
+						this.pause();
+					}
+				},
+				onRestart: () => this.restartRun(),
+				onMuteToggle: () => {
+					platformAudio.toggleMute();
+					this.shellCtx?.notifyStateChange?.();
+				}
+			});
+		}
+
+		if (ctx.registerMetricsProvider) {
+			ctx.registerMetricsProvider(() => ({
+				drawCalls: 4,
+				geometries: 1,
+				textures: 2
+			}));
+		}
+
+		onProgress?.(100);
+	}
+
+	public start(): void {
+		if (this.destroyed) return;
+		this.renderStatic();
+		this.emitHud(true);
+	}
+
+	public pause(): void {
+		if (this.runState === 'PAUSED' || this.destroyed) return;
+		if (this.runState !== 'PLAYING' && this.runState !== 'RESUME_COUNTDOWN') return;
+		this.prevStateBeforePause = this.runState;
+		this.runState = 'PAUSED';
+		this.inputQueue.clearAll(performance.now() / 1000);
+		this.stopLoop();
+		this.emitHud(true);
+	}
+
+	public resume(): void {
+		if (this.runState !== 'PAUSED' || this.destroyed) return;
+		this.runState = this.prevStateBeforePause;
+		this.accumulator.reset(performance.now() / 1000);
+		this.emitHud(true);
+		this.scheduleLoop();
+	}
+
+	public restart(): void {
+		this.restartRun();
+	}
+
+	public resize(): void {
+		if (!this.destroyed) this.renderStatic();
+	}
+
+	public destroy(): void {
+		if (this.destroyed) return;
+		this.destroyed = true;
+		this.stopLoop();
+		this.unbindListeners();
+		this.unregisterBridge?.();
+		this.unregisterBridge = null;
+		this.sound.destroy();
+		this.scene?.destroy();
+		this.scene = null;
+		this.container = null;
+		this.shellCtx = null;
+	}
+}
 
 export function createSpaceWavesGame(): PlayableGame {
-	return {
-		slug: 'space-waves',
-		async init() {
-			// Full PixiJS v8 runtime wired in Phase 2 (Tasks 6-8).
-		},
-		start() {},
-		pause() {},
-		resume() {},
-		restart() {},
-		resize() {},
-		destroy() {}
-	};
+	return new SpaceWavesGameController();
 }
