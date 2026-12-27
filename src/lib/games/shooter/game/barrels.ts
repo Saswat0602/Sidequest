@@ -74,7 +74,7 @@ function detonateBarrelInPool(
 	const blastSq = BARREL_BLAST_RADIUS * BARREL_BLAST_RADIUS;
 	for (let i = 0; i < MAX_ENEMIES; i++) {
 		const e = pools.enemies[i];
-		if (!e.active) continue;
+		if (!e.active || e.spawnTimer > 0) continue;
 		const dx = e.x - b.x;
 		const dy = e.y - b.y;
 		const dSq = dx * dx + dy * dy;

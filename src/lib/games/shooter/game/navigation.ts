@@ -153,7 +153,7 @@ export class ArenaNavigationGrid {
 		this.sepHead.fill(-1);
 		for (let i = 0; i < MAX_ENEMIES; i++) {
 			const e = enemies[i];
-			if (!e || !e.active) {
+			if (!e || !e.active || e.spawnTimer > 0) {
 				this.sepNext[i] = -1;
 				continue;
 			}

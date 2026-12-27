@@ -216,14 +216,39 @@ export class ShooterActorSprites {
 		for (let i = 0; i < snap.enemies.length; i += 1) {
 			const enemy = snap.enemies[i];
 			const { body, hp, track, warning, ring } = this.enemies[i];
-			body.visible = enemy.active;
-			hp.visible = track.visible = enemy.active && enemy.hpRatio < 1;
-			const alert = enemy.active && enemy.telegraphRatio > 0;
-			ring.visible = alert && enemy.kind === 'bomber';
-			warning.visible = alert && !ring.visible;
-			if (!enemy.active) continue;
+			if (!enemy.active) {
+				body.visible = false;
+				hp.visible = track.visible = false;
+				ring.visible = false;
+				warning.visible = false;
+				continue;
+			}
 			const x = enemy.prevX + (enemy.x - enemy.prevX) * alpha;
 			const y = enemy.prevY + (enemy.y - enemy.prevY) * alpha;
+			if (enemy.spawnRatio > 0) {
+				body.visible = true;
+				const tile = atlas.enemies[enemy.kind];
+				placeSprite(body, atlas.tiles[tile], x, y);
+				body.rotation = enemy.aimAngle;
+				body.alpha = 0.22 + (1 - enemy.spawnRatio) * 0.28;
+				body.scale.set(0.7 + (1 - enemy.spawnRatio) * 0.3);
+				hp.visible = track.visible = warning.visible = false;
+				ring.visible = true;
+				placeSprite(ring, atlas.tiles[atlas.warningRing], x, y);
+				const pulse = 0.55 + enemy.spawnRatio * 0.85;
+				ring.scale.set(pulse * (enemy.radius / 18));
+				ring.tint = palette.spawnGate;
+				ring.alpha = 0.45 + (1 - enemy.spawnRatio) * 0.5;
+				visible += 1;
+				continue;
+			}
+			body.alpha = 1;
+			body.scale.set(1);
+			body.visible = true;
+			hp.visible = track.visible = enemy.hpRatio < 1;
+			const alert = enemy.telegraphRatio > 0;
+			ring.visible = alert && enemy.kind === 'bomber';
+			warning.visible = alert && !ring.visible;
 			const tile = atlas.enemies[enemy.kind] + (enemy.hitFlash > 0.25 ? 1 : 0);
 			placeSprite(body, atlas.tiles[tile], x, y);
 			body.rotation = enemy.aimAngle;

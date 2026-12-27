@@ -43,13 +43,13 @@ Source plan: [`tasks/shooter-v2-plan.md`](./shooter-v2-plan.md)
 
 **Acceptance criteria:**
 
-- [ ] Enemies enter a non-colliding `spawning` state for `0.9s` with pulsing floor gate marker rendered in `pixi-actors.ts`.
-- [ ] Player cannot take unfair touch damage from a spawning enemy before its telegraph finishes.
-- [ ] Troopers strafe orthogonally at preferred range instead of standing motionless.
+- [x] Enemies enter a non-colliding `spawning` state for `0.9s` with pulsing floor gate marker rendered in `pixi-actors.ts`.
+- [x] Player cannot take unfair touch damage from a spawning enemy before its telegraph finishes.
+- [x] Troopers strafe orthogonally at preferred range instead of standing motionless.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run verify:game -- shooter --unit-only`
+- [x] Tests pass: `npm run verify:game -- shooter --unit-only`
 
 **Dependencies:** Task S1
 

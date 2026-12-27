@@ -1,7 +1,11 @@
 import type { InternalEnemy, ShooterPools } from '#lib/games/shooter/game/pools.js';
 import { pickNextWaveEnemyKind, type WaveRoster } from '#lib/games/shooter/game/rules.js';
 import type { ShooterArenaDef } from '#lib/games/shooter/game/types.js';
-import { ENEMY_SPECS, MAX_ENEMIES } from '#lib/games/shooter/game/weapons.js';
+import {
+	ENEMY_SPAWN_DELAY_SEC,
+	ENEMY_SPECS,
+	MAX_ENEMIES
+} from '#lib/games/shooter/game/weapons.js';
 
 export function countActiveEnemiesInPool(pools: ShooterPools): number {
 	let count = 0;
@@ -52,5 +56,9 @@ export function spawnWaveEnemyInPool(
 	slot.aimAngle = Math.atan2(arena.playerSpawn.y - slot.y, arena.playerSpawn.x - slot.x);
 	slot.windup = 0;
 	slot.charge = 0;
+	slot.spawnTimer = ENEMY_SPAWN_DELAY_SEC;
+	slot.spawnRatio = 1;
+	slot.strafeSign = rng() < 0.5 ? -1 : 1;
+	slot.strafeTimer = 1.2 + rng() * 1.4;
 	return true;
 }

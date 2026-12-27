@@ -135,6 +135,7 @@ export interface EnemySnapshot {
 	hpRatio: number;
 	hitFlash: number;
 	telegraphRatio: number;
+	spawnRatio: number;
 }
 
 export interface ProjectileSnapshot {

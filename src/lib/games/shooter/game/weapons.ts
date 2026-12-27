@@ -217,3 +217,4 @@ export function isWeaponId(value: unknown): value is WeaponId {
 
 export const BOMBER_RADIUS = 106;
 export const CHARGE_DISTANCE = 340;
+export const ENEMY_SPAWN_DELAY_SEC = 0.9;

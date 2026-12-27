@@ -19,6 +19,7 @@ import type {
 import type { EnemyKind, PlayerSnapshot, ShooterArenaDef } from '#lib/games/shooter/game/types.js';
 import {
 	BARREL_RADIUS,
+	ENEMY_SPAWN_DELAY_SEC,
 	ENEMY_SPECS,
 	BOMBER_RADIUS,
 	CHARGE_DISTANCE,
@@ -98,7 +99,7 @@ export function applyDamageToEnemyAt(
 	heavy = false
 ): void {
 	const e = pools.enemies[enemyIndex];
-	if (!e || !e.active) return;
+	if (!e || !e.active || e.spawnTimer > 0) return;
 	const hit = pools.events.hits[enemyIndex];
 	hit.damage += damage;
 	hit.critical ||= isCrit;
@@ -155,7 +156,7 @@ export function fireHitscanBeam(
 
 	for (let i = 0; i < MAX_ENEMIES; i++) {
 		const e = pools.enemies[i];
-		if (!e.active) continue;
+		if (!e.active || e.spawnTimer > 0) continue;
 		const hitR = e.radius + 5;
 		const distSq = pointToSegmentDistSq(e.x, e.y, originX, originY, endX, endY);
 		if (distSq <= hitR * hitR) {
@@ -225,7 +226,7 @@ function checkPlayerProjectileHits(
 
 	for (let j = 0; j < MAX_ENEMIES; j++) {
 		const e = pools.enemies[j];
-		if (!e.active) continue;
+		if (!e.active || e.spawnTimer > 0) continue;
 		const hitR = e.radius + p.radius;
 		const distSq = pointToSegmentDistSq(e.x, e.y, p.prevX, p.prevY, p.x, p.y);
 		if (distSq <= hitR * hitR) {
@@ -274,6 +275,12 @@ export function stepEnemiesCombat(
 
 		e.prevX = e.x;
 		e.prevY = e.y;
+		if (e.spawnTimer > 0) {
+			e.spawnTimer = Math.max(0, e.spawnTimer - dt);
+			e.spawnRatio = e.spawnTimer / ENEMY_SPAWN_DELAY_SEC;
+			continue;
+		}
+		e.spawnRatio = 0;
 		if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 6);
 
 		const spec = ENEMY_SPECS[e.kind];
@@ -297,8 +304,17 @@ export function stepEnemiesCombat(
 		)
 			continue;
 		let speedScale = 1;
+		let strafeScale = 0;
+		e.strafeTimer -= dt;
+		if (e.strafeTimer <= 0) {
+			e.strafeSign = -e.strafeSign;
+			e.strafeTimer = 1.4 + ((i * 37) % 10) * 0.14;
+		}
 		if (spec.preferredRange > 0 && dist < spec.preferredRange && hasLos) {
 			speedScale = dist < spec.preferredRange * 0.65 ? -0.35 : 0.15;
+			if (e.kind === 'trooper') strafeScale = 0.72 * e.strafeSign;
+		} else if (e.kind === 'rusher' && hasLos && dist > 85) {
+			strafeScale = 0.28 * e.strafeSign;
 		}
 
 		let moveX = nx;
@@ -308,6 +324,9 @@ export function stepEnemiesCombat(
 			moveX = flowDirScratch.x;
 			moveY = flowDirScratch.y;
 		}
+		// Add orthogonal strafe/flank vector perpendicular to line-to-player
+		const perpX = -ny * strafeScale;
+		const perpY = nx * strafeScale;
 		let sepVx = 0;
 		let sepVy = 0;
 		if (nav) {
@@ -316,8 +335,8 @@ export function stepEnemiesCombat(
 			sepVy = sepScratch.y * SEPARATION_SPEED;
 		}
 
-		enemyPosScratch.x = e.x + (moveX * spec.speed * speedScale + sepVx + e.knockVx) * dt;
-		enemyPosScratch.y = e.y + (moveY * spec.speed * speedScale + sepVy + e.knockVy) * dt;
+		enemyPosScratch.x = e.x + ((moveX * speedScale + perpX) * spec.speed + sepVx + e.knockVx) * dt;
+		enemyPosScratch.y = e.y + ((moveY * speedScale + perpY) * spec.speed + sepVy + e.knockVy) * dt;
 		e.knockVx *= Math.max(0, 1 - dt * 10);
 		e.knockVy *= Math.max(0, 1 - dt * 10);
 
@@ -334,7 +353,7 @@ export function stepEnemiesCombat(
 			if (e.shootTimer <= 0 && hasLos) {
 				e.shootTimer = spec.shootCooldownSec;
 				e.telegraphRatio = 0;
-				fireEnemyBolts(pools, e, spec.projectileSpeed, spec.projectileDamage, nx, ny);
+				fireEnemyBolts(pools, e, player, dt, spec.projectileSpeed, spec.projectileDamage, nx, ny);
 			}
 		}
 	}
@@ -343,12 +362,29 @@ export function stepEnemiesCombat(
 function fireEnemyBolts(
 	pools: ShooterPools,
 	e: InternalEnemy,
+	player: PlayerSnapshot,
+	dt: number,
 	speed: number,
 	damage: number,
 	nx: number,
 	ny: number
 ): void {
-	const angle = Math.atan2(ny, nx);
+	let aimX = nx;
+	let aimY = ny;
+	if (e.kind === 'bruiser' && dt > 0) {
+		const pvx = (player.x - player.prevX) / dt;
+		const pvy = (player.y - player.prevY) / dt;
+		const dist = Math.hypot(player.x - e.x, player.y - e.y);
+		const leadTime = Math.min(0.42, dist / Math.max(1, speed));
+		const predX = player.x + Math.max(-320, Math.min(320, pvx)) * leadTime * 0.65 - e.x;
+		const predY = player.y + Math.max(-320, Math.min(320, pvy)) * leadTime * 0.65 - e.y;
+		const predDist = Math.hypot(predX, predY);
+		if (predDist > 1) {
+			aimX = predX / predDist;
+			aimY = predY / predDist;
+		}
+	}
+	const angle = Math.atan2(aimY, aimX);
 	if (e.kind === 'bruiser') {
 		for (let s = -1; s <= 1; s += 2) {
 			const a = angle + s * 0.13;
@@ -373,10 +409,10 @@ function fireEnemyBolts(
 	spawnProjectileInPool(
 		pools,
 		false,
-		e.x + nx * e.radius,
-		e.y + ny * e.radius,
-		nx * speed,
-		ny * speed,
+		e.x + aimX * e.radius,
+		e.y + aimY * e.radius,
+		aimX * speed,
+		aimY * speed,
 		4.4,
 		0xf59e0b,
 		damage,
