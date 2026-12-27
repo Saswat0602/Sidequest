@@ -17,6 +17,8 @@ export interface SwMenuViewModel {
 	readonly reducedFlash: boolean;
 	readonly sfxVol: number;
 	readonly endlessBestMeters: number;
+	readonly progressPct?: number;
+	readonly practiceFlagsLeft?: number;
 }
 
 export interface SwMenuCallbacks {
@@ -30,6 +32,8 @@ export interface SwMenuCallbacks {
 	readonly onResume: () => void;
 	readonly onRetry: () => void;
 	readonly onOpenStages: () => void;
+	readonly onGoHome?: () => void;
+	readonly onNextStage?: () => void;
 	readonly onOpenShop?: () => void;
 }
 
@@ -210,33 +214,48 @@ export class SpaceWavesMenus {
 		this.root.dataset.testid = 'sw-pause-overlay';
 		const panel = document.createElement('div');
 		panel.className = 'sw-panel sw-panel-narrow';
+		panel.style.alignItems = 'center';
 
-		const header = document.createElement('div');
-		header.className = 'sw-panel-header';
-		const h2 = document.createElement('h2');
-		h2.className = 'sw-title';
-		h2.textContent = 'Paused';
-		const sub = document.createElement('span');
-		sub.className = 'sw-subtitle';
-		sub.textContent = vm.activeLevel.name;
-		header.append(h2, sub);
+		const title = document.createElement('h2');
+		title.className = 'sw-pause-title';
+		title.textContent =
+			vm.activeMode === 'endless'
+				? 'ENDLESS'
+				: `LEVEL ${vm.activeLevel.index} · ${vm.activeLevel.name.toUpperCase()}`;
 
-		const actions = document.createElement('div');
-		actions.className = 'sw-actions';
-		actions.append(
-			makeBtn('Resume', 'sw-btn sw-btn-accent', () => this.callbacks.onResume()),
-			makeBtn('Restart', 'sw-btn', () => this.callbacks.onRetry()),
-			makeBtn(vm.activeMode === 'practice' ? 'Practice: ON' : 'Practice Mode', 'sw-btn', () =>
-				this.callbacks.onTogglePractice()
+		const pct = Math.max(0, Math.min(100, Math.round(vm.progressPct ?? 0)));
+		const bar = document.createElement('div');
+		bar.className = 'sw-pause-bar';
+		const fill = document.createElement('div');
+		fill.className = 'sw-pause-bar-fill';
+		fill.style.width = `${pct}%`;
+		const pctLbl = document.createElement('span');
+		pctLbl.className = 'sw-pause-bar-label';
+		pctLbl.textContent = `${pct}%`;
+		bar.append(fill, pctLbl);
+
+		const resumeBtn = makeBtn('Resume', 'sw-btn sw-btn-accent sw-pause-resume', () =>
+			this.callbacks.onResume()
+		);
+
+		const bottomRow = document.createElement('div');
+		bottomRow.className = 'sw-pause-grid';
+		bottomRow.append(
+			makeBtn('HOME', 'sw-btn', () => {
+				if (this.callbacks.onGoHome) this.callbacks.onGoHome();
+				else this.callbacks.onOpenStages();
+			}),
+			makeBtn(
+				vm.activeMode === 'practice' ? `PRACTICE: ON` : `PRACTICE (${vm.practiceFlagsLeft ?? 5})`,
+				vm.activeMode === 'practice' ? 'sw-btn sw-btn-flag-add' : 'sw-btn',
+				() => this.callbacks.onTogglePractice()
 			),
-			makeBtn(vm.reducedFlash ? 'Reduced Flash: ON' : 'Reduced Flash: OFF', 'sw-btn', () =>
-				this.callbacks.onToggleReducedFlash()
-			),
-			makeBtn('Stages', 'sw-btn', () => this.callbacks.onOpenStages())
+			makeBtn('Restart', 'sw-btn', () => this.callbacks.onRetry())
 		);
 
 		const volRow = document.createElement('label');
 		volRow.className = 'sw-stat-row';
+		volRow.style.width = '100%';
 		volRow.style.alignItems = 'center';
 		const volLabel = document.createElement('span');
 		volLabel.textContent = `SFX Volume (${Math.round(vm.sfxVol * 100)}%)`;
@@ -253,7 +272,7 @@ export class SpaceWavesMenus {
 		});
 		volRow.append(volLabel, volInput);
 
-		panel.append(header, actions, volRow);
+		panel.append(title, bar, resumeBtn, bottomRow, volRow);
 		this.root.replaceChildren(panel);
 	}
 
@@ -310,7 +329,13 @@ export class SpaceWavesMenus {
 		diamondsEarned: number,
 		attempt: number,
 		isClean: boolean,
-		racePlace?: number
+		racePlace?: number,
+		xpInfo?: {
+			readonly xpGained: number;
+			readonly level: number;
+			readonly progress01: number;
+			readonly unlockedLabels: readonly string[];
+		}
 	): void {
 		this.root.style.display = 'flex';
 		this.root.dataset.testid = 'sw-win-overlay';
@@ -340,14 +365,42 @@ export class SpaceWavesMenus {
 		r.textContent = `+${diamondsEarned} ◆`;
 		stat.append(l, r);
 
+		panel.append(header, stat);
+		if (xpInfo && xpInfo.xpGained > 0) {
+			const xpRow = document.createElement('div');
+			xpRow.className = 'sw-stat-row';
+			const xl = document.createElement('span');
+			xl.textContent = `Pilot LV.${xpInfo.level}`;
+			const xr = document.createElement('span');
+			xr.textContent = `+${xpInfo.xpGained} XP`;
+			xpRow.append(xl, xr);
+			panel.appendChild(xpRow);
+			if (xpInfo.unlockedLabels.length > 0) {
+				const banner = document.createElement('div');
+				banner.className = 'sw-ready-hint';
+				banner.style.fontSize = '11px';
+				banner.textContent = `UNLOCKED: ${xpInfo.unlockedLabels.join(', ')}`;
+				panel.appendChild(banner);
+			}
+		}
+
 		const actions = document.createElement('div');
 		actions.className = 'sw-actions';
+		if (mode === 'classic' && this.callbacks.onNextStage) {
+			actions.appendChild(
+				makeBtn('NEXT STAGE ▶', 'sw-btn sw-btn-accent', () => this.callbacks.onNextStage?.())
+			);
+		}
 		actions.append(
-			makeBtn('Play Again', 'sw-btn sw-btn-accent', () => this.callbacks.onRetry()),
-			makeBtn('Stages', 'sw-btn', () => this.callbacks.onOpenStages())
+			makeBtn('Play Again', 'sw-btn', () => this.callbacks.onRetry()),
+			makeBtn('Stages', 'sw-btn', () => this.callbacks.onOpenStages()),
+			makeBtn('Home', 'sw-btn', () => {
+				if (this.callbacks.onGoHome) this.callbacks.onGoHome();
+				else this.callbacks.onOpenStages();
+			})
 		);
 
-		panel.append(header, stat, actions);
+		panel.appendChild(actions);
 		this.root.replaceChildren(panel);
 	}
 

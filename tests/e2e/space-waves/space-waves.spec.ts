@@ -96,12 +96,11 @@ test.describe('Space Waves (240 Hz PixiJS v8 Precision Arcade)', () => {
 		await page.keyboard.up('Space');
 		await page.keyboard.press('KeyP');
 		await expect(page.getByTestId('sw-pause-overlay')).toBeVisible();
-		await page.getByRole('button', { name: /Practice Mode/i }).click();
-		await expect(page.getByRole('button', { name: /Practice: ON/i })).toBeVisible();
+		await page.screenshot({ path: `${ARTIFACT_DIR}/space-waves-pause.png` });
+		await page.getByRole('button', { name: /PRACTICE \(5\)/i }).click();
+		await expect(page.getByRole('button', { name: /PRACTICE: ON/i })).toBeVisible();
 
-		// Test SFX Volume slider + Reduced Flash toggle inside Pause
-		await page.getByRole('button', { name: /Reduced Flash: OFF/i }).click();
-		await expect(page.getByRole('button', { name: /Reduced Flash: ON/i })).toBeVisible();
+		// Test SFX Volume slider inside Pause
 		await page.getByLabel('SFX Volume').fill('35');
 		await expect(page.getByText('SFX Volume (35%)')).toBeVisible();
 
@@ -221,6 +220,18 @@ test.describe('Space Waves (240 Hz PixiJS v8 Precision Arcade)', () => {
 		await page.screenshot({ path: `${ARTIFACT_DIR}/space-waves-skin.png` });
 		await page.getByTestId('sw-skin-back-btn').click();
 		await expect(page.getByTestId('sw-dashboard-overlay')).toBeVisible();
+
+		// Open GIFT animated wheel & SETTINGS backdrop switcher
+		await page.getByTestId('sw-dash-gift-btn').click();
+		await expect(page.getByTestId('sw-gift-overlay')).toBeVisible();
+		await page.screenshot({ path: `${ARTIFACT_DIR}/space-waves-gift.png` });
+		await page.getByTestId('sw-gift-back-btn').click();
+
+		await page.getByTestId('sw-dash-settings-btn').click();
+		await expect(page.getByTestId('sw-settings-overlay')).toBeVisible();
+		await page.getByTestId('sw-theme-emerald-hex').click();
+		await page.screenshot({ path: `${ARTIFACT_DIR}/space-waves-settings.png` });
+		await page.getByTestId('sw-settings-back-btn').click();
 
 		// Select Level -> unlock Singularity (2,000)
 		await page.getByTestId('sw-dash-select-level-btn').click();

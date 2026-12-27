@@ -266,12 +266,12 @@ Plan doc: [tasks/space-waves-v2-plan.md](./space-waves-v2-plan.md)
 **Description:** Build `sw-settings.ts` (Music Vol, SFX Vol, Screen Shake, Reduced Flash, Dashboard Backdrop Theme selector) and animated SVG spinning Daily Wheel (`sw-gift.ts`, 1 spin per UTC day, `250–1,000 ♦`). Upgrade Pause (`LEVEL N`, embedded `%` bar, big `RESUME`, bottom `HOME` / `PRACTICE (5)` / `RESTART`), HUD (clean minimal top bar with embedded `%` fill), and Win screen (`NEXT STAGE ▶` + XP gained + Level-Up banner).
 
 **Acceptance criteria:**
-- [ ] Daily Wheel animates smoothly to the seeded reward slice and locks until next UTC day.
-- [ ] Pause matches clean `LEVEL N` + `%` + `RESUME` + `HOME / PRACTICE (N) / RESTART` hierarchy.
-- [ ] Win screen shows XP earned, level progress bar, any newly unlocked skin, and working `NEXT STAGE ▶` button.
+- [x] Daily Wheel animates smoothly to the seeded reward slice and locks until next UTC day.
+- [x] Pause matches clean `LEVEL N` + `%` + `RESUME` + `HOME / PRACTICE (N) / RESTART` hierarchy.
+- [x] Win screen shows XP earned, level progress bar, any newly unlocked skin, and working `NEXT STAGE ▶` button.
 
 **Verification:**
-- [ ] `npm run check && npm run build && npm run verify:game -- space-waves`
+- [x] `npm run check && npm run build && npm run verify:game -- space-waves`
 
 **Dependencies:** Task 10
 
@@ -286,8 +286,8 @@ Plan doc: [tasks/space-waves-v2-plan.md](./space-waves-v2-plan.md)
 ---
 
 ## Checkpoint 4: Full Dashboard & UX Flow (After Tasks 9–11)
-- [ ] All Dashboard buttons (`CLASSIC`, `ENDLESS`, `RACE`, `SKIN`, `SHOP`, `GIFT`, `SETTINGS`) verified end-to-end
-- [ ] Visually inspect Dashboard, `SKIN`, `SHOP`, `GIFT`, `SETTINGS`, and Pause screenshots (Night + Day)
+- [x] All Dashboard buttons (`CLASSIC`, `ENDLESS`, `RACE`, `SKIN`, `SHOP`, `GIFT`, `SETTINGS`) verified end-to-end
+- [x] Visually inspect Dashboard, `SKIN`, `SHOP`, `GIFT`, `SETTINGS`, and Pause screenshots (Night + Day)
 
 ---
 

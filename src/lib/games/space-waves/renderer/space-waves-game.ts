@@ -51,6 +51,7 @@ import {
 } from '#lib/games/space-waves/progression/economy.js';
 import {
 	computeXpForRun,
+	levelFromXp,
 	type RaceDifficulty
 } from '#lib/games/space-waves/progression/leveling.js';
 import {
@@ -62,8 +63,10 @@ import { EndlessStreamController } from '#lib/games/space-waves/renderer/endless
 import { SpaceWavesPixiScene } from '#lib/games/space-waves/renderer/pixi-scene.js';
 import { SpaceWavesSoundEngine } from '#lib/games/space-waves/renderer/sound-engine.js';
 import { SpaceWavesDashboard } from '#lib/games/space-waves/renderer/sw-dashboard.js';
+import { SpaceWavesGiftOverlay } from '#lib/games/space-waves/renderer/sw-gift.js';
 import { SpaceWavesHud } from '#lib/games/space-waves/renderer/sw-hud.js';
 import { SpaceWavesMenus, type SwMenuViewModel } from '#lib/games/space-waves/renderer/sw-menus.js';
+import { SpaceWavesSettingsOverlay } from '#lib/games/space-waves/renderer/sw-settings.js';
 import { SpaceWavesShop } from '#lib/games/space-waves/renderer/sw-shop.js';
 import { SpaceWavesSkinWardrobe } from '#lib/games/space-waves/renderer/sw-skin-wardrobe.js';
 import { injectSpaceWavesStyles } from '#lib/games/space-waves/renderer/sw-theme.js';
@@ -128,6 +131,8 @@ export class SpaceWavesGameController implements PlayableGame {
 	private menus: SpaceWavesMenus | null = null;
 	private shop: SpaceWavesShop | null = null;
 	private skinWardrobe: SpaceWavesSkinWardrobe | null = null;
+	private giftOverlay: SpaceWavesGiftOverlay | null = null;
+	private settingsOverlay: SpaceWavesSettingsOverlay | null = null;
 	private toastEl: HTMLDivElement | null = null;
 	private toastTimer: ReturnType<typeof setTimeout> | null = null;
 	private dashboardVisible = false;
@@ -568,7 +573,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		meters: number,
 		racePlace?: number,
 		isNewPb = false
-	): void {
+	): { readonly xpGained: number; readonly unlockedLabels: readonly string[] } {
 		const xpGain = computeXpForRun({
 			mode: this.mode,
 			difficulty: this.currentLevel.difficulty,
@@ -580,15 +585,16 @@ export class SpaceWavesGameController implements PlayableGame {
 			raceDifficulty: this.saveState.raceDifficulty,
 			isNewPb
 		});
-		if (xpGain <= 0) return;
+		if (xpGain <= 0) return { xpGained: 0, unlockedLabels: [] };
 		const outcome = applyRunXpAndUnlocks(this.saveState, xpGain);
 		this.persistSave(outcome.state);
+		const unlockNames = outcome.unlockedItems.map((u) => u.label);
+		if (outcome.specialWorldUnlocked) unlockNames.push('Singularity World');
 		if (outcome.nextLevel > outcome.prevLevel) {
-			const unlockNames = outcome.unlockedItems.map((u) => u.label);
-			if (outcome.specialWorldUnlocked) unlockNames.push('Singularity World');
 			const extra = unlockNames.length > 0 ? ` · Unlocked: ${unlockNames.join(', ')}` : '';
 			this.showLevelUpToast(`LEVEL UP! Pilot Lv.${outcome.nextLevel}${extra}`);
 		}
+		return { xpGained: outcome.xpGained, unlockedLabels: unlockNames };
 	}
 
 	private setHudVisible(visible: boolean): void {
@@ -715,10 +721,11 @@ export class SpaceWavesGameController implements PlayableGame {
 		let earned = this.diamondsSession;
 		let racePlace: number | undefined;
 
+		let xpResult = { xpGained: 0, unlockedLabels: [] as readonly string[] };
 		if (isClean) {
 			const prevBest = this.saveState.classicBestPct[this.currentLevel.id] ?? 0;
 			earned = this.recordClassicProgress(100, true);
-			this.grantRunXp(true, 100, 0, undefined, prevBest < 100);
+			xpResult = this.grantRunXp(true, 100, 0, undefined, prevBest < 100);
 			this.submitRankedScore(SW_BOARD_CLASSIC, 100, {
 				mode: 'classic',
 				levelId: this.currentLevel.id,
@@ -734,7 +741,7 @@ export class SpaceWavesGameController implements PlayableGame {
 				raceWins: this.saveState.raceWins + (racePlace === 1 ? 1 : 0)
 			};
 			this.persistSave(nextState);
-			this.grantRunXp(true, 100, 0, racePlace);
+			xpResult = this.grantRunXp(true, 100, 0, racePlace);
 			this.submitRankedScore(SW_BOARD_RACE, racePlace, { mode: 'race' });
 		}
 
@@ -743,13 +750,20 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.runState = 'RESULT_WIN';
 		this.stopLoop();
 		this.emitHud(true);
+		const lv = levelFromXp(this.saveState.xp);
 		this.menus?.showWin(
 			this.currentLevel.name,
 			this.mode,
 			earned,
 			this.attempt,
 			isClean,
-			racePlace
+			racePlace,
+			{
+				xpGained: xpResult.xpGained,
+				level: lv.level,
+				progress01: lv.progress01,
+				unlockedLabels: xpResult.unlockedLabels
+			}
 		);
 	}
 
@@ -786,8 +800,26 @@ export class SpaceWavesGameController implements PlayableGame {
 			activeLevel: this.currentLevel,
 			reducedFlash: this.reducedFlash,
 			sfxVol: this.saveState.settings.sfxVol,
-			endlessBestMeters: this.endlessBestMeters
+			endlessBestMeters: this.endlessBestMeters,
+			progressPct: this.sim.getProgressPct(),
+			practiceFlagsLeft: this.practiceFlagsLeft
 		};
+	}
+
+	private loadNextClassicStage(): void {
+		const idx = this.menuLevels.findIndex((l) => l.id === this.currentLevel.id);
+		const next = idx >= 0 && idx + 1 < this.menuLevels.length ? this.menuLevels[idx + 1] : null;
+		if (next) this.loadLevel(next, 'classic');
+		else this.openMenu();
+	}
+
+	private hideAllSubOverlays(): void {
+		this.menus?.hide();
+		this.shop?.hide();
+		this.skinWardrobe?.hide();
+		this.giftOverlay?.hide();
+		this.settingsOverlay?.hide();
+		this.dashboard?.hide();
 	}
 
 	public openDashboard(): void {
@@ -797,9 +829,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.runState = 'MENU';
 		this.dashboardVisible = true;
 		this.stopLoop();
-		this.menus?.hide();
-		this.shop?.hide();
-		this.skinWardrobe?.hide();
+		this.hideAllSubOverlays();
 		this.setHudVisible(false);
 		this.scene?.previewPalette(getDashboardPalette(this.saveState.settings.themeId));
 		this.dashboard?.show(this.saveState, this.lastClassicLevel.name);
@@ -809,9 +839,7 @@ export class SpaceWavesGameController implements PlayableGame {
 
 	private openSkinWardrobe(tab?: 'arrows' | 'trails' | 'colors'): void {
 		this.dashboardVisible = false;
-		this.dashboard?.hide();
-		this.menus?.hide();
-		this.shop?.hide();
+		this.hideAllSubOverlays();
 		this.setHudVisible(false);
 		if (tab) this.skinWardrobe?.setTab(tab);
 		this.skinWardrobe?.show(this.saveState);
@@ -819,12 +847,24 @@ export class SpaceWavesGameController implements PlayableGame {
 
 	private openShopStore(tab?: 'arrows' | 'trails' | 'colors'): void {
 		this.dashboardVisible = false;
-		this.dashboard?.hide();
-		this.menus?.hide();
-		this.skinWardrobe?.hide();
+		this.hideAllSubOverlays();
 		this.setHudVisible(false);
 		if (tab) this.shop?.setTab(tab);
 		this.shop?.show(this.saveState);
+	}
+
+	private openGiftWheel(): void {
+		this.dashboardVisible = false;
+		this.hideAllSubOverlays();
+		this.setHudVisible(false);
+		this.giftOverlay?.show(this.saveState);
+	}
+
+	private openSettings(): void {
+		this.dashboardVisible = false;
+		this.hideAllSubOverlays();
+		this.setHudVisible(false);
+		this.settingsOverlay?.show(this.saveState);
 	}
 
 	private cycleRaceDifficulty(dir: -1 | 1): void {
@@ -1128,6 +1168,8 @@ export class SpaceWavesGameController implements PlayableGame {
 			onResume: () => this.resume(),
 			onRetry: () => this.restartRun(),
 			onOpenStages: () => this.openMenu(),
+			onGoHome: () => this.openDashboard(),
+			onNextStage: () => this.loadNextClassicStage(),
 			onOpenShop: () => this.openShopStore()
 		});
 		this.dashboard = new SpaceWavesDashboard({
@@ -1145,13 +1187,62 @@ export class SpaceWavesGameController implements PlayableGame {
 			onCycleRaceDifficulty: (dir) => this.cycleRaceDifficulty(dir),
 			onOpenShop: () => this.openShopStore(),
 			onOpenSkin: () => this.openSkinWardrobe(),
-			onOpenGift: () => this.openShopStore(),
-			onOpenSettings: () => {
-				this.dashboardVisible = false;
-				this.dashboard?.hide();
-				this.setHudVisible(false);
-				this.menus?.showPause(this.getMenuViewModel());
-			}
+			onOpenGift: () => this.openGiftWheel(),
+			onOpenSettings: () => this.openSettings()
+		});
+		this.giftOverlay = new SpaceWavesGiftOverlay({
+			onClaimSpin: () => {
+				const res = claimDailyWheel(this.saveState, Math.random());
+				if (!res) return null;
+				this.persistSave(res.state);
+				this.emitHud(true);
+				return { awarded: res.awarded, state: this.saveState };
+			},
+			onClose: () => this.openDashboard()
+		});
+		this.settingsOverlay = new SpaceWavesSettingsOverlay({
+			onSetMusicVol: (vol) => {
+				this.persistSave({
+					...this.saveState,
+					settings: { ...this.saveState.settings, musicVol: vol }
+				});
+			},
+			onSetSfxVol: (vol) => {
+				this.persistSave({
+					...this.saveState,
+					settings: { ...this.saveState.settings, sfxVol: vol }
+				});
+			},
+			onToggleShake: () => {
+				this.persistSave({
+					...this.saveState,
+					settings: {
+						...this.saveState.settings,
+						screenShake: !this.saveState.settings.screenShake
+					}
+				});
+				this.settingsOverlay?.show(this.saveState);
+			},
+			onToggleReducedFlash: () => {
+				this.persistSave({
+					...this.saveState,
+					settings: {
+						...this.saveState.settings,
+						reducedFlash: !this.saveState.settings.reducedFlash
+					}
+				});
+				this.settingsOverlay?.show(this.saveState);
+			},
+			onSelectTheme: (themeId) => {
+				this.persistSave({
+					...this.saveState,
+					settings: { ...this.saveState.settings, themeId }
+				});
+				this.scene?.previewPalette(getDashboardPalette(themeId));
+				this.renderStatic();
+				this.settingsOverlay?.show(this.saveState);
+			},
+			onClose: () => this.openDashboard()
 		});
 		this.skinWardrobe = new SpaceWavesSkinWardrobe({
 			onEquipOwned: (category, itemId) => {
@@ -1193,7 +1284,9 @@ export class SpaceWavesGameController implements PlayableGame {
 			this.dashboard.root,
 			this.menus.root,
 			this.shop.root,
-			this.skinWardrobe.root
+			this.skinWardrobe.root,
+			this.giftOverlay.root,
+			this.settingsOverlay.root
 		);
 
 		onProgress?.(75);
@@ -1322,6 +1415,10 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.shop = null;
 		this.skinWardrobe?.destroy();
 		this.skinWardrobe = null;
+		this.giftOverlay?.destroy();
+		this.giftOverlay = null;
+		this.settingsOverlay?.destroy();
+		this.settingsOverlay = null;
 		this.scene?.destroy();
 		this.scene = null;
 		this.rootEl?.remove();

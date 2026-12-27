@@ -788,13 +788,111 @@ const SW_CSS = `
 		position: static;
 	}
 }
+.sw-theme-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 6px;
+}
+.sw-theme-chip {
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 7px 9px;
+	border-radius: 5px;
+	border: 1px solid var(--ka-border, #2c2c28);
+	background: var(--ka-subtle, #242421);
+	color: var(--ka-ink, #f4f4f1);
+	font-size: 11px;
+	font-weight: 700;
+}
+.sw-theme-chip-active {
+	border-color: var(--sw-accent, #68c3c9);
+	box-shadow: inset 0 0 0 1px var(--sw-accent, #68c3c9);
+}
+.sw-theme-swatch {
+	width: 18px;
+	height: 18px;
+	border-radius: 3px;
+	border: 1px solid rgba(255, 255, 255, 0.3);
+	flex-shrink: 0;
+}
+.sw-wheel-stage {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding-top: 14px;
+}
+.sw-wheel-pointer {
+	position: absolute;
+	top: 2px;
+	left: 50%;
+	margin-left: -9px;
+	width: 0;
+	height: 0;
+	border-left: 9px solid transparent;
+	border-right: 9px solid transparent;
+	border-top: 16px solid #fde047;
+	z-index: 2;
+}
+.sw-wheel-rotor {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	will-change: transform;
+}
+.sw-pause-title {
+	margin: 0;
+	font-size: 18px;
+	font-weight: 800;
+	letter-spacing: 0.08em;
+	text-align: center;
+}
+.sw-pause-bar {
+	position: relative;
+	width: 100%;
+	height: 24px;
+	background: var(--ka-hud-track, #2c2c28);
+	border: 1px solid var(--ka-border, #3f3f3a);
+	border-radius: 5px;
+	overflow: hidden;
+}
+.sw-pause-bar-fill {
+	height: 100%;
+	background: #255387;
+}
+.sw-pause-bar-label {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 12px;
+	font-weight: 800;
+	color: #f8fafc;
+	font-variant-numeric: tabular-nums;
+}
+.sw-pause-resume {
+	width: 100%;
+	padding: 10px 14px;
+	font-size: 14px;
+	font-weight: 800;
+}
+.sw-pause-grid {
+	width: 100%;
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 6px;
+}
 @media (max-width: 720px) {
 	.sw-dash-overlay {
 		padding: 10px 12px;
 	}
 	.sw-dash-mid {
 		flex-direction: column;
-		gap: 8px;
+		gap: 12px;
+		padding: 6px 0;
 	}
 	.sw-dash-rail {
 		flex-direction: row;
