@@ -350,16 +350,16 @@ _(Does not overwrite existing Nebula Dash [`tasks/todo.md`](./todo.md).)_
 
 **Acceptance criteria:**
 
-- [ ] Zero DOM, Canvas, or Svelte imports under `src/lib/games/ricochet-breaker/game/`.
-- [ ] Swept collision prevents fast-ball tunneling at `2×` speed and handles corner impacts cleanly.
-- [ ] Horizontal-loop guard prevents infinite side-to-side stalling (`|vy|` gently nudged downward after repeated wall bounces).
-- [ ] Aim raycast reflects cleanly off left/right/top walls and stops at the first struck brick; dragging below baseline returns `cancelled`.
-- [ ] Every generated row guarantees exactly 1 `+1` ball orb and never spawns invalid overlapping columns.
+- [x] Zero DOM, Canvas, or Svelte imports under `src/lib/games/ricochet-breaker/game/`.
+- [x] Swept collision prevents fast-ball tunneling at `2×` speed and handles corner impacts cleanly.
+- [x] Horizontal-loop guard prevents infinite side-to-side stalling (`|vy|` gently nudged downward after repeated wall bounces).
+- [x] Aim raycast reflects cleanly off left/right/top walls and stops at the first struck brick; dragging below baseline returns `cancelled`.
+- [x] Every generated row guarantees exactly 1 `+1` ball orb and never spawns invalid overlapping columns.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/ricochet-breaker/collision.test.ts`
-- [ ] Build succeeds: `npm run check`
+- [x] Tests pass: `npm run test:unit -- tests/unit/ricochet-breaker/collision.test.ts`
+- [x] Build succeeds: `npm run check`
 
 **Dependencies:** None (after Checkpoint B)
 
