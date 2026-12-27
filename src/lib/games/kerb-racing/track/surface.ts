@@ -233,22 +233,51 @@ export class TrackSpatialIndex {
 	}
 }
 
-/** Validates closed-loop track geometry, widths, kerb intervals, and self-clearance. */
+function intervalsOverlap(aStart: number, aEnd: number, bStart: number, bEnd: number): boolean {
+	const checkPts = [aStart, aEnd, bStart, bEnd];
+	for (const p of checkPts) {
+		if (isSInInterval(p, aStart, aEnd) && isSInInterval(p, bStart, bEnd)) return true;
+	}
+	return false;
+}
+
+/** Validates closed-loop track geometry, widths, curvature radius, elevation, kerb & grid hygiene. */
 export function validateTrackDefinition(definition: TrackDefinition): TrackValidationResult {
 	const errors: string[] = [];
 	if (definition.roadHalfWidth <= 1) {
 		errors.push('roadHalfWidth must be > 1m');
 	}
+	if (definition.roadHalfWidth < 4.0) {
+		errors.push('roadHalfWidth must be >= 4.0m for safe staggered grid lanes');
+	}
 	if (definition.runoffWidth < 1) {
 		errors.push('runoffWidth must be >= 1m');
 	}
+	if (!Number.isInteger(definition.gridSize) || definition.gridSize < 1) {
+		errors.push('gridSize must be an integer >= 1');
+	}
 
-	for (const kerb of definition.kerbs) {
+	for (let i = 0; i < definition.kerbs.length; i += 1) {
+		const kerb = definition.kerbs[i];
 		if (kerb.startS < 0 || kerb.startS > 1 || kerb.endS < 0 || kerb.endS > 1) {
 			errors.push(`Kerb interval [${kerb.startS}, ${kerb.endS}] out of [0, 1] bounds`);
 		}
 		if (kerb.width <= 0) {
 			errors.push('Kerb width must be positive');
+		}
+		if (kerb.width > definition.runoffWidth) {
+			errors.push(`Kerb width ${kerb.width}m exceeds runoffWidth ${definition.runoffWidth}m`);
+		}
+		for (let j = i + 1; j < definition.kerbs.length; j += 1) {
+			const other = definition.kerbs[j];
+			if (
+				other.side === kerb.side &&
+				intervalsOverlap(kerb.startS, kerb.endS, other.startS, other.endS)
+			) {
+				errors.push(
+					`Overlapping ${kerb.side} kerbs [${kerb.startS}, ${kerb.endS}] and [${other.startS}, ${other.endS}]`
+				);
+			}
 		}
 	}
 
@@ -262,6 +291,28 @@ export function validateTrackDefinition(definition: TrackDefinition): TrackValid
 			totalLength: 0,
 			minNonAdjacentClearance: 0
 		};
+	}
+
+	const denseCount = 360;
+	const barrierHalfWidth = definition.roadHalfWidth + definition.runoffWidth;
+	let maxAbsCurvature = 0;
+	let minElevation = Infinity;
+	for (let i = 0; i < denseCount; i += 1) {
+		const s = spline.sampleAt(i / denseCount);
+		const absK = Math.abs(s.curvature);
+		if (absK > maxAbsCurvature) maxAbsCurvature = absK;
+		if (s.position.y < minElevation) minElevation = s.position.y;
+	}
+	const minRadius = maxAbsCurvature > 1e-6 ? 1 / maxAbsCurvature : Infinity;
+	if (minRadius <= barrierHalfWidth + 0.5) {
+		errors.push(
+			`Minimum turn radius ${minRadius.toFixed(2)}m must exceed barrierHalfWidth + 0.5m (${(barrierHalfWidth + 0.5).toFixed(2)}m)`
+		);
+	}
+	if (minElevation < -0.05) {
+		errors.push(
+			`Minimum elevation ${minElevation.toFixed(3)}m dips below ground clearance (-0.05m)`
+		);
 	}
 
 	const sampleCount = 160;
@@ -283,7 +334,7 @@ export function validateTrackDefinition(definition: TrackDefinition): TrackValid
 		}
 	}
 
-	const requiredClearance = (definition.roadHalfWidth + definition.runoffWidth) * 1.9;
+	const requiredClearance = barrierHalfWidth * 1.9;
 	if (minClearance < requiredClearance) {
 		errors.push(
 			`Non-adjacent track clearance ${minClearance.toFixed(1)}m is below required ${requiredClearance.toFixed(1)}m`

@@ -44,12 +44,12 @@ describe('TrackSpatialIndex & CLUB_CIRCUIT', () => {
 		expect(out.surface).toBe('kerb_flat');
 		expect(out.properties.grip).toBeGreaterThan(1.0);
 
-		// Chicane left rumble kerb (startS 0.43..0.51)
+		// Chicane right inside apex rumble kerb (startS 0.42..0.50)
 		const chicaneSample = index.spline.sampleAt(0.47);
-		const kerbLeftOffset = -(CLUB_CIRCUIT.roadHalfWidth + 0.9);
+		const kerbRightRumbleOffset = CLUB_CIRCUIT.roadHalfWidth + 0.9;
 		index.projectPointInto(
-			chicaneSample.position.x + chicaneSample.right.x * kerbLeftOffset,
-			chicaneSample.position.z + chicaneSample.right.z * kerbLeftOffset,
+			chicaneSample.position.x + chicaneSample.right.x * kerbRightRumbleOffset,
+			chicaneSample.position.z + chicaneSample.right.z * kerbRightRumbleOffset,
 			out
 		);
 		expect(out.surface).toBe('kerb_rumble');

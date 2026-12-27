@@ -107,6 +107,7 @@ export function createVehicleState(
 		steerAngle: 0,
 		pitch: 0,
 		roll: 0,
+		roadSlopePitch: Math.asin(clamp(projection.tangent.y, -0.5, 0.5)),
 		suspensionHeave: 0,
 		rpm: VEHICLE_CONSTANTS.idleRpm,
 		gear: 1,
@@ -259,6 +260,11 @@ function updateTelemetryAndSuspension(
 	const targetRoll = clamp(-lateralG * 0.0028, -0.065, 0.065);
 	const suspAlpha = clamp(14 * dt, 0, 1);
 	state.pitch += (targetPitch - state.pitch) * suspAlpha;
+	// Positive tangent.y (climbing uphill) lifts the -Z car nose upward (+rotation.x).
+	const targetSlope = Math.asin(clamp(projectionScratch.tangent.y, -0.5, 0.5));
+	state.roadSlopePitch =
+		(state.roadSlopePitch ?? targetSlope) +
+		(targetSlope - (state.roadSlopePitch ?? targetSlope)) * suspAlpha;
 
 	const bumpAmp = projectionScratch.properties.bumpAmplitude;
 	const rumbleWave =

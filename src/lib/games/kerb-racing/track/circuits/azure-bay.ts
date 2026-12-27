@@ -19,25 +19,25 @@ export const AZURE_BAY: TrackDefinition = {
 	parTimes: { gold: 27.0, silver: 32.0, bronze: 39.0 },
 	unlockHint: 'Earn Bronze medal on Club Circuit',
 	controlPoints: [
-		{ x: 0, y: 0, z: 40 },
+		{ x: 0, y: 0.25, z: 40 },
 		{ x: 0, y: 1.5, z: -115 },
 		{ x: -75, y: 4.5, z: -185 },
 		{ x: -185, y: 6.2, z: -165 },
 		{ x: -235, y: 4.8, z: -80 },
-		{ x: -195, y: 2.5, z: 10 },
-		{ x: -110, y: 1.2, z: 40 },
-		{ x: -155, y: 2.0, z: 125 },
-		{ x: -105, y: 3.4, z: 195 },
+		{ x: -210, y: 2.5, z: 6 },
+		{ x: -152, y: 1.4, z: 58 },
+		{ x: -186, y: 2.0, z: 128 },
+		{ x: -112, y: 3.4, z: 196 },
 		{ x: -5, y: 2.2, z: 190 },
 		{ x: 25, y: 1.0, z: 130 }
 	],
 	kerbs: [
 		{ startS: 0.13, endS: 0.22, side: 'left', style: 'flat', width: 1.7 },
 		{ startS: 0.26, endS: 0.34, side: 'left', style: 'rumble', width: 1.7 },
-		{ startS: 0.39, endS: 0.46, side: 'right', style: 'rumble', width: 1.8 },
+		{ startS: 0.39, endS: 0.46, side: 'left', style: 'rumble', width: 1.8 },
 		{ startS: 0.5, endS: 0.57, side: 'left', style: 'flat', width: 1.7 },
-		{ startS: 0.63, endS: 0.72, side: 'right', style: 'rumble', width: 1.8 },
-		{ startS: 0.79, endS: 0.87, side: 'right', style: 'flat', width: 1.7 },
+		{ startS: 0.63, endS: 0.72, side: 'left', style: 'rumble', width: 1.8 },
+		{ startS: 0.79, endS: 0.87, side: 'left', style: 'flat', width: 1.7 },
 		{ startS: 0.9, endS: 0.96, side: 'left', style: 'rumble', width: 1.6 }
 	],
 	palette: {

@@ -77,8 +77,8 @@ describe('Sim-cade vehicle physics', () => {
 		expect(grassCar.surface).toBe('grass');
 		expect(grassCar.speed).toBeLessThan(asphaltCar.speed - 2.0);
 
-		// Spawn aligned on chicane left rumble kerb (s = 0.46)
-		const kerbOffset = -(CLUB_CIRCUIT.roadHalfWidth + 0.9);
+		// Spawn aligned on chicane right inside apex rumble kerb (s = 0.46)
+		const kerbOffset = CLUB_CIRCUIT.roadHalfWidth + 0.9;
 		const kerbCar = createVehicleState(track, 0.46, kerbOffset);
 		let maxHeave = 0;
 		for (let i = 0; i < 30; i += 1) {

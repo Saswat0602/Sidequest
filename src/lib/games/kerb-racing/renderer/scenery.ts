@@ -7,15 +7,62 @@ export interface SceneryHandle {
 	dispose: () => void;
 }
 
+export interface SceneryOptions {
+	readonly groundY?: number;
+	readonly totalLength?: number;
+}
+
 interface SceneryBuilderContext {
 	samples: readonly SplineSample[];
 	barrierW: number;
 	roadHalfW: number;
+	groundY: number;
+	totalLength: number;
 	definition: TrackDefinition;
 	group: THREE.Group;
 	geometries: THREE.BufferGeometry[];
 	materials: THREE.Material[];
 	instancedMeshes: THREE.InstancedMesh[];
+}
+
+function estimateTotalLength(samples: readonly SplineSample[]): number {
+	let len = 0;
+	for (let i = 0; i < samples.length; i += 1) {
+		const a = samples[i];
+		const b = samples[(i + 1) % samples.length];
+		len += Math.hypot(
+			b.position.x - a.position.x,
+			b.position.y - a.position.y,
+			b.position.z - a.position.z
+		);
+	}
+	return Math.max(1, len);
+}
+
+function getKerbWidthAt(definition: TrackDefinition, s: number, side: 'left' | 'right'): number {
+	let width = 0;
+	for (const kerb of definition.kerbs) {
+		if (kerb.side !== side) continue;
+		const inside =
+			kerb.startS <= kerb.endS
+				? s >= kerb.startS && s <= kerb.endS
+				: s >= kerb.startS || s <= kerb.endS;
+		if (inside && kerb.width > width) width = kerb.width;
+	}
+	return width;
+}
+
+function sampleTerrainY(
+	ctx: SceneryBuilderContext,
+	splineY: number,
+	distFromCenter: number
+): number {
+	const embankmentStart = ctx.barrierW;
+	const embankmentEnd = ctx.barrierW + 24;
+	if (distFromCenter >= embankmentEnd) return ctx.groundY;
+	if (distFromCenter <= embankmentStart) return splineY;
+	const t = (distFromCenter - embankmentStart) / 24;
+	return splineY + (ctx.groundY - splineY) * t;
 }
 
 function isClearOfTrack(
@@ -36,6 +83,7 @@ function isClearOfTrack(
 function addCornerChevrons(ctx: SceneryBuilderContext, dummy: THREE.Object3D): void {
 	const transforms: THREE.Matrix4[] = [];
 	const faceTransforms: THREE.Matrix4[] = [];
+	const postTransforms: THREE.Matrix4[] = [];
 
 	for (let i = 0; i < ctx.samples.length; i += 5) {
 		const s = ctx.samples[i];
@@ -58,6 +106,17 @@ function addCornerChevrons(ctx: SceneryBuilderContext, dummy: THREE.Object3D): v
 		dummy.scale.set(0.76, 0.56, 0.12);
 		dummy.updateMatrix();
 		faceTransforms.push(dummy.matrix.clone());
+
+		// Twin steel support posts anchored into ground/embankment
+		const postRightX = Math.cos(yaw);
+		const postRightZ = -Math.sin(yaw);
+		for (const side of [-0.72, 0.72]) {
+			dummy.position.set(bx + postRightX * side, s.position.y + 0.58, bz + postRightZ * side);
+			dummy.rotation.set(0, yaw, 0);
+			dummy.scale.set(1, 1, 1);
+			dummy.updateMatrix();
+			postTransforms.push(dummy.matrix.clone());
+		}
 	}
 
 	if (transforms.length === 0) return;
@@ -69,24 +128,32 @@ function addCornerChevrons(ctx: SceneryBuilderContext, dummy: THREE.Object3D): v
 	const stripeMat = new THREE.MeshBasicMaterial({
 		color: ctx.definition.lighting.night ? '#f4f4f1' : '#ffffff'
 	});
-	ctx.geometries.push(backGeo, stripeGeo);
-	ctx.materials.push(backMat, stripeMat);
+	const postGeo = new THREE.BoxGeometry(0.12, 1.56, 0.12);
+	const postMat = new THREE.MeshLambertMaterial({ color: '#3f3f46' });
+	ctx.geometries.push(backGeo, stripeGeo, postGeo);
+	ctx.materials.push(backMat, stripeMat, postMat);
 
 	const backs = new THREE.InstancedMesh(backGeo, backMat, transforms.length);
 	const stripes = new THREE.InstancedMesh(stripeGeo, stripeMat, faceTransforms.length);
+	const posts = new THREE.InstancedMesh(postGeo, postMat, postTransforms.length);
 	for (let i = 0; i < transforms.length; i += 1) {
 		backs.setMatrixAt(i, transforms[i]);
 		stripes.setMatrixAt(i, faceTransforms[i]);
 	}
-	ctx.instancedMeshes.push(backs, stripes);
-	ctx.group.add(backs, stripes);
+	for (let i = 0; i < postTransforms.length; i += 1) {
+		posts.setMatrixAt(i, postTransforms[i]);
+	}
+	ctx.instancedMeshes.push(backs, stripes, posts);
+	ctx.group.add(backs, stripes, posts);
 }
 
 function addBrakingBoards(ctx: SceneryBuilderContext, dummy: THREE.Object3D): void {
 	const boardTransforms: THREE.Matrix4[] = [];
 	const barTransforms: THREE.Matrix4[] = [];
 	const barColors: THREE.Color[] = [];
+	const postTransforms: THREE.Matrix4[] = [];
 	const sampleCount = ctx.samples.length;
+	const metersPerSample = ctx.totalLength / Math.max(1, sampleCount);
 	const isNight = ctx.definition.lighting.night;
 	const color150 = new THREE.Color(isNight ? '#f4f4f1' : '#141413');
 	const color100 = new THREE.Color('#d97706');
@@ -105,24 +172,27 @@ function addBrakingBoards(ctx: SceneryBuilderContext, dummy: THREE.Object3D): vo
 		if (absK < 0.024 || absK < Math.abs(prev.curvature) || absK < Math.abs(next.curvature)) {
 			continue;
 		}
-		cooldown = 16;
+		cooldown = Math.max(12, Math.round(70 / metersPerSample));
 
-		// Place 150m / 100m / 50m markers leading into the braking apex on the outside edge
+		// Place 150m / 100m / 50m markers using real track arc distance leading into the braking apex
 		const outside = curr.curvature > 0 ? -1 : 1;
 		const dist = ctx.barrierW + 1.55;
 		const offsets = [
-			{ stepBack: 18, bars: 3, col: color150 },
-			{ stepBack: 12, bars: 2, col: color100 },
-			{ stepBack: 6, bars: 1, col: color50 }
+			{ meters: 150, bars: 3, col: color150 },
+			{ meters: 100, bars: 2, col: color100 },
+			{ meters: 50, bars: 1, col: color50 }
 		];
 
 		for (const marker of offsets) {
-			const idx = (i - marker.stepBack + sampleCount) % sampleCount;
+			const stepBack = Math.max(1, Math.round(marker.meters / metersPerSample));
+			const idx = (i - stepBack + sampleCount) % sampleCount;
 			const s = ctx.samples[idx];
+			if (marker.meters >= 100 && Math.abs(s.curvature) > 0.022) continue;
 			const yaw = Math.atan2(-s.tangent.x, -s.tangent.z);
 			const bx = s.position.x + s.right.x * dist * outside;
 			const by = s.position.y + 1.45;
 			const bz = s.position.z + s.right.z * dist * outside;
+			if (!isClearOfTrack(ctx.samples, bx, bz, ctx.barrierW + 0.8)) continue;
 
 			dummy.position.set(bx, by, bz);
 			dummy.rotation.set(0, yaw, 0);
@@ -143,6 +213,14 @@ function addBrakingBoards(ctx: SceneryBuilderContext, dummy: THREE.Object3D): vo
 				barTransforms.push(dummy.matrix.clone());
 				barColors.push(marker.col);
 			}
+
+			for (const side of [-0.55, 0.55]) {
+				dummy.position.set(bx + s.right.x * side, s.position.y + 0.34, bz + s.right.z * side);
+				dummy.rotation.set(0, yaw, 0);
+				dummy.scale.set(1, 1, 1);
+				dummy.updateMatrix();
+				postTransforms.push(dummy.matrix.clone());
+			}
 		}
 	}
 
@@ -151,8 +229,10 @@ function addBrakingBoards(ctx: SceneryBuilderContext, dummy: THREE.Object3D): vo
 	const boardMat = new THREE.MeshBasicMaterial({ color: isNight ? '#242421' : '#f4f4f1' });
 	const barGeo = new THREE.BoxGeometry(1, 1, 1);
 	const barMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
-	ctx.geometries.push(boardGeo, barGeo);
-	ctx.materials.push(boardMat, barMat);
+	const postGeo = new THREE.BoxGeometry(0.12, 1.08, 0.12);
+	const postMat = new THREE.MeshLambertMaterial({ color: '#3f3f46' });
+	ctx.geometries.push(boardGeo, barGeo, postGeo);
+	ctx.materials.push(boardMat, barMat, postMat);
 
 	const boards = new THREE.InstancedMesh(boardGeo, boardMat, boardTransforms.length);
 	for (let i = 0; i < boardTransforms.length; i += 1) {
@@ -163,8 +243,12 @@ function addBrakingBoards(ctx: SceneryBuilderContext, dummy: THREE.Object3D): vo
 		bars.setMatrixAt(i, barTransforms[i]);
 		bars.setColorAt(i, barColors[i]);
 	}
-	ctx.instancedMeshes.push(boards, bars);
-	ctx.group.add(boards, bars);
+	const posts = new THREE.InstancedMesh(postGeo, postMat, postTransforms.length);
+	for (let i = 0; i < postTransforms.length; i += 1) {
+		posts.setMatrixAt(i, postTransforms[i]);
+	}
+	ctx.instancedMeshes.push(boards, bars, posts);
+	ctx.group.add(boards, bars, posts);
 }
 
 function addApexBollards(ctx: SceneryBuilderContext, dummy: THREE.Object3D): void {
@@ -173,10 +257,13 @@ function addApexBollards(ctx: SceneryBuilderContext, dummy: THREE.Object3D): voi
 		const s = ctx.samples[i];
 		if (Math.abs(s.curvature) < 0.024) continue;
 		const inside = s.curvature > 0 ? 1 : -1;
-		const dist = ctx.roadHalfW + 1.15;
+		const side = inside > 0 ? 'right' : 'left';
+		const kerbW = getKerbWidthAt(ctx.definition, s.s, side);
+		// Place cleanly outside driveable kerbs while staying inside outer safety barriers
+		const dist = Math.min(ctx.barrierW - 0.55, ctx.roadHalfW + Math.max(kerbW, 1.8) + 0.55);
 		dummy.position.set(
 			s.position.x + s.right.x * dist * inside,
-			s.position.y + 0.38,
+			s.position.y + 0.36,
 			s.position.z + s.right.z * dist * inside
 		);
 		dummy.rotation.set(0, 0, 0);
@@ -203,13 +290,21 @@ function addApexBollards(ctx: SceneryBuilderContext, dummy: THREE.Object3D): voi
 
 function addGrandstand(ctx: SceneryBuilderContext): void {
 	const sf = ctx.samples[0];
+	const dist = ctx.barrierW + 10;
+	const cx = sf.position.x + sf.right.x * dist;
+	const cz = sf.position.z + sf.right.z * dist;
+	const checkOffsets = [-18, 0, 18];
+	for (const off of checkOffsets) {
+		const px = cx + sf.tangent.x * off;
+		const pz = cz + sf.tangent.z * off;
+		if (!isClearOfTrack(ctx.samples, px, pz, ctx.barrierW + 4.5)) {
+			return;
+		}
+	}
+
 	const yaw = Math.atan2(-sf.tangent.x, -sf.tangent.z);
 	const stand = new THREE.Group();
-	stand.position.set(
-		sf.position.x + sf.right.x * (ctx.barrierW + 10),
-		sf.position.y,
-		sf.position.z + sf.right.z * (ctx.barrierW + 10)
-	);
+	stand.position.set(cx, sf.position.y, cz);
 	stand.rotation.y = yaw;
 
 	const baseGeo = new THREE.BoxGeometry(7.5, 4.8, 38);
@@ -241,9 +336,10 @@ function addTreeBiome(
 			const x = s.position.x + s.right.x * dist * side;
 			const z = s.position.z + s.right.z * dist * side;
 			if (!isClearOfTrack(ctx.samples, x, z, ctx.barrierW + 6)) continue;
+			const terrainY = sampleTerrainY(ctx, s.position.y, dist);
 			spots.push({
 				x,
-				y: s.position.y * 0.2,
+				y: terrainY - 0.2,
 				z,
 				scale: 0.8 + ((i * 7 + (side > 0 ? 3 : 0)) % 7) * 0.08,
 				lean: isPalm ? side * 0.14 : 0
@@ -304,6 +400,7 @@ function addMidnightScenery(ctx: SceneryBuilderContext, dummy: THREE.Object3D): 
 	const accentCrimson = new THREE.Color('#b92b27');
 
 	if (archIndices.length > 0) {
+		const postSpan = ctx.barrierW + 0.65;
 		const arches = new THREE.InstancedMesh(barGeo, archMat, archIndices.length * 3);
 		let idx = 0;
 		for (let k = 0; k < archIndices.length; k += 1) {
@@ -313,28 +410,28 @@ function addMidnightScenery(ctx: SceneryBuilderContext, dummy: THREE.Object3D): 
 
 			dummy.rotation.set(0, yaw, 0);
 			dummy.position.set(
-				s.position.x - s.right.x * (ctx.roadHalfW + 1.3),
-				s.position.y + 3.8,
-				s.position.z - s.right.z * (ctx.roadHalfW + 1.3)
+				s.position.x - s.right.x * postSpan,
+				s.position.y + 3.6,
+				s.position.z - s.right.z * postSpan
 			);
-			dummy.scale.set(0.36, 7.6, 0.36);
+			dummy.scale.set(0.36, 7.8, 0.36);
 			dummy.updateMatrix();
 			arches.setMatrixAt(idx, dummy.matrix);
 			arches.setColorAt(idx, col);
 			idx += 1;
 
 			dummy.position.set(
-				s.position.x + s.right.x * (ctx.roadHalfW + 1.3),
-				s.position.y + 3.8,
-				s.position.z + s.right.z * (ctx.roadHalfW + 1.3)
+				s.position.x + s.right.x * postSpan,
+				s.position.y + 3.6,
+				s.position.z + s.right.z * postSpan
 			);
 			dummy.updateMatrix();
 			arches.setMatrixAt(idx, dummy.matrix);
 			arches.setColorAt(idx, col);
 			idx += 1;
 
-			dummy.position.set(s.position.x, s.position.y + 7.6, s.position.z);
-			dummy.scale.set(ctx.roadHalfW * 2 + 3.0, 0.4, 0.4);
+			dummy.position.set(s.position.x, s.position.y + 7.5, s.position.z);
+			dummy.scale.set(postSpan * 2 + 0.4, 0.4, 0.4);
 			dummy.updateMatrix();
 			arches.setMatrixAt(idx, dummy.matrix);
 			arches.setColorAt(idx, col);
@@ -367,15 +464,16 @@ function addMidnightScenery(ctx: SceneryBuilderContext, dummy: THREE.Object3D): 
 	if (towers.length > 0) {
 		const towerInst = new THREE.InstancedMesh(barGeo, towerMat, towers.length);
 		const crownInst = new THREE.InstancedMesh(barGeo, crownMat, towers.length);
+		const baseFloor = ctx.groundY - 0.5;
 		for (let i = 0; i < towers.length; i += 1) {
 			const t = towers[i];
-			dummy.position.set(t.x, t.h * 0.5 - 0.8, t.z);
+			dummy.position.set(t.x, baseFloor + t.h * 0.5, t.z);
 			dummy.rotation.set(0, 0, 0);
 			dummy.scale.set(t.w, t.h, t.d);
 			dummy.updateMatrix();
 			towerInst.setMatrixAt(i, dummy.matrix);
 
-			dummy.position.set(t.x, t.h - 1.0, t.z);
+			dummy.position.set(t.x, baseFloor + t.h, t.z);
 			dummy.scale.set(t.w + 0.2, 0.5, t.d + 0.2);
 			dummy.updateMatrix();
 			crownInst.setMatrixAt(i, dummy.matrix);
@@ -389,7 +487,8 @@ function addMidnightScenery(ctx: SceneryBuilderContext, dummy: THREE.Object3D): 
 /** Builds instanced biome scenery for a circuit with full GPU resource disposal. */
 export function buildTrackScenery(
 	samples: readonly SplineSample[],
-	definition: TrackDefinition
+	definition: TrackDefinition,
+	options: SceneryOptions = {}
 ): SceneryHandle {
 	const group = new THREE.Group();
 	group.name = `scenery-${definition.id}`;
@@ -402,6 +501,8 @@ export function buildTrackScenery(
 		samples,
 		barrierW: definition.roadHalfWidth + definition.runoffWidth,
 		roadHalfW: definition.roadHalfWidth,
+		groundY: options.groundY ?? -0.35,
+		totalLength: options.totalLength ?? estimateTotalLength(samples),
 		definition,
 		group,
 		geometries,

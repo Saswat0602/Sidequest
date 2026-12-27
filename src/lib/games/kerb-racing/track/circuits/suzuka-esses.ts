@@ -19,7 +19,7 @@ export const SUZUKA_ESSES: TrackDefinition = {
 	parTimes: { gold: 34.0, silver: 39.5, bronze: 47.0 },
 	unlockHint: 'Earn Bronze medal on Monza Straights',
 	controlPoints: [
-		{ x: 0, y: 0, z: 75 },
+		{ x: 0, y: 0.15, z: 75 },
 		{ x: 0, y: 1.0, z: -95 },
 		{ x: 60, y: 3.5, z: -150 },
 		{ x: 135, y: 5.5, z: -110 },
@@ -33,10 +33,10 @@ export const SUZUKA_ESSES: TrackDefinition = {
 	],
 	kerbs: [
 		{ startS: 0.13, endS: 0.2, side: 'right', style: 'flat', width: 1.8 },
-		{ startS: 0.22, endS: 0.28, side: 'left', style: 'rumble', width: 1.7 },
+		{ startS: 0.22, endS: 0.28, side: 'right', style: 'rumble', width: 1.7 },
 		{ startS: 0.31, endS: 0.37, side: 'right', style: 'rumble', width: 1.8 },
-		{ startS: 0.4, endS: 0.46, side: 'left', style: 'flat', width: 1.7 },
-		{ startS: 0.58, endS: 0.67, side: 'right', style: 'rumble', width: 1.8 },
+		{ startS: 0.4, endS: 0.46, side: 'right', style: 'flat', width: 1.7 },
+		{ startS: 0.58, endS: 0.67, side: 'left', style: 'rumble', width: 1.8 },
 		{ startS: 0.74, endS: 0.84, side: 'right', style: 'flat', width: 1.8 },
 		{ startS: 0.89, endS: 0.96, side: 'right', style: 'rumble', width: 1.7 }
 	],

@@ -20,21 +20,24 @@ export function buildStartGantryWithLights(
 	startSample: SplineSample,
 	roadHalfWidth: number,
 	gantryMat: THREE.Material,
-	checkerMat: THREE.Material
+	checkerMat: THREE.Material,
+	barrierHalfWidth = roadHalfWidth + 5.5
 ): StartGantryHandle {
 	const group = new THREE.Group();
 	group.name = 'start-finish-gantry';
 
 	const yaw = Math.atan2(-startSample.tangent.x, -startSample.tangent.z);
+	const slopePitch = Math.asin(Math.max(-0.5, Math.min(0.5, startSample.tangent.y)));
 	group.position.set(startSample.position.x, startSample.position.y, startSample.position.z);
 	group.rotation.y = yaw;
 
 	const geometries: THREE.BufferGeometry[] = [];
 	const materials: THREE.Material[] = [];
 
-	const postSpan = roadHalfWidth + 1.4;
-	const postGeo = new THREE.BoxGeometry(0.55, 6.2, 0.55);
-	const beamGeo = new THREE.BoxGeometry(postSpan * 2 + 0.6, 0.7, 0.7);
+	// Seat gantry posts cleanly outside the outer barrier wall, never on driveable kerbs/runoff.
+	const postSpan = barrierHalfWidth + 0.65;
+	const postGeo = new THREE.BoxGeometry(0.6, 6.6, 0.6);
+	const beamGeo = new THREE.BoxGeometry(postSpan * 2 + 0.8, 0.7, 0.7);
 	const bannerGeo = new THREE.PlaneGeometry(roadHalfWidth * 2, 1.35);
 	const lineGeo = new THREE.PlaneGeometry(roadHalfWidth * 2, 1.8);
 	const housingGeo = new THREE.BoxGeometry(4.6, 0.78, 0.42);
@@ -45,11 +48,11 @@ export function buildStartGantryWithLights(
 	materials.push(housingMat);
 
 	const leftPost = new THREE.Mesh(postGeo, gantryMat);
-	leftPost.position.set(-postSpan, 3.1, 0);
+	leftPost.position.set(-postSpan, 2.9, 0);
 	leftPost.castShadow = true;
 
 	const rightPost = new THREE.Mesh(postGeo, gantryMat);
-	rightPost.position.set(postSpan, 3.1, 0);
+	rightPost.position.set(postSpan, 2.9, 0);
 	rightPost.castShadow = true;
 
 	const beam = new THREE.Mesh(beamGeo, gantryMat);
@@ -64,8 +67,10 @@ export function buildStartGantryWithLights(
 	backBanner.rotation.y = Math.PI;
 
 	const finishLine = new THREE.Mesh(lineGeo, checkerMat);
-	finishLine.rotation.x = -Math.PI / 2;
-	finishLine.position.set(0, 0.03, 0);
+	finishLine.rotation.order = 'XYZ';
+	finishLine.rotation.x = -Math.PI / 2 + slopePitch;
+	finishLine.position.set(0, 0.038, 0);
+	finishLine.renderOrder = 2;
 	finishLine.receiveShadow = true;
 
 	const housing = new THREE.Mesh(housingGeo, housingMat);

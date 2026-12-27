@@ -119,6 +119,7 @@ export class ChaseCameraRig {
 		const fz = -Math.cos(yaw);
 
 		let targetFov = 60 + speedRatio * 14;
+		const slopeSin = Math.sin(state.roadSlopePitch ?? 0);
 		if (this.mode === 'hood') {
 			this.desiredPosition.set(
 				state.x + fx * 0.25,
@@ -127,27 +128,35 @@ export class ChaseCameraRig {
 			);
 			this.lookTarget.set(
 				state.x + fx * 26,
-				state.y + 1.08 + state.suspensionHeave * 0.12,
+				state.y + 1.08 + slopeSin * 26 + state.suspensionHeave * 0.12,
 				state.z + fz * 26
 			);
 			targetFov = 72 + speedRatio * 10;
 		} else if (this.mode === 'elevated') {
 			const distance = 13.6 + speedRatio * 1.4;
 			const height = 8.4 + speedRatio * 0.7;
-			this.desiredPosition.set(state.x - fx * distance, state.y + height, state.z - fz * distance);
-			this.lookTarget.set(state.x + fx * 10.5, state.y + 0.9, state.z + fz * 10.5);
+			this.desiredPosition.set(
+				state.x - fx * distance,
+				state.y + height - slopeSin * distance * 0.35,
+				state.z - fz * distance
+			);
+			this.lookTarget.set(
+				state.x + fx * 10.5,
+				state.y + 0.9 + slopeSin * 10.5,
+				state.z + fz * 10.5
+			);
 			targetFov = 52 + speedRatio * 6;
 		} else {
 			const distance = 7.4 + speedRatio * 1.15;
 			const height = 2.85 + speedRatio * 0.4;
 			this.desiredPosition.set(
 				state.x - fx * distance,
-				state.y + height + state.suspensionHeave * 0.35,
+				state.y + height - slopeSin * distance * 0.55 + state.suspensionHeave * 0.35,
 				state.z - fz * distance
 			);
 			this.lookTarget.set(
 				state.x + fx * 6.5,
-				state.y + 1.05 + state.suspensionHeave * 0.15,
+				state.y + 1.05 + slopeSin * 6.5 + state.suspensionHeave * 0.15,
 				state.z + fz * 6.5
 			);
 		}

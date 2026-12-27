@@ -17,6 +17,7 @@ function copyVehicleStateInto(src: VehicleState, dst: VehicleState): void {
 	dst.steerAngle = src.steerAngle;
 	dst.pitch = src.pitch;
 	dst.roll = src.roll;
+	dst.roadSlopePitch = src.roadSlopePitch ?? 0;
 	dst.suspensionHeave = src.suspensionHeave;
 	dst.rpm = src.rpm;
 	dst.gear = src.gear;
@@ -51,6 +52,7 @@ function createZeroVehicleSnapshot(): VehicleState {
 		steerAngle: 0,
 		pitch: 0,
 		roll: 0,
+		roadSlopePitch: 0,
 		suspensionHeave: 0,
 		rpm: VEHICLE_CONSTANTS.idleRpm,
 		gear: 1,

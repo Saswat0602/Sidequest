@@ -52,6 +52,7 @@ export function createRaceFxPool(scene: THREE.Scene): RaceFxPoolHandle {
 	});
 	const skidMesh = new THREE.InstancedMesh(skidGeo, skidMat, SKID_CAP);
 	skidMesh.frustumCulled = false;
+	skidMesh.renderOrder = 3;
 
 	const dummy = new THREE.Object3D();
 	const tmpColor = new THREE.Color();
@@ -113,12 +114,17 @@ export function createRaceFxPool(scene: THREE.Scene): RaceFxPoolHandle {
 		const rz = -Math.sin(state.yaw);
 		const rearX = state.x - fx * 1.36;
 		const rearZ = state.z - fz * 1.36;
+		const slopePitch = state.roadSlopePitch ?? 0;
+		const decalOffset =
+			state.surface === 'kerb_rumble' ? 0.105 : state.surface === 'kerb_flat' ? 0.048 : 0.042;
+		const rearY = state.y - Math.sin(slopePitch) * 1.36 + decalOffset;
 
 		for (let side = -1; side <= 1; side += 2) {
 			const idx = skidCursor;
 			skidCursor = (skidCursor + 1) % SKID_CAP;
-			dummy.position.set(rearX + rx * 0.94 * side, state.y + 0.032, rearZ + rz * 0.94 * side);
-			dummy.rotation.set(0, state.yaw, 0);
+			dummy.position.set(rearX + rx * 0.94 * side, rearY, rearZ + rz * 0.94 * side);
+			dummy.rotation.order = 'YXZ';
+			dummy.rotation.set(slopePitch, state.yaw, 0);
 			dummy.scale.set(1, 1, 1);
 			dummy.updateMatrix();
 			skidMesh.setMatrixAt(idx, dummy.matrix);
@@ -159,7 +165,7 @@ export function createRaceFxPool(scene: THREE.Scene): RaceFxPoolHandle {
 				(state.brakeApplied > 0.35 && state.speed > 16) ||
 				isOffRoad);
 
-		if (state.onKerb && state.speed > 12) {
+		if (state.onKerb && state.speed > 12 && !isSkidding) {
 			emitAccum += dt;
 			if (emitAccum >= 0.055) {
 				emitAccum = 0;

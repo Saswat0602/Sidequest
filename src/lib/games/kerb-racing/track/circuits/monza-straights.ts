@@ -20,10 +20,10 @@ export const MONZA_STRAIGHTS: TrackDefinition = {
 	unlockHint: 'Earn Bronze medal on Kerbstone GP',
 	controlPoints: [
 		{ x: 0, y: 0, z: 120 },
-		{ x: 0, y: 0, z: -170 },
-		{ x: 35, y: 0, z: -215 },
-		{ x: 105, y: 0, z: -235 },
-		{ x: 165, y: 0, z: -195 },
+		{ x: 0, y: 0, z: -155 },
+		{ x: 42, y: 0, z: -218 },
+		{ x: 112, y: 0, z: -232 },
+		{ x: 168, y: 0, z: -185 },
 		{ x: 155, y: 0, z: -115 },
 		{ x: 160, y: 0, z: 85 },
 		{ x: 175, y: 0, z: 175 },
@@ -32,7 +32,7 @@ export const MONZA_STRAIGHTS: TrackDefinition = {
 	],
 	kerbs: [
 		{ startS: 0.24, endS: 0.3, side: 'right', style: 'rumble', width: 1.8 },
-		{ startS: 0.31, endS: 0.36, side: 'left', style: 'rumble', width: 1.8 },
+		{ startS: 0.31, endS: 0.36, side: 'right', style: 'rumble', width: 1.8 },
 		{ startS: 0.42, endS: 0.48, side: 'right', style: 'flat', width: 1.7 },
 		{ startS: 0.72, endS: 0.81, side: 'right', style: 'flat', width: 1.8 },
 		{ startS: 0.83, endS: 0.9, side: 'right', style: 'rumble', width: 1.8 }

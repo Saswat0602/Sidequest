@@ -322,7 +322,8 @@ export function createCarMesh(
 		geometries.push(shadowGeo);
 		materials.push(shadowMat);
 		const contactShadow = new THREE.Mesh(shadowGeo, shadowMat);
-		contactShadow.position.set(0, 0.025, 0.04);
+		contactShadow.position.set(0, 0.048, 0.04);
+		contactShadow.renderOrder = 4;
 		group.add(contactShadow);
 	}
 
@@ -340,7 +341,8 @@ export function createCarMesh(
 
 	const updateFromState = (state: VehicleState): void => {
 		group.position.set(state.x, state.y, state.z);
-		group.rotation.y = state.yaw;
+		group.rotation.order = 'YXZ';
+		group.rotation.set(state.roadSlopePitch ?? 0, state.yaw, 0);
 
 		bodyGroup.position.y = state.suspensionHeave;
 		bodyGroup.rotation.x = state.pitch;

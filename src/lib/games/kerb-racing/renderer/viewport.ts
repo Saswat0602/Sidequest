@@ -135,6 +135,7 @@ export function createViewport(
 		sunLight.shadow.camera.bottom = -180;
 	}
 	scene.add(sunLight);
+	scene.add(sunLight.target);
 
 	let calibrationStage: THREE.Group | null = buildCalibrationStage(stageGeometries, stageMaterials);
 	scene.add(calibrationStage);
@@ -149,6 +150,68 @@ export function createViewport(
 		stageGeometries.length = 0;
 		stageMaterials.length = 0;
 		calibrationStage = null;
+	};
+
+	const fitSunShadowToTrack = (index: TrackSpatialIndex, definition: TrackDefinition): void => {
+		let minX = Infinity;
+		let maxX = -Infinity;
+		let minY = Infinity;
+		let maxY = -Infinity;
+		let minZ = Infinity;
+		let maxZ = -Infinity;
+		const pad = index.barrierHalfWidth + 14;
+		for (let i = 0; i < 64; i += 1) {
+			const s = index.spline.sampleAt(i / 64);
+			if (s.position.x < minX) minX = s.position.x;
+			if (s.position.x > maxX) maxX = s.position.x;
+			if (s.position.y < minY) minY = s.position.y;
+			if (s.position.y > maxY) maxY = s.position.y;
+			if (s.position.z < minZ) minZ = s.position.z;
+			if (s.position.z > maxZ) maxZ = s.position.z;
+		}
+		const cx = (minX + maxX) * 0.5;
+		const cy = (minY + maxY) * 0.5;
+		const cz = (minZ + maxZ) * 0.5;
+		sunLight.target.position.set(cx, cy, cz);
+		sunLight.target.updateMatrixWorld();
+
+		const [sx, sy, sz] = definition.lighting.sunPosition;
+		sunLight.position.set(cx + sx, cy + Math.max(sy, 110), cz + sz);
+		sunLight.updateMatrixWorld();
+
+		if (!quality.directionalShadows) return;
+		const lightWorld = new THREE.Matrix4()
+			.lookAt(sunLight.position, sunLight.target.position, new THREE.Vector3(0, 1, 0))
+			.setPosition(sunLight.position);
+		const invLight = lightWorld.invert();
+		const corner = new THREE.Vector3();
+		let lMinX = Infinity;
+		let lMaxX = -Infinity;
+		let lMinY = Infinity;
+		let lMaxY = -Infinity;
+		let lMinZ = Infinity;
+		let lMaxZ = -Infinity;
+		for (const x of [minX - pad, maxX + pad]) {
+			for (const y of [minY - 6, maxY + 24]) {
+				for (const z of [minZ - pad, maxZ + pad]) {
+					corner.set(x, y, z).applyMatrix4(invLight);
+					if (corner.x < lMinX) lMinX = corner.x;
+					if (corner.x > lMaxX) lMaxX = corner.x;
+					if (corner.y < lMinY) lMinY = corner.y;
+					if (corner.y > lMaxY) lMaxY = corner.y;
+					if (corner.z < lMinZ) lMinZ = corner.z;
+					if (corner.z > lMaxZ) lMaxZ = corner.z;
+				}
+			}
+		}
+		const cam = sunLight.shadow.camera;
+		cam.left = lMinX - 8;
+		cam.right = lMaxX + 8;
+		cam.bottom = lMinY - 8;
+		cam.top = lMaxY + 8;
+		cam.near = Math.max(1, -lMaxZ - 20);
+		cam.far = Math.max(cam.near + 50, -lMinZ + 40);
+		cam.updateProjectionMatrix();
 	};
 
 	const applyLightingAndSky = (
@@ -168,13 +231,13 @@ export function createViewport(
 			sunLight.intensity = 2.05;
 			renderer.toneMappingExposure = 1.05;
 		} else if (useNightOverride) {
-			scene.background = new THREE.Color('#0c0d10');
-			scene.fog = new THREE.Fog('#13151b', 120, 430);
-			hemiLight.color.set('#9bb0c9');
-			hemiLight.groundColor.set('#141518');
-			hemiLight.intensity = 0.82;
-			sunLight.color.set('#dbe4f0');
-			sunLight.intensity = 1.05;
+			scene.background = new THREE.Color('#121211');
+			scene.fog = new THREE.Fog('#171715', 120, 430);
+			hemiLight.color.set('#d4d4ce');
+			hemiLight.groundColor.set('#1a1a18');
+			hemiLight.intensity = 0.85;
+			sunLight.color.set('#f4f4f1');
+			sunLight.intensity = 1.15;
 			renderer.toneMappingExposure = 1.1;
 		} else {
 			scene.background = new THREE.Color(definition.palette.sky);
@@ -186,13 +249,9 @@ export function createViewport(
 			sunLight.intensity = definition.lighting.sunIntensity;
 			renderer.toneMappingExposure = 1.05;
 		}
-
-		sunLight.position.set(
-			definition.lighting.sunPosition[0],
-			definition.lighting.sunPosition[1],
-			definition.lighting.sunPosition[2]
-		);
 	};
+
+	let activeTrackIndex: TrackSpatialIndex | null = null;
 
 	const mountTrack = (
 		index: TrackSpatialIndex,
@@ -210,7 +269,9 @@ export function createViewport(
 			sunLight.shadow.map = null;
 		}
 
+		activeTrackIndex = index;
 		applyLightingAndSky(definition, atmosphere);
+		fitSunShadowToTrack(index, definition);
 		activeTrack = buildTrackMeshes(index, definition, {
 			anisotropy: quality.textureAnisotropy,
 			receiveShadows: quality.directionalShadows
@@ -224,6 +285,7 @@ export function createViewport(
 	const setAtmosphere = (definition: TrackDefinition, atmosphere: TrackAtmosphereMode): void => {
 		if (disposed || !activeTrack) return;
 		applyLightingAndSky(definition, atmosphere);
+		if (activeTrackIndex) fitSunShadowToTrack(activeTrackIndex, definition);
 	};
 
 	const resize = (width: number, height: number): void => {

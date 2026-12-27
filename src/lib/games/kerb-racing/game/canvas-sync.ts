@@ -24,6 +24,7 @@ export interface PoseSlot {
 	yaw: number;
 	pitch: number;
 	roll: number;
+	roadSlopePitch: number;
 	suspensionHeave: number;
 	steerAngle: number;
 	wheelRotation: number;
@@ -38,6 +39,7 @@ export function createPoseSlot(): PoseSlot {
 		yaw: 0,
 		pitch: 0,
 		roll: 0,
+		roadSlopePitch: 0,
 		suspensionHeave: 0,
 		steerAngle: 0,
 		wheelRotation: 0,
@@ -52,6 +54,7 @@ export function copyVehicleToPose(src: VehicleState, dst: PoseSlot): void {
 	dst.yaw = src.yaw;
 	dst.pitch = src.pitch;
 	dst.roll = src.roll;
+	dst.roadSlopePitch = src.roadSlopePitch ?? 0;
 	dst.suspensionHeave = src.suspensionHeave;
 	dst.steerAngle = src.steerAngle;
 	dst.wheelRotation = src.wheelRotation;
@@ -97,6 +100,7 @@ export function interpolatePoseInto(
 	out.yaw = prev.yaw + wrapAngleDiff(curr.yaw, prev.yaw) * alpha;
 	out.pitch = prev.pitch + (curr.pitch - prev.pitch) * alpha;
 	out.roll = prev.roll + (curr.roll - prev.roll) * alpha;
+	out.roadSlopePitch = prev.roadSlopePitch + (curr.roadSlopePitch - prev.roadSlopePitch) * alpha;
 	out.suspensionHeave =
 		prev.suspensionHeave + (curr.suspensionHeave - prev.suspensionHeave) * alpha;
 	out.steerAngle = prev.steerAngle + (curr.steerAngle - prev.steerAngle) * alpha;

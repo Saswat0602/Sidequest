@@ -24,6 +24,7 @@ export interface VehicleState {
 	steerAngle: number;
 	pitch: number;
 	roll: number;
+	roadSlopePitch?: number;
 	suspensionHeave: number;
 	rpm: number;
 	gear: number;

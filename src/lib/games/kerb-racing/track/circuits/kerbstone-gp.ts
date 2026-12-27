@@ -19,8 +19,8 @@ export const KERBSTONE_GP: TrackDefinition = {
 	parTimes: { gold: 34.0, silver: 39.5, bronze: 47.0 },
 	unlockHint: 'Earn Bronze medal on Stelvio Park',
 	controlPoints: [
-		{ x: 0, y: 0, z: 60 },
-		{ x: 0, y: 0, z: -155 },
+		{ x: 0, y: 0.35, z: 60 },
+		{ x: 0, y: 0.35, z: -155 },
 		{ x: 70, y: 2.5, z: -225 },
 		{ x: 195, y: 5.5, z: -220 },
 		{ x: 270, y: 6.5, z: -130 },
@@ -30,12 +30,12 @@ export const KERBSTONE_GP: TrackDefinition = {
 		{ x: 225, y: 2.0, z: 135 },
 		{ x: 215, y: 3.0, z: 220 },
 		{ x: 95, y: 2.0, z: 225 },
-		{ x: 12, y: 0.5, z: 165 }
+		{ x: 12, y: 0.75, z: 165 }
 	],
 	kerbs: [
 		{ startS: 0.14, endS: 0.22, side: 'right', style: 'flat', width: 1.8 },
 		{ startS: 0.27, endS: 0.34, side: 'right', style: 'rumble', width: 1.7 },
-		{ startS: 0.42, endS: 0.49, side: 'left', style: 'rumble', width: 1.8 },
+		{ startS: 0.42, endS: 0.49, side: 'right', style: 'rumble', width: 1.8 },
 		{ startS: 0.54, endS: 0.62, side: 'left', style: 'rumble', width: 1.8 },
 		{ startS: 0.67, endS: 0.74, side: 'right', style: 'rumble', width: 1.8 },
 		{ startS: 0.81, endS: 0.88, side: 'right', style: 'flat', width: 1.8 },

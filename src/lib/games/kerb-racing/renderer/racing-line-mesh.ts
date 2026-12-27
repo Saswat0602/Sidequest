@@ -15,7 +15,8 @@ export interface RacingLineMeshHandle {
 
 const SEGMENTS = 220;
 const RIBBON_HALF_WIDTH = 0.44;
-const Y_OFFSET = 0.055;
+// Sit strictly below finish line (0.038), DRS lines (0.032–0.036), skid marks (0.042+), and contact shadow (0.048).
+const Y_OFFSET = 0.024;
 
 // Pre-baked RGB colors (0..1) to avoid allocations in the render loop
 const ACCEL_R = 0.063;
