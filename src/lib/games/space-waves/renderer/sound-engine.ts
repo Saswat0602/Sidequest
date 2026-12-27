@@ -1,8 +1,27 @@
 import { platformAudio } from '#lib/platform/audio/audio-engine.js';
+import type { AudioCueKey } from '#lib/platform/audio/manifest.js';
+
+export type SpaceWavesMusicContext =
+	'menu' | 'world1' | 'world2' | 'world3' | 'special' | 'race' | 'endless';
+
+const PACK_ID = 'space-waves' as const;
+
+type SpaceWavesCue = AudioCueKey<typeof PACK_ID>;
+
+const MUSIC_BY_CONTEXT: Readonly<Record<SpaceWavesMusicContext, SpaceWavesCue>> = {
+	menu: 'bgm_menu_horizon',
+	world1: 'bgm_w1_neon_pulse',
+	world2: 'bgm_w2_cyber_grid',
+	world3: 'bgm_w3_lava_core',
+	special: 'bgm_sp_singularity',
+	race: 'bgm_race_overdrive',
+	endless: 'bgm_race_overdrive'
+};
 
 /**
- * Lightweight zero-asset micro-SFX engine routed through Side Quest's shared
- * `platformAudio` synth bus (zero Howler.js, respects platform mute/volume/hidden state).
+ * Space Waves audio facade backed by Side Quest's shared `platformAudio` bus.
+ * Uses decoded `.ogg`/`.mp3` assets from `static/audio/space-waves/` when cached
+ * and falls back cleanly to lightweight procedural synth tones when uncached.
  */
 export class SpaceWavesSoundEngine {
 	private lastSlideAt = 0;
@@ -12,18 +31,61 @@ export class SpaceWavesSoundEngine {
 	private musicVol = 0.55;
 	private lastBeatIndex = -1;
 	private lastHalfBeatIndex = -1;
-	private readonly unlockHandler = (): void => {
-		platformAudio.unlock();
-	};
+	private activeMusicCue: SpaceWavesCue | null = null;
+	private requestedMusicCue: SpaceWavesCue | null = null;
+	private sliding = false;
+	private paused = false;
 	private attached = false;
 	private destroyed = false;
 
+	private readonly unlockHandler = (): void => {
+		platformAudio.unlock();
+		if (this.requestedMusicCue && this.musicVol > 0.01 && !platformAudio.isBgmActive()) {
+			void platformAudio.playBgm(PACK_ID, this.requestedMusicCue, 0.35);
+		}
+	};
+
 	public setVolume(vol: number): void {
 		this.sfxVol = Math.max(0, Math.min(1, vol));
+		if (this.sfxVol <= 0.01 && this.sliding) {
+			this.setSliding(false);
+		}
 	}
 
 	public setMusicVolume(vol: number): void {
-		this.musicVol = Math.max(0, Math.min(1, vol));
+		const next = Math.max(0, Math.min(1, vol));
+		this.musicVol = next;
+		if (this.destroyed) return;
+		if (next <= 0.01) {
+			this.activeMusicCue = null;
+			platformAudio.stopBgm(0.2);
+		} else if (this.requestedMusicCue && this.activeMusicCue !== this.requestedMusicCue) {
+			this.activeMusicCue = this.requestedMusicCue;
+			void platformAudio.playBgm(PACK_ID, this.requestedMusicCue, 0.35);
+		}
+	}
+
+	public playMusicForContext(context: SpaceWavesMusicContext): void {
+		if (this.destroyed) return;
+		const cue = MUSIC_BY_CONTEXT[context];
+		this.requestedMusicCue = cue;
+		if (this.musicVol <= 0.01 || platformAudio.muted) return;
+		if (this.activeMusicCue === cue && platformAudio.isBgmActive()) return;
+		this.activeMusicCue = cue;
+		void platformAudio.playBgm(PACK_ID, cue, 0.4);
+	}
+
+	public stopMusic(fadeSec = 0.3): void {
+		this.activeMusicCue = null;
+		this.requestedMusicCue = null;
+		platformAudio.stopBgm(fadeSec);
+	}
+
+	public setPaused(paused: boolean): void {
+		if (this.destroyed || this.paused === paused) return;
+		this.paused = paused;
+		platformAudio.setSlowMo(paused);
+		if (paused) this.setSliding(false);
 	}
 
 	public resetBgmClock(): void {
@@ -32,11 +94,19 @@ export class SpaceWavesSoundEngine {
 	}
 
 	/**
-	 * Zero-timer BPM-synced procedural synthwave pulse driven strictly by `elapsedLevelTime`.
-	 * Automatically pauses when the simulation stops and leaks zero audio nodes.
+	 * Procedural BPM-synced synthwave fallback used only when decoded BGM is not active.
+	 * Skips synth output whenever real `.ogg`/`.mp3` BGM is playing to prevent clashes.
 	 */
 	public tickBgm(elapsedLevelTime: number, bpm: number, worldId: string): void {
-		if (this.destroyed || this.musicVol <= 0.01 || platformAudio.muted) return;
+		if (
+			this.destroyed ||
+			this.paused ||
+			this.musicVol <= 0.01 ||
+			platformAudio.muted ||
+			platformAudio.isBgmActive()
+		) {
+			return;
+		}
 		const safeBpm = Math.max(90, Math.min(180, bpm));
 		const beats = elapsedLevelTime * (safeBpm / 60);
 		const beatIdx = Math.floor(beats);
@@ -44,12 +114,12 @@ export class SpaceWavesSoundEngine {
 
 		const rootHz =
 			worldId === 'special'
-				? 69.3 // C#2
+				? 69.3
 				: worldId === 'world3'
-					? 73.42 // D2
+					? 73.42
 					: worldId === 'world2'
-						? 92.5 // F#2
-						: 110.0; // A2
+						? 92.5
+						: 110.0;
 
 		if (beatIdx !== this.lastBeatIndex && beatIdx >= 0) {
 			this.lastBeatIndex = beatIdx;
@@ -86,22 +156,45 @@ export class SpaceWavesSoundEngine {
 	}
 
 	public unlock(): void {
-		if (!this.destroyed) platformAudio.unlock();
+		if (this.destroyed) return;
+		platformAudio.unlock();
+		if (this.requestedMusicCue && this.musicVol > 0.01 && !platformAudio.isBgmActive()) {
+			void platformAudio.playBgm(PACK_ID, this.requestedMusicCue, 0.35);
+		}
+	}
+
+	private playCue(cue: SpaceWavesCue, combo?: number, volumeScale = 1): boolean {
+		if (this.destroyed || this.sfxVol <= 0.01) return true;
+		const volume = Math.max(0, Math.min(1, this.sfxVol * volumeScale));
+		return platformAudio.play(PACK_ID, cue, combo !== undefined ? { volume, combo } : { volume });
 	}
 
 	public playTap(climbing: boolean): void {
-		if (this.destroyed || this.sfxVol <= 0.01) return;
-		platformAudio.playSynthTone({
-			fromFreq: climbing ? 340 : 230,
-			toFreq: climbing ? 490 : 180,
-			durationSec: 0.045,
-			volume: 0.08 * this.sfxVol,
-			type: 'triangle'
-		});
+		const played = this.playCue(climbing ? 'tap_up' : 'tap_down');
+		if (!played) {
+			platformAudio.playSynthTone({
+				fromFreq: climbing ? 340 : 230,
+				toFreq: climbing ? 490 : 180,
+				durationSec: 0.045,
+				volume: 0.08 * this.sfxVol,
+				type: 'triangle'
+			});
+		}
+	}
+
+	public setSliding(active: boolean): void {
+		const next = active && !this.destroyed && !this.paused && this.sfxVol > 0.01;
+		if (this.sliding === next) return;
+		this.sliding = next;
+		if (next) {
+			void platformAudio.playLoop(PACK_ID, 'slide_loop', { volume: this.sfxVol * 0.8 });
+		} else {
+			platformAudio.stopLoop(PACK_ID, 'slide_loop', 0.08);
+		}
 	}
 
 	public playSlideTick(): void {
-		if (this.destroyed || this.sfxVol <= 0.01) return;
+		if (this.destroyed || this.sfxVol <= 0.01 || this.sliding) return;
 		const now = performance.now();
 		if (now - this.lastSlideAt < 75) return;
 		this.lastSlideAt = now;
@@ -123,67 +216,142 @@ export class SpaceWavesSoundEngine {
 			this.diamondStreak = 0;
 		}
 		this.lastDiamondAt = now;
-		const mult = 1 + this.diamondStreak * 0.08;
-		platformAudio.playSynthTone({
-			fromFreq: 660 * mult,
-			toFreq: 1120 * mult,
-			durationSec: 0.14,
-			volume: 0.12 * this.sfxVol,
-			type: 'sine'
-		});
+		if (!this.playCue('diamond_pickup', this.diamondStreak)) {
+			const mult = 1 + this.diamondStreak * 0.08;
+			platformAudio.playSynthTone({
+				fromFreq: 660 * mult,
+				toFreq: 1120 * mult,
+				durationSec: 0.14,
+				volume: 0.12 * this.sfxVol,
+				type: 'sine'
+			});
+		}
+	}
+
+	public playStarCoin(): void {
+		if (!this.playCue('star_coin')) {
+			platformAudio.playSynthTone({
+				fromFreq: 784,
+				toFreq: 1318,
+				durationSec: 0.24,
+				volume: 0.14 * this.sfxVol,
+				type: 'sine'
+			});
+		}
 	}
 
 	public playCheckpoint(): void {
-		if (this.destroyed || this.sfxVol <= 0.01) return;
-		platformAudio.playSynthTone({
-			fromFreq: 440,
-			toFreq: 740,
-			durationSec: 0.16,
-			volume: 0.11 * this.sfxVol,
-			type: 'triangle'
-		});
+		if (!this.playCue('checkpoint_place')) {
+			platformAudio.playSynthTone({
+				fromFreq: 440,
+				toFreq: 740,
+				durationSec: 0.16,
+				volume: 0.11 * this.sfxVol,
+				type: 'triangle'
+			});
+		}
+	}
+
+	public playCheckpointUndo(): void {
+		if (!this.playCue('checkpoint_undo')) {
+			platformAudio.playSynthTone({
+				fromFreq: 520,
+				toFreq: 320,
+				durationSec: 0.12,
+				volume: 0.09 * this.sfxVol,
+				type: 'triangle'
+			});
+		}
+	}
+
+	public playPortalSpeedUp(): void {
+		if (!this.playCue('portal_speed_up')) {
+			platformAudio.playSynthTone({
+				fromFreq: 320,
+				toFreq: 880,
+				durationSec: 0.2,
+				volume: 0.1 * this.sfxVol,
+				type: 'sawtooth'
+			});
+		}
+	}
+
+	public playRaceRivalCrash(): void {
+		this.playCue('race_rival_crash', undefined, 0.7);
+	}
+
+	public playRaceFinish(): void {
+		this.setSliding(false);
+		if (!this.playCue('race_finish_1st')) {
+			this.playWin();
+		}
+	}
+
+	public playShopUnlock(): void {
+		if (!this.playCue('shop_unlock')) {
+			platformAudio.playSynthTone({
+				fromFreq: 480,
+				toFreq: 960,
+				durationSec: 0.26,
+				volume: 0.13 * this.sfxVol,
+				type: 'triangle'
+			});
+		}
+	}
+
+	public playWheelTick(): void {
+		this.playCue('wheel_tick', undefined, 0.75);
 	}
 
 	public playCrash(): void {
-		if (this.destroyed || this.sfxVol <= 0.01) return;
-		platformAudio.playSynthTone({
-			fromFreq: 185,
-			toFreq: 46,
-			durationSec: 0.24,
-			volume: 0.2 * this.sfxVol,
-			type: 'sawtooth'
-		});
+		this.setSliding(false);
+		if (!this.playCue('crash_shatter')) {
+			platformAudio.playSynthTone({
+				fromFreq: 185,
+				toFreq: 46,
+				durationSec: 0.24,
+				volume: 0.2 * this.sfxVol,
+				type: 'sawtooth'
+			});
+		}
 	}
 
 	public playWin(): void {
-		if (this.destroyed || this.sfxVol <= 0.01) return;
-		platformAudio.playSynthTone({
-			fromFreq: 523.25,
-			toFreq: 1046.5,
-			durationSec: 0.34,
-			volume: 0.16 * this.sfxVol,
-			type: 'triangle'
-		});
+		this.setSliding(false);
+		if (!this.playCue('level_win')) {
+			platformAudio.playSynthTone({
+				fromFreq: 523.25,
+				toFreq: 1046.5,
+				durationSec: 0.34,
+				volume: 0.16 * this.sfxVol,
+				type: 'triangle'
+			});
+		}
 	}
 
 	public playLevelUp(): void {
-		if (this.destroyed || this.sfxVol <= 0.01) return;
-		platformAudio.playSynthTone({
-			fromFreq: 440,
-			toFreq: 880,
-			durationSec: 0.24,
-			volume: 0.14 * this.sfxVol,
-			type: 'triangle'
-		});
+		if (!this.playCue('shop_unlock', undefined, 0.9)) {
+			platformAudio.playSynthTone({
+				fromFreq: 440,
+				toFreq: 880,
+				durationSec: 0.24,
+				volume: 0.14 * this.sfxVol,
+				type: 'triangle'
+			});
+		}
 	}
 
 	public destroy(): void {
 		if (this.destroyed) return;
 		this.destroyed = true;
+		this.sliding = false;
+		this.activeMusicCue = null;
+		this.requestedMusicCue = null;
 		if (this.attached && typeof document !== 'undefined') {
 			document.removeEventListener('touchend', this.unlockHandler);
 			document.removeEventListener('click', this.unlockHandler);
 		}
 		this.attached = false;
+		platformAudio.releasePack(PACK_ID);
 	}
 }

@@ -47,15 +47,15 @@ _(Does not overwrite existing Nebula Dash [`tasks/todo.md`](./todo.md).)_
 
 **Acceptance criteria:**
 
-- [ ] Uses `platformAudio.play`, `playBgm`, `stopBgm`, `playLoop`, `stopLoop`, and `setSlowMo` — zero direct `fetch()` or custom `AudioContext`.
-- [ ] `setSliding(active)` starts/stops `slide_loop` cleanly without overlapping loops or leaking on crash/win/destroy.
-- [ ] `destroy()` stops loops/BGM and releases pack ownership safely (`platformAudio.releasePack('space-waves')`).
-- [ ] Procedural fallback still works cleanly in headless/offline environments when a cue returns `false`.
+- [x] Uses `platformAudio.play`, `playBgm`, `stopBgm`, `playLoop`, `stopLoop`, and `setSlowMo` — zero direct `fetch()` or custom `AudioContext`.
+- [x] `setSliding(active)` starts/stops `slide_loop` cleanly without overlapping loops or leaking on crash/win/destroy.
+- [x] `destroy()` stops loops/BGM and releases pack ownership safely (`platformAudio.releasePack('space-waves')`).
+- [x] Procedural fallback still works cleanly in headless/offline environments when a cue returns `false`.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run verify:game -- space-waves --unit-only`
-- [ ] Build succeeds: `npm run check`
+- [x] Tests pass: `npm run verify:game -- space-waves --unit-only`
+- [x] Build succeeds: `npm run check`
 
 **Dependencies:** Task A1
 
