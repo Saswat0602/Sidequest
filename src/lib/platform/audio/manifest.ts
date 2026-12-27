@@ -335,6 +335,32 @@ export const AUDIO_PACK_CUES = {
 		'row_descend',
 		'danger_alert',
 		'stage_clear'
+	],
+	'flip-slice': [
+		'bgm_menu',
+		'bgm_gameplay_flow',
+		'bgm_fever_overdrive',
+		'bgm_shatter_stinger',
+		'blade_clang_anvil',
+		'blade_shatter',
+		'blade_stick_pad',
+		'bounce_pad',
+		'coin_pickup',
+		'fever_activate',
+		'finish_stick_bonus',
+		'flip_whoosh_01',
+		'flip_whoosh_02',
+		'gate_pass_high',
+		'gate_pass_x2',
+		'slice_clean_01',
+		'slice_clean_02',
+		'slice_clean_03',
+		'slice_clean_04',
+		'slice_clean_05',
+		'slice_clean_06',
+		'slice_crystal',
+		'slice_heavy_armor',
+		'ui_equip_blade'
 	]
 } as const;
 
@@ -351,7 +377,8 @@ export const ACTIVE_AUDIO_PACKS = [
 	'nebula-dash',
 	'space-waves',
 	'stack-tower',
-	'ricochet-breaker'
+	'ricochet-breaker',
+	'flip-slice'
 ] as const;
 export type ActiveAudioPackId = (typeof ACTIVE_AUDIO_PACKS)[number];
 
@@ -401,7 +428,8 @@ export const DEFERRED_AUDIO_CUES: Readonly<Partial<Record<AudioPackId, readonly 
 		'bgm_gameover_stinger',
 		'combo_surge',
 		'stage_clear'
-	]
+	],
+	'flip-slice': ['bgm_menu', 'bgm_gameplay_flow', 'bgm_fever_overdrive']
 };
 
 const SLUG_TO_AUDIO_PACK: Readonly<Record<string, AudioPackId | null>> = {
@@ -425,6 +453,7 @@ const SLUG_TO_AUDIO_PACK: Readonly<Record<string, AudioPackId | null>> = {
 	'space-waves': 'space-waves',
 	'stack-tower': 'stack-tower',
 	'ricochet-breaker': 'ricochet-breaker',
+	'flip-slice': 'flip-slice',
 	tetris: 'arcade1-10',
 	snake: 'arcade1-10',
 	suika: 'arcade1-10',

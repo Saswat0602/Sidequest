@@ -1390,5 +1390,175 @@
       "jitter": 0,
       "description": "All-Clear board bonus fanfare"
     }
+  },
+  "flip-slice": {
+    "bgm_menu": {
+      "src": "/audio/flip-slice/bgm_menu.ogg",
+      "loop": true,
+      "volume": 0.36,
+      "jitter": 0,
+      "description": "Flip Slice dashboard & armory loop"
+    },
+    "bgm_gameplay_flow": {
+      "src": "/audio/flip-slice/bgm_gameplay_flow.ogg",
+      "loop": true,
+      "volume": 0.4,
+      "jitter": 0,
+      "description": "Core blade-slicing flow loop"
+    },
+    "bgm_fever_overdrive": {
+      "src": "/audio/flip-slice/bgm_fever_overdrive.ogg",
+      "loop": true,
+      "volume": 0.44,
+      "jitter": 0,
+      "description": "Fever Overdrive intensified loop"
+    },
+    "bgm_shatter_stinger": {
+      "src": "/audio/flip-slice/bgm_shatter_stinger.ogg",
+      "loop": false,
+      "volume": 0.65,
+      "jitter": 0,
+      "description": "Hazard or pit shatter stinger"
+    },
+    "blade_clang_anvil": {
+      "src": "/audio/flip-slice/blade_clang_anvil.ogg",
+      "loop": false,
+      "volume": 0.72,
+      "jitter": 0.04,
+      "description": "Steel anvil metallic clang"
+    },
+    "blade_shatter": {
+      "src": "/audio/flip-slice/blade_shatter.ogg",
+      "loop": false,
+      "volume": 0.8,
+      "jitter": 0.02,
+      "description": "Fatal blade shatter on hazard"
+    },
+    "blade_stick_pad": {
+      "src": "/audio/flip-slice/blade_stick_pad.ogg",
+      "loop": false,
+      "volume": 0.62,
+      "jitter": 0.04,
+      "description": "Clean tip stick into landing pad"
+    },
+    "bounce_pad": {
+      "src": "/audio/flip-slice/bounce_pad.ogg",
+      "loop": false,
+      "volume": 0.74,
+      "jitter": 0.03,
+      "description": "Elastic bounce pad launch"
+    },
+    "coin_pickup": {
+      "src": "/audio/flip-slice/coin_pickup.ogg",
+      "loop": false,
+      "volume": 0.6,
+      "jitter": 0.04,
+      "description": "Coin stack bonus pickup"
+    },
+    "fever_activate": {
+      "src": "/audio/flip-slice/fever_activate.ogg",
+      "loop": false,
+      "volume": 0.84,
+      "jitter": 0,
+      "description": "Fever Overdrive ignition"
+    },
+    "finish_stick_bonus": {
+      "src": "/audio/flip-slice/finish_stick_bonus.ogg",
+      "loop": false,
+      "volume": 0.88,
+      "jitter": 0,
+      "description": "Finish Bonus Tower stick fanfare"
+    },
+    "flip_whoosh_01": {
+      "src": "/audio/flip-slice/flip_whoosh_01.ogg",
+      "loop": false,
+      "volume": 0.56,
+      "jitter": 0.05,
+      "description": "Blade flip whoosh A"
+    },
+    "flip_whoosh_02": {
+      "src": "/audio/flip-slice/flip_whoosh_02.ogg",
+      "loop": false,
+      "volume": 0.56,
+      "jitter": 0.05,
+      "description": "Blade flip whoosh B"
+    },
+    "gate_pass_high": {
+      "src": "/audio/flip-slice/gate_pass_high.ogg",
+      "loop": false,
+      "volume": 0.82,
+      "jitter": 0,
+      "description": "x5 / x10 multiplier gate pass"
+    },
+    "gate_pass_x2": {
+      "src": "/audio/flip-slice/gate_pass_x2.ogg",
+      "loop": false,
+      "volume": 0.72,
+      "jitter": 0,
+      "description": "x2 multiplier gate pass"
+    },
+    "slice_clean_01": {
+      "src": "/audio/flip-slice/slice_clean_01.ogg",
+      "loop": false,
+      "volume": 0.7,
+      "jitter": 0.02,
+      "description": "Combo slice step 1"
+    },
+    "slice_clean_02": {
+      "src": "/audio/flip-slice/slice_clean_02.ogg",
+      "loop": false,
+      "volume": 0.72,
+      "jitter": 0.02,
+      "description": "Combo slice step 2"
+    },
+    "slice_clean_03": {
+      "src": "/audio/flip-slice/slice_clean_03.ogg",
+      "loop": false,
+      "volume": 0.74,
+      "jitter": 0.02,
+      "description": "Combo slice step 3"
+    },
+    "slice_clean_04": {
+      "src": "/audio/flip-slice/slice_clean_04.ogg",
+      "loop": false,
+      "volume": 0.76,
+      "jitter": 0.02,
+      "description": "Combo slice step 4"
+    },
+    "slice_clean_05": {
+      "src": "/audio/flip-slice/slice_clean_05.ogg",
+      "loop": false,
+      "volume": 0.78,
+      "jitter": 0.02,
+      "description": "Combo slice step 5"
+    },
+    "slice_clean_06": {
+      "src": "/audio/flip-slice/slice_clean_06.ogg",
+      "loop": false,
+      "volume": 0.8,
+      "jitter": 0.02,
+      "description": "Combo slice step 6"
+    },
+    "slice_crystal": {
+      "src": "/audio/flip-slice/slice_crystal.ogg",
+      "loop": false,
+      "volume": 0.78,
+      "jitter": 0.02,
+      "description": "Crystal prism cleave"
+    },
+    "slice_heavy_armor": {
+      "src": "/audio/flip-slice/slice_heavy_armor.ogg",
+      "loop": false,
+      "volume": 0.82,
+      "jitter": 0.02,
+      "description": "Armored core cleave or impact"
+    },
+    "ui_equip_blade": {
+      "src": "/audio/flip-slice/ui_equip_blade.ogg",
+      "loop": false,
+      "volume": 0.68,
+      "jitter": 0,
+      "description": "Armory blade equip chime"
+    }
   }
 }
