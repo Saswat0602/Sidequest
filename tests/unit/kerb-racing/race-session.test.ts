@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('#lib/games/kerb-racing/progression/session-sync.js', () => ({
 	submitVerifiedKerbScore: vi.fn(),
-	fetchOwnerTimeTrialGhost: vi.fn(async () => null),
+	fetchOwnerTimeTrialGhost: vi.fn(() => Promise.resolve(null)),
 	saveOwnerTimeTrialGhost: vi.fn()
 }));
 

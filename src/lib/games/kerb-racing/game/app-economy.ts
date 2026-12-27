@@ -170,7 +170,7 @@ export function processRaceFinishOutcome(input: {
 	if (input.summary.mode !== 'race') {
 		return { medal, nextSave: null, rewards: null, unlockedTrackName: null };
 	}
-	const targetLaps = input.summary.targetLaps ?? nextSave.raceLaps;
+	const targetLaps = input.summary.targetLaps ?? input.save.raceLaps;
 	const completedLaps = input.summary.lapTimes.length;
 	const isDnf = Boolean(input.summary.dnf) || completedLaps < targetLaps;
 	const unlock = isDnf

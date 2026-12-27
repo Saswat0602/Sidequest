@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SvelteSet } from 'svelte/reactivity';
 	import type { SessionMode, TransmissionMode } from '#lib/games/kerb-racing/progression/types.js';
 	import { trySetPointerCapture } from '#lib/platform/input/surface-guards.js';
 	import type { TouchInputOverride } from '#lib/platform/input/types.js';
@@ -37,7 +38,7 @@
 		brake: new Set<number>(),
 		drift: new Set<number>()
 	};
-	const rewindPointers = new Set<number>();
+	const rewindPointers = new SvelteSet<number>();
 
 	type ControlKey = keyof typeof pointers;
 

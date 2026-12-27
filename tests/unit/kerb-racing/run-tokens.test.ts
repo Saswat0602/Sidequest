@@ -31,19 +31,19 @@ describe('KerbRunTokenCoordinator and reverse direction submission', () => {
 	});
 
 	it('discards stale async run tokens after session invalidation or context change', async () => {
-		let resolveLate: ((value: string | null) => void) | null = null;
+		const deferred: { resolve?: (value: string | null) => void } = {};
 		const coordinator = new KerbRunTokenCoordinator({
 			isMounted: () => true,
 			getContextKey: () => 'user-1:club-circuit:race',
 			requestToken: () =>
 				new Promise<string | null>((resolve) => {
-					resolveLate = resolve;
+					deferred.resolve = resolve;
 				})
 		});
 
 		coordinator.issueForSession('club-circuit:race', true);
 		coordinator.invalidate();
-		resolveLate?.('stale-token');
+		deferred.resolve?.('stale-token');
 		await Promise.resolve();
 		await Promise.resolve();
 
@@ -60,7 +60,7 @@ describe('KerbRunTokenCoordinator and reverse direction submission', () => {
 			handling: 'sport',
 			lapTimeSeconds: 29.5
 		});
-		expect(forward.meta.direction).toBe('forward');
+		expect(forward.meta?.direction).toBe('forward');
 		expect(forward.direction).toBe('asc');
 
 		const reverse = createKerbScoreSubmission({
@@ -72,7 +72,7 @@ describe('KerbRunTokenCoordinator and reverse direction submission', () => {
 			handling: 'pro',
 			lapTimeSeconds: 30.1
 		});
-		expect(reverse.meta.direction).toBe('reverse');
+		expect(reverse.meta?.direction).toBe('reverse');
 		expect(reverse.direction).toBe('asc');
 	});
 });
