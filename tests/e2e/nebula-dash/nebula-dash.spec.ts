@@ -46,7 +46,14 @@ test.describe('Nebula Dash (Game #7 — PixiJS v8 Vertical Tactical Space Combat
 		await page.goto('/games/nebula-dash');
 		await page.getByTestId('guest-continue-btn').click();
 		await expect(page.getByTestId('nebula-menu-overlay')).toBeVisible({ timeout: 15_000 });
+		await page.screenshot({ path: 'test-results/nebula-qa/dashboard-night.png' });
+		await page.getByTestId('shell-theme-toggle').click();
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'day');
+		await page.waitForTimeout(260);
+		await page.screenshot({ path: 'test-results/nebula-qa/dashboard-day.png' });
+		await page.getByTestId('shell-theme-toggle').click();
 
+		await page.getByTestId('nebula-tab-hangar').click();
 		await expect(page.getByTestId('nebula-ship-mk1_viper')).toHaveAttribute('data-locked', 'false');
 		await expect(page.getByTestId('nebula-ship-mk1_viper')).toHaveAttribute(
 			'data-selected',
@@ -58,6 +65,8 @@ test.describe('Nebula Dash (Game #7 — PixiJS v8 Vertical Tactical Space Combat
 		await expect(page.getByTestId('nebula-skin-crimson')).toHaveAttribute('data-locked', 'true');
 		await expect(page.getByTestId('nebula-skin-crimson')).toBeDisabled();
 
+		// Return to Command Dashboard and open Orbital Armory to buy cannons rank 1
+		await page.getByRole('button', { name: '← Dashboard' }).click();
 		await page.getByTestId('nebula-open-armory').click();
 		await expect(page.getByTestId('nebula-armory-overlay')).toBeVisible();
 		await expect(page.getByTestId('nebula-armory-buy-cannons')).toBeDisabled();
@@ -137,7 +146,8 @@ test.describe('Nebula Dash (Game #7 — PixiJS v8 Vertical Tactical Space Combat
 		await page.reload();
 		await expect(page.getByTestId('nebula-menu-overlay')).toBeVisible({ timeout: 15_000 });
 
-		// Unlock MK-II Twin Falcon, verify Bay 2 toggle, and keep MK-I Viper in Bay 1 as starter
+		// Open Hangar & Fleet showcase, unlock MK-II Twin Falcon, verify Bay 2 toggle
+		await page.getByTestId('nebula-tab-hangar').click();
 		await page.getByTestId('nebula-unlock-mk2_falcon').click();
 		await expect(page.getByTestId('nebula-ship-mk2_falcon')).toHaveAttribute(
 			'data-locked',
@@ -159,6 +169,8 @@ test.describe('Nebula Dash (Game #7 — PixiJS v8 Vertical Tactical Space Combat
 		await expect(page.getByTestId('nebula-skin-crimson')).toHaveAttribute('data-locked', 'false');
 		await expect(page.getByTestId('nebula-skin-crimson')).toHaveAttribute('data-selected', 'true');
 
+		// Return to Command Dashboard and open Orbital Armory to buy cannons rank 1
+		await page.getByRole('button', { name: '← Dashboard' }).click();
 		await page.getByTestId('nebula-open-armory').click();
 		await expect(page.getByTestId('nebula-armory-overlay')).toBeVisible();
 		await page.getByTestId('nebula-armory-buy-cannons').click();

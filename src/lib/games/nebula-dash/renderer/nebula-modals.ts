@@ -13,6 +13,7 @@ import {
 	NebulaArmoryModal,
 	renderNebulaRewardRecap
 } from '#lib/games/nebula-dash/renderer/nebula-armory-modal.js';
+import { buildNebulaDashboard } from '#lib/games/nebula-dash/renderer/nebula-dashboard.js';
 import type {
 	EconomyUiState,
 	RunRewardViewState
@@ -75,13 +76,18 @@ export class NebulaModals {
 	private readonly armoryModal: NebulaArmoryModal;
 	readonly resultOverlay: HTMLDivElement;
 
+	private readonly menuCard: HTMLDivElement;
+	private readonly dashboardHost: HTMLDivElement;
+	private readonly callbacks: NebulaModalCallbacks;
 	private selectedFleetShip: FleetShipId = 'mk1_viper';
 	private selectedDiff: DifficultyId = 'ace';
 	private dailyMode = false;
 	private bossRush = false;
-	private activeTab: 'hangar' | 'armory' = 'hangar';
+	private activeTab: 'dashboard' | 'hangar' | 'armory' = 'dashboard';
+	private dashTabBtn!: HTMLButtonElement;
 	private hangarTabBtn!: HTMLButtonElement;
 	private armoryTabBtn!: HTMLButtonElement;
+	private lastDashKey = '';
 
 	private pilotLevelEl!: HTMLSpanElement;
 	private pilotXpTextEl!: HTMLSpanElement;
@@ -107,15 +113,18 @@ export class NebulaModals {
 	private latestEconomyUi: EconomyUiState = { purchasePending: false, error: null };
 
 	constructor(host: HTMLElement, callbacks: NebulaModalCallbacks) {
+		this.callbacks = callbacks;
 		this.menuOverlay = node(
 			'div',
-			'nd-scope absolute inset-0 z-30 flex items-center justify-center p-2 sm:p-3'
+			'nd-scope absolute inset-0 z-30 flex items-center justify-center p-0'
 		);
-		this.menuOverlay.style.backgroundColor = 'var(--nd-bg)';
+		this.menuOverlay.style.background = 'var(--nd-bg)';
 		this.menuOverlay.dataset.testid = 'nebula-menu-overlay';
 
-		// Pinned 3-row viewport shell: Header | Scroll-Safe Body | Always-Visible Footer
-		const menuCard = node('div', 'nd-shell');
+		this.dashboardHost = node('div', 'h-full w-full');
+
+		// Pinned 3-row viewport shell for Hangar & Armory sub-views
+		this.menuCard = node('div', 'nd-shell hidden m-2 sm:m-3');
 		const body = node('div', 'nd-body px-3.5 py-3 sm:px-5');
 
 		this.fleetPanel = new NebulaFleetPanel({
@@ -130,12 +139,12 @@ export class NebulaModals {
 		});
 		this.armoryModal = new NebulaArmoryModal(null, {
 			onBuyUpgrade: (id) => callbacks.onPurchase('upgrade', id),
-			onClose: () => this.switchTab('hangar')
+			onClose: () => this.switchTab('dashboard')
 		});
 		body.append(this.fleetPanel.root, this.armoryModal.overlay);
 
-		menuCard.append(this.buildMenuHeader(), body, this.buildMenuFooter(callbacks));
-		this.menuOverlay.append(menuCard);
+		this.menuCard.append(this.buildMenuHeader(), body, this.buildMenuFooter(callbacks));
+		this.menuOverlay.append(this.dashboardHost, this.menuCard);
 		host.append(this.menuOverlay);
 
 		this.pauseModal = new NebulaPauseModal(host, {
@@ -156,15 +165,68 @@ export class NebulaModals {
 		this.refreshSelectionStyles();
 	}
 
-	private switchTab(tab: 'hangar' | 'armory'): void {
+	private switchTab(tab: 'dashboard' | 'hangar' | 'armory'): void {
 		this.activeTab = tab;
+		const isDash = tab === 'dashboard';
+		this.dashboardHost.classList.toggle('hidden', !isDash);
+		this.menuCard.classList.toggle('hidden', isDash);
 		this.fleetPanel.root.classList.toggle('hidden', tab !== 'hangar');
 		this.armoryModal.overlay.classList.toggle('hidden', tab !== 'armory');
+		this.dashTabBtn.classList.toggle('nd-tab-active', isDash);
 		this.hangarTabBtn.classList.toggle('nd-tab-active', tab === 'hangar');
 		this.armoryTabBtn.classList.toggle('nd-tab-active', tab === 'armory');
 		if (this.latestSave) {
+			if (isDash) {
+				this.lastDashKey = '';
+				this.renderDashboard(this.latestSave);
+			}
 			this.armoryModal.sync(tab === 'armory', this.latestSave, this.latestEconomyUi);
 		}
+	}
+
+	private renderDashboard(save: NebulaSaveData): void {
+		const econ = readNebulaEconomy(save);
+		const key = `${this.selectedDiff}|${this.selectedFleetShip}|${this.dailyMode}|${this.bossRush}|${econ.wallet.xp}|${econ.wallet.coins}|${econ.wallet.lifetimeCoins}|${econ.unlockedShips.length}|${Object.values(econ.permUpgrades).join(',')}|${save.bossRushBestScore ?? 0}|${save.bossRushVictories ?? 0}`;
+		if (key === this.lastDashKey) return;
+		this.lastDashKey = key;
+		this.dashboardHost.replaceChildren(
+			buildNebulaDashboard(
+				save,
+				this.selectedDiff,
+				this.selectedFleetShip,
+				this.dailyMode,
+				this.bossRush,
+				{
+					onSelectDiff: (diff) => {
+						this.selectedDiff = diff;
+						this.dailyMode = false;
+						this.bossRush = false;
+						this.refreshSelectionStyles();
+						this.renderDashboard(save);
+					},
+					onToggleDaily: () => {
+						this.dailyMode = !this.dailyMode;
+						if (this.dailyMode) this.bossRush = false;
+						this.refreshModeButtons();
+						this.renderDashboard(save);
+					},
+					onToggleBossRush: () => {
+						this.bossRush = !this.bossRush;
+						if (this.bossRush) this.dailyMode = false;
+						this.refreshModeButtons();
+						this.renderDashboard(save);
+					},
+					onOpenHangar: () => this.switchTab('hangar'),
+					onOpenArmory: () => this.switchTab('armory'),
+					onDeploy: (dailyOverride, bossRushOverride) => {
+						const d = dailyOverride ?? this.dailyMode;
+						const br = bossRushOverride ?? this.bossRush;
+						this.activeTab = 'dashboard';
+						this.callbacks.onDeploy(this.selectedDiff, this.selectedFleetShip, d, br);
+					}
+				}
+			)
+		);
 	}
 
 	private buildMenuHeader(): HTMLDivElement {
@@ -186,19 +248,25 @@ export class NebulaModals {
 		);
 
 		const tabRow = node('div', 'flex items-center gap-1');
+		this.dashTabBtn = mkBtn(
+			'nd-tab px-2.5 py-1 font-mono text-[11px] font-semibold',
+			'← Dashboard',
+			null,
+			() => this.switchTab('dashboard')
+		);
 		this.hangarTabBtn = mkBtn(
 			'nd-tab nd-tab-active px-2.5 py-1 font-mono text-[11px] font-semibold',
 			'Hangar & Fleet',
-			'nebula-tab-hangar',
+			null,
 			() => this.switchTab('hangar')
 		);
 		this.armoryTabBtn = mkBtn(
 			'nd-tab px-2.5 py-1 font-mono text-[11px] font-semibold',
 			'Orbital Armory (7)',
-			'nebula-open-armory',
+			null,
 			() => this.switchTab('armory')
 		);
-		tabRow.append(this.hangarTabBtn, this.armoryTabBtn);
+		tabRow.append(this.dashTabBtn, this.hangarTabBtn, this.armoryTabBtn);
 		leftGroup.append(titleWrap, tabRow);
 
 		// Prominent Pilot + Total/Available SHD Wallet Telemetry
@@ -246,7 +314,7 @@ export class NebulaModals {
 			const btn = mkBtn(
 				'nd-btn flex items-center gap-2 px-2.5 py-1.5 text-left text-[11px]',
 				'',
-				`nebula-diff-${id}`,
+				null,
 				() => {
 					this.selectedDiff = id;
 					this.refreshSelectionStyles();
@@ -264,7 +332,7 @@ export class NebulaModals {
 		this.dailyBtn = mkBtn(
 			'nd-btn px-2.5 py-1.5 font-mono text-[11px] font-semibold',
 			`Daily · ${formatDailyLabel()}`,
-			'nebula-daily-toggle',
+			null,
 			() => {
 				this.dailyMode = !this.dailyMode;
 				if (this.dailyMode) this.bossRush = false;
@@ -275,7 +343,7 @@ export class NebulaModals {
 		this.bossRushBtn = mkBtn(
 			'nd-btn px-2.5 py-1.5 font-mono text-[11px] font-semibold',
 			'Boss Rush',
-			'nebula-boss-rush-toggle',
+			null,
 			() => {
 				this.bossRush = !this.bossRush;
 				if (this.bossRush) this.dailyMode = false;
@@ -286,9 +354,9 @@ export class NebulaModals {
 		const deployBtn = mkBtn(
 			'nd-btn-primary px-5 py-1.5 font-mono text-xs font-semibold tracking-wider uppercase',
 			'Deploy Sortie',
-			'nebula-deploy-btn',
+			null,
 			() => {
-				this.activeTab = 'hangar';
+				this.activeTab = 'dashboard';
 				callbacks.onDeploy(
 					this.selectedDiff,
 					this.selectedFleetShip,
@@ -354,7 +422,7 @@ export class NebulaModals {
 		const isMenu = phase === 'menu';
 		const isPaused = phase === 'paused';
 		const isResult = phase === 'gameover' || phase === 'victory';
-		if (!isMenu && this.activeTab !== 'hangar') this.switchTab('hangar');
+		if (!isMenu && this.activeTab !== 'dashboard') this.switchTab('dashboard');
 
 		this.menuOverlay.classList.toggle('hidden', !isMenu);
 		this.menuOverlay.classList.toggle('flex', isMenu);
@@ -404,6 +472,9 @@ export class NebulaModals {
 						: `${rec.bestScore.toLocaleString()}`;
 				}
 			}
+		}
+		if (this.activeTab === 'dashboard') {
+			this.renderDashboard(save);
 		}
 		this.fleetPanel.sync(save, this.selectedFleetShip, economyUi);
 	}

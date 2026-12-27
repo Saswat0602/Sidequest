@@ -2,50 +2,52 @@ const STYLE_ID = 'nebula-dash-aerospace-theme';
 
 const NEBULA_THEME_CSS = `
 .nd-scope {
-	--nd-bg: rgba(7, 11, 18, 0.82);
-	--nd-panel: #0e141f;
-	--nd-panel-elev: #131b29;
-	--nd-card: #121a26;
-	--nd-card-hover: #182334;
-	--nd-stage-a: #121e2f;
-	--nd-stage-b: #080c13;
-	--nd-border: rgba(138, 178, 212, 0.16);
-	--nd-border-strong: rgba(83, 199, 214, 0.48);
-	--nd-ink: #eef4f8;
-	--nd-ink-2: #9db2c6;
-	--nd-muted: #6c849b;
+	--nd-bg: linear-gradient(180deg, rgba(7, 19, 36, 0.42) 0%, rgba(7, 16, 30, 0.72) 100%);
+	--nd-bg-solid: rgba(7, 16, 30, 0.84);
+	--nd-panel: rgba(11, 24, 42, 0.90);
+	--nd-panel-elev: rgba(15, 31, 52, 0.94);
+	--nd-card: rgba(16, 33, 55, 0.86);
+	--nd-card-hover: rgba(23, 46, 74, 0.94);
+	--nd-stage-a: #16314f;
+	--nd-stage-b: #08121f;
+	--nd-border: rgba(112, 186, 224, 0.22);
+	--nd-border-strong: rgba(83, 199, 214, 0.62);
+	--nd-ink: #f0f6fb;
+	--nd-ink-2: #a5c0d6;
+	--nd-muted: #7594b0;
 	--nd-cyan: #53c7d6;
-	--nd-cyan-dim: rgba(83, 199, 214, 0.12);
+	--nd-cyan-dim: rgba(83, 199, 214, 0.14);
 	--nd-amber: #efb64e;
-	--nd-amber-dim: rgba(239, 182, 78, 0.12);
+	--nd-amber-dim: rgba(239, 182, 78, 0.14);
 	--nd-green: #45c88b;
 	--nd-red: #ea6875;
 	--nd-cta-bg: #14808c;
 	--nd-cta-hover: #1898a6;
 	--nd-cta-ink: #f4fcff;
-	--nd-disabled-bg: rgba(255, 255, 255, 0.045);
-	--nd-disabled-border: rgba(148, 179, 206, 0.12);
-	--nd-disabled-ink: #6f859b;
-	--nd-track: rgba(255, 255, 255, 0.08);
-	--nd-grid: rgba(83, 199, 214, 0.06);
+	--nd-disabled-bg: rgba(255, 255, 255, 0.05);
+	--nd-disabled-border: rgba(148, 179, 206, 0.14);
+	--nd-disabled-ink: #728da6;
+	--nd-track: rgba(255, 255, 255, 0.10);
+	--nd-grid: rgba(83, 199, 214, 0.08);
 }
 [data-theme='day'] .nd-scope {
-	--nd-bg: rgba(226, 234, 242, 0.78);
-	--nd-panel: #f4f7fa;
-	--nd-panel-elev: #ffffff;
-	--nd-card: #ffffff;
-	--nd-card-hover: #edf3f8;
-	--nd-stage-a: #152233;
-	--nd-stage-b: #0b111a;
-	--nd-border: rgba(18, 36, 56, 0.14);
-	--nd-border-strong: rgba(14, 118, 130, 0.5);
-	--nd-ink: #0f1b28;
-	--nd-ink-2: #41566c;
-	--nd-muted: #62778c;
+	--nd-bg: linear-gradient(180deg, rgba(226, 238, 248, 0.46) 0%, rgba(206, 224, 240, 0.76) 100%);
+	--nd-bg-solid: rgba(226, 234, 242, 0.86);
+	--nd-panel: rgba(244, 249, 253, 0.94);
+	--nd-panel-elev: rgba(255, 255, 255, 0.96);
+	--nd-card: rgba(255, 255, 255, 0.90);
+	--nd-card-hover: rgba(235, 244, 252, 0.98);
+	--nd-stage-a: #152b44;
+	--nd-stage-b: #0b1624;
+	--nd-border: rgba(18, 42, 68, 0.16);
+	--nd-border-strong: rgba(14, 118, 130, 0.62);
+	--nd-ink: #0e1e30;
+	--nd-ink-2: #3a5570;
+	--nd-muted: #5b7690;
 	--nd-cyan: #0d7480;
-	--nd-cyan-dim: rgba(13, 116, 128, 0.1);
+	--nd-cyan-dim: rgba(13, 116, 128, 0.12);
 	--nd-amber: #9e650d;
-	--nd-amber-dim: rgba(158, 101, 13, 0.11);
+	--nd-amber-dim: rgba(158, 101, 13, 0.12);
 	--nd-green: #187a4e;
 	--nd-red: #b82d3b;
 	--nd-cta-bg: #0e7682;
@@ -53,9 +55,143 @@ const NEBULA_THEME_CSS = `
 	--nd-cta-ink: #ffffff;
 	--nd-disabled-bg: rgba(15, 27, 40, 0.05);
 	--nd-disabled-border: rgba(15, 27, 40, 0.12);
-	--nd-disabled-ink: #728599;
-	--nd-track: rgba(15, 27, 40, 0.1);
-	--nd-grid: rgba(83, 199, 214, 0.08);
+	--nd-disabled-ink: #6d849a;
+	--nd-track: rgba(15, 27, 40, 0.11);
+	--nd-grid: rgba(13, 116, 128, 0.09);
+}
+.nd-dash {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	width: 100%;
+	height: 100%;
+	padding: 16px 20px;
+	gap: 14px;
+	overflow-y: auto;
+	color: var(--nd-ink);
+}
+.nd-dash-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+	flex-shrink: 0;
+}
+.nd-dash-mid {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	flex: 1 0 auto;
+}
+.nd-dash-rail {
+	position: relative;
+	cursor: pointer;
+	width: 82px;
+	padding: 14px 8px;
+	border-radius: 8px;
+	border: 1px solid var(--nd-border);
+	background: var(--nd-panel);
+	color: var(--nd-ink);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	font-family: ui-monospace, SFMono-Regular, monospace;
+	font-size: 10px;
+	font-weight: 800;
+	letter-spacing: 0.08em;
+	flex-shrink: 0;
+	transition: border-color 140ms ease, background-color 140ms ease;
+}
+.nd-dash-rail:hover {
+	border-color: var(--nd-cyan);
+	background: var(--nd-card-hover);
+}
+.nd-dash-dot {
+	position: absolute;
+	top: 6px;
+	right: 6px;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--nd-amber);
+}
+.nd-dash-center {
+	flex: 1;
+	max-width: 790px;
+	margin: 0 auto;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 14px;
+	min-width: 0;
+}
+.nd-dash-cards {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px;
+	width: 100%;
+}
+.nd-mode-card {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+	gap: 10px;
+	border-radius: 10px;
+	border: 1px solid var(--nd-border);
+	border-top: 2px solid var(--nd-cyan);
+	background: var(--nd-card);
+	padding: 16px 14px;
+	min-height: 224px;
+	transition: border-color 140ms ease, background-color 140ms ease;
+}
+.nd-mode-card:hover {
+	background: var(--nd-card-hover);
+}
+.nd-mode-card-boss {
+	border-top-color: var(--nd-red);
+}
+.nd-mode-card-daily {
+	border-top-color: var(--nd-amber);
+}
+.nd-dash-bottom {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	flex-wrap: wrap;
+	flex-shrink: 0;
+	border-top: 1px solid var(--nd-border);
+	padding-top: 10px;
+}
+@media (max-width: 820px) {
+	.nd-dash {
+		justify-content: flex-start;
+		padding: 12px 14px;
+		gap: 12px;
+	}
+	.nd-dash-mid {
+		flex: 0 0 auto;
+		align-items: stretch;
+	}
+	.nd-dash-rail {
+		display: none;
+	}
+	.nd-dash-cards {
+		grid-template-columns: 1fr;
+		gap: 10px;
+	}
+	.nd-mode-card {
+		min-height: auto;
+		padding: 14px 12px;
+	}
+}
+.nd-shell.hidden {
+	display: none;
 }
 .nd-shell {
 	display: grid;
@@ -140,6 +276,11 @@ const NEBULA_THEME_CSS = `
 	background: var(--nd-amber-dim);
 	border: 1px solid rgba(239, 182, 78, 0.35);
 	color: var(--nd-amber);
+}
+[data-theme='day'] .nd-shard-pill {
+	background: rgba(255, 250, 240, 0.94);
+	border: 1px solid rgba(158, 101, 13, 0.45);
+	color: #7c4d08;
 }
 .nd-tab {
 	border: 1px solid var(--nd-border);
