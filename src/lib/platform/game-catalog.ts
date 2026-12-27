@@ -628,6 +628,51 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			],
 			emptyText: 'No trials logged yet.'
 		}
+	}),
+	defineGame({
+		slug: 'midnight-apex',
+		title: 'Midnight Apex 3D',
+		version: '1.0.0',
+		engine: 'three',
+		enabled: true,
+		audioPack: 'midnight-apex',
+		genre: '3D Cyberpunk Street Pursuit',
+		categories: ['Racing', 'Action'],
+		viewportMode: 'fill',
+		status: 'playable',
+		tagline:
+			'Weave past neon highway traffic, build near-miss combos, unlock 10 supercars, and ram pursuit interceptors.',
+		theme: GAME_ACCENT_PRESETS.teal,
+		inputSupport: touchAndKeyboard(false),
+		highlights: [
+			'10 supercars & 6 liveries',
+			'6 night districts & Boss Rivals',
+			'Heat ★1–★5 pursuit & EMP gadget'
+		],
+		controlsSummary: 'A/D Steer · Space Nitro · S Brake · E EMP · C Camera · P Pause',
+		controls: [
+			{ keys: ['A', 'D'], action: 'Steer Lanes' },
+			{ keys: ['Space', 'Shift'], action: 'Nitro Ram' },
+			{ keys: ['S', '↓'], action: 'Brake' },
+			{ keys: ['E'], action: 'EMP Pulse Gadget' },
+			{ keys: ['C'], action: 'Cycle Camera' },
+			{ keys: ['Drag'], action: 'Orbit 3D Camera' }
+		],
+		leaderboard: {
+			tabTestId: 'board-tab-midnight-apex',
+			tableLabel: 'Midnight Apex 3D rankings',
+			primaryOptions: [
+				{ id: 'campaign', label: 'Campaign' },
+				{ id: 'endless', label: 'Endless Pursuit' }
+			],
+			playerColumnLabel: 'Driver',
+			scoreColumnLabel: 'Score',
+			metaColumns: [
+				{ key: 'stage', label: 'Stage', fallback: '1' },
+				{ key: 'rank', label: 'Rank', fallback: 'C' }
+			],
+			emptyText: 'No street pursuit records posted yet.'
+		}
 	})
 ];
 

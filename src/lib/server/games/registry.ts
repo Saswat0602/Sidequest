@@ -14,7 +14,8 @@ const PLUGIN_LOADERS: Readonly<Record<string, () => Promise<GameServerPlugin>>> 
 	'ricochet-breaker': async () =>
 		(await import('./ricochet-breaker-plugin.js')).ricochetBreakerServerPlugin,
 	'flip-slice': async () => (await import('./flip-slice-plugin.js')).flipSliceServerPlugin,
-	'torque-trials': async () => (await import('./torque-trials-plugin.js')).torqueTrialsServerPlugin
+	'torque-trials': async () => (await import('./torque-trials-plugin.js')).torqueTrialsServerPlugin,
+	'midnight-apex': async () => (await import('./midnight-apex-plugin.js')).midnightApexServerPlugin
 };
 
 const pluginCache = new Map<string, Promise<GameServerPlugin | null>>();

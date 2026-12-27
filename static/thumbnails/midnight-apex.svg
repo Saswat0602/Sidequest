@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="180" viewBox="0 0 400 180">
+  <rect width="400" height="180" fill="#12141a"/>
+  <!-- Restrained skyline silhouette -->
+  <g fill="#1c202c">
+    <rect x="18" y="54" width="38" height="90"/>
+    <rect x="64" y="32" width="44" height="112"/>
+    <rect x="116" y="68" width="32" height="76"/>
+    <rect x="256" y="62" width="34" height="82"/>
+    <rect x="298" y="28" width="46" height="116"/>
+    <rect x="352" y="52" width="34" height="92"/>
+  </g>
+  <!-- Horizon arc -->
+  <circle cx="200" cy="96" r="34" fill="#b92b27" opacity="0.28"/>
+  <!-- Perspective highway -->
+  <polygon points="168,94 232,94 334,180 66,180" fill="#181c26"/>
+  <line x1="168" y1="94" x2="66" y2="180" stroke="#68c3c9" stroke-width="3"/>
+  <line x1="232" y1="94" x2="334" y2="180" stroke="#e05a55" stroke-width="3"/>
+  <line x1="200" y1="100" x2="200" y2="176" stroke="#b5b5ae" stroke-width="2.5" stroke-dasharray="10 10" opacity="0.7"/>
+  <!-- Minimalist gantry arch -->
+  <path d="M128 94 V52 H272 V94" fill="none" stroke="#2c3342" stroke-width="4"/>
+  <line x1="130" y1="56" x2="270" y2="56" stroke="#68c3c9" stroke-width="2.2"/>
+  <!-- Sculpted supercar rear silhouette -->
+  <polygon points="172,144 184,126 216,126 228,144 234,158 166,158" fill="#136f75" stroke="#68c3c9" stroke-width="1.5"/>
+  <rect x="176" y="142" width="48" height="4" rx="2" fill="#e05a55"/>
+  <rect x="176" y="122" width="48" height="3" rx="1.5" fill="#1a1a18"/>
+  <rect x="174" y="156" width="12" height="6" rx="2" fill="#0d0f14"/>
+  <rect x="214" y="156" width="12" height="6" rx="2" fill="#0d0f14"/>
+</svg>

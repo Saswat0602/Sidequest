@@ -194,6 +194,13 @@ const CLIENT_RUNTIME_REGISTRY: Readonly<Record<string, ClientGameRuntimeEntry>> 
 			(await import('#lib/games/torque-trials/renderer/torque-game.js')).createTorqueTrialsGame(),
 		async () =>
 			(await import('#lib/games/torque-trials/progression/save.js')).torqueTrialsSaveDescriptor
+	),
+	'midnight-apex': createImperativeRuntimeEntry(
+		'midnight-apex',
+		async () =>
+			(await import('#lib/games/midnight-apex/renderer/apex-game.js')).createMidnightApexGame(),
+		async () =>
+			(await import('#lib/games/midnight-apex/progression/save.js')).midnightApexSaveDescriptor
 	)
 };
 
