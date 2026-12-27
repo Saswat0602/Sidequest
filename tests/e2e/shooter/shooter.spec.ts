@@ -19,10 +19,20 @@ test.describe('Shooter (Game #6 — PixiJS v8 Pure-TS Tactical Wave Arena)', () 
 
 		await page.getByTestId('shooter-arena-foundry').click();
 		await page.getByTestId('shooter-menu-weapon-shotgun').click();
+		await expect(page.getByTestId('shooter-mode-auto')).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.getByTestId('shooter-mode-manual')).toHaveAttribute('aria-pressed', 'false');
 		await page.screenshot({ path: `test-results/shooter-qa/${tag}-menu-night.png` });
+		await page.getByTestId('shooter-mode-manual').click();
+		await expect(page.getByTestId('shooter-mode-manual')).toHaveAttribute('aria-pressed', 'true');
 		await page.getByTestId('shooter-start-btn').click();
 		await expect(page.getByTestId('shooter-menu')).toHaveCount(0);
 		await expect(page.getByTestId('shooter-ammo')).toContainText('Shotgun');
+		await expect(page.getByTestId('shooter-fire-mode-btn')).toHaveText('Manual T');
+		await page.keyboard.press('KeyT');
+		await expect(page.getByTestId('shooter-fire-mode-btn')).toHaveText('Auto T');
+		await expect(page.getByTestId('shooter-fire-mode-btn')).toHaveAttribute('aria-pressed', 'true');
+		await page.getByTestId('shooter-fire-mode-btn').click();
+		await expect(page.getByTestId('shooter-fire-mode-btn')).toHaveText('Manual T');
 
 		// Bottom-center tactical weapon & gadget dock with zero GPU backdrop-blur on active HUD
 		const barBox = await page.getByTestId('shooter-weapon-bar').boundingBox();

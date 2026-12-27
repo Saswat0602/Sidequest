@@ -1,7 +1,12 @@
 import { requestGameFrame, retireGameFrame } from '#lib/platform/engine/runtime-resources.js';
 import { createRankedRun } from '#lib/platform/progression/ranked-run.js';
 import { guardGameCallback } from '#lib/platform/engine/runtime-recovery.js';
-import type { ShooterArenaId, ShooterMedal, ShooterRank } from '#lib/games/shooter/game/types.js';
+import type {
+	ShooterArenaId,
+	ShooterFireMode,
+	ShooterMedal,
+	ShooterRank
+} from '#lib/games/shooter/game/types.js';
 import { SHOOTER_MIN_RUN_DURATION_MS } from '#lib/games/shooter/game/rules.js';
 import { WEAPON_SPECS } from '#lib/games/shooter/game/weapons.js';
 import { ShooterSimulation } from '#lib/games/shooter/game/engine.js';
@@ -119,6 +124,18 @@ export function createShooterGame(): PlayableGame {
 		});
 		touch?.syncVisibility(phase === 'playing');
 		notifyShell?.();
+	}
+
+	function setFireMode(mode: ShooterFireMode): void {
+		if (save.fireMode === mode && sim.getFireMode() === mode) return;
+		save = { ...save, fireMode: mode };
+		sim.setFireMode(mode);
+		stateController?.save(save);
+		renderOverlay();
+	}
+
+	function toggleFireMode(): void {
+		setFireMode(sim.getFireMode() === 'auto' ? 'manual' : 'auto');
 	}
 
 	function startArenaRun(arenaId: ShooterArenaId): void {
@@ -404,9 +421,11 @@ export function createShooterGame(): PlayableGame {
 			save = { ...save, muted: platformAudio.muted };
 			sim.selectWeapon(save.selectedWeaponId);
 			sim.selectArena(save.selectedArenaId);
+			sim.setFireMode(save.fireMode);
 			void stateController.sync().then((merged) => {
 				if (!destroyed && merged) {
 					save = merged;
+					sim.setFireMode(save.fireMode);
 					if (sim.getPhase() === 'menu') {
 						sim.selectWeapon(save.selectedWeaponId);
 						sim.selectArena(save.selectedArenaId);
@@ -434,6 +453,8 @@ export function createShooterGame(): PlayableGame {
 					scene?.render(sim.getSnapshot(), 1, 0, false);
 					renderOverlay();
 				},
+				onSetFireMode: setFireMode,
+				onToggleFireMode: toggleFireMode,
 				onStartPlay: () => startArenaRun(save.selectedArenaId),
 				onResume: () => this.resume(),
 				onRestart: () => this.restart(),
@@ -519,6 +540,7 @@ export function createShooterGame(): PlayableGame {
 				choosePerk,
 				isPlaying: isActivePlay,
 				onAutoPause: () => this.pause(),
+				onToggleFireMode: toggleFireMode,
 				onThemeToggle: () => {
 					scene?.setTheme(isNightTheme());
 					if (sim.getPhase() !== 'playing') scene?.render(sim.getSnapshot(), 1, 0, false);

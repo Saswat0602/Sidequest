@@ -21,6 +21,7 @@ import {
 } from '#lib/games/shooter/game/gadgets.js';
 import { ArenaNavigationGrid } from '#lib/games/shooter/game/navigation.js';
 import {
+	findAutoFireTarget,
 	stepPlayerFire,
 	stepPlayerMovement,
 	stepWeaponAndReload,
@@ -48,6 +49,7 @@ import type {
 	PlayerSnapshot,
 	ShooterArenaDef,
 	ShooterArenaId,
+	ShooterFireMode,
 	ShooterHudSummary,
 	ShooterInputFrame,
 	ShooterPhase,
@@ -74,7 +76,22 @@ import {
 export class ShooterSimulation {
 	private arena: ShooterArenaDef;
 	private startingWeaponId: WeaponId = 'pistol';
+	private fireMode: ShooterFireMode = 'auto';
 	private phase: ShooterPhase = 'menu';
+	private readonly autoTargetScratch = { x: 0, y: 0 };
+	private readonly effectiveInputScratch: ShooterInputFrame = {
+		moveX: 0,
+		moveY: 0,
+		aimX: 0,
+		aimY: 0,
+		firing: false,
+		firePressed: false,
+		reloadPressed: false,
+		dodgePressed: false,
+		grenadePressed: false,
+		switchWeapon: null,
+		cycleWeaponDelta: 0
+	};
 	private rng: () => number = createMulberry32(0x51de9e57);
 	private rngSeed = 0x51de9e57;
 	private readonly player: PlayerSnapshot;
@@ -170,6 +187,15 @@ export class ShooterSimulation {
 		return this.phase;
 	}
 
+	getFireMode(): ShooterFireMode {
+		return this.fireMode;
+	}
+
+	setFireMode(mode: ShooterFireMode): void {
+		this.fireMode = mode;
+		this.syncSummary();
+	}
+
 	getSummary(): ShooterHudSummary {
 		this.syncSummary();
 		return this.summary;
@@ -251,10 +277,11 @@ export class ShooterSimulation {
 
 		this.elapsedMs += Math.round(dt * 1000);
 		this.decayTimers(dt);
-		stepWeaponAndReload(dt, input, this.player, this.pools, this.playerRt);
-		stepPlayerMovement(dt, input, this.player, this.arena, this.pools, this.playerRt);
+		const stepInput = this.resolveStepInput(input);
+		stepWeaponAndReload(dt, stepInput, this.player, this.pools, this.playerRt);
+		stepPlayerMovement(dt, stepInput, this.player, this.arena, this.pools, this.playerRt);
 		stepPlayerFire(
-			input,
+			stepInput,
 			this.player,
 			this.arena,
 			this.pools,
@@ -262,7 +289,7 @@ export class ShooterSimulation {
 			this.rng,
 			this.combatCallbacks
 		);
-		if (input.grenadePressed) {
+		if (stepInput.grenadePressed) {
 			tryThrowGrenade(
 				this.grenade,
 				this.player.x,
@@ -291,9 +318,38 @@ export class ShooterSimulation {
 		return this.pools.events;
 	}
 
+	private resolveStepInput(input: ShooterInputFrame): ShooterInputFrame {
+		if (this.fireMode !== 'auto' || input.firing || input.firePressed) return input;
+		const dst = this.effectiveInputScratch;
+		dst.moveX = input.moveX;
+		dst.moveY = input.moveY;
+		dst.reloadPressed = input.reloadPressed;
+		dst.dodgePressed = input.dodgePressed;
+		dst.grenadePressed = input.grenadePressed;
+		dst.switchWeapon = input.switchWeapon;
+		dst.cycleWeaponDelta = input.cycleWeaponDelta;
+		dst.firePressed = false;
+		if (findAutoFireTarget(this.player, this.arena, this.pools, this.autoTargetScratch)) {
+			dst.aimX = this.autoTargetScratch.x;
+			dst.aimY = this.autoTargetScratch.y;
+			dst.firing = true;
+		} else {
+			if (input.moveX * input.moveX + input.moveY * input.moveY > 0.04) {
+				dst.aimX = this.player.x + input.moveX * 140;
+				dst.aimY = this.player.y + input.moveY * 140;
+			} else {
+				dst.aimX = this.player.aimX;
+				dst.aimY = this.player.aimY;
+			}
+			dst.firing = false;
+		}
+		return dst;
+	}
+
 	private createSummaryStruct(): ShooterHudSummary {
 		return {
 			phase: 'menu',
+			fireMode: this.fireMode,
 			arenaId: this.arena.id,
 			score: 0,
 			wave: 1,
@@ -542,6 +598,7 @@ export class ShooterSimulation {
 		const queued = remainingEnemies(this.waveRemaining);
 
 		this.summary.phase = this.phase;
+		this.summary.fireMode = this.fireMode;
 		this.summary.arenaId = this.arena.id;
 		this.summary.score = this.score;
 		this.summary.wave = this.wave;

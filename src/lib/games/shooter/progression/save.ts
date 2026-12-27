@@ -7,7 +7,12 @@ import {
 	isShooterRank,
 	SHOOTER_MAX_SESSION_MS
 } from '#lib/games/shooter/game/rules.js';
-import type { ShooterArenaId, ShooterMedal, ShooterRank } from '#lib/games/shooter/game/types.js';
+import type {
+	ShooterArenaId,
+	ShooterFireMode,
+	ShooterMedal,
+	ShooterRank
+} from '#lib/games/shooter/game/types.js';
 import { isWeaponId } from '#lib/games/shooter/game/weapons.js';
 import type {
 	ShooterArenaRecord,
@@ -49,6 +54,10 @@ function parseRank(raw: unknown): ShooterRank {
 	return isShooterRank(raw) ? raw : 'none';
 }
 
+function parseFireMode(raw: unknown): ShooterFireMode {
+	return raw === 'manual' ? 'manual' : 'auto';
+}
+
 function createEmptyRecord(): ShooterArenaRecord {
 	return { bestScore: 0, bestWave: 1, bestKills: 0, medal: 'none', bestRank: 'none', runs: 0 };
 }
@@ -72,6 +81,7 @@ export function createDefaultShooterSave(): ShooterSaveData {
 		schemaVersion: SHOOTER_SAVE_SCHEMA_VERSION,
 		selectedArenaId: 'warehouse',
 		selectedWeaponId: 'pistol',
+		fireMode: 'auto',
 		muted: false,
 		records: {
 			warehouse: createEmptyRecord(),
@@ -94,6 +104,7 @@ export function parseShooterSave(raw: unknown): ShooterSaveData {
 		selectedWeaponId: isWeaponId(raw.selectedWeaponId)
 			? raw.selectedWeaponId
 			: defaults.selectedWeaponId,
+		fireMode: parseFireMode(raw.fireMode),
 		muted: raw.muted === true,
 		records: {
 			warehouse: parseArenaRecord(rawRecords.warehouse, 'warehouse'),
@@ -120,6 +131,7 @@ export function mergeShooterSaves(local: ShooterSaveData, cloud: ShooterSaveData
 		schemaVersion: SHOOTER_SAVE_SCHEMA_VERSION,
 		selectedArenaId: local.selectedArenaId,
 		selectedWeaponId: local.selectedWeaponId,
+		fireMode: local.fireMode,
 		muted: local.muted,
 		records: {
 			warehouse: mergeArenaRecord(local.records.warehouse, cloud.records.warehouse),

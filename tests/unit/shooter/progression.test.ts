@@ -16,15 +16,21 @@ describe('Shooter progression save & score builder', () => {
 		const corrupt = parseShooterSave({
 			selectedArenaId: 'unknown',
 			selectedWeaponId: 'bazooka',
+			fireMode: 'burst',
 			muted: 'yes',
 			records: { warehouse: { bestScore: -999, bestWave: 999, runs: 'bad' } }
 		});
 		expect(corrupt.selectedArenaId).toBe('warehouse');
 		expect(corrupt.selectedWeaponId).toBe('pistol');
+		expect(corrupt.fireMode).toBe('auto');
 		expect(corrupt.muted).toBe(false);
 		expect(corrupt.records.warehouse.bestScore).toBe(0);
 		expect(corrupt.records.warehouse.bestWave).toBe(200);
 		expect(corrupt.records.reactor.runs).toBe(0);
+		const manual = parseShooterSave({ fireMode: 'manual' });
+		expect(manual.fireMode).toBe('manual');
+		expect(mergeShooterSaves(manual, corrupt).fireMode).toBe('manual');
+
 		const expanded = parseShooterSave({
 			selectedArenaId: 'courtyard',
 			records: { reactor: { runs: 2 }, courtyard: { bestScore: 9600 } }
@@ -122,6 +128,7 @@ describe('Shooter progression save & score builder', () => {
 		};
 		const migrated = parseShooterSave(v1Legacy);
 		expect(migrated.schemaVersion).toBe(SHOOTER_SAVE_SCHEMA_VERSION);
+		expect(migrated.fireMode).toBe('auto');
 		expect(migrated.records.reactor).toEqual({
 			bestScore: 4_500,
 			bestWave: 4,

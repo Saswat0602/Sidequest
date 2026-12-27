@@ -1,4 +1,4 @@
-import { resolveCircleArenaCollision } from '#lib/games/shooter/game/collision.js';
+import { hasLineOfSight, resolveCircleArenaCollision } from '#lib/games/shooter/game/collision.js';
 import {
 	fireHitscanBeam,
 	spawnProjectileInPool,
@@ -16,6 +16,7 @@ import {
 	DODGE_DURATION_SEC,
 	DODGE_IFRAMES_SEC,
 	DODGE_SPEED_MULTIPLIER,
+	MAX_ENEMIES,
 	PLAYER_RADIUS,
 	PLAYER_SPEED,
 	WEAPON_ORDER,
@@ -41,6 +42,32 @@ export interface PlayerStepRuntime {
 }
 
 const posScratch = { x: 0, y: 0 };
+
+/** Finds the closest live, non-spawning enemy with clear line-of-sight inside weapon range. */
+export function findAutoFireTarget(
+	player: PlayerSnapshot,
+	arena: ShooterArenaDef,
+	pools: ShooterPools,
+	out: { x: number; y: number }
+): boolean {
+	const range = WEAPON_SPECS[player.activeWeapon].range * 1.05;
+	let bestDistSq = range * range;
+	let found = false;
+	for (let i = 0; i < MAX_ENEMIES; i++) {
+		const e = pools.enemies[i];
+		if (!e.active || e.spawnTimer > 0) continue;
+		const dx = e.x - player.x;
+		const dy = e.y - player.y;
+		const distSq = dx * dx + dy * dy;
+		if (distSq >= bestDistSq) continue;
+		if (!hasLineOfSight(player.x, player.y, e.x, e.y, arena)) continue;
+		bestDistSq = distSq;
+		out.x = e.x;
+		out.y = e.y;
+		found = true;
+	}
+	return found;
+}
 
 export function tryStartReloadForPlayer(
 	player: PlayerSnapshot,

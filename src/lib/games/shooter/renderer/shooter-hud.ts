@@ -4,6 +4,7 @@ import { getShooterArena, SHOOTER_ARENAS } from '#lib/games/shooter/game/arenas.
 import { formatShooterScore } from '#lib/games/shooter/game/rules.js';
 import type {
 	ShooterArenaId,
+	ShooterFireMode,
 	ShooterHudSummary,
 	ShooterMedal,
 	ShooterPhase,
@@ -24,6 +25,8 @@ export interface ShooterHudCallbacks {
 	readonly choosePerk: (slot: number) => void;
 	readonly onSelectArena: (arenaId: ShooterArenaId) => void;
 	readonly onSelectMenuWeapon: (weaponId: WeaponId) => void;
+	readonly onSetFireMode: (mode: ShooterFireMode) => void;
+	readonly onToggleFireMode: () => void;
 	readonly onStartPlay: () => void;
 	readonly onResume: () => void;
 	readonly onRestart: () => void;
@@ -76,6 +79,7 @@ export class ShooterHudOverlay {
 	private readonly grenadeBtn: HTMLButtonElement;
 	private readonly grenadeFill: HTMLSpanElement;
 	private readonly grenadeLabel: HTMLSpanElement;
+	private readonly fireModeBtn: HTMLButtonElement;
 	private readonly bossWrap: HTMLDivElement;
 	private readonly bossTitle: HTMLSpanElement;
 	private readonly bossFill: HTMLDivElement;
@@ -204,9 +208,10 @@ export class ShooterHudOverlay {
 			this.callbacks.onThrowGrenade()
 		);
 		this.grenadeBtn.className =
-			'relative flex cursor-pointer items-center gap-1 overflow-hidden rounded border border-(--ka-border) px-2 py-1 font-mono text-[11px] font-semibold whitespace-nowrap text-(--ka-ink) hover:bg-(--ka-subtle)';
+			'relative flex cursor-pointer items-center gap-1 overflow-hidden rounded border border-(--ka-border) px-1.5 py-1 font-mono text-[10px] font-semibold whitespace-nowrap text-(--ka-ink) hover:bg-(--ka-subtle) sm:px-2 sm:text-[11px]';
 		this.grenadeLabel = document.createElement('span');
-		this.grenadeLabel.className = 'inline-block min-w-[42px] text-center tabular-nums';
+		this.grenadeLabel.className =
+			'inline-block min-w-[36px] text-center tabular-nums sm:min-w-[42px]';
 		this.grenadeLabel.textContent = 'G Frag';
 		this.grenadeFill = document.createElement('span');
 		this.grenadeFill.className = 'absolute inset-x-0 bottom-0 h-0.5 origin-left bg-[#c9534c]';
@@ -218,7 +223,7 @@ export class ShooterHudOverlay {
 			this.callbacks.onCycleWeapon()
 		);
 		swapBtn.className =
-			'cursor-pointer rounded border border-(--ka-border) px-2 py-1 font-mono text-[11px] font-semibold whitespace-nowrap text-(--ka-ink-secondary) hover:text-(--ka-ink)';
+			'cursor-pointer rounded border border-(--ka-border) px-1.5 py-1 font-mono text-[10px] font-semibold whitespace-nowrap text-(--ka-ink-secondary) hover:text-(--ka-ink) sm:px-2 sm:text-[11px]';
 		swapBtn.textContent = 'Q Swap';
 		this.weaponBar.appendChild(swapBtn);
 
@@ -226,9 +231,17 @@ export class ShooterHudOverlay {
 			this.callbacks.onReload()
 		);
 		reloadBtn.className =
-			'cursor-pointer rounded border border-(--ka-border) px-2 py-1 font-mono text-[11px] font-semibold whitespace-nowrap text-(--ka-ink-secondary) hover:text-(--ka-ink)';
+			'cursor-pointer rounded border border-(--ka-border) px-1.5 py-1 font-mono text-[10px] font-semibold whitespace-nowrap text-(--ka-ink-secondary) hover:text-(--ka-ink) sm:px-2 sm:text-[11px]';
 		reloadBtn.textContent = 'E Reload';
 		this.weaponBar.appendChild(reloadBtn);
+
+		this.fireModeBtn = this.createInstantHudButton('shooter-fire-mode-btn', () =>
+			this.callbacks.onToggleFireMode()
+		);
+		this.fireModeBtn.textContent = 'Auto T';
+		this.fireModeBtn.setAttribute('aria-pressed', 'true');
+		this.fireModeBtn.title = 'Toggle Auto-Fire / Manual Aim (T)';
+		this.weaponBar.appendChild(this.fireModeBtn);
 
 		this.panelHost = document.createElement('div');
 		this.panelHost.className =
@@ -362,6 +375,16 @@ export class ShooterHudOverlay {
 		}
 		this.grenadeBtn.classList.toggle('opacity-60', !fragReady);
 
+		const isAuto = s.fireMode === 'auto';
+		setTextIfChanged(this.fireModeBtn, isAuto ? 'Auto T' : 'Manual T');
+		if (this.fireModeBtn.getAttribute('aria-pressed') !== String(isAuto)) {
+			this.fireModeBtn.setAttribute('aria-pressed', String(isAuto));
+		}
+		const fireModeClass = isAuto
+			? 'cursor-pointer rounded border border-(--ka-ink) bg-[#3b4d5e] px-1.5 py-1 font-mono text-[10px] font-bold whitespace-nowrap text-white sm:px-2 sm:text-[11px]'
+			: 'cursor-pointer rounded border border-(--ka-border) px-1.5 py-1 font-mono text-[10px] font-semibold whitespace-nowrap text-(--ka-ink-secondary) hover:text-(--ka-ink) sm:px-2 sm:text-[11px]';
+		if (this.fireModeBtn.className !== fireModeClass) this.fireModeBtn.className = fireModeClass;
+
 		for (const id of WEAPON_ORDER) {
 			const slot = this.weaponBtns.get(id);
 			if (!slot) continue;
@@ -370,8 +393,8 @@ export class ShooterHudOverlay {
 			const depleted = !spec.infiniteReserve && inv.mag === 0 && inv.reserve === 0;
 			const active = s.activeWeapon === id;
 			const classes = active
-				? 'relative flex cursor-pointer items-center gap-1 rounded border border-(--ka-ink) bg-[#3b4d5e] px-2 py-1 text-[11px] font-bold whitespace-nowrap text-white'
-				: `relative flex cursor-pointer items-center gap-1 rounded border border-transparent px-2 py-1 text-[11px] font-medium whitespace-nowrap hover:bg-(--ka-subtle) hover:text-(--ka-ink) ${depleted ? 'text-(--ka-ink-muted) opacity-55' : 'text-(--ka-ink-secondary)'}`;
+				? 'relative flex cursor-pointer items-center gap-1 rounded border border-(--ka-ink) bg-[#3b4d5e] px-1.5 py-1 text-[10px] font-bold whitespace-nowrap text-white sm:px-2 sm:text-[11px]'
+				: `relative flex cursor-pointer items-center gap-1 rounded border border-transparent px-1.5 py-1 text-[10px] font-medium whitespace-nowrap hover:bg-(--ka-subtle) hover:text-(--ka-ink) sm:px-2 sm:text-[11px] ${depleted ? 'text-(--ka-ink-muted) opacity-55' : 'text-(--ka-ink-secondary)'}`;
 			if (slot.btn.className !== classes) slot.btn.className = classes;
 			if (slot.btn.getAttribute('aria-pressed') !== String(active)) {
 				slot.btn.setAttribute('aria-pressed', String(active));
@@ -397,7 +420,7 @@ export class ShooterHudOverlay {
 		readonly showWaveBreather?: boolean;
 	}): void {
 		const rec = input.save.records[input.save.selectedArenaId];
-		const key = `${input.phase}:${input.save.selectedArenaId}:${input.save.selectedWeaponId}:${rec.bestScore}:${rec.bestRank}:${input.medal}:${input.rank}:${input.isNewBest}:${input.showWaveBreather ? 1 : 0}`;
+		const key = `${input.phase}:${input.save.selectedArenaId}:${input.save.selectedWeaponId}:${input.save.fireMode}:${rec.bestScore}:${rec.bestRank}:${input.medal}:${input.rank}:${input.isNewBest}:${input.showWaveBreather ? 1 : 0}`;
 		if (this.renderedKey === key && input.phase !== 'menu') return;
 		this.renderedKey = key;
 
@@ -571,16 +594,72 @@ export class ShooterHudOverlay {
 			weaponGrid.appendChild(btn);
 		}
 
+		const modeLabel = document.createElement('p');
+		modeLabel.className =
+			'mt-3 text-[11px] font-semibold tracking-wider text-(--ka-ink-muted) uppercase';
+		modeLabel.textContent = '3. Fire Mode (Toggle anytime: T)';
+
+		const modeGrid = document.createElement('div');
+		modeGrid.setAttribute('data-testid', 'shooter-menu-fire-modes');
+		modeGrid.className = 'mt-1.5 grid grid-cols-2 gap-2';
+		const modes: readonly { id: ShooterFireMode; title: string; desc: string }[] = [
+			{
+				id: 'auto',
+				title: 'Auto-Fire',
+				desc: 'Move & dodge — auto-aims & fires'
+			},
+			{
+				id: 'manual',
+				title: 'Manual Aim',
+				desc: 'Point & click to aim & fire'
+			}
+		];
+		for (const m of modes) {
+			const selected = save.fireMode === m.id;
+			const btn = document.createElement('button');
+			btn.type = 'button';
+			btn.setAttribute('data-testid', `shooter-mode-${m.id}`);
+			btn.setAttribute('aria-pressed', String(selected));
+			btn.className = selected
+				? 'cursor-pointer rounded-lg border-2 border-[#3b4d5e] bg-(--ka-subtle) px-3 py-2 text-left'
+				: 'cursor-pointer rounded-lg border border-(--ka-border) bg-(--ka-canvas) px-3 py-2 text-left hover:border-(--ka-border-strong)';
+			const title = document.createElement('strong');
+			title.className = 'block text-xs font-semibold';
+			title.textContent = m.title;
+			const desc = document.createElement('span');
+			desc.className = 'block text-[11px] leading-snug text-(--ka-ink-secondary)';
+			desc.textContent = m.desc;
+			btn.append(title, desc);
+			btn.addEventListener('click', () => {
+				btn.blur();
+				this.callbacks.onSetFireMode(m.id);
+			});
+			modeGrid.appendChild(btn);
+		}
+
 		const actions = document.createElement('div');
 		actions.className = 'mt-4 flex flex-wrap items-center justify-between gap-2';
 		const hint = document.createElement('p');
 		hint.className = 'text-xs text-(--ka-ink-secondary)';
-		hint.textContent = 'WASD Move · LMB Fire · E Active Reload · G/RMB Frag · Space Roll';
+		hint.textContent =
+			save.fireMode === 'auto'
+				? 'WASD Move · Auto-Fire (T Manual) · E Reload · G Frag · Space Roll'
+				: 'WASD Move · LMB Fire (T Auto) · E Reload · G/RMB Frag · Space Roll';
 		actions.append(
 			hint,
 			this.makeButton('Deploy to Sector', 'shooter-start-btn', true, this.callbacks.onStartPlay)
 		);
-		card.append(eyebrow, heading, sectorLabel, grid, weaponLabel, weaponGrid, actions);
+		card.append(
+			eyebrow,
+			heading,
+			sectorLabel,
+			grid,
+			weaponLabel,
+			weaponGrid,
+			modeLabel,
+			modeGrid,
+			actions
+		);
 		return card;
 	}
 

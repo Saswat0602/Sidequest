@@ -6,6 +6,8 @@ export type ShooterRank = 'none' | 'C' | 'B' | 'A' | 'S';
 
 export type ShooterPhase = 'menu' | 'playing' | 'paused' | 'wave-clear' | 'gameover';
 
+export type ShooterFireMode = 'auto' | 'manual';
+
 export type WeaponId = 'pistol' | 'smg' | 'shotgun' | 'railgun';
 
 export type EnemyKind =
@@ -256,6 +258,7 @@ export interface ShooterStepEvents {
 
 export interface ShooterHudSummary {
 	phase: ShooterPhase;
+	fireMode: ShooterFireMode;
 	arenaId: ShooterArenaId;
 	score: number;
 	wave: number;

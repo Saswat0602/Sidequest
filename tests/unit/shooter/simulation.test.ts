@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ShooterSimulation } from '#lib/games/shooter/game/engine.js';
-import type { ShooterInputFrame } from '#lib/games/shooter/game/types.js';
+import { findAutoFireTarget } from '#lib/games/shooter/game/player-step.js';
+import { createInitialPlayerSnapshot, createShooterPools } from '#lib/games/shooter/game/pools.js';
+import type { ShooterArenaDef, ShooterInputFrame } from '#lib/games/shooter/game/types.js';
 import { WEAPON_SPECS } from '#lib/games/shooter/game/weapons.js';
 import { FIXED_DT } from '#lib/platform/loop.js';
 
@@ -73,6 +75,7 @@ describe('Shooter 60 Hz deterministic simulation', () => {
 
 	it('triggers dry click and reloads empty magazine cleanly', () => {
 		const sim = new ShooterSimulation('warehouse');
+		sim.setFireMode('manual');
 		sim.startRun('warehouse', 42);
 
 		// Drain SMG (30 rounds) while kiting & targeting active enemies so player survives
@@ -191,6 +194,95 @@ describe('Shooter 60 Hz deterministic simulation', () => {
 		expect(sim.getSummary().activeWeapon).toBe(before);
 		sim.startRun();
 		expect(Object.values(draft.levels).every((level) => level === 0)).toBe(true);
+	});
+
+	it('auto-aims and fires at closest LOS enemy in auto mode, supports manual override, and stays idle in manual mode', () => {
+		const autoSim = new ShooterSimulation('warehouse');
+		expect(autoSim.getFireMode()).toBe('auto');
+		expect(autoSim.getSummary().fireMode).toBe('auto');
+		autoSim.startRun('warehouse', 42, 'smg');
+
+		// Enemies spend 0.9s (54 ticks) spawning; auto-fire must not shoot portals
+		for (let t = 0; t < 20; t++) {
+			autoSim.stepFixed(FIXED_DT, emptyInput());
+		}
+		expect(autoSim.getSummary().shotsFired).toBe(0);
+
+		// Once enemies finish spawning and enter LOS, movement alone auto-fires
+		let autoFired = false;
+		for (let t = 0; t < 300 && !autoFired; t++) {
+			const ev = autoSim.stepFixed(
+				FIXED_DT,
+				emptyInput({ moveX: Math.cos(t * 0.06), moveY: Math.sin(t * 0.06) })
+			);
+			if (ev.firedWeapon === 'smg') autoFired = true;
+		}
+		expect(autoFired).toBe(true);
+		expect(autoSim.getSummary().shotsFired).toBeGreaterThan(0);
+
+		// Manual click inside auto mode overrides aim (detonates top barrel directly)
+		const overrideSim = new ShooterSimulation('warehouse');
+		overrideSim.startRun('warehouse', 99, 'railgun');
+		const barrelEv = overrideSim.stepFixed(
+			FIXED_DT,
+			emptyInput({ aimX: 600, aimY: 152, firePressed: true, firing: true })
+		);
+		expect(barrelEv.firedWeapon).toBe('railgun');
+		expect(barrelEv.barrelExploded).toBe(true);
+
+		// Manual mode never auto-fires without player fire input
+		const manualSim = new ShooterSimulation('warehouse');
+		manualSim.setFireMode('manual');
+		manualSim.startRun('warehouse', 42, 'smg');
+		for (let t = 0; t < 300; t++) {
+			manualSim.stepFixed(
+				FIXED_DT,
+				emptyInput({ moveX: Math.cos(t * 0.06), moveY: Math.sin(t * 0.06) })
+			);
+		}
+		expect(manualSim.getSummary().shotsFired).toBe(0);
+	});
+
+	it('findAutoFireTarget skips spawning enemies, ignores cover-blocked foes, and picks closest LOS target', () => {
+		const arena: ShooterArenaDef = {
+			id: 'warehouse',
+			name: 'Test',
+			tagline: '',
+			width: 1200,
+			height: 800,
+			playerSpawn: { x: 600, y: 400 },
+			covers: [{ x: 680, y: 360, w: 40, h: 80 }],
+			barrels: [],
+			enemySpawns: [],
+			parMedals: { bronze: 1, silver: 2, gold: 3 }
+		};
+		const player = createInitialPlayerSnapshot(arena);
+		player.activeWeapon = 'smg';
+		const pools = createShooterPools();
+		const out = { x: 0, y: 0 };
+
+		// Enemy behind cover -> ignored
+		pools.enemies[0].active = true;
+		pools.enemies[0].spawnTimer = 0;
+		pools.enemies[0].x = 760;
+		pools.enemies[0].y = 400;
+		expect(findAutoFireTarget(player, arena, pools, out)).toBe(false);
+
+		// Spawning enemy in clear LOS -> ignored
+		pools.enemies[1].active = true;
+		pools.enemies[1].spawnTimer = 0.5;
+		pools.enemies[1].x = 500;
+		pools.enemies[1].y = 400;
+		expect(findAutoFireTarget(player, arena, pools, out)).toBe(false);
+
+		// Two live LOS enemies -> picks closer one
+		pools.enemies[1].spawnTimer = 0;
+		pools.enemies[2].active = true;
+		pools.enemies[2].spawnTimer = 0;
+		pools.enemies[2].x = 560;
+		pools.enemies[2].y = 420;
+		expect(findAutoFireTarget(player, arena, pools, out)).toBe(true);
+		expect(out).toEqual({ x: 560, y: 420 });
 	});
 
 	it('equips the chosen menu weapon before and upon starting a run', () => {

@@ -21,6 +21,7 @@ export interface ShooterInputCallbacks {
 	readonly isPlaying: () => boolean;
 	readonly onAutoPause: () => void;
 	readonly onThemeToggle: () => void;
+	readonly onToggleFireMode: () => void;
 }
 
 const DEADZONE = 0.16;
@@ -120,6 +121,7 @@ export class ShooterInputController {
 				else if (e.code === 'KeyQ') this.cycleDeltaQueued = 1;
 				else if (e.code === 'KeyE') this.reloadQueued = true;
 				else if (e.code === 'KeyG') this.grenadeQueued = true;
+				else if (e.code === 'KeyT') cb.onToggleFireMode();
 				else if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
 					this.dodgeQueued = true;
 				}

@@ -355,10 +355,12 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		theme: GAME_ACCENT_PRESETS.gunmetal,
 		inputSupport: touchAndKeyboard(true),
 		highlights: ['4 tactical weapons', 'Explosive barrel chains', 'Dual-stick touch & gamepad'],
-		controlsSummary: 'WASD Move · Mouse Aim/Fire · E Reload · Space Dodge Roll · 1-4 Swap',
+		controlsSummary:
+			'WASD Move · Auto-Fire or Manual Aim (T) · E Reload · Space Dodge Roll · 1-4 Swap',
 		controls: [
 			{ keys: ['W', 'A', 'S', 'D'], action: 'Move Operator' },
-			{ keys: ['Click'], action: 'Aim & Fire Weapon' },
+			{ keys: ['T'], action: 'Toggle Auto / Manual Fire' },
+			{ keys: ['Click'], action: 'Aim & Fire (Override)' },
 			{ keys: ['E'], action: 'Reload Magazine' },
 			{ keys: ['Space'], action: 'Dodge Roll (I-Frames)' },
 			{ keys: ['1-4', 'Q'], action: 'Switch Weapon' }

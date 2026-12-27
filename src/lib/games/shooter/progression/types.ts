@@ -1,5 +1,6 @@
 import type {
 	ShooterArenaId,
+	ShooterFireMode,
 	ShooterMedal,
 	ShooterRank,
 	WeaponId
@@ -18,6 +19,7 @@ export interface ShooterSaveData {
 	readonly schemaVersion: number;
 	readonly selectedArenaId: ShooterArenaId;
 	readonly selectedWeaponId: WeaponId;
+	readonly fireMode: ShooterFireMode;
 	readonly muted: boolean;
 	readonly records: Readonly<Record<ShooterArenaId, ShooterArenaRecord>>;
 }
