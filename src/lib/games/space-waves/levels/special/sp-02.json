@@ -1,0 +1,386 @@
+{
+	"id": "sp-02",
+	"worldId": "special",
+	"index": 2,
+	"name": "Eclipse Spiral",
+	"difficulty": "red",
+	"speedTier": 2,
+	"waveMode": "normal",
+	"allowSafeSlide": true,
+	"bpm": 140,
+	"musicTrackId": "bgm_singularity",
+	"lengthBlocks": 300,
+	"spawnY": 6,
+	"obstacles": [
+		{
+			"id": "b0a",
+			"type": "block",
+			"x": 19,
+			"y": 0,
+			"w": 4,
+			"h": 5.16,
+			"slideable": true
+		},
+		{
+			"id": "b0b",
+			"type": "block",
+			"x": 19,
+			"y": 6.44,
+			"w": 4,
+			"h": 5.56,
+			"slideable": true
+		},
+		{
+			"id": "s1",
+			"type": "slope45",
+			"x": 32,
+			"y": 8,
+			"w": 4,
+			"h": 4,
+			"orientation": "br",
+			"slideable": true
+		},
+		{
+			"id": "sp1",
+			"type": "spike",
+			"x": 38,
+			"y": 10.5,
+			"w": 1,
+			"h": 1,
+			"orientation": "down"
+		},
+		{
+			"id": "d1",
+			"type": "diamond",
+			"x": 34,
+			"y": 7.7,
+			"r": 0.45
+		},
+		{
+			"id": "sw2",
+			"type": "movingSaw",
+			"x": 47,
+			"y": 7.4,
+			"r": 1.25,
+			"motion": {
+				"kind": "orbit",
+				"orbitRadius": 1.1,
+				"freqHz": 0.58,
+				"phase": 1.8
+			}
+		},
+		{
+			"id": "p3",
+			"type": "block",
+			"x": 58,
+			"y": 8,
+			"w": 5,
+			"h": 4,
+			"slideable": true
+		},
+		{
+			"id": "b4a",
+			"type": "block",
+			"x": 71,
+			"y": 0,
+			"w": 4,
+			"h": 5.56,
+			"slideable": true
+		},
+		{
+			"id": "b4b",
+			"type": "block",
+			"x": 71,
+			"y": 6.84,
+			"w": 4,
+			"h": 5.16,
+			"slideable": true
+		},
+		{
+			"id": "d4",
+			"type": "diamond",
+			"x": 73,
+			"y": 6.2,
+			"r": 0.45
+		},
+		{
+			"id": "s5",
+			"type": "slope45",
+			"x": 84,
+			"y": 8,
+			"w": 4,
+			"h": 4,
+			"orientation": "br",
+			"slideable": true
+		},
+		{
+			"id": "sp5",
+			"type": "spike",
+			"x": 90,
+			"y": 10.5,
+			"w": 1,
+			"h": 1,
+			"orientation": "down"
+		},
+		{
+			"id": "sw6",
+			"type": "movingSaw",
+			"x": 99,
+			"y": 7.8,
+			"r": 1.25,
+			"motion": {
+				"kind": "orbit",
+				"orbitRadius": 1.1,
+				"freqHz": 0.58,
+				"phase": 5.4
+			}
+		},
+		{
+			"id": "p7",
+			"type": "block",
+			"x": 110,
+			"y": 8,
+			"w": 5,
+			"h": 4,
+			"slideable": true
+		},
+		{
+			"id": "d7",
+			"type": "diamond",
+			"x": 112,
+			"y": 4.7,
+			"r": 0.45
+		},
+		{
+			"id": "b8a",
+			"type": "block",
+			"x": 123,
+			"y": 0,
+			"w": 4,
+			"h": 5.96,
+			"slideable": true
+		},
+		{
+			"id": "b8b",
+			"type": "block",
+			"x": 123,
+			"y": 7.24,
+			"w": 4,
+			"h": 4.76,
+			"slideable": true
+		},
+		{
+			"id": "s9",
+			"type": "slope45",
+			"x": 136,
+			"y": 8,
+			"w": 4,
+			"h": 4,
+			"orientation": "br",
+			"slideable": true
+		},
+		{
+			"id": "sp9",
+			"type": "spike",
+			"x": 142,
+			"y": 10.5,
+			"w": 1,
+			"h": 1,
+			"orientation": "down"
+		},
+		{
+			"id": "sw10",
+			"type": "movingSaw",
+			"x": 151,
+			"y": 8.2,
+			"r": 1.25,
+			"motion": {
+				"kind": "orbit",
+				"orbitRadius": 1.1,
+				"freqHz": 0.58,
+				"phase": 9
+			}
+		},
+		{
+			"id": "d10",
+			"type": "diamond",
+			"x": 151,
+			"y": 6.8,
+			"r": 0.45
+		},
+		{
+			"id": "p11",
+			"type": "block",
+			"x": 162,
+			"y": 8,
+			"w": 5,
+			"h": 4,
+			"slideable": true
+		},
+		{
+			"id": "b12a",
+			"type": "block",
+			"x": 175,
+			"y": 0,
+			"w": 4,
+			"h": 6.36,
+			"slideable": true
+		},
+		{
+			"id": "b12b",
+			"type": "block",
+			"x": 175,
+			"y": 7.64,
+			"w": 4,
+			"h": 4.36,
+			"slideable": true
+		},
+		{
+			"id": "s13",
+			"type": "slope45",
+			"x": 188,
+			"y": 8,
+			"w": 4,
+			"h": 4,
+			"orientation": "br",
+			"slideable": true
+		},
+		{
+			"id": "sp13",
+			"type": "spike",
+			"x": 194,
+			"y": 10.5,
+			"w": 1,
+			"h": 1,
+			"orientation": "down"
+		},
+		{
+			"id": "d13",
+			"type": "diamond",
+			"x": 190,
+			"y": 5.3,
+			"r": 0.45
+		},
+		{
+			"id": "sw14",
+			"type": "movingSaw",
+			"x": 203,
+			"y": 8.6,
+			"r": 1.25,
+			"motion": {
+				"kind": "orbit",
+				"orbitRadius": 1.1,
+				"freqHz": 0.58,
+				"phase": 12.6
+			}
+		},
+		{
+			"id": "p15",
+			"type": "block",
+			"x": 214,
+			"y": 8,
+			"w": 5,
+			"h": 4,
+			"slideable": true
+		},
+		{
+			"id": "b16a",
+			"type": "block",
+			"x": 227,
+			"y": 0,
+			"w": 4,
+			"h": 6.76,
+			"slideable": true
+		},
+		{
+			"id": "b16b",
+			"type": "block",
+			"x": 227,
+			"y": 8.04,
+			"w": 4,
+			"h": 3.96,
+			"slideable": true
+		},
+		{
+			"id": "d16",
+			"type": "diamond",
+			"x": 229,
+			"y": 7.4,
+			"r": 0.45
+		},
+		{
+			"id": "s17",
+			"type": "slope45",
+			"x": 240,
+			"y": 8,
+			"w": 4,
+			"h": 4,
+			"orientation": "br",
+			"slideable": true
+		},
+		{
+			"id": "sp17",
+			"type": "spike",
+			"x": 246,
+			"y": 10.5,
+			"w": 1,
+			"h": 1,
+			"orientation": "down"
+		},
+		{
+			"id": "sw18",
+			"type": "movingSaw",
+			"x": 255,
+			"y": 9,
+			"r": 1.25,
+			"motion": {
+				"kind": "orbit",
+				"orbitRadius": 1.1,
+				"freqHz": 0.58,
+				"phase": 16.2
+			}
+		},
+		{
+			"id": "p19",
+			"type": "block",
+			"x": 266,
+			"y": 8,
+			"w": 5,
+			"h": 4,
+			"slideable": true
+		},
+		{
+			"id": "d19",
+			"type": "diamond",
+			"x": 268,
+			"y": 5.9,
+			"r": 0.45
+		},
+		{
+			"id": "b20a",
+			"type": "block",
+			"x": 279,
+			"y": 0,
+			"w": 4,
+			"h": 3.56,
+			"slideable": true
+		},
+		{
+			"id": "b20b",
+			"type": "block",
+			"x": 279,
+			"y": 4.84,
+			"w": 4,
+			"h": 7.16,
+			"slideable": true
+		},
+		{
+			"id": "fin",
+			"type": "finishLine",
+			"x": 300,
+			"y": 0,
+			"w": 1,
+			"h": 12
+		}
+	]
+}
