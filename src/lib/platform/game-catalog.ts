@@ -589,6 +589,45 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 			],
 			emptyText: 'No runs sliced yet.'
 		}
+	}),
+	defineGame({
+		slug: 'torque-trials',
+		title: 'Torque Trials',
+		version: '1.0.0',
+		engine: 'canvas2d',
+		enabled: true,
+		genre: '2D Suspension Driver',
+		categories: ['Physics', 'Racing', 'Arcade'],
+		viewportMode: 'fill',
+		status: 'playable',
+		audioPack: 'torque-trials',
+		tagline:
+			'Balance coilover suspension across collapsing bridges, seesaws, and ramps with 4 Star-unlocked rigs.',
+		theme: GAME_ACCENT_PRESETS.ochre,
+		inputSupport: touchAndKeyboard(true),
+		highlights: ['240 Hz spring suspension', '12 stages & Endless Canyon', '4 Star-unlocked rigs'],
+		controlsSummary: 'D / → Gas & Wheelie · A / ← Brake & Nose Down · R Instant Retry · P Pause',
+		controls: [
+			{ keys: ['D', '→'], action: 'Gas / Pitch Back' },
+			{ keys: ['A', '←'], action: 'Brake / Pitch Forward' },
+			{ keys: ['R'], action: 'Instant Retry' },
+			{ keys: ['P', 'Esc'], action: 'Pause' }
+		],
+		leaderboard: {
+			tabTestId: 'board-tab-torque-trials',
+			tableLabel: 'Torque Trials rankings',
+			primaryOptions: [
+				{ id: 'campaign', label: 'Campaign' },
+				{ id: 'endless', label: 'Endless (m)' }
+			],
+			playerColumnLabel: 'Driver',
+			scoreColumnLabel: 'Score / Distance',
+			metaColumns: [
+				{ key: 'stage', label: 'Stage', fallback: '1' },
+				{ key: 'vehicle', label: 'Rig', fallback: 'buggy_mk1' }
+			],
+			emptyText: 'No trials logged yet.'
+		}
 	})
 ];
 

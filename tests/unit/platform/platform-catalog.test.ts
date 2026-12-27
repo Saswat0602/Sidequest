@@ -39,7 +39,8 @@ describe('Platform game catalog, theme & storage helpers', () => {
 			'space-waves',
 			'stack-tower',
 			'ricochet-breaker',
-			'flip-slice'
+			'flip-slice',
+			'torque-trials'
 		]);
 
 		const accents = new Set(Object.values(GAME_ACCENT_PRESETS).map((p) => p.accent));

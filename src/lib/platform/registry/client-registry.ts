@@ -187,6 +187,13 @@ const CLIENT_RUNTIME_REGISTRY: Readonly<Record<string, ClientGameRuntimeEntry>> 
 		async () =>
 			(await import('#lib/games/flip-slice/renderer/flip-slice-game.js')).createFlipSliceGame(),
 		async () => (await import('#lib/games/flip-slice/progression/save.js')).flipSliceSaveDescriptor
+	),
+	'torque-trials': createImperativeRuntimeEntry(
+		'torque-trials',
+		async () =>
+			(await import('#lib/games/torque-trials/renderer/torque-game.js')).createTorqueTrialsGame(),
+		async () =>
+			(await import('#lib/games/torque-trials/progression/save.js')).torqueTrialsSaveDescriptor
 	)
 };
 
