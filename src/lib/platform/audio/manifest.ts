@@ -387,6 +387,61 @@ export const AUDIO_PACK_CUES = {
 		'suspension_compress',
 		'tire_skid_loop',
 		'turbo_boost'
+	],
+	'midnight-apex': [
+		'bgm_garage_showroom',
+		'bgm_city_01_neon_harbor',
+		'bgm_city_02_shinjuku_rain',
+		'bgm_city_03_iron_foundry',
+		'bgm_city_04_cyber_metro',
+		'bgm_city_05_solar_autobahn',
+		'bgm_city_06_orbital_citadel',
+		'bgm_police_pursuit_heat',
+		'bgm_stage_clear_stinger',
+		'bgm_busted_wrecked_stinger',
+		'engine_v6_idle_loop',
+		'engine_v6_rev_loop',
+		'engine_v12_idle_loop',
+		'engine_v12_rev_loop',
+		'engine_ev_whine_loop',
+		'gear_shift_upshift',
+		'gear_shift_backfire',
+		'nitro_ignite',
+		'nitro_burn_loop',
+		'nitro_empty',
+		'tire_drift_loop',
+		'rain_ambient_loop',
+		'wind_rush_loop',
+		'traffic_whoosh_01',
+		'traffic_whoosh_02',
+		'nearmiss_01',
+		'nearmiss_02',
+		'nearmiss_03',
+		'nearmiss_04',
+		'nearmiss_05',
+		'pickup_nitro_cell',
+		'pickup_repair',
+		'pickup_cash',
+		'pickup_shield',
+		'pickup_frenzy_x2',
+		'turbo_pad_boost',
+		'police_siren_loop',
+		'chopper_rotor_loop',
+		'heat_level_up',
+		'emp_pulse_blast',
+		'phase_cloak_activate',
+		'spike_strip_puncture',
+		'collision_scrape',
+		'collision_heavy_crash',
+		'takedown_slam',
+		'boss_rival_warning',
+		'checkpoint_pass',
+		'countdown_321',
+		'countdown_go',
+		'ui_hover',
+		'ui_select',
+		'ui_upgrade_install',
+		'ui_car_unlock'
 	]
 } as const;
 
@@ -405,7 +460,8 @@ export const ACTIVE_AUDIO_PACKS = [
 	'stack-tower',
 	'ricochet-breaker',
 	'flip-slice',
-	'torque-trials'
+	'torque-trials',
+	'midnight-apex'
 ] as const;
 export type ActiveAudioPackId = (typeof ACTIVE_AUDIO_PACKS)[number];
 
@@ -464,6 +520,27 @@ export const DEFERRED_AUDIO_CUES: Readonly<Partial<Record<AudioPackId, readonly 
 		'engine_idle_loop',
 		'engine_rev_loop',
 		'tire_skid_loop'
+	],
+	'midnight-apex': [
+		'bgm_garage_showroom',
+		'bgm_city_01_neon_harbor',
+		'bgm_city_02_shinjuku_rain',
+		'bgm_city_03_iron_foundry',
+		'bgm_city_04_cyber_metro',
+		'bgm_city_05_solar_autobahn',
+		'bgm_city_06_orbital_citadel',
+		'bgm_police_pursuit_heat',
+		'engine_v6_idle_loop',
+		'engine_v6_rev_loop',
+		'engine_v12_idle_loop',
+		'engine_v12_rev_loop',
+		'engine_ev_whine_loop',
+		'nitro_burn_loop',
+		'tire_drift_loop',
+		'rain_ambient_loop',
+		'wind_rush_loop',
+		'police_siren_loop',
+		'chopper_rotor_loop'
 	]
 };
 
@@ -490,6 +567,7 @@ const SLUG_TO_AUDIO_PACK: Readonly<Record<string, AudioPackId | null>> = {
 	'ricochet-breaker': 'ricochet-breaker',
 	'flip-slice': 'flip-slice',
 	'torque-trials': 'torque-trials',
+	'midnight-apex': 'midnight-apex',
 	tetris: 'arcade1-10',
 	snake: 'arcade1-10',
 	suika: 'arcade1-10',

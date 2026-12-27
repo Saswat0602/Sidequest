@@ -1,0 +1,373 @@
+{
+  "bgm_garage_showroom": {
+    "src": "/audio/midnight-apex/bgm/bgm_garage_showroom.ogg",
+    "loop": true,
+    "volume": 0.36,
+    "jitter": 0,
+    "description": "3D Car Showroom, Garage Upgrades & Main Menu"
+  },
+  "bgm_city_01_neon_harbor": {
+    "src": "/audio/midnight-apex/bgm/bgm_city_01_neon_harbor.ogg",
+    "loop": true,
+    "volume": 0.36,
+    "jitter": 0,
+    "description": "District 1 — Coastal neon expressway"
+  },
+  "bgm_city_02_shinjuku_rain": {
+    "src": "/audio/midnight-apex/bgm/bgm_city_02_shinjuku_rain.ogg",
+    "loop": true,
+    "volume": 0.36,
+    "jitter": 0,
+    "description": "District 2 — Wet neon Tokyo canyon"
+  },
+  "bgm_city_03_iron_foundry": {
+    "src": "/audio/midnight-apex/bgm/bgm_city_03_iron_foundry.ogg",
+    "loop": true,
+    "volume": 0.36,
+    "jitter": 0,
+    "description": "District 3 — Heavy industrial steel viaduct"
+  },
+  "bgm_city_04_cyber_metro": {
+    "src": "/audio/midnight-apex/bgm/bgm_city_04_cyber_metro.ogg",
+    "loop": true,
+    "volume": 0.36,
+    "jitter": 0,
+    "description": "District 4 — High-altitude neon skyway"
+  },
+  "bgm_city_05_solar_autobahn": {
+    "src": "/audio/midnight-apex/bgm/bgm_city_05_solar_autobahn.ogg",
+    "loop": true,
+    "volume": 0.36,
+    "jitter": 0,
+    "description": "District 5 — Scorching 400+ KM/H desert highway"
+  },
+  "bgm_city_06_orbital_citadel": {
+    "src": "/audio/midnight-apex/bgm/bgm_city_06_orbital_citadel.ogg",
+    "loop": true,
+    "volume": 0.36,
+    "jitter": 0,
+    "description": "District 6 — Final Orbital Boss Circuit"
+  },
+  "bgm_police_pursuit_heat": {
+    "src": "/audio/midnight-apex/bgm/bgm_police_pursuit_heat.ogg",
+    "loop": true,
+    "volume": 0.36,
+    "jitter": 0,
+    "description": "Crossfade layer for Heat ★4–★5 Police Pursuit & Boss Rival Duels"
+  },
+  "bgm_stage_clear_stinger": {
+    "src": "/audio/midnight-apex/bgm/bgm_stage_clear_stinger.ogg",
+    "loop": false,
+    "volume": 0.62,
+    "jitter": 0,
+    "description": "District complete / Boss Rival defeated"
+  },
+  "bgm_busted_wrecked_stinger": {
+    "src": "/audio/midnight-apex/bgm/bgm_busted_wrecked_stinger.ogg",
+    "loop": false,
+    "volume": 0.62,
+    "jitter": 0,
+    "description": "Car wrecked or busted by police roadblock"
+  },
+  "engine_v6_idle_loop": {
+    "src": "/audio/midnight-apex/sfx/engine_v6_idle_loop.ogg",
+    "loop": true,
+    "volume": 0.38,
+    "jitter": 0,
+    "description": "JDM/Turbo V6 idle loop (Apex GT-R, Silvia, Phantom)"
+  },
+  "engine_v6_rev_loop": {
+    "src": "/audio/midnight-apex/sfx/engine_v6_rev_loop.ogg",
+    "loop": true,
+    "volume": 0.38,
+    "jitter": 0,
+    "description": "JDM/Turbo V6 high-RPM rev + turbo spool loop"
+  },
+  "engine_v12_idle_loop": {
+    "src": "/audio/midnight-apex/sfx/engine_v12_idle_loop.ogg",
+    "loop": true,
+    "volume": 0.38,
+    "jitter": 0,
+    "description": "Exotic V12 supercar idle loop (Valkyrie, Spectre, Demon)"
+  },
+  "engine_v12_rev_loop": {
+    "src": "/audio/midnight-apex/sfx/engine_v12_rev_loop.ogg",
+    "loop": true,
+    "volume": 0.38,
+    "jitter": 0,
+    "description": "Exotic V12 screaming high-RPM exotic loop"
+  },
+  "engine_ev_whine_loop": {
+    "src": "/audio/midnight-apex/sfx/engine_ev_whine_loop.ogg",
+    "loop": true,
+    "volume": 0.38,
+    "jitter": 0,
+    "description": "Hyper-EV futuristic turbine/inverter whine loop (Solaris, Omega)"
+  },
+  "gear_shift_upshift": {
+    "src": "/audio/midnight-apex/sfx/gear_shift_upshift.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0.03,
+    "description": "Dual-clutch upshift pop + turbo flutter"
+  },
+  "gear_shift_backfire": {
+    "src": "/audio/midnight-apex/sfx/gear_shift_backfire.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0.03,
+    "description": "Exhaust crackle/backfire on lift or downshift"
+  },
+  "nitro_ignite": {
+    "src": "/audio/midnight-apex/sfx/nitro_ignite.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0.03,
+    "description": "Plasma/N2O boost ignition blast"
+  },
+  "nitro_burn_loop": {
+    "src": "/audio/midnight-apex/sfx/nitro_burn_loop.ogg",
+    "loop": true,
+    "volume": 0.38,
+    "jitter": 0,
+    "description": "Sustained nitro jet afterburner loop while holding Boost"
+  },
+  "nitro_empty": {
+    "src": "/audio/midnight-apex/sfx/nitro_empty.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0.03,
+    "description": "Empty nitro tank click/hiss"
+  },
+  "tire_drift_loop": {
+    "src": "/audio/midnight-apex/sfx/tire_drift_loop.ogg",
+    "loop": true,
+    "volume": 0.38,
+    "jitter": 0,
+    "description": "High-speed asphalt tire drift screech loop"
+  },
+  "rain_ambient_loop": {
+    "src": "/audio/midnight-apex/sfx/rain_ambient_loop.ogg",
+    "loop": true,
+    "volume": 0.38,
+    "jitter": 0,
+    "description": "Shinjuku Rainway wet asphalt spray & rain loop"
+  },
+  "wind_rush_loop": {
+    "src": "/audio/midnight-apex/sfx/wind_rush_loop.ogg",
+    "loop": true,
+    "volume": 0.38,
+    "jitter": 0,
+    "description": "High-speed wind tunnel rush (fade in above 280 KM/H)"
+  },
+  "traffic_whoosh_01": {
+    "src": "/audio/midnight-apex/sfx/traffic_whoosh_01.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0.03,
+    "description": "High-speed Doppler pass-by whoosh (Left-to-Right)"
+  },
+  "traffic_whoosh_02": {
+    "src": "/audio/midnight-apex/sfx/traffic_whoosh_02.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0.03,
+    "description": "Heavy traffic / truck Doppler pass-by whoosh (Right-to-Left)"
+  },
+  "nearmiss_01": {
+    "src": "/audio/midnight-apex/sfx/nearmiss_01.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0,
+    "description": "Near-Miss combo chain step 1"
+  },
+  "nearmiss_02": {
+    "src": "/audio/midnight-apex/sfx/nearmiss_02.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0,
+    "description": "Near-Miss combo chain step 2"
+  },
+  "nearmiss_03": {
+    "src": "/audio/midnight-apex/sfx/nearmiss_03.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0,
+    "description": "Near-Miss combo chain step 3"
+  },
+  "nearmiss_04": {
+    "src": "/audio/midnight-apex/sfx/nearmiss_04.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0,
+    "description": "Near-Miss combo chain step 4"
+  },
+  "nearmiss_05": {
+    "src": "/audio/midnight-apex/sfx/nearmiss_05.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0,
+    "description": "Near-Miss combo chain step 5"
+  },
+  "pickup_nitro_cell": {
+    "src": "/audio/midnight-apex/sfx/pickup_nitro_cell.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0.03,
+    "description": "Collected Nitro Cell (+35% N2O)"
+  },
+  "pickup_repair": {
+    "src": "/audio/midnight-apex/sfx/pickup_repair.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0.03,
+    "description": "Collected Nano Repair Kit"
+  },
+  "pickup_cash": {
+    "src": "/audio/midnight-apex/sfx/pickup_cash.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0.03,
+    "description": "Collected Street Bounty Cash"
+  },
+  "pickup_shield": {
+    "src": "/audio/midnight-apex/sfx/pickup_shield.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0.03,
+    "description": "Collected Aegis Energy Shield"
+  },
+  "pickup_frenzy_x2": {
+    "src": "/audio/midnight-apex/sfx/pickup_frenzy_x2.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0.03,
+    "description": "Collected 2x Score Frenzy"
+  },
+  "turbo_pad_boost": {
+    "src": "/audio/midnight-apex/sfx/turbo_pad_boost.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0.03,
+    "description": "Driving over glowing highway Turbo Pad"
+  },
+  "police_siren_loop": {
+    "src": "/audio/midnight-apex/sfx/police_siren_loop.ogg",
+    "loop": true,
+    "volume": 0.38,
+    "jitter": 0,
+    "description": "Interceptor police cruiser siren loop (attenuate by distance)"
+  },
+  "chopper_rotor_loop": {
+    "src": "/audio/midnight-apex/sfx/chopper_rotor_loop.ogg",
+    "loop": true,
+    "volume": 0.38,
+    "jitter": 0,
+    "description": "Heat ★4–★5 Gunship Chopper overhead rotor loop"
+  },
+  "heat_level_up": {
+    "src": "/audio/midnight-apex/sfx/heat_level_up.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0.03,
+    "description": "Police Heat Star level escalated (★1 → ★5)"
+  },
+  "emp_pulse_blast": {
+    "src": "/audio/midnight-apex/sfx/emp_pulse_blast.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0.03,
+    "description": "EMP Pulse gadget / shockwave blast"
+  },
+  "phase_cloak_activate": {
+    "src": "/audio/midnight-apex/sfx/phase_cloak_activate.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0.03,
+    "description": "Phase Cloak ghost-mode activation"
+  },
+  "spike_strip_puncture": {
+    "src": "/audio/midnight-apex/sfx/spike_strip_puncture.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0.03,
+    "description": "Police spike strip tire shred"
+  },
+  "collision_scrape": {
+    "src": "/audio/midnight-apex/sfx/collision_scrape.ogg",
+    "loop": false,
+    "volume": 0.78,
+    "jitter": 0.03,
+    "description": "Guardrail / side-swipe metallic spark scrape"
+  },
+  "collision_heavy_crash": {
+    "src": "/audio/midnight-apex/sfx/collision_heavy_crash.ogg",
+    "loop": false,
+    "volume": 0.78,
+    "jitter": 0.03,
+    "description": "Heavy traffic / roadblock impact crash"
+  },
+  "takedown_slam": {
+    "src": "/audio/midnight-apex/sfx/takedown_slam.ogg",
+    "loop": false,
+    "volume": 0.78,
+    "jitter": 0.03,
+    "description": "Slow-motion Police Interceptor / Boss Rival Takedown slam!"
+  },
+  "boss_rival_warning": {
+    "src": "/audio/midnight-apex/sfx/boss_rival_warning.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0.03,
+    "description": "District Boss Rival incoming challenge alert"
+  },
+  "checkpoint_pass": {
+    "src": "/audio/midnight-apex/sfx/checkpoint_pass.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0,
+    "description": "Sector checkpoint / lap split chime"
+  },
+  "countdown_321": {
+    "src": "/audio/midnight-apex/sfx/countdown_321.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0,
+    "description": "Start grid 3-2-1 countdown tone"
+  },
+  "countdown_go": {
+    "src": "/audio/midnight-apex/sfx/countdown_go.ogg",
+    "loop": false,
+    "volume": 0.68,
+    "jitter": 0,
+    "description": "Start grid GO! launch tone"
+  },
+  "ui_hover": {
+    "src": "/audio/midnight-apex/sfx/ui_hover.ogg",
+    "loop": false,
+    "volume": 0.45,
+    "jitter": 0,
+    "description": "Garage / menu hover micro-tick"
+  },
+  "ui_select": {
+    "src": "/audio/midnight-apex/sfx/ui_select.ogg",
+    "loop": false,
+    "volume": 0.45,
+    "jitter": 0,
+    "description": "Menu button confirm click"
+  },
+  "ui_upgrade_install": {
+    "src": "/audio/midnight-apex/sfx/ui_upgrade_install.ogg",
+    "loop": false,
+    "volume": 0.45,
+    "jitter": 0,
+    "description": "Installing garage upgrade card (pneumatic wrench + confirm)"
+  },
+  "ui_car_unlock": {
+    "src": "/audio/midnight-apex/sfx/ui_car_unlock.ogg",
+    "loop": false,
+    "volume": 0.45,
+    "jitter": 0,
+    "description": "Unlocking a new supercar in showroom"
+  }
+}
