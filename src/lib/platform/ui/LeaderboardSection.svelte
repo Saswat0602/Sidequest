@@ -4,9 +4,11 @@
 
 	interface Props {
 		refreshNonce?: number;
+		autoActivate?: boolean;
+		showHeaderHeading?: boolean;
 	}
 
-	let { refreshNonce = 0 }: Props = $props();
+	let { refreshNonce = 0, autoActivate = false, showHeaderHeading = true }: Props = $props();
 
 	const leaderboardGames = getLeaderboardGames();
 
@@ -14,12 +16,17 @@
 	let activated = $state(false);
 	let tab = $state<string>('global');
 
+	$effect.pre(() => {
+		if (autoActivate) activated = true;
+	});
+
 	function selectTab(nextTab: string): void {
 		tab = nextTab;
 		activated = true;
 	}
 
 	onMount(() => {
+		if (activated) return;
 		if (typeof IntersectionObserver === 'undefined' || !sectionEl) {
 			activated = true;
 			return;
@@ -46,14 +53,16 @@
 	aria-label="Global and Game Leaderboards"
 >
 	<div class="flex flex-wrap items-end justify-between gap-3 border-b border-(--ka-border) pb-3">
-		<div>
-			<p
-				class="font-mono text-[10px] font-semibold tracking-[0.14em] text-(--ka-ink-muted) uppercase"
-			>
-				Rankings
-			</p>
-			<h2 class="mt-0.5 text-xl font-bold tracking-tight text-(--ka-ink)">Leaderboards</h2>
-		</div>
+		{#if showHeaderHeading}
+			<div>
+				<p
+					class="font-mono text-[10px] font-semibold tracking-[0.14em] text-(--ka-ink-muted) uppercase"
+				>
+					Rankings
+				</p>
+				<h2 class="mt-0.5 text-xl font-bold tracking-tight text-(--ka-ink)">Leaderboards</h2>
+			</div>
+		{/if}
 
 		<div class="flex flex-wrap items-center gap-1 overflow-x-auto">
 			<button

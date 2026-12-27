@@ -25,7 +25,6 @@
 		globalPoints: number;
 		onLaunchGame: (game: GameManifest, event?: MouseEvent) => void;
 		onOpenSignIn: () => void;
-		onScrollToLeaderboards: () => void;
 		onSurpriseMe: () => void;
 	}
 
@@ -38,7 +37,6 @@
 		globalPoints,
 		onLaunchGame,
 		onOpenSignIn,
-		onScrollToLeaderboards,
 		onSurpriseMe
 	}: Props = $props();
 
@@ -86,7 +84,7 @@
 		<!-- Featured Spotlight Stage -->
 		<div
 			style={`--spot-accent: ${activeSpotlight.theme.accent}; --spot-accent-hover: ${activeSpotlight.theme.accentHover}; --spot-accent-text: ${spotAccentText}; background-image: radial-gradient(circle at 92% 8%, color-mix(in srgb, ${activeSpotlight.theme.accent} 16%, transparent) 0%, transparent 48%);`}
-			class="relative flex min-h-66 flex-col justify-between overflow-hidden rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5 sm:p-6 lg:col-span-8"
+			class="relative flex min-h-64 flex-col justify-between overflow-hidden rounded-xl border border-(--ka-border) bg-(--ka-surface) p-5 sm:p-6 lg:col-span-8"
 		>
 			<!-- Spotlight Top Row -->
 			<div class="relative z-10 flex flex-wrap items-center justify-between gap-2">
@@ -162,10 +160,10 @@
 					<a
 						href={resolve('/games/[slug]', { slug: activeSpotlight.slug })}
 						onclick={(e) => onLaunchGame(activeSpotlight, e)}
-						class="group block overflow-hidden rounded-lg border border-(--ka-border) bg-(--ka-subtle) transition-[border-color,transform] duration-200 hover:border-(--ka-border-strong) motion-safe:hover:-translate-y-0.5"
+						class="group block overflow-hidden rounded-lg border border-(--ka-border) bg-(--ka-subtle) transition-colors duration-200 hover:border-(--ka-border-strong)"
 						aria-label={`Launch ${activeSpotlight.title}`}
 					>
-						<div class="transition-transform duration-300 motion-safe:group-hover:scale-[1.03]">
+						<div class="transition-transform duration-300 group-hover:scale-[1.03]">
 							<GameThumbnail game={activeSpotlight} />
 						</div>
 					</a>
@@ -185,13 +183,12 @@
 					<span>Play {activeSpotlight.title}</span>
 				</a>
 
-				<button
-					type="button"
-					onclick={onScrollToLeaderboards}
-					class="inline-flex h-10 cursor-pointer items-center rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-4 text-xs font-semibold text-(--ka-ink) transition-colors hover:border-(--ka-border-strong)"
+				<a
+					href={resolve('/leaderboards')}
+					class="inline-flex h-10 items-center rounded-lg border border-(--ka-border) bg-(--ka-subtle) px-4 text-xs font-semibold text-(--ka-ink) transition-colors hover:border-(--ka-border-strong)"
 				>
 					View Rankings
-				</button>
+				</a>
 
 				<button
 					type="button"

@@ -55,9 +55,13 @@ test.describe('Multi-game Hub launcher', () => {
 		expect(mobileOverflow.scrollWidth).toBeLessThanOrEqual(mobileOverflow.innerWidth);
 
 		await page.setViewportSize({ width: 1280, height: 720 });
+		await page.getByRole('link', { name: 'Leaderboards' }).first().click();
+		await expect(page).toHaveURL(/\/leaderboards$/);
 		await expect(page.getByTestId('leaderboard-section')).toBeVisible();
 		await page.getByTestId('board-tab-kerb').click();
 		await page.getByTestId('board-tab-global').click();
+		await page.getByRole('link', { name: 'Back to Games' }).click();
+		await expect(page).toHaveURL(/\/$/);
 
 		const authTrigger = page.getByTestId('auth-button');
 		await authTrigger.click();
@@ -780,7 +784,7 @@ test.describe('Multi-game Hub launcher', () => {
 		}
 	});
 
-	test('defers leaderboard requests until scrolled into view and gates disabled/coming-soon slugs', async ({
+	test('keeps leaderboard API requests off / until navigating to /leaderboards and gates disabled slugs', async ({
 		page
 	}) => {
 		let globalBoardRequests = 0;
@@ -795,7 +799,8 @@ test.describe('Multi-game Hub launcher', () => {
 		await page.waitForTimeout(200);
 		expect(globalBoardRequests).toBe(0);
 
-		await page.getByTestId('leaderboard-section').scrollIntoViewIfNeeded();
+		await page.goto('/leaderboards');
+		await expect(page.getByTestId('leaderboard-section')).toBeVisible();
 		await expect.poll(() => globalBoardRequests).toBeGreaterThanOrEqual(1);
 
 		const disabledRes = await page.goto('/games/unshipped-arcade-test');

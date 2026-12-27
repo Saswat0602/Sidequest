@@ -18,8 +18,8 @@ test('switching leaderboard tabs aborts outstanding global and game fetches', as
 			return original(input, init);
 		};
 	});
-	await page.goto('/');
-	await page.getByTestId('leaderboard-section').scrollIntoViewIfNeeded();
+	await page.goto('/leaderboards');
+	await expect(page.getByTestId('leaderboard-section')).toBeVisible();
 	const root = page.locator('html');
 	await expect(root).toHaveAttribute('data-started', 'global');
 	await page.getByTestId('board-tab-kerb').click();

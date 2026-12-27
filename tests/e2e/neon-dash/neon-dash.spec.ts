@@ -144,12 +144,13 @@ test('switches public stage boards from the stage picker and hub', async ({ page
 			}
 		})
 	);
-	await page.goto('/');
+	await page.goto('/leaderboards');
 	await page.getByTestId('board-tab-neon-dash').click();
 	const table = page.getByRole('table', { name: 'Stage completion rankings' });
 	await expect(table).toContainText('100%');
 	await page.getByRole('button', { name: 'Gravity Shift' }).click();
 	await expect(table).toContainText('93%');
+	await page.goto('/');
 	await page.getByTestId('play-game-neon-dash').click();
 	await page.getByTestId('guest-continue-btn').click();
 	await page.getByText('Public stage leaderboards', { exact: true }).click();

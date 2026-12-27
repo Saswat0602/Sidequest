@@ -5,7 +5,7 @@
 	import AvatarEmblem from '#lib/platform/ui/AvatarEmblem.svelte';
 
 	interface Props {
-		currentPath?: '/profile' | '/support' | '/privacy' | '/terms' | '/auth';
+		currentPath?: '/leaderboards' | '/profile' | '/support' | '/privacy' | '/terms' | '/auth';
 	}
 
 	let { currentPath = '/support' }: Props = $props();
@@ -41,6 +41,9 @@
 
 			<nav class="hidden items-center gap-1 sm:flex" aria-label="Section Navigation">
 				<a href={resolve('/')} class={navLinkClass(false)}>Games</a>
+				<a href={resolve('/leaderboards')} class={navLinkClass(currentPath === '/leaderboards')}>
+					Leaderboards
+				</a>
 				<a href={resolve('/support')} class={navLinkClass(currentPath === '/support')}>Support</a>
 				<a href={resolve('/privacy')} class={navLinkClass(currentPath === '/privacy')}>Privacy</a>
 				<a href={resolve('/terms')} class={navLinkClass(currentPath === '/terms')}>Terms</a>

@@ -27,6 +27,7 @@ export const GET: RequestHandler = ({ url }) => {
 
 	const entries: readonly SitemapEntry[] = [
 		{ path: '/', changefreq: 'daily', priority: '1.0' },
+		{ path: '/leaderboards', changefreq: 'daily', priority: '0.8' },
 		...playableEntries,
 		{ path: '/support', changefreq: 'monthly', priority: '0.5' },
 		{ path: '/privacy', changefreq: 'monthly', priority: '0.4' },

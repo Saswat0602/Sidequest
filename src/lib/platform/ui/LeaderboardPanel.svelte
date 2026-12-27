@@ -153,7 +153,7 @@
 		{#each items as entry (entry.userId)}
 			<div
 				class={`rounded-xl border border-(--ka-border) bg-(--ka-surface) p-4 text-center ${
-					entry.rank === 1 ? 'md:-translate-y-1.5 md:py-5' : ''
+					entry.rank === 1 ? 'md:py-5' : ''
 				}`}
 			>
 				<span

@@ -43,6 +43,7 @@ describe('dynamic sitemap, robots.txt & ASSET_LICENSES parity', () => {
 		const xml = await res.text();
 		expect(xml).toContain('<?xml version="1.0" encoding="UTF-8"?>');
 		expect(xml).toContain('<loc>https://sidequest.example/</loc>');
+		expect(xml).toContain('<loc>https://sidequest.example/leaderboards</loc>');
 		expect(xml).toContain('<loc>https://sidequest.example/privacy</loc>');
 		expect(xml).toContain('<loc>https://sidequest.example/terms</loc>');
 		expect(xml).toContain('<loc>https://sidequest.example/support</loc>');

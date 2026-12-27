@@ -56,7 +56,7 @@
 >
 	<div>
 		<div class="relative overflow-hidden bg-(--ka-subtle)">
-			<div class="transition-transform duration-300 motion-safe:group-hover:scale-[1.035]">
+			<div class="transition-transform duration-300 group-hover:scale-[1.03]">
 				<GameThumbnail {game} />
 			</div>
 			<div
@@ -158,7 +158,7 @@
 				<span>Play {game.title}</span>
 				<svg
 					viewBox="0 0 20 20"
-					class="h-3.5 w-3.5 transition-transform motion-safe:group-hover:translate-x-0.5"
+					class="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
 					fill="none"
 					aria-hidden="true"
 				>

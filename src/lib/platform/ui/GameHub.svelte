@@ -20,7 +20,6 @@
 	import AvatarEmblem from '#lib/platform/ui/AvatarEmblem.svelte';
 	import GameCard from '#lib/platform/ui/GameCard.svelte';
 	import HubSpotlight from '#lib/platform/ui/HubSpotlight.svelte';
-	import LeaderboardSection from '#lib/platform/ui/LeaderboardSection.svelte';
 
 	let localMetrics = $state<Readonly<Record<string, UnifiedGameMetrics>>>({});
 	let selectedCategory = $state<'All' | GameCategory>('All');
@@ -29,7 +28,6 @@
 	let pendingGame = $state<GameManifest | null>(null);
 	let signOutConfirmOpen = $state(false);
 	let quickLaunchOpen = $state(false);
-	let boardRefreshNonce = $state(0);
 
 	const playableGames = getPlayableCatalog();
 
@@ -110,7 +108,6 @@
 		if (!(await authState.logout())) return false;
 		signOutConfirmOpen = false;
 		refreshLocalStatsSummary();
-		boardRefreshNonce += 1;
 		return true;
 	}
 
@@ -147,8 +144,7 @@
 		refreshLocalStatsSummary();
 		void authState.refresh().then(async () => {
 			if (authState.user && authState.online) {
-				const synced = await authState.syncGuestProgress();
-				if (synced) boardRefreshNonce += 1;
+				await authState.syncGuestProgress();
 			}
 			refreshLocalStatsSummary();
 		});
@@ -166,7 +162,7 @@
 		class="sticky top-0 z-40 border-b border-(--ka-border) bg-(--ka-hud-panel) backdrop-blur-sm"
 	>
 		<div
-			class="mx-auto flex h-15 w-full max-w-[1760px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8"
+			class="mx-auto flex h-14 w-full max-w-[1760px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8"
 		>
 			<!-- Brand -->
 			<a
@@ -206,13 +202,12 @@
 				>
 					Daily Quest
 				</button>
-				<button
-					type="button"
-					onclick={() => scrollToSection('leaderboards')}
-					class="cursor-pointer rounded-md px-3 py-1 text-xs font-semibold text-(--ka-ink-secondary) transition-colors hover:bg-(--ka-surface) hover:text-(--ka-ink)"
+				<a
+					href={resolve('/leaderboards')}
+					class="rounded-md px-3 py-1 text-xs font-semibold text-(--ka-ink-secondary) transition-colors hover:bg-(--ka-surface) hover:text-(--ka-ink)"
 				>
 					Leaderboards
-				</button>
+				</a>
 			</nav>
 
 			<!-- Utility Actions -->
@@ -325,7 +320,6 @@
 				pendingGame = null;
 				authState.openSignInModal(null, false);
 			}}
-			onScrollToLeaderboards={() => scrollToSection('leaderboards')}
 			onSurpriseMe={handleSurpriseMe}
 		/>
 
@@ -442,9 +436,6 @@
 				</div>
 			{/if}
 		</section>
-
-		<!-- Platform & Per-Game Leaderboards -->
-		<LeaderboardSection refreshNonce={boardRefreshNonce} />
 	</main>
 
 	<footer class="border-t border-(--ka-border) bg-(--ka-canvas)">
@@ -503,10 +494,9 @@
 			</svg>
 			<span>Quest</span>
 		</button>
-		<button
-			type="button"
-			onclick={() => scrollToSection('leaderboards')}
-			class="flex cursor-pointer flex-col items-center justify-center gap-1 text-[10px] font-semibold text-(--ka-ink-secondary) hover:text-(--ka-ink)"
+		<a
+			href={resolve('/leaderboards')}
+			class="flex flex-col items-center justify-center gap-1 text-[10px] font-semibold text-(--ka-ink-secondary) hover:text-(--ka-ink)"
 		>
 			<svg viewBox="0 0 20 20" class="h-4 w-4" fill="none" aria-hidden="true">
 				<path
@@ -518,7 +508,7 @@
 				/>
 			</svg>
 			<span>Ranks</span>
-		</button>
+		</a>
 		{#if authState.user}
 			<a
 				href={resolve('/profile')}
@@ -584,7 +574,6 @@
 					pendingGame = null;
 					authState.closeAuthModal();
 					refreshLocalStatsSummary();
-					boardRefreshNonce += 1;
 					if (target) {
 						void goto(resolve('/games/[slug]', { slug: target.slug }));
 					}
