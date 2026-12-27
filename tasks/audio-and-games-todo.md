@@ -173,15 +173,15 @@ _(Does not overwrite existing Nebula Dash [`tasks/todo.md`](./todo.md).)_
 
 **Acceptance criteria:**
 
-- [ ] Renders crisp shaded 3D tower slabs in both Day and Night modes with smooth height-based palette transitions.
-- [ ] Sliced overhang debris tumbles with spin and gravity before fading out inside fixed pool (zero runtime `new THREE.Mesh` during play).
-- [ ] Zero per-frame `Vector3` / `Color` / `Material` allocations inside `render()`.
-- [ ] `dispose()` releases every geometry, material, texture, shadow target, and `WebGLRenderer`.
+- [x] Renders crisp shaded 3D tower slabs in both Day and Night modes with smooth height-based palette transitions.
+- [x] Sliced overhang debris tumbles with spin and gravity before fading out inside fixed pool (zero runtime `new THREE.Mesh` during play).
+- [x] Zero per-frame `Vector3` / `Color` / `Material` allocations inside `render()`.
+- [x] `dispose()` releases every geometry, material, texture, shadow target, and `WebGLRenderer`.
 
 **Verification:**
 
-- [ ] Build succeeds: `npm run check`
-- [ ] Lint clean: `npx eslint src/lib/games/stack-tower/renderer/stack-scene.ts`
+- [x] Build succeeds: `npm run check`
+- [x] Lint clean: `npx eslint src/lib/games/stack-tower/renderer/stack-scene.ts`
 
 **Dependencies:** Task B2
 
