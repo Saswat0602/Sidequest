@@ -26,6 +26,9 @@ import { WaveSimulation } from '#lib/games/space-waves/game/wave-physics.js';
 import w101Raw from '#lib/games/space-waves/levels/world1/w1-01.json';
 import { SpaceWavesPixiScene } from '#lib/games/space-waves/renderer/pixi-scene.js';
 import { SpaceWavesSoundEngine } from '#lib/games/space-waves/renderer/sound-engine.js';
+import { SpaceWavesHud } from '#lib/games/space-waves/renderer/sw-hud.js';
+import { SpaceWavesMenus, type SwMenuViewModel } from '#lib/games/space-waves/renderer/sw-menus.js';
+import { injectSpaceWavesStyles } from '#lib/games/space-waves/renderer/sw-theme.js';
 import { getWorldTheme } from '#lib/games/space-waves/renderer/theme-palettes.js';
 
 const DEFAULT_LEVEL = w101Raw as LevelDef;
@@ -48,10 +51,20 @@ export class SpaceWavesGameController implements PlayableGame {
 	private readonly sound = new SpaceWavesSoundEngine();
 
 	private scene: SpaceWavesPixiScene | null = null;
+	private rootEl: HTMLDivElement | null = null;
+	private hud: SpaceWavesHud | null = null;
+	private menus: SpaceWavesMenus | null = null;
 	private container: HTMLElement | null = null;
 	private shellCtx: GameShellContext | null = null;
 	private unregisterBridge: (() => void) | null = null;
 	private hooks: SpaceWavesControllerHooks;
+	private reducedFlash = false;
+	private unlockedWorlds: string[] = ['world1', 'world2', 'world3'];
+	private totalDiamonds = 0;
+	private endlessBestMeters = 0;
+	private classicBestPct: Record<string, number> = {};
+	private classicCleanClear: Record<string, boolean> = {};
+	private menuLevels: readonly LevelDef[] = [DEFAULT_LEVEL];
 
 	private runState: RunState = 'READY';
 	private mode: GameMode = 'classic';
@@ -230,6 +243,14 @@ export class SpaceWavesGameController implements PlayableGame {
 			if (this.freezeTimer <= 0) {
 				this.runState = 'RESULT_FAIL';
 				this.emitHud(true);
+				this.menus?.showCrash(
+					this.currentLevel.name,
+					this.crashPct,
+					this.sim.getMeters(),
+					this.mode,
+					this.diamondsSession,
+					this.attempt
+				);
 			}
 			return;
 		}
@@ -320,7 +341,6 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.crashPct = this.sim.getProgressPct();
 		this.sound.playCrash();
 		this.scene?.emitCrash(this.sim.currX, this.sim.currY);
-		this.scene?.triggerShake(4.5, CRASH_FREEZE_SEC);
 		this.inputQueue.clearAll(performance.now() / 1000);
 
 		const cps = this.sim.getCheckpoints();
@@ -337,15 +357,30 @@ export class SpaceWavesGameController implements PlayableGame {
 
 		this.freezeTimer = CRASH_FREEZE_SEC;
 		this.runState = 'CRASH_FREEZE';
+		if (!this.reducedFlash) {
+			this.scene?.triggerShake(4.5, CRASH_FREEZE_SEC);
+		}
 		this.emitHud(true);
 	}
 
 	private handleWin(): void {
 		this.sound.playWin();
 		this.inputQueue.clearAll(performance.now() / 1000);
+		const isClean = this.mode === 'classic';
+		if (isClean) {
+			this.classicBestPct[this.currentLevel.id] = 100;
+			this.classicCleanClear[this.currentLevel.id] = true;
+		}
 		this.runState = 'RESULT_WIN';
 		this.stopLoop();
 		this.emitHud(true);
+		this.menus?.showWin(
+			this.currentLevel.name,
+			this.mode,
+			this.diamondsSession,
+			this.attempt,
+			isClean
+		);
 	}
 
 	private beginRunFromReady(): void {
@@ -354,6 +389,30 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.scene?.resetTrail(this.sim.currX, this.sim.currY);
 		this.emitHud(true);
 		this.scheduleLoop();
+	}
+
+	private getMenuViewModel(): SwMenuViewModel {
+		return {
+			diamonds: this.totalDiamonds + this.diamondsSession,
+			unlockedWorlds: this.unlockedWorlds,
+			classicBestPct: this.classicBestPct,
+			classicCleanClear: this.classicCleanClear,
+			levels: this.menuLevels,
+			activeMode: this.mode,
+			activeLevel: this.currentLevel,
+			reducedFlash: this.reducedFlash,
+			endlessBestMeters: this.endlessBestMeters
+		};
+	}
+
+	public openMenu(): void {
+		if (this.runState === 'PLAYING' || this.runState === 'RESUME_COUNTDOWN') {
+			this.pause();
+		}
+		this.runState = 'MENU';
+		this.stopLoop();
+		this.menus?.showStages(this.getMenuViewModel());
+		this.emitHud(true);
 	}
 
 	public loadLevel(level: LevelDef, mode: GameMode = 'classic'): void {
@@ -367,6 +426,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.inputQueue.clearAll(performance.now() / 1000);
 		this.accumulator.reset(performance.now() / 1000);
 		this.scene?.setLevel(level, getWorldTheme(level.worldId));
+		this.menus?.hide();
 		this.runState = 'READY';
 		this.stopLoop();
 		this.renderStatic();
@@ -383,6 +443,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.scene?.resetDiamonds();
 		this.scene?.resetTrail(0, this.currentLevel.spawnY);
 		this.scene?.setCheckpoints([]);
+		this.menus?.hide();
 		this.runState = 'READY';
 		this.stopLoop();
 		this.renderStatic();
@@ -442,6 +503,7 @@ export class SpaceWavesGameController implements PlayableGame {
 		const key = `${snap.runState}|${snap.mode}|${snap.levelId}|${snap.progressPct}|${snap.meters}|${snap.attempt}|${snap.practiceFlagsLeft}|${snap.practiceCheckpoints}|${snap.diamondsSession}|${snap.countdownSec}`;
 		if (!force && key === this.lastHudKey) return;
 		this.lastHudKey = key;
+		this.hud?.update(snap, this.totalDiamonds);
 		this.hooks.onHudChange?.(snap);
 		this.shellCtx?.notifyStateChange?.();
 	}
@@ -478,8 +540,18 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.container = container;
 		this.shellCtx = ctx;
 		onProgress?.(15);
+		injectSpaceWavesStyles();
 
-		const scene = new SpaceWavesPixiScene(container, {
+		const rootEl = document.createElement('div');
+		rootEl.className = 'sw-root';
+		container.appendChild(rootEl);
+		this.rootEl = rootEl;
+
+		const canvasWrap = document.createElement('div');
+		canvasWrap.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;';
+		rootEl.appendChild(canvasWrap);
+
+		const scene = new SpaceWavesPixiScene(canvasWrap, {
 			onContextLost: () => {
 				if (this.runState === 'PLAYING') this.pause();
 			}
@@ -490,8 +562,45 @@ export class SpaceWavesGameController implements PlayableGame {
 		if (!ok || this.destroyed || ctx.signal?.aborted) {
 			scene.destroy();
 			if (this.scene === scene) this.scene = null;
+			rootEl.remove();
+			if (this.rootEl === rootEl) this.rootEl = null;
 			return;
 		}
+
+		this.hud = new SpaceWavesHud({
+			onPause: () => {
+				if (this.runState === 'PAUSED') this.resume();
+				else this.pause();
+			},
+			onRestart: () => this.restartRun(),
+			onOpenMenu: () => this.openMenu(),
+			onPlaceFlag: () => this.placeCheckpoint(),
+			onRemoveFlag: () => this.removeCheckpoint()
+		});
+		this.menus = new SpaceWavesMenus({
+			onSelectLevel: (level, mode) => this.loadLevel(level, mode),
+			onStartEndless: () => this.loadLevel(this.currentLevel, 'endless'),
+			onStartRace: (level) => this.loadLevel(level, 'race'),
+			onUnlockWorld: (worldId) => {
+				if (!this.unlockedWorlds.includes(worldId) && this.totalDiamonds >= 2000) {
+					this.totalDiamonds -= 2000;
+					this.unlockedWorlds = [...this.unlockedWorlds, worldId];
+					this.menus?.showStages(this.getMenuViewModel());
+				}
+			},
+			onTogglePractice: () => {
+				this.setMode(this.mode === 'practice' ? 'classic' : 'practice');
+				if (this.runState === 'PAUSED') this.menus?.showPause(this.getMenuViewModel());
+			},
+			onToggleReducedFlash: () => {
+				this.reducedFlash = !this.reducedFlash;
+				if (this.runState === 'PAUSED') this.menus?.showPause(this.getMenuViewModel());
+			},
+			onResume: () => this.resume(),
+			onRetry: () => this.restartRun(),
+			onOpenStages: () => this.openMenu()
+		});
+		rootEl.append(this.hud.root, this.menus.root);
 
 		onProgress?.(75);
 		this.sound.attach();
@@ -546,11 +655,13 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.runState = 'PAUSED';
 		this.inputQueue.clearAll(performance.now() / 1000);
 		this.stopLoop();
+		this.menus?.showPause(this.getMenuViewModel());
 		this.emitHud(true);
 	}
 
 	public resume(): void {
 		if (this.runState !== 'PAUSED' || this.destroyed) return;
+		this.menus?.hide();
 		this.runState = this.prevStateBeforePause;
 		this.accumulator.reset(performance.now() / 1000);
 		this.emitHud(true);
@@ -573,8 +684,14 @@ export class SpaceWavesGameController implements PlayableGame {
 		this.unregisterBridge?.();
 		this.unregisterBridge = null;
 		this.sound.destroy();
+		this.hud?.destroy();
+		this.hud = null;
+		this.menus?.destroy();
+		this.menus = null;
 		this.scene?.destroy();
 		this.scene = null;
+		this.rootEl?.remove();
+		this.rootEl = null;
 		this.container = null;
 		this.shellCtx = null;
 	}
