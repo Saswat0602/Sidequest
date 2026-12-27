@@ -168,12 +168,12 @@ Plan doc: [tasks/space-waves-v2-plan.md](./space-waves-v2-plan.md)
 **Description:** Create `renderer/trail-styles.ts` generating seamless repeat-wrapped Canvas textures for all **12 trail styles** (`solid`, `dashed`, `double`, `fade`, `neon`, `chain`, `zigzag`, `dots`, `cross`, `prism`, `plasma`, `tapered`) plus gradient/plasma swatches for colors. Update `TrailRibbonMesh` to swap textures + scroll UVs + taper widths cleanly in **1 draw call, 0 GC**. Apply equipped color tint visibly to the arrow hull accent.
 
 **Acceptance criteria:**
-- [ ] All 12 trail styles look visually unmistakable during flight (not just alpha changes).
-- [ ] `TrailRibbonMesh` stays 1 draw call with zero per-frame allocations.
-- [ ] Switching equipped Color updates trail, glow, and arrow tint live.
+- [x] All 12 trail styles look visually unmistakable during flight (not just alpha changes).
+- [x] `TrailRibbonMesh` stays 1 draw call with zero per-frame allocations.
+- [x] Switching equipped Color updates trail, glow, and arrow tint live.
 
 **Verification:**
-- [ ] `npm run check && npm run lint && npm run verify:game -- space-waves`
+- [x] `npm run check && npm run lint && npm run verify:game -- space-waves`
 
 **Dependencies:** Task 6
 
@@ -191,11 +191,11 @@ Plan doc: [tasks/space-waves-v2-plan.md](./space-waves-v2-plan.md)
 **Description:** Build a lightweight reusable Canvas 2D preview widget (`renderer/sw-preview.ts`) rendering the hovered/equipped Arrow, diagonal animated Trail style, and Color swatch (plus `SELECTED` / `BUY IN SHOP` / `REACH LV.X` status caption) for both `SKIN` and `SHOP`. Disposes its rAF cleanly when hidden/destroyed.
 
 **Acceptance criteria:**
-- [ ] Animates smoothly at 60 FPS inside `SKIN` and `SHOP`, cancels rAF immediately on close/hide.
-- [ ] Displays exact locked status (`BUY IN SHOP` vs `UNLOCKS AT LV.X` vs `SELECTED`).
+- [x] Animates smoothly at 60 FPS inside `SKIN` and `SHOP`, cancels rAF immediately on close/hide.
+- [x] Displays exact locked status (`BUY IN SHOP` vs `UNLOCKS AT LV.X` vs `SELECTED`).
 
 **Verification:**
-- [ ] `npm run check && npm run lint`
+- [x] `npm run check && npm run lint`
 
 **Dependencies:** Task 7
 
@@ -207,8 +207,8 @@ Plan doc: [tasks/space-waves-v2-plan.md](./space-waves-v2-plan.md)
 ---
 
 ## Checkpoint 3: Cosmetics & Preview (After Tasks 6–8)
-- [ ] Preview widget renders distinct silhouettes, trails, and multi-stop colors accurately
-- [ ] `npm run check && npm run build` green
+- [x] Preview widget renders distinct silhouettes, trails, and multi-stop colors accurately
+- [x] `npm run check && npm run build` green
 
 ---
 
