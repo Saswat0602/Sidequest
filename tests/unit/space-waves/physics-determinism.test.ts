@@ -174,6 +174,24 @@ describe('Space Waves 240 Hz determinism, swept collision & level linter', () =>
 		expect(posRestored.y).toBeCloseTo(posAtCp.y, 8);
 	});
 
+	it('manages Practice checkpoint stack in LIFO order and clears cleanly', () => {
+		const sim = new WaveSimulation();
+		sim.loadLevel(makeLevel({ lengthBlocks: 120 }));
+		for (let i = 0; i < 60; i += 1) sim.step(true, 1 / 240);
+		const cp1 = sim.pushCheckpoint();
+		for (let i = 0; i < 60; i += 1) sim.step(false, 1 / 240);
+		const cp2 = sim.pushCheckpoint();
+		expect(sim.getCheckpoints().length).toBe(2);
+
+		const popped = sim.popCheckpoint();
+		expect(popped?.x).toBe(cp2.x);
+		expect(popped?.elapsedLevelTime).toBe(cp2.elapsedLevelTime);
+		expect(sim.getCheckpoints()[0]?.x).toBe(cp1.x);
+
+		sim.clearCheckpoints();
+		expect(sim.getCheckpoints().length).toBe(0);
+	});
+
 	it('validates w1-01.json cleanly with LevelLinter and flags tight gaps assigned to green', () => {
 		const okReport = lintLevel(w101);
 		expect(okReport.ok).toBe(true);
