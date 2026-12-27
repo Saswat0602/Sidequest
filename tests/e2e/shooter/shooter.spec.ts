@@ -28,6 +28,14 @@ test.describe('Shooter (Game #6 — PixiJS v8 Pure-TS Tactical Wave Arena)', () 
 		const barBox = await page.getByTestId('shooter-weapon-bar').boundingBox();
 		expect(barBox).not.toBeNull();
 		expect(barBox!.y).toBeGreaterThan(500);
+		const perfBox = await page.getByTestId('perf-monitor').boundingBox();
+		expect(perfBox).not.toBeNull();
+		const overlapsPerf =
+			barBox!.x < perfBox!.x + perfBox!.width &&
+			barBox!.x + barBox!.width > perfBox!.x &&
+			barBox!.y < perfBox!.y + perfBox!.height &&
+			barBox!.y + barBox!.height > perfBox!.y;
+		expect(overlapsPerf).toBe(false);
 		const blurCount = await page.evaluate(
 			() =>
 				document.querySelectorAll(
@@ -37,7 +45,7 @@ test.describe('Shooter (Game #6 — PixiJS v8 Pure-TS Tactical Wave Arena)', () 
 		expect(blurCount).toBe(0);
 
 		await page.getByTestId('shooter-grenade-btn').click();
-		await expect(page.getByTestId('shooter-grenade-btn')).toContainText('···');
+		await expect(page.getByTestId('shooter-grenade-btn')).toHaveText(/G [1-8]s/);
 		await page.getByTestId('shooter-weapon-slot-smg').click();
 		await expect(page.getByTestId('shooter-ammo')).toContainText('SMG 30/');
 		await page.getByTestId('shooter-quick-swap-btn').click();

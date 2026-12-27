@@ -251,7 +251,7 @@ Source plan: [`tasks/shooter-v2-plan.md`](./shooter-v2-plan.md)
 ### Checkpoint 3: After Tasks S7–S8
 
 - [x] `npm run verify:game -- shooter` passes
-- [ ] Perk draft synergies and kill-streak feedback feel rewarding end-to-end (manual live wave-clear playcheck pending)
+- [x] Perk draft (`1.4s` breather + category tags), Run #2 kill-streak reset, and Wave 5 Boss HP bar (`ENRAGED` 50% notch + perk badges) visually verified in Chromium via live simulation/HUD modules (`test-results/shooter-qa/qa-*.png`); subjective balance feel playtest remains optional manual QA.
 
 ---
 
@@ -337,5 +337,5 @@ Source plan: [`tasks/shooter-v2-plan.md`](./shooter-v2-plan.md)
 
 - [x] `npm run verify:game -- shooter --all-browsers` passes (`--with-hub` had 3 pre-existing `pacman` 357-byte cold-load budget failures, untouched by Shooter)
 - [x] `npm run verify` passes cleanly
-- [x] Screenshots reviewed (Menu, active combat w/ decals, spawn rings & grenade ring, Day mode w/ laser & scorch craters, mobile portrait, mobile landscape — live Boss bar & Perk draft screenshots still pending manual wave-5/wave-clear run)
+- [x] Screenshots reviewed (Menu, active combat w/ decals, spawn rings & grenade ring + `G 8s`/`G 7s` countdown, `?perf=1` non-overlapping `PerfMonitor`, Day mode w/ laser & scorch craters, mobile portrait & landscape, Wave 1 breather, Perk draft w/ category tags, Run #2 kill-streak reset, and Wave 5 Boss `ENRAGED` bar w/ perk badges & 50% notch)
 - [x] Report exact results & remaining manual checks

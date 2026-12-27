@@ -74,7 +74,7 @@
 	<aside
 		data-testid="perf-monitor"
 		aria-label="Runtime performance telemetry"
-		class="pointer-events-none fixed bottom-3 left-3 z-40 rounded-lg border border-(--ka-hud-border) bg-(--ka-hud-panel) px-2.5 py-1.5 font-mono text-[11px] text-(--ka-hud-ink) shadow backdrop-blur-md"
+		class="pointer-events-none fixed bottom-16 left-3 z-40 max-w-[calc(100vw-24px)] rounded-lg border border-(--ka-hud-border) bg-(--ka-hud-panel) px-2.5 py-1.5 font-mono text-[11px] text-(--ka-hud-ink) shadow backdrop-blur-md"
 	>
 		<div class="flex flex-wrap items-center gap-2.5">
 			<span>{fps} FPS</span>

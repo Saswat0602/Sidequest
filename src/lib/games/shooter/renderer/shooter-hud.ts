@@ -10,7 +10,11 @@ import type {
 	ShooterRank,
 	WeaponId
 } from '#lib/games/shooter/game/types.js';
-import { WEAPON_ORDER, WEAPON_SPECS } from '#lib/games/shooter/game/weapons.js';
+import {
+	GRENADE_COOLDOWN_SEC,
+	WEAPON_ORDER,
+	WEAPON_SPECS
+} from '#lib/games/shooter/game/weapons.js';
 import type { ShooterSaveData } from '#lib/games/shooter/progression/types.js';
 import { createWeaponIconSvg } from '#lib/games/shooter/renderer/weapon-icons.js';
 import { platformPrefs } from '#lib/platform/preferences.svelte.js';
@@ -141,28 +145,35 @@ export class ShooterHudOverlay {
 		this.scoreEl.setAttribute('data-testid', 'shooter-score');
 		rightPill.append(this.ammoEl, this.scoreEl);
 
-		this.badges.className = 'flex w-full flex-wrap justify-center gap-1';
+		this.badges.className = 'flex flex-wrap items-center justify-center gap-1';
 
 		this.bossWrap = document.createElement('div');
 		this.bossWrap.setAttribute('data-testid', 'shooter-boss-bar');
 		this.bossWrap.className =
-			'pointer-events-none absolute top-14 left-1/2 z-10 hidden w-[min(360px,80vw)] -translate-x-1/2 rounded-lg border border-(--ka-border) bg-(--ka-surface)/96 px-3 py-1.5';
+			'pointer-events-none hidden w-[min(360px,80vw)] rounded-lg border border-(--ka-border) bg-(--ka-surface)/96 px-3 py-1.5';
 		this.bossTitle = document.createElement('span');
 		this.bossTitle.className =
 			'mb-1 block text-center font-mono text-[10px] font-bold tracking-[0.16em] text-[#c9534c] uppercase';
 		this.bossTitle.textContent = 'JUGGERNAUT';
 		const bossTrack = makeBar('relative h-2.5 w-full overflow-hidden rounded-sm bg-(--ka-subtle)');
 		this.bossFill = makeBar('h-full w-full origin-left bg-[#b92b27]');
-		const phaseNotch = makeBar('absolute inset-y-0 left-1/2 w-0.5 bg-(--ka-surface)');
+		const phaseNotch = makeBar('absolute inset-y-0 left-1/2 w-0.5 bg-(--ka-ink)/75');
 		bossTrack.append(this.bossFill, phaseNotch);
 		this.bossWrap.append(this.bossTitle, bossTrack);
 
 		this.streakBanner = document.createElement('div');
 		this.streakBanner.setAttribute('data-testid', 'shooter-streak-banner');
 		this.streakBanner.className =
-			'pointer-events-none absolute top-24 left-1/2 z-10 hidden -translate-x-1/2 rounded border border-(--ka-border) bg-(--ka-surface)/94 px-3 py-1 font-mono text-xs font-bold tracking-[0.18em] text-[#d4a442] uppercase';
+			'pointer-events-none hidden rounded border border-(--ka-border) bg-(--ka-surface)/94 px-3 py-1 font-mono text-xs font-bold tracking-[0.18em] text-[#d4a442] uppercase';
 
-		this.topBar.append(leftPill, rightPill, this.badges);
+		leftPill.classList.add('order-1');
+		rightPill.classList.add('order-2', 'sm:order-3');
+		const centerStack = document.createElement('div');
+		centerStack.className =
+			'order-3 flex w-full flex-col items-center gap-1 sm:order-2 sm:w-auto sm:flex-1';
+		centerStack.append(this.bossWrap, this.badges, this.streakBanner);
+
+		this.topBar.append(leftPill, centerStack, rightPill);
 
 		this.weaponBar = document.createElement('div');
 		this.weaponBar.setAttribute('data-testid', 'shooter-weapon-bar');
@@ -195,6 +206,7 @@ export class ShooterHudOverlay {
 		this.grenadeBtn.className =
 			'relative flex cursor-pointer items-center gap-1 overflow-hidden rounded border border-(--ka-border) px-2 py-1 font-mono text-[11px] font-semibold whitespace-nowrap text-(--ka-ink) hover:bg-(--ka-subtle)';
 		this.grenadeLabel = document.createElement('span');
+		this.grenadeLabel.className = 'inline-block min-w-[42px] text-center tabular-nums';
 		this.grenadeLabel.textContent = 'G Frag';
 		this.grenadeFill = document.createElement('span');
 		this.grenadeFill.className = 'absolute inset-x-0 bottom-0 h-0.5 origin-left bg-[#c9534c]';
@@ -226,8 +238,6 @@ export class ShooterHudOverlay {
 			this.canvasSlot,
 			this.lowHpVignette,
 			this.topBar,
-			this.bossWrap,
-			this.streakBanner,
 			this.weaponBar,
 			this.panelHost
 		);
@@ -301,11 +311,20 @@ export class ShooterHudOverlay {
 		);
 		if (s.bossActive) {
 			setTextIfChanged(this.bossTitle, s.bossEnraged ? 'JUGGERNAUT · ENRAGED' : 'JUGGERNAUT');
+			this.bossWrap.classList.toggle('border-[#c9534c]', s.bossEnraged);
+			this.bossWrap.classList.toggle('border-(--ka-border)', !s.bossEnraged);
 			const bossScale = `scaleX(${Math.max(0, Math.min(1, s.bossHpRatio)).toFixed(3)})`;
 			if (this.bossFill.style.transform !== bossScale) this.bossFill.style.transform = bossScale;
 		}
 
-		if (s.streakId === 0) this.lastStreakId = 0;
+		if (s.streakId === 0) {
+			this.lastStreakId = 0;
+			if (this.streakHideTimer !== null) {
+				clearTimeout(this.streakHideTimer);
+				this.streakHideTimer = null;
+				this.streakBanner.classList.add('hidden');
+			}
+		}
 		if (s.phase === 'playing' && s.streakId !== this.lastStreakId && s.streakLabel) {
 			this.lastStreakId = s.streakId;
 			setTextIfChanged(this.streakBanner, s.streakLabel);
@@ -332,7 +351,11 @@ export class ShooterHudOverlay {
 		this.topBar.classList.toggle('hidden', hideHud);
 		this.weaponBar.classList.toggle('hidden', hideHud);
 		const fragReady = s.grenadeReadyRatio >= 1;
-		setTextIfChanged(this.grenadeLabel, fragReady ? 'G Frag' : 'G ···');
+		const fragSec = Math.max(
+			1,
+			Math.ceil((1 - Math.max(0, Math.min(1, s.grenadeReadyRatio))) * GRENADE_COOLDOWN_SEC)
+		);
+		setTextIfChanged(this.grenadeLabel, fragReady ? 'G Frag' : `G ${fragSec}s`);
 		const fragScale = `scaleX(${Math.max(0, Math.min(1, s.grenadeReadyRatio)).toFixed(3)})`;
 		if (this.grenadeFill.style.transform !== fragScale) {
 			this.grenadeFill.style.transform = fragScale;
