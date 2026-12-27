@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SW_ARROW_CATALOG } from '#lib/games/space-waves/progression/economy.js';
 import {
 	createSwSpriteDataUri,
 	SW_GAMEPLAY_SPRITE_KEYS,
@@ -10,11 +11,33 @@ const ALL_KEYS = Object.keys(SW_SVG_DEFS) as SwSpriteKey[];
 
 describe('Space Waves SVG asset hygiene', () => {
 	it('contains all expected arrow, hazard, FX, and UI keys', () => {
-		expect(ALL_KEYS.length).toBeGreaterThanOrEqual(36);
+		expect(ALL_KEYS.length).toBeGreaterThanOrEqual(56);
 		expect(SW_GAMEPLAY_SPRITE_KEYS).toContain('arrow_classic');
+		expect(SW_GAMEPLAY_SPRITE_KEYS).toContain('arrow_spinner');
 		expect(SW_GAMEPLAY_SPRITE_KEYS).toContain('obs_saw_gear');
+		expect(SW_GAMEPLAY_SPRITE_KEYS).toContain('obs_spike_cluster');
+		expect(SW_GAMEPLAY_SPRITE_KEYS).toContain('obs_orb_mine');
+		expect(SW_GAMEPLAY_SPRITE_KEYS).toContain('obs_star_coin');
 		expect(SW_GAMEPLAY_SPRITE_KEYS).toContain('obs_diamond');
 		expect(SW_GAMEPLAY_SPRITE_KEYS).toContain('fx_glow_radial');
+		expect(ALL_KEYS).toContain('ui_home');
+		expect(ALL_KEYS).toContain('ui_pause');
+		expect(ALL_KEYS).toContain('ui_play');
+		expect(ALL_KEYS).toContain('ui_restart');
+		expect(ALL_KEYS).toContain('ui_settings');
+		expect(ALL_KEYS).toContain('ui_sound_off');
+		expect(ALL_KEYS).toContain('ui_sound_on');
+		expect(ALL_KEYS).toContain('ui_back_arrow');
+		expect(ALL_KEYS).toContain('ui_check_equipped');
+	});
+
+	it('maps all 18 catalog arrows to 18 unique spriteKeys', () => {
+		expect(SW_ARROW_CATALOG.length).toBe(18);
+		const keys = new Set(SW_ARROW_CATALOG.map((item) => item.spriteKey));
+		expect(keys.size).toBe(18);
+		for (const item of SW_ARROW_CATALOG) {
+			expect(SW_SVG_DEFS[item.spriteKey]).toBeDefined();
+		}
 	});
 
 	it('has zero <filter>, <text>, font-family, or external URLs', () => {

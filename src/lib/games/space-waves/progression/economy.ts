@@ -17,7 +17,7 @@ import type {
 export const SPECIAL_WORLD_ID = 'special';
 export const SPECIAL_WORLD_COST = 2000;
 
-/** 18 arrows (unique silhouettes completed in Phase 3 Task 6). */
+/** 18 arrows, each backed by its own distinct SVG silhouette. */
 export const SW_ARROW_CATALOG: readonly SwArrowItem[] = [
 	{ id: 'classic', name: 'Classic', spriteKey: 'arrow_classic', source: 'free', cost: 0 },
 	{ id: 'cyber', name: 'Cyber', spriteKey: 'arrow_cyber', source: 'shop', cost: 500 },
@@ -26,25 +26,25 @@ export const SW_ARROW_CATALOG: readonly SwArrowItem[] = [
 	{
 		id: 'dart',
 		name: 'Dart',
-		spriteKey: 'arrow_classic',
+		spriteKey: 'arrow_dart',
 		source: 'level',
 		cost: 0,
 		unlockLevel: 5
 	},
 	{ id: 'nova', name: 'Nova', spriteKey: 'arrow_nova', source: 'shop', cost: 1200 },
 	{ id: 'phantom', name: 'Phantom', spriteKey: 'arrow_phantom', source: 'shop', cost: 1500 },
-	{ id: 'droplet', name: 'Droplet', spriteKey: 'arrow_comet', source: 'shop', cost: 1600 },
+	{ id: 'droplet', name: 'Droplet', spriteKey: 'arrow_droplet', source: 'shop', cost: 1600 },
 	{ id: 'mecha', name: 'Mecha', spriteKey: 'arrow_mecha', source: 'shop', cost: 1800 },
-	{ id: 'kite', name: 'Kite', spriteKey: 'arrow_plasma', source: 'shop', cost: 2000 },
+	{ id: 'kite', name: 'Kite', spriteKey: 'arrow_kite', source: 'shop', cost: 2000 },
 	{ id: 'comet', name: 'Comet', spriteKey: 'arrow_comet', source: 'shop', cost: 2200 },
-	{ id: 'reticle', name: 'Reticle', spriteKey: 'arrow_cyber', source: 'shop', cost: 2400 },
+	{ id: 'reticle', name: 'Reticle', spriteKey: 'arrow_reticle', source: 'shop', cost: 2400 },
 	{ id: 'pixel', name: 'Pixel', spriteKey: 'arrow_pixel', source: 'shop', cost: 2600 },
-	{ id: 'triorb', name: 'Tri-Orb', spriteKey: 'arrow_phantom', source: 'shop', cost: 2900 },
+	{ id: 'triorb', name: 'Tri-Orb', spriteKey: 'arrow_triorb', source: 'shop', cost: 2900 },
 	{ id: 'ghost', name: 'Ghost', spriteKey: 'arrow_ghost', source: 'shop', cost: 3200 },
 	{
 		id: 'shuriken',
 		name: 'Shuriken',
-		spriteKey: 'arrow_viper',
+		spriteKey: 'arrow_shuriken',
 		source: 'level',
 		cost: 0,
 		unlockLevel: 10,
@@ -53,7 +53,7 @@ export const SW_ARROW_CATALOG: readonly SwArrowItem[] = [
 	{
 		id: 'rocket',
 		name: 'Rocket',
-		spriteKey: 'arrow_mecha',
+		spriteKey: 'arrow_rocket',
 		source: 'level',
 		cost: 0,
 		unlockLevel: 15,
@@ -62,7 +62,7 @@ export const SW_ARROW_CATALOG: readonly SwArrowItem[] = [
 	{
 		id: 'spinner',
 		name: 'Spinner',
-		spriteKey: 'arrow_nova',
+		spriteKey: 'arrow_spinner',
 		source: 'level',
 		cost: 0,
 		unlockLevel: 25,

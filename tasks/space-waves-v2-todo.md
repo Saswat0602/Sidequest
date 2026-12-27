@@ -144,11 +144,11 @@ Plan doc: [tasks/space-waves-v2-plan.md](./space-waves-v2-plan.md)
 **Description:** Extract `obs_spike_cluster`, `obs_orb_mine`, `obs_star_coin`, and UI action icons from `dev/skywaves/Space Waves SVG Asset Pack1.html`. Author 8 crisp new geometric Arrow SVGs (dart, droplet, reticle, tri-orb, kite, shuriken, rocket, spinner) so all **18 arrows** have distinct silhouettes. Update `assets.test.ts` hygiene guard.
 
 **Acceptance criteria:**
-- [ ] Zero `<filter>`, zero `<text>`, zero external fonts, globally unique `sw-` IDs across all SVGs.
-- [ ] All 18 arrow entries in `SW_ARROW_CATALOG` map to 18 distinct `spriteKey`s.
+- [x] Zero `<filter>`, zero `<text>`, zero external fonts, globally unique `sw-` IDs across all SVGs.
+- [x] All 18 arrow entries in `SW_ARROW_CATALOG` map to 18 distinct `spriteKey`s.
 
 **Verification:**
-- [ ] `npx vitest run tests/unit/space-waves/assets.test.ts`
+- [x] `npx vitest run tests/unit/space-waves/assets.test.ts`
 
 **Dependencies:** Task 2
 
