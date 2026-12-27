@@ -1,0 +1,63 @@
+{
+	"id": "w1-01",
+	"worldId": "world1",
+	"index": 1,
+	"name": "First Ignition",
+	"difficulty": "green",
+	"speedTier": 1,
+	"waveMode": "normal",
+	"allowSafeSlide": true,
+	"bpm": 128,
+	"musicTrackId": "bgm_deep_space",
+	"lengthBlocks": 210,
+	"spawnY": 6,
+	"obstacles": [
+		{ "id": "b1", "type": "block", "x": 18, "y": 0, "w": 6, "h": 4, "slideable": true },
+		{ "id": "b2", "type": "block", "x": 32, "y": 8, "w": 6, "h": 4, "slideable": true },
+		{
+			"id": "s1",
+			"type": "slope45",
+			"x": 46,
+			"y": 0,
+			"w": 4,
+			"h": 4,
+			"orientation": "tl",
+			"slideable": true
+		},
+		{
+			"id": "s2",
+			"type": "slope45",
+			"x": 46,
+			"y": 8,
+			"w": 4,
+			"h": 4,
+			"orientation": "br",
+			"slideable": true
+		},
+		{ "id": "sp1", "type": "spike", "x": 62, "y": 0.5, "w": 1, "h": 1, "orientation": "up" },
+		{ "id": "saw1", "type": "saw", "x": 78, "y": 6, "r": 1.4 },
+		{ "id": "d1", "type": "diamond", "x": 78, "y": 9.2, "r": 0.45 },
+		{
+			"id": "msaw1",
+			"type": "movingSaw",
+			"x": 102,
+			"y": 6,
+			"r": 1.2,
+			"motion": { "kind": "linear", "axis": "y", "amp": 2.4, "freqHz": 0.45, "phase": 0 }
+		},
+		{ "id": "b3", "type": "block", "x": 124, "y": 0, "w": 8, "h": 3.5, "slideable": true },
+		{ "id": "b4", "type": "block", "x": 124, "y": 8.5, "w": 8, "h": 3.5, "slideable": true },
+		{ "id": "d2", "type": "diamond", "x": 128, "y": 6, "r": 0.45 },
+		{ "id": "b5", "type": "block", "x": 152, "y": 0, "w": 10, "h": 4, "slideable": true },
+		{ "id": "b6", "type": "block", "x": 152, "y": 8, "w": 10, "h": 4, "slideable": true },
+		{
+			"id": "msaw2",
+			"type": "movingSaw",
+			"x": 182,
+			"y": 6,
+			"r": 1.1,
+			"motion": { "kind": "orbit", "orbitRadius": 2.2, "freqHz": 0.35, "phase": 0 }
+		},
+		{ "id": "fin", "type": "finishLine", "x": 210, "y": 0, "w": 1, "h": 12 }
+	]
+}

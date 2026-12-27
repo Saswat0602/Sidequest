@@ -26,11 +26,12 @@ export class WaveFixedAccumulator {
 		else if (clamped > MAX_FRAME_DT) clamped = MAX_FRAME_DT;
 		this.accumulator += clamped;
 
-		while (this.accumulator >= FIXED_DT) {
+		while (this.accumulator + 1e-9 >= FIXED_DT) {
 			this.simTimeSec += FIXED_DT;
 			onFixedTick(this.simTimeSec, FIXED_DT);
 			this.accumulator -= FIXED_DT;
 		}
+		if (this.accumulator < 0) this.accumulator = 0;
 		return this.accumulator / FIXED_DT;
 	}
 }

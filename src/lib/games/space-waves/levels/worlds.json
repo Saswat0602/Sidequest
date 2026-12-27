@@ -1,0 +1,107 @@
+[
+	{
+		"id": "world1",
+		"name": "Deep Space",
+		"allowSafeSlide": true,
+		"unlockCostDiamonds": 0,
+		"theme": {
+			"id": "deep-space",
+			"bgTop": 461594,
+			"bgBottom": 1055546,
+			"wallFill": 1187128,
+			"wallStroke": 58879,
+			"hazardFill": 16777215,
+			"hazardGlow": 58879,
+			"accentColor": 58879,
+			"parallaxStyle": "stars"
+		},
+		"levelIds": [
+			"w1-01",
+			"w1-02",
+			"w1-03",
+			"w1-04",
+			"w1-05",
+			"w1-06",
+			"w1-07",
+			"w1-08",
+			"w1-09",
+			"w1-10"
+		]
+	},
+	{
+		"id": "world2",
+		"name": "Neon Grid",
+		"allowSafeSlide": true,
+		"unlockCostDiamonds": 0,
+		"theme": {
+			"id": "neon-grid",
+			"bgTop": 1181732,
+			"bgBottom": 2363462,
+			"wallFill": 1840688,
+			"wallStroke": 16724916,
+			"hazardFill": 65470,
+			"hazardGlow": 16724916,
+			"accentColor": 65470,
+			"parallaxStyle": "grid"
+		},
+		"levelIds": [
+			"w2-01",
+			"w2-02",
+			"w2-03",
+			"w2-04",
+			"w2-05",
+			"w2-06",
+			"w2-07",
+			"w2-08",
+			"w2-09",
+			"w2-10"
+		]
+	},
+	{
+		"id": "world3",
+		"name": "Lava Core",
+		"allowSafeSlide": false,
+		"unlockCostDiamonds": 0,
+		"theme": {
+			"id": "lava-core",
+			"bgTop": 1705735,
+			"bgBottom": 3673355,
+			"wallFill": 2886411,
+			"wallStroke": 16733440,
+			"hazardFill": 16750848,
+			"hazardGlow": 16720384,
+			"accentColor": 16733440,
+			"parallaxStyle": "embers"
+		},
+		"levelIds": [
+			"w3-01",
+			"w3-02",
+			"w3-03",
+			"w3-04",
+			"w3-05",
+			"w3-06",
+			"w3-07",
+			"w3-08",
+			"w3-09",
+			"w3-10"
+		]
+	},
+	{
+		"id": "special",
+		"name": "Singularity",
+		"allowSafeSlide": true,
+		"unlockCostDiamonds": 2000,
+		"theme": {
+			"id": "singularity",
+			"bgTop": 263176,
+			"bgBottom": 657940,
+			"wallFill": 986898,
+			"wallStroke": 16777215,
+			"hazardFill": 16766720,
+			"hazardGlow": 16766720,
+			"accentColor": 16766720,
+			"parallaxStyle": "void"
+		},
+		"levelIds": ["sp-01", "sp-02", "sp-03", "sp-04", "sp-05"]
+	}
+]
