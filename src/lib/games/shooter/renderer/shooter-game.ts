@@ -167,18 +167,52 @@ export function createShooterGame(): PlayableGame {
 		if (events.firedWeapon) {
 			const spec = WEAPON_SPECS[events.firedWeapon];
 			if (!muted) platformAudio.play('shooter', spec.audioCue, { pan: panForX(events.firedX) });
-			scene?.triggerMuzzleFlash(events.firedWeapon === 'railgun' ? 0.095 : 0.06);
+			const recoilPx =
+				events.firedWeapon === 'railgun'
+					? 9
+					: events.firedWeapon === 'shotgun'
+						? 7
+						: events.firedWeapon === 'smg'
+							? 2.8
+							: 4.5;
+			scene?.triggerMuzzleFlash(events.firedWeapon === 'railgun' ? 0.095 : 0.06, recoilPx);
 			scene?.triggerShake(spec.screenShake, 0.09);
 		}
 		if (events.dryClicked && !muted) platformAudio.play('shooter', 'dry_click');
 		if (events.reloaded && !muted) platformAudio.play('shooter', 'reload');
+		if (events.activeReloadSuccess) {
+			if (!muted) {
+				platformAudio.playSynthTone({
+					fromFreq: 560,
+					toFreq: 880,
+					durationSec: 0.14,
+					volume: 0.25,
+					type: 'triangle'
+				});
+			}
+			const p = sim.getSnapshot().player;
+			scene?.emitSparks(p.x, p.y, 12, 180, 0xfef08a);
+		}
+		if (events.activeReloadFailed && !muted) {
+			platformAudio.play('shooter', 'dry_click', { rate: 0.72 });
+		}
 		if (events.dodged && !muted) platformAudio.play('shooter', 'dodge_roll');
 		if (events.hitEnemy && !muted) {
-			platformAudio.play('shooter', 'hit_marker', { pan: panForX(events.hitX), velocity: 0.7 });
+			platformAudio.play('shooter', 'hit_marker', {
+				pan: panForX(events.hitX),
+				velocity: 0.7,
+				combo: sim.getSummary().comboCount
+			});
 		}
 		if (events.critKill) {
-			if (!muted) platformAudio.play('shooter', 'crit_kill', { pan: panForX(events.critKillX) });
-			hitstopRemaining = Math.max(hitstopRemaining, 0.022);
+			if (!muted) {
+				platformAudio.play('shooter', 'crit_kill', {
+					pan: panForX(events.critKillX),
+					combo: sim.getSummary().comboCount
+				});
+			}
+			const isRail = sim.getSummary().activeWeapon === 'railgun';
+			hitstopRemaining = Math.max(hitstopRemaining, isRail ? 0.048 : 0.032);
 		}
 		if (events.barrelExploded) {
 			if (!muted) platformAudio.play('shooter', 'barrel_explode', { pan: panForX(events.barrelX) });
@@ -190,14 +224,14 @@ export function createShooterGame(): PlayableGame {
 						: 0xdb8c5a;
 			scene?.emitSparks(events.barrelX, events.barrelY, 18, 280, sparkColor);
 			scene?.triggerShake(events.barrelKind === 'fuel' ? 9 : 6.5, 0.2);
-			hitstopRemaining = Math.max(hitstopRemaining, events.barrelKind === 'fuel' ? 0.032 : 0.02);
+			hitstopRemaining = Math.max(hitstopRemaining, events.barrelKind === 'fuel' ? 0.042 : 0.03);
 		}
 		if (events.grenadeExploded) {
 			if (!muted)
 				platformAudio.play('shooter', 'barrel_explode', { pan: panForX(events.grenadeX) });
 			scene?.emitSparks(events.grenadeX, events.grenadeY, 22, 310, 0xe8a44a);
 			scene?.triggerShake(8.5, 0.18);
-			hitstopRemaining = Math.max(hitstopRemaining, 0.035);
+			hitstopRemaining = Math.max(hitstopRemaining, 0.045);
 		}
 		if (events.pickedUp && !muted) platformAudio.play('shooter', 'pickup_ammo');
 		if (events.waveCleared && !muted) platformAudio.play('shooter', 'wave_clear');

@@ -162,13 +162,13 @@ Source plan: [`tasks/shooter-v2-plan.md`](./shooter-v2-plan.md)
 
 **Acceptance criteria:**
 
-- [ ] Railgun draws a clipped cover-aware sightline matching its exact hitscan trajectory.
-- [ ] Pressing `E` inside the active reload window snaps reload complete immediately with chime & visual pulse; missing briefly locks reload attempt.
-- [ ] Subtle hit-stop (`30–55 ms`) triggers on shotgun multi-kills, barrel detonations, and Railgun crits.
+- [x] Railgun draws a clipped cover-aware sightline matching its exact hitscan trajectory.
+- [x] Pressing `E` inside the active reload window snaps reload complete immediately with chime & visual pulse; missing briefly locks reload attempt.
+- [x] Subtle hit-stop (`30–55 ms`) triggers on shotgun multi-kills, barrel detonations, and Railgun crits.
 
 **Verification:**
 
-- [ ] Tests pass: `npm run verify:game -- shooter --unit-only`
+- [x] Tests pass: `npm run verify:game -- shooter --unit-only`
 
 **Dependencies:** Task S5
 
@@ -185,7 +185,7 @@ Source plan: [`tasks/shooter-v2-plan.md`](./shooter-v2-plan.md)
 
 ### Checkpoint 2: After Tasks S4–S6
 
-- [ ] `npm run verify:game -- shooter` passes
+- [x] `npm run verify:game -- shooter` passes
 - [ ] Visual screenshot check confirms decals, spawn rings, Sniper sightline, Grenade ring & Railgun aim line
 
 ---

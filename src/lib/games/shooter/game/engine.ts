@@ -81,6 +81,8 @@ export class ShooterSimulation {
 		fireCooldown: 0,
 		reloadTimer: 0,
 		reloadTotal: 1,
+		activeReloadAttempted: false,
+		empoweredMag: false,
 		rollTimer: 0,
 		rollCooldown: 0,
 		rollDirX: 1,
@@ -293,6 +295,8 @@ export class ShooterSimulation {
 			infiniteReserve: true,
 			reloading: false,
 			reloadProgress: 0,
+			activeReloadLocked: false,
+			empoweredMag: false,
 			cooldown: 0,
 			rollReadyRatio: 1,
 			grenadeReadyRatio: 1,
@@ -310,6 +314,8 @@ export class ShooterSimulation {
 		this.playerRt.fireCooldown = 0;
 		this.playerRt.reloadTimer = 0;
 		this.playerRt.reloadTotal = 1;
+		this.playerRt.activeReloadAttempted = false;
+		this.playerRt.empoweredMag = false;
 		this.playerRt.rollTimer = 0;
 		this.playerRt.rollCooldown = 0;
 		this.playerRt.iframesTimer = 0;
@@ -463,6 +469,8 @@ export class ShooterSimulation {
 		this.summary.infiniteReserve = spec.infiniteReserve;
 		this.summary.reloading = this.player.reloading;
 		this.summary.reloadProgress = this.player.reloadProgress;
+		this.summary.activeReloadLocked = this.player.activeReloadLocked;
+		this.summary.empoweredMag = this.player.empoweredMag;
 		this.summary.cooldown = this.playerRt.fireCooldown;
 		this.summary.rollReadyRatio = this.player.rollCooldownRatio;
 		this.summary.grenadeReadyRatio = this.player.grenadeCooldownRatio;

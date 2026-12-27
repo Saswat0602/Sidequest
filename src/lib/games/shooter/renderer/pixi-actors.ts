@@ -116,11 +116,19 @@ export class ShooterActorSprites {
 
 	refreshTextures(renderer: Renderer, palette: ShooterPalette): void {
 		const next = bakeShooterAtlas(renderer, palette);
+		this.grenadeBody.texture =
+			this.grenadeRing.texture =
+			this.grenadeShadow.texture =
+				Texture.EMPTY;
 		this.atlas?.destroy();
 		this.atlas = next;
 	}
 
 	destroyTextures(): void {
+		this.grenadeBody.texture =
+			this.grenadeRing.texture =
+			this.grenadeShadow.texture =
+				Texture.EMPTY;
 		this.atlas?.destroy();
 		this.atlas = null;
 	}
@@ -136,7 +144,8 @@ export class ShooterActorSprites {
 		x: number,
 		y: number,
 		palette: ShooterPalette,
-		flash: number
+		flash: number,
+		recoilOffset = 0
 	): number {
 		const atlas = this.atlas;
 		if (!atlas) return 0;
@@ -178,12 +187,14 @@ export class ShooterActorSprites {
 			this.sparkSprites[i].visible = false;
 		this.player.update(
 			atlas,
+			snap.arena,
 			snap.player,
 			x,
 			y,
 			palette,
 			flash,
-			snap.summary.phase === 'playing' || snap.summary.phase === 'wave-clear'
+			snap.summary.phase === 'playing' || snap.summary.phase === 'wave-clear',
+			recoilOffset
 		);
 		return visible;
 	}

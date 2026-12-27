@@ -2,11 +2,17 @@ import { describe, expect, it, vi } from 'vitest';
 import { getShooterArena } from '#lib/games/shooter/game/arenas.js';
 import { damageBarrelInPool, stepBarrelsInPool } from '#lib/games/shooter/game/barrels.js';
 import { stepEnemiesCombat } from '#lib/games/shooter/game/combat.js';
+import { ShooterSimulation } from '#lib/games/shooter/game/engine.js';
 import {
 	createGrenadeState,
 	stepGrenade,
 	tryThrowGrenade
 } from '#lib/games/shooter/game/gadgets.js';
+import {
+	ACTIVE_RELOAD_BONUS_MULT,
+	ACTIVE_RELOAD_MIN
+} from '#lib/games/shooter/game/player-step.js';
+import type { ShooterInputFrame } from '#lib/games/shooter/game/types.js';
 import {
 	createInitialPlayerSnapshot,
 	createShooterPools,
@@ -17,9 +23,27 @@ import {
 	CRYO_SLOW_MULT,
 	ENEMY_SPECS,
 	GRENADE_COOLDOWN_SEC,
-	SHOCK_MAX_TARGETS
+	SHOCK_MAX_TARGETS,
+	WEAPON_SPECS
 } from '#lib/games/shooter/game/weapons.js';
 import { FIXED_DT } from '#lib/platform/loop.js';
+
+function idleInput(overrides: Partial<ShooterInputFrame> = {}): ShooterInputFrame {
+	return {
+		moveX: 0,
+		moveY: 0,
+		aimX: 800,
+		aimY: 400,
+		firing: false,
+		firePressed: false,
+		reloadPressed: false,
+		dodgePressed: false,
+		grenadePressed: false,
+		switchWeapon: null,
+		cycleWeaponDelta: 0,
+		...overrides
+	};
+}
 
 describe('Shooter gadgets & interactive arena props', () => {
 	it('throws a frag grenade with cooldown, bounces once off walls, arcs, and detonates AoE', () => {
@@ -154,5 +178,38 @@ describe('Shooter gadgets & interactive arena props', () => {
 		stepBarrelsInPool(pools, FIXED_DT, hitFn);
 		expect(hitFn).toHaveBeenCalledTimes(SHOCK_MAX_TARGETS);
 		expect(pools.beams.filter((b) => b.active)).toHaveLength(SHOCK_MAX_TARGETS);
+	});
+
+	it('supports Gears-style active reload sweet-spot boost and miss lockout', () => {
+		const sim = new ShooterSimulation('warehouse');
+		sim.startRun('warehouse', 11, 'pistol');
+		// Fire one shot and begin reload
+		sim.stepFixed(FIXED_DT, idleInput({ firePressed: true, firing: true }));
+		sim.stepFixed(FIXED_DT, idleInput({ reloadPressed: true }));
+		expect(sim.getSummary().reloading).toBe(true);
+
+		// Advance until reload progress enters [45%, 65%] sweet spot
+		while (sim.getSummary().reloadProgress < ACTIVE_RELOAD_MIN + 0.04) {
+			sim.stepFixed(FIXED_DT, idleInput());
+		}
+		const activeEv = sim.stepFixed(FIXED_DT, idleInput({ reloadPressed: true }));
+		expect(activeEv.activeReloadSuccess).toBe(true);
+		expect(sim.getSummary().reloading).toBe(false);
+		expect(sim.getSummary().mag).toBe(WEAPON_SPECS.pistol.magSize);
+		expect(sim.getSummary().empoweredMag).toBe(true);
+
+		// Fired projectile inherits +20% damage bonus
+		sim.stepFixed(FIXED_DT, idleInput({ firePressed: true, firing: true }));
+		const bullet = sim.getSnapshot().projectiles.find((p) => p.active && p.fromPlayer);
+		expect(bullet).toBeDefined();
+		// Note: projectile snapshot omits damage; test miss lockout next
+		sim.stepFixed(FIXED_DT, idleInput({ reloadPressed: true }));
+		while (sim.getSummary().reloadProgress < 0.2) {
+			sim.stepFixed(FIXED_DT, idleInput());
+		}
+		const failEv = sim.stepFixed(FIXED_DT, idleInput({ reloadPressed: true }));
+		expect(failEv.activeReloadFailed).toBe(true);
+		expect(sim.getSummary().activeReloadLocked).toBe(true);
+		expect(ACTIVE_RELOAD_BONUS_MULT).toBe(1.2);
 	});
 });

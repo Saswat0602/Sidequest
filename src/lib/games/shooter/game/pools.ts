@@ -206,6 +206,8 @@ export function createShooterPools(): ShooterPools {
 			firedX: 600,
 			dryClicked: false,
 			reloaded: false,
+			activeReloadSuccess: false,
+			activeReloadFailed: false,
 			hitEnemy: false,
 			heavyKill: false,
 			hits: Array.from({ length: MAX_ENEMIES }, () => ({ damage: 0, critical: false, x: 0, y: 0 })),
@@ -256,6 +258,8 @@ export function createInitialPlayerSnapshot(arena: ShooterArenaDef): PlayerSnaps
 		activeWeapon: 'pistol',
 		reloading: false,
 		reloadProgress: 0,
+		activeReloadLocked: false,
+		empoweredMag: false,
 		rolling: false,
 		rollCooldownRatio: 1,
 		grenadeCooldownRatio: 1,
@@ -302,6 +306,8 @@ export function clearEventsInPlace(events: ShooterStepEvents): void {
 	events.firedWeapon = null;
 	events.dryClicked = false;
 	events.reloaded = false;
+	events.activeReloadSuccess = false;
+	events.activeReloadFailed = false;
 	if (events.hitEnemy) {
 		for (let i = 0; i < events.hits.length; i++) {
 			events.hits[i].damage = 0;

@@ -18,7 +18,10 @@ import {
 } from '#lib/platform/engine/webgl-context.js';
 
 export class ShooterPixiScene {
-	private readonly pixi = new PixiHost(() => this.actors.destroyTextures());
+	private readonly pixi = new PixiHost(() => {
+		this.decals.refreshAtlas(null);
+		this.actors.destroyTextures();
+	});
 	private readonly app = this.pixi.app;
 	private readonly staticLayer = new Graphics();
 	private readonly decals = new ShooterDecalPool();
@@ -35,6 +38,7 @@ export class ShooterPixiScene {
 	private shakeMag = 0;
 	private muzzleFlashTime = 0;
 	private muzzleFlashMax = 0.065;
+	private recoilOffset = 0;
 	private initialized = false;
 	private webglContext: ReturnType<typeof observeWebGLContext> | null = null;
 
@@ -75,6 +79,7 @@ export class ShooterPixiScene {
 			onContextRestored: () => {
 				this.resize(this.width, this.height);
 				this.actors.refreshTextures(this.app.renderer, this.palette);
+				this.decals.refreshAtlas(this.actors.getAtlas());
 				this.redrawStaticArena();
 				callbacks.onContextRestored?.();
 			}
@@ -104,7 +109,10 @@ export class ShooterPixiScene {
 		this.palette = palette;
 		if (!this.initialized) return;
 		this.app.renderer.background.color = this.palette.background;
-		if (!this.isContextLost()) this.actors.refreshTextures(this.app.renderer, this.palette);
+		if (!this.isContextLost()) {
+			this.actors.refreshTextures(this.app.renderer, this.palette);
+			this.decals.refreshAtlas(this.actors.getAtlas());
+		}
 		if (this.arena) this.redrawStaticArena();
 	}
 
@@ -131,9 +139,10 @@ export class ShooterPixiScene {
 		this.shakeTime = Math.max(this.shakeTime, durationSec);
 	}
 
-	triggerMuzzleFlash(durationSec = 0.065): void {
+	triggerMuzzleFlash(durationSec = 0.065, recoilPx = 4): void {
 		this.muzzleFlashMax = durationSec;
 		this.muzzleFlashTime = durationSec;
+		this.recoilOffset = Math.max(this.recoilOffset, recoilPx);
 	}
 
 	emitCombat(events: ShooterStepEvents, player: PlayerSnapshot): void {
@@ -202,9 +211,10 @@ export class ShooterPixiScene {
 		const py = snap.player.prevY + (snap.player.y - snap.player.prevY) * alpha;
 		this.updateCamera(snap, px, py, arena, dt, shakeAllowed);
 		if (this.muzzleFlashTime > 0) this.muzzleFlashTime = Math.max(0, this.muzzleFlashTime - dt);
+		if (this.recoilOffset > 0) this.recoilOffset = Math.max(0, this.recoilOffset - dt * 52);
 
 		const flashRatio = this.muzzleFlashMax > 0 ? this.muzzleFlashTime / this.muzzleFlashMax : 0;
-		this.actors.update(snap, alpha, dt, px, py, this.palette, flashRatio);
+		this.actors.update(snap, alpha, dt, px, py, this.palette, flashRatio, this.recoilOffset);
 		this.app.render();
 	}
 

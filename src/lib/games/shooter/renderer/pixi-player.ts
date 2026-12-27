@@ -1,5 +1,8 @@
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
-import type { PlayerSnapshot } from '#lib/games/shooter/game/types.js';
+import { clipRayToArenaAndCovers } from '#lib/games/shooter/game/collision.js';
+import { ACTIVE_RELOAD_MAX, ACTIVE_RELOAD_MIN } from '#lib/games/shooter/game/player-step.js';
+import type { PlayerSnapshot, ShooterArenaDef } from '#lib/games/shooter/game/types.js';
+import { PLAYER_RADIUS, WEAPON_SPECS } from '#lib/games/shooter/game/weapons.js';
 import {
 	applyAtlasTexture,
 	RELOAD_STEPS,
@@ -8,6 +11,8 @@ import {
 import { MUZZLE_DISTANCE } from '#lib/games/shooter/renderer/pixi-entities.js';
 import type { ShooterPalette } from '#lib/games/shooter/renderer/pixi-palette.js';
 import { createLineSprite, positionLineSprite } from '#lib/platform/engine/pixi-line.js';
+
+const sightEndScratch = { x: 0, y: 0 };
 
 export class ShooterPlayerSprites {
 	readonly root = new Container();
@@ -25,6 +30,7 @@ export class ShooterPlayerSprites {
 	private readonly reticle = new Sprite(Texture.EMPTY);
 	private readonly reload = new Sprite(Texture.EMPTY);
 	private readonly reticleReload = new Sprite(Texture.EMPTY);
+	private readonly reloadSweetSpot = new Graphics();
 
 	constructor() {
 		this.body.anchor.set(0.5);
@@ -32,7 +38,17 @@ export class ShooterPlayerSprites {
 		this.reload.anchor.set(0.5);
 		this.reticleReload.anchor.set(0.5);
 		this.reticleReload.scale.set(17 / 24);
-		this.sight.alpha = 0.26;
+		this.sight.alpha = 0.28;
+		this.reloadSweetSpot
+			.arc(
+				0,
+				0,
+				24,
+				Math.PI * 2 * ACTIVE_RELOAD_MIN - Math.PI / 2,
+				Math.PI * 2 * ACTIVE_RELOAD_MAX - Math.PI / 2
+			)
+			.stroke({ width: 4.5, color: 0xfef08a, alpha: 0.95 });
+		this.reloadSweetSpot.visible = false;
 		this.root.addChild(
 			this.dodge,
 			this.shield,
@@ -40,6 +56,7 @@ export class ShooterPlayerSprites {
 			this.body,
 			this.muzzle,
 			this.reload,
+			this.reloadSweetSpot,
 			this.reticle,
 			this.reticleReload
 		);
@@ -47,18 +64,23 @@ export class ShooterPlayerSprites {
 
 	update(
 		atlas: ReturnType<typeof bakeShooterAtlas>,
+		arena: ShooterArenaDef,
 		player: PlayerSnapshot,
 		x: number,
 		y: number,
 		palette: ShooterPalette,
 		flash: number,
-		aiming: boolean
+		aiming: boolean,
+		recoilOffset = 0
 	): void {
 		const hurt = player.hurtFlash > 0.25 ? 2 : 0;
 		const ready = player.rollCooldownRatio >= 1 ? 1 : 0;
+		const cos = Math.cos(player.aimAngle);
+		const sin = Math.sin(player.aimAngle);
 		applyAtlasTexture(this.body, atlas.tiles[atlas.player[player.activeWeapon] + hurt + ready]);
-		this.body.position.set(x, y);
+		this.body.position.set(x - cos * recoilOffset, y - sin * recoilOffset);
 		this.body.rotation = player.aimAngle;
+		this.body.tint = player.empoweredMag ? 0xffe49c : 0xffffff;
 
 		this.dodge.visible = player.rolling;
 		this.dodge.tint = this.shield.tint = palette.playerVisor;
@@ -66,12 +88,13 @@ export class ShooterPlayerSprites {
 		this.dodge.rotation = player.aimAngle;
 		this.shield.visible = player.invulnerable;
 		this.shield.position.set(x, y);
-		this.updateWeaponEffects(player, x, y, palette, flash);
+		this.updateWeaponEffects(arena, player, x, y, palette, flash);
 
 		this.reticle.visible = aiming;
 		applyAtlasTexture(this.reticle, atlas.tiles[atlas.reticle]);
 		this.reticle.position.set(player.aimX, player.aimY);
 		this.reload.visible = player.reloading && player.reloadProgress > 0;
+		this.reloadSweetSpot.visible = this.reload.visible && !player.activeReloadLocked;
 		this.reticleReload.visible = aiming && this.reload.visible;
 		if (!this.reload.visible) return;
 		const step = Math.min(RELOAD_STEPS, Math.ceil(player.reloadProgress * RELOAD_STEPS));
@@ -79,10 +102,14 @@ export class ShooterPlayerSprites {
 		applyAtlasTexture(this.reload, ring);
 		applyAtlasTexture(this.reticleReload, ring);
 		this.reload.position.set(x, y);
+		this.reload.tint = player.activeReloadLocked ? 0xe05a55 : 0xffffff;
+		this.reloadSweetSpot.position.set(x, y);
 		this.reticleReload.position.set(player.aimX, player.aimY);
+		this.reticleReload.tint = player.activeReloadLocked ? 0xe05a55 : 0xffffff;
 	}
 
 	private updateWeaponEffects(
+		arena: ShooterArenaDef,
 		player: PlayerSnapshot,
 		x: number,
 		y: number,
@@ -94,10 +121,36 @@ export class ShooterPlayerSprites {
 		const distance = MUZZLE_DISTANCE[player.activeWeapon];
 		const muzzleX = x + cos * distance;
 		const muzzleY = y + sin * distance;
-		this.sight.visible = player.activeWeapon === 'railgun' || player.activeWeapon === 'pistol';
+		const isRail = player.activeWeapon === 'railgun';
+		this.sight.visible = isRail || player.activeWeapon === 'pistol';
 		if (this.sight.visible) {
-			this.sight.tint = palette.spawnGate;
-			positionLineSprite(this.sight, muzzleX, muzzleY, muzzleX + cos * 180, muzzleY + sin * 180, 1);
+			if (isRail) {
+				const originX = x + cos * (PLAYER_RADIUS + 8);
+				const originY = y + sin * (PLAYER_RADIUS + 8);
+				clipRayToArenaAndCovers(
+					originX,
+					originY,
+					cos,
+					sin,
+					WEAPON_SPECS.railgun.range,
+					arena,
+					sightEndScratch
+				);
+				this.sight.tint = 0x8cc2eb;
+				this.sight.alpha = 0.42;
+				positionLineSprite(this.sight, originX, originY, sightEndScratch.x, sightEndScratch.y, 1.6);
+			} else {
+				this.sight.tint = palette.spawnGate;
+				this.sight.alpha = 0.24;
+				positionLineSprite(
+					this.sight,
+					muzzleX,
+					muzzleY,
+					muzzleX + cos * 180,
+					muzzleY + sin * 180,
+					1
+				);
+			}
 		}
 		this.muzzle.visible = flash > 0;
 		if (this.muzzle.visible) {

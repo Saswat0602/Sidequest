@@ -121,6 +121,8 @@ export interface PlayerSnapshot {
 	activeWeapon: WeaponId;
 	reloading: boolean;
 	reloadProgress: number;
+	activeReloadLocked: boolean;
+	empoweredMag: boolean;
 	rolling: boolean;
 	rollCooldownRatio: number;
 	grenadeCooldownRatio: number;
@@ -216,6 +218,8 @@ export interface ShooterStepEvents {
 	firedX: number;
 	dryClicked: boolean;
 	reloaded: boolean;
+	activeReloadSuccess: boolean;
+	activeReloadFailed: boolean;
 	hitEnemy: boolean;
 	heavyKill: boolean;
 	hits: { damage: number; critical: boolean; x: number; y: number }[];
@@ -265,6 +269,8 @@ export interface ShooterHudSummary {
 	infiniteReserve: boolean;
 	reloading: boolean;
 	reloadProgress: number;
+	activeReloadLocked: boolean;
+	empoweredMag: boolean;
 	cooldown: number;
 	rollReadyRatio: number;
 	grenadeReadyRatio: number;

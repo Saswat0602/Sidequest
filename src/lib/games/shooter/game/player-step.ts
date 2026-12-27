@@ -22,10 +22,16 @@ import {
 	WEAPON_SPECS
 } from '#lib/games/shooter/game/weapons.js';
 
+export const ACTIVE_RELOAD_MIN = 0.45;
+export const ACTIVE_RELOAD_MAX = 0.65;
+export const ACTIVE_RELOAD_BONUS_MULT = 1.2;
+
 export interface PlayerStepRuntime {
 	fireCooldown: number;
 	reloadTimer: number;
 	reloadTotal: number;
+	activeReloadAttempted: boolean;
+	empoweredMag: boolean;
 	rollTimer: number;
 	rollCooldown: number;
 	rollDirX: number;
@@ -49,9 +55,47 @@ export function tryStartReloadForPlayer(
 
 	rt.reloadTotal = spec.reloadDurationSec * pools.perks.reloadScale;
 	rt.reloadTimer = rt.reloadTotal;
+	rt.activeReloadAttempted = false;
+	rt.empoweredMag = false;
 	player.reloading = true;
 	player.reloadProgress = 0;
+	player.activeReloadLocked = false;
+	player.empoweredMag = false;
 	pools.events.reloaded = true;
+}
+
+function finishReload(player: PlayerSnapshot, pools: ShooterPools, rt: PlayerStepRuntime): void {
+	const spec = WEAPON_SPECS[player.activeWeapon];
+	const state = pools.weaponMags[player.activeWeapon];
+	const needed = pools.perks.capacity(spec.magSize) - state.mag;
+	if (spec.infiniteReserve) {
+		state.mag = pools.perks.capacity(spec.magSize);
+	} else {
+		const take = Math.min(needed, state.reserve);
+		state.mag += take;
+		state.reserve -= take;
+	}
+	player.reloading = false;
+	player.reloadProgress = 0;
+	player.activeReloadLocked = false;
+	rt.reloadTimer = 0;
+	rt.activeReloadAttempted = false;
+}
+
+function tryActiveReload(player: PlayerSnapshot, pools: ShooterPools, rt: PlayerStepRuntime): void {
+	if (rt.activeReloadAttempted || player.reloadProgress < 0.12) return;
+	rt.activeReloadAttempted = true;
+	if (player.reloadProgress >= ACTIVE_RELOAD_MIN && player.reloadProgress <= ACTIVE_RELOAD_MAX) {
+		finishReload(player, pools, rt);
+		rt.empoweredMag = true;
+		player.empoweredMag = true;
+		pools.events.activeReloadSuccess = true;
+		return;
+	}
+	player.activeReloadLocked = true;
+	rt.reloadTimer += 0.18;
+	rt.reloadTotal += 0.18;
+	pools.events.activeReloadFailed = true;
 }
 
 export function stepWeaponAndReload(
@@ -71,13 +115,18 @@ export function stepWeaponAndReload(
 	if (nextWeapon && nextWeapon !== player.activeWeapon) {
 		player.activeWeapon = nextWeapon;
 		rt.reloadTimer = 0;
+		rt.activeReloadAttempted = false;
+		rt.empoweredMag = false;
 		player.reloading = false;
 		player.reloadProgress = 0;
+		player.activeReloadLocked = false;
+		player.empoweredMag = false;
 		rt.fireCooldown = Math.min(rt.fireCooldown, 0.04);
 	}
 
 	if (input.reloadPressed) {
-		tryStartReloadForPlayer(player, pools, rt);
+		if (player.reloading) tryActiveReload(player, pools, rt);
+		else tryStartReloadForPlayer(player, pools, rt);
 	}
 
 	if (!player.reloading) return;
@@ -85,19 +134,7 @@ export function stepWeaponAndReload(
 	player.reloadProgress = Math.min(1, 1 - Math.max(0, rt.reloadTimer) / rt.reloadTotal);
 	if (rt.reloadTimer > 0) return;
 
-	const spec = WEAPON_SPECS[player.activeWeapon];
-	const state = pools.weaponMags[player.activeWeapon];
-	const needed = pools.perks.capacity(spec.magSize) - state.mag;
-	if (spec.infiniteReserve) {
-		state.mag = pools.perks.capacity(spec.magSize);
-	} else {
-		const take = Math.min(needed, state.reserve);
-		state.mag += take;
-		state.reserve -= take;
-	}
-	player.reloading = false;
-	player.reloadProgress = 0;
-	rt.reloadTimer = 0;
+	finishReload(player, pools, rt);
 }
 
 export function stepPlayerMovement(
@@ -199,6 +236,12 @@ export function stepPlayerFire(
 	const muzzleDist = PLAYER_RADIUS + 8;
 	const originX = player.x + Math.cos(player.aimAngle) * muzzleDist;
 	const originY = player.y + Math.sin(player.aimAngle) * muzzleDist;
+	const dmgMult = rt.empoweredMag ? ACTIVE_RELOAD_BONUS_MULT : 1;
+	const baseDamage = Math.round(spec.damage * dmgMult);
+	if (state.mag === 0) {
+		rt.empoweredMag = false;
+		player.empoweredMag = false;
+	}
 
 	if (spec.hitscan) {
 		fireHitscanBeam(
@@ -208,7 +251,7 @@ export function stepPlayerFire(
 			originY,
 			player.aimAngle,
 			spec.range,
-			spec.damage,
+			baseDamage,
 			spec.critMultiplier + pools.perks.critBonus,
 			spec.knockback,
 			rt.shotsFired,
@@ -233,7 +276,7 @@ export function stepPlayerFire(
 			Math.sin(angle) * spec.projectileSpeed,
 			weaponId === 'shotgun' ? 3.8 : 4.2,
 			colorHex,
-			spec.damage,
+			baseDamage,
 			spec.critMultiplier + pools.perks.critBonus,
 			spec.knockback,
 			spec.range,
