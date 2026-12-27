@@ -281,7 +281,8 @@ export function stepPlayerFire(
 			spec.knockback,
 			spec.range,
 			rt.shotsFired,
-			weaponId === 'shotgun'
+			weaponId === 'shotgun',
+			pools.perks.hasRicochet ? 1 : 0
 		);
 	}
 }

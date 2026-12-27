@@ -198,13 +198,13 @@ Source plan: [`tasks/shooter-v2-plan.md`](./shooter-v2-plan.md)
 
 **Acceptance criteria:**
 
-- [ ] All new perks execute deterministically in `src/lib/games/shooter/game/` with flat non-recursive loops.
-- [ ] `Ricochet Slugs` caps bounces at `1` per bullet; `Chain Lightning` caps jumps at `2`.
-- [ ] Perk draft UI highlights synergistic category tags (`OFFENSE`, `TACTICAL`, `SURVIVAL`).
+- [x] All new perks execute deterministically in `src/lib/games/shooter/game/` with flat non-recursive loops.
+- [x] `Ricochet Slugs` caps bounces at `1` per bullet; `Chain Lightning` caps jumps at `2`.
+- [x] Perk draft UI highlights synergistic category tags (`OFFENSE`, `TACTICAL`, `SURVIVAL`).
 
 **Verification:**
 
-- [ ] Tests pass: `npm run test:unit -- tests/unit/shooter/perks.test.ts`
+- [x] Tests pass: `npm run test:unit -- tests/unit/shooter/perks.test.ts`
 
 **Dependencies:** Checkpoint 2
 

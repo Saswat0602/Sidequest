@@ -7,10 +7,12 @@ import {
 } from '#lib/games/shooter/game/barrels.js';
 import {
 	applyDamageToEnemyAt,
+	spawnProjectileInPool,
 	stepEnemiesCombat,
 	stepProjectilesCombat,
 	type CombatCallbacks
 } from '#lib/games/shooter/game/combat.js';
+import { hasLineOfSight } from '#lib/games/shooter/game/collision.js';
 import {
 	createGrenadeState,
 	resetGrenadeState,
@@ -62,6 +64,7 @@ import {
 	ENEMY_SPECS,
 	GRENADE_COOLDOWN_SEC,
 	MAX_BEAMS,
+	MAX_ENEMIES,
 	MAX_EXPLOSIONS,
 	PLAYER_MAX_HP,
 	WEAPON_SPECS
@@ -102,6 +105,8 @@ export class ShooterSimulation {
 	private elapsedMs = 0;
 	private comboCount = 0;
 	private comboTimer = 0;
+	private droneOrbitAngle = 0;
+	private droneFireTimer = 0;
 
 	private spawnIntervalTimer = 0;
 	private spawnGateCursor = 0;
@@ -211,6 +216,8 @@ export class ShooterSimulation {
 		this.elapsedMs = 0;
 		this.comboCount = 0;
 		this.comboTimer = 0;
+		this.droneOrbitAngle = 0;
+		this.droneFireTimer = 0;
 
 		this.spawnGateCursor = 0;
 		this.resetArenaState(false);
@@ -266,6 +273,7 @@ export class ShooterSimulation {
 		});
 		stepProjectilesCombat(this.pools, this.arena, this.player, dt, this.combatCallbacks);
 		stepEnemiesCombat(this.pools, this.arena, this.player, dt, this.combatCallbacks, this.nav);
+		this.stepTacticalDrone(dt);
 		stepPickupsInPool(this.pools, this.player, dt);
 		this.updateWaveProgression(dt);
 		this.syncSummary();
@@ -392,6 +400,10 @@ export class ShooterSimulation {
 		this.kills += 1;
 		if (isCrit) this.critKills += 1;
 		if (fromBarrel) this.barrelKills += 1;
+		const vampHeal = this.pools.perks.vampiricHealAmount;
+		if (vampHeal > 0 && this.kills % 6 === 0) {
+			this.player.hp = Math.min(this.player.maxHp, this.player.hp + vampHeal);
+		}
 		this.comboCount = Math.min(20, this.comboCount + 1);
 		this.comboTimer = COMBO_WINDOW_SEC;
 		const bonus = (isCrit ? 90 : 0) + (fromBarrel ? 110 : 0);
@@ -405,6 +417,55 @@ export class ShooterSimulation {
 				this.player.hp < 55 && this.rng() < 0.45 ? 'medkit' : 'ammo'
 			);
 		}
+	}
+
+	private stepTacticalDrone(dt: number): void {
+		const cd = this.pools.perks.droneCooldownSec;
+		this.player.droneActive = cd > 0;
+		if (cd <= 0) return;
+
+		this.droneOrbitAngle += dt * 2.2;
+		const dx = this.player.x + Math.cos(this.droneOrbitAngle) * 38;
+		const dy = this.player.y + Math.sin(this.droneOrbitAngle) * 38;
+		this.player.droneX = dx;
+		this.player.droneY = dy;
+		this.droneFireTimer = Math.max(0, this.droneFireTimer - dt);
+
+		let bestIdx = -1;
+		let bestDistSq = 460 * 460;
+		for (let i = 0; i < MAX_ENEMIES; i++) {
+			const e = this.pools.enemies[i];
+			if (!e.active || e.spawnTimer > 0) continue;
+			const distSq = (e.x - dx) ** 2 + (e.y - dy) ** 2;
+			if (distSq >= bestDistSq) continue;
+			if (!hasLineOfSight(dx, dy, e.x, e.y, this.arena)) continue;
+			bestDistSq = distSq;
+			bestIdx = i;
+		}
+		if (bestIdx < 0) {
+			this.player.droneAngle = this.droneOrbitAngle + Math.PI * 0.5;
+			return;
+		}
+		const target = this.pools.enemies[bestIdx];
+		const angle = Math.atan2(target.y - dy, target.x - dx);
+		this.player.droneAngle = angle;
+		if (this.droneFireTimer > 0) return;
+		this.droneFireTimer = cd;
+		spawnProjectileInPool(
+			this.pools,
+			true,
+			dx + Math.cos(angle) * 10,
+			dy + Math.sin(angle) * 10,
+			Math.cos(angle) * 860,
+			Math.sin(angle) * 860,
+			3.2,
+			0x94adc2,
+			16 + (this.pools.perks.levels.drone - 1) * 5,
+			1.25,
+			35,
+			520,
+			0
+		);
 	}
 
 	private damagePlayer(amount: number): void {

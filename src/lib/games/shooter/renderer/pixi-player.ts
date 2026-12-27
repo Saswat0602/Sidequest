@@ -31,6 +31,12 @@ export class ShooterPlayerSprites {
 	private readonly reload = new Sprite(Texture.EMPTY);
 	private readonly reticleReload = new Sprite(Texture.EMPTY);
 	private readonly reloadSweetSpot = new Graphics();
+	private readonly drone = new Graphics()
+		.circle(0, 0, 7)
+		.fill({ color: 0x3b4d5e })
+		.stroke({ width: 1.5, color: 0x9cd2ff })
+		.rect(4, -2, 8, 4)
+		.fill({ color: 0x9cd2ff });
 
 	constructor() {
 		this.body.anchor.set(0.5);
@@ -49,12 +55,14 @@ export class ShooterPlayerSprites {
 			)
 			.stroke({ width: 4.5, color: 0xfef08a, alpha: 0.95 });
 		this.reloadSweetSpot.visible = false;
+		this.drone.visible = false;
 		this.root.addChild(
 			this.dodge,
 			this.shield,
 			this.sight,
 			this.body,
 			this.muzzle,
+			this.drone,
 			this.reload,
 			this.reloadSweetSpot,
 			this.reticle,
@@ -88,6 +96,11 @@ export class ShooterPlayerSprites {
 		this.dodge.rotation = player.aimAngle;
 		this.shield.visible = player.invulnerable;
 		this.shield.position.set(x, y);
+		this.drone.visible = player.droneActive;
+		if (player.droneActive) {
+			this.drone.position.set(player.droneX, player.droneY);
+			this.drone.rotation = player.droneAngle;
+		}
 		this.updateWeaponEffects(arena, player, x, y, palette, flash);
 
 		this.reticle.visible = aiming;

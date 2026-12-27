@@ -128,6 +128,10 @@ export interface PlayerSnapshot {
 	grenadeCooldownRatio: number;
 	invulnerable: boolean;
 	hurtFlash: number;
+	droneActive: boolean;
+	droneX: number;
+	droneY: number;
+	droneAngle: number;
 }
 
 export interface EnemySnapshot {

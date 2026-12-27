@@ -66,7 +66,8 @@ export function spawnProjectileInPool(
 	knockback: number,
 	range: number,
 	shotSeq: number,
-	heavy = false
+	heavy = false,
+	bouncesLeft = 0
 ): void {
 	for (let i = 0; i < MAX_PROJECTILES; i++) {
 		const p = pools.projectiles[i];
@@ -87,6 +88,7 @@ export function spawnProjectileInPool(
 		p.distanceRemaining = range;
 		p.shotSeq = shotSeq;
 		p.heavy = heavy;
+		p.bouncesLeft = bouncesLeft;
 		return;
 	}
 }
@@ -101,7 +103,8 @@ export function applyDamageToEnemyAt(
 	isCrit: boolean,
 	fromBarrel: boolean,
 	cb: CombatCallbacks,
-	heavy = false
+	heavy = false,
+	allowPerkProcs = true
 ): void {
 	const e = pools.enemies[enemyIndex];
 	if (!e || !e.active || e.spawnTimer > 0) return;
@@ -115,6 +118,10 @@ export function applyDamageToEnemyAt(
 	e.hitFlash = 1;
 	e.knockVx += dirX * knockback;
 	e.knockVy += dirY * knockback;
+	if (allowPerkProcs && !fromBarrel && pools.perks.cryoDurationSec > 0) {
+		e.chillTimer = Math.max(e.chillTimer, pools.perks.cryoDurationSec);
+		e.chillRatio = Math.min(1, e.chillTimer / CRYO_CHILL_SEC);
+	}
 	pools.events.hitEnemy = true;
 	pools.events.hitX = e.x;
 	if (e.kind === 'juggernaut' && e.bossPhase <= 1 && e.hp > 0 && e.hp <= e.maxHp * 0.5) {
@@ -131,6 +138,10 @@ export function applyDamageToEnemyAt(
 			e.bossSummoned = true;
 			cb.onBossEnraged?.(e.x, e.y);
 		}
+	}
+	// Flat single-pass Chain Lightning on crit (strictly capped at 2 jumps, zero recursion)
+	if (allowPerkProcs && isCrit && pools.perks.chainDamageScale > 0) {
+		applyChainLightning(pools, enemyIndex, e.x, e.y, damage, cb);
 	}
 	if (e.hp > 0) return;
 
@@ -150,6 +161,63 @@ export function applyDamageToEnemyAt(
 		pools.events.critKillX = e.x;
 	}
 	cb.onEnemyKilled(e.kind, e.x, e.y, isCrit, fromBarrel);
+
+	// Flat single-pass Explosive Rounds AoE pop on kill (allowPerkProcs = false prevents chains)
+	if (allowPerkProcs && !fromBarrel && pools.perks.explosiveKillDamage > 0) {
+		applyExplosiveKillPop(pools, enemyIndex, e.x, e.y, cb);
+	}
+}
+
+function applyChainLightning(
+	pools: ShooterPools,
+	sourceIdx: number,
+	srcX: number,
+	srcY: number,
+	baseDamage: number,
+	cb: CombatCallbacks
+): void {
+	const arcDamage = Math.max(1, Math.round(baseDamage * pools.perks.chainDamageScale));
+	const rangeSq = 185 * 185;
+	let jumps = 0;
+	let prevX = srcX;
+	let prevY = srcY;
+	for (let i = 0; i < MAX_ENEMIES && jumps < 2; i++) {
+		if (i === sourceIdx) continue;
+		const target = pools.enemies[i];
+		if (!target.active || target.spawnTimer > 0) continue;
+		const dx = target.x - prevX;
+		const dy = target.y - prevY;
+		if (dx * dx + dy * dy > rangeSq) continue;
+		spawnBeamInPool(pools, prevX, prevY, target.x, target.y, 0x7dd3fc);
+		prevX = target.x;
+		prevY = target.y;
+		applyDamageToEnemyAt(pools, i, arcDamage, 0, 0, 40, false, false, cb, false, false);
+		jumps += 1;
+	}
+}
+
+function applyExplosiveKillPop(
+	pools: ShooterPools,
+	sourceIdx: number,
+	ox: number,
+	oy: number,
+	cb: CombatCallbacks
+): void {
+	const popRadius = 92;
+	const popSq = popRadius * popRadius;
+	const popDmg = pools.perks.explosiveKillDamage;
+	spawnExplosionInPool(pools, ox, oy, popRadius);
+	for (let i = 0; i < MAX_ENEMIES; i++) {
+		if (i === sourceIdx) continue;
+		const target = pools.enemies[i];
+		if (!target.active || target.spawnTimer > 0) continue;
+		const dx = target.x - ox;
+		const dy = target.y - oy;
+		const dSq = dx * dx + dy * dy;
+		if (dSq > popSq) continue;
+		const d = Math.sqrt(dSq) || 1;
+		applyDamageToEnemyAt(pools, i, popDmg, dx / d, dy / d, 140, false, false, cb, false, false);
+	}
 }
 
 export function fireHitscanBeam(
@@ -214,13 +282,34 @@ export function stepProjectilesCombat(
 		p.prevY = p.y;
 		const stepX = p.vx * dt;
 		const stepY = p.vy * dt;
-		p.x += stepX;
-		p.y += stepY;
+		const nextX = p.x + stepX;
+		const nextY = p.y + stepY;
 		p.distanceRemaining -= Math.hypot(stepX, stepY);
 
-		if (p.distanceRemaining <= 0 || pointInsideCover(p.x, p.y, arena, 1)) {
+		if (p.distanceRemaining <= 0) {
 			p.active = false;
 			continue;
+		}
+		if (pointInsideCover(nextX, nextY, arena, 1)) {
+			if (p.bouncesLeft > 0) {
+				const hitX = pointInsideCover(nextX, p.prevY, arena, 1);
+				const hitY = pointInsideCover(p.prevX, nextY, arena, 1);
+				if (hitX) p.vx = -p.vx;
+				if (hitY || !hitX) p.vy = -p.vy;
+				p.x = p.prevX + p.vx * dt;
+				p.y = p.prevY + p.vy * dt;
+				p.bouncesLeft -= 1;
+				if (pointInsideCover(p.x, p.y, arena, 1)) {
+					p.active = false;
+					continue;
+				}
+			} else {
+				p.active = false;
+				continue;
+			}
+		} else {
+			p.x = nextX;
+			p.y = nextY;
 		}
 
 		if (p.fromPlayer) {

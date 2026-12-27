@@ -49,6 +49,7 @@ export interface InternalProjectile extends ProjectileSnapshot {
 	distanceRemaining: number;
 	shotSeq: number;
 	heavy: boolean;
+	bouncesLeft: number;
 }
 
 export interface InternalBarrel extends BarrelSnapshot {
@@ -135,7 +136,8 @@ export function createShooterPools(): ShooterPools {
 			knockback: 0,
 			distanceRemaining: 0,
 			shotSeq: 0,
-			heavy: false
+			heavy: false,
+			bouncesLeft: 0
 		});
 	}
 
@@ -264,7 +266,11 @@ export function createInitialPlayerSnapshot(arena: ShooterArenaDef): PlayerSnaps
 		rollCooldownRatio: 1,
 		grenadeCooldownRatio: 1,
 		invulnerable: false,
-		hurtFlash: 0
+		hurtFlash: 0,
+		droneActive: false,
+		droneX: arena.playerSpawn.x + 36,
+		droneY: arena.playerSpawn.y,
+		droneAngle: 0
 	};
 }
 
