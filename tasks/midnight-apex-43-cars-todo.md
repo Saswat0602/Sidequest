@@ -122,12 +122,12 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 **Description:** Replace the 10-car baseline in `src/lib/games/midnight-apex/game/cars.ts` with all 43 cars from `scripts/midnight-apex/cars-43-roster.json` (`{ C: 6, B: 9, A: 8, S: 10, 'S+': 5, F1: 5 }`, prices `$0`–`$550,000`, `isF1`, `targetLengthM`, `powerName`, `powerDesc`, and mapped `powerTraits`) plus distinct procedural `mesh3D` fallback specs so every car reads cleanly before `.glb` files exist. Normalize `0–100` roster stats deterministically into simulation physics units, export `POLICE_MODEL_REFS` (`cop_charger`, `cop_diablo`), and export `LEGACY_CAR_ID_MAP` + `resolveCarId()` for seamless migration from the original 10 fictional IDs.
 
 **Acceptance criteria:**
-- [ ] `CARS.length === 43` with 43 unique `id`s and 43 unique `modelFile`s; `POLICE_MODEL_REFS.length === 2` with unique `id`s/`file`s.
-- [ ] `LEGACY_CAR_ID_MAP` maps every one of the 10 legacy IDs (`car_01_apex_gtr` .. `car_10_omega_apex`) to a valid entry in `CARS`.
-- [ ] All 43 entries include valid `mesh3D` fallback geometry colors/dimensions/spoiler and strictly typed `powerTraits`.
+- [x] `CARS.length === 43` with 43 unique `id`s and 43 unique `modelFile`s; `POLICE_MODEL_REFS.length === 2` with unique `id`s/`file`s.
+- [x] `LEGACY_CAR_ID_MAP` maps every one of the 10 legacy IDs (`car_01_apex_gtr` .. `car_10_omega_apex`) to a valid entry in `CARS`.
+- [x] All 43 entries include valid `mesh3D` fallback geometry colors/dimensions/spoiler and strictly typed `powerTraits`.
 
 **Verification:**
-- [ ] Pure Node check confirms `CARS` class counts match `{ C: 6, B: 9, A: 8, S: 10, 'S+': 5, F1: 5 }` and zero DOM/`three` imports exist in `cars.ts`.
+- [x] Pure Node check confirms `CARS` class counts match `{ C: 6, B: 9, A: 8, S: 10, 'S+': 5, F1: 5 }` and zero DOM/`three` imports exist in `cars.ts`.
 
 **Dependencies:** Task 4
 
