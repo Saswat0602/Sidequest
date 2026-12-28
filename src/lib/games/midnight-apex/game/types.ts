@@ -1,4 +1,5 @@
-export type CarClass = 'C' | 'B' | 'A' | 'S' | 'X';
+export type CarClass = 'C' | 'B' | 'A' | 'S' | 'S+' | 'F1';
+export type LegacyCarClass = CarClass | 'X';
 export type SpoilerType = 'none' | 'ducktail' | 'gt' | 'f1';
 export type EngineProfile = 'v6' | 'v12' | 'ev';
 export type LiveryId = 'default' | 'tokyo' | 'bloodmoon' | 'acid' | 'gold' | 'stealth';
@@ -21,24 +22,88 @@ export interface CarMesh3DSpec {
 	readonly spoiler: SpoilerType;
 }
 
+export interface ModelAssetRef {
+	readonly id: string;
+	readonly file: string;
+	readonly targetLengthM: number;
+	readonly flipY180?: boolean;
+	readonly thumb?: string;
+}
+
+export interface CarModelRef extends ModelAssetRef {
+	readonly fileSizeKB: number;
+	readonly isF1: boolean;
+}
+
+export interface PoliceModelRef extends ModelAssetRef {
+	readonly name?: string;
+	readonly fileSizeKB?: number;
+	readonly isF1?: boolean;
+}
+
+export interface AvailableCarsManifest {
+	readonly schemaVersion: 1;
+	readonly readyCount: number;
+	readonly missingCount: number;
+	readonly cars: readonly CarModelRef[];
+	readonly police: readonly PoliceModelRef[];
+}
+
+export interface CarPowerTraits {
+	readonly launchAccelMult?: number;
+	readonly nitroDrainMult?: number;
+	readonly nitroTopSpeedBonus?: number;
+	readonly nearMissNitroGain?: number;
+	readonly passiveNitroRegenPerSec?: number;
+	readonly driftNitroFillMult?: number;
+	readonly driftSpeedLossMult?: number;
+	readonly ramPowerMult?: number;
+	readonly damageMult?: number;
+	readonly wallScrapeDamageMult?: number;
+	readonly heatRateMult?: number;
+	readonly comboWindowSec?: number;
+	readonly maxCombo?: number;
+	readonly curveImmunity?: boolean;
+	readonly hullRegenRatioPerSec?: number;
+	readonly hitboxScale?: number;
+	readonly plowSuvSafe?: boolean;
+	readonly phaseCloakOnBoost?: boolean;
+	readonly nitroIgnitionEmp?: boolean;
+	readonly chopperMineJammer?: boolean;
+	readonly drsAero?: boolean;
+	readonly bountyMult?: number;
+	readonly empCooldownMult?: number;
+	readonly lateralGripMult?: number;
+	readonly crashMass?: number;
+}
+
 export interface CarDefinition {
 	readonly id: string;
+	readonly brand: string;
 	readonly name: string;
 	readonly shortName: string;
 	readonly carClass: CarClass;
+	readonly rank: number;
 	readonly unlockCost: number;
 	readonly unlockStage: number;
 	readonly bossUnlockOnly: boolean;
 	readonly unlockReq: string;
 	readonly topSpeed: number;
 	readonly boostSpeed: number;
+	readonly accel: number;
 	readonly handling: number;
 	readonly driftGrip: number;
 	readonly hull: number;
 	readonly ramPower: number;
 	readonly engineProfile: EngineProfile;
+	readonly powerName: string;
 	readonly perk: string;
 	readonly gadget: string;
+	readonly modelFile: string;
+	readonly targetLengthM: number;
+	readonly isF1: boolean;
+	readonly flipY180?: boolean;
+	readonly powerTraits: CarPowerTraits;
 	readonly mesh3D: CarMesh3DSpec;
 }
 
@@ -286,8 +351,13 @@ export interface MidnightApexStats {
 	maxHull: number;
 	maxNitro: number;
 	nitroDrainPerSec: number;
+	launchAccelMult: number;
+	passiveNitroRegenPerSec: number;
+	driftNitroFillMult: number;
+	driftSpeedLossMult: number;
 	ramPower: number;
 	damageMult: number;
+	wallScrapeDamageMult: number;
 	heatRateMult: number;
 	nearMissNitroGain: number;
 	comboWindowSec: number;
@@ -300,7 +370,14 @@ export interface MidnightApexStats {
 	hitboxScale: number;
 	plowSuvSafe: boolean;
 	phaseCloakOnBoost: boolean;
+	nitroIgnitionEmp: boolean;
+	chopperMineJammer: boolean;
+	drsAero: boolean;
 	bountyMult: number;
+	isF1: boolean;
+	carHalfWidth: number;
+	crashMass: number;
+	lateralGripMult: number;
 }
 
 export interface MidnightApexSim {
@@ -317,6 +394,9 @@ export interface MidnightApexSim {
 	vx: number;
 	tilt: number;
 	pitch: number;
+	yawKick: number;
+	wallScrapeCd: number;
+	playerCrashCd: number;
 	speedKmh: number;
 	topSpeedKmh: number;
 	gear: number;
@@ -376,8 +456,8 @@ export interface MidnightApexSettings {
 	readonly defaultCamera: CameraMode;
 }
 
-export interface MidnightApexSaveV1 {
-	readonly schemaVersion: 1;
+export interface MidnightApexSaveV2 {
+	readonly schemaVersion: 2;
 	readonly cash: number;
 	readonly selectedCarId: string;
 	readonly selectedLivery: LiveryId;
@@ -392,3 +472,6 @@ export interface MidnightApexSaveV1 {
 	readonly totalTakedowns: number;
 	readonly settings: MidnightApexSettings;
 }
+
+/** Alias retained for existing imports while saves migrate seamlessly from v1 -> v2. */
+export type MidnightApexSaveV1 = MidnightApexSaveV2;

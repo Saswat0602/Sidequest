@@ -101,12 +101,12 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 **Description:** Update `src/lib/games/midnight-apex/game/types.ts` (zero `three`, DOM, or Svelte imports) to expand `CarClass` to `'C' | 'B' | 'A' | 'S' | 'S+' | 'F1'`, add `CarPowerTraits` (replacing ad-hoc `car.id` branches), add `CarModelRef`, `PoliceModelRef`, and `AvailableCarsManifest` types, and extend `CarDefinition` with `brand`, `rank`, `modelFile`, `isF1`, `flipY180`, `powerName`, and `powerTraits`.
 
 **Acceptance criteria:**
-- [ ] Zero `any`, `@ts-ignore`, or `eslint-disable`; strict readonly fields throughout.
-- [ ] Zero imports from `three`, `window`, `document`, or Svelte in `types.ts`.
-- [ ] `CarModelRef` and `PoliceModelRef` share a minimal base interface cleanly so `police` entries never fake missing playable-car fields.
+- [x] Zero `any`, `@ts-ignore`, or `eslint-disable`; strict readonly fields throughout.
+- [x] Zero imports from `three`, `window`, `document`, or Svelte in `types.ts`.
+- [x] `CarModelRef` and `PoliceModelRef` share a minimal base interface cleanly so `police` entries never fake missing playable-car fields.
 
 **Verification:**
-- [ ] `npm run check` runs cleanly (expected follow-up updates completed in Tasks 5–7 before final green checkpoint).
+- [x] `npm run check` runs cleanly (expected follow-up updates completed in Tasks 5–7 before final green checkpoint).
 
 **Dependencies:** Task 3
 
