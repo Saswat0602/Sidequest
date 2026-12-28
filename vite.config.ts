@@ -102,7 +102,7 @@ export default defineConfig({
 					'img-src': ['self', 'data:', 'blob:'],
 					'media-src': ['self', 'blob:'],
 					'font-src': ['self', 'data:'],
-					'connect-src': ['self'],
+					'connect-src': ['self', 'blob:'],
 					'worker-src': ['self', 'blob:'],
 					'object-src': ['none'],
 					'base-uri': ['self'],

@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Midnight Apex 3D — Batch 3D Car Optimizer (macOS / Linux)
-# Compresses raw Sketchfab .glb cars (even 1M+ poly models) into web-ready Draco + 1024px WebP .glb files.
+# Compresses raw Sketchfab .glb cars into web-ready Draco + 1024px WebP .glb files
+# WITHOUT merging materials (--palette false), joining meshes (--join false), or
+# flattening wheel pivots (--flatten false).
 #
 # Usage:
-#   1. Place downloaded .glb files inside ./raw-downloads/ (named per download-checklist.html)
+#   1. Place downloaded .glb files inside ./raw-downloads/ (renamed per download-checklist.html)
 #   2. Run: ./scripts/midnight-apex/optimize-all-cars.sh [raw-dir] [out-dir]
 set -euo pipefail
 
@@ -13,7 +15,7 @@ ROSTER_PATH="$SCRIPT_DIR/cars-43-roster.json"
 
 RAW_DIR="${1:-$REPO_ROOT/raw-downloads}"
 OUT_DIR="${2:-$REPO_ROOT/static/models/cars}"
-DEFAULT_SIMPLIFY_RATIO="0.18"
+DEFAULT_SIMPLIFY_RATIO="0.22"
 SIZE_THRESHOLD_BYTES=12582912
 
 mkdir -p "$OUT_DIR"
@@ -25,7 +27,7 @@ if [ ${#FILES[@]} -eq 0 ]; then
   exit 1
 fi
 
-echo "Found ${#FILES[@]} GLB model(s). Starting optimization pipeline -> $OUT_DIR"
+echo "Found ${#FILES[@]} GLB model(s). Starting non-destructive optimization -> $OUT_DIR"
 
 for src in "${FILES[@]}"; do
   name="$(basename "$src")"
@@ -39,19 +41,36 @@ for src in "${FILES[@]}"; do
     const entry = [...roster.cars, ...roster.police].find((x) => x.file === process.argv[2]);
     const needs = entry && entry.needsSimplify ? '1' : '0';
     const ratio = entry && typeof entry.simplifyRatio === 'number' ? String(entry.simplifyRatio) : '';
-    console.log(needs + ':' + ratio);
-  " "$ROSTER_PATH" "$name")
+    const b = fs.readFileSync(process.argv[3]);
+    const jLen = b.readUInt32LE(12);
+    const gltf = JSON.parse(b.slice(20, 20 + jLen).toString('utf8'));
+    const specGloss = Array.isArray(gltf.extensionsUsed) && gltf.extensionsUsed.includes('KHR_materials_pbrSpecularGlossiness') ? '1' : '0';
+    console.log(needs + ':' + specGloss + ':' + ratio);
+  " "$ROSTER_PATH" "$name" "$src")
 
-  roster_simplify="${meta%%:*}"
-  roster_ratio="${meta#*:}"
+  IFS=':' read -r roster_simplify has_spec_gloss roster_ratio <<< "$meta"
   ratio="${roster_ratio:-$DEFAULT_SIMPLIFY_RATIO}"
+  input_file="$src"
+  tmp_mr=""
 
   echo ""
   echo "▶ Processing $name (${size_mb} MB)..."
 
+  if [ "$has_spec_gloss" = "1" ]; then
+    tmp_mr="$(mktemp "${TMPDIR:-/tmp}/ma-mr-XXXXXX.glb")"
+    echo "  ↻ Converting KHR_materials_pbrSpecularGlossiness -> metallicRoughness..."
+    npx --yes @gltf-transform/cli metalrough "$src" "$tmp_mr"
+    input_file="$tmp_mr"
+  fi
+
   if [ "$roster_simplify" = "1" ] || [ "$size_bytes" -gt "$SIZE_THRESHOLD_BYTES" ]; then
-    echo "  ⚡ High-poly model detected — simplifying (ratio=$ratio) + Draco + WebP 1024px..."
-    npx --yes @gltf-transform/cli optimize "$src" "$out" \
+    echo "  ⚡ High-poly model detected — simplifying (ratio=$ratio) + Draco + WebP 1024px (materials preserved)..."
+    npx --yes @gltf-transform/cli optimize "$input_file" "$out" \
+      --palette false \
+      --join false \
+      --flatten false \
+      --instance false \
+      --prune-solid-textures false \
       --compress draco \
       --texture-compress webp \
       --texture-size 1024 \
@@ -59,11 +78,21 @@ for src in "${FILES[@]}"; do
       --simplify-ratio "$ratio" \
       --simplify-error 0.002
   else
-    echo "  ✓ Game-ready poly range — applying Draco + WebP 1024px..."
-    npx --yes @gltf-transform/cli optimize "$src" "$out" \
+    echo "  ✓ Game-ready poly range — Draco + WebP 1024px (materials & pivots preserved)..."
+    npx --yes @gltf-transform/cli optimize "$input_file" "$out" \
+      --palette false \
+      --join false \
+      --flatten false \
+      --instance false \
+      --prune-solid-textures false \
+      --simplify false \
       --compress draco \
       --texture-compress webp \
       --texture-size 1024
+  fi
+
+  if [ -n "$tmp_mr" ] && [ -f "$tmp_mr" ]; then
+    rm -f "$tmp_mr"
   fi
 
   new_bytes=$(wc -c < "$out" | tr -d '[:space:]')

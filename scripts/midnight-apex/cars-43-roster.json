@@ -51,7 +51,8 @@
 			"powerDesc": "Drifting refills Nitro 35% faster with extended slip-angle stability.",
 			"targetLengthM": 4.6,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/nissan-skyline-r34-gt-r-f92640ca6cfd48b3acf8361a2d10f261"
+			"url": "https://sketchfab.com/3d-models/nissan-skyline-r34-gt-r-f92640ca6cfd48b3acf8361a2d10f261",
+			"flipY180": true
 		},
 		{
 			"id": "nissan_350z",
@@ -75,7 +76,8 @@
 			"powerDesc": "Zero speed loss during shallow drifts; +25% Near-Miss bonus.",
 			"targetLengthM": 4.31,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/2003-nissan-350z-a75f176cf95b4cd4974c0486fab72445"
+			"url": "https://sketchfab.com/3d-models/2003-nissan-350z-a75f176cf95b4cd4974c0486fab72445",
+			"flipY180": true
 		},
 		{
 			"id": "toyota_supra_mk4",
@@ -99,7 +101,8 @@
 			"powerDesc": "Top Nitro speed spikes +18 km/h above normal class ceiling.",
 			"targetLengthM": 4.52,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/toyota-supra-b7616ec43ecf4ffd8ed810d94f15eea6"
+			"url": "https://sketchfab.com/3d-models/toyota-supra-b7616ec43ecf4ffd8ed810d94f15eea6",
+			"flipY180": true
 		},
 		{
 			"id": "toyota_gr_supra_a90",
@@ -123,7 +126,8 @@
 			"powerDesc": "Ultra-snappy lane-change response for dense Cyber Metro traffic.",
 			"targetLengthM": 4.38,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/toyota-gr-supra-a90-980a52a5031a4b07a0f206b82ebb1275"
+			"url": "https://sketchfab.com/3d-models/toyota-gr-supra-a90-980a52a5031a4b07a0f206b82ebb1275",
+			"flipY180": true
 		},
 		{
 			"id": "toyota_ae86",
@@ -147,7 +151,8 @@
 			"powerDesc": "Tightest hitbox in game + x1.5 multiplier on consecutive drift chains.",
 			"targetLengthM": 4.2,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/toyota-ae86-09ab020a6883477bacd09203c2ae7c55"
+			"url": "https://sketchfab.com/3d-models/toyota-ae86-09ab020a6883477bacd09203c2ae7c55",
+			"flipY180": true
 		},
 		{
 			"id": "dodge_challenger",
@@ -171,7 +176,8 @@
 			"powerDesc": "Heavy steel chassis smashes through Police Cruisers without losing speed.",
 			"targetLengthM": 5.02,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/dodge-challenger-d0f3cdeacc0045208c801d6f06e927f8"
+			"url": "https://sketchfab.com/3d-models/dodge-challenger-d0f3cdeacc0045208c801d6f06e927f8",
+			"flipY180": true
 		},
 		{
 			"id": "dodge_charger",
@@ -195,7 +201,8 @@
 			"powerDesc": "-40% collision damage when plowing through SWAT barricades.",
 			"targetLengthM": 5.08,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/dodge-charger-064f6615bb114eb0b9fadd48647e19df"
+			"url": "https://sketchfab.com/3d-models/dodge-charger-064f6615bb114eb0b9fadd48647e19df",
+			"flipY180": true
 		},
 		{
 			"id": "dodge_viper_gtsr",
@@ -267,7 +274,8 @@
 			"powerDesc": "Zero lateral drift on high-speed sweeping viaduct curves.",
 			"targetLengthM": 4.63,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/ferrari-488-gt3-c584909663464851b99bd9ae64506c38"
+			"url": "https://sketchfab.com/3d-models/ferrari-488-gt3-c584909663464851b99bd9ae64506c38",
+			"flipY180": true
 		},
 		{
 			"id": "ferrari_sf90_xx",
@@ -291,7 +299,8 @@
 			"powerDesc": "Near-misses charge dual hybrid bars for an extra 3-second Shockwave Nitro.",
 			"targetLengthM": 4.85,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/as-ferrari-sf90-xx-ab6a4ef2b4f743e1b670dc1306b4119b"
+			"url": "https://sketchfab.com/3d-models/as-ferrari-sf90-xx-ab6a4ef2b4f743e1b670dc1306b4119b",
+			"flipY180": true
 		},
 		{
 			"id": "ferrari_laferrari",
@@ -315,7 +324,8 @@
 			"powerDesc": "Active rear wing doubles Nitro duration during Heat ★3+ pursuits.",
 			"targetLengthM": 4.7,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/ferrari-laferrari-7f0f45e1129643fa80739389e40d6f0e"
+			"url": "https://sketchfab.com/3d-models/ferrari-laferrari-7f0f45e1129643fa80739389e40d6f0e",
+			"flipY180": true
 		},
 		{
 			"id": "lambo_huracan_evo",
@@ -339,7 +349,8 @@
 			"powerDesc": "Auto-corrects steering wobble after clipping traffic or guardrails.",
 			"targetLengthM": 4.52,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/free-lamborghini-huracan-evo-italian-demon-1c35a894f3b74717ad3eeab126efc40b"
+			"url": "https://sketchfab.com/3d-models/free-lamborghini-huracan-evo-italian-demon-1c35a894f3b74717ad3eeab126efc40b",
+			"flipY180": true
 		},
 		{
 			"id": "lambo_huracan_lp",
@@ -363,7 +374,8 @@
 			"powerDesc": "Reduces Police radar lock speed by 30% on city highways.",
 			"targetLengthM": 4.52,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/lamborghini-huracan-aa72b5deae894cbeb993b424b87f3e5e"
+			"url": "https://sketchfab.com/3d-models/lamborghini-huracan-aa72b5deae894cbeb993b424b87f3e5e",
+			"flipY180": true
 		},
 		{
 			"id": "lambo_aventador_j",
@@ -387,7 +399,8 @@
 			"powerDesc": "Shockwave Nitro knocks nearby traffic aside without slowing down.",
 			"targetLengthM": 4.89,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/lamborghini-aventador-j-4a02a000413e4bd1a65cb886acd90f7e"
+			"url": "https://sketchfab.com/3d-models/lamborghini-aventador-j-4a02a000413e4bd1a65cb886acd90f7e",
+			"flipY180": true
 		},
 		{
 			"id": "lambo_revuelto",
@@ -411,7 +424,9 @@
 			"powerDesc": "Instant electric torque launch + +25% Takedown bounty rewards.",
 			"targetLengthM": 4.95,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/lamborghini-revuelto-18db2e4db4c2425686500cb26489ffed"
+			"url": "https://sketchfab.com/3d-models/lamborghini-revuelto-18db2e4db4c2425686500cb26489ffed",
+			"flipY180": true,
+			"simplifyRatio": 0.12
 		},
 		{
 			"id": "amg_gt3",
@@ -435,7 +450,8 @@
 			"powerDesc": "Absorbs 1 fatal Spike Strip or Laser hit per district without hull loss.",
 			"targetLengthM": 4.75,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/2016-mercedes-benz-amg-gt3-f65a485d50a04bc899edb5a60f70c070"
+			"url": "https://sketchfab.com/3d-models/2016-mercedes-benz-amg-gt3-f65a485d50a04bc899edb5a60f70c070",
+			"flipY180": true
 		},
 		{
 			"id": "amg_gt",
@@ -459,7 +475,8 @@
 			"powerDesc": "Maintains 95% top speed even when off-line on highway shoulders.",
 			"targetLengthM": 4.55,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/2016-mercedes-benz-amg-gt-b715eba395b745e2b9bcf9bc853ff8f2"
+			"url": "https://sketchfab.com/3d-models/2016-mercedes-benz-amg-gt-b715eba395b745e2b9bcf9bc853ff8f2",
+			"flipY180": true
 		},
 		{
 			"id": "amg_clk_gtr",
@@ -483,7 +500,8 @@
 			"powerDesc": "Slipstreaming behind rivals builds Nitro at 2.5x normal speed.",
 			"targetLengthM": 4.86,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/mercedes-benz-clk-gtr-cf04b8207efb44268dae23ca9f975b86"
+			"url": "https://sketchfab.com/3d-models/mercedes-benz-clk-gtr-cf04b8207efb44268dae23ca9f975b86",
+			"flipY180": true
 		},
 		{
 			"id": "porsche_911_gt3",
@@ -507,7 +525,8 @@
 			"powerDesc": "Tightest cornering radius in Class A with instant exit acceleration.",
 			"targetLengthM": 4.55,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/2014-porsche-911-gt3-991-249b3088ba9449038d89670c9cd8d789"
+			"url": "https://sketchfab.com/3d-models/2014-porsche-911-gt3-991-249b3088ba9449038d89670c9cd8d789",
+			"flipY180": true
 		},
 		{
 			"id": "porsche_918_spyder",
@@ -531,7 +550,8 @@
 			"powerDesc": "0–300 km/h recovery after any crash takes half the normal time.",
 			"targetLengthM": 4.64,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/porsche-918-spyder-2015-wwwvecarzcom-9fb9a088d0704a06ba69a8a6de100f10"
+			"url": "https://sketchfab.com/3d-models/porsche-918-spyder-2015-wwwvecarzcom-9fb9a088d0704a06ba69a8a6de100f10",
+			"flipY180": true
 		},
 		{
 			"id": "porsche_taycan",
@@ -555,7 +575,8 @@
 			"powerDesc": "Braking & drifting directly recharge electric Nitro reserves.",
 			"targetLengthM": 4.96,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/porsche-taycan-259b0294bc254b1f85defaf5ea5bc34c"
+			"url": "https://sketchfab.com/3d-models/porsche-taycan-259b0294bc254b1f85defaf5ea5bc34c",
+			"flipY180": true
 		},
 		{
 			"id": "mclaren_570s",
@@ -579,7 +600,8 @@
 			"powerDesc": "Featherweight chassis gains +15% jump air-control over highway ramps.",
 			"targetLengthM": 4.53,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/2018-mclaren-570s-spider-a504090e516f44608e35160953b61fcd"
+			"url": "https://sketchfab.com/3d-models/2018-mclaren-570s-spider-a504090e516f44608e35160953b61fcd",
+			"flipY180": true
 		},
 		{
 			"id": "mclaren_765lt",
@@ -603,7 +625,8 @@
 			"powerDesc": "Auto-deploys airbrake on lethal curves for razor-sharp apex entry.",
 			"targetLengthM": 4.6,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/2022-mclaren-765lt-6c86650abbd6401994513b4a5f5ed9dd"
+			"url": "https://sketchfab.com/3d-models/2022-mclaren-765lt-6c86650abbd6401994513b4a5f5ed9dd",
+			"flipY180": true
 		},
 		{
 			"id": "mclaren_f1_gtr",
@@ -627,7 +650,8 @@
 			"powerDesc": "Extends slow-motion Takedown & Near-Miss timing windows by 30%.",
 			"targetLengthM": 4.29,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/mclaren-f1-gt-83c9959f334f4b47adcd2d24d075ea4d"
+			"url": "https://sketchfab.com/3d-models/mclaren-f1-gt-83c9959f334f4b47adcd2d24d075ea4d",
+			"flipY180": true
 		},
 		{
 			"id": "bugatti_chiron",
@@ -651,7 +675,8 @@
 			"powerDesc": "Massive momentum smashes Police Interceptors at 400+ km/h.",
 			"targetLengthM": 4.54,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/lowpoly-bugatti-chiron-307540fd57b64604ae7000e08d184453"
+			"url": "https://sketchfab.com/3d-models/lowpoly-bugatti-chiron-307540fd57b64604ae7000e08d184453",
+			"flipY180": true
 		},
 		{
 			"id": "bugatti_divo",
@@ -675,7 +700,8 @@
 			"powerDesc": "Combines Chiron ramming power with +18% tighter corner grip.",
 			"targetLengthM": 4.64,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/bugatti-divo-9d619a23b8b848f9817c186b9c8dab9a"
+			"url": "https://sketchfab.com/3d-models/bugatti-divo-9d619a23b8b848f9817c186b9c8dab9a",
+			"flipY180": true
 		},
 		{
 			"id": "bugatti_veyron",
@@ -699,7 +725,8 @@
 			"powerDesc": "Drops suspension above 350 km/h for +12% free cruise velocity.",
 			"targetLengthM": 4.46,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/bugatti-veyron-fully-rigged-5ca18dc84d074655966a6fe7165aa157"
+			"url": "https://sketchfab.com/3d-models/bugatti-veyron-fully-rigged-5ca18dc84d074655966a6fe7165aa157",
+			"flipY180": true
 		},
 		{
 			"id": "koenigsegg_jesko",
@@ -723,7 +750,8 @@
 			"powerDesc": "Highest straight-line speed of all street hypercars; combos extend Nitro.",
 			"targetLengthM": 4.85,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/koenigsegg-jesko-absolut-7a3661a4bd5648cfb4dfedd3b0072806"
+			"url": "https://sketchfab.com/3d-models/koenigsegg-jesko-absolut-7a3661a4bd5648cfb4dfedd3b0072806",
+			"flipY180": true
 		},
 		{
 			"id": "koenigsegg_one1",
@@ -747,7 +775,8 @@
 			"powerDesc": "Zero turbo lag — instant 100% power delivery on every gear upshift.",
 			"targetLengthM": 4.5,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/koenigsegg-one1-b4e5a4c5fa5d4d45acd6715d3325254f"
+			"url": "https://sketchfab.com/3d-models/koenigsegg-one1-b4e5a4c5fa5d4d45acd6715d3325254f",
+			"flipY180": true
 		},
 		{
 			"id": "koenigsegg_regera",
@@ -771,7 +800,8 @@
 			"powerDesc": "No gear-shift pause; continuous seamless pull from 0 to 496 km/h.",
 			"targetLengthM": 4.56,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/koenigsegg-regera-8a7b81ea79e543b7ae68ddd92ecaf969"
+			"url": "https://sketchfab.com/3d-models/koenigsegg-regera-8a7b81ea79e543b7ae68ddd92ecaf969",
+			"flipY180": true
 		},
 		{
 			"id": "pagani_huayra",
@@ -795,7 +825,8 @@
 			"powerDesc": "Active quad aero flaps maximize grip during high-speed S-bends.",
 			"targetLengthM": 4.6,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/pagani-huayra-54605cceff584b4fbd90bc412d678113"
+			"url": "https://sketchfab.com/3d-models/pagani-huayra-54605cceff584b4fbd90bc412d678113",
+			"flipY180": true
 		},
 		{
 			"id": "ford_gt_2017",
@@ -819,7 +850,8 @@
 			"powerDesc": "High-speed air channels add +20% Nitro efficiency on straights.",
 			"targetLengthM": 4.78,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/2017-ford-gt-heritage-edition-bc265fb2a7764d35ac94ecd660609948"
+			"url": "https://sketchfab.com/3d-models/2017-ford-gt-heritage-edition-bc265fb2a7764d35ac94ecd660609948",
+			"flipY180": true
 		},
 		{
 			"id": "ford_mustang_gt",
@@ -843,7 +875,8 @@
 			"powerDesc": "Long slide drifts build +30% extra street bounty cash.",
 			"targetLengthM": 4.79,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/ford-mustang-gt-2019-5b737fd21a5f432080ee32b12cf26a37"
+			"url": "https://sketchfab.com/3d-models/ford-mustang-gt-2019-5b737fd21a5f432080ee32b12cf26a37",
+			"flipY180": true
 		},
 		{
 			"id": "corvette_c8",
@@ -867,7 +900,8 @@
 			"powerDesc": "All-rounder perk: +10% to Near-Miss, Drift, and Takedown score.",
 			"targetLengthM": 4.63,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/2020-chevrolet-corvette-c8-stingray-fa12962b17cf49709ea4848b4fdf33e0"
+			"url": "https://sketchfab.com/3d-models/2020-chevrolet-corvette-c8-stingray-fa12962b17cf49709ea4848b4fdf33e0",
+			"flipY180": true
 		},
 		{
 			"id": "audi_r8_gt",
@@ -915,7 +949,8 @@
 			"powerDesc": "Sustained drift angles over 20° automatically trigger x2 Combo.",
 			"targetLengthM": 4.79,
 			"isF1": false,
-			"url": "https://sketchfab.com/3d-models/bmw-m4-4400c866eb20487fa94dfc5bc8cddfcb"
+			"url": "https://sketchfab.com/3d-models/bmw-m4-4400c866eb20487fa94dfc5bc8cddfcb",
+			"flipY180": true
 		},
 		{
 			"id": "f1_redbull",
@@ -939,7 +974,8 @@
 			"powerDesc": "Max downforce rails corners at 400+ km/h; Nitro opens DRS for 535 km/h.",
 			"targetLengthM": 5.55,
 			"isF1": true,
-			"url": "https://sketchfab.com/3d-models/f1-red-bull-racing-6ee81097126c41e3b6d878eb81b6bcd0"
+			"url": "https://sketchfab.com/3d-models/f1-red-bull-racing-6ee81097126c41e3b6d878eb81b6bcd0",
+			"flipY180": true
 		},
 		{
 			"id": "f1_ferrari_sf24",
@@ -963,7 +999,8 @@
 			"powerDesc": "Fastest 0–300 km/h launch in the entire game + rapid ERS recharge.",
 			"targetLengthM": 5.55,
 			"isF1": true,
-			"url": "https://sketchfab.com/3d-models/ferrari-sf-24-evo-f1-db0b3d96520741648a707d5c2f089b23"
+			"url": "https://sketchfab.com/3d-models/ferrari-sf-24-evo-f1-db0b3d96520741648a707d5c2f089b23",
+			"flipY180": true
 		},
 		{
 			"id": "f1_mercedes_w15",
@@ -987,7 +1024,8 @@
 			"powerDesc": "Active EMP jammer disables Police Helicopter mines on Orbital Citadel.",
 			"targetLengthM": 5.55,
 			"isF1": true,
-			"url": "https://sketchfab.com/3d-models/mercedes-w15-c5f63bf44aec4461b6e3f36703aeed9e"
+			"url": "https://sketchfab.com/3d-models/mercedes-w15-c5f63bf44aec4461b6e3f36703aeed9e",
+			"flipY180": true
 		},
 		{
 			"id": "f1_aston_amr25",
@@ -1011,7 +1049,8 @@
 			"powerDesc": "Near-misses within 1.5m double ERS boost duration.",
 			"targetLengthM": 5.55,
 			"isF1": true,
-			"url": "https://sketchfab.com/3d-models/aston-martin-amr25-82c2b75ce50f47c2a5090d3014ce93f2"
+			"url": "https://sketchfab.com/3d-models/aston-martin-amr25-82c2b75ce50f47c2a5090d3014ce93f2",
+			"flipY180": true
 		},
 		{
 			"id": "f1_modern_2025",
@@ -1035,7 +1074,8 @@
 			"powerDesc": "Zero suspension roll; instant lane-snapping at 500+ km/h.",
 			"targetLengthM": 5.55,
 			"isF1": true,
-			"url": "https://sketchfab.com/3d-models/2022-2025-formula-1-car-3c052943c5744675bee3a2950a728b17"
+			"url": "https://sketchfab.com/3d-models/2022-2025-formula-1-car-3c052943c5744675bee3a2950a728b17",
+			"flipY180": true
 		}
 	],
 	"police": [

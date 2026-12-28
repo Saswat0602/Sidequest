@@ -289,14 +289,53 @@ export class RealCarLoader {
 			throw new Error('RealCarLoader disposed during GLB load');
 		}
 
-		const rawBox = new THREE.Box3().setFromObject(model);
+		const propBox = new THREE.Box3();
+		const propSize = new THREE.Vector3();
+		model.traverse((obj) => {
+			if (!(obj instanceof THREE.Mesh)) return;
+			const meshName = obj.name.toLowerCase();
+			if (
+				/(^|[_\-\s])(floor|ground|backdrop|studio|shadow_?plane|stage|platform)([_\-\s\d]|$)/.test(
+					meshName
+				)
+			) {
+				obj.visible = false;
+				return;
+			}
+			// Hide ultra-flat Sketchfab display planes larger than a car footprint.
+			propBox.setFromObject(obj);
+			propBox.getSize(propSize);
+			if (
+				propSize.y < Math.max(propSize.x, propSize.z) * 0.015 &&
+				propSize.x > 0 &&
+				propSize.z > 0
+			) {
+				if (meshName.includes('plane') || meshName.includes('shadow')) {
+					obj.visible = false;
+				}
+			}
+		});
+
+		const computeVisibleBounds = (target: THREE.Object3D): THREE.Box3 => {
+			const box = new THREE.Box3();
+			const childBox = new THREE.Box3();
+			target.updateMatrixWorld(true);
+			target.traverse((obj) => {
+				if (!obj.visible || !(obj instanceof THREE.Mesh)) return;
+				childBox.setFromObject(obj);
+				if (!childBox.isEmpty()) box.union(childBox);
+			});
+			return box.isEmpty() ? new THREE.Box3().setFromObject(target) : box;
+		};
+
+		const rawBox = computeVisibleBounds(model);
 		const rawSize = rawBox.getSize(new THREE.Vector3());
 		const norm = computeModelNormalization(rawSize, entry.targetLengthM, entry.flipY180);
 		model.rotation.y = norm.rotY;
 		model.scale.setScalar(norm.scale);
 		model.updateMatrixWorld(true);
 
-		const finalBox = new THREE.Box3().setFromObject(model);
+		const finalBox = computeVisibleBounds(model);
 		const center = finalBox.getCenter(new THREE.Vector3());
 		model.position.x -= center.x;
 		model.position.z -= center.z;
@@ -379,16 +418,25 @@ export class RealCarLoader {
 		replacedMats: Set<THREE.Material>
 	): THREE.Material {
 		if (!(m instanceof THREE.MeshStandardMaterial)) return m;
-		const mName = `${m.name} ${objName}`.toLowerCase();
+		const matName = m.name.toLowerCase();
+		const mName = `${matName} ${objName.toLowerCase()}`;
 
-		if (/tail|brake|rear_light/.test(mName)) {
+		// Word-bounded match prevents matching "detail", "brake_disc", or "brake_caliper".
+		const isTailLight =
+			/(?:^|[_\-\s])(taillight|tail_light|brakelight|brake_light|rear_light|rearlight)s?(?:$|[_\-\s\d])/.test(
+				matName
+			) || /(?:taillight|brakelight|rear_?light)/.test(objName.toLowerCase());
+		if (isTailLight && !/(disc|caliper|pad|rotor)/.test(mName)) {
 			m.emissive.setHex(0xff1133);
 			m.emissiveIntensity = 1.6;
 			brakeLights.push(m);
 			return m;
 		}
 
-		if (/glass|window|windshield|visor/.test(mName)) {
+		if (
+			/(?:^|[_\-\s])(glass|window|windshield|visor)s?(?:$|[_\-\s\d])/.test(matName) &&
+			!/(body|paint|chassis|metal|tyre|tire|wheel)/.test(matName)
+		) {
 			// Specular translucent glass avoids Three.js transmission's full-scene opaque extra pass.
 			replacedMats.add(m);
 			return new THREE.MeshPhysicalMaterial({
@@ -401,7 +449,7 @@ export class RealCarLoader {
 			});
 		}
 
-		if (/body|paint|carpaint|chassis|exterior|livery/.test(mName)) {
+		if (/(?:^|[_\-\s])(body|paint|carpaint|chassis|exterior|livery|car_?body)/.test(matName)) {
 			const baseColor = m.color.clone();
 			const phys = new THREE.MeshPhysicalMaterial({
 				color: paintOverrideHex !== null ? new THREE.Color(paintOverrideHex) : baseColor.clone(),
