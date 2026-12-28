@@ -1,0 +1,558 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type {
+	AvailableCarsManifest,
+	CarModelRef,
+	ModelAssetRef,
+	PoliceModelRef
+} from '#lib/games/midnight-apex/game/types.js';
+import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
+
+export interface LoadedCarRig {
+	readonly id: string;
+	readonly root: THREE.Group;
+	readonly model: THREE.Object3D;
+	readonly wheels: THREE.Object3D[];
+	readonly frontWheels: THREE.Object3D[];
+	readonly brakeLights: THREE.MeshStandardMaterial[];
+	readonly bodyMaterials: THREE.MeshPhysicalMaterial[];
+	readonly baseBodyColors: THREE.Color[];
+	readonly wheelRadius: number;
+	readonly bounds: THREE.Vector3;
+	readonly isF1: boolean;
+}
+
+export interface RealCarLoaderOptions {
+	readonly basePath?: string;
+	readonly manifestPath?: string;
+	readonly dracoDecoderPath?: string;
+	readonly maxCachedCars?: number;
+	readonly castShadow?: boolean;
+}
+
+export interface AncestorNode {
+	readonly parent: AncestorNode | null;
+}
+
+export interface EvictionPlan {
+	readonly nextOrder: string[];
+	readonly evictIds: string[];
+}
+
+export function hasTrackedAncestor(
+	node: AncestorNode,
+	tracked: ReadonlySet<AncestorNode>
+): boolean {
+	let cursor: AncestorNode | null = node.parent;
+	while (cursor !== null) {
+		if (tracked.has(cursor)) return true;
+		cursor = cursor.parent;
+	}
+	return false;
+}
+
+/**
+ * Compute LRU eviction list while guaranteeing pinned IDs (player, active cops, boss)
+ * are never evicted and never silently dropped from LRU order.
+ */
+export function selectEvictionIds(
+	lruOrder: readonly string[],
+	maxCached: number,
+	pinnedIds: ReadonlySet<string>
+): EvictionPlan {
+	const nextOrder = [...lruOrder];
+	const evictIds: string[] = [];
+	if (nextOrder.length <= maxCached) return { nextOrder, evictIds };
+
+	let excess = nextOrder.length - maxCached;
+	let i = 0;
+	while (excess > 0 && i < nextOrder.length) {
+		const id = nextOrder[i];
+		if (pinnedIds.has(id)) {
+			i += 1;
+			continue;
+		}
+		evictIds.push(id);
+		nextOrder.splice(i, 1);
+		excess -= 1;
+	}
+	return { nextOrder, evictIds };
+}
+
+export function computeModelNormalization(
+	rawSize: { readonly x: number; readonly y: number; readonly z: number },
+	targetLengthM: number,
+	flipY180?: boolean
+): { readonly rotY: number; readonly scale: number } {
+	const rotateQuarter = rawSize.x > rawSize.z * 1.15;
+	const rotY = (rotateQuarter ? Math.PI * 0.5 : 0) + (flipY180 === true ? Math.PI : 0);
+	const alignedLength = Math.max(rotateQuarter ? rawSize.x : rawSize.z, 0.001);
+	const desired = targetLengthM > 0 ? targetLengthM : 4.7;
+	return { rotY, scale: desired / alignedLength };
+}
+
+function createEmptyManifest(): AvailableCarsManifest {
+	return { schemaVersion: 1, readyCount: 0, missingCount: 0, cars: [], police: [] };
+}
+
+function parseCarRef(raw: unknown): CarModelRef | null {
+	if (!isPlainRecord(raw)) return null;
+	if (typeof raw.id !== 'string' || typeof raw.file !== 'string') return null;
+	if (typeof raw.targetLengthM !== 'number' || !Number.isFinite(raw.targetLengthM)) return null;
+	return {
+		id: raw.id,
+		file: raw.file,
+		fileSizeKB: typeof raw.fileSizeKB === 'number' ? raw.fileSizeKB : 0,
+		targetLengthM: raw.targetLengthM,
+		isF1: raw.isF1 === true,
+		flipY180: raw.flipY180 === true ? true : undefined,
+		thumb: typeof raw.thumb === 'string' ? raw.thumb : undefined
+	};
+}
+
+function parsePoliceRef(raw: unknown): PoliceModelRef | null {
+	if (!isPlainRecord(raw)) return null;
+	if (typeof raw.id !== 'string' || typeof raw.file !== 'string') return null;
+	return {
+		id: raw.id,
+		file: raw.file,
+		name: typeof raw.name === 'string' ? raw.name : undefined,
+		fileSizeKB: typeof raw.fileSizeKB === 'number' ? raw.fileSizeKB : undefined,
+		targetLengthM:
+			typeof raw.targetLengthM === 'number' && Number.isFinite(raw.targetLengthM)
+				? raw.targetLengthM
+				: 4.85,
+		isF1: raw.isF1 === true,
+		flipY180: raw.flipY180 === true ? true : undefined,
+		thumb: typeof raw.thumb === 'string' ? raw.thumb : undefined
+	};
+}
+
+function collectMaterialTextures(
+	mat: THREE.Material,
+	protectedTex: THREE.Texture | null,
+	out: Set<THREE.Texture>
+): void {
+	if (!(mat instanceof THREE.MeshStandardMaterial)) return;
+	const candidates: readonly (THREE.Texture | null | undefined)[] = [
+		mat.map,
+		mat.normalMap,
+		mat.roughnessMap,
+		mat.metalnessMap,
+		mat.emissiveMap,
+		mat.aoMap,
+		mat.alphaMap,
+		mat.bumpMap,
+		mat.envMap,
+		mat instanceof THREE.MeshPhysicalMaterial ? mat.clearcoatMap : null,
+		mat instanceof THREE.MeshPhysicalMaterial ? mat.clearcoatNormalMap : null,
+		mat instanceof THREE.MeshPhysicalMaterial ? mat.clearcoatRoughnessMap : null
+	];
+	for (const tex of candidates) {
+		if (tex && tex !== protectedTex) out.add(tex);
+	}
+}
+
+export class RealCarLoader {
+	private readonly gltfLoader: GLTFLoader;
+	private readonly dracoLoader: DRACOLoader;
+	private readonly basePath: string;
+	private readonly manifestPath: string;
+	private readonly maxCachedCars: number;
+	private readonly castShadow: boolean;
+	private envRT: THREE.WebGLRenderTarget | null = null;
+	private envScene: THREE.Scene | null = null;
+	private manifest: AvailableCarsManifest | null = null;
+	private readonly carMap = new Map<string, CarModelRef>();
+	private readonly policeMap = new Map<string, PoliceModelRef>();
+	private readonly cache = new Map<string, LoadedCarRig>();
+	private readonly inFlight = new Map<string, Promise<LoadedCarRig>>();
+	private lruOrder: string[] = [];
+	private disposed = false;
+
+	constructor(options?: RealCarLoaderOptions) {
+		this.basePath = (options?.basePath ?? '/models/cars/').replace(/\/+$/, '') + '/';
+		this.manifestPath = options?.manifestPath ?? `${this.basePath}available-cars.json`;
+		this.maxCachedCars = options?.maxCachedCars ?? 4;
+		this.castShadow = options?.castShadow === true;
+
+		this.dracoLoader = new DRACOLoader();
+		this.dracoLoader.setDecoderPath(options?.dracoDecoderPath ?? '/draco/gltf/');
+		this.gltfLoader = new GLTFLoader();
+		this.gltfLoader.setDRACOLoader(this.dracoLoader);
+	}
+
+	public setupEnvironment(renderer: THREE.WebGLRenderer, scene: THREE.Scene): void {
+		if (this.disposed) return;
+		renderer.toneMapping = THREE.ACESFilmicToneMapping;
+		renderer.toneMappingExposure = 1.18;
+		renderer.outputColorSpace = THREE.SRGBColorSpace;
+		const pmrem = new THREE.PMREMGenerator(renderer);
+		const room = new RoomEnvironment();
+		this.envRT = pmrem.fromScene(room, 0.04);
+		this.envScene = scene;
+		scene.environment = this.envRT.texture;
+		room.dispose();
+		pmrem.dispose();
+	}
+
+	public async loadManifest(signal?: AbortSignal): Promise<AvailableCarsManifest> {
+		if (this.manifest) return this.manifest;
+		try {
+			const res = await fetch(this.manifestPath, { signal });
+			if (!res.ok) return this.storeManifest(createEmptyManifest());
+			const raw: unknown = await res.json();
+			if (!isPlainRecord(raw) || raw.schemaVersion !== 1) {
+				return this.storeManifest(createEmptyManifest());
+			}
+			const cars = Array.isArray(raw.cars)
+				? raw.cars.map(parseCarRef).filter((x): x is CarModelRef => x !== null)
+				: [];
+			const police = Array.isArray(raw.police)
+				? raw.police.map(parsePoliceRef).filter((x): x is PoliceModelRef => x !== null)
+				: [];
+			return this.storeManifest({
+				schemaVersion: 1,
+				readyCount:
+					typeof raw.readyCount === 'number' ? raw.readyCount : cars.length + police.length,
+				missingCount: typeof raw.missingCount === 'number' ? raw.missingCount : 0,
+				cars,
+				police
+			});
+		} catch {
+			return this.storeManifest(createEmptyManifest());
+		}
+	}
+
+	private storeManifest(manifest: AvailableCarsManifest): AvailableCarsManifest {
+		this.manifest = manifest;
+		this.carMap.clear();
+		this.policeMap.clear();
+		for (const c of manifest.cars) this.carMap.set(c.id, c);
+		for (const p of manifest.police) this.policeMap.set(p.id, p);
+		return manifest;
+	}
+
+	public getCarModelRef(id: string): CarModelRef | null {
+		return this.carMap.get(id) ?? null;
+	}
+
+	public getPoliceModelRef(id: string): PoliceModelRef | null {
+		return this.policeMap.get(id) ?? null;
+	}
+
+	public async loadModel(
+		entry: ModelAssetRef & { readonly isF1?: boolean },
+		pinnedIds: ReadonlySet<string>,
+		paintOverrideHex?: number | null
+	): Promise<LoadedCarRig> {
+		if (this.disposed) throw new Error('RealCarLoader disposed');
+		const existing = this.cache.get(entry.id);
+		if (existing) {
+			this.touchLRU(entry.id);
+			this.applyPaintOverride(existing, paintOverrideHex ?? null);
+			return existing;
+		}
+		const pending = this.inFlight.get(entry.id);
+		if (pending) {
+			const rig = await pending;
+			this.applyPaintOverride(rig, paintOverrideHex ?? null);
+			return rig;
+		}
+
+		const promise = this.loadInternal(entry, pinnedIds, paintOverrideHex ?? null);
+		this.inFlight.set(entry.id, promise);
+		try {
+			return await promise;
+		} finally {
+			this.inFlight.delete(entry.id);
+		}
+	}
+
+	private async loadInternal(
+		entry: ModelAssetRef & { readonly isF1?: boolean },
+		pinnedIds: ReadonlySet<string>,
+		paintOverrideHex: number | null
+	): Promise<LoadedCarRig> {
+		const isF1 = entry.isF1 === true;
+		const gltf = await this.gltfLoader.loadAsync(this.basePath + entry.file);
+		const root = new THREE.Group();
+		const model = gltf.scene;
+		root.add(model);
+
+		if (this.disposed) {
+			this.disposeObject(root);
+			throw new Error('RealCarLoader disposed during GLB load');
+		}
+
+		const rawBox = new THREE.Box3().setFromObject(model);
+		const rawSize = rawBox.getSize(new THREE.Vector3());
+		const norm = computeModelNormalization(rawSize, entry.targetLengthM, entry.flipY180);
+		model.rotation.y = norm.rotY;
+		model.scale.setScalar(norm.scale);
+		model.updateMatrixWorld(true);
+
+		const finalBox = new THREE.Box3().setFromObject(model);
+		const center = finalBox.getCenter(new THREE.Vector3());
+		model.position.x -= center.x;
+		model.position.z -= center.z;
+		model.position.y -= finalBox.min.y;
+		model.updateMatrixWorld(true);
+
+		const bounds = finalBox.getSize(new THREE.Vector3());
+		const wheels: THREE.Object3D[] = [];
+		const frontWheels: THREE.Object3D[] = [];
+		const wheelSet = new Set<THREE.Object3D>();
+		const brakeLights: THREE.MeshStandardMaterial[] = [];
+		const bodyMaterials: THREE.MeshPhysicalMaterial[] = [];
+		const baseBodyColors: THREE.Color[] = [];
+		const wpScratch = new THREE.Vector3();
+		const replacedMats = new Set<THREE.Material>();
+
+		model.traverse((obj) => {
+			const lower = obj.name.toLowerCase();
+			if (/wheel|rim|tyre|tire/.test(lower) && !wheelSet.has(obj)) {
+				if (!hasTrackedAncestor(obj, wheelSet)) {
+					wheelSet.add(obj);
+					wheels.push(obj);
+					obj.getWorldPosition(wpScratch);
+					if (wpScratch.z < 0) frontWheels.push(obj);
+				}
+			}
+
+			if (!(obj instanceof THREE.Mesh)) return;
+			const mesh = obj as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>;
+			mesh.castShadow = this.castShadow;
+			mesh.receiveShadow = this.castShadow;
+
+			const mats: THREE.Material[] = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+			const upgraded = mats.map((m) =>
+				this.upgradeMaterial(
+					m,
+					mesh.name,
+					isF1,
+					paintOverrideHex,
+					brakeLights,
+					bodyMaterials,
+					baseBodyColors,
+					replacedMats
+				)
+			);
+			mesh.material = Array.isArray(mesh.material) ? upgraded : upgraded[0];
+		});
+
+		for (const oldMat of replacedMats) oldMat.dispose();
+
+		const rig: LoadedCarRig = {
+			id: entry.id,
+			root,
+			model,
+			wheels,
+			frontWheels,
+			brakeLights,
+			bodyMaterials,
+			baseBodyColors,
+			wheelRadius: isF1 ? 0.36 : 0.34,
+			bounds,
+			isF1
+		};
+		this.cache.set(entry.id, rig);
+		this.touchLRU(entry.id);
+		const pins = new Set<string>(pinnedIds);
+		pins.add(entry.id);
+		this.evictIfNeeded(pins);
+		return rig;
+	}
+
+	private upgradeMaterial(
+		m: THREE.Material,
+		objName: string,
+		isF1: boolean,
+		paintOverrideHex: number | null,
+		brakeLights: THREE.MeshStandardMaterial[],
+		bodyMaterials: THREE.MeshPhysicalMaterial[],
+		baseBodyColors: THREE.Color[],
+		replacedMats: Set<THREE.Material>
+	): THREE.Material {
+		if (!(m instanceof THREE.MeshStandardMaterial)) return m;
+		const mName = `${m.name} ${objName}`.toLowerCase();
+
+		if (/glass|window|windshield|visor/.test(mName)) {
+			// Specular translucent glass avoids Three.js transmission's full-scene opaque extra pass.
+			replacedMats.add(m);
+			return new THREE.MeshPhysicalMaterial({
+				color: 0x0b1220,
+				metalness: 0.15,
+				roughness: 0.05,
+				transparent: true,
+				opacity: 0.48,
+				envMapIntensity: 1.6
+			});
+		}
+
+		if (/tail|brake|rear_light/.test(mName)) {
+			m.emissive.setHex(0xff1133);
+			m.emissiveIntensity = 1.4;
+			brakeLights.push(m);
+			return m;
+		}
+
+		if (/body|paint|carpaint|chassis|exterior|livery/.test(mName)) {
+			const baseColor = m.color.clone();
+			const phys = new THREE.MeshPhysicalMaterial({
+				color: paintOverrideHex !== null ? new THREE.Color(paintOverrideHex) : baseColor.clone(),
+				map: m.map,
+				normalMap: m.normalMap,
+				roughnessMap: m.roughnessMap,
+				metalnessMap: m.metalnessMap,
+				metalness: isF1 ? 0.55 : 0.72,
+				roughness: isF1 ? 0.22 : 0.16,
+				clearcoat: 1.0,
+				clearcoatRoughness: 0.06,
+				envMapIntensity: 1.5
+			});
+			bodyMaterials.push(phys);
+			baseBodyColors.push(baseColor);
+			replacedMats.add(m);
+			return phys;
+		}
+
+		m.envMapIntensity = Math.max(m.envMapIntensity ?? 1, 1.15);
+		return m;
+	}
+
+	public applyPaintOverride(rig: LoadedCarRig, paintOverrideHex: number | null): void {
+		for (let i = 0; i < rig.bodyMaterials.length; i += 1) {
+			const mat = rig.bodyMaterials[i];
+			if (paintOverrideHex !== null) mat.color.setHex(paintOverrideHex);
+			else mat.color.copy(rig.baseBodyColors[i]);
+		}
+	}
+
+	public animateRig(
+		rig: LoadedCarRig,
+		speedMps: number,
+		steerRad: number,
+		braking: boolean,
+		dt: number
+	): void {
+		const dAngle = (speedMps / rig.wheelRadius) * dt;
+		for (let i = 0; i < rig.wheels.length; i += 1) {
+			rig.wheels[i].rotation.x -= dAngle;
+		}
+		const maxSteer = rig.isF1 ? 0.28 : 0.38;
+		const clampedSteer = Math.max(-maxSteer, Math.min(maxSteer, steerRad));
+		for (let i = 0; i < rig.frontWheels.length; i += 1) {
+			rig.frontWheels[i].rotation.y = clampedSteer;
+		}
+		const emissiveTarget = braking ? 4.2 : 1.3;
+		for (let i = 0; i < rig.brakeLights.length; i += 1) {
+			rig.brakeLights[i].emissiveIntensity = emissiveTarget;
+		}
+	}
+
+	public captureGarageCardPng(
+		renderer: THREE.WebGLRenderer,
+		rig: LoadedCarRig,
+		width = 640,
+		height = 360
+	): string {
+		const thumbScene = new THREE.Scene();
+		if (this.envRT) thumbScene.environment = this.envRT.texture;
+		const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
+		keyLight.position.set(5, 7, 5);
+		const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.8);
+		rimLight.position.set(-6, 3, -5);
+		thumbScene.add(keyLight, rimLight);
+
+		const clone = rig.root.clone(true);
+		thumbScene.add(clone);
+
+		const cam = new THREE.PerspectiveCamera(34, width / height, 0.1, 100);
+		const dist = rig.isF1 ? 6.6 : 5.7;
+		cam.position.set(dist * 0.72, 1.85, dist * 0.68);
+		cam.lookAt(0, 0.55, 0);
+
+		const prevSize = renderer.getSize(new THREE.Vector2());
+		const prevPixelRatio = renderer.getPixelRatio();
+		const prevColor = renderer.getClearColor(new THREE.Color());
+		const prevAlpha = renderer.getClearAlpha();
+
+		try {
+			renderer.setPixelRatio(1);
+			renderer.setSize(width, height, false);
+			renderer.setClearColor(0x000000, 0);
+			renderer.render(thumbScene, cam);
+			return renderer.domElement.toDataURL('image/png');
+		} finally {
+			renderer.setPixelRatio(prevPixelRatio);
+			renderer.setSize(prevSize.x, prevSize.y, false);
+			renderer.setClearColor(prevColor, prevAlpha);
+			thumbScene.remove(clone, keyLight, rimLight);
+			keyLight.dispose();
+			rimLight.dispose();
+		}
+	}
+
+	public pruneUnpinned(pinnedIds: ReadonlySet<string>): void {
+		this.evictIfNeeded(pinnedIds);
+	}
+
+	private touchLRU(id: string): void {
+		this.lruOrder = this.lruOrder.filter((x) => x !== id);
+		this.lruOrder.push(id);
+	}
+
+	private evictIfNeeded(pinnedIds: ReadonlySet<string>): void {
+		const plan = selectEvictionIds(this.lruOrder, this.maxCachedCars, pinnedIds);
+		this.lruOrder = plan.nextOrder;
+		for (const id of plan.evictIds) {
+			const rig = this.cache.get(id);
+			if (!rig) continue;
+			this.disposeObject(rig.root);
+			this.cache.delete(id);
+		}
+	}
+
+	private disposeObject(root: THREE.Object3D): void {
+		const geometries = new Set<THREE.BufferGeometry>();
+		const materials = new Set<THREE.Material>();
+		const textures = new Set<THREE.Texture>();
+		const envTex = this.envRT?.texture ?? null;
+
+		root.traverse((obj) => {
+			if (!(obj instanceof THREE.Mesh)) return;
+			const mesh = obj as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>;
+			if (mesh.geometry) geometries.add(mesh.geometry);
+			const mats: THREE.Material[] = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+			for (const m of mats) {
+				materials.add(m);
+				collectMaterialTextures(m, envTex, textures);
+			}
+		});
+
+		for (const tex of textures) tex.dispose();
+		for (const mat of materials) mat.dispose();
+		for (const geo of geometries) geo.dispose();
+	}
+
+	public disposeAll(): void {
+		if (this.disposed) return;
+		this.disposed = true;
+		for (const rig of this.cache.values()) {
+			this.disposeObject(rig.root);
+		}
+		this.cache.clear();
+		this.inFlight.clear();
+		this.lruOrder = [];
+		if (this.envScene && this.envRT && this.envScene.environment === this.envRT.texture) {
+			this.envScene.environment = null;
+		}
+		this.envScene = null;
+		this.envRT?.dispose();
+		this.envRT = null;
+		this.dracoLoader.dispose();
+	}
+}
