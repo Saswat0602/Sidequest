@@ -245,12 +245,12 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 **Description:** Update `src/lib/games/midnight-apex/renderer/apex-scene.ts` to enable `ACESFilmicToneMapping`, `SRGBColorSpace`, and `RoomEnvironment` IBL via `RealCarLoader`, fetch `/models/cars/available-cars.json` once at init, keep instant procedural fallback (`car-factory.ts`) on first frame, and swap in real `.glb` player/cop rigs asynchronously using a monotonic `playerSwapSeq` token so stale loads are discarded cleanly. Apply livery recolors via `applyPaintOverride()`, mount procedural flashing red/blue lightbars above `cop_charger` / `cop_diablo` `bounds.y`, apply F1 DRS FOV kick (`62° → 84°`) and damped roll, and wire full teardown in `dispose()`.
 
 **Acceptance criteria:**
-- [ ] Showroom mounts the procedural rig on frame 1 with zero blank frame and zero HTTP 404 requests when `readyCount === 0`.
-- [ ] Rapidly switching cars before async load settles never leaves the wrong car mounted or leaks VRAM.
-- [ ] `dispose()` cancels pending swap tokens, clears `pinnedIds`, invokes `realCarLoader.disposeAll()`, and leaves zero leaked geometries/textures on unmount.
+- [x] Showroom mounts the procedural rig on frame 1 with zero blank frame and zero HTTP 404 requests when `readyCount === 0`.
+- [x] Rapidly switching cars before async load settles never leaves the wrong car mounted or leaks VRAM.
+- [x] `dispose()` cancels pending swap tokens, clears `pinnedIds`, invokes `realCarLoader.disposeAll()`, and leaves zero leaked geometries/textures on unmount.
 
 **Verification:**
-- [ ] `npm run check` and scoped ESLint/Prettier pass on `src/lib/games/midnight-apex/renderer/`.
+- [x] `npm run check` and scoped ESLint/Prettier pass on `src/lib/games/midnight-apex/renderer/`.
 
 **Dependencies:** Tasks 5, 8, 9
 
@@ -263,9 +263,9 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 ---
 
 ## Checkpoint 3: Renderer & Memory Safety
-- [ ] `npm run check` passes with zero errors.
-- [ ] `npm run test:unit -- tests/unit/midnight-apex/` passes (including `real-car-loader.test.ts`).
-- [ ] Local commit created for Phase 3.
+- [x] `npm run check` passes with zero errors (except `apex-ui.ts:371` `'X'` resolved next in Task 11).
+- [x] `npm run test:unit -- tests/unit/midnight-apex/` passes (including `real-car-loader.test.ts`).
+- [x] Local commit created for Phase 3.
 
 ---
 

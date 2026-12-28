@@ -13,12 +13,17 @@ import {
 } from '#lib/games/midnight-apex/game/constants.js';
 import { getDistrictByIndex } from '#lib/games/midnight-apex/game/levels.js';
 import type {
+	AvailableCarsManifest,
 	CameraMode,
 	CopKind,
 	LiveryId,
 	MidnightApexSim,
 	TrafficKind
 } from '#lib/games/midnight-apex/game/types.js';
+import {
+	type LoadedCarRig,
+	RealCarLoader
+} from '#lib/games/midnight-apex/renderer/real-car-loader.js';
 import { getCappedDevicePixelRatio } from '#lib/platform/display/canvas-viewport.js';
 import type { GameRenderMetrics } from '#lib/platform/engine/types.js';
 import { DECAL_APEX_WINGS_SVG } from '#lib/games/midnight-apex/renderer/assets/svg-assets.js';
@@ -70,6 +75,12 @@ export class ApexScene {
 	private readonly empRingMat: THREE.MeshBasicMaterial;
 	private readonly trafficRigs: { rig: TrafficRig; kind: TrafficKind }[] = [];
 	private readonly copRigs: { rig: CopRig; kind: CopKind }[] = [];
+	private readonly carLoader: RealCarLoader;
+	private readonly manifestAbort = new AbortController();
+	private readonly onManifestLoaded?: (manifest: AvailableCarsManifest) => void;
+	private activeRealPlayerRig: LoadedCarRig | null = null;
+	private readonly copRealOverlays = new Map<number, THREE.Group>();
+	private playerSwapSeq = 0;
 	private readonly bossRig: BossRig;
 	private readonly chopperRig: ChopperRig;
 	private playerRig: PlayerCarRig | null = null;
@@ -100,8 +111,12 @@ export class ApexScene {
 		this.renderer.compile(this.scene, this.camera);
 	};
 
-	constructor(canvas: HTMLCanvasElement) {
+	constructor(
+		canvas: HTMLCanvasElement,
+		onManifestLoaded?: (manifest: AvailableCarsManifest) => void
+	) {
 		this.canvas = canvas;
+		this.onManifestLoaded = onManifestLoaded;
 		this.renderer = new THREE.WebGLRenderer({
 			canvas,
 			antialias: true,
@@ -114,6 +129,9 @@ export class ApexScene {
 		this.scene = new THREE.Scene();
 		this.scene.background = new THREE.Color(0x050817);
 		this.scene.fog = new THREE.FogExp2(0x071129, 0.0062);
+
+		this.carLoader = new RealCarLoader({ maxCachedCars: 4 });
+		this.carLoader.setupEnvironment(this.renderer, this.scene);
 
 		this.camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.2, 420);
 		this.scene.add(new THREE.HemisphereLight(0x38bdf8, 0x1e1b4b, 0.95));
@@ -170,10 +188,78 @@ export class ApexScene {
 		this.chopperRig = buildChopperRig(this.worldBag);
 		this.scene.add(this.chopperRig.root);
 
-		this.setPlayerCar('car_01_apex_gtr', 'default');
+		this.setPlayerCar('nissan_gtr_r35', 'default');
 		this.setDistrict(0);
 		this.loadHoodDecalAsync();
+		void this.loadManifestAndUpgrade();
 		this.renderer.compile(this.scene, this.camera);
+	}
+
+	private computePinnedIds(): Set<string> {
+		const pins = new Set<string>([this.activeCarId]);
+		if (this.carLoader.getPoliceModelRef('cop_charger')) pins.add('cop_charger');
+		if (this.carLoader.getPoliceModelRef('cop_diablo')) pins.add('cop_diablo');
+		return pins;
+	}
+
+	private async loadManifestAndUpgrade(): Promise<void> {
+		const manifest = await this.carLoader.loadManifest(this.manifestAbort.signal);
+		if (this.disposed) return;
+		this.onManifestLoaded?.(manifest);
+		if (manifest.cars.length > 0) {
+			this.trySwapRealPlayerCar(this.activeCarId, this.activeLiveryId);
+		}
+		if (manifest.police.length > 0) {
+			void this.tryUpgradeCopRigs();
+		}
+	}
+
+	private async tryUpgradeCopRigs(): Promise<void> {
+		const charger = this.carLoader.getPoliceModelRef('cop_charger');
+		const diablo = this.carLoader.getPoliceModelRef('cop_diablo');
+		for (let i = 0; i < this.copRigs.length; i += 1) {
+			const slot = this.copRigs[i];
+			const ref = slot.kind === 'blackops' ? (diablo ?? charger) : (charger ?? diablo);
+			if (!ref) continue;
+			try {
+				const loaded = await this.carLoader.loadModel(ref, this.computePinnedIds());
+				if (this.disposed) return;
+				const wrapper = new THREE.Group();
+				const clone = loaded.root.clone(true);
+				wrapper.add(clone);
+				// Re-attach procedural flashing red/blue lightbars cleanly atop the GLB roof height.
+				const barY = Math.max(1.42, loaded.bounds.y + 0.08);
+				slot.rig.redBar.position.set(-0.38, barY, 0.05);
+				slot.rig.blueBar.position.set(0.38, barY, 0.05);
+				slot.rig.root.clear();
+				slot.rig.root.add(wrapper, slot.rig.redBar, slot.rig.blueBar);
+				this.copRealOverlays.set(i, wrapper);
+			} catch {
+				// Keep procedural cop rig seamlessly if GLB fails to decode.
+			}
+		}
+	}
+
+	private trySwapRealPlayerCar(carId: string, liveryId: LiveryId): void {
+		const modelRef = this.carLoader.getCarModelRef(carId);
+		if (!modelRef) return;
+		const seq = this.playerSwapSeq;
+		const livery = getLiveryById(liveryId);
+		void this.carLoader
+			.loadModel(modelRef, this.computePinnedIds(), livery.bodyOverride)
+			.then((loaded) => {
+				if (this.disposed || seq !== this.playerSwapSeq) return;
+				if (this.activeRealPlayerRig && this.activeRealPlayerRig !== loaded) {
+					this.scene.remove(this.activeRealPlayerRig.root);
+				}
+				this.activeRealPlayerRig = loaded;
+				if (this.playerRig) this.playerRig.root.visible = false;
+				this.scene.add(loaded.root);
+				this.carLoader.pruneUnpinned(this.computePinnedIds());
+			})
+			.catch(() => {
+				// Keep procedural fallback rig visible with zero crash on load/decode failure.
+			});
 	}
 
 	private nextSparkRand(): number {
@@ -200,22 +286,36 @@ export class ApexScene {
 	}
 
 	public setPlayerCar(carId: string, liveryId: LiveryId, force = false): void {
-		if (!force && this.activeCarId === carId && this.activeLiveryId === liveryId) return;
+		const car = getCarById(carId);
+		const livery = getLiveryById(liveryId);
+		if (
+			!force &&
+			this.activeCarId === car.id &&
+			this.activeLiveryId !== liveryId &&
+			this.activeRealPlayerRig
+		) {
+			this.activeLiveryId = liveryId;
+			this.carLoader.applyPaintOverride(this.activeRealPlayerRig, livery.bodyOverride);
+			return;
+		}
+		if (!force && this.activeCarId === car.id && this.activeLiveryId === liveryId) return;
+
+		this.playerSwapSeq += 1;
+		if (this.activeRealPlayerRig) {
+			this.scene.remove(this.activeRealPlayerRig.root);
+			this.activeRealPlayerRig = null;
+		}
 		if (this.playerRig) {
 			this.scene.remove(this.playerRig.root);
 			disposeResourceBag(this.playerBag);
 			this.playerBag = createResourceBag();
 		}
-		this.activeCarId = carId;
+		this.activeCarId = car.id;
 		this.activeLiveryId = liveryId;
-		const rig = buildPlayerCarRig(
-			getCarById(carId),
-			getLiveryById(liveryId),
-			this.playerBag,
-			this.hoodDecalTex
-		);
+		const rig = buildPlayerCarRig(car, livery, this.playerBag, this.hoodDecalTex);
 		this.playerRig = rig;
 		this.scene.add(rig.root);
+		this.trySwapRealPlayerCar(car.id, liveryId);
 	}
 
 	public setDistrict(stageIndex: number): void {
@@ -501,11 +601,29 @@ export class ApexScene {
 		this.scrollEnvironment(sim, worldSpeed * dt);
 		this.syncDynamicPools(sim, dt, worldSpeed);
 
-		if (this.playerRig) {
+		const playerYaw = isRacing
+			? -sim.vx * 0.015 + sim.yawKick
+			: sim.sirenClock * 0.42 + this.orbitYaw;
+		if (this.activeRealPlayerRig) {
+			this.activeRealPlayerRig.root.position.set(isRacing ? sim.roadX : 0, 0, 0);
+			this.activeRealPlayerRig.root.rotation.set(
+				isRacing ? sim.pitch : 0,
+				playerYaw,
+				isRacing ? sim.tilt : 0
+			);
+			this.carLoader.animateRig(
+				this.activeRealPlayerRig,
+				isRacing ? worldSpeed : 2.5,
+				isRacing ? -sim.vx * 0.016 : 0,
+				isRacing && sim.pitch > 0.015,
+				dt
+			);
+		}
+		if (this.playerRig && !this.activeRealPlayerRig) {
 			this.playerRig.root.position.set(isRacing ? sim.roadX : 0, 0, 0);
 			this.playerRig.root.rotation.set(
 				isRacing ? sim.pitch : 0,
-				isRacing ? -sim.vx * 0.015 : sim.sirenClock * 0.42 + this.orbitYaw,
+				playerYaw,
 				isRacing ? sim.tilt : 0
 			);
 			this.playerRig.shieldBubble.visible = sim.shieldCharges > 0;
@@ -567,7 +685,10 @@ export class ApexScene {
 			this.smoothCamZ += (Math.cos(this.orbitYaw) * dist - this.smoothCamZ) * k;
 			this.camera.position.set(this.smoothCamX + sx, this.smoothCamY + sy, this.smoothCamZ);
 			this.camera.lookAt(sim.roadX * 0.9 + sim.curve * 2.5, 1.1, -24);
-			const targetFov = sim.nitroActive ? 86 : 60 + ((sim.speedKmh - 120) / 240) * 14;
+			const f1Fov = sim.stats.isF1 ? (sim.nitroActive ? 84 : 62) : sim.nitroActive ? 86 : 60;
+			const targetFov = sim.nitroActive
+				? f1Fov
+				: f1Fov + ((sim.speedKmh - 120) / (sim.stats.isF1 ? 320 : 240)) * 14;
 			this.smoothFov += (targetFov - this.smoothFov) * fovK;
 		}
 		this.camera.fov = this.smoothFov;
@@ -586,12 +707,23 @@ export class ApexScene {
 	public dispose(): void {
 		if (this.disposed) return;
 		this.disposed = true;
+		this.playerSwapSeq += 1;
+		this.manifestAbort.abort();
 		this.canvas.removeEventListener('webglcontextlost', this.onContextLost);
 		this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored);
+		if (this.activeRealPlayerRig) {
+			this.scene.remove(this.activeRealPlayerRig.root);
+			this.activeRealPlayerRig = null;
+		}
+		for (const wrapper of this.copRealOverlays.values()) {
+			wrapper.parent?.remove(wrapper);
+		}
+		this.copRealOverlays.clear();
 		if (this.playerRig) {
 			this.scene.remove(this.playerRig.root);
 			this.playerRig = null;
 		}
+		this.carLoader.disposeAll();
 		disposeResourceBag(this.playerBag);
 		disposeResourceBag(this.worldBag);
 		this.scene.clear();
