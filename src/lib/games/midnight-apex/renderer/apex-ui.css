@@ -210,8 +210,88 @@
 
 .ma-grid-cars {
 	display: grid;
-	grid-template-columns: repeat(5, minmax(0, 1fr));
-	gap: 0.6rem;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 0.65rem;
+}
+
+.ma-search-input {
+	min-width: 170px;
+	padding: 0.34rem 0.62rem;
+	border-radius: 6px;
+	border: 1px solid var(--ma-border);
+	background: var(--ma-panel);
+	color: var(--ma-text);
+	font-size: 0.72rem;
+}
+
+.ma-search-input::placeholder {
+	color: var(--ma-muted);
+}
+
+.ma-car-title-col {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	gap: 0.1rem;
+}
+
+.ma-car-brand {
+	font-family: ui-monospace, SFMono-Regular, monospace;
+	font-size: 0.6rem;
+	color: var(--ma-muted);
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+}
+
+.ma-car-thumb {
+	position: relative;
+	height: 66px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 6px;
+	background: rgba(255, 255, 255, 0.03);
+	border: 1px solid var(--ma-border);
+	overflow: hidden;
+}
+
+[data-theme='day'] .ma-car-thumb {
+	background: rgba(20, 20, 19, 0.04);
+}
+
+.ma-car-thumb-img {
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+}
+
+.ma-car-thumb-svg {
+	width: 88%;
+	height: 54px;
+}
+
+.ma-thumb-tag {
+	position: absolute;
+	top: 4px;
+	right: 5px;
+	font-size: 0.58rem;
+	font-weight: 800;
+	padding: 0.08rem 0.3rem;
+	border-radius: 4px;
+	color: var(--ma-cyan);
+	background: var(--ma-cyan-dim);
+}
+
+.ma-card-power {
+	font-size: 0.68rem;
+	font-weight: 700;
+	color: var(--ma-cyan);
+}
+
+.ma-empty-filter {
+	grid-column: 1 / -1;
+	padding: 2rem;
+	text-align: center;
 }
 
 .ma-grid-upgrades {
@@ -543,6 +623,9 @@
 }
 
 @media (max-width: 640px) {
+	.ma-grid-cars {
+		grid-template-columns: 1fr;
+	}
 	.ma-perk-grid {
 		grid-template-columns: 1fr;
 	}

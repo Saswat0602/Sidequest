@@ -276,12 +276,12 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 **Description:** Update the Garage tab in `src/lib/games/midnight-apex/renderer/apex-ui.ts` and `apex-ui.css` to scale cleanly to 43 cars without spawning extra WebGL canvases. Use a dynamic `` `Garage (${CARS.length})` `` tab label, add `ALL | C | B | A | S | S+ | F1` class filter pills, brand/model search input, and a `3D Ready` filter toggle (visible when `readyCount > 0`). Render lazy-loaded 2D card thumbnails (`<img loading="lazy" decoding="async">` when thumbnail PNG exists in manifest, otherwise crisp inline SVG/CSS silhouette swatch keyed to `mesh3D.bodyHex` — zero 404 requests). Show `brand`, `rank`, `isF1` badge, `powerName`, `powerDesc`, and compact stat bars while respecting Day/Night `--ka-*` and teal accent tokens.
 
 **Acceptance criteria:**
-- [ ] Zero extra `<canvas>` elements created in the Garage grid (strictly 1 WebGL canvas total).
-- [ ] Filtering by class (`ALL`, `C`, `B`, `A`, `S`, `S+`, `F1`) and searching by brand/name updates the grid instantaneously with an explicit empty-filter state.
-- [ ] Zero HTTP 404 thumbnail requests when `static/models/cars/thumbs/` is empty; responsive layout has zero horizontal overflow at `390×844` and `1280×720`.
+- [x] Zero extra `<canvas>` elements created in the Garage grid (strictly 1 WebGL canvas total).
+- [x] Filtering by class (`ALL`, `C`, `B`, `A`, `S`, `S+`, `F1`) and searching by brand/name updates the grid instantaneously with an explicit empty-filter state.
+- [x] Zero HTTP 404 thumbnail requests when `static/models/cars/thumbs/` is empty; responsive layout has zero horizontal overflow at `390×844` and `1280×720`.
 
 **Verification:**
-- [ ] `npm run check` and Prettier/ESLint pass on `apex-ui.ts` and `apex-ui.css`.
+- [x] `npm run check` and Prettier/ESLint pass on `apex-ui.ts` and `apex-ui.css`.
 
 **Dependencies:** Task 10
 

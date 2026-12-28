@@ -187,7 +187,9 @@ class MidnightApexGame implements PlayableGame {
 		});
 
 		try {
-			this.scene = new ApexScene(this.ui.canvas);
+			this.scene = new ApexScene(this.ui.canvas, (manifest) => {
+				this.ui?.setManifest(manifest);
+			});
 			this.scene.setPlayerCar(this.save.selectedCarId, this.save.selectedLivery, true);
 			this.scene.setCameraMode(this.camMode);
 			this.scene.resize(container.clientWidth || 960, container.clientHeight || 540);

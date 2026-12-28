@@ -6,8 +6,11 @@ import {
 	UPGRADES
 } from '#lib/games/midnight-apex/game/upgrades.js';
 import type {
+	AvailableCarsManifest,
 	CameraMode,
 	CarClass,
+	CarDefinition,
+	CarModelRef,
 	GameRunMode,
 	LiveryId,
 	MidnightApexSaveV1,
@@ -60,6 +63,10 @@ export class ApexUI {
 	private readonly cb: ApexUiCallbacks;
 	private activeTab: DashboardTab = 'showroom';
 	private classFilter: CarClass | 'ALL' = 'ALL';
+	private searchQuery = '';
+	private readyOnly = false;
+	private readonly readyCarMap = new Map<string, CarModelRef>();
+	private lastSaveRef: MidnightApexSaveV1 | null = null;
 	private calloutTimer = 0;
 
 	private readonly dashboard: HTMLDivElement;
@@ -115,7 +122,7 @@ export class ApexUI {
 		const tabs = el('div', 'ma-tabs');
 		const tabDefs: [DashboardTab, string][] = [
 			['showroom', 'Showroom'],
-			['garage', 'Garage (10)'],
+			['garage', `Garage (${CARS.length})`],
 			['tuning', 'Tuning (8)'],
 			['records', 'Records']
 		];
@@ -364,11 +371,134 @@ export class ApexUI {
 		}
 	}
 
+	public setManifest(manifest: AvailableCarsManifest): void {
+		this.readyCarMap.clear();
+		for (const car of manifest.cars) this.readyCarMap.set(car.id, car);
+		if (this.activeTab === 'garage' && this.lastSaveRef) {
+			this.renderGarage(this.lastSaveRef);
+		}
+	}
+
+	private buildCarThumbNode(car: CarDefinition, modelRef: CarModelRef | undefined): HTMLDivElement {
+		const wrap = el('div', 'ma-car-thumb');
+		const body = `#${car.mesh3D.bodyHex.toString(16).padStart(6, '0')}`;
+		const accent = `#${car.mesh3D.accentHex.toString(16).padStart(6, '0')}`;
+		if (modelRef?.thumb) {
+			const img = el('img', 'ma-car-thumb-img');
+			img.src = modelRef.thumb;
+			img.alt = car.name;
+			img.loading = 'lazy';
+			img.decoding = 'async';
+			wrap.appendChild(img);
+			return wrap;
+		}
+		const svgNS = 'http://www.w3.org/2000/svg';
+		const svg = document.createElementNS(svgNS, 'svg');
+		svg.setAttribute('viewBox', '0 0 180 64');
+		svg.setAttribute('class', 'ma-car-thumb-svg');
+		svg.setAttribute('aria-hidden', 'true');
+		const path = document.createElementNS(svgNS, 'path');
+		path.setAttribute(
+			'd',
+			car.isF1
+				? 'M14 44 L36 39 L64 33 L98 30 L126 36 L166 40 L166 46 L14 46 Z'
+				: 'M18 45 L32 34 L62 24 L112 24 L144 33 L162 40 L162 46 L18 46 Z'
+		);
+		path.setAttribute('fill', body);
+		path.setAttribute('stroke', accent);
+		path.setAttribute('stroke-width', '2');
+		const stripe = document.createElementNS(svgNS, 'rect');
+		stripe.setAttribute('x', '28');
+		stripe.setAttribute('y', '47');
+		stripe.setAttribute('width', '124');
+		stripe.setAttribute('height', '3');
+		stripe.setAttribute('rx', '1.5');
+		stripe.setAttribute('fill', accent);
+		svg.append(path, stripe);
+		if (modelRef) {
+			wrap.appendChild(el('span', 'ma-thumb-tag', '3D'));
+		}
+		wrap.appendChild(svg);
+		return wrap;
+	}
+
+	private populateGarageGrid(grid: HTMLDivElement, save: MidnightApexSaveV1): void {
+		grid.textContent = '';
+		const q = this.searchQuery.trim().toLowerCase();
+		let shown = 0;
+
+		for (const car of CARS) {
+			if (this.classFilter !== 'ALL' && car.carClass !== this.classFilter) continue;
+			const modelRef = this.readyCarMap.get(car.id);
+			if (this.readyOnly && !modelRef) continue;
+			if (
+				q.length > 0 &&
+				!car.name.toLowerCase().includes(q) &&
+				!car.brand.toLowerCase().includes(q) &&
+				!car.powerName.toLowerCase().includes(q)
+			) {
+				continue;
+			}
+			shown += 1;
+			const owned = save.unlockedCarIds.includes(car.id);
+			const selected = save.selectedCarId === car.id;
+			const card = el('div', `ma-card${selected ? ' selected' : !owned ? ' locked' : ''}`);
+			const cHead = el('div', 'ma-card-head');
+			const titleCol = el('div', 'ma-car-title-col');
+			titleCol.append(
+				el('span', 'ma-car-brand', `${car.brand} · R${car.rank}`),
+				el('h3', 'ma-card-title', car.shortName)
+			);
+			const badge = el(
+				'span',
+				`ma-badge${car.isF1 ? ' ma-badge-amber' : ''}`,
+				car.isF1 ? 'F1' : `CLASS ${car.carClass}`
+			);
+			cHead.append(titleCol, badge);
+			const thumb = this.buildCarThumbNode(car, modelRef);
+			const stats = el(
+				'div',
+				'ma-card-meta',
+				`SPD ${car.topSpeed}/${car.boostSpeed} · HND ${Math.round(car.handling)} · HP ${car.hull}`
+			);
+			const power = el('div', 'ma-card-power', `${car.powerName}`);
+			const perk = el('div', 'ma-card-meta', car.perk);
+			const bar = el('div', 'ma-stat-bar');
+			const fill = el('div', 'ma-stat-fill');
+			fill.style.width = `${Math.min(100, Math.round((car.boostSpeed / 535) * 100))}%`;
+			bar.appendChild(fill);
+
+			let btnText = 'Equip';
+			let disabled = false;
+			if (selected) {
+				btnText = 'Equipped';
+				disabled = true;
+			} else if (!owned) {
+				btnText = `Buy $${car.unlockCost.toLocaleString()}`;
+				disabled = save.cash < car.unlockCost;
+			}
+			const btn = el('button', `ma-btn${selected || owned ? ' ma-btn-primary' : ''}`, btnText);
+			btn.type = 'button';
+			btn.disabled = disabled;
+			blurClick(btn, () => {
+				if (owned) this.cb.onSelectCar(car.id);
+				else this.cb.onBuyCar(car.id);
+			});
+			card.append(cHead, thumb, bar, stats, power, perk, btn);
+			grid.appendChild(card);
+		}
+
+		if (shown === 0) {
+			grid.appendChild(el('div', 'ma-card-meta ma-empty-filter', 'No cars match this filter.'));
+		}
+	}
+
 	private renderGarage(save: MidnightApexSaveV1): void {
+		this.lastSaveRef = save;
 		this.tray.textContent = '';
 		const head = el('div', 'ma-tray-head');
 		const filters = el('div', 'ma-filter-row');
-		const classes: (CarClass | 'ALL')[] = ['ALL', 'C', 'B', 'A', 'S', 'X'];
+		const classes: (CarClass | 'ALL')[] = ['ALL', 'C', 'B', 'A', 'S', 'S+', 'F1'];
 		for (const cls of classes) {
 			const b = el('button', `ma-tab-btn${this.classFilter === cls ? ' active' : ''}`, cls);
 			b.type = 'button';
@@ -377,6 +507,30 @@ export class ApexUI {
 				this.renderGarage(save);
 			});
 			filters.appendChild(b);
+		}
+		const search = el('input', 'ma-search-input');
+		search.type = 'search';
+		search.placeholder = 'Search brand or model...';
+		search.value = this.searchQuery;
+		search.setAttribute('aria-label', 'Search cars');
+		const grid = el('div', 'ma-grid-cars');
+		search.addEventListener('input', () => {
+			this.searchQuery = search.value;
+			this.populateGarageGrid(grid, save);
+		});
+		filters.appendChild(search);
+		if (this.readyCarMap.size > 0) {
+			const readyBtn = el(
+				'button',
+				`ma-tab-btn${this.readyOnly ? ' active' : ''}`,
+				`3D Ready (${this.readyCarMap.size})`
+			);
+			readyBtn.type = 'button';
+			blurClick(readyBtn, () => {
+				this.readyOnly = !this.readyOnly;
+				this.renderGarage(save);
+			});
+			filters.appendChild(readyBtn);
 		}
 		const livRow = el('div', 'ma-filter-row');
 		for (const liv of LIVERIES) {
@@ -396,59 +550,8 @@ export class ApexUI {
 			livRow.appendChild(b);
 		}
 		head.append(filters, livRow);
-		this.tray.appendChild(head);
-
-		const grid = el('div', 'ma-grid-cars');
-		for (const car of CARS) {
-			if (this.classFilter !== 'ALL' && car.carClass !== this.classFilter) continue;
-			const owned = save.unlockedCarIds.includes(car.id);
-			const selected = save.selectedCarId === car.id;
-			const stageOk = save.highestStageCleared >= car.unlockStage;
-			const card = el('div', `ma-card${selected ? ' selected' : !owned ? ' locked' : ''}`);
-			const cHead = el('div', 'ma-card-head');
-			cHead.append(
-				el('h3', 'ma-card-title', car.shortName),
-				el('span', 'ma-badge', `CLASS ${car.carClass}`)
-			);
-			const stats = el(
-				'div',
-				'ma-card-meta',
-				`SPD ${car.topSpeed}/${car.boostSpeed} · HND ${car.handling} · HP ${car.hull}`
-			);
-			const perk = el('div', 'ma-card-meta', car.perk);
-			const bar = el('div', 'ma-stat-bar');
-			const fill = el('div', 'ma-stat-fill');
-			fill.style.width = `${Math.min(100, Math.round((car.boostSpeed / 545) * 100))}%`;
-			bar.appendChild(fill);
-
-			let btnText = 'Equip';
-			let disabled = false;
-			if (selected) {
-				btnText = 'Equipped';
-				disabled = true;
-			} else if (!owned) {
-				if (car.bossUnlockOnly) {
-					btnText = 'Beat Stage 6';
-					disabled = true;
-				} else if (!stageOk) {
-					btnText = `Clear Stage ${car.unlockStage}`;
-					disabled = true;
-				} else {
-					btnText = `Buy $${car.unlockCost.toLocaleString()}`;
-					disabled = save.cash < car.unlockCost;
-				}
-			}
-			const btn = el('button', `ma-btn${selected || owned ? ' ma-btn-primary' : ''}`, btnText);
-			btn.type = 'button';
-			btn.disabled = disabled;
-			blurClick(btn, () => {
-				if (owned) this.cb.onSelectCar(car.id);
-				else this.cb.onBuyCar(car.id);
-			});
-			card.append(cHead, bar, stats, perk, btn);
-			grid.appendChild(card);
-		}
-		this.tray.appendChild(grid);
+		this.tray.append(head, grid);
+		this.populateGarageGrid(grid, save);
 	}
 
 	private renderTuning(save: MidnightApexSaveV1): void {
@@ -525,7 +628,11 @@ export class ApexUI {
 		const r4 = el('div', 'ma-settings-row');
 		r4.append(
 			el('span', 'ma-card-title', 'Total Takedowns / Cars Owned'),
-			el('span', 'ma-badge', `${save.totalTakedowns} KO · ${save.unlockedCarIds.length}/10 CARS`)
+			el(
+				'span',
+				'ma-badge',
+				`${save.totalTakedowns} KO · ${save.unlockedCarIds.length}/${CARS.length} CARS`
+			)
 		);
 		this.tray.append(r1, r2, r3, r4);
 	}
