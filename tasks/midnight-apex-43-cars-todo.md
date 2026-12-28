@@ -43,13 +43,13 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 **Description:** Copy `cars-43-roster.json` and both batch optimization scripts from `dev/midnight-apex-3d-43-cars-pipeline/` into `scripts/midnight-apex/` (leaving `dev/` untouched). Update `modelsDirectory` and default output paths from `public/models/cars` to `static/models/cars`, fix the unescaped inner-quote `awk` syntax bug in `optimize-all-cars.sh`, read roster `needsSimplify` (plus optional `simplifyRatio`, default `0.18`) in addition to the `> 12 MB` threshold, and quote all file paths safely in `optimize-all-cars.ps1`.
 
 **Acceptance criteria:**
-- [ ] `scripts/midnight-apex/cars-43-roster.json` sets `"modelsDirectory": "static/models/cars/"` and keeps all 43 cars + 2 police interceptors intact.
-- [ ] `optimize-all-cars.sh` passes `bash -n` with fixed `awk -v b=... 'BEGIN { ... }'` and defaults to `static/models/cars`.
-- [ ] Both `.sh` and `.ps1` honor roster `needsSimplify` / `simplifyRatio` overrides and safely quote paths containing spaces.
+- [x] `scripts/midnight-apex/cars-43-roster.json` sets `"modelsDirectory": "static/models/cars/"` and keeps all 43 cars + 2 police interceptors intact.
+- [x] `optimize-all-cars.sh` passes `bash -n` with fixed `awk -v b=... 'BEGIN { ... }'` and defaults to `static/models/cars`.
+- [x] Both `.sh` and `.ps1` honor roster `needsSimplify` / `simplifyRatio` overrides and safely quote paths containing spaces.
 
 **Verification:**
-- [ ] `bash -n scripts/midnight-apex/optimize-all-cars.sh` exits `0`.
-- [ ] `node -e "const r=JSON.parse(require('fs').readFileSync('scripts/midnight-apex/cars-43-roster.json','utf8')); if(r.cars.length!==43||r.police.length!==2||r.modelsDirectory!=='static/models/cars/') process.exit(1)"` exits `0`.
+- [x] `bash -n scripts/midnight-apex/optimize-all-cars.sh` exits `0`.
+- [x] `node -e "const r=JSON.parse(require('fs').readFileSync('scripts/midnight-apex/cars-43-roster.json','utf8')); if(r.cars.length!==43||r.police.length!==2||r.modelsDirectory!=='static/models/cars/') process.exit(1)"` exits `0`.
 
 **Dependencies:** None
 
