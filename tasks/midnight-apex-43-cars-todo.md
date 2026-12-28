@@ -200,15 +200,15 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 **Description:** Create `src/lib/games/midnight-apex/renderer/real-car-loader.ts` fixing every defect from `dev/midnight-apex-3d-43-cars-pipeline/src/RealCarLoader.ts`. Extract pure helper logic (`hasTrackedAncestor`, `selectEvictionIds`) so LRU and wheel-hierarchy rules are unit-testable in Node. Implement CSP-local `/draco/gltf/`, cached single `loadManifest()` fetch, `disposed` + generation cancellation guards, in-flight promise deduplication, `flipY180` rotation, specular translucent glass (no `transmission`), disposal of replaced materials, in-place `applyPaintOverride()` livery recoloring, multi-pin `pinnedIds: ReadonlySet<string>` LRU (`maxCachedCars = 4`), deduplicated `Set` GPU disposal, optional `castShadow = false` default, and safe `captureGarageCardPng()` that restores `size`, `pixelRatio`, `clearColor`, and `clearAlpha` while disposing temporary lights/clones.
 
 **Acceptance criteria:**
-- [ ] Zero `any`, `@ts-ignore`, or `eslint-disable`; strict Three.js `@types/three@0.187.0` typing.
-- [ ] Default `dracoDecoderPath` is `'/draco/gltf/'` and `basePath` is `'/models/cars/'` (zero external CDN URLs).
-- [ ] Glass uses `transparent: true, opacity: 0.48, metalness: 0.15, roughness: 0.05` with **no `transmission`** property.
-- [ ] Multi-pin LRU never drops pinned IDs from `lruOrder` and never evicts active player/cop/boss rigs.
-- [ ] `disposeAll()` clears `scene.environment`, nulls `envRT`, disposes `DRACOLoader`, and deduplicates geometry/material/texture `.dispose()`.
+- [x] Zero `any`, `@ts-ignore`, or `eslint-disable`; strict Three.js `@types/three@0.187.0` typing.
+- [x] Default `dracoDecoderPath` is `'/draco/gltf/'` and `basePath` is `'/models/cars/'` (zero external CDN URLs).
+- [x] Glass uses `transparent: true, opacity: 0.48, metalness: 0.15, roughness: 0.05` with **no `transmission`** property.
+- [x] Multi-pin LRU never drops pinned IDs from `lruOrder` and never evicts active player/cop/boss rigs.
+- [x] `disposeAll()` clears `scene.environment`, nulls `envRT`, disposes `DRACOLoader`, and deduplicates geometry/material/texture `.dispose()`.
 
 **Verification:**
-- [ ] `npm run check` passes on `real-car-loader.ts` with zero errors.
-- [ ] Confirm grep finds zero `gstatic.com` or `transmission:` references in `src/lib/games/midnight-apex/`.
+- [x] `npm run check` passes on `real-car-loader.ts` with zero errors.
+- [x] Confirm grep finds zero `gstatic.com` or `transmission:` references in `src/lib/games/midnight-apex/`.
 
 **Dependencies:** Tasks 1, 3, 4
 
@@ -224,12 +224,12 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 **Description:** Write `tests/unit/midnight-apex/real-car-loader.test.ts` testing the pure helpers exported from `real-car-loader.ts`: multi-pin LRU eviction (preserves pinned player/cop/boss IDs inside `lruOrder` and evicts only oldest unpinned IDs), `hasTrackedAncestor` nested wheel skipping (no 2× wheel spin), and `computeModelNormalization` (`flipY180` flag + target length scale + centering).
 
 **Acceptance criteria:**
-- [ ] Covers loading 5+ cars with `maxCachedCars = 4` and 2 pinned IDs without losing track of pinned IDs.
-- [ ] Covers 3-level nested wheel child mesh skipping.
-- [ ] Covers street (`4.7m`) vs F1 (`5.55m`) scaling and `flipY180: true` rotation.
+- [x] Covers loading 5+ cars with `maxCachedCars = 4` and 2 pinned IDs without losing track of pinned IDs.
+- [x] Covers 3-level nested wheel child mesh skipping.
+- [x] Covers street (`4.7m`) vs F1 (`5.55m`) scaling and `flipY180: true` rotation.
 
 **Verification:**
-- [ ] `npm run test:unit -- tests/unit/midnight-apex/real-car-loader.test.ts` passes.
+- [x] `npm run test:unit -- tests/unit/midnight-apex/real-car-loader.test.ts` passes.
 
 **Dependencies:** Task 8
 
