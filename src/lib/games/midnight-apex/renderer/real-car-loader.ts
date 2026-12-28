@@ -381,24 +381,24 @@ export class RealCarLoader {
 		if (!(m instanceof THREE.MeshStandardMaterial)) return m;
 		const mName = `${m.name} ${objName}`.toLowerCase();
 
+		if (/tail|brake|rear_light/.test(mName)) {
+			m.emissive.setHex(0xff1133);
+			m.emissiveIntensity = 1.6;
+			brakeLights.push(m);
+			return m;
+		}
+
 		if (/glass|window|windshield|visor/.test(mName)) {
 			// Specular translucent glass avoids Three.js transmission's full-scene opaque extra pass.
 			replacedMats.add(m);
 			return new THREE.MeshPhysicalMaterial({
-				color: 0x0b1220,
-				metalness: 0.15,
+				color: 0x080d18,
+				metalness: 0.18,
 				roughness: 0.05,
 				transparent: true,
-				opacity: 0.48,
+				opacity: 0.72,
 				envMapIntensity: 1.6
 			});
-		}
-
-		if (/tail|brake|rear_light/.test(mName)) {
-			m.emissive.setHex(0xff1133);
-			m.emissiveIntensity = 1.4;
-			brakeLights.push(m);
-			return m;
 		}
 
 		if (/body|paint|carpaint|chassis|exterior|livery/.test(mName)) {
