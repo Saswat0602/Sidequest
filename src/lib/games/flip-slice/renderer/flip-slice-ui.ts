@@ -48,13 +48,13 @@ function injectStyles(): void {
 .fs-fever-wrap{width:min(220px,42vw);display:flex;flex-direction:column;gap:4px;}
 .fs-bar{height:8px;border-radius:999px;background:rgba(255,255,255,0.14);overflow:hidden;border:1px solid var(--ka-border,#2c2c28);}
 [data-theme='day'] .fs-bar{background:rgba(20,20,19,0.12);border-color:#dcdcd6;}
-.fs-bar-fill{height:100%;background:#b92b27;width:0%;}
+.fs-bar-fill{height:100%;background:#b92b27;width:100%;transform:scaleX(0);transform-origin:left center;will-change:transform;}
 .fs-bar-fill.fever{background:#d4ab4e;}
 .fs-pill{padding:6px 12px;border-radius:999px;border:1px solid var(--ka-border,#2c2c28);background:rgba(20,20,19,0.86);color:#f4f4f1;font-size:12px;font-weight:700;cursor:pointer;pointer-events:auto;}
 [data-theme='day'] .fs-pill{background:rgba(255,255,255,0.94);color:#141413;border-color:#dcdcd6;}
 .fs-prog-track{position:relative;width:100%;height:4px;border-radius:999px;background:rgba(255,255,255,0.14);overflow:hidden;}
 [data-theme='day'] .fs-prog-track{background:rgba(20,20,19,0.12);}
-.fs-prog-fill{height:100%;background:#b92b27;width:0%;}
+.fs-prog-fill{height:100%;background:#b92b27;width:100%;transform:scaleX(0);transform-origin:left center;will-change:transform;}
 .fs-dash{position:absolute;inset:0;display:flex;flex-direction:column;padding:clamp(14px,2.5vw,28px);gap:14px;background:linear-gradient(180deg,rgba(18,18,17,0.72),rgba(18,18,17,0.9));overflow-y:auto;pointer-events:auto;}
 [data-theme='day'] .fs-dash{background:linear-gradient(180deg,rgba(245,245,242,0.78),rgba(245,245,242,0.94));color:#141413;}
 .fs-dash-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;flex-shrink:0;}
@@ -139,6 +139,15 @@ export class FlipSliceUi {
 	private lastKey = '';
 	private lastDashKey = '';
 	private lastMode: FlipSliceMode = 'campaign';
+	private lastScoreText = '';
+	private lastComboText = '';
+	private lastMultText = '';
+	private lastCoinsText = '';
+	private lastFeverPct = -1;
+	private lastFeverActive = false;
+	private lastFeverLbl = '';
+	private lastProgPct = -1;
+	private lastArmorHint = false;
 
 	constructor(cb: FlipSliceUiCallbacks, sprites: BakedFlipSliceSprites) {
 		this.cb = cb;
@@ -248,18 +257,50 @@ export class FlipSliceUi {
 		}
 
 		if (showHud) {
-			this.scoreVal.textContent = formatFlipSliceScore(snap.score);
-			this.comboVal.textContent = `×${snap.combo}`;
-			this.multVal.textContent = `×${snap.gateMultiplier * snap.finishMultiplier}`;
-			this.coinsVal.textContent = `${snap.coinsRun}`;
+			const scoreText = formatFlipSliceScore(snap.score);
+			if (scoreText !== this.lastScoreText) {
+				this.lastScoreText = scoreText;
+				this.scoreVal.textContent = scoreText;
+			}
+			const comboText = `×${snap.combo}`;
+			if (comboText !== this.lastComboText) {
+				this.lastComboText = comboText;
+				this.comboVal.textContent = comboText;
+			}
+			const multText = `×${snap.gateMultiplier * snap.finishMultiplier}`;
+			if (multText !== this.lastMultText) {
+				this.lastMultText = multText;
+				this.multVal.textContent = multText;
+			}
+			const coinsText = `${snap.coinsRun}`;
+			if (coinsText !== this.lastCoinsText) {
+				this.lastCoinsText = coinsText;
+				this.coinsVal.textContent = coinsText;
+			}
 			const pct = snap.feverActive ? 100 : Math.round(snap.feverCharge * 100);
-			this.feverFill.style.width = `${pct}%`;
-			this.feverFill.classList.toggle('fever', snap.feverActive);
-			this.feverLbl.textContent = snap.feverActive
+			if (pct !== this.lastFeverPct) {
+				this.lastFeverPct = pct;
+				this.feverFill.style.transform = `scaleX(${pct / 100})`;
+			}
+			if (snap.feverActive !== this.lastFeverActive) {
+				this.lastFeverActive = snap.feverActive;
+				this.feverFill.classList.toggle('fever', snap.feverActive);
+			}
+			const feverLbl = snap.feverActive
 				? `FEVER ${snap.feverRemaining.toFixed(1)}s`
 				: `FEVER ${pct}%`;
-			this.progFill.style.width = `${snap.progressPct}%`;
-			this.armorHint.classList.toggle('fs-hidden', !snap.armorHintVisible);
+			if (feverLbl !== this.lastFeverLbl) {
+				this.lastFeverLbl = feverLbl;
+				this.feverLbl.textContent = feverLbl;
+			}
+			if (snap.progressPct !== this.lastProgPct) {
+				this.lastProgPct = snap.progressPct;
+				this.progFill.style.transform = `scaleX(${snap.progressPct / 100})`;
+			}
+			if (snap.armorHintVisible !== this.lastArmorHint) {
+				this.lastArmorHint = snap.armorHintVisible;
+				this.armorHint.classList.toggle('fs-hidden', !snap.armorHintVisible);
+			}
 		}
 
 		if (showOverlay) {

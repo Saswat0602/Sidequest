@@ -51,6 +51,7 @@ export class FlipSliceGame implements PlayableGame {
 
 	private rafId: number | null = null;
 	private lastFrameMs = 0;
+	private uiSyncTimer = 0;
 	private currentMode: FlipSliceMode = 'campaign';
 	private currentStageIndex = 0;
 	private endlessSeed = 20261228;
@@ -92,11 +93,13 @@ export class FlipSliceGame implements PlayableGame {
 			this.endlessSeed + stageIndex * 31,
 			'playing'
 		);
+		this.renderer?.resetCamera(this.sim);
+		this.uiSyncTimer = 0;
 		this.audio.setPaused(false);
 		this.audio.syncGameplayBgm(false);
 		this.ranked?.start(mode);
 		this.syncUi();
-		this.scheduleLoop();
+		this.startLoop();
 		this.ctx?.notifyStateChange?.();
 	}
 
@@ -129,6 +132,7 @@ export class FlipSliceGame implements PlayableGame {
 		if (e.button !== 0 && e.pointerType === 'mouse') return;
 		this.audio.unlock();
 		if (this.sim.phase === 'playing') {
+			e.preventDefault();
 			this.sim.requestFlip();
 		}
 	};
@@ -174,14 +178,14 @@ export class FlipSliceGame implements PlayableGame {
 		this.rafId = null;
 		if (this.destroyed) return;
 		const dt =
-			this.lastFrameMs > 0
-				? Math.min(0.05, Math.max(0, (nowMs - this.lastFrameMs) / 1000))
-				: 1 / 60;
+			this.lastFrameMs > 0 ? Math.min(0.05, Math.max(0, (nowMs - this.lastFrameMs) / 1000)) : 0;
 		this.lastFrameMs = nowMs;
 
 		try {
+			const prevPhase = this.sim.phase;
+			let alpha = 1;
 			if (this.sim.phase !== 'paused') {
-				this.accumulator.advance(dt, (fixedDt) => {
+				const stepResult = this.accumulator.advance(dt, (fixedDt) => {
 					const ev = this.sim.step(fixedDt);
 					this.audio.processFrameEvents(ev, this.sim.feverActive);
 					if (ev.shakeMag > 0 && this.saveState.settings.screenShake) {
@@ -191,9 +195,14 @@ export class FlipSliceGame implements PlayableGame {
 						this.handleStageClear();
 					}
 				});
+				alpha = stepResult.alpha;
 			}
-			this.renderer?.render(this.sim, dt, this.saveState.settings.screenShake);
-			this.syncUi();
+			this.renderer?.render(this.sim, dt, this.saveState.settings.screenShake, alpha);
+			this.uiSyncTimer += dt;
+			if (this.sim.phase !== prevPhase || this.uiSyncTimer >= 0.05) {
+				this.uiSyncTimer = 0;
+				this.syncUi();
+			}
 		} catch (err) {
 			this.ctx?.reportFailure?.(err);
 			return;
@@ -202,9 +211,14 @@ export class FlipSliceGame implements PlayableGame {
 		if (this.sim.phase !== 'paused') this.scheduleLoop();
 	};
 
+	private startLoop(): void {
+		if (this.rafId !== null || this.destroyed) return;
+		this.lastFrameMs = 0;
+		this.rafId = requestAnimationFrame(this.tick);
+	}
+
 	private scheduleLoop(): void {
 		if (this.rafId !== null || this.destroyed) return;
-		this.lastFrameMs = performance.now();
 		this.rafId = requestAnimationFrame(this.tick);
 	}
 
@@ -242,6 +256,7 @@ export class FlipSliceGame implements PlayableGame {
 
 		this.renderer = new FlipSliceCanvasRenderer(stage, baked);
 		this.renderer.setNight(isNightActive());
+		this.audio.preload();
 
 		this.accountSave = createAccountStateController<FlipSliceSaveV1>(
 			flipSliceSaveDescriptor,
@@ -314,9 +329,10 @@ export class FlipSliceGame implements PlayableGame {
 						this.endlessSeed,
 						'menu'
 					);
+					this.renderer?.resetCamera(this.sim);
 					this.audio.playMenuBgm();
 					this.syncUi();
-					this.scheduleLoop();
+					this.startLoop();
 					this.ctx?.notifyStateChange?.();
 				}
 			},
@@ -379,7 +395,7 @@ export class FlipSliceGame implements PlayableGame {
 		if (this.destroyed) return;
 		this.audio.playMenuBgm();
 		this.syncUi();
-		this.scheduleLoop();
+		this.startLoop();
 	}
 
 	public pause(): void {
@@ -399,7 +415,7 @@ export class FlipSliceGame implements PlayableGame {
 		this.accumulator.reset();
 		this.audio.setPaused(false);
 		this.syncUi();
-		this.scheduleLoop();
+		this.startLoop();
 		this.ctx?.notifyStateChange?.();
 	}
 

@@ -1,6 +1,10 @@
 import { getCappedDevicePixelRatio } from '#lib/platform/display/canvas-viewport.js';
 import { FLIP_SLICE_FLOOR_Y, FLIP_SLICE_WORLD_H } from '#lib/games/flip-slice/game/constants.js';
-import type { FlipSliceSimulation } from '#lib/games/flip-slice/game/simulation.js';
+import {
+	computeBladeEndpoints,
+	type BladeEndpoints,
+	type FlipSliceSimulation
+} from '#lib/games/flip-slice/game/simulation.js';
 import type { FlipSliceBiomeId, TargetKind } from '#lib/games/flip-slice/game/types.js';
 import type {
 	BakedFlipSliceSprites,
@@ -70,6 +74,9 @@ export class FlipSliceCanvasRenderer {
 	private shakeTimer = 0;
 	private shakeTotal = 0.01;
 	private pulseTime = 0;
+	private cachedGrad: CanvasGradient | null = null;
+	private cachedGradKey = '';
+	private readonly interpEnds: BladeEndpoints = { tipX: 0, tipY: 0, baseX: 0, baseY: 0 };
 
 	constructor(host: HTMLElement, sprites: BakedFlipSliceSprites) {
 		this.host = host;
@@ -85,6 +92,15 @@ export class FlipSliceCanvasRenderer {
 
 	public setNight(night: boolean): void {
 		this.night = night;
+		this.cachedGradKey = '';
+	}
+
+	public resetCamera(sim: FlipSliceSimulation): void {
+		const scale = this.cssH / FLIP_SLICE_WORLD_H;
+		const worldVisibleW = this.cssW / scale;
+		this.camX = sim.blade.x - worldVisibleW * 0.28;
+		this.shakeMag = 0;
+		this.shakeTimer = 0;
 	}
 
 	public triggerShake(mag: number, duration: number): void {
@@ -103,15 +119,22 @@ export class FlipSliceCanvasRenderer {
 		this.dpr = getCappedDevicePixelRatio();
 		this.canvas.width = Math.round(this.cssW * this.dpr);
 		this.canvas.height = Math.round(this.cssH * this.dpr);
+		this.cachedGradKey = '';
 	}
 
-	public render(sim: FlipSliceSimulation, dt: number, shakeEnabled: boolean): void {
+	public render(sim: FlipSliceSimulation, dt: number, shakeEnabled: boolean, alpha = 1): void {
 		this.pulseTime += dt;
+		const t = alpha < 0 ? 0 : alpha > 1 ? 1 : alpha;
+		const b = sim.blade;
+		const renderX = b.stuck ? b.x : b.prevX + (b.x - b.prevX) * t;
+		const renderY = b.stuck ? b.y : b.prevY + (b.y - b.prevY) * t;
+		const renderAngle = b.stuck ? b.angle : b.prevAngle + (b.angle - b.prevAngle) * t;
+
 		const ctx = this.ctx;
 		const scale = this.cssH / FLIP_SLICE_WORLD_H;
 		const worldVisibleW = this.cssW / scale;
-		const targetCamX = sim.blade.x - worldVisibleW * 0.28;
-		const camLerp = 1 - Math.exp(-10 * dt);
+		const targetCamX = renderX - worldVisibleW * 0.28;
+		const camLerp = 1 - Math.exp(-12 * dt);
 		this.camX += (targetCamX - this.camX) * camLerp;
 
 		let sx = 0;
@@ -128,19 +151,19 @@ export class FlipSliceCanvasRenderer {
 		ctx.save();
 		ctx.scale(this.dpr, this.dpr);
 		const pal = BIOME_PALETTES[sim.stage.biome];
-		this.drawBackdrop(ctx, pal, worldVisibleW, scale);
+		this.drawBackdrop(ctx, sim.stage.biome, pal, worldVisibleW, scale);
 
 		ctx.save();
 		ctx.scale(scale, scale);
 		ctx.translate(-this.camX + sx, sy);
 		this.drawFloorLine(ctx, pal, this.camX, worldVisibleW);
-		this.drawFinishTower(ctx, sim);
-		this.drawGates(ctx, sim);
-		this.drawPlatformsAndHazards(ctx, sim);
-		this.drawTargets(ctx, sim);
+		this.drawFinishTower(ctx, sim, worldVisibleW);
+		this.drawGates(ctx, sim, worldVisibleW);
+		this.drawPlatformsAndHazards(ctx, sim, worldVisibleW);
+		this.drawTargets(ctx, sim, worldVisibleW);
 		this.drawSplitHalves(ctx, sim);
-		this.drawTrail(ctx, sim);
-		this.drawBlade(ctx, sim);
+		this.drawTrail(ctx, sim, renderX, renderY, renderAngle);
+		this.drawBlade(ctx, sim, renderX, renderY, renderAngle);
 		this.drawParticles(ctx, sim);
 		this.drawPopups(ctx, sim);
 		ctx.restore();
@@ -149,14 +172,20 @@ export class FlipSliceCanvasRenderer {
 
 	private drawBackdrop(
 		ctx: CanvasRenderingContext2D,
+		biome: FlipSliceBiomeId,
 		pal: BiomePalette,
 		worldVisibleW: number,
 		scale: number
 	): void {
-		const grad = ctx.createLinearGradient(0, 0, 0, this.cssH);
-		grad.addColorStop(0, this.night ? pal.bgTopNight : pal.bgTopDay);
-		grad.addColorStop(1, this.night ? pal.bgBotNight : pal.bgBotDay);
-		ctx.fillStyle = grad;
+		const gradKey = `${biome}:${this.night ? 1 : 0}:${this.cssH}`;
+		if (!this.cachedGrad || this.cachedGradKey !== gradKey) {
+			const grad = ctx.createLinearGradient(0, 0, 0, this.cssH);
+			grad.addColorStop(0, this.night ? pal.bgTopNight : pal.bgTopDay);
+			grad.addColorStop(1, this.night ? pal.bgBotNight : pal.bgBotDay);
+			this.cachedGrad = grad;
+			this.cachedGradKey = gradKey;
+		}
+		ctx.fillStyle = this.cachedGrad;
 		ctx.fillRect(0, 0, this.cssW, this.cssH);
 
 		// Distant architectural pillars (0.2x parallax)
@@ -205,11 +234,16 @@ export class FlipSliceCanvasRenderer {
 		ctx.globalAlpha = 1;
 	}
 
-	private drawPlatformsAndHazards(ctx: CanvasRenderingContext2D, sim: FlipSliceSimulation): void {
+	private drawPlatformsAndHazards(
+		ctx: CanvasRenderingContext2D,
+		sim: FlipSliceSimulation,
+		worldVisibleW: number
+	): void {
 		const list = sim.stage.platformsAndHazards;
+		const cullRight = this.camX + worldVisibleW + 160;
 		for (let i = 0; i < list.length; i += 1) {
 			const p = list[i];
-			if (p.x + p.width < this.camX - 120 || p.x - p.width > this.camX + 1900) continue;
+			if (p.x + p.width < this.camX - 120 || p.x - p.width > cullRight) continue;
 			let key: FlipSliceSpriteKey = 'platform_landing_pad';
 			if (p.kind === 'bounce_pad') key = 'platform_bounce_pad';
 			else if (p.kind === 'spike_beam') key = 'hazard_spike_beam';
@@ -225,10 +259,15 @@ export class FlipSliceCanvasRenderer {
 		}
 	}
 
-	private drawGates(ctx: CanvasRenderingContext2D, sim: FlipSliceSimulation): void {
+	private drawGates(
+		ctx: CanvasRenderingContext2D,
+		sim: FlipSliceSimulation,
+		worldVisibleW: number
+	): void {
+		const cullRight = this.camX + worldVisibleW + 120;
 		for (let i = 0; i < sim.gates.length; i += 1) {
 			const g = sim.gates[i];
-			if (g.x < this.camX - 100 || g.x > this.camX + 1900) continue;
+			if (g.x < this.camX - 100 || g.x > cullRight) continue;
 			const key: FlipSliceSpriteKey =
 				g.multiplier === 10
 					? 'gate_multiplier_x10'
@@ -242,9 +281,13 @@ export class FlipSliceCanvasRenderer {
 		}
 	}
 
-	private drawFinishTower(ctx: CanvasRenderingContext2D, sim: FlipSliceSimulation): void {
+	private drawFinishTower(
+		ctx: CanvasRenderingContext2D,
+		sim: FlipSliceSimulation,
+		worldVisibleW: number
+	): void {
 		const fx = sim.stage.finishTowerX;
-		if (fx < this.camX - 120 || fx > this.camX + 2000) return;
+		if (fx < this.camX - 120 || fx > this.camX + worldVisibleW + 180) return;
 		ctx.drawImage(this.sprites.bitmaps.finish_bonus_tower, fx - 24, 18, 92, 540);
 		ctx.save();
 		ctx.font = '700 18px system-ui, -apple-system, sans-serif';
@@ -260,10 +303,15 @@ export class FlipSliceCanvasRenderer {
 		ctx.restore();
 	}
 
-	private drawTargets(ctx: CanvasRenderingContext2D, sim: FlipSliceSimulation): void {
+	private drawTargets(
+		ctx: CanvasRenderingContext2D,
+		sim: FlipSliceSimulation,
+		worldVisibleW: number
+	): void {
+		const cullRight = this.camX + worldVisibleW + 100;
 		for (let i = 0; i < sim.targets.length; i += 1) {
 			const t = sim.targets[i];
-			if (t.sliced || t.x < this.camX - 90 || t.x > this.camX + 1900) continue;
+			if (t.sliced || t.x < this.camX - 90 || t.x > cullRight) continue;
 			const size = t.radius * 2.25;
 			const img = this.sprites.bitmaps[targetSpriteKey(t.kind)];
 			ctx.save();
@@ -292,32 +340,71 @@ export class FlipSliceCanvasRenderer {
 		}
 	}
 
-	private drawTrail(ctx: CanvasRenderingContext2D, sim: FlipSliceSimulation): void {
-		for (let i = 0; i < sim.trail.length; i += 1) {
-			const tp = sim.trail[i];
+	private drawTrail(
+		ctx: CanvasRenderingContext2D,
+		sim: FlipSliceSimulation,
+		renderX: number,
+		renderY: number,
+		renderAngle: number
+	): void {
+		const trail = sim.trail;
+		const len = trail.length;
+		if (len === 0) return;
+		const spec = sim.getBladeProfile();
+		computeBladeEndpoints(renderX, renderY, renderAngle, spec.bladeLength, this.interpEnds);
+
+		let prevX = 0;
+		let prevY = 0;
+		let hasPrev = false;
+		ctx.lineCap = 'round';
+		ctx.lineJoin = 'round';
+
+		// Walk oldest -> newest ring slots so segments form one seamless tapered tip arc
+		const start = sim.trailCursor;
+		for (let offset = 0; offset < len; offset += 1) {
+			const tp = trail[(start + offset) % len];
 			if (!tp.active) continue;
-			const alpha = (1 - tp.age) * (tp.fever ? 0.55 : 0.34);
-			ctx.strokeStyle = tp.fever ? '#d4ab4e' : sim.getBladeProfile().accent;
-			ctx.globalAlpha = alpha;
-			ctx.lineWidth = (1 - tp.age) * (tp.fever ? 12 : 7);
-			ctx.lineCap = 'round';
+			if (hasPrev) {
+				const life = 1 - tp.age;
+				ctx.strokeStyle = tp.fever ? '#d4ab4e' : spec.accent;
+				ctx.globalAlpha = life * (tp.fever ? 0.58 : 0.38);
+				ctx.lineWidth = life * (tp.fever ? 11 : 6.5);
+				ctx.beginPath();
+				ctx.moveTo(prevX, prevY);
+				ctx.lineTo(tp.tipX, tp.tipY);
+				ctx.stroke();
+			}
+			prevX = tp.tipX;
+			prevY = tp.tipY;
+			hasPrev = true;
+		}
+		if (hasPrev && !sim.blade.stuck) {
+			ctx.strokeStyle = sim.feverActive ? '#d4ab4e' : spec.accent;
+			ctx.globalAlpha = sim.feverActive ? 0.62 : 0.42;
+			ctx.lineWidth = sim.feverActive ? 11 : 6.5;
 			ctx.beginPath();
-			ctx.moveTo(tp.baseX, tp.baseY);
-			ctx.lineTo(tp.tipX, tp.tipY);
+			ctx.moveTo(prevX, prevY);
+			ctx.lineTo(this.interpEnds.tipX, this.interpEnds.tipY);
 			ctx.stroke();
 		}
 		ctx.globalAlpha = 1;
 	}
 
-	private drawBlade(ctx: CanvasRenderingContext2D, sim: FlipSliceSimulation): void {
+	private drawBlade(
+		ctx: CanvasRenderingContext2D,
+		sim: FlipSliceSimulation,
+		renderX: number,
+		renderY: number,
+		renderAngle: number
+	): void {
 		const spec = sim.getBladeProfile();
 		const sprite = this.sprites.bitmaps[spec.sprite as FlipSliceSpriteKey];
 		const drawH = spec.bladeLength * 1.15;
 		const drawW = drawH * (sprite.width / Math.max(1, sprite.height));
 
 		ctx.save();
-		ctx.translate(sim.blade.x, sim.blade.y);
-		ctx.rotate(sim.blade.angle);
+		ctx.translate(renderX, renderY);
+		ctx.rotate(renderAngle);
 		if (sim.feverActive) {
 			ctx.globalAlpha = 0.72 + Math.sin(this.pulseTime * 18) * 0.16;
 			ctx.drawImage(

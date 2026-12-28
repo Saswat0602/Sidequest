@@ -12,6 +12,7 @@ import {
 	FLIP_SLICE_HALF_POOL_CAP,
 	FLIP_SLICE_HANDLE_BOUNCE_RESTITUTION,
 	FLIP_SLICE_HANDLE_LOCAL_RATIO,
+	FLIP_SLICE_HEAVY_HIT_STOP_SEC,
 	FLIP_SLICE_HIT_STOP_SEC,
 	FLIP_SLICE_PARTICLE_POOL_CAP,
 	FLIP_SLICE_PIT_Y,
@@ -206,10 +207,12 @@ export class FlipSliceSimulation {
 	public durationMs = 0;
 	public failReason: 'hazard' | 'pit' | null = null;
 
-	private trailCursor = 0;
+	public trailCursor = 0;
 	private halfCursor = 0;
 	private particleCursor = 0;
 	private popupCursor = 0;
+	private pendingFlipEvent = false;
+	private pendingFlipAlt = false;
 	private rng: () => number = createMulberry32(1337);
 	private phaseBeforePause: FlipSlicePhase = 'playing';
 	private readonly currEnds: BladeEndpoints = { tipX: 0, tipY: 0, baseX: 0, baseY: 0 };
@@ -357,6 +360,9 @@ export class FlipSliceSimulation {
 		this.armorHintTimer = 0;
 		this.simTime = 0;
 		this.durationMs = 0;
+		this.pendingFlipEvent = false;
+		this.pendingFlipAlt = false;
+		this.trailCursor = 0;
 		resetEvents(this.events);
 	}
 
@@ -366,6 +372,8 @@ export class FlipSliceSimulation {
 		this.blade.tapBufferTimer = FLIP_SLICE_TAP_BUFFER_SEC;
 		if (this.hitStopTimer <= 0 && this.blade.tapCooldown <= 0) {
 			this.executeFlip();
+			this.pendingFlipEvent = true;
+			this.pendingFlipAlt = this.blade.flipAlt;
 		}
 	}
 
@@ -380,6 +388,11 @@ export class FlipSliceSimulation {
 
 	public step(dt: number): FlipSliceFrameEvents {
 		resetEvents(this.events);
+		if (this.pendingFlipEvent) {
+			this.events.flipped = true;
+			this.events.flipAlt = this.pendingFlipAlt;
+			this.pendingFlipEvent = false;
+		}
 		if (this.phase === 'paused' || this.phase === 'menu' || this.phase === 'stage_clear') {
 			return this.events;
 		}
@@ -579,7 +592,8 @@ export class FlipSliceSimulation {
 		const gained = Math.round(t.baseScore * comboMult * feverMult);
 		this.rawBankScore += gained;
 		this.coinsRun += t.coinValue;
-		this.hitStopTimer = FLIP_SLICE_HIT_STOP_SEC;
+		const isHeavySlice = t.kind === 'armored_core' || t.kind === 'crystal_prism';
+		this.hitStopTimer = isHeavySlice ? FLIP_SLICE_HEAVY_HIT_STOP_SEC : FLIP_SLICE_HIT_STOP_SEC;
 		this.feverIdleTimer = 0;
 
 		if (!this.feverActive) {
@@ -599,8 +613,11 @@ export class FlipSliceSimulation {
 			this.events.slicedClean = true;
 			this.events.sliceComboStep = Math.min(6, Math.max(1, this.combo));
 		}
-		this.events.shakeMag = Math.max(this.events.shakeMag, this.feverActive ? 4.5 : 2.8);
-		this.events.shakeDuration = Math.max(this.events.shakeDuration, 0.1);
+		this.events.shakeMag = Math.max(
+			this.events.shakeMag,
+			isHeavySlice ? 3.8 : this.feverActive ? 3.0 : 1.6
+		);
+		this.events.shakeDuration = Math.max(this.events.shakeDuration, isHeavySlice ? 0.12 : 0.08);
 
 		const nx = Math.cos(this.blade.angle);
 		const ny = Math.sin(this.blade.angle);

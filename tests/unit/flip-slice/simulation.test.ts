@@ -70,6 +70,38 @@ describe('FlipSliceSimulation 3-point blade physics, slicing, Fever & tower', ()
 		expect(sim.blade.vy).toBeLessThan(0);
 	});
 
+	it('emits flip event on the next step for immediate unbuffered clicks and keeps normal hit-stop crisp', () => {
+		const sim = makeSim();
+		sim.requestFlip();
+		expect(sim.blade.stuck).toBe(false);
+		const evFlip = sim.step(FIXED_DT);
+		expect(evFlip.flipped).toBe(true);
+		const evNext = sim.step(FIXED_DT);
+		expect(evNext.flipped).toBe(false);
+
+		const simSlice = makeSim();
+		simSlice.blade.stuck = false;
+		simSlice.blade.x = 180;
+		simSlice.blade.y = 310;
+		simSlice.blade.vx = 200;
+		simSlice.blade.vy = 0;
+		simSlice.blade.angularVel = 12;
+		const evClean = simSlice.step(FIXED_DT);
+		expect(evClean.slicedClean).toBe(true);
+		expect(simSlice.hitStopTimer).toBeLessThanOrEqual(0.02);
+
+		const simCrystal = makeSim();
+		simCrystal.blade.stuck = false;
+		simCrystal.blade.x = 460;
+		simCrystal.blade.y = 310;
+		simCrystal.blade.vx = 200;
+		simCrystal.blade.vy = 0;
+		simCrystal.blade.angularVel = 12;
+		const evCrystal = simCrystal.step(FIXED_DT);
+		expect(evCrystal.slicedCrystal).toBe(true);
+		expect(simCrystal.hitStopTimer).toBeGreaterThanOrEqual(0.03);
+	});
+
 	it('clangs light blades below 12 rad/s on armored_core and cleaves with cleaver or Fever', () => {
 		const simLight = makeSim();
 		simLight.blade.stuck = false;

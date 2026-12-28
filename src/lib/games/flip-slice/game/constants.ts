@@ -2,8 +2,9 @@ import { FIXED_DT } from '#lib/platform/loop.js';
 
 export const FLIP_SLICE_FIXED_DT = FIXED_DT;
 export const FLIP_SLICE_BASE_GRAVITY = 1650;
-export const FLIP_SLICE_TAP_COOLDOWN_SEC = 0.09;
-export const FLIP_SLICE_HIT_STOP_SEC = 0.038;
+export const FLIP_SLICE_TAP_COOLDOWN_SEC = 0.05;
+export const FLIP_SLICE_HIT_STOP_SEC = 0.018;
+export const FLIP_SLICE_HEAVY_HIT_STOP_SEC = 0.032;
 export const FLIP_SLICE_COMBO_WINDOW_SEC = 1.2;
 export const FLIP_SLICE_FEVER_PER_SLICE = 0.14;
 export const FLIP_SLICE_FEVER_COMBO_ORB_BOOST = 0.28;
