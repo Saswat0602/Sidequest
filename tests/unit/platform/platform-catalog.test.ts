@@ -22,7 +22,7 @@ describe('Platform game catalog, theme & storage helpers', () => {
 		expect(kerb?.enabled).toBe(true);
 		expect(kerb?.version).toMatch(/^\d+\.\d+\.\d+$/);
 		expect(kerb?.engine).toBe('three');
-		expect(kerb?.thumbnailSrc).toBe('/thumbnails/kerb-racing.svg');
+		expect(kerb?.thumbnailSrc).toBe('/thumbnails/kerb-racing.webp');
 		expect(kerb?.route).toBe('/games/kerb-racing');
 		expect(kerb?.theme.accent).toBe(GAME_ACCENT_PRESETS.crimson.accent);
 		expect(getGameBySlug('unknown-game')).toBeNull();
@@ -51,7 +51,7 @@ describe('Platform game catalog, theme & storage helpers', () => {
 		expect(shooter).not.toBeNull();
 		expect(shooter?.engine).toBe('pixi');
 		expect(shooter?.audioPack).toBe('shooter');
-		expect(shooter?.thumbnailSrc).toBe('/thumbnails/shooter.svg');
+		expect(shooter?.thumbnailSrc).toBe('/thumbnails/shooter.webp');
 		expect(shooter?.ogImage).toBe('/og/shooter.png');
 		expect(shooter?.theme.accent).toBe(GAME_ACCENT_PRESETS.gunmetal.accent);
 		expect(shooter?.leaderboard?.primaryOptions.map((o) => o.id)).toEqual([
@@ -66,7 +66,7 @@ describe('Platform game catalog, theme & storage helpers', () => {
 		expect(nebula?.engine).toBe('pixi');
 		expect(nebula?.status).toBe('playable');
 		expect(nebula?.audioPack).toBe('nebula-dash');
-		expect(nebula?.thumbnailSrc).toBe('/thumbnails/nebula-dash.svg');
+		expect(nebula?.thumbnailSrc).toBe('/thumbnails/nebula-dash.webp');
 		expect(nebula?.ogImage).toBe('/og/nebula-dash.png');
 		expect(nebula?.theme.accent).toBe(GAME_ACCENT_PRESETS.teal.accent);
 		expect(nebula?.leaderboard?.primaryOptions.map((o) => o.id)).toEqual([

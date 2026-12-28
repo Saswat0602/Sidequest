@@ -141,7 +141,7 @@ function defineGame(
 		...game,
 		id: slug,
 		route: `/games/${slug}`,
-		thumbnailSrc: `/thumbnails/${slug}.svg`,
+		thumbnailSrc: `/thumbnails/${slug}.webp`,
 		ogImage: `/og/${slug}.png`,
 		accentColor: game.theme.accent
 	};
