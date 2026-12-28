@@ -52,14 +52,14 @@ Because `0` `.glb` files are currently downloaded, the runtime is **partial-safe
 
 ## Risks and Mitigations
 
-| Risk | Impact | Mitigation |
-| --- | --- | --- |
-| Sketchfab trademarked brands (Ferrari, Porsche, Red Bull F1) | High (commercial launch) | Keep attribution in `ASSET_LICENSES.md` / `CREDITS.md` for portfolio use; require logo strip / CC0 swap before paid launch |
-| Unbounded `.glb` repo bloat (~15–40 MB) | Medium | Gitignore `raw-downloads/` (and `static/models/cars/*.glb` if approved in Open Question 2) |
-| Renamed Sketchfab HTML login pages saved as `.glb` | Medium | `verify-roster.mjs` rejects any file failing magic `0x46546C67` (`glTF`), version `2`, and byte-length match |
-| Mobile/Chromebook GPU stall from `transmission` glass or multi-canvas garage | High | Use specular translucent glass (`opacity: 0.48`, no `transmission`) and strictly 1 WebGL canvas |
-| Async GLB load race on rapid car switches or route exit | High | Monotonic `playerSwapSeq` token, `disposed` check, in-flight promise dedup, and immediate disposal of stale GLTFs |
-| Client chunk budget regression (`> 500,000` B) | Medium | Three.js loaders already split into `vendor-three` (`maxSize: 380_000`); verify via `check:chunks` |
+| Risk                                                                         | Impact                   | Mitigation                                                                                                                 |
+| ---------------------------------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Sketchfab trademarked brands (Ferrari, Porsche, Red Bull F1)                 | High (commercial launch) | Keep attribution in `ASSET_LICENSES.md` / `CREDITS.md` for portfolio use; require logo strip / CC0 swap before paid launch |
+| Unbounded `.glb` repo bloat (~15–40 MB)                                      | Medium                   | Gitignore `raw-downloads/` (and `static/models/cars/*.glb` if approved in Open Question 2)                                 |
+| Renamed Sketchfab HTML login pages saved as `.glb`                           | Medium                   | `verify-roster.mjs` rejects any file failing magic `0x46546C67` (`glTF`), version `2`, and byte-length match               |
+| Mobile/Chromebook GPU stall from `transmission` glass or multi-canvas garage | High                     | Use specular translucent glass (`opacity: 0.48`, no `transmission`) and strictly 1 WebGL canvas                            |
+| Async GLB load race on rapid car switches or route exit                      | High                     | Monotonic `playerSwapSeq` token, `disposed` check, in-flight promise dedup, and immediate disposal of stale GLTFs          |
+| Client chunk budget regression (`> 500,000` B)                               | Medium                   | Three.js loaders already split into `vendor-three` (`maxSize: 380_000`); verify via `check:chunks`                         |
 
 ## Open Questions (Confirm Before Starting Task 1)
 

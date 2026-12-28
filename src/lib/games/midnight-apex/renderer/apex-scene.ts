@@ -670,7 +670,8 @@ export class ApexScene {
 			// Aim slightly below the car so the entire supercar frames cleanly above the Showroom footer
 			this.camera.lookAt(0, -1.65, 0);
 		} else if (this.camMode === 1) {
-			this.camera.position.set(sim.roadX, 1.24, -1.68);
+			const hoodZ = -Math.max(2.55, getCarById(this.activeCarId).targetLengthM * 0.5 + 0.18);
+			this.camera.position.set(sim.roadX, 1.38, hoodZ);
 			this.camera.lookAt(sim.roadX + sim.curve * 4.5, 1.05, -48);
 			const targetFov = sim.nitroActive ? 88 : 66 + (sim.speedKmh - 120) * 0.04;
 			this.smoothFov += (targetFov - this.smoothFov) * fovK;

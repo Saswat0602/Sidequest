@@ -29,10 +29,51 @@ function serveRapierWasm(): Plugin {
 	};
 }
 
+function externalizeThreeDraco(): Plugin {
+	return {
+		name: 'sidequest-externalize-three-draco',
+		enforce: 'pre',
+		transform(code, id) {
+			const [filename] = id.split('?');
+			if (!filename?.endsWith('/three/examples/jsm/loaders/DRACOLoader.js')) return;
+			// DRACOLoader embeds top-level new URL(...) references that duplicate ~1.5 MB into _app/immutable/assets/.
+			// Redirect them to static/draco/gltf/ so decoders load lazily only when a Draco .glb is fetched.
+			const replaced = code
+				.replaceAll(
+					"new URL( '../libs/draco/draco_decoder.wasm', import.meta.url ).toString()",
+					"'/draco/gltf/draco_decoder.wasm'"
+				)
+				.replaceAll(
+					"new URL( '../libs/draco/draco_wasm_wrapper.js', import.meta.url ).toString()",
+					"'/draco/gltf/draco_wasm_wrapper.js'"
+				)
+				.replaceAll(
+					"new URL( '../libs/draco/draco_decoder.js', import.meta.url ).toString()",
+					"'/draco/gltf/draco_decoder.js'"
+				)
+				.replaceAll(
+					"new URL( '../libs/draco/gltf/draco_wasm_wrapper.js', import.meta.url ).toString()",
+					"'/draco/gltf/draco_wasm_wrapper.js'"
+				)
+				.replaceAll(
+					"new URL( '../libs/draco/gltf/draco_decoder.wasm', import.meta.url ).toString()",
+					"'/draco/gltf/draco_decoder.wasm'"
+				);
+			if (replaced === code) {
+				this.error(
+					'Three.js DRACOLoader changed its decoder URL layout. Review externalizeThreeDraco().'
+				);
+			}
+			return { code: replaced, map: null };
+		}
+	};
+}
+
 export default defineConfig({
 	define: { __SQ_AUDIO_VERSION__: JSON.stringify(audioVersion('static/audio')) },
 	plugins: [
 		serveRapierWasm(),
+		externalizeThreeDraco(),
 		replayWorkerPlugin(),
 		tailwindcss(),
 		sveltekit({

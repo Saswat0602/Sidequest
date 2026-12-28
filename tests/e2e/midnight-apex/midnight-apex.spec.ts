@@ -13,6 +13,11 @@ function trackRuntimeErrors(page: Page): string[] {
 		}
 	});
 	page.on('pageerror', (err) => errors.push(err.message));
+	page.on('response', (res) => {
+		if (res.status() === 404 && res.url().includes('/models/cars/')) {
+			errors.push(`404 on model asset: ${res.url()}`);
+		}
+	});
 	return errors;
 }
 
@@ -31,7 +36,7 @@ async function openMidnightApexAsGuest(page: Page): Promise<void> {
 }
 
 test.describe('Midnight Apex 3D (Three.js Cyberpunk Street Pursuit)', () => {
-	test('launches from Hub, navigates Showroom/Garage/Tuning/Records, races with Nitro/Cam/Pause, and captures Day/Night/OG visuals', async ({
+	test('launches from Hub, filters 43-car Garage (incl. F1 & search), races with zero 404s, and captures Day/Night/OG visuals', async ({
 		page
 	}, testInfo) => {
 		const errors = trackRuntimeErrors(page);
@@ -51,13 +56,32 @@ test.describe('Midnight Apex 3D (Three.js Cyberpunk Street Pursuit)', () => {
 			await page.screenshot({ path: `${ARTIFACT_DIR}/ma-showroom-night.png` });
 		}
 
-		// Garage (10 cars)
-		await page.getByRole('button', { name: 'Garage (10)' }).click();
-		await expect(page.getByText('APEX GT-R')).toBeVisible();
-		await expect(page.getByText('OMEGA APEX')).toBeVisible();
+		// Garage (43 cars, single WebGL canvas)
+		await page.getByRole('button', { name: 'Garage (43)' }).click();
+		await expect(page.locator('canvas')).toHaveCount(1);
+		await expect(page.getByText('GT-R R35')).toBeVisible();
+		await expect(page.getByText('RB F1')).toBeVisible();
 		if (testInfo.project.name === 'chromium') {
 			await page.screenshot({ path: `${ARTIFACT_DIR}/ma-garage-night.png` });
 		}
+
+		// Class filter: F1
+		await page.getByRole('button', { name: 'F1', exact: true }).click();
+		await expect(page.getByText('SF-24 F1')).toBeVisible();
+		await expect(page.getByText('GT-R R35')).toBeHidden();
+		if (testInfo.project.name === 'chromium') {
+			await page.screenshot({ path: `${ARTIFACT_DIR}/ma-garage-f1-night.png` });
+		}
+
+		// Class filter: S+ and brand search
+		await page.getByRole('button', { name: 'S+', exact: true }).click();
+		await expect(page.getByText('JESKO')).toBeVisible();
+		await page.getByRole('button', { name: 'ALL', exact: true }).click();
+		await page.getByLabel('Search cars').fill('Porsche');
+		await expect(page.getByText('911 GT3')).toBeVisible();
+		await page.getByLabel('Search cars').fill('zz_nonexistent_model');
+		await expect(page.getByText('No cars match this filter.')).toBeVisible();
+		await page.getByLabel('Search cars').fill('');
 
 		// Tuning (8 cards)
 		await page.getByRole('button', { name: 'Tuning (8)' }).click();
@@ -70,6 +94,7 @@ test.describe('Midnight Apex 3D (Three.js Cyberpunk Street Pursuit)', () => {
 		// Records & Settings
 		await page.getByRole('button', { name: 'Records' }).click();
 		await expect(page.getByText('Default Camera')).toBeVisible();
+		await expect(page.getByText('/43 CARS')).toBeVisible();
 
 		// Showroom Day Mode check
 		await page.getByRole('button', { name: 'Showroom' }).click();

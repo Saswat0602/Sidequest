@@ -187,13 +187,15 @@ export class RealCarLoader {
 	public setupEnvironment(renderer: THREE.WebGLRenderer, scene: THREE.Scene): void {
 		if (this.disposed) return;
 		renderer.toneMapping = THREE.ACESFilmicToneMapping;
-		renderer.toneMappingExposure = 1.18;
+		renderer.toneMappingExposure = 0.96;
 		renderer.outputColorSpace = THREE.SRGBColorSpace;
 		const pmrem = new THREE.PMREMGenerator(renderer);
 		const room = new RoomEnvironment();
 		this.envRT = pmrem.fromScene(room, 0.04);
 		this.envScene = scene;
 		scene.environment = this.envRT.texture;
+		// Keep night asphalt and city towers moody; glossy car materials boost via envMapIntensity.
+		scene.environmentIntensity = 0.24;
 		room.dispose();
 		pmrem.dispose();
 	}
