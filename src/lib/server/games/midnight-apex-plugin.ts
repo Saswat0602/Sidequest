@@ -1,6 +1,11 @@
 import type { GameServerPlugin, ValidatedScoreInput } from '#lib/server/games/types.js';
 import type { PurchaseRequest } from '#lib/platform/progression/economy.js';
-import { getCarById, isValidCarId, isValidLiveryId } from '#lib/games/midnight-apex/game/cars.js';
+import {
+	CARS,
+	getCarById,
+	isValidLiveryId,
+	resolveCarId
+} from '#lib/games/midnight-apex/game/cars.js';
 import { getUpgradeById } from '#lib/games/midnight-apex/game/upgrades.js';
 import {
 	extractMidnightApexMetrics,
@@ -57,8 +62,7 @@ function validateScoreInput(raw: unknown): ValidatedScoreInput | null {
 	);
 	if (score > maxPlausible) return null;
 
-	const carId =
-		typeof meta.carId === 'string' && isValidCarId(meta.carId) ? meta.carId : 'car_01_apex_gtr';
+	const carId = (typeof meta.carId === 'string' ? resolveCarId(meta.carId) : null) ?? CARS[0].id;
 	const rank = meta.rank === 'S' || meta.rank === 'A' || meta.rank === 'B' ? meta.rank : 'C';
 
 	return {
@@ -179,8 +183,9 @@ export const midnightApexServerPlugin: GameServerPlugin = {
 			};
 		}
 
-		if (request.kind === 'item' && isValidCarId(request.itemId)) {
-			const car = getCarById(request.itemId);
+		const requestedCarId = request.kind === 'item' ? resolveCarId(request.itemId) : null;
+		if (request.kind === 'item' && requestedCarId) {
+			const car = getCarById(requestedCarId);
 			if (current.unlockedCarIds.includes(car.id)) {
 				return { ok: false, status: 409, error: 'Car already owned.' };
 			}

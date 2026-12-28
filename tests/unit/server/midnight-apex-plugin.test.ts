@@ -3,23 +3,35 @@ import { midnightApexServerPlugin } from '#lib/server/games/midnight-apex-plugin
 import { createDefaultMidnightApexSave } from '#lib/games/midnight-apex/progression/save.js';
 
 describe('midnightApexServerPlugin', () => {
-	it('accepts plausible ranked scores and rejects forged speeds, boards, or too-fast runs', () => {
+	it('accepts canonical and legacy car IDs on plausible scores and rejects invalid runs', () => {
 		const valid = midnightApexServerPlugin.validateScore({
 			boardKey: 'campaign',
 			value: 18_500,
 			meta: {
 				stage: 2,
 				distanceKm: 4.5,
-				topSpeed: 390,
+				topSpeed: 535,
 				takedowns: 2,
 				nearMisses: 6,
-				carId: 'car_01_apex_gtr',
+				carId: 'f1_redbull',
 				rank: 'A',
 				durationMs: 42_000
 			}
 		});
 		expect(valid).not.toBeNull();
+		expect(valid?.meta.carId).toBe('f1_redbull');
 		expect(valid?.pointsEarned).toBeGreaterThan(0);
+
+		const legacy = midnightApexServerPlugin.validateScore({
+			boardKey: 'campaign',
+			value: 12_000,
+			meta: {
+				stage: 1,
+				carId: 'car_01_apex_gtr',
+				durationMs: 30_000
+			}
+		});
+		expect(legacy?.meta.carId).toBe('nissan_gtr_r35');
 
 		expect(
 			midnightApexServerPlugin.validateScore({
@@ -44,40 +56,54 @@ describe('midnightApexServerPlugin', () => {
 		).toBeNull();
 	});
 
-	it('validates car, upgrade, and livery purchases with exact GameServerPlugin response contract', () => {
+	it('validates 43-car, $550k F1, upgrade, and livery purchases with exact GameServerPlugin contract', () => {
 		const state = {
 			...createDefaultMidnightApexSave(),
-			cash: 10_000,
-			highestStageCleared: 2
+			cash: 600_000
 		} as unknown as Record<string, unknown>;
 
 		const carOk = midnightApexServerPlugin.validatePurchase!(
 			state,
-			{ purchaseId: 'p1', kind: 'item', itemId: 'car_02_silvia_s15' },
+			{ purchaseId: 'p1', kind: 'item', itemId: 'nissan_skyline_r34' },
 			new Date()
 		);
 		expect(carOk.ok).toBe(true);
 		if (carOk.ok) {
-			expect(carOk.coinsSpent).toBe(4500);
-			expect(carOk.wallet.coins).toBe(5500);
+			expect(carOk.coinsSpent).toBe(18_000);
+			expect(carOk.wallet.coins).toBe(582_000);
 			const dup = midnightApexServerPlugin.validatePurchase!(
 				carOk.state,
-				{ purchaseId: 'p2', kind: 'item', itemId: 'car_02_silvia_s15' },
+				{ purchaseId: 'p2', kind: 'item', itemId: 'nissan_skyline_r34' },
 				new Date()
 			);
 			expect(dup).toEqual({ ok: false, status: 409, error: 'Car already owned.' });
+
+			const f1Ok = midnightApexServerPlugin.validatePurchase!(
+				carOk.state,
+				{ purchaseId: 'p3', kind: 'item', itemId: 'f1_redbull' },
+				new Date()
+			);
+			expect(f1Ok.ok).toBe(true);
+			if (f1Ok.ok) {
+				expect(f1Ok.coinsSpent).toBe(550_000);
+				expect(f1Ok.wallet.coins).toBe(32_000);
+			}
 		}
 
 		const upgOk = midnightApexServerPlugin.validatePurchase!(
 			state,
-			{ purchaseId: 'p3', kind: 'upgrade', itemId: 'card_twin_turbo' },
+			{ purchaseId: 'p4', kind: 'upgrade', itemId: 'card_twin_turbo' },
 			new Date()
 		);
 		expect(upgOk.ok).toBe(true);
 
+		const poorState = {
+			...createDefaultMidnightApexSave(),
+			cash: 1_000
+		} as unknown as Record<string, unknown>;
 		const bad = midnightApexServerPlugin.validatePurchase!(
-			state,
-			{ purchaseId: 'p4', kind: 'item', itemId: 'car_10_omega_apex' },
+			poorState,
+			{ purchaseId: 'p5', kind: 'item', itemId: 'f1_redbull' },
 			new Date()
 		);
 		expect(bad.ok).toBe(false);

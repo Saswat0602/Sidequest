@@ -715,7 +715,7 @@ export function stepSimulation(sim: MidnightApexSim, input: PlayerInput, rawDt: 
 		const restitution = impactSpeed >= 10 ? 0.45 : 0.18;
 		sim.vx = -side * Math.max(1.2, impactSpeed * restitution);
 		sim.yawKick = -side * Math.min(0.24, 0.04 + impactSpeed * 0.01);
-		sim.tilt += side * Math.min(0.14, impactSpeed * 0.008);
+		sim.tilt += side * Math.min(sim.stats.isF1 ? 0.04 : 0.14, impactSpeed * 0.008);
 
 		const scrapeLoss = (16 + impactSpeed * 1.4) * sim.stats.driftSpeedLossMult;
 		sim.speedKmh = Math.max(MIN_DRIVE_SPEED, sim.speedKmh - scrapeLoss * dt);
@@ -758,8 +758,10 @@ export function stepSimulation(sim: MidnightApexSim, input: PlayerInput, rawDt: 
 	}
 
 	const rollFactor = sim.stats.isF1 ? -0.022 : -0.13;
+	const maxRoll = sim.stats.isF1 ? 0.06 : 0.26;
 	sim.yawKick *= Math.exp(-9 * dt);
 	sim.tilt += ((sim.vx / sim.stats.handling) * rollFactor - sim.tilt) * Math.min(1, dt * 10);
+	sim.tilt = Math.max(-maxRoll, Math.min(maxRoll, sim.tilt));
 	sim.pitch += ((boosting ? -0.035 : input.brake ? 0.03 : 0) - sim.pitch) * Math.min(1, dt * 10);
 
 	updateSpawners(sim, district, dt);

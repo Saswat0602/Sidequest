@@ -2,9 +2,9 @@ import {
 	CARS,
 	getCarById,
 	getLiveryById,
-	isValidCarId,
 	isValidLiveryId,
-	LIVERIES
+	LIVERIES,
+	resolveCarId
 } from '#lib/games/midnight-apex/game/cars.js';
 import { DISTRICTS } from '#lib/games/midnight-apex/game/levels.js';
 import {
@@ -20,7 +20,7 @@ import type {
 import type { GameSaveDescriptor, UnifiedGameMetrics } from '#lib/platform/progression/types.js';
 import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
 
-export const MIDNIGHT_APEX_SAVE_SCHEMA_VERSION = 1;
+export const MIDNIGHT_APEX_SAVE_SCHEMA_VERSION = 2;
 export const MIDNIGHT_APEX_MAX_SCORE = 5_000_000;
 export const MIDNIGHT_APEX_MAX_CASH = 5_000_000;
 
@@ -68,7 +68,10 @@ export function parseMidnightApexSave(raw: unknown): MidnightApexSaveV1 {
 	const unlockedCars = new Set<string>([CARS[0].id]);
 	if (Array.isArray(raw.unlockedCarIds)) {
 		for (const item of raw.unlockedCarIds) {
-			if (typeof item === 'string' && isValidCarId(item)) unlockedCars.add(item);
+			if (typeof item === 'string') {
+				const resolved = resolveCarId(item);
+				if (resolved) unlockedCars.add(resolved);
+			}
 		}
 	}
 
@@ -95,10 +98,10 @@ export function parseMidnightApexSave(raw: unknown): MidnightApexSaveV1 {
 		}
 	}
 
+	const resolvedSelected =
+		typeof raw.selectedCarId === 'string' ? resolveCarId(raw.selectedCarId) : null;
 	const selectedCarId =
-		typeof raw.selectedCarId === 'string' && unlockedCars.has(raw.selectedCarId)
-			? raw.selectedCarId
-			: CARS[0].id;
+		resolvedSelected && unlockedCars.has(resolvedSelected) ? resolvedSelected : CARS[0].id;
 	const selectedLivery =
 		typeof raw.selectedLivery === 'string' &&
 		isValidLiveryId(raw.selectedLivery) &&
@@ -180,8 +183,9 @@ export function purchaseCarLocal(
 	save: MidnightApexSaveV1,
 	carId: string
 ): { readonly save: MidnightApexSaveV1; readonly cost: number } | null {
-	if (!isValidCarId(carId) || save.unlockedCarIds.includes(carId)) return null;
-	const car = getCarById(carId);
+	const resolved = resolveCarId(carId);
+	if (!resolved || save.unlockedCarIds.includes(resolved)) return null;
+	const car = getCarById(resolved);
 	if (car.bossUnlockOnly || save.highestStageCleared < car.unlockStage) return null;
 	if (save.cash < car.unlockCost) return null;
 	return {
@@ -189,8 +193,8 @@ export function purchaseCarLocal(
 		save: {
 			...save,
 			cash: save.cash - car.unlockCost,
-			unlockedCarIds: [...save.unlockedCarIds, carId],
-			selectedCarId: carId
+			unlockedCarIds: [...save.unlockedCarIds, resolved],
+			selectedCarId: resolved
 		}
 	};
 }
@@ -247,7 +251,7 @@ export function extractMidnightApexMetrics(save: MidnightApexSaveV1): UnifiedGam
 
 export function summarizeMidnightApexSave(save: MidnightApexSaveV1): string {
 	return save.highestStageCleared > 0 || save.endlessBestScore > 0
-		? `Stage ${Math.min(DISTRICTS.length, save.highestStageCleared + 1)}/6 · ${save.unlockedCarIds.length}/10 cars`
+		? `Stage ${Math.min(DISTRICTS.length, save.highestStageCleared + 1)}/6 · ${save.unlockedCarIds.length}/${CARS.length} cars`
 		: 'Neon Harbor ready';
 }
 

@@ -166,12 +166,12 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 **Description:** Bump `MIDNIGHT_APEX_SAVE_SCHEMA_VERSION` in `src/lib/games/midnight-apex/progression/save.ts` from `1` → `2` (or keep read-time alias if chosen in Open Question 1), migrating legacy IDs via `LEGACY_CAR_ID_MAP` inside `parseMidnightApexSave()` and updating `summarizeMidnightApexSave()` to use `/${CARS.length} cars`. Update `src/lib/server/games/midnight-apex-plugin.ts` fallback car ID and `resolveCarId()` handling while validating canonical `$0`–`$550,000` prices and unlock policy. Update unit tests in `tests/unit/midnight-apex/{catalog,save}.test.ts` and `tests/unit/server/midnight-apex-plugin.test.ts`.
 
 **Acceptance criteria:**
-- [ ] Parsing a saved `schemaVersion: 1` payload migrates `selectedCarId` and `unlockedCarIds` cleanly without losing cash, liveries, upgrades, or scores.
-- [ ] `midnightApexServerPlugin` accepts canonical + legacy `carId`s in score payloads, rejects forged prices or locked car purchases, and stays within `MIDNIGHT_APEX_MAX_CASH = 5_000_000` and `topSpeed <= 680`.
-- [ ] Catalog, save, and server plugin unit tests pass 100% with 43-car coverage.
+- [x] Parsing a saved `schemaVersion: 1` payload migrates `selectedCarId` and `unlockedCarIds` cleanly without losing cash, liveries, upgrades, or scores.
+- [x] `midnightApexServerPlugin` accepts canonical + legacy `carId`s in score payloads, rejects forged prices or locked car purchases, and stays within `MIDNIGHT_APEX_MAX_CASH = 5_000_000` and `topSpeed <= 680`.
+- [x] Catalog, save, and server plugin unit tests pass 100% with 43-car coverage.
 
 **Verification:**
-- [ ] `npm run verify:game -- midnight-apex --unit-only` passes.
+- [x] `npm run verify:game -- midnight-apex --unit-only` passes (unit suite green; `apex-ui.ts:371` `'X'` resolved in Task 11).
 
 **Dependencies:** Task 6
 
@@ -187,9 +187,9 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 ---
 
 ## Checkpoint 2: Pure Simulation, Save & Server Validation
-- [ ] `npm run verify:game -- midnight-apex --unit-only` passes (including `verify-roster`, `catalog`, `save`, `simulation`, `pursuit-boss`, and `midnight-apex-plugin` tests).
-- [ ] Confirm zero `three`/DOM/Svelte imports inside `src/lib/games/midnight-apex/game/`.
-- [ ] Local commit created for Phase 2.
+- [x] `npm run verify:game -- midnight-apex --unit-only` unit suite passes (including `verify-roster`, `catalog`, `save`, `simulation`, `pursuit-boss`, and `midnight-apex-plugin` tests).
+- [x] Confirm zero `three`/DOM/Svelte imports inside `src/lib/games/midnight-apex/game/`.
+- [x] Local commit created for Phase 2.
 
 ---
 

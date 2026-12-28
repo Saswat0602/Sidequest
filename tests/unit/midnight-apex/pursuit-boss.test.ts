@@ -18,7 +18,7 @@ const BOOST: PlayerInput = {
 describe('Midnight Apex 3D Boss Rivals, Stage Clear & Perk Draft', () => {
 	it('triggers Apex King 2-phase transition on burst damage and unlocks Omega Apex-01 on clear', () => {
 		const sim = createSimulation(99);
-		startRun(sim, 'campaign', 5, 'car_06_interceptor_x', { card_ram_bumper: 5 }, false, 99);
+		startRun(sim, 'campaign', 5, 'dodge_charger', { card_ram_bumper: 5 }, false, 99);
 		sim.distanceKm = sim.targetKm * 0.74;
 		sim.invulnTimer = 0;
 		sim.nitro = 100;
@@ -54,7 +54,7 @@ describe('Midnight Apex 3D Boss Rivals, Stage Clear & Perk Draft', () => {
 
 	it('opens 3-card unique Run Perk Draft after clearing Stage 1 and applies perks cleanly', () => {
 		const sim = createSimulation(123);
-		startRun(sim, 'campaign', 0, 'car_01_apex_gtr', {}, false, 123);
+		startRun(sim, 'campaign', 0, 'nissan_gtr_r35', {}, false, 123);
 		sim.nearMissCount = 5;
 		sim.distanceKm = sim.targetKm + 0.02;
 		stepSimulation(sim, BOOST, 1 / 60);
