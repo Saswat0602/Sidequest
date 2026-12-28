@@ -67,13 +67,13 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 **Description:** Create `scripts/midnight-apex/verify-roster.mjs` resolving `cars-43-roster.json` relative to `import.meta.url` (independent of CWD) and defaulting `modelsDir` to `static/models/cars`. Export a reusable `validateGlbHeader(buffer)` helper checking non-empty size, magic `0x46546C67` (`'glTF'`), version `2`, and header byte length match (rejecting renamed HTML login pages or truncated files). Emit deterministic JSON without a volatile `generatedAt` timestamp, warn on files `> 2500 KB`, and generate the initial empty `static/models/cars/available-cars.json` (`readyCount: 0, missingCount: 45`).
 
 **Acceptance criteria:**
-- [ ] Running `verify-roster.mjs` from any CWD resolves `scripts/midnight-apex/cars-43-roster.json` and writes `static/models/cars/available-cars.json`.
-- [ ] Invalid/corrupted `.glb` files (e.g., HTML text or truncated buffer) are rejected with an actionable error instead of added to `available-cars.json`.
-- [ ] Output JSON is deterministic across repeated runs (zero diff noise) and includes `flipY180`, `targetLengthM`, `isF1`, `file`, `id`, and `fileSizeKB`.
+- [x] Running `verify-roster.mjs` from any CWD resolves `scripts/midnight-apex/cars-43-roster.json` and writes `static/models/cars/available-cars.json`.
+- [x] Invalid/corrupted `.glb` files (e.g., HTML text or truncated buffer) are rejected with an actionable error instead of added to `available-cars.json`.
+- [x] Output JSON is deterministic across repeated runs (zero diff noise) and includes `flipY180`, `targetLengthM`, `isF1`, `file`, `id`, and `fileSizeKB`.
 
 **Verification:**
-- [ ] `node scripts/midnight-apex/verify-roster.mjs` produces `readyCount: 0, missingCount: 45` and exits `0`.
-- [ ] Unit test (`tests/unit/midnight-apex/verify-roster.test.ts`) confirms valid GLB header passes and HTML/truncated files fail.
+- [x] `node scripts/midnight-apex/verify-roster.mjs` produces `readyCount: 0, missingCount: 45` and exits `0`.
+- [x] Unit test (`tests/unit/midnight-apex/verify-roster.test.ts`) confirms valid GLB header passes and HTML/truncated files fail.
 
 **Dependencies:** Task 2
 
@@ -87,10 +87,10 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 ---
 
 ## Checkpoint 1: Pipeline & Static Compliance
-- [ ] `bash -n scripts/midnight-apex/optimize-all-cars.sh` passes.
-- [ ] `node scripts/midnight-apex/verify-roster.mjs` runs idempotently twice with `git diff` unchanged.
-- [ ] `npm run test:unit -- tests/unit/midnight-apex/verify-roster.test.ts` passes.
-- [ ] Local commit created for Phase 1.
+- [x] `bash -n scripts/midnight-apex/optimize-all-cars.sh` passes.
+- [x] `node scripts/midnight-apex/verify-roster.mjs` runs idempotently twice with `git diff` unchanged.
+- [x] `npm run test:unit -- tests/unit/midnight-apex/verify-roster.test.ts` passes.
+- [x] Local commit created for Phase 1.
 
 ---
 
