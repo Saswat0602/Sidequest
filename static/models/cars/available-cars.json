@@ -1,7 +1,408 @@
 {
   "schemaVersion": 1,
-  "readyCount": 0,
-  "missingCount": 45,
-  "cars": [],
-  "police": []
+  "readyCount": 45,
+  "missingCount": 0,
+  "cars": [
+    {
+      "id": "nissan_gtr_r35",
+      "file": "car_01_nissan_gtr_r35.glb",
+      "fileSizeKB": 1152,
+      "targetLengthM": 4.71,
+      "isF1": false,
+      "thumb": "/models/cars/thumbs/nissan_gtr_r35.png"
+    },
+    {
+      "id": "nissan_skyline_r34",
+      "file": "car_02_nissan_r34_gtr.glb",
+      "fileSizeKB": 399,
+      "targetLengthM": 4.6,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/nissan_skyline_r34.png"
+    },
+    {
+      "id": "nissan_350z",
+      "file": "car_03_nissan_350z.glb",
+      "fileSizeKB": 49,
+      "targetLengthM": 4.31,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/nissan_350z.png"
+    },
+    {
+      "id": "toyota_supra_mk4",
+      "file": "car_04_toyota_supra_mk4.glb",
+      "fileSizeKB": 1308,
+      "targetLengthM": 4.52,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/toyota_supra_mk4.png"
+    },
+    {
+      "id": "toyota_gr_supra_a90",
+      "file": "car_05_toyota_gr_supra_a90.glb",
+      "fileSizeKB": 798,
+      "targetLengthM": 4.38,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/toyota_gr_supra_a90.png"
+    },
+    {
+      "id": "toyota_ae86",
+      "file": "car_06_toyota_ae86.glb",
+      "fileSizeKB": 391,
+      "targetLengthM": 4.2,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/toyota_ae86.png"
+    },
+    {
+      "id": "dodge_challenger",
+      "file": "car_07_dodge_challenger.glb",
+      "fileSizeKB": 596,
+      "targetLengthM": 5.02,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/dodge_challenger.png"
+    },
+    {
+      "id": "dodge_charger",
+      "file": "car_08_dodge_charger.glb",
+      "fileSizeKB": 717,
+      "targetLengthM": 5.08,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/dodge_charger.png"
+    },
+    {
+      "id": "dodge_viper_gtsr",
+      "file": "car_09_dodge_viper_gtsr.glb",
+      "fileSizeKB": 616,
+      "targetLengthM": 4.46,
+      "isF1": false,
+      "thumb": "/models/cars/thumbs/dodge_viper_gtsr.png"
+    },
+    {
+      "id": "ferrari_458",
+      "file": "car_10_ferrari_458.glb",
+      "fileSizeKB": 1148,
+      "targetLengthM": 4.53,
+      "isF1": false,
+      "thumb": "/models/cars/thumbs/ferrari_458.png"
+    },
+    {
+      "id": "ferrari_488_gt3",
+      "file": "car_11_ferrari_488_gt3.glb",
+      "fileSizeKB": 1428,
+      "targetLengthM": 4.63,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/ferrari_488_gt3.png"
+    },
+    {
+      "id": "ferrari_sf90_xx",
+      "file": "car_12_ferrari_sf90_xx.glb",
+      "fileSizeKB": 2015,
+      "targetLengthM": 4.85,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/ferrari_sf90_xx.png"
+    },
+    {
+      "id": "ferrari_laferrari",
+      "file": "car_13_ferrari_laferrari.glb",
+      "fileSizeKB": 457,
+      "targetLengthM": 4.7,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/ferrari_laferrari.png"
+    },
+    {
+      "id": "lambo_huracan_evo",
+      "file": "car_14_lambo_huracan_evo.glb",
+      "fileSizeKB": 1250,
+      "targetLengthM": 4.52,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/lambo_huracan_evo.png"
+    },
+    {
+      "id": "lambo_huracan_lp",
+      "file": "car_15_lambo_huracan_track.glb",
+      "fileSizeKB": 24,
+      "targetLengthM": 4.52,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/lambo_huracan_lp.png"
+    },
+    {
+      "id": "lambo_aventador_j",
+      "file": "car_16_lambo_aventador_j.glb",
+      "fileSizeKB": 777,
+      "targetLengthM": 4.89,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/lambo_aventador_j.png"
+    },
+    {
+      "id": "lambo_revuelto",
+      "file": "car_17_lambo_revuelto.glb",
+      "fileSizeKB": 2978,
+      "targetLengthM": 4.95,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/lambo_revuelto.png"
+    },
+    {
+      "id": "amg_gt3",
+      "file": "car_18_amg_gt3.glb",
+      "fileSizeKB": 451,
+      "targetLengthM": 4.75,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/amg_gt3.png"
+    },
+    {
+      "id": "amg_gt",
+      "file": "car_19_amg_gt.glb",
+      "fileSizeKB": 701,
+      "targetLengthM": 4.55,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/amg_gt.png"
+    },
+    {
+      "id": "amg_clk_gtr",
+      "file": "car_20_amg_clk_gtr.glb",
+      "fileSizeKB": 489,
+      "targetLengthM": 4.86,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/amg_clk_gtr.png"
+    },
+    {
+      "id": "porsche_911_gt3",
+      "file": "car_21_porsche_911_gt3.glb",
+      "fileSizeKB": 1006,
+      "targetLengthM": 4.55,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/porsche_911_gt3.png"
+    },
+    {
+      "id": "porsche_918_spyder",
+      "file": "car_22_porsche_918_spyder.glb",
+      "fileSizeKB": 1273,
+      "targetLengthM": 4.64,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/porsche_918_spyder.png"
+    },
+    {
+      "id": "porsche_taycan",
+      "file": "car_23_porsche_taycan.glb",
+      "fileSizeKB": 1668,
+      "targetLengthM": 4.96,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/porsche_taycan.png"
+    },
+    {
+      "id": "mclaren_570s",
+      "file": "car_24_mclaren_570s.glb",
+      "fileSizeKB": 800,
+      "targetLengthM": 4.53,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/mclaren_570s.png"
+    },
+    {
+      "id": "mclaren_765lt",
+      "file": "car_25_mclaren_765lt.glb",
+      "fileSizeKB": 1299,
+      "targetLengthM": 4.6,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/mclaren_765lt.png"
+    },
+    {
+      "id": "mclaren_f1_gtr",
+      "file": "car_26_mclaren_f1_gtr.glb",
+      "fileSizeKB": 1543,
+      "targetLengthM": 4.29,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/mclaren_f1_gtr.png"
+    },
+    {
+      "id": "bugatti_chiron",
+      "file": "car_27_bugatti_chiron.glb",
+      "fileSizeKB": 73,
+      "targetLengthM": 4.54,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/bugatti_chiron.png"
+    },
+    {
+      "id": "bugatti_divo",
+      "file": "car_28_bugatti_divo.glb",
+      "fileSizeKB": 465,
+      "targetLengthM": 4.64,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/bugatti_divo.png"
+    },
+    {
+      "id": "bugatti_veyron",
+      "file": "car_29_bugatti_veyron.glb",
+      "fileSizeKB": 583,
+      "targetLengthM": 4.46,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/bugatti_veyron.png"
+    },
+    {
+      "id": "koenigsegg_jesko",
+      "file": "car_30_koenigsegg_jesko.glb",
+      "fileSizeKB": 1986,
+      "targetLengthM": 4.85,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/koenigsegg_jesko.png"
+    },
+    {
+      "id": "koenigsegg_one1",
+      "file": "car_31_koenigsegg_one1.glb",
+      "fileSizeKB": 367,
+      "targetLengthM": 4.5,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/koenigsegg_one1.png"
+    },
+    {
+      "id": "koenigsegg_regera",
+      "file": "car_32_koenigsegg_regera.glb",
+      "fileSizeKB": 446,
+      "targetLengthM": 4.56,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/koenigsegg_regera.png"
+    },
+    {
+      "id": "pagani_huayra",
+      "file": "car_33_pagani_huayra.glb",
+      "fileSizeKB": 547,
+      "targetLengthM": 4.6,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/pagani_huayra.png"
+    },
+    {
+      "id": "ford_gt_2017",
+      "file": "car_34_ford_gt_2017.glb",
+      "fileSizeKB": 1645,
+      "targetLengthM": 4.78,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/ford_gt_2017.png"
+    },
+    {
+      "id": "ford_mustang_gt",
+      "file": "car_35_ford_mustang_gt.glb",
+      "fileSizeKB": 318,
+      "targetLengthM": 4.79,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/ford_mustang_gt.png"
+    },
+    {
+      "id": "corvette_c8",
+      "file": "car_36_corvette_c8.glb",
+      "fileSizeKB": 1129,
+      "targetLengthM": 4.63,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/corvette_c8.png"
+    },
+    {
+      "id": "audi_r8_gt",
+      "file": "car_37_audi_r8_gt.glb",
+      "fileSizeKB": 734,
+      "targetLengthM": 4.43,
+      "isF1": false,
+      "thumb": "/models/cars/thumbs/audi_r8_gt.png"
+    },
+    {
+      "id": "bmw_m4",
+      "file": "car_38_bmw_m4.glb",
+      "fileSizeKB": 502,
+      "targetLengthM": 4.79,
+      "isF1": false,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/bmw_m4.png"
+    },
+    {
+      "id": "f1_redbull",
+      "file": "car_39_f1_redbull.glb",
+      "fileSizeKB": 1579,
+      "targetLengthM": 5.55,
+      "isF1": true,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/f1_redbull.png"
+    },
+    {
+      "id": "f1_ferrari_sf24",
+      "file": "car_40_f1_ferrari_sf24.glb",
+      "fileSizeKB": 106,
+      "targetLengthM": 5.55,
+      "isF1": true,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/f1_ferrari_sf24.png"
+    },
+    {
+      "id": "f1_mercedes_w15",
+      "file": "car_41_f1_mercedes_w15.glb",
+      "fileSizeKB": 1785,
+      "targetLengthM": 5.55,
+      "isF1": true,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/f1_mercedes_w15.png"
+    },
+    {
+      "id": "f1_aston_amr25",
+      "file": "car_42_f1_aston_amr25.glb",
+      "fileSizeKB": 1992,
+      "targetLengthM": 5.55,
+      "isF1": true,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/f1_aston_amr25.png"
+    },
+    {
+      "id": "f1_modern_2025",
+      "file": "car_43_f1_modern_2025.glb",
+      "fileSizeKB": 207,
+      "targetLengthM": 5.55,
+      "isF1": true,
+      "flipY180": true,
+      "thumb": "/models/cars/thumbs/f1_modern_2025.png"
+    }
+  ],
+  "police": [
+    {
+      "id": "cop_charger",
+      "file": "cop_01_dodge_charger_police.glb",
+      "fileSizeKB": 205,
+      "targetLengthM": 4.7,
+      "isF1": false,
+      "flipY180": true
+    },
+    {
+      "id": "cop_diablo",
+      "file": "cop_02_lambo_diablo_police.glb",
+      "fileSizeKB": 388,
+      "targetLengthM": 4.7,
+      "isF1": false,
+      "flipY180": true
+    }
+  ]
 }
