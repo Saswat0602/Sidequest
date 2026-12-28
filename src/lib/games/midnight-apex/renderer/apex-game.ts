@@ -175,6 +175,10 @@ class MidnightApexGame implements PlayableGame {
 			onRestart: () => this.restart(),
 			onReturnShowroom: () => this.returnToShowroom(),
 			onCycleCamera: () => this.cycleCamera(true),
+			onShowroomPreset: (preset) => {
+				this.audio?.playUiClick();
+				this.scene?.setShowroomPreset(preset);
+			},
 			onToggleShake: () => this.toggleShake(),
 			onTouchInput: (key, down) => {
 				this.audio?.unlock();

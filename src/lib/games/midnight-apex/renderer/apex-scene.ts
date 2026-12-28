@@ -73,13 +73,15 @@ export class ApexScene {
 	private readonly copLightPoint: THREE.PointLight;
 	private readonly empRing: THREE.Mesh;
 	private readonly empRingMat: THREE.MeshBasicMaterial;
+	private readonly turntableRing: THREE.Mesh;
+	private readonly turntableMat: THREE.MeshBasicMaterial;
 	private readonly trafficRigs: { rig: TrafficRig; kind: TrafficKind }[] = [];
 	private readonly copRigs: { rig: CopRig; kind: CopKind }[] = [];
 	private readonly carLoader: RealCarLoader;
 	private readonly manifestAbort = new AbortController();
 	private readonly onManifestLoaded?: (manifest: AvailableCarsManifest) => void;
 	private activeRealPlayerRig: LoadedCarRig | null = null;
-	private readonly copRealOverlays = new Map<number, THREE.Group>();
+	private readonly copRealOverlays = new Map<number, { wrapper: THREE.Group; rig: LoadedCarRig }>();
 	private playerSwapSeq = 0;
 	private readonly bossRig: BossRig;
 	private readonly chopperRig: ChopperRig;
@@ -94,6 +96,7 @@ export class ApexScene {
 	private readonly dummy = new THREE.Object3D();
 	private readonly colorScratch = new THREE.Color();
 	private camMode: CameraMode = 0;
+	private showroomPreset: 'hero' | 'front' | 'side' | 'rear' | 'top' = 'hero';
 	private orbitYaw = 0;
 	private orbitPitch = 0;
 	private smoothCamX = 0;
@@ -162,6 +165,22 @@ export class ApexScene {
 		this.worldBag.geometries.push(ringGeo);
 		this.worldBag.materials.push(this.empRingMat);
 		this.scene.add(this.empRing);
+
+		// Animated Showroom neon turntable halo ring (hidden while racing)
+		this.turntableMat = new THREE.MeshBasicMaterial({
+			color: 0x22d3ee,
+			transparent: true,
+			opacity: 0.48,
+			side: THREE.DoubleSide,
+			depthWrite: false
+		});
+		const ttGeo = new THREE.RingGeometry(3.2, 3.42, 64);
+		ttGeo.rotateX(-Math.PI * 0.5);
+		this.turntableRing = new THREE.Mesh(ttGeo, this.turntableMat);
+		this.turntableRing.position.y = 0.04;
+		this.worldBag.geometries.push(ttGeo);
+		this.worldBag.materials.push(this.turntableMat);
+		this.scene.add(this.turntableRing);
 
 		// Pre-allocate traffic rigs (coupe, suv, hauler cycling)
 		for (let i = 0; i < MAX_TRAFFIC_POOL; i += 1) {
@@ -233,7 +252,7 @@ export class ApexScene {
 				slot.rig.blueBar.position.set(0.38, barY, 0.05);
 				slot.rig.root.clear();
 				slot.rig.root.add(wrapper, slot.rig.redBar, slot.rig.blueBar);
-				this.copRealOverlays.set(i, wrapper);
+				this.copRealOverlays.set(i, { wrapper, rig: loaded });
 			} catch {
 				// Keep procedural cop rig seamlessly if GLB fails to decode.
 			}
@@ -245,8 +264,9 @@ export class ApexScene {
 		if (!modelRef) return;
 		const seq = this.playerSwapSeq;
 		const livery = getLiveryById(liveryId);
+		const car = getCarById(carId);
 		void this.carLoader
-			.loadModel(modelRef, this.computePinnedIds(), livery.bodyOverride)
+			.loadModel(modelRef, this.computePinnedIds(), livery.bodyOverride, car.mesh3D.bodyHex)
 			.then((loaded) => {
 				if (this.disposed || seq !== this.playerSwapSeq) return;
 				if (this.activeRealPlayerRig && this.activeRealPlayerRig !== loaded) {
@@ -326,6 +346,12 @@ export class ApexScene {
 
 	public setCameraMode(mode: CameraMode): void {
 		this.camMode = mode;
+		this.orbitYaw = 0;
+		this.orbitPitch = 0;
+	}
+
+	public setShowroomPreset(preset: 'hero' | 'front' | 'side' | 'rear' | 'top'): void {
+		this.showroomPreset = preset;
 		this.orbitYaw = 0;
 		this.orbitPitch = 0;
 	}
@@ -452,6 +478,10 @@ export class ApexScene {
 					this.copLightPoint.color.setHex(flashRed ? 0xff1133 : 0x2288ff);
 					this.copLightPoint.intensity = 3.2;
 				}
+			}
+			const copOverlay = this.copRealOverlays.get(i);
+			if (copOverlay && !c.wrecked) {
+				this.carLoader.animateRig(copOverlay.rig, worldSpeed, -c.vx * 0.015, false, dt);
 			}
 		}
 		if (nearestCopDist > 28) this.copLightPoint.intensity = 0;
@@ -601,9 +631,19 @@ export class ApexScene {
 		this.scrollEnvironment(sim, worldSpeed * dt);
 		this.syncDynamicPools(sim, dt, worldSpeed);
 
+		this.turntableRing.visible = !isRacing;
+		if (!isRacing) {
+			const pulse = 0.34 + Math.sin(sim.sirenClock * 2.8) * 0.14;
+			this.turntableMat.opacity = pulse;
+			const accentHex =
+				getLiveryById(this.activeLiveryId).accentOverride ??
+				getCarById(this.activeCarId).mesh3D.accentHex;
+			this.turntableMat.color.setHex(accentHex);
+		}
+
 		const playerYaw = isRacing
 			? -sim.vx * 0.015 + sim.yawKick
-			: sim.sirenClock * 0.42 + this.orbitYaw;
+			: sim.sirenClock * 0.38 + this.orbitYaw;
 		if (this.activeRealPlayerRig) {
 			this.activeRealPlayerRig.root.position.set(isRacing ? sim.roadX : 0, 0, 0);
 			this.activeRealPlayerRig.root.rotation.set(
@@ -611,11 +651,13 @@ export class ApexScene {
 				playerYaw,
 				isRacing ? sim.tilt : 0
 			);
+			const showroomSteer = isRacing ? -sim.vx * 0.016 : Math.sin(sim.sirenClock * 1.1) * 0.24;
+			const showroomBrake = isRacing ? sim.pitch > 0.015 : Math.sin(sim.sirenClock * 2.2) > 0.65;
 			this.carLoader.animateRig(
 				this.activeRealPlayerRig,
-				isRacing ? worldSpeed : 2.5,
-				isRacing ? -sim.vx * 0.016 : 0,
-				isRacing && sim.pitch > 0.015,
+				isRacing ? worldSpeed : 3.2,
+				showroomSteer,
+				showroomBrake,
 				dt
 			);
 		}
@@ -655,20 +697,30 @@ export class ApexScene {
 		}
 
 		this.headlightPoint.position.set(isRacing ? sim.roadX : 0, 2.0, -5.5);
+		this.headlightPoint.intensity = isRacing ? 2.4 : 0.4;
 
 		// Exponentially smoothed camera tracking
 		const k = 1 - Math.exp(-7 * dt);
 		const fovK = 1 - Math.exp(-6 * dt);
 		if (!isRacing) {
-			const r = 9.6;
-			const ang = this.orbitYaw + 0.62;
+			const presets: Readonly<
+				Record<'hero' | 'front' | 'side' | 'rear' | 'top', [number, number, number, number]>
+			> = {
+				hero: [0.62, 3.6, 9.2, 52],
+				front: [2.75, 2.0, 7.6, 48],
+				side: [1.57, 1.85, 8.2, 46],
+				rear: [0.08, 2.2, 7.5, 50],
+				top: [0.45, 7.2, 6.2, 50]
+			};
+			const [baseAng, baseY, r, baseFov] = presets[this.showroomPreset];
+			const ang = this.orbitYaw + baseAng;
 			this.smoothCamX += (Math.sin(ang) * r - this.smoothCamX) * k;
-			this.smoothCamY += (3.8 + this.orbitPitch * 2.1 - this.smoothCamY) * k;
+			this.smoothCamY += (baseY + this.orbitPitch * 2.1 - this.smoothCamY) * k;
 			this.smoothCamZ += (Math.cos(ang) * r - this.smoothCamZ) * k;
-			this.smoothFov += (54 - this.smoothFov) * fovK;
+			this.smoothFov += (baseFov - this.smoothFov) * fovK;
 			this.camera.position.set(this.smoothCamX, this.smoothCamY, this.smoothCamZ);
 			// Aim slightly below the car so the entire supercar frames cleanly above the Showroom footer
-			this.camera.lookAt(0, -1.65, 0);
+			this.camera.lookAt(0, this.showroomPreset === 'top' ? -0.4 : -1.45, 0);
 		} else if (this.camMode === 1) {
 			const hoodZ = -Math.max(2.55, getCarById(this.activeCarId).targetLengthM * 0.5 + 0.18);
 			this.camera.position.set(sim.roadX, 1.38, hoodZ);
@@ -716,8 +768,8 @@ export class ApexScene {
 			this.scene.remove(this.activeRealPlayerRig.root);
 			this.activeRealPlayerRig = null;
 		}
-		for (const wrapper of this.copRealOverlays.values()) {
-			wrapper.parent?.remove(wrapper);
+		for (const item of this.copRealOverlays.values()) {
+			item.wrapper.parent?.remove(item.wrapper);
 		}
 		this.copRealOverlays.clear();
 		if (this.playerRig) {

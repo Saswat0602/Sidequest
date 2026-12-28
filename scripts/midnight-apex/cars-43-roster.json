@@ -1085,7 +1085,8 @@
 			"brand": "Police",
 			"name": "Dodge Charger Interceptor (Heat ★1–★3)",
 			"polyHint": "33.7k tris",
-			"url": "https://sketchfab.com/3d-models/dodge-charger-police-d1eb3e8ae2a04b0dbcfbf87d0015d974"
+			"url": "https://sketchfab.com/3d-models/dodge-charger-police-d1eb3e8ae2a04b0dbcfbf87d0015d974",
+			"flipY180": true
 		},
 		{
 			"id": "cop_diablo",
@@ -1093,7 +1094,8 @@
 			"brand": "Police",
 			"name": "Lamborghini Diablo SV Police (Heat ★4–★5)",
 			"polyHint": "31.5k tris",
-			"url": "https://sketchfab.com/3d-models/1995-lamborghini-diablo-sv-police-interceptor-fd08356215474c42acfe2781a82f2269"
+			"url": "https://sketchfab.com/3d-models/1995-lamborghini-diablo-sv-police-interceptor-fd08356215474c42acfe2781a82f2269",
+			"flipY180": true
 		}
 	]
 }

@@ -82,9 +82,8 @@
 	justify-content: space-between;
 	gap: 0.75rem;
 	padding: 0.7rem 1rem;
-	background: var(--ma-panel);
+	background: var(--ma-panel-strong);
 	border-bottom: 1px solid var(--ma-border);
-	backdrop-filter: blur(12px);
 }
 
 .ma-brand {
@@ -152,11 +151,10 @@
 	background: linear-gradient(
 		to top,
 		var(--ma-panel-strong) 0%,
-		var(--ma-panel) 78%,
+		var(--ma-panel) 84%,
 		transparent 100%
 	);
 	border-top: 1px solid var(--ma-border);
-	backdrop-filter: blur(8px);
 }
 
 .ma-endless-bar {
@@ -183,7 +181,6 @@
 	overflow-y: auto;
 	padding: 1rem;
 	background: var(--ma-panel-strong);
-	backdrop-filter: blur(12px);
 }
 
 .ma-tray-head {
@@ -292,6 +289,40 @@
 	grid-column: 1 / -1;
 	padding: 2rem;
 	text-align: center;
+}
+
+.ma-showroom-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	padding: 0 1rem;
+	margin-top: auto;
+	margin-bottom: 0.5rem;
+	pointer-events: auto;
+}
+
+.ma-cam-chip {
+	background: var(--ma-panel-strong);
+	border: 1px solid var(--ma-border);
+	border-radius: 6px;
+	padding: 0.25rem 0.5rem;
+	display: flex;
+	gap: 0.25rem;
+	align-items: center;
+}
+
+.ma-showroom-spec {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.3rem 0.65rem;
+	border-radius: 6px;
+	background: var(--ma-panel-strong);
+	border: 1px solid var(--ma-border);
+	font-size: 0.68rem;
 }
 
 .ma-grid-upgrades {
@@ -567,8 +598,7 @@
 	align-items: center;
 	justify-content: center;
 	padding: 1rem;
-	background: rgba(8, 10, 14, 0.78);
-	backdrop-filter: blur(8px);
+	background: rgba(8, 10, 14, 0.84);
 }
 
 .ma-modal-card {

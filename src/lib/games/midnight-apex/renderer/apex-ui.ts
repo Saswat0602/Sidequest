@@ -31,6 +31,7 @@ export interface ApexUiCallbacks {
 	onRestart: () => void;
 	onReturnShowroom: () => void;
 	onCycleCamera: () => void;
+	onShowroomPreset: (preset: 'hero' | 'front' | 'side' | 'rear' | 'top') => void;
 	onToggleShake: () => void;
 	onTouchInput: (
 		key: 'steerLeft' | 'steerRight' | 'brake' | 'nitro' | 'gadget',
@@ -73,6 +74,12 @@ export class ApexUI {
 	private readonly walletEl: HTMLSpanElement;
 	private readonly tabBtns = new Map<DashboardTab, HTMLButtonElement>();
 	private readonly showroomFooter: HTMLDivElement;
+	private readonly showroomControls: HTMLDivElement;
+	private readonly showroomSpecEl: HTMLDivElement;
+	private readonly presetBtns = new Map<
+		'hero' | 'front' | 'side' | 'rear' | 'top',
+		HTMLButtonElement
+	>();
 	private readonly endlessBestEl: HTMLSpanElement;
 	private readonly districtGrid: HTMLDivElement;
 	private readonly tray: HTMLDivElement;
@@ -142,6 +149,31 @@ export class ApexUI {
 
 		this.tray = el('div', 'ma-panel-tray ma-hidden');
 		this.dashboard.appendChild(this.tray);
+
+		this.showroomControls = el('div', 'ma-showroom-controls');
+		const camChip = el('div', 'ma-cam-chip');
+		const presets: ['hero' | 'front' | 'side' | 'rear' | 'top', string][] = [
+			['hero', '3/4'],
+			['front', 'Front'],
+			['side', 'Side'],
+			['rear', 'Rear'],
+			['top', 'Top']
+		];
+		for (const [id, label] of presets) {
+			const pb = el('button', `ma-tab-btn${id === 'hero' ? ' active' : ''}`, label);
+			pb.type = 'button';
+			blurClick(pb, () => {
+				for (const [k, btn] of this.presetBtns.entries()) {
+					btn.classList.toggle('active', k === id);
+				}
+				this.cb.onShowroomPreset(id);
+			});
+			this.presetBtns.set(id, pb);
+			camChip.appendChild(pb);
+		}
+		this.showroomSpecEl = el('div', 'ma-showroom-spec');
+		this.showroomControls.append(this.showroomSpecEl, camChip);
+		this.dashboard.appendChild(this.showroomControls);
 
 		this.showroomFooter = el('div', 'ma-showroom-footer');
 		const endlessBar = el('div', 'ma-endless-bar');
@@ -328,11 +360,29 @@ export class ApexUI {
 			btn.classList.toggle('active', id === this.activeTab);
 		}
 		this.endlessBestEl.textContent = `BEST ${save.endlessBestScore.toLocaleString('en-US')}`;
+		this.showroomControls.classList.toggle('ma-hidden', this.activeTab !== 'showroom');
 		this.showroomFooter.classList.toggle('ma-hidden', this.activeTab !== 'showroom');
 		this.tray.classList.toggle('ma-hidden', this.activeTab === 'showroom');
 
-		if (this.activeTab === 'showroom') this.renderDistrictGrid(save);
-		else if (this.activeTab === 'garage') this.renderGarage(save);
+		if (this.activeTab === 'showroom') {
+			const car = getCarById(save.selectedCarId);
+			this.showroomSpecEl.textContent = '';
+			this.showroomSpecEl.append(
+				el(
+					'span',
+					`ma-badge${car.isF1 ? ' ma-badge-amber' : ''}`,
+					car.isF1 ? 'F1' : `CLASS ${car.carClass}`
+				),
+				el('strong', 'ma-card-title', `${car.brand} ${car.shortName}`),
+				el(
+					'span',
+					'ma-card-meta',
+					`SPD ${car.topSpeed}/${car.boostSpeed} · HND ${Math.round(car.handling)} · HP ${car.hull}`
+				),
+				el('span', 'ma-card-power', car.powerName)
+			);
+			this.renderDistrictGrid(save);
+		} else if (this.activeTab === 'garage') this.renderGarage(save);
 		else if (this.activeTab === 'tuning') this.renderTuning(save);
 		else this.renderRecords(save);
 	}

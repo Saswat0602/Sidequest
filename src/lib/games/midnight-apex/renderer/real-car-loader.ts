@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type {
 	AvailableCarsManifest,
 	CarModelRef,
@@ -155,6 +156,156 @@ function collectMaterialTextures(
 	}
 }
 
+function hideSketchfabArtifacts(model: THREE.Object3D): void {
+	const propBox = new THREE.Box3();
+	const propSize = new THREE.Vector3();
+	const propCenter = new THREE.Vector3();
+	const candidates: Array<{
+		mesh: THREE.Mesh;
+		cx: number;
+		cy: number;
+		cz: number;
+		maxDim: number;
+	}> = [];
+
+	model.updateMatrixWorld(true);
+	model.traverse((obj) => {
+		if (!(obj instanceof THREE.Mesh)) return;
+		const mesh = obj as THREE.Mesh;
+		const meshName = mesh.name.toLowerCase();
+		// Hide Sketchfab studio backdrops and protruding FBX headlight/taillight glow bars.
+		if (
+			/(^|[_\-\s])(floor|ground|backdrop|studio|shadow_?plane|stage|platform)([_\-\s\d]|$)/.test(
+				meshName
+			) ||
+			/lights_.*glow/.test(meshName)
+		) {
+			mesh.visible = false;
+			return;
+		}
+		propBox.setFromObject(mesh);
+		if (propBox.isEmpty()) return;
+		propBox.getSize(propSize);
+		propBox.getCenter(propCenter);
+		const maxDim = Math.max(propSize.x, propSize.y, propSize.z);
+		if (
+			propSize.y < maxDim * 0.015 &&
+			propSize.x > 0 &&
+			propSize.z > 0 &&
+			(meshName.includes('plane') || meshName.includes('shadow'))
+		) {
+			mesh.visible = false;
+			return;
+		}
+		candidates.push({ mesh, cx: propCenter.x, cy: propCenter.y, cz: propCenter.z, maxDim });
+	});
+
+	// Cull stray distant scene nodes (e.g. Huracan EVO export node at z=881) using median cluster.
+	if (candidates.length >= 6) {
+		const median = (arr: number[]): number => {
+			const s = [...arr].sort((a, b) => a - b);
+			return s[Math.floor(s.length * 0.5)];
+		};
+		const mx = median(candidates.map((c) => c.cx));
+		const my = median(candidates.map((c) => c.cy));
+		const mz = median(candidates.map((c) => c.cz));
+		// Only cull true stray export nodes far outside the car's own cluster (scaled by car size, never raw 100cm!).
+		const medDim = Math.max(0.05, median(candidates.map((c) => c.maxDim)));
+		const dists = candidates.map((c) => Math.hypot(c.cx - mx, c.cy - my, c.cz - mz));
+		const medDist = Math.max(0.5, median(dists));
+		const limit = Math.max(medDist * 8.0, medDim * 12.0);
+		for (let i = 0; i < candidates.length; i += 1) {
+			if (dists[i] > limit) {
+				candidates[i].mesh.visible = false;
+			}
+		}
+	}
+}
+
+function normalizeAttrToFloat32(
+	attr: THREE.BufferAttribute | THREE.InterleavedBufferAttribute,
+	itemSize: number
+): THREE.BufferAttribute {
+	const count = attr.count;
+	const arr = new Float32Array(count * itemSize);
+	for (let i = 0; i < count; i += 1) {
+		const base = i * itemSize;
+		arr[base] = attr.getX(i);
+		if (itemSize >= 2) arr[base + 1] = attr.getY(i);
+		if (itemSize >= 3) arr[base + 2] = attr.getZ(i);
+	}
+	return new THREE.BufferAttribute(arr, itemSize);
+}
+
+function batchStaticMeshesByMaterial(
+	targetParent: THREE.Object3D,
+	scanRoot: THREE.Object3D,
+	skipSubtrees: ReadonlySet<THREE.Object3D> | null,
+	castShadow: boolean
+): void {
+	targetParent.updateMatrixWorld(true);
+	const parentInv = targetParent.matrixWorld.clone().invert();
+	const groups = new Map<string, { mat: THREE.Material; meshes: THREE.Mesh[] }>();
+	const toRemove: THREE.Mesh[] = [];
+
+	scanRoot.traverse((obj) => {
+		if (!(obj instanceof THREE.Mesh) || !obj.visible) return;
+		if (skipSubtrees && (skipSubtrees.has(obj) || hasTrackedAncestor(obj, skipSubtrees))) return;
+		const mesh = obj as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>;
+		if (Array.isArray(mesh.material)) return;
+		const srcGeo = mesh.geometry;
+		if (!srcGeo?.attributes.position) return;
+
+		const hasNorm = Boolean(srcGeo.attributes.normal);
+		const hasUv = Boolean(srcGeo.attributes.uv);
+		const key = `${mesh.material.uuid}|${hasNorm ? 1 : 0}|${hasUv ? 1 : 0}`;
+		let bucket = groups.get(key);
+		if (!bucket) {
+			bucket = { mat: mesh.material, meshes: [] };
+			groups.set(key, bucket);
+		}
+		bucket.meshes.push(mesh);
+	});
+
+	const rel = new THREE.Matrix4();
+	for (const bucket of groups.values()) {
+		if (bucket.meshes.length < 2) continue;
+		const prepared: THREE.BufferGeometry[] = [];
+		for (const mesh of bucket.meshes) {
+			const g = mesh.geometry.clone();
+			rel.multiplyMatrices(parentInv, mesh.matrixWorld);
+			g.applyMatrix4(rel);
+			const nonIdx = g.index ? g.toNonIndexed() : g;
+			if (nonIdx !== g) g.dispose();
+
+			const clean = new THREE.BufferGeometry();
+			const posAttr = nonIdx.getAttribute('position');
+			clean.setAttribute('position', normalizeAttrToFloat32(posAttr, 3));
+			const normAttr = nonIdx.getAttribute('normal');
+			if (normAttr) clean.setAttribute('normal', normalizeAttrToFloat32(normAttr, 3));
+			const uvAttr = nonIdx.getAttribute('uv');
+			if (uvAttr) clean.setAttribute('uv', normalizeAttrToFloat32(uvAttr, 2));
+			nonIdx.dispose();
+			prepared.push(clean);
+		}
+		const merged = mergeGeometries(prepared, false);
+		for (const g of prepared) g.dispose();
+		if (!merged) continue;
+		const combined = new THREE.Mesh(merged, bucket.mat);
+		combined.castShadow = castShadow;
+		combined.receiveShadow = castShadow;
+		targetParent.add(combined);
+		for (const mesh of bucket.meshes) toRemove.push(mesh);
+	}
+
+	const oldGeos = new Set<THREE.BufferGeometry>();
+	for (const mesh of toRemove) {
+		if (mesh.geometry) oldGeos.add(mesh.geometry);
+		mesh.parent?.remove(mesh);
+	}
+	for (const g of oldGeos) g.dispose();
+}
+
 export class RealCarLoader {
 	private readonly gltfLoader: GLTFLoader;
 	private readonly dracoLoader: DRACOLoader;
@@ -248,7 +399,8 @@ export class RealCarLoader {
 	public async loadModel(
 		entry: ModelAssetRef & { readonly isF1?: boolean },
 		pinnedIds: ReadonlySet<string>,
-		paintOverrideHex?: number | null
+		paintOverrideHex?: number | null,
+		fallbackBodyHex?: number | null
 	): Promise<LoadedCarRig> {
 		if (this.disposed) throw new Error('RealCarLoader disposed');
 		const existing = this.cache.get(entry.id);
@@ -264,7 +416,12 @@ export class RealCarLoader {
 			return rig;
 		}
 
-		const promise = this.loadInternal(entry, pinnedIds, paintOverrideHex ?? null);
+		const promise = this.loadInternal(
+			entry,
+			pinnedIds,
+			paintOverrideHex ?? null,
+			fallbackBodyHex ?? null
+		);
 		this.inFlight.set(entry.id, promise);
 		try {
 			return await promise;
@@ -276,7 +433,8 @@ export class RealCarLoader {
 	private async loadInternal(
 		entry: ModelAssetRef & { readonly isF1?: boolean },
 		pinnedIds: ReadonlySet<string>,
-		paintOverrideHex: number | null
+		paintOverrideHex: number | null,
+		fallbackBodyHex: number | null
 	): Promise<LoadedCarRig> {
 		const isF1 = entry.isF1 === true;
 		const gltf = await this.gltfLoader.loadAsync(this.basePath + entry.file);
@@ -289,32 +447,7 @@ export class RealCarLoader {
 			throw new Error('RealCarLoader disposed during GLB load');
 		}
 
-		const propBox = new THREE.Box3();
-		const propSize = new THREE.Vector3();
-		model.traverse((obj) => {
-			if (!(obj instanceof THREE.Mesh)) return;
-			const meshName = obj.name.toLowerCase();
-			if (
-				/(^|[_\-\s])(floor|ground|backdrop|studio|shadow_?plane|stage|platform)([_\-\s\d]|$)/.test(
-					meshName
-				)
-			) {
-				obj.visible = false;
-				return;
-			}
-			// Hide ultra-flat Sketchfab display planes larger than a car footprint.
-			propBox.setFromObject(obj);
-			propBox.getSize(propSize);
-			if (
-				propSize.y < Math.max(propSize.x, propSize.z) * 0.015 &&
-				propSize.x > 0 &&
-				propSize.z > 0
-			) {
-				if (meshName.includes('plane') || meshName.includes('shadow')) {
-					obj.visible = false;
-				}
-			}
-		});
+		hideSketchfabArtifacts(model);
 
 		const computeVisibleBounds = (target: THREE.Object3D): THREE.Box3 => {
 			const box = new THREE.Box3();
@@ -351,6 +484,7 @@ export class RealCarLoader {
 		const baseBodyColors: THREE.Color[] = [];
 		const wpScratch = new THREE.Vector3();
 		const replacedMats = new Set<THREE.Material>();
+		const upgradedCache = new Map<THREE.Material, THREE.Material>();
 
 		model.traverse((obj) => {
 			const lower = obj.name.toLowerCase();
@@ -369,8 +503,10 @@ export class RealCarLoader {
 			mesh.receiveShadow = this.castShadow;
 
 			const mats: THREE.Material[] = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-			const upgraded = mats.map((m) =>
-				this.upgradeMaterial(
+			const upgraded = mats.map((m) => {
+				const cached = upgradedCache.get(m);
+				if (cached) return cached;
+				const next = this.upgradeMaterial(
 					m,
 					mesh.name,
 					isF1,
@@ -379,12 +515,68 @@ export class RealCarLoader {
 					bodyMaterials,
 					baseBodyColors,
 					replacedMats
-				)
-			);
+				);
+				upgradedCache.set(m, next);
+				return next;
+			});
 			mesh.material = Array.isArray(mesh.material) ? upgraded : upgraded[0];
 		});
 
+		// Auto-tint untextured white-clay source models (e.g. AE86, Challenger, Mustang, W15 F1)
+		// using the car's catalog color so they read sleek and metallic instead of flat white.
+		if (bodyMaterials.length === 0 && fallbackBodyHex !== null) {
+			const whiteCounts = new Map<THREE.MeshStandardMaterial, number>();
+			model.traverse((obj) => {
+				if (!(obj instanceof THREE.Mesh) || !obj.visible) return;
+				const mesh = obj as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>;
+				const mats: THREE.Material[] = Array.isArray(mesh.material)
+					? mesh.material
+					: [mesh.material];
+				for (const m of mats) {
+					if (!(m instanceof THREE.MeshStandardMaterial) || m.map) continue;
+					const mn = m.name.toLowerCase();
+					if (/(glass|window|tyre|tire|wheel|rim|light|brake|rubber|carbon)/.test(mn)) continue;
+					if (m.color.r > 0.85 && m.color.g > 0.85 && m.color.b > 0.85) {
+						whiteCounts.set(m, (whiteCounts.get(m) ?? 0) + 1);
+					}
+				}
+			});
+			const sortedWhite = [...whiteCounts.entries()].sort((a, b) => b[1] - a[1]);
+			if (sortedWhite.length > 0) {
+				const targetWhite = sortedWhite[0][0];
+				const tintHex = paintOverrideHex ?? fallbackBodyHex;
+				const baseColor = new THREE.Color(fallbackBodyHex);
+				const phys = new THREE.MeshPhysicalMaterial({
+					color: new THREE.Color(tintHex),
+					metalness: isF1 ? 0.58 : 0.68,
+					roughness: isF1 ? 0.24 : 0.2,
+					clearcoat: 1.0,
+					clearcoatRoughness: 0.08,
+					envMapIntensity: 1.4
+				});
+				model.traverse((obj) => {
+					if (!(obj instanceof THREE.Mesh)) return;
+					const mesh = obj as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>;
+					if (Array.isArray(mesh.material)) {
+						mesh.material = mesh.material.map((m) => (m === targetWhite ? phys : m));
+					} else if (mesh.material === targetWhite) {
+						mesh.material = phys;
+					}
+				});
+				bodyMaterials.push(phys);
+				baseBodyColors.push(baseColor);
+				replacedMats.add(targetWhite);
+			}
+		}
+
 		for (const oldMat of replacedMats) oldMat.dispose();
+		// Merge static non-wheel meshes by material AND merge multi-part wheel assemblies inside their own pivot.
+		batchStaticMeshesByMaterial(root, model, wheelSet, this.castShadow);
+		for (const wheelObj of wheels) {
+			if (wheelObj.children.length > 0) {
+				batchStaticMeshesByMaterial(wheelObj, wheelObj, null, this.castShadow);
+			}
+		}
 
 		const rig: LoadedCarRig = {
 			id: entry.id,

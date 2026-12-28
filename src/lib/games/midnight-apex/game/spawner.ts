@@ -127,8 +127,26 @@ export function spawnCopUnit(sim: MidnightApexSim): void {
 	slot.active = true;
 	slot.wrecked = false;
 	slot.kind = kind;
-	slot.roadX = sim.roadX > 0 ? LANE_XS[0] : LANE_XS[LANE_COUNT - 1];
-	slot.z = 28;
+	// Pick a clear outer lane behind the player so cops never pop inside active traffic.
+	const preferred = sim.roadX > 0 ? [0, 1, 3, 2] : [3, 2, 0, 1];
+	let chosenLane = preferred[0];
+	for (let p = 0; p < preferred.length; p += 1) {
+		const cand = preferred[p];
+		let blocked = false;
+		for (let i = 0; i < sim.traffic.length; i += 1) {
+			const other = sim.traffic[i];
+			if (other.active && Math.abs(other.roadX - LANE_XS[cand]) < 2.2 && other.z > -10) {
+				blocked = true;
+				break;
+			}
+		}
+		if (!blocked) {
+			chosenLane = cand;
+			break;
+		}
+	}
+	slot.roadX = LANE_XS[chosenLane];
+	slot.z = 36;
 	slot.y = 0;
 	slot.hp = maxHp;
 	slot.maxHp = maxHp;
