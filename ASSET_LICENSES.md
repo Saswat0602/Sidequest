@@ -66,11 +66,13 @@ Unimplemented audio packs are archived outside `static/audio/` in gitignored `de
 
 ## 3. Third-Party Runtime Libraries (`package.json`)
 
-| Package                                                                 | Role                                                              | License            |
-| ----------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------ |
-| `three`                                                                 | 3D WebGL rendering (Kerb Racing only, dynamically chunked)        | MIT License        |
-| `pixi.js`                                                               | 2D WebGL/Canvas rendering (Skyhook, dynamically chunked)          | MIT License        |
-| `@dimforge/rapier2d-compat`                                             | 2D Rust/WASM rigid-body & rope physics (Skyhook, lazy WASM chunk) | Apache-2.0 License |
-| `mongodb`                                                               | Official MongoDB Node.js driver (server only)                     | Apache-2.0 License |
-| `nodemailer`                                                            | Transactional SMTP mail sender (server only)                      | MIT-0 License      |
-| `svelte` / `@sveltejs/kit` / `@sveltejs/adapter-vercel` / `tailwindcss` | Application framework & UI styling                                | MIT License        |
+| Package                                                                 | Role                                                              | License             |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------- |
+| `three`                                                                 | 3D WebGL rendering (Kerb Racing only, dynamically chunked)        | MIT License         |
+| `pixi.js`                                                               | 2D WebGL/Canvas rendering (Skyhook, dynamically chunked)          | MIT License         |
+| `@dimforge/rapier2d-compat`                                             | 2D Rust/WASM rigid-body & rope physics (Skyhook, lazy WASM chunk) | Apache-2.0 License  |
+| `mongodb`                                                               | Official MongoDB Node.js driver (server only)                     | Apache-2.0 License  |
+| `nodemailer`                                                            | Transactional SMTP mail sender (server only)                      | MIT-0 License       |
+| `static/draco/gltf/*`                                                   | Draco glTF WASM/JS decoder (Midnight Apex 3D, lazy-loaded)        | Apache-2.0 License  | Copied verbatim from `node_modules/three/examples/jsm/libs/draco/gltf/` (`three@^0.187.0`, Google Draco) | Apache-2.0 License                                                                                                                       |
+| `static/models/cars/*.glb`                                              | Optional real 3D cars & police interceptors (gitignored)          | `.glb` (Draco+WebP) | User-supplied Sketchfab CC-BY / CC-BY-NC models via `scripts/midnight-apex/optimize-all-cars.sh`         | **Portfolio/demo only — record artist credits in `static/models/cars/CREDITS.md` and swap trademarked brands before commercial release** |
+| `svelte` / `@sveltejs/kit` / `@sveltejs/adapter-vercel` / `tailwindcss` | Application framework & UI styling                                | MIT License         |

@@ -39,3 +39,8 @@ vite.config.ts.timestamp-*
 /dummy2.html
 /dev/
 /docs/audit
+
+# Midnight Apex 3D downloaded/optimized external GLBs
+/raw-downloads/
+/static/models/cars/*.glb
+/static/models/cars/thumbs/*.png
