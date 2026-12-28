@@ -3,7 +3,12 @@ import type { HeatTierConfig } from '#lib/games/midnight-apex/game/types.js';
 export const LANE_XS = [-7.2, -2.4, 2.4, 7.2] as const;
 export const LANE_COUNT = 4;
 export const ROAD_WIDTH = 20.5;
+export const BARRIER_INNER_MARGIN = 0.35;
 export const ROAD_HALF_LIMIT = ROAD_WIDTH * 0.5 - 1.45;
+
+export function computeRoadHalfLimit(carHalfWidth: number): number {
+	return ROAD_WIDTH * 0.5 - BARRIER_INNER_MARGIN - Math.max(0.85, Math.min(1.4, carHalfWidth));
+}
 export const SEG_LEN = 14;
 export const SEG_COUNT = 26;
 export const GANTRY_COUNT = 10;

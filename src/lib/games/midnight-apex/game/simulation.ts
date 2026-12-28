@@ -1,6 +1,7 @@
 import { getCarById } from '#lib/games/midnight-apex/game/cars.js';
 import {
 	BRAKE_TARGET_SPEED,
+	computeRoadHalfLimit,
 	HEAT_TIERS,
 	LANE_XS,
 	MAX_CALLOUTS_PER_FRAME,
@@ -11,7 +12,6 @@ import {
 	MAX_SPARKS_PER_FRAME,
 	MAX_TRAFFIC_POOL,
 	MIN_DRIVE_SPEED,
-	ROAD_HALF_LIMIT,
 	START_SPEED_KMH,
 	WORLD_SPEED_SCALE
 } from '#lib/games/midnight-apex/game/constants.js';
@@ -202,6 +202,9 @@ export function createSimulation(seed = 1337): MidnightApexSim {
 		vx: 0,
 		tilt: 0,
 		pitch: 0,
+		yawKick: 0,
+		wallScrapeCd: 0,
+		playerCrashCd: 0,
 		speedKmh: 0,
 		topSpeedKmh: 0,
 		gear: 1,
@@ -323,6 +326,9 @@ export function startRun(
 	sim.vx = 0;
 	sim.tilt = 0;
 	sim.pitch = 0;
+	sim.yawKick = 0;
+	sim.wallScrapeCd = 0;
+	sim.playerCrashCd = 0;
 	sim.speedKmh = START_SPEED_KMH;
 	sim.topSpeedKmh = START_SPEED_KMH;
 	sim.gear = 2;
@@ -386,9 +392,10 @@ export function triggerEmpGadget(sim: MidnightApexSim): boolean {
 		if (Math.abs(c.z) < 22) {
 			c.stunTimer = 4.0;
 			c.hp = Math.max(10, c.hp - 35);
+			const copWallLimit = computeRoadHalfLimit(1.1);
 			c.roadX = Math.max(
-				-ROAD_HALF_LIMIT,
-				Math.min(ROAD_HALF_LIMIT, c.roadX + (c.roadX >= sim.roadX ? 1 : -1) * 4.5)
+				-copWallLimit,
+				Math.min(copWallLimit, c.roadX + (c.roadX >= sim.roadX ? 1 : -1) * 4.5)
 			);
 		}
 	}
@@ -600,6 +607,8 @@ export function stepSimulation(sim: MidnightApexSim, input: PlayerInput, rawDt: 
 
 	sim.elapsedSec += rawDt;
 	if (sim.invulnTimer > 0) sim.invulnTimer = Math.max(0, sim.invulnTimer - rawDt);
+	if (sim.wallScrapeCd > 0) sim.wallScrapeCd = Math.max(0, sim.wallScrapeCd - rawDt);
+	if (sim.playerCrashCd > 0) sim.playerCrashCd = Math.max(0, sim.playerCrashCd - rawDt);
 	if (sim.phaseCloakTimer > 0) sim.phaseCloakTimer = Math.max(0, sim.phaseCloakTimer - dt);
 	if (sim.frenzyTimer > 0) sim.frenzyTimer = Math.max(0, sim.frenzyTimer - dt);
 	if (sim.spikeWobbleTimer > 0) sim.spikeWobbleTimer = Math.max(0, sim.spikeWobbleTimer - dt);
@@ -627,7 +636,7 @@ export function stepSimulation(sim: MidnightApexSim, input: PlayerInput, rawDt: 
 			sim.phaseCloakTimer = 2.5;
 			sim.events.phaseCloak = true;
 		}
-		if (sim.carId === 'car_09_solaris_ev') triggerEmpGadget(sim);
+		if (sim.stats.nitroIgnitionEmp) triggerEmpGadget(sim);
 	}
 	sim.prevNitroActive = boosting;
 	sim.nitroActive = boosting;
@@ -637,7 +646,11 @@ export function stepSimulation(sim: MidnightApexSim, input: PlayerInput, rawDt: 
 		: boosting
 			? sim.stats.boostSpeed
 			: sim.stats.topSpeed;
-	const accel = boosting ? 245 : input.brake ? 260 : 78;
+	const accel = boosting
+		? 245 * sim.stats.launchAccelMult
+		: input.brake
+			? 260
+			: 78 * sim.stats.launchAccelMult;
 	if (sim.speedKmh < targetSpeed) {
 		sim.speedKmh = Math.min(targetSpeed, sim.speedKmh + accel * dt);
 	} else {
@@ -650,9 +663,12 @@ export function stepSimulation(sim: MidnightApexSim, input: PlayerInput, rawDt: 
 	else if (nextGear < sim.gear && input.brake) sim.events.gearShiftBackfire = true;
 	sim.gear = nextGear;
 
+	const isDrifting = Math.abs(sim.vx) > sim.stats.handling * 0.45 && sim.speedKmh > 190;
+	const regenRate =
+		sim.stats.passiveNitroRegenPerSec * (isDrifting ? sim.stats.driftNitroFillMult : 1);
 	sim.nitro = boosting
 		? Math.max(0, sim.nitro - sim.stats.nitroDrainPerSec * dt)
-		: Math.min(sim.stats.maxNitro, sim.nitro + (sim.carId === 'car_10_omega_apex' ? 9 : 4.5) * dt);
+		: Math.min(sim.stats.maxNitro, sim.nitro + regenRate * dt);
 	if (boosting) sim.shake = Math.max(sim.shake, 0.14);
 
 	sim.distanceKm += (sim.speedKmh / 3600) * dt;
@@ -684,26 +700,74 @@ export function stepSimulation(sim: MidnightApexSim, input: PlayerInput, rawDt: 
 	const wobble = sim.spikeWobbleTimer > 0 ? Math.sin(sim.sirenClock * 18) * 5.2 : 0;
 	const steerDir = (input.steerRight ? 1 : 0) - (input.steerLeft ? 1 : 0);
 	const targetVx = steerDir * sim.stats.handling + wobble;
-	sim.vx += (targetVx - sim.vx) * Math.min(1, dt * 11.5);
+	const steerResponse = sim.stats.isF1 ? 16.8 : 11.5;
+	sim.vx += (targetVx - sim.vx) * Math.min(1, dt * steerResponse);
 	const centrifugal = sim.stats.curveImmunity
 		? 0
 		: -sim.curve * (sim.speedKmh / 320) * (3.1 / sim.stats.driftGrip);
 	sim.roadX += (sim.vx + centrifugal) * dt;
 
-	if (Math.abs(sim.roadX) > ROAD_HALF_LIMIT) {
-		sim.roadX = Math.sign(sim.roadX) * ROAD_HALF_LIMIT;
-		sim.vx *= -0.25;
-		if (sim.carId !== 'car_03_venom_v8') {
-			sim.speedKmh = Math.max(MIN_DRIVE_SPEED, sim.speedKmh - 18 * dt);
+	const wallLimit = computeRoadHalfLimit(sim.stats.carHalfWidth);
+	if (Math.abs(sim.roadX) > wallLimit) {
+		const side = Math.sign(sim.roadX);
+		const impactSpeed = Math.abs(sim.vx);
+		sim.roadX = side * wallLimit;
+		const restitution = impactSpeed >= 10 ? 0.45 : 0.18;
+		sim.vx = -side * Math.max(1.2, impactSpeed * restitution);
+		sim.yawKick = -side * Math.min(0.24, 0.04 + impactSpeed * 0.01);
+		sim.tilt += side * Math.min(0.14, impactSpeed * 0.008);
+
+		const scrapeLoss = (16 + impactSpeed * 1.4) * sim.stats.driftSpeedLossMult;
+		sim.speedKmh = Math.max(MIN_DRIVE_SPEED, sim.speedKmh - scrapeLoss * dt);
+		if (impactSpeed >= 12) {
+			sim.speedKmh = Math.max(MIN_DRIVE_SPEED, sim.speedKmh * 0.92);
 		}
-		sim.events.scrape = true;
-		pushSpark(sim, sim.roadX + Math.sign(sim.roadX) * 1.1, 0.6, 0.5, 2, 0xf97316);
+		if (sim.wallScrapeCd <= 0) {
+			sim.events.scrape = true;
+			pushSpark(
+				sim,
+				sim.roadX + side * sim.stats.carHalfWidth,
+				0.65,
+				0.4,
+				impactSpeed >= 11 ? 12 : 4,
+				0xf97316
+			);
+			if (impactSpeed >= 11) {
+				sim.wallScrapeCd = 0.35;
+				sim.shake = Math.max(sim.shake, Math.min(0.68, 0.25 + impactSpeed * 0.016));
+				if (impactSpeed >= 18) sim.hitStop = Math.max(sim.hitStop, 0.03);
+				if (sim.invulnTimer <= 0 && sim.shieldCharges <= 0) {
+					const wallDmg = Math.max(
+						2,
+						Math.min(
+							18,
+							Math.round(
+								(impactSpeed - 9) * 0.75 * sim.stats.wallScrapeDamageMult * sim.stats.damageMult
+							)
+						)
+					);
+					sim.hull = Math.max(0, sim.hull - wallDmg);
+					sim.hitsTaken += 1;
+					sim.invulnTimer = 0.45;
+					pushCallout(sim, `RAIL SLAM -${wallDmg}%`, 'amber');
+				}
+			} else {
+				sim.wallScrapeCd = 0.16;
+			}
+		}
 	}
 
-	sim.tilt += ((sim.vx / sim.stats.handling) * -0.14 - sim.tilt) * Math.min(1, dt * 10);
+	const rollFactor = sim.stats.isF1 ? -0.022 : -0.13;
+	sim.yawKick *= Math.exp(-9 * dt);
+	sim.tilt += ((sim.vx / sim.stats.handling) * rollFactor - sim.tilt) * Math.min(1, dt * 10);
 	sim.pitch += ((boosting ? -0.035 : input.brake ? 0.03 : 0) - sim.pitch) * Math.min(1, dt * 10);
 
 	updateSpawners(sim, district, dt);
+
+	if (sim.hull <= 0) {
+		finishGameOver(sim);
+		return;
+	}
 
 	if (
 		updateTraffic(sim, dt, boosting) ||

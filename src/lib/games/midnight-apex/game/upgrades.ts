@@ -183,36 +183,46 @@ export function computeEffectiveStats(
 	const hasCap = activePerkIds.includes('perk_emp_capacitor');
 
 	const empBase = empLv >= 3 ? 14 : empLv === 2 ? 19 : 25;
-	const isOmega = car.id === 'car_10_omega_apex';
-	const isRonin = car.id === 'car_07_ronin_rx';
+	const traits = car.powerTraits;
+	const lateralGripMult = traits.lateralGripMult ?? (car.isF1 ? 2.2 : 1);
+	const crashMass = traits.crashMass ?? (car.isF1 ? 0.78 : car.hull >= 165 ? 1.45 : 1.05);
 
 	return {
 		topSpeed: car.topSpeed + turboLv * 18 + (ecuLv > 0 ? 35 : 0),
-		boostSpeed: car.boostSpeed + nitroLv * 20 + (ecuLv > 0 ? 35 : 0),
+		boostSpeed:
+			car.boostSpeed + nitroLv * 20 + (traits.nitroTopSpeedBonus ?? 0) + (ecuLv > 0 ? 35 : 0),
 		handling: car.handling + gripLv * 1.8,
-		driftGrip: car.driftGrip + gripLv * 0.2,
+		driftGrip: (car.driftGrip + gripLv * 0.2) * lateralGripMult,
 		maxHull: car.hull + hullLv * 25 + (hasArmor ? 45 : 0),
 		maxNitro: 100 + nitroLv * 25,
-		nitroDrainPerSec: (car.id === 'car_05_valkyrie_v12' ? 23 : 29) * (hasCryo ? 0.72 : 1),
+		nitroDrainPerSec: 29 * (traits.nitroDrainMult ?? 1) * (hasCryo ? 0.72 : 1),
+		launchAccelMult: traits.launchAccelMult ?? 1,
+		passiveNitroRegenPerSec: traits.passiveNitroRegenPerSec ?? 4.5,
+		driftNitroFillMult: traits.driftNitroFillMult ?? 1,
+		driftSpeedLossMult: traits.driftSpeedLossMult ?? 1,
 		ramPower:
-			car.ramPower *
-			(1 + ramLv * 0.25) *
-			(car.id === 'car_03_venom_v8' ? 1.35 : 1) *
-			(hasFocus ? 1.35 : 1),
-		damageMult: Math.max(0.45, 1 - hullLv * 0.1),
-		heatRateMult: car.id === 'car_04_phantom_nsx' ? 0.7 : 1,
-		nearMissNitroGain:
-			(car.id === 'car_01_apex_gtr' ? 21 : isOmega ? 36 : 18) + (ecuLv > 0 ? 8 : 0),
-		comboWindowSec: (isRonin ? 6.5 : 4.2) + (hasFocus ? 2.5 : 0),
-		maxCombo: isRonin ? 20 : 12,
-		curveImmunity: car.id === 'car_08_spectre_lmdh' || car.id === 'car_02_silvia_s15',
-		hullRegenPerSec: isOmega ? car.hull * 0.03 : 0,
+			car.ramPower * (1 + ramLv * 0.25) * (traits.ramPowerMult ?? 1) * (hasFocus ? 1.35 : 1),
+		damageMult: Math.max(0.4, (traits.damageMult ?? 1) * (1 - hullLv * 0.1)),
+		wallScrapeDamageMult: traits.wallScrapeDamageMult ?? 1,
+		heatRateMult: traits.heatRateMult ?? 1,
+		nearMissNitroGain: (traits.nearMissNitroGain ?? 18) + (ecuLv > 0 ? 8 : 0),
+		comboWindowSec: (traits.comboWindowSec ?? 4.2) + (hasFocus ? 2.5 : 0),
+		maxCombo: traits.maxCombo ?? 12,
+		curveImmunity: Boolean(traits.curveImmunity || car.isF1),
+		hullRegenPerSec: (traits.hullRegenRatioPerSec ?? 0) * car.hull,
 		magnetLanes: magLv >= 3 ? 4 : magLv === 2 ? 3 : magLv === 1 ? 2 : 0,
-		empCooldownSec: empBase * (hasCap ? 0.65 : 1),
+		empCooldownSec: empBase * (traits.empCooldownMult ?? 1) * (hasCap ? 0.65 : 1),
 		maxGear: ecuLv > 0 ? 7 : 6,
-		hitboxScale: car.id === 'car_04_phantom_nsx' ? 0.8 : 1,
-		plowSuvSafe: car.id === 'car_06_interceptor_x',
-		phaseCloakOnBoost: hasGhost || isOmega,
-		bountyMult: hasBounty ? 2 : 1
+		hitboxScale: traits.hitboxScale ?? 1,
+		plowSuvSafe: Boolean(traits.plowSuvSafe),
+		phaseCloakOnBoost: Boolean(hasGhost || traits.phaseCloakOnBoost),
+		nitroIgnitionEmp: Boolean(traits.nitroIgnitionEmp),
+		chopperMineJammer: Boolean(traits.chopperMineJammer),
+		drsAero: Boolean(traits.drsAero || car.isF1),
+		bountyMult: (traits.bountyMult ?? 1) * (hasBounty ? 2 : 1),
+		isF1: car.isF1,
+		carHalfWidth: car.mesh3D.width * 0.5,
+		crashMass,
+		lateralGripMult
 	};
 }

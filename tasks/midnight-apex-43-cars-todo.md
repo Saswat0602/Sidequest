@@ -143,12 +143,12 @@ Use `npm run verify:game -- midnight-apex --unit-only` during inner loops, `npm 
 **Description:** Update `upgrades.ts` so `computeEffectiveStats()` reads `car.powerTraits` instead of hardcoded `car.id` checks. Update `simulation.ts` so `isF1: true` cars get `2.2×` lateral downforce grip, minimal chassis roll (`0.22×` street roll, capping around `0.02 rad`), and DRS Nitro peak speed up to `535 km/h` (`nitroSpeedKmh`). Update `ai-pursuit.ts` so cars with `chopperMineJammer: true` disable helicopter EMP mine drops cleanly.
 
 **Acceptance criteria:**
-- [ ] Zero hardcoded legacy `car.id === '...'` checks remain in `upgrades.ts`.
-- [ ] F1 cars measurably outperform street cars in lateral grip and exhibit `<= 0.03 rad` roll while reaching `nitroSpeedKmh` (`522–535 km/h`) under Nitro.
-- [ ] `chopperMineJammer` prevents helicopter `emp_mine` spawns without breaking boss phase transitions or chopper rendering.
+- [x] Zero hardcoded legacy `car.id === '...'` checks remain in `upgrades.ts`.
+- [x] F1 cars measurably outperform street cars in lateral grip and exhibit `<= 0.03 rad` roll while reaching `nitroSpeedKmh` (`522–535 km/h`) under Nitro.
+- [x] `chopperMineJammer` prevents helicopter `emp_mine` spawns without breaking boss phase transitions or chopper rendering.
 
 **Verification:**
-- [ ] `npm run test:unit -- tests/unit/midnight-apex/simulation.test.ts tests/unit/midnight-apex/pursuit-boss.test.ts` passes with new F1 & mine-jammer assertions.
+- [x] `npm run test:unit -- tests/unit/midnight-apex/simulation.test.ts tests/unit/midnight-apex/pursuit-boss.test.ts` passes with new F1 & mine-jammer assertions.
 
 **Dependencies:** Task 5
 
