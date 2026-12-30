@@ -22,7 +22,8 @@ import type {
 } from '#lib/games/midnight-apex/game/types.js';
 import {
 	type LoadedCarRig,
-	RealCarLoader
+	RealCarLoader,
+	resolveCarModelsBasePath
 } from '#lib/games/midnight-apex/renderer/real-car-loader.js';
 import { getCappedDevicePixelRatio } from '#lib/platform/display/canvas-viewport.js';
 import type { GameRenderMetrics } from '#lib/platform/engine/types.js';
@@ -133,7 +134,10 @@ export class ApexScene {
 		this.scene.background = new THREE.Color(0x050817);
 		this.scene.fog = new THREE.FogExp2(0x071129, 0.0062);
 
-		this.carLoader = new RealCarLoader({ maxCachedCars: 4 });
+		this.carLoader = new RealCarLoader({
+			maxCachedCars: 4,
+			basePath: resolveCarModelsBasePath(import.meta.env.VITE_CAR_MODELS_URL)
+		});
 		this.carLoader.setupEnvironment(this.renderer, this.scene);
 
 		this.camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.2, 420);

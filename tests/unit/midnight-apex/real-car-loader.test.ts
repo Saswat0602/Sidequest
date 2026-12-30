@@ -3,6 +3,8 @@ import {
 	type AncestorNode,
 	computeModelNormalization,
 	hasTrackedAncestor,
+	resolveCarModelsBasePath,
+	resolveCarThumbUrl,
 	selectEvictionIds
 } from '#lib/games/midnight-apex/renderer/real-car-loader.js';
 
@@ -55,5 +57,33 @@ describe('RealCarLoader pure helpers', () => {
 		const flipped = computeModelNormalization({ x: 2.0, y: 1.2, z: 4.6 }, 4.6, true);
 		expect(flipped.rotY).toBeCloseTo(Math.PI, 5);
 		expect(flipped.scale).toBeCloseTo(1, 5);
+	});
+
+	it('normalizes optional CDN base URLs and rewrites manifest thumbnails safely', () => {
+		expect(resolveCarModelsBasePath()).toBe('/models/cars/');
+		expect(resolveCarModelsBasePath('   ')).toBe('/models/cars/');
+		expect(resolveCarModelsBasePath('//evil.example/models')).toBe('/models/cars/');
+		expect(resolveCarModelsBasePath('javascript:alert(1)')).toBe('/models/cars/');
+		expect(resolveCarModelsBasePath('/custom/cars')).toBe('/custom/cars/');
+		expect(resolveCarModelsBasePath('https://pub-abc.r2.dev')).toBe(
+			'https://pub-abc.r2.dev/models/cars/'
+		);
+		expect(resolveCarModelsBasePath('https://cdn.example.com/models/cars/')).toBe(
+			'https://cdn.example.com/models/cars/'
+		);
+
+		const r2Base = 'https://pub-abc.r2.dev/models/cars/';
+		expect(resolveCarThumbUrl('/models/cars/thumbs/nissan_gtr_r35.png', r2Base)).toBe(
+			'https://pub-abc.r2.dev/models/cars/thumbs/nissan_gtr_r35.png'
+		);
+		expect(resolveCarThumbUrl('thumbs/nissan_gtr_r35.png', r2Base)).toBe(
+			'https://pub-abc.r2.dev/models/cars/thumbs/nissan_gtr_r35.png'
+		);
+		expect(resolveCarThumbUrl('https://other.example/x.png', r2Base)).toBe(
+			'https://other.example/x.png'
+		);
+		expect(resolveCarThumbUrl('/models/cars/thumbs/nissan_gtr_r35.png', '/models/cars/')).toBe(
+			'/models/cars/thumbs/nissan_gtr_r35.png'
+		);
 	});
 });

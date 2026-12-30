@@ -94,11 +94,53 @@ export function computeModelNormalization(
 	return { rotY, scale: desired / alignedLength };
 }
 
+const DEFAULT_CAR_MODELS_BASE = '/models/cars/';
+
+/**
+ * Normalize an optional CDN base URL (e.g. Cloudflare R2 bucket root or /models/cars path)
+ * into a trailing-slash base path. Rejects non-http(s) and protocol-relative inputs.
+ */
+export function resolveCarModelsBasePath(rawUrl?: string): string {
+	const trimmed = rawUrl?.trim();
+	if (!trimmed) return DEFAULT_CAR_MODELS_BASE;
+	if (trimmed.startsWith('/')) {
+		if (trimmed.startsWith('//')) return DEFAULT_CAR_MODELS_BASE;
+		return `${trimmed.replace(/\/+$/, '')}/`;
+	}
+	try {
+		const parsed = new URL(trimmed);
+		if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+			return DEFAULT_CAR_MODELS_BASE;
+		}
+		const cleanPath = parsed.pathname.replace(/\/+$/, '');
+		const suffix = cleanPath === '' ? '/models/cars' : cleanPath;
+		return `${parsed.origin}${suffix}/`;
+	} catch {
+		return DEFAULT_CAR_MODELS_BASE;
+	}
+}
+
+/**
+ * Resolve a manifest thumbnail path against the active models base path so root-relative
+ * `/models/cars/thumbs/*.png` entries load cleanly from an external CDN origin.
+ */
+export function resolveCarThumbUrl(thumb: string, basePath: string): string {
+	const clean = thumb.trim();
+	if (!clean) return clean;
+	if (clean.startsWith('https://') || clean.startsWith('http://')) return clean;
+	const base = resolveCarModelsBasePath(basePath);
+	if (clean.startsWith(DEFAULT_CAR_MODELS_BASE)) {
+		return `${base}${clean.slice(DEFAULT_CAR_MODELS_BASE.length)}`;
+	}
+	if (clean.startsWith('/')) return clean;
+	return `${base}${clean}`;
+}
+
 function createEmptyManifest(): AvailableCarsManifest {
 	return { schemaVersion: 1, readyCount: 0, missingCount: 0, cars: [], police: [] };
 }
 
-function parseCarRef(raw: unknown): CarModelRef | null {
+function parseCarRef(raw: unknown, basePath: string): CarModelRef | null {
 	if (!isPlainRecord(raw)) return null;
 	if (typeof raw.id !== 'string' || typeof raw.file !== 'string') return null;
 	if (typeof raw.targetLengthM !== 'number' || !Number.isFinite(raw.targetLengthM)) return null;
@@ -109,11 +151,11 @@ function parseCarRef(raw: unknown): CarModelRef | null {
 		targetLengthM: raw.targetLengthM,
 		isF1: raw.isF1 === true,
 		flipY180: raw.flipY180 === true ? true : undefined,
-		thumb: typeof raw.thumb === 'string' ? raw.thumb : undefined
+		thumb: typeof raw.thumb === 'string' ? resolveCarThumbUrl(raw.thumb, basePath) : undefined
 	};
 }
 
-function parsePoliceRef(raw: unknown): PoliceModelRef | null {
+function parsePoliceRef(raw: unknown, basePath: string): PoliceModelRef | null {
 	if (!isPlainRecord(raw)) return null;
 	if (typeof raw.id !== 'string' || typeof raw.file !== 'string') return null;
 	return {
@@ -127,7 +169,7 @@ function parsePoliceRef(raw: unknown): PoliceModelRef | null {
 				: 4.85,
 		isF1: raw.isF1 === true,
 		flipY180: raw.flipY180 === true ? true : undefined,
-		thumb: typeof raw.thumb === 'string' ? raw.thumb : undefined
+		thumb: typeof raw.thumb === 'string' ? resolveCarThumbUrl(raw.thumb, basePath) : undefined
 	};
 }
 
@@ -324,7 +366,7 @@ export class RealCarLoader {
 	private disposed = false;
 
 	constructor(options?: RealCarLoaderOptions) {
-		this.basePath = (options?.basePath ?? '/models/cars/').replace(/\/+$/, '') + '/';
+		this.basePath = resolveCarModelsBasePath(options?.basePath);
 		this.manifestPath = options?.manifestPath ?? `${this.basePath}available-cars.json`;
 		this.maxCachedCars = options?.maxCachedCars ?? 4;
 		this.castShadow = options?.castShadow === true;
@@ -361,10 +403,14 @@ export class RealCarLoader {
 				return this.storeManifest(createEmptyManifest());
 			}
 			const cars = Array.isArray(raw.cars)
-				? raw.cars.map(parseCarRef).filter((x): x is CarModelRef => x !== null)
+				? raw.cars
+						.map((x) => parseCarRef(x, this.basePath))
+						.filter((x): x is CarModelRef => x !== null)
 				: [];
 			const police = Array.isArray(raw.police)
-				? raw.police.map(parsePoliceRef).filter((x): x is PoliceModelRef => x !== null)
+				? raw.police
+						.map((x) => parsePoliceRef(x, this.basePath))
+						.filter((x): x is PoliceModelRef => x !== null)
 				: [];
 			return this.storeManifest({
 				schemaVersion: 1,

@@ -3,7 +3,38 @@ import { replayWorkerPlugin } from './scripts/replay-worker-plugin.js';
 import tailwindcss from '@tailwindcss/vite';
 import adapter from '@sveltejs/adapter-vercel';
 import { sveltekit } from '@sveltejs/kit/vite';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
+
+type CdnPort = '' | `:${number}`;
+type CdnOrigin =
+	| `https://${string}.${string}${CdnPort}`
+	| `http://${string}.${string}${CdnPort}`
+	| `https://localhost${CdnPort}`
+	| `http://localhost${CdnPort}`;
+
+function resolveAllowedCdnOrigin(rawUrl: string | undefined): CdnOrigin | null {
+	const trimmed = rawUrl?.trim();
+	if (!trimmed) return null;
+	try {
+		const parsed = new URL(trimmed);
+		if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+		const portNum = parsed.port ? Number(parsed.port) : null;
+		if (portNum !== null && (!Number.isInteger(portNum) || portNum <= 0)) return null;
+		const port: CdnPort = portNum === null ? '' : `:${portNum}`;
+		if (parsed.hostname === 'localhost') {
+			return parsed.protocol === 'https:' ? `https://localhost${port}` : `http://localhost${port}`;
+		}
+		const dot = parsed.hostname.indexOf('.');
+		if (dot <= 0 || dot >= parsed.hostname.length - 1) return null;
+		const left = parsed.hostname.slice(0, dot);
+		const right = parsed.hostname.slice(dot + 1);
+		return parsed.protocol === 'https:'
+			? `https://${left}.${right}${port}`
+			: `http://${left}.${right}${port}`;
+	} catch {
+		return null;
+	}
+}
 
 function serveRapierWasm(): Plugin {
 	return {
@@ -69,74 +100,82 @@ function externalizeThreeDraco(): Plugin {
 	};
 }
 
-export default defineConfig({
-	define: { __SQ_AUDIO_VERSION__: JSON.stringify(audioVersion('static/audio')) },
-	plugins: [
-		serveRapierWasm(),
-		externalizeThreeDraco(),
-		replayWorkerPlugin(),
-		tailwindcss(),
-		sveltekit({
-			compilerOptions: {
-				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
-				runes: ({ filename }) =>
-					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
-			},
+export default defineConfig(({ mode }) => {
+	const env = loadEnv(mode, process.cwd(), 'VITE_');
+	const carModelsOrigin = resolveAllowedCdnOrigin(
+		env.VITE_CAR_MODELS_URL || process.env.VITE_CAR_MODELS_URL
+	);
+	const extraOrigins = carModelsOrigin ? [carModelsOrigin] : [];
 
-			// Pin Node 24 serverless functions in iad1 so MongoDB TCP pooling and SMTP stay co-located.
-			adapter: adapter({
-				runtime: 'nodejs24.x',
-				regions: ['iad1']
-			}),
+	return {
+		define: { __SQ_AUDIO_VERSION__: JSON.stringify(audioVersion('static/audio')) },
+		plugins: [
+			serveRapierWasm(),
+			externalizeThreeDraco(),
+			replayWorkerPlugin(),
+			tailwindcss(),
+			sveltekit({
+				compilerOptions: {
+					// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
+					runes: ({ filename }) =>
+						filename.split(/[/\\]/).includes('node_modules') ? undefined : true
+				},
 
-			csp: {
-				mode: 'auto',
-				directives: {
-					'default-src': ['self'],
-					'script-src': [
-						'self',
-						'wasm-unsafe-eval',
-						'sha256-lxY1VcMLP8jX0qeckh6OnYO3uV3LEtVx+99ITyhlskI='
-					],
-					'style-src': ['self', 'unsafe-inline'],
-					'img-src': ['self', 'data:', 'blob:'],
-					'media-src': ['self', 'blob:'],
-					'font-src': ['self', 'data:'],
-					'connect-src': ['self', 'blob:'],
-					'worker-src': ['self', 'blob:'],
-					'object-src': ['none'],
-					'base-uri': ['self'],
-					'form-action': ['self', 'https://accounts.google.com'],
-					'frame-ancestors': ['none']
+				// Pin Node 24 serverless functions in iad1 so MongoDB TCP pooling and SMTP stay co-located.
+				adapter: adapter({
+					runtime: 'nodejs24.x',
+					regions: ['iad1']
+				}),
+
+				csp: {
+					mode: 'auto',
+					directives: {
+						'default-src': ['self'],
+						'script-src': [
+							'self',
+							'wasm-unsafe-eval',
+							'sha256-lxY1VcMLP8jX0qeckh6OnYO3uV3LEtVx+99ITyhlskI='
+						],
+						'style-src': ['self', 'unsafe-inline'],
+						'img-src': ['self', 'data:', 'blob:', ...extraOrigins],
+						'media-src': ['self', 'blob:'],
+						'font-src': ['self', 'data:'],
+						'connect-src': ['self', 'blob:', ...extraOrigins],
+						'worker-src': ['self', 'blob:'],
+						'object-src': ['none'],
+						'base-uri': ['self'],
+						'form-action': ['self', 'https://accounts.google.com'],
+						'frame-ancestors': ['none']
+					}
 				}
-			}
-		})
-	],
-	build: {
-		rolldownOptions: {
-			output: {
-				codeSplitting: {
-					groups: [
-						{
-							name: 'vendor-three-core',
-							test: /[\\/]node_modules[\\/]three[\\/]build[\\/]/,
-							maxSize: 380_000,
-							priority: 20
-						},
-						{
-							name: 'vendor-three',
-							test: /[\\/]node_modules[\\/]three[\\/]/,
-							maxSize: 380_000,
-							priority: 10
-						},
-						{
-							name: 'vendor-rapier2d',
-							test: /[\\/]node_modules[\\/]@dimforge[\\/]rapier2d-compat[\\/]/,
-							priority: 25
-						}
-					]
+			})
+		],
+		build: {
+			rolldownOptions: {
+				output: {
+					codeSplitting: {
+						groups: [
+							{
+								name: 'vendor-three-core',
+								test: /[\\/]node_modules[\\/]three[\\/]build[\\/]/,
+								maxSize: 380_000,
+								priority: 20
+							},
+							{
+								name: 'vendor-three',
+								test: /[\\/]node_modules[\\/]three[\\/]/,
+								maxSize: 380_000,
+								priority: 10
+							},
+							{
+								name: 'vendor-rapier2d',
+								test: /[\\/]node_modules[\\/]@dimforge[\\/]rapier2d-compat[\\/]/,
+								priority: 25
+							}
+						]
+					}
 				}
 			}
 		}
-	}
+	};
 });

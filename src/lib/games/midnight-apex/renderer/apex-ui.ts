@@ -429,19 +429,13 @@ export class ApexUI {
 		}
 	}
 
-	private buildCarThumbNode(car: CarDefinition, modelRef: CarModelRef | undefined): HTMLDivElement {
-		const wrap = el('div', 'ma-car-thumb');
+	private appendFallbackThumbSvg(
+		wrap: HTMLDivElement,
+		car: CarDefinition,
+		modelRef: CarModelRef | undefined
+	): void {
 		const body = `#${car.mesh3D.bodyHex.toString(16).padStart(6, '0')}`;
 		const accent = `#${car.mesh3D.accentHex.toString(16).padStart(6, '0')}`;
-		if (modelRef?.thumb) {
-			const img = el('img', 'ma-car-thumb-img');
-			img.src = modelRef.thumb;
-			img.alt = car.name;
-			img.loading = 'lazy';
-			img.decoding = 'async';
-			wrap.appendChild(img);
-			return wrap;
-		}
 		const svgNS = 'http://www.w3.org/2000/svg';
 		const svg = document.createElementNS(svgNS, 'svg');
 		svg.setAttribute('viewBox', '0 0 180 64');
@@ -469,6 +463,25 @@ export class ApexUI {
 			wrap.appendChild(el('span', 'ma-thumb-tag', '3D'));
 		}
 		wrap.appendChild(svg);
+	}
+
+	private buildCarThumbNode(car: CarDefinition, modelRef: CarModelRef | undefined): HTMLDivElement {
+		const wrap = el('div', 'ma-car-thumb');
+		if (modelRef?.thumb) {
+			const img = el('img', 'ma-car-thumb-img');
+			img.src = modelRef.thumb;
+			img.alt = car.name;
+			img.loading = 'lazy';
+			img.decoding = 'async';
+			img.onerror = () => {
+				img.onerror = null;
+				wrap.textContent = '';
+				this.appendFallbackThumbSvg(wrap, car, modelRef);
+			};
+			wrap.appendChild(img);
+			return wrap;
+		}
+		this.appendFallbackThumbSvg(wrap, car, modelRef);
 		return wrap;
 	}
 
