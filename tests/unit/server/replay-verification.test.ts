@@ -1,7 +1,7 @@
 import { stages } from '#lib/games/neon-dash/game/stages.js';
 import { getGameBySlug } from '#lib/platform/game-catalog.js';
 import { it, expect } from 'vitest';
-import { clearInputs } from '../../fixtures/neon-dash-replays.js';
+import { clearInputs, stageClearEvents } from '../../fixtures/neon-dash-replays.js';
 import { issueRunToken } from '#lib/server/games/anti-cheat.js';
 import { runReplayJob } from '#lib/server/games/replay-verification.js';
 import { prepareGameScore } from '#lib/server/services/game-sync-service.js';
@@ -61,7 +61,7 @@ it('derives every catalog stage clear in the replay worker', async () => {
 		stages.map((s) => ({ id: s.id, label: s.name }))
 	);
 	for (const [i, stage] of stages.entries()) {
-		const events = clearInputs[i].flatMap((tick) => [tick * 2 + 1, tick * 2]);
+		const events = [...stageClearEvents[i]];
 		await expect(
 			runReplayJob({ stage: stage.id, version: 1, seed: 'attempt', events })
 		).resolves.toBe(100);

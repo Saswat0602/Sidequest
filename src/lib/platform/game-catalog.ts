@@ -235,14 +235,15 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		viewportMode: 'flow',
 		status: 'playable',
 		audioPack: 'neon-dash',
-		tagline: 'Jump to the beat, chain bounce rings, and flip gravity across six timed stages.',
+		tagline:
+			'Jump, glide, and flip across 12 themed stages with oscillating saws, speed gears, and secret coins.',
 		theme: GAME_ACCENT_PRESETS.indigo,
 		inputSupport: touchAndKeyboard(false),
-		highlights: ['6 rhythm stages', 'Gravity flips', 'Stage leaderboards'],
-		controlsSummary: 'Space / W / ↑ or tap to jump',
+		highlights: ['12 themed stages', 'Glide & flip modes', 'Secret tempo coins'],
+		controlsSummary: 'Space / W / ↑ or tap to jump & glide',
 		controls: [
-			{ keys: ['Space', 'W', '↑'], action: 'Jump / Hold to Chain' },
-			{ keys: ['Tap'], action: 'Touch Jump' },
+			{ keys: ['Space', 'W', '↑'], action: 'Jump / Hold to Glide' },
+			{ keys: ['Tap'], action: 'Touch Jump / Glide' },
 			{ keys: ['R'], action: 'Instant Retry' }
 		],
 		leaderboard: {
@@ -254,7 +255,13 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 				{ id: 'pulse-step', label: 'Pulse Step' },
 				{ id: 'phase-shift', label: 'Phase Shift' },
 				{ id: 'iron-tempo', label: 'Iron Tempo' },
-				{ id: 'hyper-grid', label: 'Hyper Grid' }
+				{ id: 'hyper-grid', label: 'Hyper Grid' },
+				{ id: 'velocity-hangar', label: 'Velocity Hangar' },
+				{ id: 'flip-circuit', label: 'Flip Circuit' },
+				{ id: 'turbine-line', label: 'Turbine Line' },
+				{ id: 'zero-drift', label: 'Zero Drift' },
+				{ id: 'overdrive-yard', label: 'Overdrive Yard' },
+				{ id: 'zenith-protocol', label: 'Zenith Protocol' }
 			],
 			playerColumnLabel: 'Player',
 			scoreColumnLabel: 'Best completion',

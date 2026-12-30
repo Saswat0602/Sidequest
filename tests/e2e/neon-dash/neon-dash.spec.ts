@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { clearInputs } from '../../fixtures/neon-dash-replays.js';
+import { clearInputs, stageClearEvents } from '../../fixtures/neon-dash-replays.js';
 
 const stageNames = [
 	'Neon Pulse',
@@ -157,4 +157,58 @@ test('switches public stage boards from the stage picker and hub', async ({ page
 	await expect(table).toContainText('100%');
 	await page.getByRole('button', { name: 'Gravity Shift', exact: true }).click();
 	await expect(table).toContainText('93%');
+});
+
+test('filters stages by difficulty and clears Velocity Hangar glide & Zenith Protocol via event stream', async ({
+	page
+}) => {
+	await page.goto('/games/neon-dash');
+	await page.getByTestId('guest-continue-btn').click();
+	await page.getByTestId('dash-filter-insane').click();
+	await expect(page.getByTestId('dash-stage-zenith-protocol')).toBeVisible();
+	await expect(page.getByTestId('dash-stage-neon-pulse')).toHaveCount(0);
+
+	await page.getByTestId('dash-filter-normal').click();
+	await expect(page.getByTestId('dash-stage-velocity-hangar')).toBeVisible();
+	await page.evaluate(() => {
+		const queue = new Map<number, FrameRequestCallback>();
+		let nextId = 0;
+		let time = 10;
+		window.requestAnimationFrame = (callback) => {
+			queue.set(++nextId, callback);
+			return nextId;
+		};
+		window.cancelAnimationFrame = (id) => {
+			queue.delete(id);
+		};
+		Object.assign(window, {
+			dashFrame: () => {
+				time += 1000 / 60;
+				const callbacks = [...queue.values()];
+				queue.clear();
+				for (const callback of callbacks) callback(time);
+			}
+		});
+	});
+	await page
+		.getByTestId('dash-stage-velocity-hangar')
+		.evaluate((button: HTMLButtonElement) => button.click());
+	await expect(page.getByTestId('dash-run-coins')).toBeVisible();
+	await page.evaluate(
+		(events) => {
+			const clock = window as Window & { dashFrame?: () => void };
+			let cursor = 0;
+			clock.dashFrame?.();
+			for (let tick = 0; tick < 1320; tick++) {
+				while (cursor < events.length && Math.floor(events[cursor] / 2) <= tick) {
+					const down = (events[cursor] & 1) === 1;
+					window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code: 'Space' }));
+					cursor += 1;
+				}
+				clock.dashFrame?.();
+			}
+		},
+		[...stageClearEvents[6]]
+	);
+	await expect(page.getByRole('heading', { name: 'Stage clear' })).toBeVisible();
 });
