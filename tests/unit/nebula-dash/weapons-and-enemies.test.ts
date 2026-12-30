@@ -253,4 +253,27 @@ describe('nebula-dash weapon specials, new enemies, and Leviathan boss', () => {
 		const fresh = createFreshPlayer('valkyrie');
 		expect(fresh.empCharge).toBeLessThan(100);
 	});
+
+	it('resets stale spriteKey and specialTag on pooled Ultimate bullets', () => {
+		const pools = new NebulaPools();
+		// Pollute every slot in playerBullets with stale sonic_eraser state
+		for (const slot of pools.playerBullets) {
+			slot.active = false;
+			slot.spriteKey = 'wpn_sonic_wave';
+			slot.specialTag = 'sonic_eraser';
+		}
+		const player = createFreshPlayer('valkyrie');
+		const stats = createStatsScratch();
+		const ev = createEmptyFrameEvents();
+		const rng = () => 0.5;
+		fireFleetUltimate('mk1_viper', player, stats, pools, rng, ev, (e, d) => {
+			e.hp -= d;
+		});
+		const fired = pools.playerBullets.filter((b) => b.active);
+		expect(fired.length).toBeGreaterThan(0);
+		for (const b of fired) {
+			expect(b.specialTag).not.toBe('sonic_eraser');
+			expect(b.spriteKey).not.toBe('wpn_sonic_wave');
+		}
+	});
 });

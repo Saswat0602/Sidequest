@@ -14,7 +14,8 @@ import {
 	type BulletSlot,
 	type ComputedPlayerStats,
 	type EnemySlot,
-	type PlayerState
+	type PlayerState,
+	type SpriteKey
 } from '#lib/games/nebula-dash/game/types.js';
 
 export type WeaponSpecialTag =
@@ -52,7 +53,9 @@ function spawnSpecialBullet(
 	radius: number,
 	pierce: number,
 	homing: boolean,
-	life: number
+	life: number,
+	specialTag: WeaponSpecialTag = 'none',
+	spriteKey: SpriteKey = 'wpn_vulcan_bolt'
 ): BulletSlot | null {
 	const b = pools.acquire(pools.playerBullets);
 	if (!b) return null;
@@ -71,6 +74,8 @@ function spawnSpecialBullet(
 	b.life = life;
 	b.isMine = false;
 	b.grazed = false;
+	b.spriteKey = spriteKey;
+	b.specialTag = specialTag;
 	b.lastHitA = -1;
 	b.lastHitB = -1;
 	b.lastHitC = -1;

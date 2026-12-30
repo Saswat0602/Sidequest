@@ -232,7 +232,14 @@ export interface BulletSlot {
 	isMine: boolean;
 	grazed: boolean;
 	spriteKey?: SpriteKey;
-	specialTag?: 'none' | 'armor_melt' | 'burn_dot' | 'sonic_eraser' | 'gravity_well' | 'tesla_chain';
+	specialTag?:
+		| 'none'
+		| 'armor_melt'
+		| 'burn_dot'
+		| 'sonic_eraser'
+		| 'gravity_well'
+		| 'tesla_chain'
+		| 'hyper_beam';
 	lastHitA: number;
 	lastHitB: number;
 	lastHitC: number;
