@@ -89,10 +89,7 @@ it('migrates legacy unversioned Neon Dash saves onto schemaVersion 2 cleanly', (
 		color: 'rose',
 		muted: false,
 		records: {
-			'pulse-step': 0,
-			'phase-shift': 0,
-			'iron-tempo': 0,
-			'hyper-grid': 0,
+			...dashSaveDescriptor.createDefault().records,
 			'neon-pulse': 85,
 			'gravity-shift': 40
 		},

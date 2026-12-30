@@ -1,5 +1,18 @@
+import { extraStages } from './stages-extra.js';
+
 export type StageId =
-	'neon-pulse' | 'gravity-shift' | 'pulse-step' | 'phase-shift' | 'iron-tempo' | 'hyper-grid';
+	| 'neon-pulse'
+	| 'gravity-shift'
+	| 'pulse-step'
+	| 'phase-shift'
+	| 'iron-tempo'
+	| 'hyper-grid'
+	| 'velocity-hangar'
+	| 'flip-circuit'
+	| 'turbine-line'
+	| 'zero-drift'
+	| 'overdrive-yard'
+	| 'zenith-protocol';
 
 export type StageDifficulty = 'Normal' | 'Hard' | 'Expert' | 'Insane';
 
@@ -65,7 +78,7 @@ function spikes(x: number, count = 1, ceiling = false): Obstacle[] {
 function ledge(x: number, w: number): Obstacle {
 	return { type: 'block', x, y: 0, w, h: 1 };
 }
-export const stages: readonly Stage[] = [
+const baseStages: readonly Stage[] = [
 	{
 		id: 'neon-pulse',
 		name: 'Neon Pulse',
@@ -339,6 +352,8 @@ export const stages: readonly Stage[] = [
 		]
 	}
 ];
+
+export const stages: readonly Stage[] = [...baseStages, ...extraStages];
 export function isStageId(id: unknown): id is StageId {
 	return stages.some((stage) => stage.id === id);
 }

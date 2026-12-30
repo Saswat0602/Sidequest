@@ -1,5 +1,5 @@
 import { FieldView } from '#lib/games/neon-dash/renderer/field.js';
-import { clearInputs } from '../../fixtures/neon-dash-replays.js';
+import { stageClearEvents } from '../../fixtures/neon-dash-replays.js';
 import { describe, expect, it } from 'vitest';
 import { DashRun, stageDurationMs } from '#lib/games/neon-dash/game/run.js';
 import { stages, type Obstacle } from '#lib/games/neon-dash/game/stages.js';
@@ -48,12 +48,14 @@ it.each(stages.map((_, index) => index))(
 		function replay(hz: number) {
 			const run = new DashRun(stages[index]);
 			const accumulator = new FixedStepAccumulator();
-			const taps = new Set<number>(clearInputs[index]);
-			for (let frame = 0; frame < hz * 25 && run.status === 'running'; frame++) {
-				accumulator.advance(1 / hz, (dt, tick) => {
-					if (taps.has(tick - 1)) {
-						run.press();
-						run.release();
+			const events = stageClearEvents[index];
+			let cursor = 0;
+			for (let frame = 0; frame < hz * 35 && run.status === 'running'; frame++) {
+				accumulator.advance(1 / hz, (dt) => {
+					while (cursor < events.length && Math.floor(events[cursor] / 2) <= run.tick) {
+						if ((events[cursor] & 1) === 1) run.press();
+						else run.release();
+						cursor += 1;
 					}
 					run.step(dt);
 				});

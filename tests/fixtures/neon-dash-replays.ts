@@ -1,4 +1,4 @@
-// Zero-based simulation ticks for brief jumps in known successful runs.
+// Zero-based simulation ticks for brief jumps in known successful runs (stages 0–5).
 export const clearInputs = [
 	[108, 165, 222, 289, 321, 416, 529, 551, 607, 729, 775, 817, 872, 986, 1024],
 	[100, 159, 215, 243, 260, 303, 377, 775, 827, 855, 885, 917, 1165, 1198],
@@ -7,3 +7,14 @@ export const clearInputs = [
 	[62, 128, 175, 241, 337, 400, 447, 510, 671, 717, 783, 830, 945, 995, 1045],
 	[83, 129, 221, 267, 359, 406, 498, 599, 671, 828, 920, 966, 1096]
 ] as const;
+
+// Encoded `[tick*2+1=press, tick*2=release]` replay event streams for all 12 stages.
+export const stageClearEvents: readonly (readonly number[])[] = [
+	...clearInputs.map((ticks) => ticks.flatMap((tick) => [tick * 2 + 1, tick * 2])),
+	[185, 568, 665, 728, 1121, 1824, 1833, 2408],
+	[193, 800, 817, 976, 1601, 1704, 2161, 2256],
+	[193, 352, 633, 1384, 1817, 2064, 2121, 2384],
+	[297, 616, 657, 968, 1105, 1144, 1657, 2200, 2425, 2600],
+	[177, 496, 1833, 2152],
+	[161, 1008, 1097, 1160, 2249, 2504]
+];
