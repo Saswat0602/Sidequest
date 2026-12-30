@@ -171,6 +171,7 @@ export interface ComputedPlayerStats {
 	scrapMultiplier: number;
 	shieldRegenRate: number;
 	empChargeMultiplier: number;
+	deathAoeRatio?: number;
 }
 
 export interface PlayerState {
@@ -209,6 +210,10 @@ export interface PlayerState {
 	scrapHealCounter: number;
 	grazeFlashTimer: number;
 	hitboxScale?: number;
+	critChance?: number;
+	phaseDodge?: number;
+	executeBonus?: number;
+	deathAoeRatio?: number;
 	modules: Record<ModuleId, number>;
 	shopLevels: Record<ShopUpgradeId, number>;
 	powerups: Record<ActivePowerupId, number>;

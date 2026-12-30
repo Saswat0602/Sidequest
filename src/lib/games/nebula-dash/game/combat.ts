@@ -287,12 +287,18 @@ export function stepPlayerBullets(
 				e.armorMeltTimer = status.armorMeltTimer;
 				e.burnTimer = status.burnTimer;
 				e.burnDps = status.burnDps;
-				const mitigated = applySentinelShieldMitigation(
+				const baseMitigated = applySentinelShieldMitigation(
 					e.kind,
 					b.damage * getArmorMeltMultiplier(status),
 					b.pierce > 0
 				);
-				markEnemyDamaged(e, mitigated, b.color, pools, rng, ev, b.homing || e.isBoss);
+				const executeMult =
+					(player.executeBonus ?? 0) > 0 && e.hp / Math.max(1, e.maxHp) < 0.4
+						? 1 + (player.executeBonus ?? 0)
+						: 1;
+				const rolledCrit = (player.critChance ?? 0) > 0 && rng() < (player.critChance ?? 0);
+				const finalDmg = baseMitigated * executeMult * (rolledCrit ? 1.75 : 1);
+				markEnemyDamaged(e, finalDmg, b.color, pools, rng, ev, rolledCrit || b.homing || e.isBoss);
 				if (b.specialTag === 'tesla_chain') {
 					triggerTeslaStormArc(e, b.damage, pools, rng, ev, (tgt, dmg, col) =>
 						markEnemyDamaged(tgt, dmg, col, pools, rng, ev, false)

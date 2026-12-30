@@ -69,6 +69,22 @@ export function resolveEnemyDeath(
 		spawnFloatingText(pools, e.x, e.y - 10, `+${gainedScore}`, '#f4f4f1', 0.9);
 	}
 
+	if (!e.isBoss && (stats.deathAoeRatio ?? 0) > 0) {
+		const splashDmg = e.maxHp * (stats.deathAoeRatio ?? 0);
+		const rSq = 115 * 115;
+		for (let i = 0; i < pools.enemies.length; i += 1) {
+			const other = pools.enemies[i];
+			if (!other.active || other.pendingKill || other === e) continue;
+			const dx = other.x - e.x;
+			const dy = other.y - e.y;
+			if (dx * dx + dy * dy <= rSq) {
+				other.hp = Math.max(0, other.hp - splashDmg);
+				other.flashTimer = 0.06;
+				if (other.hp <= 0) other.pendingKill = true;
+			}
+		}
+	}
+
 	return { gainedScore, wasBoss: e.isBoss, wasElite: e.isElite };
 }
 
@@ -79,6 +95,12 @@ export function applyPlayerDamage(
 	rng: () => number,
 	ev: NebulaFrameEvents
 ): boolean {
+	if ((p.phaseDodge ?? 0) > 0 && rng() < (p.phaseDodge ?? 0)) {
+		p.invulnTimer = 0.45;
+		spawnFloatingText(pools, p.x, p.y - 22, 'PHASE!', '#9adaca', 0.92);
+		spawnBurst(pools, rng, p.x, p.y, '#9adaca', 8, 120);
+		return false;
+	}
 	const amount = p.powerups.shield > 0 ? rawAmount * 0.45 : rawAmount;
 	p.shieldRegenDelay = 3.0;
 	p.invulnTimer = 0.45;

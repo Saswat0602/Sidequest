@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { DIFFICULTIES } from '#lib/games/nebula-dash/game/catalog.js';
+import { stepPlayerBullets } from '#lib/games/nebula-dash/game/combat.js';
 import {
 	computeWaveScaling,
 	spawnEnemy,
 	stepEnemyAI
 } from '#lib/games/nebula-dash/game/enemies.js';
+import { applyPlayerDamage, resolveEnemyDeath } from '#lib/games/nebula-dash/game/resolution.js';
 import {
 	createDropPacer,
 	PERMANENT_DROP_UNLOCK_SEC,
@@ -275,5 +277,62 @@ describe('nebula-dash weapon specials, new enemies, and Leviathan boss', () => {
 			expect(b.specialTag).not.toBe('sonic_eraser');
 			expect(b.spriteKey).not.toBe('wpn_sonic_wave');
 		}
+	});
+
+	it('applies critChance, executeBonus, phaseDodge, and deathAoeRatio passives deterministically', () => {
+		const pools = new NebulaPools();
+		const player = createFreshPlayer('valkyrie');
+		player.critChance = 1;
+		player.executeBonus = 0.5;
+		const stats = createStatsScratch();
+		stats.deathAoeRatio = 0.5;
+		const ev = createEmptyFrameEvents();
+		const rng = () => 0.2;
+
+		const target = spawnEnemy(pools, 1, 'gunship', 300, 300, 0, DIFFICULTIES.ace, rng);
+		const neighbor = spawnEnemy(pools, 2, 'gunship', 340, 300, 0, DIFFICULTIES.ace, rng);
+		expect(target && neighbor).not.toBeNull();
+		if (!target || !neighbor) return;
+
+		target.hp = target.maxHp * 0.3;
+		const startHp = target.hp;
+		const b = pools.acquire(pools.playerBullets);
+		expect(b).not.toBeNull();
+		if (b) {
+			b.x = target.x;
+			b.y = target.y;
+			b.prevX = target.x;
+			b.prevY = target.y;
+			b.vx = 0;
+			b.vy = 0;
+			b.damage = 10;
+			b.radius = 6;
+			b.pierce = 0;
+			b.homing = false;
+			b.cryo = 0;
+			b.life = 1;
+			b.isMine = false;
+			b.specialTag = 'none';
+			b.lastHitA = -1;
+			b.lastHitB = -1;
+			b.lastHitC = -1;
+			b.lastHitD = -1;
+		}
+		stepPlayerBullets(pools, player, null, 1 / 60, rng, ev);
+		// 10 * 1.5 (execute) * 1.75 (crit) = 26.25
+		expect(startHp - target.hp).toBeCloseTo(26.25, 2);
+
+		// Phase dodge evades incoming damage cleanly
+		player.phaseDodge = 1;
+		const hullBefore = player.hull;
+		const shieldBefore = player.shield;
+		expect(applyPlayerDamage(player, 25, pools, rng, ev)).toBe(false);
+		expect(player.hull).toBe(hullBefore);
+		expect(player.shield).toBe(shieldBefore);
+
+		// Death AoE damages nearby enemy when target dies
+		const neighborHpBefore = neighbor.hp;
+		resolveEnemyDeath(target, 1, pools, stats, rng, ev);
+		expect(neighbor.hp).toBeLessThan(neighborHpBefore);
 	});
 });

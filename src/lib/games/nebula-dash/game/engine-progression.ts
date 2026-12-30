@@ -149,7 +149,11 @@ export function applyRunEconomyStats(
 	stats.shieldRegenRate *= (1 + perm.shield_matrix * 0.1) * (1 + ship.shieldRegenBonus);
 	stats.empChargeMultiplier *= 1 + perm.capacitor * 0.08;
 	stats.magnetRadius *= (1 + perm.credit_magnet * 0.22) * (state.lootMagnetTimer > 0 ? 3.2 : 1.0);
-	void player;
+	player.critChance = Math.min(0.75, ship.critChance + perm.optics * 0.04);
+	player.phaseDodge = Math.min(0.35, ship.phaseDodge);
+	player.executeBonus = ship.executeBonus;
+	player.deathAoeRatio = ship.deathAoeRatio;
+	stats.deathAoeRatio = ship.deathAoeRatio;
 }
 
 export function applyPermHullShieldBonuses(player: PlayerState, state: RunEconomyState): void {
