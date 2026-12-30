@@ -57,6 +57,7 @@ export function createSkyhookSnapshot(): SkyhookPhysicsSnapshot {
 		bodyCount: 0,
 		inUpdraft: false,
 		gravityScale: 1,
+		relicMask: 0,
 		anchorTimers: new Float64Array(0),
 		anchorBroken: new Uint8Array(0)
 	};
@@ -70,6 +71,7 @@ export function createSkyhookStepEvents(): SkyhookStepEvents {
 		bounced: false,
 		inUpdraft: false,
 		anchorBroke: false,
+		relicCollected: false,
 		crashed: false,
 		finished: false
 	};
@@ -127,6 +129,12 @@ export function handleSkyhookStepFeedback(
 		if (!muted) platformAudio.play('skyhook', 'bounce_pad');
 		scene?.triggerBurst(snapshot.currX, snapshot.currY, 'bounce');
 	}
+	if (events.relicCollected) {
+		if (!muted && !platformAudio.play('shared', 'star_1')) {
+			platformAudio.play('skyhook', 'boost_ring');
+		}
+		scene?.triggerBurst(snapshot.currX, snapshot.currY, 'boost');
+	}
 	return hitstop;
 }
 
@@ -140,7 +148,12 @@ export function recordSkyhookClearedRun(opts: {
 	readonly ghost: SkyhookGhostController | null;
 	readonly ranked: ReturnType<typeof createRankedRun> | undefined;
 }): { readonly save: SkyhookSaveData; readonly medal: SkyhookMedal; readonly isNewBest: boolean } {
-	const outcome = recordSkyhookCourseClear(opts.save, opts.courseId, opts.runTime);
+	const outcome = recordSkyhookCourseClear(
+		opts.save,
+		opts.courseId,
+		opts.runTime,
+		opts.snapshot.relicMask
+	);
 	opts.saveState(outcome.save);
 	void opts.syncState();
 	void opts.ghost?.finishRunAndMaybeSave(

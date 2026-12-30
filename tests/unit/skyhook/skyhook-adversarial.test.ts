@@ -46,6 +46,7 @@ function createEmptySnapshot(): SkyhookPhysicsSnapshot {
 		bodyCount: 0,
 		inUpdraft: false,
 		gravityScale: 1,
+		relicMask: 0,
 		anchorTimers: new Float64Array(0),
 		anchorBroken: new Uint8Array(0)
 	};
@@ -59,6 +60,7 @@ function createEmptyStepEvents(): SkyhookStepEvents {
 		bounced: false,
 		inUpdraft: false,
 		anchorBroke: false,
+		relicCollected: false,
 		crashed: false,
 		finished: false
 	};

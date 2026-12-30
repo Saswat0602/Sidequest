@@ -59,6 +59,22 @@ export function evalHazardCenter(
 	out.y = hazard.y + (hazard.ampY ?? 0) * osc;
 }
 
+export type HazardPulseState = 'active' | 'warning' | 'off';
+
+export function getHazardPulseState(
+	hazard: SkyhookHazardBeam,
+	elapsedSeconds: number
+): HazardPulseState {
+	const cycleSec = hazard.cycleSec ?? 0;
+	if (cycleSec <= 0) return 'active';
+	const phase = elapsedSeconds + (hazard.cyclePhase ?? 0);
+	const u = (((phase % cycleSec) + cycleSec) % cycleSec) / cycleSec;
+	const activeRatio = Math.max(0.15, Math.min(0.95, hazard.activeRatio ?? 0.5));
+	if (u < activeRatio) return 'active';
+	const warnWindow = Math.min(0.2, (1 - activeRatio) * 0.45);
+	return u >= 1 - warnWindow ? 'warning' : 'off';
+}
+
 export function evalAnchorPosition(
 	anchor: SkyhookAnchorNode,
 	elapsedSeconds: number,

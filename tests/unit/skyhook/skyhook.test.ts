@@ -23,6 +23,7 @@ import {
 	formatSkyhookSplitDelta,
 	formatSkyhookTime,
 	getCourseSplitX,
+	getHazardPulseState,
 	isPlausibleCourseClearTime,
 	selectBestAnchorCandidate
 } from '#lib/games/skyhook/game/rules.js';
@@ -83,6 +84,7 @@ function createEmptySnapshot(): SkyhookPhysicsSnapshot {
 		bodyCount: 0,
 		inUpdraft: false,
 		gravityScale: 1,
+		relicMask: 0,
 		anchorTimers: new Float64Array(0),
 		anchorBroken: new Uint8Array(0)
 	};
@@ -96,6 +98,7 @@ function createEmptyStepEvents(): SkyhookStepEvents {
 		bounced: false,
 		inUpdraft: false,
 		anchorBroke: false,
+		relicCollected: false,
 		crashed: false,
 		finished: false
 	};
@@ -640,6 +643,60 @@ describe('Skyhook Rapier2D Physics Mechanics', () => {
 			baseAnchorWorld.dispose();
 			turboAnchorWorld.dispose();
 		}
+	});
+
+	it('cycles pulse gates between active/warning/off and collects relic cores into save bitmask', async () => {
+		await ensureRapier2dReady();
+		const gate = {
+			id: 'p1',
+			x: 10,
+			y: 10,
+			halfW: 2,
+			halfH: 5,
+			cycleSec: 2,
+			activeRatio: 0.4,
+			cyclePhase: 0
+		};
+		expect(getHazardPulseState(gate, 0.2)).toBe('active');
+		expect(getHazardPulseState(gate, 1.0)).toBe('off');
+		expect(getHazardPulseState(gate, 1.9)).toBe('warning');
+
+		// Passing through a pulse gate while it is off does NOT crash and collects relic once
+		const course = makeCourseFixture({
+			start: { x: 2, y: 10 },
+			initialVelocity: { x: 16, y: 0 },
+			anchors: [],
+			hazards: [{ ...gate, x: 5, cyclePhase: 1.0 }],
+			relics: [
+				{ id: 'r0', x: 4, y: 10, bitIndex: 0 },
+				{ id: 'r1', x: 6, y: 10.2, bitIndex: 2 }
+			]
+		});
+		const world = new SkyhookRapierWorld(course);
+		const events = createEmptyStepEvents();
+		const snap = createEmptySnapshot();
+		try {
+			let relicHits = 0;
+			let crashed = false;
+			for (let i = 0; i < 20; i += 1) {
+				world.step(FIXED_DT, false, events);
+				if (events.relicCollected) relicHits += 1;
+				if (events.crashed) crashed = true;
+			}
+			world.readSnapshot(snap);
+			expect(crashed).toBe(false);
+			expect(relicHits).toBe(2);
+			expect(snap.relicMask).toBe(0b101);
+		} finally {
+			world.dispose();
+		}
+
+		// Merging saves ORs relic bitmasks cleanly
+		const base = createDefaultSkyhookSave();
+		const runA = recordSkyhookCourseClear(base, 'windmill-span', 9.0, 0b001).save;
+		const runB = recordSkyhookCourseClear(base, 'windmill-span', 10.0, 0b100).save;
+		const merged = mergeSkyhookSaves(runA, runB);
+		expect(merged.records['windmill-span'].relicMask).toBe(0b101);
 	});
 
 	it('constructs, steps, and disposes Rapier2D worlds cleanly across all 6 courses', async () => {

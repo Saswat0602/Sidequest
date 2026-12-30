@@ -7,6 +7,7 @@ import {
 import {
 	evalAnchorPosition,
 	evalHazardCenter,
+	getHazardPulseState,
 	selectBestAnchorCandidate,
 	SKYHOOK_MAX_SPEED_MPS,
 	SKYHOOK_SWING_PUMP_ACCEL
@@ -32,6 +33,7 @@ export interface SkyhookStepEvents {
 	bounced: boolean;
 	inUpdraft: boolean;
 	anchorBroke: boolean;
+	relicCollected: boolean;
 	crashed: boolean;
 	finished: boolean;
 }
@@ -53,6 +55,7 @@ export interface SkyhookPhysicsSnapshot {
 	bodyCount: number;
 	inUpdraft: boolean;
 	gravityScale: number;
+	relicMask: number;
 	anchorTimers: Float64Array;
 	anchorBroken: Uint8Array;
 }
@@ -67,8 +70,10 @@ export class SkyhookRapierWorld {
 	private readonly anchorPosX: Float64Array;
 	private readonly anchorPosY: Float64Array;
 	private readonly usedBoostRings: Uint8Array;
+	private readonly collectedRelics: Uint8Array;
 	private readonly hazardScratch = { x: 0, y: 0 };
 	private readonly anchorScratch = { x: 0, y: 0 };
+	private relicMask = 0;
 	private activeJoint: RAPIER.ImpulseJoint | null = null;
 	private activeAnchor: SkyhookAnchorNode | null = null;
 	private activeAnchorIndex = -1;
@@ -95,6 +100,7 @@ export class SkyhookRapierWorld {
 		this.anchorPosX = new Float64Array(course.anchors.length);
 		this.anchorPosY = new Float64Array(course.anchors.length);
 		this.usedBoostRings = new Uint8Array(course.boostRings.length);
+		this.collectedRelics = new Uint8Array(course.relics.length);
 
 		const playerDesc = RAPIER.RigidBodyDesc.dynamic()
 			.setTranslation(course.start.x, course.start.y)
@@ -265,6 +271,7 @@ export class SkyhookRapierWorld {
 		eventsOut.bounced = false;
 		eventsOut.inUpdraft = false;
 		eventsOut.anchorBroke = false;
+		eventsOut.relicCollected = false;
 		eventsOut.crashed = false;
 		eventsOut.finished = false;
 		if (!this.world) return;
@@ -344,8 +351,19 @@ export class SkyhookRapierWorld {
 			}
 		}
 
+		for (let i = 0; i < this.course.relics.length; i += 1) {
+			if (this.collectedRelics[i] === 1) continue;
+			const relic = this.course.relics[i];
+			if (Math.hypot(pos.x - relic.x, pos.y - relic.y) <= 1.25) {
+				this.collectedRelics[i] = 1;
+				this.relicMask |= 1 << relic.bitIndex;
+				eventsOut.relicCollected = true;
+			}
+		}
+
 		for (let i = 0; i < this.course.hazards.length; i += 1) {
 			const hazard = this.course.hazards[i];
+			if (getHazardPulseState(hazard, this.elapsedSeconds) !== 'active') continue;
 			evalHazardCenter(hazard, this.elapsedSeconds, this.hazardScratch);
 			if (
 				Math.abs(pos.x - this.hazardScratch.x) <= hazard.halfW + 0.42 &&
@@ -388,6 +406,7 @@ export class SkyhookRapierWorld {
 			out.bodyCount = 0;
 			out.inUpdraft = false;
 			out.gravityScale = 1;
+			out.relicMask = this.relicMask;
 			out.anchorTimers = this.anchorTimers;
 			out.anchorBroken = this.anchorBroken;
 			return out;
@@ -419,6 +438,7 @@ export class SkyhookRapierWorld {
 		out.bodyCount = this.world?.bodies.len() ?? 0;
 		out.inUpdraft = this.inUpdraft;
 		out.gravityScale = this.gravityScale;
+		out.relicMask = this.relicMask;
 		out.anchorTimers = this.anchorTimers;
 		out.anchorBroken = this.anchorBroken;
 		return out;
