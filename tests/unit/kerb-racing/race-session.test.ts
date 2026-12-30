@@ -58,7 +58,7 @@ describe('Task 17 — RaceSession Grid Start & F1 Launch Control', () => {
 		expect(ticks).toBe(5);
 		expect(lightsOutSeen).toBe(true);
 		expect(launchRating).toBe('perfect');
-		expect(session.vehicle.speed).toBeCloseTo(20, 4);
+		expect(session.vehicle.speed).toBeCloseTo(4.5, 4);
 		expect(session.countdownActive).toBe(false);
 	});
 

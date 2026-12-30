@@ -375,7 +375,7 @@ export function stepVehicle(
 	}
 
 	const aeroBonus = 1 + tuning.car.aeroDownforce * speedBlend * speedBlend;
-	const heatGripPenalty = state.tyreHeat > 0.82 ? 1 - (state.tyreHeat - 0.82) * 0.42 : 1.0;
+	const heatGripPenalty = state.tyreHeat > 0.78 ? 1 - (state.tyreHeat - 0.78) * 0.62 : 1.0;
 	const combinedGrip =
 		surfaceProps.grip *
 		tuning.car.gripScale *
@@ -420,7 +420,7 @@ export function stepVehicle(
 	vLong = preVx * nextFx + preVz * nextFz;
 	vLat = preVx * nextRx + preVz * nextRz;
 
-	const brakeTailFactor = brake > 0.5 ? 1 - (1 - tuning.car.brakeBias) * 0.16 : 1.0;
+	const brakeTailFactor = 1 - brake * (1 - tuning.car.brakeBias) * 0.2;
 	const throttleOversteer = 1 - throttle * 0.14 * Math.max(0, tuning.car.driftBias - 0.9);
 	const latGrip =
 		combinedGrip *

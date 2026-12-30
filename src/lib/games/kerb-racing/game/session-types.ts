@@ -109,10 +109,10 @@ export function evaluateLaunchBand(rpmNorm: number): {
 	rating: LaunchRating;
 	launchSpeed: number;
 } {
-	if (rpmNorm >= 0.6 && rpmNorm <= 0.82) return { rating: 'perfect', launchSpeed: 20 };
-	if (rpmNorm >= 0.35 && rpmNorm < 0.6) return { rating: 'good', launchSpeed: 12 };
-	if (rpmNorm > 0.82) return { rating: 'wheelspin', launchSpeed: 6 };
-	return { rating: 'standard', launchSpeed: 0 };
+	if (rpmNorm >= 0.6 && rpmNorm <= 0.82) return { rating: 'perfect', launchSpeed: 4.5 };
+	if (rpmNorm >= 0.35 && rpmNorm < 0.6) return { rating: 'good', launchSpeed: 2.5 };
+	if (rpmNorm > 0.82) return { rating: 'wheelspin', launchSpeed: 0 };
+	return { rating: 'standard', launchSpeed: 1.5 };
 }
 
 export function createRaceEntrant(
