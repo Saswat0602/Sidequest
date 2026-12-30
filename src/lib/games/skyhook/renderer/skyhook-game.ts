@@ -81,7 +81,8 @@ export function createSkyhookGame(): PlayableGame {
 			save.selectedCourseId,
 			snapshot.elapsedSeconds,
 			snapshot.speedMps,
-			snapshot.hookChains
+			snapshot.hookChains,
+			snapshot.relicMask
 		);
 	}
 
@@ -93,7 +94,8 @@ export function createSkyhookGame(): PlayableGame {
 			runTime,
 			medal: lastMedal,
 			isNewBest: lastIsNewBest,
-			hookChains: snapshot.hookChains
+			hookChains: snapshot.hookChains,
+			relicMask: snapshot.relicMask
 		});
 		notifyShell?.();
 	}

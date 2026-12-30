@@ -2,7 +2,9 @@ import { observeGameTheme } from '#lib/platform/engine/runtime-resources.js';
 import {
 	getSkyhookCourse,
 	SKYHOOK_COURSES,
+	type SkyhookChapterId,
 	type SkyhookCourseId,
+	type SkyhookMechanicTag,
 	type SkyhookMedal
 } from '#lib/games/skyhook/game/courses.js';
 import {
@@ -10,9 +12,32 @@ import {
 	formatSkyhookTime,
 	type SkyhookPhase
 } from '#lib/games/skyhook/game/rules.js';
+import { countSkyhookRelics } from '#lib/games/skyhook/progression/save.js';
 import type { SkyhookSaveData } from '#lib/games/skyhook/progression/types.js';
 import { attachPlaySurfaceGuards } from '#lib/platform/input/surface-guards.js';
 import { setTextIfChanged } from '#lib/platform/ui/dom-text.js';
+
+type ChapterFilter = 'all' | SkyhookChapterId;
+
+const CHAPTER_TABS: readonly { readonly id: ChapterFilter; readonly label: string }[] = [
+	{ id: 'all', label: 'All' },
+	{ id: 'valley-line', label: 'Valley' },
+	{ id: 'thermal-drift', label: 'Thermal' },
+	{ id: 'storm-orbit', label: 'Storm & Orbit' }
+];
+
+const MECHANIC_LABELS: Readonly<Record<SkyhookMechanicTag, string>> = {
+	boost: 'Boost',
+	bounce: 'Bounce',
+	updraft: 'Updraft',
+	wind: 'Wind',
+	breakaway: 'Breakaway',
+	'moving-beam': 'Moving Beam',
+	'moving-anchor': 'Moving',
+	'pulse-gate': 'Pulse Gate',
+	gravity: 'Gravity',
+	'turbo-anchor': 'Turbo'
+};
 
 export interface SkyhookHudCallbacks {
 	readonly onSelectCourse: (courseId: SkyhookCourseId) => void;
@@ -30,10 +55,13 @@ export class SkyhookHudOverlay {
 	private readonly timerEl: HTMLSpanElement;
 	private readonly speedEl: HTMLSpanElement;
 	private readonly chainEl: HTMLSpanElement;
+	private readonly relicEl: HTMLSpanElement;
 	private readonly splitDeltaEl: HTMLSpanElement;
 	private readonly courseTitleEl: HTMLSpanElement;
 	private readonly panelHost: HTMLDivElement;
 	private readonly callbacks: SkyhookHudCallbacks;
+	private activeChapter: ChapterFilter = 'all';
+	private lastSave: SkyhookSaveData | null = null;
 	private renderedKey = '';
 	private splitVisible = false;
 
@@ -74,7 +102,9 @@ export class SkyhookHudOverlay {
 		this.timerEl.setAttribute('data-testid', 'skyhook-timer');
 		this.speedEl = document.createElement('span');
 		this.chainEl = document.createElement('span');
-		statsPill.append(this.timerEl, this.speedEl, this.chainEl);
+		this.relicEl = document.createElement('span');
+		this.relicEl.setAttribute('data-testid', 'skyhook-relics');
+		statsPill.append(this.timerEl, this.speedEl, this.chainEl, this.relicEl);
 		statsGroup.append(this.splitDeltaEl, statsPill);
 		this.topBar.append(leftPill, statsGroup);
 
@@ -86,11 +116,23 @@ export class SkyhookHudOverlay {
 		container.replaceChildren(this.root);
 	}
 
-	updateStats(courseId: SkyhookCourseId, elapsed: number, speedMps: number, chains: number): void {
-		setTextIfChanged(this.courseTitleEl, getSkyhookCourse(courseId).name);
+	updateStats(
+		courseId: SkyhookCourseId,
+		elapsed: number,
+		speedMps: number,
+		chains: number,
+		relicMask = 0
+	): void {
+		const course = getSkyhookCourse(courseId);
+		setTextIfChanged(this.courseTitleEl, course.name);
 		setTextIfChanged(this.timerEl, formatSkyhookTime(elapsed > 0 ? elapsed : null));
 		setTextIfChanged(this.speedEl, `${Math.round(speedMps * 3.6)} km/h`);
 		setTextIfChanged(this.chainEl, `Hooks: ${chains}`);
+		if (course.relics.length > 0) {
+			setTextIfChanged(this.relicEl, `◆ ${countSkyhookRelics(relicMask)}/${course.relics.length}`);
+		} else {
+			setTextIfChanged(this.relicEl, '');
+		}
 	}
 
 	showSplitDelta(splitIndex: 0 | 1, splitTimeSeconds: number, deltaSeconds: number | null): void {
@@ -130,8 +172,11 @@ export class SkyhookHudOverlay {
 		readonly medal: SkyhookMedal;
 		readonly isNewBest: boolean;
 		readonly hookChains: number;
+		readonly relicMask?: number;
 	}): void {
-		const nextKey = `${input.phase}:${input.save.selectedCourseId}:${input.runTime.toFixed(2)}:${input.medal}:${input.save.records[input.save.selectedCourseId].bestTimeSeconds ?? 'none'}`;
+		const relicMask = input.relicMask ?? 0;
+		this.lastSave = input.save;
+		const nextKey = `${input.phase}:${input.save.selectedCourseId}:${this.activeChapter}:${input.runTime.toFixed(2)}:${input.medal}:${relicMask}:${input.save.records[input.save.selectedCourseId].bestTimeSeconds ?? 'none'}`;
 		if (this.renderedKey === nextKey && input.phase !== 'menu') return;
 		this.renderedKey = nextKey;
 
@@ -147,7 +192,7 @@ export class SkyhookHudOverlay {
 			this.panelHost.appendChild(this.buildPauseCard());
 			return;
 		}
-		this.panelHost.appendChild(this.buildResultCard(input));
+		this.panelHost.appendChild(this.buildResultCard({ ...input, relicMask }));
 	}
 
 	private makeButton(
@@ -174,44 +219,108 @@ export class SkyhookHudOverlay {
 		const card = document.createElement('div');
 		card.setAttribute('data-testid', 'skyhook-menu');
 		card.className =
-			'pointer-events-auto max-h-[calc(100%-0.5rem)] w-full max-w-2xl overflow-y-auto rounded-xl border border-(--ka-border) bg-(--ka-surface) p-4 text-(--ka-ink) shadow-xl sm:p-5';
+			'pointer-events-auto max-h-[calc(100%-0.5rem)] w-full max-w-3xl overflow-y-auto rounded-xl border border-(--ka-border) bg-(--ka-surface) p-4 text-(--ka-ink) shadow-xl sm:p-5';
 
 		const eyebrow = document.createElement('p');
 		eyebrow.className =
 			'text-[11px] font-semibold tracking-[0.16em] text-(--ka-ink-muted) uppercase';
-		eyebrow.textContent = 'Rapier2D Pendulum Arcade · Hold Space or Tap to Grapple';
+		eyebrow.textContent = 'Rapier2D Pendulum Arcade · 12 Courses · Hold Space or Tap to Grapple';
 
+		const headingRow = document.createElement('div');
+		headingRow.className = 'mt-1 flex flex-wrap items-center justify-between gap-2';
 		const heading = document.createElement('h1');
-		heading.className = 'mt-1 text-xl font-bold tracking-tight sm:text-2xl';
+		heading.className = 'text-xl font-bold tracking-tight sm:text-2xl';
 		heading.textContent = 'Skyhook';
+
+		const tabs = document.createElement('div');
+		tabs.className = 'flex flex-wrap gap-1.5';
+		tabs.setAttribute('role', 'tablist');
+		for (const tab of CHAPTER_TABS) {
+			const active = this.activeChapter === tab.id;
+			const tabBtn = document.createElement('button');
+			tabBtn.type = 'button';
+			tabBtn.setAttribute('role', 'tab');
+			tabBtn.setAttribute('aria-selected', String(active));
+			tabBtn.setAttribute('data-testid', `skyhook-chapter-${tab.id}`);
+			tabBtn.textContent = tab.label;
+			tabBtn.className = active
+				? 'cursor-pointer rounded-md bg-(--ka-cta-bg) px-2.5 py-1 text-[11px] font-semibold text-(--ka-cta-ink)'
+				: 'cursor-pointer rounded-md border border-(--ka-border) bg-(--ka-canvas) px-2.5 py-1 text-[11px] font-semibold text-(--ka-ink-secondary) hover:border-(--ka-border-strong)';
+			tabBtn.addEventListener('click', () => {
+				tabBtn.blur();
+				this.activeChapter = tab.id;
+				if (this.lastSave) {
+					this.renderedKey = '';
+					this.renderPhase({
+						phase: 'menu',
+						save: this.lastSave,
+						runTime: 0,
+						medal: 'none',
+						isNewBest: false,
+						hookChains: 0
+					});
+				}
+			});
+			tabs.appendChild(tabBtn);
+		}
+		headingRow.append(heading, tabs);
+
+		const visibleCourses =
+			this.activeChapter === 'all'
+				? SKYHOOK_COURSES
+				: SKYHOOK_COURSES.filter((c) => c.chapter === this.activeChapter);
 
 		const grid = document.createElement('div');
 		grid.className = 'mt-3 grid grid-cols-1 gap-2 sm:mt-4 sm:grid-cols-2';
-		for (const course of SKYHOOK_COURSES) {
+		for (const course of visibleCourses) {
 			const selected = save.selectedCourseId === course.id;
 			const rec = save.records[course.id];
 			const btn = document.createElement('button');
 			btn.type = 'button';
 			btn.setAttribute('data-testid', `skyhook-course-${course.id}`);
 			btn.className = selected
-				? 'flex min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lg border-2 border-[#a95826] bg-(--ka-subtle) px-3 py-2 text-left'
-				: 'flex min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lg border border-(--ka-border) bg-(--ka-canvas) px-3 py-2 text-left hover:border-(--ka-border-strong)';
+				? 'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-lg border-2 border-[#a95826] bg-(--ka-subtle) px-3 py-2 text-left'
+				: 'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-lg border border-(--ka-border) bg-(--ka-canvas) px-3 py-2 text-left hover:border-(--ka-border-strong)';
+
+			const topRow = document.createElement('div');
+			topRow.className = 'flex w-full items-start justify-between gap-2';
 			const metaWrap = document.createElement('span');
 			metaWrap.className = 'min-w-0';
 			const title = document.createElement('strong');
 			title.className = 'block truncate text-sm font-semibold';
 			title.textContent = `${course.levelNumber}. ${course.name}`;
 			const desc = document.createElement('span');
-			desc.className = 'block line-clamp-2 text-xs text-(--ka-ink-secondary)';
+			desc.className = 'block line-clamp-1 text-xs text-(--ka-ink-secondary)';
 			desc.textContent = course.tagline;
 			metaWrap.append(title, desc);
 
-			const bestBadge = document.createElement('span');
-			bestBadge.className = 'shrink-0 font-mono text-xs text-(--ka-ink-secondary)';
-			bestBadge.textContent = rec.bestTimeSeconds
+			const rightCol = document.createElement('span');
+			rightCol.className = 'shrink-0 text-right font-mono text-xs text-(--ka-ink-secondary)';
+			const bestText = document.createElement('span');
+			bestText.className = 'block';
+			bestText.textContent = rec.bestTimeSeconds
 				? formatSkyhookTime(rec.bestTimeSeconds)
 				: `Gold ${course.parTimes.gold}s`;
-			btn.append(metaWrap, bestBadge);
+			rightCol.appendChild(bestText);
+			if (course.relics.length > 0) {
+				const relicText = document.createElement('span');
+				relicText.className = 'block text-[10px] text-(--ka-ink-muted)';
+				relicText.textContent = `◆ ${countSkyhookRelics(rec.relicMask)}/${course.relics.length}`;
+				rightCol.appendChild(relicText);
+			}
+			topRow.append(metaWrap, rightCol);
+
+			const badges = document.createElement('div');
+			badges.className = 'flex flex-wrap gap-1';
+			for (const tag of course.mechanics.slice(0, 3)) {
+				const chip = document.createElement('span');
+				chip.className =
+					'rounded bg-(--ka-surface) px-1.5 py-0.5 text-[10px] font-medium text-(--ka-ink-muted)';
+				chip.textContent = MECHANIC_LABELS[tag];
+				badges.appendChild(chip);
+			}
+
+			btn.append(topRow, badges);
 			btn.addEventListener('click', () => {
 				btn.blur();
 				this.callbacks.onSelectCourse(course.id);
@@ -229,7 +338,7 @@ export class SkyhookHudOverlay {
 			hint,
 			this.makeButton('Launch Course', 'skyhook-start-btn', true, this.callbacks.onStartPlay)
 		);
-		card.append(eyebrow, heading, grid, actions);
+		card.append(eyebrow, headingRow, grid, actions);
 		return card;
 	}
 
@@ -265,8 +374,10 @@ export class SkyhookHudOverlay {
 		readonly medal: SkyhookMedal;
 		readonly isNewBest: boolean;
 		readonly hookChains: number;
+		readonly relicMask: number;
 	}): HTMLDivElement {
 		const cleared = input.phase === 'cleared';
+		const course = getSkyhookCourse(input.save.selectedCourseId);
 		const card = document.createElement('div');
 		card.setAttribute('data-testid', 'skyhook-results-modal');
 		card.className =
@@ -276,8 +387,12 @@ export class SkyhookHudOverlay {
 		h.textContent = cleared ? 'Course Cleared' : 'Off Course';
 		const stats = document.createElement('p');
 		stats.className = 'mt-2 text-sm text-(--ka-ink-secondary)';
+		const relicNote =
+			cleared && course.relics.length > 0
+				? ` · ◆ ${countSkyhookRelics(input.relicMask)}/${course.relics.length}`
+				: '';
 		stats.textContent = cleared
-			? `Time ${formatSkyhookTime(input.runTime)} · Medal ${input.medal.toUpperCase()} · ${input.hookChains} hooks${input.isNewBest ? ' (New Best)' : ''}`
+			? `Time ${formatSkyhookTime(input.runTime)} · Medal ${input.medal.toUpperCase()} · ${input.hookChains} hooks${relicNote}${input.isNewBest ? ' (New Best)' : ''}`
 			: 'Hold Space or tap to grapple before reaching floor or barrier hazards.';
 		const row = document.createElement('div');
 		row.className = 'mt-4 flex flex-wrap justify-center gap-2';
