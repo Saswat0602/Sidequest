@@ -117,6 +117,28 @@ it('restores base speed after a fast section and keeps timing local to the secti
 	expect(stageDurationMs(run.stage, 10)).toBeLessThan((run.stage.length * 100) / run.speed);
 });
 
+it('supports slow/turbo speed gates and flip rings/pads deterministically', () => {
+	const run = runWith(
+		{ type: 'speed_slow', x: 1, y: 0, h: 7 },
+		{ type: 'pad_flip', x: 3, y: 0 },
+		{ type: 'speed_turbo', x: 6, y: 0, h: 7 }
+	);
+	const base = run.stage.bpm / 15;
+	for (let i = 0; i < 6; i++) run.step(FIXED_DT);
+	expect(run.speed).toBeCloseTo(base * 0.8);
+	for (let i = 0; i < 60; i++) run.step(FIXED_DT);
+	expect(run.gravity).toBe(-1);
+	expect(run.speed).toBeCloseTo(base * 1.5);
+	expect(stageDurationMs(run.stage, 10)).toBeGreaterThan(0);
+
+	const ringRun = runWith({ type: 'ring_flip', x: 1.4, y: 0.6 });
+	ringRun.press();
+	ringRun.step(FIXED_DT);
+	ringRun.step(FIXED_DT);
+	expect(ringRun.gravity).toBe(-1);
+	expect([...ringRun.used]).toEqual([1]);
+});
+
 it('restores independent practice snapshots with speed, gravity and consumed portals', () => {
 	const run = new DashRun(
 		{

@@ -31,9 +31,29 @@ function overlapsSweep(
 	return Math.max(enterX, enterY, 0) < Math.min(exitX, exitY, 1);
 }
 
+const SLOW_MULTIPLIER = 0.8;
 const FAST_MULTIPLIER = 1.25;
+const TURBO_MULTIPLIER = 1.5;
+
+function isSpeedGate(type: Obstacle['type']): boolean {
+	return (
+		type === 'speed_slow' ||
+		type === 'speed_normal' ||
+		type === 'speed_fast' ||
+		type === 'speed_turbo'
+	);
+}
+
 function portalSpeed(stage: Stage, obstacle: Obstacle): number {
-	return (stage.bpm / 15) * (obstacle.type === 'speed_fast' ? FAST_MULTIPLIER : 1);
+	const mult =
+		obstacle.type === 'speed_slow'
+			? SLOW_MULTIPLIER
+			: obstacle.type === 'speed_fast'
+				? FAST_MULTIPLIER
+				: obstacle.type === 'speed_turbo'
+					? TURBO_MULTIPLIER
+					: 1;
+	return (stage.bpm / 15) * mult;
 }
 
 // Full-height gates affect every path on the first tick after the runner's leading edge crosses.
@@ -43,7 +63,7 @@ export function stageDurationMs(stage: Stage, percent: number): number {
 		ticks = 0,
 		speed = stage.bpm / 15;
 	for (const obstacle of stage.obstacles) {
-		if (obstacle.type !== 'speed_fast' && obstacle.type !== 'speed_normal') continue;
+		if (!isSpeedGate(obstacle.type)) continue;
 		const crossing = obstacle.x - 0.92;
 		if (crossing >= end) break;
 		while (x <= crossing && x < end) {
@@ -166,19 +186,25 @@ export class DashRun {
 			const o = obstacles[i];
 			const width = o.w ?? 1;
 			if (o.x > this.x + 2 || o.x + width < previousX - 1.25) continue;
-			if (o.type === 'ring') {
+			if (o.type === 'ring' || o.type === 'ring_flip') {
 				if (
 					!this.used[i] &&
 					(this.held || this.buffer > 0) &&
 					Math.hypot(this.x - o.x, this.y - o.y) < 1.25
 				) {
 					this.used[i] = 1;
-					this.launch(19.9, 'bounce');
+					if (o.type === 'ring_flip') {
+						this.flipGravity(5.5);
+						this.buffer = 0;
+					} else {
+						this.launch(19.9, 'bounce');
+					}
 				}
 				continue;
 			}
 			const bottom = o.y + (o.type === 'spike' ? 0.05 : o.type === 'spike_down' ? 0.44 : 0);
-			const height = o.h ?? (o.type === 'block' ? 1 : o.type === 'pad' ? 0.45 : 2.6);
+			const height =
+				o.h ?? (o.type === 'block' ? 1 : o.type === 'pad' || o.type === 'pad_flip' ? 0.45 : 2.6);
 			const spike = o.type === 'spike' || o.type === 'spike_down';
 			const left = o.x + (spike ? 0.3 : 0);
 			const right = o.x + (spike ? 0.7 : width);
@@ -210,13 +236,25 @@ export class DashRun {
 		return true;
 	}
 
+	private flipGravity(impulse: number): void {
+		const next: 1 | -1 = this.gravity === 1 ? -1 : 1;
+		this.gravity = next;
+		this.vy = -impulse * next;
+		this.grounded = false;
+		this.effect = 'flip';
+	}
+
 	private activate(obstacle: Obstacle): void {
-		if (obstacle.type === 'speed_fast' || obstacle.type === 'speed_normal') {
+		if (isSpeedGate(obstacle.type)) {
 			this.speed = portalSpeed(this.stage, obstacle);
 			return;
 		}
 		if (obstacle.type === 'pad') {
 			this.launch(25, 'bounce');
+			return;
+		}
+		if (obstacle.type === 'pad_flip') {
+			this.flipGravity(6.5);
 			return;
 		}
 		const next = obstacle.type === 'portal_up' ? -1 : 1;
