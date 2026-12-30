@@ -119,18 +119,20 @@ const CAMPAIGN_SCRIPTS: Readonly<Record<string, readonly ScriptBeat[]>> = {
 	// Sector 5: Ion Storm Gauntlet
 	'4:0': [
 		...vWedge('interceptor', 7),
-		...diveLine('swarmer', 6),
-		...pincerPair('sniper', 2),
-		...pincerPair('gunship', 2)
+		...diveLine('dart', 4),
+		...pincerPair('sentinel', 2),
+		...pincerPair('sniper', 2)
 	],
 	'4:1': [
 		...sineRibbon('gunship', 5, 0.18),
+		...pincerPair('minelayer', 2),
 		{ kind: 'carrier', nx: 0.28, pathKind: 'default' },
 		{ kind: 'carrier', nx: 0.72, pathKind: 'default' },
 		...diveLine('swarmer', 8)
 	],
 	'4:2': [
 		...pincerPair('interceptor', 4),
+		...pincerPair('sentinel', 2),
 		...pincerPair('gunship', 2),
 		...pincerPair('sniper', 2),
 		{ kind: 'carrier', nx: 0.5, pathKind: 'default' }
@@ -138,12 +140,14 @@ const CAMPAIGN_SCRIPTS: Readonly<Record<string, readonly ScriptBeat[]>> = {
 	// Sector 6: Singularity Nexus
 	'5:0': [
 		...vWedge('interceptor', 7),
+		...diveLine('dart', 5),
+		...pincerPair('sentinel', 2),
 		...pincerPair('sniper', 2),
-		...pincerPair('gunship', 2),
 		{ kind: 'carrier', nx: 0.5, pathKind: 'default' }
 	],
 	'5:1': [
 		...diveLine('swarmer', 8),
+		...pincerPair('minelayer', 2),
 		...pincerPair('gunship', 3),
 		...pincerPair('sniper', 2),
 		{ kind: 'carrier', nx: 0.3, pathKind: 'default' },

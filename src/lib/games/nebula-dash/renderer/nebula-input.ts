@@ -67,6 +67,8 @@ export class NebulaInputController {
 	private prevPadDash = false;
 	private prevPadEmp = false;
 	private prevPadCycle = false;
+	private prevPadBomb = false;
+	private prevPadUlt = false;
 
 	private readonly frame: MutableNebulaInputFrame = {
 		moveX: 0,
@@ -284,12 +286,18 @@ export class NebulaInputController {
 			const pDash = Boolean(pad.buttons[1]?.pressed || pad.buttons[4]?.pressed);
 			const pEmp = Boolean(pad.buttons[3]?.pressed || pad.buttons[5]?.pressed);
 			const pCycle = Boolean(pad.buttons[2]?.pressed);
+			const pBomb = Boolean(pad.buttons[6]?.pressed);
+			const pUlt = Boolean(pad.buttons[8]?.pressed || pad.buttons[9]?.pressed);
 			if (pDash && !this.prevPadDash) this.queuedDash = true;
 			if (pEmp && !this.prevPadEmp) this.queuedEmp = true;
 			if (pCycle && !this.prevPadCycle) this.queuedCycleDelta = 1;
+			if (pBomb && !this.prevPadBomb) this.queuedBomb = true;
+			if (pUlt && !this.prevPadUlt) this.queuedUltimate = true;
 			this.prevPadDash = pDash;
 			this.prevPadEmp = pEmp;
 			this.prevPadCycle = pCycle;
+			this.prevPadBomb = pBomb;
+			this.prevPadUlt = pUlt;
 			break;
 		}
 
