@@ -26,14 +26,15 @@
 
 	let leftActive = $state(false);
 	let rightActive = $state(false);
+	let analogSteer = $state(0);
+	let steerPointerId: number | null = null;
+	let steerPadEl: HTMLDivElement | null = null;
 	let throttleActive = $state(false);
 	let brakeActive = $state(false);
 	let driftActive = $state(false);
 	let rewindActive = $state(false);
 
 	const pointers = {
-		left: new Set<number>(),
-		right: new Set<number>(),
 		throttle: new Set<number>(),
 		brake: new Set<number>(),
 		drift: new Set<number>()
@@ -43,13 +44,13 @@
 	type ControlKey = keyof typeof pointers;
 
 	function syncState(): void {
-		leftActive = pointers.left.size > 0;
-		rightActive = pointers.right.size > 0;
+		leftActive = analogSteer < -0.1;
+		rightActive = analogSteer > 0.1;
 		throttleActive = pointers.throttle.size > 0;
 		brakeActive = pointers.brake.size > 0;
 		driftActive = pointers.drift.size > 0;
 
-		const steer = (rightActive ? 1 : 0) - (leftActive ? 1 : 0);
+		const steer = analogSteer;
 		const throttle = throttleActive ? 1 : 0;
 		const brake = brakeActive ? 1 : 0;
 		const handbrake = driftActive;
@@ -59,6 +60,38 @@
 		} else {
 			onTouchChange({ throttle, brake, steer, handbrake });
 		}
+	}
+
+	function updateSteerFromEvent(event: PointerEvent): void {
+		if (!steerPadEl) return;
+		const rect = steerPadEl.getBoundingClientRect();
+		if (rect.width <= 0) return;
+		const norm = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+		const clamped = Math.max(-1, Math.min(1, norm));
+		analogSteer = Math.abs(clamped) < 0.08 ? 0 : clamped;
+		syncState();
+	}
+
+	function handleSteerDown(event: PointerEvent): void {
+		event.preventDefault();
+		if (steerPointerId !== null) return;
+		steerPointerId = event.pointerId;
+		if (steerPadEl) trySetPointerCapture(steerPadEl, event.pointerId);
+		updateSteerFromEvent(event);
+	}
+
+	function handleSteerMove(event: PointerEvent): void {
+		if (steerPointerId !== event.pointerId) return;
+		event.preventDefault();
+		updateSteerFromEvent(event);
+	}
+
+	function handleSteerUp(event: PointerEvent): void {
+		if (steerPointerId !== event.pointerId) return;
+		event.preventDefault();
+		steerPointerId = null;
+		analogSteer = 0;
+		syncState();
 	}
 
 	function handleDown(key: ControlKey, event: PointerEvent): void {
@@ -140,17 +173,24 @@
 				</button>
 			{/if}
 		</div>
-		<div class="flex items-center gap-2">
+		<div
+			bind:this={steerPadEl}
+			role="group"
+			aria-label="Steering Pad"
+			class="flex items-center gap-2"
+			style="touch-action: none;"
+			onpointerdown={handleSteerDown}
+			onpointermove={handleSteerMove}
+			onpointerup={handleSteerUp}
+			onpointercancel={handleSteerUp}
+			onlostpointercapture={handleSteerUp}
+		>
 			<button
 				type="button"
 				data-testid="touch-steer-left"
 				aria-label="Steer Left"
 				aria-pressed={leftActive}
-				onpointerdown={(e) => handleDown('left', e)}
-				onpointerup={(e) => handleUp('left', e)}
-				onpointercancel={(e) => handleUp('left', e)}
-				onlostpointercapture={(e) => handleUp('left', e)}
-				class={`flex h-14 w-14 items-center justify-center rounded-xl border text-lg font-bold backdrop-blur-md transition-colors ${
+				class={`pointer-events-none flex h-14 w-14 items-center justify-center rounded-xl border text-lg font-bold backdrop-blur-md transition-colors ${
 					leftActive
 						? 'border-[#b92b27] bg-[#b92b27] text-white'
 						: 'border-(--ka-hud-border) bg-(--ka-hud-panel) text-(--ka-hud-ink)'
@@ -163,11 +203,7 @@
 				data-testid="touch-steer-right"
 				aria-label="Steer Right"
 				aria-pressed={rightActive}
-				onpointerdown={(e) => handleDown('right', e)}
-				onpointerup={(e) => handleUp('right', e)}
-				onpointercancel={(e) => handleUp('right', e)}
-				onlostpointercapture={(e) => handleUp('right', e)}
-				class={`flex h-14 w-14 items-center justify-center rounded-xl border text-lg font-bold backdrop-blur-md transition-colors ${
+				class={`pointer-events-none flex h-14 w-14 items-center justify-center rounded-xl border text-lg font-bold backdrop-blur-md transition-colors ${
 					rightActive
 						? 'border-[#b92b27] bg-[#b92b27] text-white'
 						: 'border-(--ka-hud-border) bg-(--ka-hud-panel) text-(--ka-hud-ink)'
