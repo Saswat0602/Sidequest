@@ -38,6 +38,7 @@ export interface ViewportHandle {
 	) => void;
 	setAtmosphere: (definition: TrackDefinition, atmosphere: TrackAtmosphereMode) => void;
 	setGantryLights: (count: number) => void;
+	updateSunShadowFocus?: (x: number, y: number, z: number) => void;
 	resize: (width: number, height: number) => void;
 	render: () => void;
 	compile: () => void;
@@ -152,66 +153,47 @@ export function createViewport(
 		calibrationStage = null;
 	};
 
-	const fitSunShadowToTrack = (index: TrackSpatialIndex, definition: TrackDefinition): void => {
-		let minX = Infinity;
-		let maxX = -Infinity;
-		let minY = Infinity;
-		let maxY = -Infinity;
-		let minZ = Infinity;
-		let maxZ = -Infinity;
-		const pad = index.barrierHalfWidth + 14;
-		for (let i = 0; i < 64; i += 1) {
-			const s = index.spline.sampleAt(i / 64);
-			if (s.position.x < minX) minX = s.position.x;
-			if (s.position.x > maxX) maxX = s.position.x;
-			if (s.position.y < minY) minY = s.position.y;
-			if (s.position.y > maxY) maxY = s.position.y;
-			if (s.position.z < minZ) minZ = s.position.z;
-			if (s.position.z > maxZ) maxZ = s.position.z;
-		}
-		const cx = (minX + maxX) * 0.5;
-		const cy = (minY + maxY) * 0.5;
-		const cz = (minZ + maxZ) * 0.5;
-		sunLight.target.position.set(cx, cy, cz);
-		sunLight.target.updateMatrixWorld();
+	let sunOffsetX = 55;
+	let sunOffsetY = 90;
+	let sunOffsetZ = 40;
+	let lastShadowSnapX = Infinity;
+	let lastShadowSnapZ = Infinity;
 
-		const [sx, sy, sz] = definition.lighting.sunPosition;
-		sunLight.position.set(cx + sx, cy + Math.max(sy, 110), cz + sz);
+	const updateSunShadowFocus = (x: number, y: number, z: number): void => {
+		if (!quality.directionalShadows || disposed) return;
+		const half = 34;
+		const texel = (half * 2) / Math.max(1, quality.shadowMapSize);
+		const snapX = Math.round(x / texel) * texel;
+		const snapZ = Math.round(z / texel) * texel;
+		if (snapX === lastShadowSnapX && snapZ === lastShadowSnapZ) return;
+		lastShadowSnapX = snapX;
+		lastShadowSnapZ = snapZ;
+
+		sunLight.target.position.set(snapX, y, snapZ);
+		sunLight.target.updateMatrixWorld();
+		sunLight.position.set(snapX + sunOffsetX, y + sunOffsetY, snapZ + sunOffsetZ);
 		sunLight.updateMatrixWorld();
 
-		if (!quality.directionalShadows) return;
-		const lightWorld = new THREE.Matrix4()
-			.lookAt(sunLight.position, sunLight.target.position, new THREE.Vector3(0, 1, 0))
-			.setPosition(sunLight.position);
-		const invLight = lightWorld.invert();
-		const corner = new THREE.Vector3();
-		let lMinX = Infinity;
-		let lMaxX = -Infinity;
-		let lMinY = Infinity;
-		let lMaxY = -Infinity;
-		let lMinZ = Infinity;
-		let lMaxZ = -Infinity;
-		for (const x of [minX - pad, maxX + pad]) {
-			for (const y of [minY - 6, maxY + 24]) {
-				for (const z of [minZ - pad, maxZ + pad]) {
-					corner.set(x, y, z).applyMatrix4(invLight);
-					if (corner.x < lMinX) lMinX = corner.x;
-					if (corner.x > lMaxX) lMaxX = corner.x;
-					if (corner.y < lMinY) lMinY = corner.y;
-					if (corner.y > lMaxY) lMaxY = corner.y;
-					if (corner.z < lMinZ) lMinZ = corner.z;
-					if (corner.z > lMaxZ) lMaxZ = corner.z;
-				}
-			}
-		}
 		const cam = sunLight.shadow.camera;
-		cam.left = lMinX - 8;
-		cam.right = lMaxX + 8;
-		cam.bottom = lMinY - 8;
-		cam.top = lMaxY + 8;
-		cam.near = Math.max(1, -lMaxZ - 20);
-		cam.far = Math.max(cam.near + 50, -lMinZ + 40);
+		cam.left = -half;
+		cam.right = half;
+		cam.bottom = -half;
+		cam.top = half;
+		cam.near = 10;
+		cam.far = Math.max(180, sunOffsetY * 2.6);
 		cam.updateProjectionMatrix();
+	};
+
+	const fitSunShadowToTrack = (index: TrackSpatialIndex, definition: TrackDefinition): void => {
+		const [sx, sy, sz] = definition.lighting.sunPosition;
+		const norm = Math.hypot(sx, sy, sz) || 1;
+		sunOffsetX = (sx / norm) * 110;
+		sunOffsetY = Math.max(55, (sy / norm) * 110);
+		sunOffsetZ = (sz / norm) * 110;
+		lastShadowSnapX = Infinity;
+		lastShadowSnapZ = Infinity;
+		const start = index.spline.sampleAt(0);
+		updateSunShadowFocus(start.position.x, start.position.y, start.position.z);
 	};
 
 	const applyLightingAndSky = (
@@ -365,6 +347,7 @@ export function createViewport(
 		mountTrack,
 		setAtmosphere,
 		setGantryLights: (count: number) => activeTrack?.setGantryLights(count),
+		updateSunShadowFocus,
 		resize,
 		render,
 		compile,

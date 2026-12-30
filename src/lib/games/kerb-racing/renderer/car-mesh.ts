@@ -26,7 +26,10 @@ interface MaterialGeometryBucket {
 	castShadow: boolean;
 }
 
-function createContactShadowTexture(): THREE.CanvasTexture | null {
+let sharedContactShadowTex: THREE.CanvasTexture | null = null;
+
+function getSharedContactShadowTexture(): THREE.CanvasTexture | null {
+	if (sharedContactShadowTex) return sharedContactShadowTex;
 	if (typeof document === 'undefined') return null;
 	const canvas = document.createElement('canvas');
 	canvas.width = 64;
@@ -44,6 +47,7 @@ function createContactShadowTexture(): THREE.CanvasTexture | null {
 	const tex = new THREE.CanvasTexture(canvas);
 	tex.flipY = false;
 	tex.colorSpace = THREE.SRGBColorSpace;
+	sharedContactShadowTex = tex;
 	return tex;
 }
 
@@ -307,9 +311,8 @@ export function createCarMesh(
 		headlightBeamGroup.visible = Boolean(options.nightLights);
 		group.add(headlightBeamGroup);
 
-		// Radial ground contact shadow directly beneath chassis (used on all tiers)
-		const shadowTex = createContactShadowTexture();
-		if (shadowTex) textures.push(shadowTex);
+		// Radial ground contact shadow directly beneath chassis (shared single texture across grid)
+		const shadowTex = getSharedContactShadowTexture();
 		const shadowGeo = new THREE.PlaneGeometry(2.4, 4.9);
 		shadowGeo.rotateX(-Math.PI / 2);
 		const shadowMat = new THREE.MeshBasicMaterial({

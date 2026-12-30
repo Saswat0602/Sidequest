@@ -209,6 +209,7 @@
 			aiScratch
 		});
 		cameraRig.update(viewport.camera, renderPlayer, deltaSeconds);
+		viewport.updateSunShadowFocus?.(renderPlayer.x, renderPlayer.y, renderPlayer.z);
 		if (!session.countdownActive && !session.rewinding) {
 			meshes.fxPool?.emitFromVehicle(session.vehicle, hitBarrierEdge, deltaSeconds);
 		}
