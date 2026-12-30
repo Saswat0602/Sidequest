@@ -214,6 +214,7 @@ export interface PlayerState {
 	phaseDodge?: number;
 	executeBonus?: number;
 	deathAoeRatio?: number;
+	bonusDrones?: number;
 	modules: Record<ModuleId, number>;
 	shopLevels: Record<ShopUpgradeId, number>;
 	powerups: Record<ActivePowerupId, number>;

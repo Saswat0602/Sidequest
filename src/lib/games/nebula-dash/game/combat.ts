@@ -206,6 +206,13 @@ function hitBossTurret(
 	return true;
 }
 
+const statusScratch = {
+	armorMeltStacks: 0,
+	armorMeltTimer: 0,
+	burnTimer: 0,
+	burnDps: 0
+};
+
 export function stepPlayerBullets(
 	pools: NebulaPools,
 	player: PlayerState,
@@ -268,28 +275,26 @@ export function stepPlayerBullets(
 					e.chillTimer = 2.4;
 					e.chillFactor = Math.min(0.6, 0.28 + (b.cryo - 1) * 0.12);
 				}
-				const status = {
-					armorMeltStacks: e.armorMeltStacks ?? 0,
-					armorMeltTimer: e.armorMeltTimer ?? 0,
-					burnTimer: e.burnTimer ?? 0,
-					burnDps: e.burnDps ?? 0
-				};
+				statusScratch.armorMeltStacks = e.armorMeltStacks ?? 0;
+				statusScratch.armorMeltTimer = e.armorMeltTimer ?? 0;
+				statusScratch.burnTimer = e.burnTimer ?? 0;
+				statusScratch.burnDps = e.burnDps ?? 0;
 				if (b.specialTag === 'armor_melt') {
-					const prevStacks = status.armorMeltStacks;
-					applyArmorMelt(status);
-					if (status.armorMeltStacks > prevStacks && (e.popupCooldown ?? 0) <= 0) {
+					const prevStacks = statusScratch.armorMeltStacks;
+					applyArmorMelt(statusScratch);
+					if (statusScratch.armorMeltStacks > prevStacks && (e.popupCooldown ?? 0) <= 0) {
 						e.popupCooldown = 0.45;
 						spawnFloatingText(pools, e.x, e.y - e.radius * 0.5, 'MELT', '#dfb062', 0.78);
 					}
 				}
-				if (b.specialTag === 'burn_dot') applyIgniteBurn(status, b.damage * 0.35);
-				e.armorMeltStacks = status.armorMeltStacks;
-				e.armorMeltTimer = status.armorMeltTimer;
-				e.burnTimer = status.burnTimer;
-				e.burnDps = status.burnDps;
+				if (b.specialTag === 'burn_dot') applyIgniteBurn(statusScratch, b.damage * 0.35);
+				e.armorMeltStacks = statusScratch.armorMeltStacks;
+				e.armorMeltTimer = statusScratch.armorMeltTimer;
+				e.burnTimer = statusScratch.burnTimer;
+				e.burnDps = statusScratch.burnDps;
 				const baseMitigated = applySentinelShieldMitigation(
 					e.kind,
-					b.damage * getArmorMeltMultiplier(status),
+					b.damage * getArmorMeltMultiplier(statusScratch),
 					b.pierce > 0
 				);
 				const executeMult =
@@ -327,7 +332,7 @@ function steerHomingBullet(b: BulletSlot, pools: NebulaPools, dt: number, rng: (
 	let best = Infinity;
 	for (let i = 0; i < pools.enemies.length; i += 1) {
 		const e = pools.enemies[i];
-		if (!e.active || e.pendingKill) continue;
+		if (!e.active || e.pendingKill || (e.isBoss && isBossInvulnerable(e))) continue;
 		const d2 = distSq(b.x, b.y, e.x, e.y);
 		if (d2 < best) {
 			best = d2;
@@ -394,7 +399,8 @@ export function stepEnemyBulletsAndBeams(
 			const proj = px * dx + py * dy;
 			if (proj > 0 && proj < 1200) {
 				const perp = Math.abs(px * dy - py * dx);
-				if (perp < bm.width * 0.5 + player.radius * 0.65) {
+				const beamHurtbox = PLAYER_HURTBOX_RADIUS * (player.hitboxScale ?? 1.0);
+				if (perp < bm.width * 0.5 + beamHurtbox) {
 					onPlayerHit(22);
 				}
 			}
@@ -402,19 +408,17 @@ export function stepEnemyBulletsAndBeams(
 		}
 	}
 
-	const droneCount = player.modules.drone;
+	const droneCount = Math.min(4, player.modules.drone + (player.bonusDrones ?? 0));
 	for (let i = 0; i < pools.enemies.length; i += 1) {
 		const e = pools.enemies[i];
 		if (!e.active || e.pendingKill) continue;
 		if ((e.popupCooldown ?? 0) > 0) e.popupCooldown = Math.max(0, (e.popupCooldown ?? 0) - dt);
 		if ((e.armorMeltTimer ?? 0) > 0 || (e.burnTimer ?? 0) > 0) {
-			const status = {
-				armorMeltStacks: e.armorMeltStacks ?? 0,
-				armorMeltTimer: e.armorMeltTimer ?? 0,
-				burnTimer: e.burnTimer ?? 0,
-				burnDps: e.burnDps ?? 0
-			};
-			stepEnemySpecialStatus(status, dt, (dmg) => {
+			statusScratch.armorMeltStacks = e.armorMeltStacks ?? 0;
+			statusScratch.armorMeltTimer = e.armorMeltTimer ?? 0;
+			statusScratch.burnTimer = e.burnTimer ?? 0;
+			statusScratch.burnDps = e.burnDps ?? 0;
+			stepEnemySpecialStatus(statusScratch, dt, (dmg) => {
 				if (dmg > 0) {
 					markEnemyDamaged(e, dmg, '#d98c5a', pools, rng, ev, false);
 					if ((e.popupCooldown ?? 0) <= 0 && e.active && !e.pendingKill) {
@@ -423,10 +427,10 @@ export function stepEnemyBulletsAndBeams(
 					}
 				}
 			});
-			e.armorMeltStacks = status.armorMeltStacks;
-			e.armorMeltTimer = status.armorMeltTimer;
-			e.burnTimer = status.burnTimer;
-			e.burnDps = status.burnDps;
+			e.armorMeltStacks = statusScratch.armorMeltStacks;
+			e.armorMeltTimer = statusScratch.armorMeltTimer;
+			e.burnTimer = statusScratch.burnTimer;
+			e.burnDps = statusScratch.burnDps;
 		}
 	}
 	for (let i = 0; i < pools.enemyBullets.length; i += 1) {

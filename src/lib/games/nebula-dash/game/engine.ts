@@ -437,6 +437,7 @@ export class NebulaSimulation {
 		const autoWingDrones =
 			FLEET_SHIPS[this.economy.activeFleetShip].permanentDrones +
 			(this.economy.weaponPowerLevel >= 3 ? 2 : 0);
+		this.player.bonusDrones = autoWingDrones;
 		fireAuxiliaryWeapons(
 			this.player,
 			this.stats,

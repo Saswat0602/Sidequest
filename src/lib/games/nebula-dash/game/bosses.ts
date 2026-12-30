@@ -152,6 +152,7 @@ export function cancelEnemyBulletsForBoss(
 		eb.active = false;
 		cleared += 1;
 	}
+	pools.clearPool(pools.beams);
 	void color;
 	return cleared;
 }
