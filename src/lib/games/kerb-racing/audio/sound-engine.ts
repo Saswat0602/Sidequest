@@ -237,6 +237,8 @@ export function createSoundEngine(audio: PlatformAudioHandle = platformAudio): S
 		playToneBurst(1175, 1175, 0.2, 0.22, 0.16);
 	};
 
+	let lastGear = 1;
+
 	const update = (telemetry: AudioTelemetry): void => {
 		if (
 			!ctx ||
@@ -283,9 +285,18 @@ export function createSoundEngine(audio: PlatformAudioHandle = platformAudio): S
 		kerbOsc.frequency.setTargetAtTime(34 + clamp(telemetry.speedMps, 0, 60) * 0.48, now, 0.03);
 		kerbGain.gain.setTargetAtTime(kerbLevel, now, 0.025);
 
-		// Tyre screech tied to slip angle & braking lock-up on asphalt/kerb grip surfaces
+		// Gearshift pop/crackle on upshift/downshift at speed
+		if (telemetry.gear !== lastGear) {
+			if (telemetry.gear > 0 && lastGear > 0 && telemetry.speedMps > 5) {
+				playToneBurst(185, 76, 0.055, 0.08);
+			}
+			lastGear = telemetry.gear;
+		}
+
+		// Tyre screech on grip surfaces; crunchy low-band gravel/grass roar off-track
 		const slipMag = Math.abs(telemetry.slipAngle);
 		const onGripSurface = telemetry.surface === 'asphalt' || onRumble || onFlatKerb;
+		const onOffTrack = telemetry.surface === 'grass' || telemetry.surface === 'gravel';
 		const slipIntensity =
 			telemetry.speedMps > 4.0 && onGripSurface && slipMag > 0.14
 				? clamp((slipMag - 0.14) / 0.45, 0, 1)
@@ -293,14 +304,28 @@ export function createSoundEngine(audio: PlatformAudioHandle = platformAudio): S
 		const brakeLockup = (telemetry.brake ?? 0) > 0.7 && telemetry.speedMps > 12 && onGripSurface;
 		const lockupIntensity = brakeLockup ? clamp(((telemetry.brake ?? 0) - 0.7) / 0.3, 0.35, 1) : 0;
 		const screechIntensity = Math.max(slipIntensity, lockupIntensity);
-		if (screechFilter) {
-			screechFilter.frequency.setTargetAtTime(
-				960 + clamp(telemetry.speedMps, 0, 65) * 14 + screechIntensity * 480,
-				now,
-				0.03
-			);
+		if (onOffTrack && telemetry.speedMps > 2.5) {
+			const offTrackIntensity = clamp((telemetry.speedMps - 2.5) / 30, 0.15, 0.9);
+			if (screechFilter) {
+				screechFilter.frequency.setTargetAtTime(
+					telemetry.surface === 'gravel'
+						? 340 + clamp(telemetry.speedMps, 0, 45) * 6
+						: 210 + clamp(telemetry.speedMps, 0, 45) * 4,
+					now,
+					0.03
+				);
+			}
+			screechGain.gain.setTargetAtTime(offTrackIntensity * 0.2, now, 0.03);
+		} else {
+			if (screechFilter) {
+				screechFilter.frequency.setTargetAtTime(
+					960 + clamp(telemetry.speedMps, 0, 65) * 14 + screechIntensity * 480,
+					now,
+					0.03
+				);
+			}
+			screechGain.gain.setTargetAtTime(screechIntensity * 0.22, now, 0.03);
 		}
-		screechGain.gain.setTargetAtTime(screechIntensity * 0.22, now, 0.03);
 
 		if (telemetry.hitBarrierEdge && telemetry.speedMps > 3) {
 			const impactGain = clamp(telemetry.speedMps / 40, 0.08, 0.35);
