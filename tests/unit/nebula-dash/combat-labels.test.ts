@@ -24,6 +24,7 @@ vi.mock('pixi.js', () => ({
 import { BitmapText } from 'pixi.js';
 import {
 	acquireCombatLabelFont,
+	COMBAT_LABEL_CHARS,
 	NebulaCombatLabels
 } from '#lib/games/nebula-dash/renderer/pixi-labels.js';
 
@@ -73,4 +74,10 @@ it('keeps the font installed until its last scene releases it', () => {
 		releaseSecond();
 	}
 	expect(font.uninstall).toHaveBeenCalledExactlyOnceWith('NebulaCombatLabels');
+});
+
+it('includes glyphs required for GRAZE!, PARRY!, crits, and SHD pickups', () => {
+	for (const ch of ['!', '◈', '+', '-', '×', '%', ' ']) {
+		expect(COMBAT_LABEL_CHARS).toContain(ch);
+	}
 });

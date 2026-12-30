@@ -8,11 +8,13 @@ const LABEL_FONT = 'NebulaCombatLabels';
 const LABEL_SIZE = 15;
 let fontUsers = 0;
 
+export const COMBAT_LABEL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 +-!◈·/:%.×';
+
 export function acquireCombatLabelFont(): () => void {
 	if (fontUsers === 0) {
 		BitmapFont.install({
 			name: LABEL_FONT,
-			chars: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 +-',
+			chars: COMBAT_LABEL_CHARS,
 			resolution: 2,
 			skipKerning: true,
 			style: {

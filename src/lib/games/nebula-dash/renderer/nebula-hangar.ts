@@ -216,11 +216,13 @@ export class NebulaHangarOverlay {
 			card.btn.classList.remove('hidden');
 			card.id = id;
 			const spec = MODULES[id];
-			const nextRank = Math.min(spec.maxRank, player.modules[id] + 1);
+			const currentRank = player.modules[id];
+			const nextRank = Math.min(spec.maxRank, currentRank + 1);
 			card.titleEl.textContent = spec.name;
 			const chosen = summary.selectedDraftModule === id;
 			card.rankEl.textContent = chosen ? `R${nextRank} · PICKED` : `R${nextRank}`;
-			card.descEl.textContent = spec.describe(nextRank);
+			// MODULES[id].describe(r) expects current rank r and formats the (r -> r+1) gain.
+			card.descEl.textContent = spec.describe(currentRank);
 			card.btn.disabled = false;
 			card.btn.dataset.selected = chosen ? 'true' : 'false';
 			card.btn.style.borderColor = chosen ? '#68c3c9' : '';
