@@ -3,7 +3,6 @@ import { getCarSpec, getLivery, type CarId } from '#lib/games/kerb-racing/physic
 import { VEHICLE_CONSTANTS } from '#lib/games/kerb-racing/physics/constants.js';
 import {
 	higherMedal,
-	isTrackUnlocked,
 	mergeCareerData,
 	evaluateMedal,
 	summarizeCareerProgress
@@ -112,7 +111,7 @@ function deriveVerifiedRecords(
 	}
 
 	for (const track of TRACK_CATALOG) {
-		if (!isTrackUnlocked(track, TRACK_CATALOG, records)) continue;
+		// All circuits are open in Free Play, matching LevelSelect UI and validateScore.
 		const safeIncomingLaps = Math.min(
 			MAX_TRACK_LAPS,
 			Math.max(0, Math.floor(incoming.records[track.id]?.completedLaps ?? 0))
@@ -140,9 +139,7 @@ function reconcileKerbState(
 		parsedExisting && isLegacyExisting ? grandfatherLegacyKerbSave(parsedExisting) : parsedExisting;
 	const records = deriveVerifiedRecords(existing, incoming, scores);
 	const targetTrack = getTrackById(incoming.selectedTrackId);
-	const selectedTrackId = isTrackUnlocked(targetTrack, TRACK_CATALOG, records)
-		? targetTrack.id
-		: TRACK_CATALOG[0].id;
+	const selectedTrackId = targetTrack.id;
 
 	// Economy fields strictly come from existing authoritative state (never incoming client PUT).
 	const wallet = existing?.wallet ?? createDefaultKerbWallet();
@@ -222,14 +219,8 @@ export const kerbRacingServerPlugin: GameServerPlugin = {
 	extractMetrics(state: Record<string, unknown>) {
 		return extractKerbMetrics(parseCareerSave(JSON.stringify(state), TRACK_CATALOG), TRACK_CATALOG);
 	},
-	progressRecordLimits(state) {
-		const { records } = parseCareerSave(JSON.stringify(state), TRACK_CATALOG);
-		return Object.fromEntries(
-			TRACK_CATALOG.map((track) => [
-				track.id,
-				isTrackUnlocked(track, TRACK_CATALOG, records) ? MAX_TRACK_LAPS : 0
-			])
-		);
+	progressRecordLimits() {
+		return Object.fromEntries(TRACK_CATALOG.map((track) => [track.id, MAX_TRACK_LAPS]));
 	},
 
 	validateScore(raw: unknown): ValidatedScoreInput | null {

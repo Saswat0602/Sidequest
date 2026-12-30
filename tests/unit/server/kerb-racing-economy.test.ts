@@ -131,4 +131,23 @@ describe('Kerb Racing server plugin economy, anti-spoof & legacy migration', () 
 		expect(denied.ok).toBe(false);
 		if (!denied.ok) expect(denied.status).toBe(409);
 	});
+
+	it('preserves Free Play selectedTrackId and completedLaps across all 6 circuits', () => {
+		const base = createDefaultCareerSave(TRACK_CATALOG);
+		const freePlay = {
+			...base,
+			selectedTrackId: 'suzuka-esses',
+			records: {
+				...base.records,
+				'suzuka-esses': { bestLapSeconds: null, medal: 'none', completedLaps: 4 }
+			}
+		};
+		const reconciled = kerbRacingServerPlugin.reconcileState!(freePlay, null, []);
+		expect(reconciled.state.selectedTrackId).toBe('suzuka-esses');
+		const recs = reconciled.state.records as Record<string, { completedLaps: number }>;
+		expect(recs['suzuka-esses'].completedLaps).toBe(4);
+
+		const limits = kerbRacingServerPlugin.progressRecordLimits?.(reconciled.state);
+		expect(limits?.['suzuka-esses']).toBe(100_000);
+	});
 });
