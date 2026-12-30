@@ -172,7 +172,11 @@ export class RaceSession {
 			this.definition.parTimes.silver,
 			this.tuning.car.topSpeedScale
 		);
-		this.racingLine = new RacingLineProfile(this.trackIndex);
+		this.racingLine = new RacingLineProfile(this.trackIndex, 256, {
+			maxStraightSpeed: Math.max(58, this.tuning.car.gearTopSpeeds[5] * 0.96),
+			safeLatAccel: 14.5 * Math.min(1.4, this.tuning.car.gripScale),
+			baseBrakeDecel: 15.8 * Math.min(1.5, this.tuning.car.brakeScale)
+		});
 		this.timing = new LapTimer();
 
 		this.playerEntry = createRaceEntrant('player', 'You', true, playerLiveryHex, 1, 0);

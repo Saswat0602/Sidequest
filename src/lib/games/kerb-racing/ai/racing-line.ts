@@ -35,6 +35,12 @@ function smoothRing(src: Float64Array, dst: Float64Array): void {
 	src.set(dst);
 }
 
+export interface RacingLineCarProfile {
+	readonly maxStraightSpeed?: number;
+	readonly safeLatAccel?: number;
+	readonly baseBrakeDecel?: number;
+}
+
 /**
  * Pre-computed closed-loop racing line and curvature speed profile for AI drivers.
  * Uses fixed typed arrays so 60 Hz runtime queries allocate zero heap objects.
@@ -47,7 +53,7 @@ export class RacingLineProfile {
 	private readonly targetDs: Float64Array;
 	private readonly targetSpeeds: Float64Array;
 
-	constructor(trackIndex: TrackSpatialIndex, binCount = 256) {
+	constructor(trackIndex: TrackSpatialIndex, binCount = 256, carProfile?: RacingLineCarProfile) {
 		if (!Number.isInteger(binCount) || binCount < 32) {
 			throw new RangeError('binCount must be an integer >= 32');
 		}
@@ -78,9 +84,9 @@ export class RacingLineProfile {
 			smoothRing(this.targetDs, scratchA);
 		}
 
-		const safeLatAccel = 14.5;
+		const safeLatAccel = carProfile?.safeLatAccel ?? 14.5;
 		const minCornerSpeed = 13.5;
-		const maxStraightSpeed = 62.0;
+		const maxStraightSpeed = carProfile?.maxStraightSpeed ?? 62.0;
 
 		for (let i = 0; i < binCount; i += 1) {
 			const prevK = Math.abs(this.curvatures[(i - 1 + binCount) % binCount]);
@@ -94,7 +100,7 @@ export class RacingLineProfile {
 
 		// Two backward passes around the closed ring enforce realistic braking zones before hairpins
 		const dsMeters = this.trackLength / binCount;
-		const baseBrakeDecel = 15.8;
+		const baseBrakeDecel = carProfile?.baseBrakeDecel ?? 15.8;
 		for (let pass = 0; pass < 2; pass += 1) {
 			for (let i = binCount - 1; i >= 0; i -= 1) {
 				const nextIdx = (i + 1) % binCount;

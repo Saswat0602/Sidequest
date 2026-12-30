@@ -165,42 +165,64 @@ function wrapAngle(angle: number): number {
 	return a;
 }
 
-function computeAvoidanceOffset(
+const avoidOut = { offset: 0, blockedFactor: 1 };
+
+function computeAvoidanceAndSpacing(
+	runtime: AiDriverRuntime,
 	vehicle: VehicleState,
 	allVehicles: readonly VehicleState[],
 	trackIndex: TrackSpatialIndex
-): number {
+): void {
 	const totalLen = trackIndex.totalLength;
 	const safeRoadHalf = Math.max(1.5, trackIndex.definition.roadHalfWidth - 1.4);
-	let closestAhead = 22;
+	const aggression = runtime.spec.aggression;
+	const maxLook = 18 + aggression * 10;
+	const passMargin = 2.35 + (1 - aggression) * 0.55;
+	let closestAhead = maxLook;
 	let desiredOffset = 0;
+	let blockedFactor = 1;
 
 	for (let i = 0; i < allVehicles.length; i += 1) {
 		const other = allVehicles[i];
 		if (other === vehicle) continue;
 
-		const aheadMeters = wrapS(other.trackS - vehicle.trackS) * totalLen;
-		if (aheadMeters <= 0.6 || aheadMeters >= closestAhead) continue;
+		let aheadMeters = wrapS(other.trackS - vehicle.trackS) * totalLen;
+		if (aheadMeters > totalLen * 0.5) aheadMeters -= totalLen;
+		if (aheadMeters < -2.6 || aheadMeters >= maxLook) continue;
 
 		const latGap = other.trackD - vehicle.trackD;
-		if (Math.abs(latGap) < 2.6) {
+		const absLat = Math.abs(latGap);
+		// Side-by-side radar: nudge away gently instead of merging into overlapped rival
+		if (aheadMeters <= 0.6 && absLat < passMargin + 0.35) {
+			desiredOffset = latGap >= 0 ? -passMargin : passMargin;
+			continue;
+		}
+		if (aheadMeters > 0.6 && aheadMeters < closestAhead && absLat < passMargin + 0.15) {
 			closestAhead = aheadMeters;
-			const passRightD = other.trackD + 2.75;
-			const passLeftD = other.trackD - 2.75;
+			const passRightD = other.trackD + passMargin;
+			const passLeftD = other.trackD - passMargin;
 			const rightClear = passRightD <= safeRoadHalf;
 			const leftClear = passLeftD >= -safeRoadHalf;
 
 			if (latGap >= 0 && leftClear) {
-				desiredOffset = -2.4;
+				desiredOffset = -passMargin;
 			} else if (latGap < 0 && rightClear) {
-				desiredOffset = 2.4;
+				desiredOffset = passMargin;
+			} else if (rightClear) {
+				desiredOffset = passMargin;
 			} else {
-				desiredOffset = other.trackD > 0 ? -2.4 : 2.4;
+				desiredOffset = other.trackD > 0 ? -passMargin : passMargin;
+				// If boxed in very closely ahead, modulate speed to avoid ramming
+				const cautionDist = 7.5 + (1 - aggression) * 4.5;
+				if (aheadMeters < cautionDist) {
+					blockedFactor = Math.min(blockedFactor, clamp(aheadMeters / cautionDist, 0.55, 1));
+				}
 			}
 		}
 	}
 
-	return desiredOffset;
+	avoidOut.offset = desiredOffset;
+	avoidOut.blockedFactor = blockedFactor;
 }
 
 /**
@@ -239,8 +261,8 @@ export function stepAiControl(
 		return out;
 	}
 
-	const desiredAvoidance = computeAvoidanceOffset(vehicle, allVehicles, trackIndex);
-	runtime.overtakeOffset += (desiredAvoidance - runtime.overtakeOffset) * clamp(dt * 4.5, 0, 1);
+	computeAvoidanceAndSpacing(runtime, vehicle, allVehicles, trackIndex);
+	runtime.overtakeOffset += (avoidOut.offset - runtime.overtakeOffset) * clamp(dt * 4.5, 0, 1);
 
 	const totalLen = trackIndex.totalLength;
 	const lookaheadMeters = clamp(6.5 + vehicle.speed * 0.34, 6.5, 22.0);
@@ -272,7 +294,10 @@ export function stepAiControl(
 		}
 	}
 
-	targetSpeed *= runtime.spec.paceSkill * (runtime.difficultyScale / AI_DIFFICULTY_SCALE.pro);
+	targetSpeed *=
+		runtime.spec.paceSkill *
+		(runtime.difficultyScale / AI_DIFFICULTY_SCALE.pro) *
+		avoidOut.blockedFactor;
 	if (Math.abs(yawError) > 0.42) {
 		targetSpeed *= 0.84;
 	}

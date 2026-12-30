@@ -93,4 +93,30 @@ describe('Task 15 — AI Racing Line Profiler & Driver Controller', () => {
 		};
 		expect(timeOneLap('ace')).toBeLessThan(timeOneLap('rookie'));
 	});
+
+	it('scales RacingLineProfile speeds by car class and nudges away from side-by-side rivals', () => {
+		const track = new TrackSpatialIndex(TRACK_CATALOG[0]);
+		const gt3Line = new RacingLineProfile(track, 256, {
+			maxStraightSpeed: 60,
+			safeLatAccel: 14.5,
+			baseBrakeDecel: 15.8
+		});
+		const v10Line = new RacingLineProfile(track, 256, {
+			maxStraightSpeed: 74,
+			safeLatAccel: 19.5,
+			baseBrakeDecel: 22.0
+		});
+		const sA = { targetD: 0, targetSpeed: 0, curvature: 0 };
+		const sB = { targetD: 0, targetSpeed: 0, curvature: 0 };
+		gt3Line.sampleInto(0.05, sA);
+		v10Line.sampleInto(0.05, sB);
+		expect(sB.targetSpeed).toBeGreaterThan(sA.targetSpeed);
+
+		const ai = createVehicleState(track, 0.2, 0);
+		const beside = createVehicleState(track, 0.2, 1.0);
+		const runtime = createAiDriverRuntime(AI_ROSTER[0], 0, 'pro');
+		const input = createEmptyInputFrame();
+		stepAiControl(runtime, ai, [ai, beside], gt3Line, track, 1 / 60, input);
+		expect(runtime.overtakeOffset).toBeLessThan(0);
+	});
 });
