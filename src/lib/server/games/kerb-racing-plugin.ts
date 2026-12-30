@@ -34,7 +34,7 @@ import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
 import type { GameServerPlugin, ValidatedScoreInput } from '#lib/server/games/types.js';
 import type { GameScoreDoc } from '#lib/server/repositories/types.js';
 
-const AVERAGE_SPEED_FACTOR = 0.92;
+const AVERAGE_SPEED_FACTOR = 0.72;
 const trackLengthCache = new Map<string, number>();
 
 function getTrackLengthMeters(trackId: string): number {
@@ -264,7 +264,10 @@ export const kerbRacingServerPlugin: GameServerPlugin = {
 		const wallHits = parseClampedInt(meta.wallHits, 0, 500);
 		const rewardKind = mode === 'race' && meta.rewardKind === 'race-finish' ? 'race-finish' : 'lap';
 		const targetLaps = Math.max(1, parseClampedInt(meta.targetLaps, track.targetLaps, 10));
-		const completedLaps = parseClampedInt(meta.completedLaps, rewardKind === 'lap' ? 1 : 0, 10);
+		const completedLaps = Math.min(
+			targetLaps,
+			parseClampedInt(meta.completedLaps, rewardKind === 'lap' ? 1 : 0, 10)
+		);
 
 		const pointsEarned =
 			(medal === 'gold' ? 100 : medal === 'silver' ? 55 : medal === 'bronze' ? 25 : 10) +
@@ -342,7 +345,12 @@ export const kerbRacingServerPlugin: GameServerPlugin = {
 			validated.meta.specClass === 'tuned'
 				? parseClampedInt(validated.meta.engineRank, 0, MAX_GARAGE_UPGRADE_RANK)
 				: 0;
-		return trackId ? getMinLapMs(trackId, carId, engineRank) : 5_000;
+		const minLapMs = trackId ? getMinLapMs(trackId, carId, engineRank) : 5_000;
+		if (validated.meta.rewardKind === 'race-finish') {
+			const laps = Math.max(1, parseClampedInt(validated.meta.completedLaps, 1, 10));
+			return minLapMs * laps;
+		}
+		return minLapMs;
 	},
 
 	mergeScoreMeta(best, submitted, previous) {

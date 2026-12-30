@@ -150,4 +150,43 @@ describe('Kerb Racing server plugin economy, anti-spoof & legacy migration', () 
 		const limits = kerbRacingServerPlugin.progressRecordLimits?.(reconciled.state);
 		expect(limits?.['suzuka-esses']).toBe(100_000);
 	});
+
+	it('scales race-finish min duration by completedLaps and clamps completedLaps to targetLaps', () => {
+		const finish = kerbRacingServerPlugin.validateScore({
+			boardKey: 'club-circuit:race',
+			value: 23_500,
+			meta: {
+				trackId: 'club-circuit',
+				mode: 'race',
+				carId: 'gt3',
+				liveryId: 'crimson',
+				rewardKind: 'race-finish',
+				targetLaps: 3,
+				completedLaps: 10,
+				playerPosition: 1
+			}
+		});
+		expect(finish).not.toBeNull();
+		if (!finish) return;
+		expect(finish.meta.completedLaps).toBe(3);
+
+		const singleLap = kerbRacingServerPlugin.validateScore({
+			boardKey: 'club-circuit:race',
+			value: 23_500,
+			meta: {
+				trackId: 'club-circuit',
+				mode: 'race',
+				carId: 'gt3',
+				liveryId: 'crimson',
+				rewardKind: 'lap',
+				targetLaps: 3,
+				completedLaps: 1
+			}
+		});
+		expect(singleLap).not.toBeNull();
+		if (!singleLap) return;
+		expect(kerbRacingServerPlugin.getMinRunDurationMs!(finish)).toBe(
+			kerbRacingServerPlugin.getMinRunDurationMs!(singleLap) * 3
+		);
+	});
 });
