@@ -32,6 +32,7 @@
 	let {
 		run,
 		best,
+		checkpointX = -Infinity,
 		running,
 		color,
 		audio,
@@ -42,6 +43,7 @@
 	}: {
 		run: DashRun;
 		best: number;
+		checkpointX?: number;
 		running: boolean;
 		color: string;
 		audio: RhythmAudio;
@@ -121,7 +123,7 @@
 		const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 		const isAdvancedStage = ADVANCED_STAGE_IDS.has(run.stage.id);
 		const loop = new FixedStepAccumulator();
-		const view = new FieldView(run, best);
+		const view = new FieldView(run, best, checkpointX);
 		let viewportHandle: ReturnType<typeof observeCanvasViewport> | null = null;
 
 		function drawStaticFrame(): void {

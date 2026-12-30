@@ -1,4 +1,5 @@
 import type { DashRun } from '../game/run.js';
+import type { StageThemeId } from '../game/stages.js';
 
 export class FieldEffects {
 	private cursor = 0;
@@ -24,9 +25,16 @@ export class FieldEffects {
 		}
 		if (calm || this.lastBurstTick === run.tick) return;
 		const crash = run.effect === 'crash';
-		if (!crash && !landed && run.effect !== 'jump' && run.effect !== 'bounce') return;
+		if (
+			!crash &&
+			!landed &&
+			run.effect !== 'jump' &&
+			run.effect !== 'bounce' &&
+			run.effect !== 'coin'
+		)
+			return;
 		this.lastBurstTick = run.tick;
-		const count = crash ? 20 : 6;
+		const count = crash ? 20 : run.effect === 'coin' ? 8 : 6;
 		for (let i = 0; i < count; i++) {
 			const f = this.fragments[this.cursor];
 			this.cursor = (this.cursor + 1) % this.fragments.length;
@@ -60,13 +68,26 @@ export function paintHorizon(
 	floor: number,
 	tile: number,
 	scroll: number,
-	night: boolean
+	night: boolean,
+	theme: StageThemeId = 'studio',
+	color?: string
 ) {
 	if (width <= 0 || tile <= 0) return;
+	const fill = color ?? (night ? '#8191b5' : '#6679a0');
+	ctx.fillStyle = fill;
+	ctx.strokeStyle = fill;
 	for (let layer = 0; layer < 2; layer++) {
 		const offset = scroll * (layer === 0 ? 0.12 : 0.27);
-		const spacing = layer === 0 ? 1.7 : 1.05;
-		ctx.fillStyle = night ? '#8191b5' : '#6679a0';
+		const spacing =
+			theme === 'studio'
+				? layer === 0
+					? 1.7
+					: 1.05
+				: theme === 'sage-metro'
+					? 2.8
+					: layer === 0
+						? 2.6
+						: 1.9;
 		ctx.globalAlpha = layer === 0 ? 0.1 : 0.16;
 		ctx.beginPath();
 		for (
@@ -77,10 +98,45 @@ export function paintHorizon(
 			const x = (column * spacing - offset) * tile;
 			const h = (layer === 0 ? 2.2 : 0.8) + Math.abs((column * 17 + layer * 7) % 11) * 0.15;
 			const top = floor - h * tile;
-			ctx.rect(x, top, spacing * tile + 1, h * tile);
-			if (column % 3 === 0) ctx.rect(x + tile * 0.2, top - tile * 0.35, tile * 0.48, tile * 0.36);
+			if (theme === 'sunset-grid') {
+				const w = spacing * tile;
+				ctx.moveTo(x, floor);
+				ctx.lineTo(x + w * 0.2, top);
+				ctx.lineTo(x + w * 0.78, top);
+				ctx.lineTo(x + w, floor);
+			} else if (theme === 'cobalt-vault') {
+				const cx = x + spacing * tile * 0.5;
+				ctx.moveTo(cx + tile * 1.1, floor - 2.6 * tile);
+				ctx.arc(cx, floor - 2.6 * tile, tile * 1.1, 0, Math.PI * 2);
+				ctx.rect(cx - tile * 0.1, floor - 7 * tile, tile * 0.2, 7 * tile);
+			} else if (theme === 'sage-metro') {
+				const w = spacing * tile;
+				ctx.rect(x, floor - 3.6 * tile, tile * 0.34, 3.6 * tile);
+				ctx.moveTo(x + tile * 0.34, floor - 2.2 * tile);
+				ctx.arc(x + w * 0.5, floor - 2.2 * tile, w * 0.42, Math.PI, 0);
+			} else if (theme === 'ochre-foundry') {
+				const w = spacing * tile;
+				ctx.rect(x, floor - 5.2 * tile, tile * 0.18, 5.2 * tile);
+				ctx.moveTo(x + tile * 0.18, floor - 4.8 * tile);
+				ctx.lineTo(x + w, floor - 1.2 * tile);
+				ctx.rect(x + w * 0.45, top - tile * 0.5, tile * 0.42, h * tile + tile * 0.5);
+			} else if (theme === 'carbon-overdrive') {
+				const w = spacing * tile;
+				ctx.moveTo(x, floor);
+				ctx.lineTo(x + w * 0.55, floor - 6.8 * tile);
+				ctx.lineTo(x + w * 0.72, floor - 6.8 * tile);
+				ctx.lineTo(x + w * 0.17, floor);
+			} else {
+				ctx.rect(x, top, spacing * tile + 1, h * tile);
+				if (column % 3 === 0) ctx.rect(x + tile * 0.2, top - tile * 0.35, tile * 0.48, tile * 0.36);
+			}
 		}
-		ctx.fill();
+		if (theme === 'ochre-foundry' || theme === 'sage-metro') {
+			ctx.lineWidth = Math.max(1.5, tile * 0.04);
+			ctx.stroke();
+		} else {
+			ctx.fill();
+		}
 	}
 	ctx.globalAlpha = 1;
 }

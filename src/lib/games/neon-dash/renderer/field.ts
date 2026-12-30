@@ -1,6 +1,7 @@
 import { FieldEffects, paintHorizon } from './field-effects.js';
-import { CEILING, type DashRun } from '../game/run.js';
+import { CEILING, evalSawY, type DashRun } from '../game/run.js';
 import type { Obstacle } from '../game/stages.js';
+import { getDashTheme, type DashThemePalette } from './themes.js';
 
 export class FieldView {
 	readonly effects = new FieldEffects();
@@ -59,7 +60,7 @@ export class FieldView {
 	}
 }
 
-function paintObstacle(
+function paintSpeedGate(
 	ctx: CanvasRenderingContext2D,
 	o: Obstacle,
 	x: number,
@@ -68,63 +69,168 @@ function paintObstacle(
 	used: boolean,
 	night: boolean
 ) {
-	const y = floor - o.y * tile;
-	if (o.type === 'speed_fast' || o.type === 'speed_normal') {
-		const fast = o.type === 'speed_fast';
-		ctx.globalAlpha = used ? 0.25 : 0.9;
-		ctx.strokeStyle = fast ? (night ? '#f5cc86' : '#954b16') : night ? '#a7b0d5' : '#3f4b75';
-		ctx.lineWidth = tile * 0.08;
-		ctx.beginPath();
-		for (let row = 0; row < CEILING; row++) {
-			const top = floor - (row + 0.8) * tile;
-			for (let k = 0; k < (fast ? 2 : 1); k++) {
-				const left = x + (0.15 + k * 0.43) * tile;
-				ctx.moveTo(left, top);
-				ctx.lineTo(left + tile * 0.28, top + tile * 0.3);
-				ctx.lineTo(left, top + tile * 0.6);
-			}
+	const count = o.type === 'speed_turbo' ? 3 : o.type === 'speed_fast' ? 2 : 1;
+	const dir = o.type === 'speed_slow' ? -1 : 1;
+	ctx.globalAlpha = used ? 0.25 : 0.9;
+	ctx.strokeStyle =
+		o.type === 'speed_turbo'
+			? night
+				? '#e68c84'
+				: '#a83b37'
+			: o.type === 'speed_fast'
+				? night
+					? '#f5cc86'
+					: '#954b16'
+				: o.type === 'speed_slow'
+					? night
+						? '#9adaca'
+						: '#146351'
+					: night
+						? '#a7b0d5'
+						: '#3f4b75';
+	ctx.lineWidth = tile * 0.08;
+	ctx.beginPath();
+	for (let row = 0; row < CEILING; row++) {
+		const top = floor - (row + 0.8) * tile;
+		for (let k = 0; k < count; k++) {
+			const step = count === 3 ? 0.28 : 0.43;
+			const left = x + (0.15 + k * step) * tile;
+			const tip = left + dir * tile * 0.24;
+			ctx.moveTo(left, top);
+			ctx.lineTo(tip, top + tile * 0.3);
+			ctx.lineTo(left, top + tile * 0.6);
 		}
+	}
+	ctx.stroke();
+	ctx.globalAlpha = 1;
+}
+
+function paintObstacle(
+	ctx: CanvasRenderingContext2D,
+	o: Obstacle,
+	x: number,
+	floor: number,
+	tile: number,
+	used: boolean,
+	night: boolean,
+	elapsed: number,
+	theme: DashThemePalette
+) {
+	const y = floor - o.y * tile;
+	if (
+		o.type === 'speed_fast' ||
+		o.type === 'speed_normal' ||
+		o.type === 'speed_slow' ||
+		o.type === 'speed_turbo'
+	) {
+		paintSpeedGate(ctx, o, x, floor, tile, used, night);
+		return;
+	}
+	if (o.type === 'coin') {
+		if (used) return;
+		const bob = Math.sin(elapsed * 4.5 + o.x) * tile * 0.08;
+		const cx = x + tile * 0.5;
+		const cy = y - tile * 0.5 + bob;
+		ctx.strokeStyle = night ? '#e8c468' : '#a9741a';
+		ctx.fillStyle = night ? '#e8c468' : '#a9741a';
+		ctx.lineWidth = Math.max(2, tile * 0.07);
+		ctx.beginPath();
+		ctx.arc(cx, cy, tile * 0.34, 0, Math.PI * 2);
 		ctx.stroke();
-		ctx.globalAlpha = 1;
-	} else if (o.type === 'block') {
-		ctx.fillStyle = '#4d5984';
+		ctx.beginPath();
+		ctx.arc(cx, cy, tile * 0.14, 0, Math.PI * 2);
+		ctx.fill();
+		return;
+	}
+	if (o.type === 'saw') {
+		const sy = evalSawY(o, elapsed);
+		const cx = x + tile * 0.5;
+		const cy = floor - (sy + 0.5) * tile;
+		const r = (o.radius ?? 0.58) * tile;
+		ctx.save();
+		ctx.translate(cx, cy);
+		ctx.rotate(elapsed * 7);
+		ctx.fillStyle = theme.spike;
+		ctx.beginPath();
+		const teeth = 8;
+		for (let i = 0; i < teeth * 2; i++) {
+			const ang = (i * Math.PI) / teeth;
+			const rad = i % 2 === 0 ? r : r * 0.68;
+			const px = Math.cos(ang) * rad;
+			const py = Math.sin(ang) * rad;
+			if (i === 0) ctx.moveTo(px, py);
+			else ctx.lineTo(px, py);
+		}
+		ctx.fill();
+		ctx.fillStyle = theme.corridorBg;
+		ctx.beginPath();
+		ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.restore();
+		return;
+	}
+	if (o.type === 'block') {
+		ctx.fillStyle = theme.blockFill;
 		ctx.fillRect(x, y - (o.h ?? 1) * tile, (o.w ?? 1) * tile, (o.h ?? 1) * tile);
-		ctx.strokeStyle = '#a7b0d5';
+		ctx.strokeStyle = theme.blockStroke;
 		ctx.lineWidth = 1;
 		ctx.strokeRect(x, y - (o.h ?? 1) * tile, (o.w ?? 1) * tile, (o.h ?? 1) * tile);
-	} else if (o.type === 'spike' || o.type === 'spike_down') {
+		return;
+	}
+	if (o.type === 'spike' || o.type === 'spike_down') {
 		const base = o.type === 'spike' ? y : y - tile;
-		ctx.fillStyle = night ? '#ee9c96' : '#a83b37';
+		ctx.fillStyle = theme.spike;
 		ctx.beginPath();
 		ctx.moveTo(x, base);
 		ctx.lineTo(x + tile * 0.5, base + (o.type === 'spike' ? -1 : 1) * tile);
 		ctx.lineTo(x + tile, base);
 		ctx.fill();
+		return;
+	}
+	ctx.globalAlpha = used ? 0.28 : 1;
+	const isWarm = o.type === 'ring' || o.type === 'pad';
+	const isFlip = o.type === 'ring_flip' || o.type === 'pad_flip';
+	ctx.strokeStyle = isWarm
+		? night
+			? '#f5cc86'
+			: '#954b16'
+		: isFlip
+			? night
+				? '#8cb4e6'
+				: '#255387'
+			: night
+				? '#9adaca'
+				: '#146351';
+	ctx.lineWidth = Math.max(2, tile * 0.075);
+	ctx.beginPath();
+	if (o.type === 'ring' || o.type === 'ring_flip') {
+		ctx.arc(x + tile * 0.5, y - tile * 0.5, tile * 0.36, 0, Math.PI * 2);
+		if (o.type === 'ring_flip') {
+			ctx.moveTo(x + tile * 0.34, y - tile * 0.5);
+			ctx.lineTo(x + tile * 0.5, y - tile * 0.68);
+			ctx.lineTo(x + tile * 0.66, y - tile * 0.5);
+		}
+	} else if (o.type === 'pad' || o.type === 'pad_flip') {
+		ctx.roundRect(x, y - tile * 0.25, tile, tile * 0.25, 3);
 	} else {
-		ctx.globalAlpha = used ? 0.28 : 1;
-		ctx.strokeStyle =
-			o.type === 'ring' || o.type === 'pad'
-				? night
-					? '#f5cc86'
-					: '#954b16'
-				: night
-					? '#9adaca'
-					: '#146351';
-		ctx.lineWidth = Math.max(2, tile * 0.075);
-		ctx.beginPath();
-		if (o.type === 'ring') ctx.arc(x + tile * 0.5, y - tile * 0.5, tile * 0.36, 0, Math.PI * 2);
-		else if (o.type === 'pad') ctx.roundRect(x, y - tile * 0.25, tile, tile * 0.25, 3);
-		else {
-			ctx.roundRect(x + tile * 0.1, y - tile * 2.6, tile * 0.75, tile * 2.6, tile * 0.32);
-			const mid = y - 1.3 * tile;
+		const ph = (o.h ?? 2.6) * tile;
+		ctx.roundRect(x + tile * 0.1, y - ph, tile * 0.75, ph, tile * 0.32);
+		const mid = y - ph * 0.5;
+		if (o.type === 'portal_glide') {
+			ctx.moveTo(x + tile * 0.24, mid + tile * 0.14);
+			ctx.lineTo(x + tile * 0.7, mid);
+			ctx.lineTo(x + tile * 0.24, mid - tile * 0.14);
+		} else if (o.type === 'portal_cube') {
+			ctx.rect(x + tile * 0.3, mid - tile * 0.18, tile * 0.36, tile * 0.36);
+		} else {
 			const dir = o.type === 'portal_up' ? -1 : 1;
 			ctx.moveTo(x + tile * 0.26, mid);
 			ctx.lineTo(x + tile * 0.48, mid + dir * tile * 0.28);
 			ctx.lineTo(x + tile * 0.7, mid);
 		}
-		ctx.stroke();
-		ctx.globalAlpha = 1;
 	}
+	ctx.stroke();
+	ctx.globalAlpha = 1;
 }
 
 export function drawField(
@@ -143,18 +249,19 @@ export function drawField(
 	const anchor = width * 0.22;
 	const viewX = view.x - anchor / tile;
 	const beat = (view.elapsed * run.stage.bpm) / 60;
-	ctx.fillStyle = night ? '#171822' : '#e3e5eb';
+	const theme = getDashTheme(run.stage.theme, night);
+	ctx.fillStyle = theme.outerBg;
 	ctx.fillRect(0, 0, width, height);
-	ctx.fillStyle = night ? '#202433' : '#f5f5f2';
+	ctx.fillStyle = theme.corridorBg;
 	ctx.fillRect(0, floor - CEILING * tile, width, CEILING * tile);
-	paintHorizon(ctx, width, floor, tile, calm ? 0 : view.x, night);
-	ctx.fillStyle = '#8594bf';
+	paintHorizon(ctx, width, floor, tile, calm ? 0 : view.x, night, run.stage.theme, theme.horizon);
+	ctx.fillStyle = theme.grid;
 	ctx.globalAlpha = 0.24;
 	for (let line = Math.ceil(viewX / 4) * 4; line < viewX + width / tile; line += 4) {
 		ctx.fillRect((line - viewX) * tile, floor - CEILING * tile, 1, CEILING * tile);
 	}
 	ctx.globalAlpha = 1;
-	ctx.fillStyle = night ? '#9cadd8' : '#3f4b75';
+	ctx.fillStyle = theme.rail;
 	if (!calm) {
 		ctx.globalAlpha = 0.28 * Math.max(0, 1 - (beat % 1) * 4);
 		ctx.fillRect(0, floor, width, 0.2 * tile);
@@ -169,7 +276,7 @@ export function drawField(
 		const x = (obstacle.x - viewX) * tile;
 		if (x > width + tile) break;
 		if (x < -tile * (obstacle.w ?? 1)) continue;
-		paintObstacle(ctx, obstacle, x, floor, tile, run.used[i] === 1, night);
+		paintObstacle(ctx, obstacle, x, floor, tile, run.used[i] === 1, night, view.elapsed, theme);
 	}
 	const marker = (view.markerX - viewX) * tile;
 	if (marker >= 0 && marker < width) {
@@ -203,16 +310,27 @@ export function drawField(
 	}
 	ctx.save();
 	ctx.translate(anchor + tile * 0.5, floor - (view.y + 0.5) * tile);
-	if (!calm && !run.grounded) ctx.rotate(beat * 3 * run.gravity);
 	ctx.fillStyle = run.status === 'crashed' ? '#ef9a93' : color;
-	ctx.beginPath();
-	ctx.roundRect(-tile * 0.43, -tile * 0.43, tile * 0.86, tile * 0.86, tile * 0.12);
-	ctx.fill();
 	ctx.strokeStyle = '#293043';
 	ctx.lineWidth = 1.5;
-	ctx.stroke();
-	ctx.fillStyle = '#293043';
-	ctx.fillRect(-tile * 0.23, -tile * 0.22, tile * 0.11, tile * 0.15);
-	ctx.fillRect(tile * 0.12, -tile * 0.22, tile * 0.11, tile * 0.15);
+	if (run.mode === 'glide') {
+		if (!calm) ctx.rotate(Math.max(-0.45, Math.min(0.45, -run.vy * 0.035)));
+		ctx.beginPath();
+		ctx.moveTo(tile * 0.48, 0);
+		ctx.lineTo(-tile * 0.36, -tile * 0.34);
+		ctx.lineTo(-tile * 0.2, 0);
+		ctx.lineTo(-tile * 0.36, tile * 0.34);
+		ctx.fill();
+		ctx.stroke();
+	} else {
+		if (!calm && !run.grounded) ctx.rotate(beat * 3 * run.gravity);
+		ctx.beginPath();
+		ctx.roundRect(-tile * 0.43, -tile * 0.43, tile * 0.86, tile * 0.86, tile * 0.12);
+		ctx.fill();
+		ctx.stroke();
+		ctx.fillStyle = '#293043';
+		ctx.fillRect(-tile * 0.23, -tile * 0.22, tile * 0.11, tile * 0.15);
+		ctx.fillRect(tile * 0.12, -tile * 0.22, tile * 0.11, tile * 0.15);
+	}
 	ctx.restore();
 }
