@@ -85,7 +85,13 @@ describe('Platform game catalog, theme & storage helpers', () => {
 			'summit-relay',
 			'breeze-canyon',
 			'pendulum-foundry',
-			'spire-gauntlet'
+			'spire-gauntlet',
+			'monsoon-relay',
+			'crane-yard',
+			'frostline-chute',
+			'pulse-conduit',
+			'zero-g-causeway',
+			'apex-citadel'
 		]);
 	});
 

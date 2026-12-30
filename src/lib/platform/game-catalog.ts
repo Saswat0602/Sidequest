@@ -272,10 +272,11 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		viewportMode: 'fill',
 		status: 'playable',
 		audioPack: 'skyhook',
-		tagline: 'Swing between aerial pylons, slingshot through boost rings, and beat the par clock.',
+		tagline:
+			'Swing across 12 biome courses—moving cranes, pulse gates, wind tunnels, and gravity shifts.',
 		theme: GAME_ACCENT_PRESETS.ochre,
 		inputSupport: touchAndKeyboard(false),
-		highlights: ['Rapier2D rope physics', '6 timed courses', 'One-tap momentum'],
+		highlights: ['Rapier2D rope physics', '12 biome courses', 'Collectible relic cores'],
 		controlsSummary: 'Hold Space / W / ↑ or Tap & Hold to grapple',
 		controls: [
 			{ keys: ['Space', 'W', '↑'], action: 'Hold to Grapple' },
@@ -291,7 +292,13 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 				{ id: 'summit-relay', label: 'Summit Relay' },
 				{ id: 'breeze-canyon', label: 'Breeze Canyon' },
 				{ id: 'pendulum-foundry', label: 'Pendulum Foundry' },
-				{ id: 'spire-gauntlet', label: 'Spire Gauntlet' }
+				{ id: 'spire-gauntlet', label: 'Spire Gauntlet' },
+				{ id: 'monsoon-relay', label: 'Monsoon Relay' },
+				{ id: 'crane-yard', label: 'Crane Yard' },
+				{ id: 'frostline-chute', label: 'Frostline Chute' },
+				{ id: 'pulse-conduit', label: 'Pulse Conduit' },
+				{ id: 'zero-g-causeway', label: 'Zero-G Causeway' },
+				{ id: 'apex-citadel', label: 'Apex Citadel' }
 			],
 			playerColumnLabel: 'Runner',
 			scoreColumnLabel: 'Best time',

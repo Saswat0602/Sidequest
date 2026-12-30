@@ -109,7 +109,7 @@ test.describe('Skyhook (Game #4 — PixiJS v8 + Rapier2D WASM imperative lifecyc
 		await context.close();
 	});
 
-	test('exposes all 6 courses, supports Day/Night desktop & mobile layout without overflow, and restarts cleanly via R', async ({
+	test('exposes all 12 courses with chapter tabs, supports Day/Night desktop & mobile layout without overflow, and restarts cleanly via R', async ({
 		browser
 	}) => {
 		const courseIds = [
@@ -118,7 +118,13 @@ test.describe('Skyhook (Game #4 — PixiJS v8 + Rapier2D WASM imperative lifecyc
 			'summit-relay',
 			'breeze-canyon',
 			'pendulum-foundry',
-			'spire-gauntlet'
+			'spire-gauntlet',
+			'monsoon-relay',
+			'crane-yard',
+			'frostline-chute',
+			'pulse-conduit',
+			'zero-g-causeway',
+			'apex-citadel'
 		] as const;
 
 		// Desktop 1280x720 Day & Night + new courses + clean R restart
@@ -150,11 +156,14 @@ test.describe('Skyhook (Game #4 — PixiJS v8 + Rapier2D WASM imperative lifecyc
 		);
 		expect(desktopOverflowDay).toBe(true);
 
-		// Select new course (Pendulum Foundry), run briefly, and restart cleanly via R
-		await page.getByTestId('skyhook-course-pendulum-foundry').click();
+		// Filter by Storm & Orbit chapter and launch new moving-anchor course (Crane Yard)
+		await page.getByTestId('skyhook-chapter-storm-orbit').click();
+		await expect(page.getByTestId('skyhook-course-crane-yard')).toBeVisible();
+		await expect(page.getByTestId('skyhook-course-windmill-span')).toHaveCount(0);
+		await page.getByTestId('skyhook-course-crane-yard').click();
 		await page.getByTestId('skyhook-start-btn').click();
-		await expect(page.getByTestId('skyhook-menu')).toHaveCount(0);
-		await expect(page.getByTestId('skyhook-hud-bar')).toContainText('Pendulum Foundry');
+		await expect(page.getByTestId('skyhook-hud-bar')).toContainText('Crane Yard');
+		await expect(page.getByTestId('skyhook-relics')).toContainText('0/3');
 
 		await page.keyboard.down('Space');
 		await expect
@@ -168,7 +177,7 @@ test.describe('Skyhook (Game #4 — PixiJS v8 + Rapier2D WASM imperative lifecyc
 
 		await page.keyboard.press('KeyR');
 		await expect(page.getByTestId('skyhook-menu')).toHaveCount(0);
-		await expect(page.getByTestId('skyhook-hud-bar')).toContainText('Pendulum Foundry');
+		await expect(page.getByTestId('skyhook-hud-bar')).toContainText('Crane Yard');
 		await expect
 			.poll(async () => {
 				const txt = (await page.getByTestId('skyhook-timer').textContent()) ?? '--.--s';
@@ -177,14 +186,14 @@ test.describe('Skyhook (Game #4 — PixiJS v8 + Rapier2D WASM imperative lifecyc
 			})
 			.toBeGreaterThan(0);
 
-		// Switch via pause menu to Breeze Canyon
+		// Switch via pause menu to Zero-G Causeway
 		await page.keyboard.press('KeyP');
 		await expect(page.getByTestId('skyhook-pause-modal')).toBeVisible();
 		await page.getByTestId('skyhook-pause-menu-btn').click();
 		await expect(page.getByTestId('skyhook-menu')).toBeVisible();
-		await page.getByTestId('skyhook-course-breeze-canyon').click();
+		await page.getByTestId('skyhook-course-zero-g-causeway').click();
 		await page.getByTestId('skyhook-start-btn').click();
-		await expect(page.getByTestId('skyhook-hud-bar')).toContainText('Breeze Canyon');
+		await expect(page.getByTestId('skyhook-hud-bar')).toContainText('Zero-G Causeway');
 
 		expect(desktopErrors).toEqual([]);
 		await desktopCtx.close();
@@ -209,8 +218,8 @@ test.describe('Skyhook (Game #4 — PixiJS v8 + Rapier2D WASM imperative lifecyc
 		for (const id of courseIds) {
 			await expect(mobilePage.getByTestId(`skyhook-course-${id}`)).toBeAttached();
 		}
-		await mobilePage.getByTestId('skyhook-course-spire-gauntlet').scrollIntoViewIfNeeded();
-		await expect(mobilePage.getByTestId('skyhook-course-spire-gauntlet')).toBeVisible();
+		await mobilePage.getByTestId('skyhook-course-apex-citadel').scrollIntoViewIfNeeded();
+		await expect(mobilePage.getByTestId('skyhook-course-apex-citadel')).toBeVisible();
 
 		const mobileOverflowNight = await mobilePage.evaluate(
 			() => document.documentElement.scrollWidth <= window.innerWidth
