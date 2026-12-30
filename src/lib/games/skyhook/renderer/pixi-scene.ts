@@ -1,15 +1,23 @@
 import { getCappedDevicePixelRatio } from '#lib/platform/display/canvas-viewport.js';
 import { Container, Graphics } from 'pixi.js';
 import type { SkyhookCourseDefinition } from '#lib/games/skyhook/game/courses.js';
-import { getCourseSplitX, SKYHOOK_MAX_SPEED_MPS } from '#lib/games/skyhook/game/rules.js';
+import {
+	evalAnchorPosition,
+	getCourseSplitX,
+	SKYHOOK_MAX_SPEED_MPS
+} from '#lib/games/skyhook/game/rules.js';
 import type { SkyhookGhostPose } from '#lib/games/skyhook/progression/ghost.js';
+import {
+	drawBiomeBackdrop,
+	getSkyhookBiomePalette,
+	type SkyhookPalette
+} from '#lib/games/skyhook/renderer/skyhook-biomes.js';
 import {
 	DAY_PALETTE,
 	lerpRgbColor,
 	NIGHT_PALETTE,
 	PIXELS_PER_METER,
-	SkyhookCourseLayers,
-	type SkyhookPalette
+	SkyhookCourseLayers
 } from '#lib/games/skyhook/renderer/pixi-course-layers.js';
 import type { SkyhookPhysicsSnapshot } from '#lib/games/skyhook/renderer/rapier-world.js';
 import { PixiHost } from '#lib/platform/engine/pixi-host.js';
@@ -26,9 +34,11 @@ const HIDDEN_GHOST: SkyhookGhostPose = { visible: false, x: 0, y: 0 };
 export class SkyhookPixiScene {
 	private readonly pixi = new PixiHost();
 	private readonly app = this.pixi.app;
+	private readonly backdropLayer = new Graphics();
 	private readonly staticLayer = new Graphics();
 	private readonly layers = new SkyhookCourseLayers();
 	private readonly trailLayer = new Container();
+	private readonly anchorScratch = { x: 0, y: 0 };
 	private readonly trailSegments = Array.from({ length: TRAIL_POINTS - 1 }, createLineSprite);
 	private readonly rope = createLineSprite();
 	private readonly candidateRing = new Graphics()
@@ -45,6 +55,7 @@ export class SkyhookPixiScene {
 	private trailHead = 0;
 	private trailCount = 0;
 	private course: SkyhookCourseDefinition | null = null;
+	private isNight = false;
 	private palette: SkyhookPalette = DAY_PALETTE;
 	private width = 1280;
 	private height = 720;
@@ -60,6 +71,7 @@ export class SkyhookPixiScene {
 	constructor() {
 		for (const segment of this.trailSegments) this.trailLayer.addChild(segment);
 		this.app.stage.addChild(
+			this.backdropLayer,
 			this.staticLayer,
 			this.layers.root,
 			this.trailLayer,
@@ -76,6 +88,7 @@ export class SkyhookPixiScene {
 		isNight: boolean,
 		callbacks: WebGLContextCallbacks = {}
 	): Promise<void> {
+		this.isNight = isNight;
 		this.palette = isNight ? NIGHT_PALETTE : DAY_PALETTE;
 		this.width = Math.max(320, host.clientWidth || 1280);
 		this.height = Math.max(240, host.clientHeight || 720);
@@ -121,9 +134,13 @@ export class SkyhookPixiScene {
 	}
 
 	setTheme(isNight: boolean): void {
-		const palette = isNight ? NIGHT_PALETTE : DAY_PALETTE;
-		if (palette === this.palette) return;
-		this.palette = palette;
+		if (isNight === this.isNight && this.initialized) return;
+		this.isNight = isNight;
+		this.palette = this.course
+			? getSkyhookBiomePalette(this.course.biome, isNight)
+			: isNight
+				? NIGHT_PALETTE
+				: DAY_PALETTE;
 		if (!this.initialized) return;
 		this.app.renderer.background.color = this.palette.background;
 		this.applyPalette();
@@ -149,7 +166,12 @@ export class SkyhookPixiScene {
 
 	setCourse(course: SkyhookCourseDefinition): void {
 		this.course = course;
+		this.palette = getSkyhookBiomePalette(course.biome, this.isNight);
 		this.resetTrail();
+		if (this.initialized) {
+			this.app.renderer.background.color = this.palette.background;
+			this.applyPalette();
+		}
 		this.layers.setCourse(course);
 		if (this.initialized) this.redrawStaticCourse();
 	}
@@ -200,6 +222,7 @@ export class SkyhookPixiScene {
 		if (!course) return;
 		const g = this.staticLayer;
 		const p = this.palette;
+		drawBiomeBackdrop(this.backdropLayer, course, p, PIXELS_PER_METER);
 		g.clear();
 
 		const minX = -10 * PIXELS_PER_METER;
@@ -250,11 +273,21 @@ export class SkyhookPixiScene {
 		for (const anchor of course.anchors) {
 			const ax = anchor.x * PIXELS_PER_METER;
 			const ay = anchor.y * PIXELS_PER_METER;
+			if ((anchor.freqHz ?? 0) > 0) {
+				const dx = (anchor.ampX ?? 0) * PIXELS_PER_METER;
+				const dy = (anchor.ampY ?? 0) * PIXELS_PER_METER;
+				g.moveTo(ax - dx, ay - dy)
+					.lineTo(ax + dx, ay + dy)
+					.stroke({ width: 3, color: p.anchorStroke, alpha: 0.25 });
+				continue;
+			}
 			g.moveTo(ax, minY).lineTo(ax, ay).stroke({ width: 2, color: p.grid });
 			g.circle(ax, ay, 14)
 				.fill({ color: p.anchorFill })
 				.stroke({ width: 3, color: p.anchorStroke });
-			g.circle(ax, ay, 5).fill({ color: p.reticle });
+			g.circle(ax, ay, 5).fill({
+				color: (anchor.boostMultiplier ?? 1) > 1 ? p.turboAnchor : p.reticle
+			});
 		}
 
 		const fx = course.finishX * PIXELS_PER_METER;
@@ -325,10 +358,11 @@ export class SkyhookPixiScene {
 		const candidate = anchor ? null : snap.candidateAnchor;
 		this.candidateRing.visible = Boolean(candidate);
 		if (candidate) {
+			evalAnchorPosition(candidate, snap.elapsedSeconds, this.anchorScratch);
 			const pulse = Math.sin(snap.elapsedSeconds * 7);
 			this.candidateRing.position.set(
-				candidate.x * PIXELS_PER_METER,
-				candidate.y * PIXELS_PER_METER
+				this.anchorScratch.x * PIXELS_PER_METER,
+				this.anchorScratch.y * PIXELS_PER_METER
 			);
 			this.candidateRing.scale.set(1 + 0.08 * pulse);
 			this.candidateRing.alpha = 0.65 + 0.25 * pulse;
@@ -337,8 +371,9 @@ export class SkyhookPixiScene {
 		this.rope.visible = Boolean(anchor);
 		this.anchorRing.visible = Boolean(anchor) && !isBreakawayAnchor;
 		if (!anchor) return;
-		const anchorX = anchor.x * PIXELS_PER_METER;
-		const anchorY = anchor.y * PIXELS_PER_METER;
+		evalAnchorPosition(anchor, snap.elapsedSeconds, this.anchorScratch);
+		const anchorX = this.anchorScratch.x * PIXELS_PER_METER;
+		const anchorY = this.anchorScratch.y * PIXELS_PER_METER;
 		const tension = Math.min(1, snap.speedMps / SKYHOOK_MAX_SPEED_MPS);
 		this.rope.tint = lerpRgbColor(this.palette.rope, this.palette.hazard, tension);
 		positionLineSprite(this.rope, x, y, anchorX, anchorY, 3);
