@@ -14,7 +14,7 @@ import type {
 } from '#lib/platform/progression/types.js';
 import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
 
-export const SKYHOOK_SAVE_SCHEMA_VERSION = 1;
+export const SKYHOOK_SAVE_SCHEMA_VERSION = 2;
 
 const MEDAL_RANK: Readonly<Record<SkyhookMedal, number>> = {
 	none: 0,
@@ -31,6 +31,30 @@ function bestMedal(a: SkyhookMedal, b: SkyhookMedal): SkyhookMedal {
 	return MEDAL_RANK[a] >= MEDAL_RANK[b] ? a : b;
 }
 
+function parseRelicMask(raw: unknown): number {
+	return typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 ? raw & 0x7 : 0;
+}
+
+export function countSkyhookRelics(mask: number): number {
+	let n = mask & 0x7;
+	let count = 0;
+	while (n > 0) {
+		count += n & 1;
+		n >>= 1;
+	}
+	return count;
+}
+
+export function buildSkyhookCourseRecords(
+	read: (id: SkyhookCourseId) => SkyhookCourseRecord
+): Record<SkyhookCourseId, SkyhookCourseRecord> {
+	const records = {} as Record<SkyhookCourseId, SkyhookCourseRecord>;
+	for (const course of SKYHOOK_COURSES) {
+		records[course.id] = read(course.id);
+	}
+	return records;
+}
+
 function parseCourseRecord(raw: unknown): SkyhookCourseRecord {
 	const rec = isPlainRecord(raw) ? raw : {};
 	const best =
@@ -44,7 +68,12 @@ function parseCourseRecord(raw: unknown): SkyhookCourseRecord {
 		typeof rec.clears === 'number' && Number.isInteger(rec.clears) && rec.clears >= 0
 			? Math.min(9999, rec.clears)
 			: 0;
-	return { bestTimeSeconds: best, medal: parseMedal(rec.medal), clears };
+	return {
+		bestTimeSeconds: best,
+		medal: parseMedal(rec.medal),
+		clears,
+		relicMask: parseRelicMask(rec.relicMask)
+	};
 }
 
 export function createDefaultSkyhookSave(): SkyhookSaveData {
@@ -52,14 +81,12 @@ export function createDefaultSkyhookSave(): SkyhookSaveData {
 		schemaVersion: SKYHOOK_SAVE_SCHEMA_VERSION,
 		selectedCourseId: 'windmill-span',
 		muted: false,
-		records: {
-			'windmill-span': { bestTimeSeconds: null, medal: 'none', clears: 0 },
-			'clockwork-viaduct': { bestTimeSeconds: null, medal: 'none', clears: 0 },
-			'summit-relay': { bestTimeSeconds: null, medal: 'none', clears: 0 },
-			'breeze-canyon': { bestTimeSeconds: null, medal: 'none', clears: 0 },
-			'pendulum-foundry': { bestTimeSeconds: null, medal: 'none', clears: 0 },
-			'spire-gauntlet': { bestTimeSeconds: null, medal: 'none', clears: 0 }
-		}
+		records: buildSkyhookCourseRecords(() => ({
+			bestTimeSeconds: null,
+			medal: 'none',
+			clears: 0,
+			relicMask: 0
+		}))
 	};
 }
 
@@ -73,14 +100,7 @@ export function parseSkyhookSave(raw: unknown): SkyhookSaveData {
 			? raw.selectedCourseId
 			: defaults.selectedCourseId,
 		muted: raw.muted === true,
-		records: {
-			'windmill-span': parseCourseRecord(rawRecords['windmill-span']),
-			'clockwork-viaduct': parseCourseRecord(rawRecords['clockwork-viaduct']),
-			'summit-relay': parseCourseRecord(rawRecords['summit-relay']),
-			'breeze-canyon': parseCourseRecord(rawRecords['breeze-canyon']),
-			'pendulum-foundry': parseCourseRecord(rawRecords['pendulum-foundry']),
-			'spire-gauntlet': parseCourseRecord(rawRecords['spire-gauntlet'])
-		}
+		records: buildSkyhookCourseRecords((id) => parseCourseRecord(rawRecords[id]))
 	};
 }
 
@@ -93,7 +113,8 @@ function mergeCourseRecord(a: SkyhookCourseRecord, b: SkyhookCourseRecord): Skyh
 	return {
 		bestTimeSeconds,
 		medal: bestMedal(a.medal, b.medal),
-		clears: Math.max(a.clears, b.clears)
+		clears: Math.max(a.clears, b.clears),
+		relicMask: (a.relicMask | b.relicMask) & 0x7
 	};
 }
 
@@ -102,39 +123,17 @@ export function mergeSkyhookSaves(local: SkyhookSaveData, cloud: SkyhookSaveData
 		schemaVersion: SKYHOOK_SAVE_SCHEMA_VERSION,
 		selectedCourseId: local.selectedCourseId,
 		muted: local.muted,
-		records: {
-			'windmill-span': mergeCourseRecord(
-				local.records['windmill-span'],
-				cloud.records['windmill-span']
-			),
-			'clockwork-viaduct': mergeCourseRecord(
-				local.records['clockwork-viaduct'],
-				cloud.records['clockwork-viaduct']
-			),
-			'summit-relay': mergeCourseRecord(
-				local.records['summit-relay'],
-				cloud.records['summit-relay']
-			),
-			'breeze-canyon': mergeCourseRecord(
-				local.records['breeze-canyon'],
-				cloud.records['breeze-canyon']
-			),
-			'pendulum-foundry': mergeCourseRecord(
-				local.records['pendulum-foundry'],
-				cloud.records['pendulum-foundry']
-			),
-			'spire-gauntlet': mergeCourseRecord(
-				local.records['spire-gauntlet'],
-				cloud.records['spire-gauntlet']
-			)
-		}
+		records: buildSkyhookCourseRecords((id) =>
+			mergeCourseRecord(local.records[id], cloud.records[id])
+		)
 	};
 }
 
 export function recordSkyhookCourseClear(
 	save: SkyhookSaveData,
 	courseId: SkyhookCourseId,
-	timeSeconds: number
+	timeSeconds: number,
+	relicMask = 0
 ): {
 	readonly save: SkyhookSaveData;
 	readonly medal: SkyhookMedal;
@@ -147,7 +146,8 @@ export function recordSkyhookCourseClear(
 	const nextRecord: SkyhookCourseRecord = {
 		bestTimeSeconds: isNewBest ? timeSeconds : prev.bestTimeSeconds,
 		medal: bestMedal(prev.medal, earnedMedal),
-		clears: prev.clears + 1
+		clears: prev.clears + 1,
+		relicMask: (prev.relicMask | (relicMask & 0x7)) & 0x7
 	};
 	return {
 		save: {

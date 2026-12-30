@@ -138,7 +138,8 @@ describe('Skyhook Adversarial Probes & Regression Suite', () => {
 		expect(legacyParsed.records['breeze-canyon']).toEqual({
 			bestTimeSeconds: null,
 			medal: 'none',
-			clears: 0
+			clears: 0,
+			relicMask: 0
 		});
 		expect(JSON.stringify(legacyParsed).length).toBeLessThan(64_000);
 	});

@@ -4,6 +4,7 @@ export interface SkyhookCourseRecord {
 	bestTimeSeconds: number | null;
 	medal: SkyhookMedal;
 	clears: number;
+	relicMask: number;
 }
 
 export interface SkyhookGhostSample {

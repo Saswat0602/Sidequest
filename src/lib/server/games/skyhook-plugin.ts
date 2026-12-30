@@ -45,7 +45,8 @@ function reconcileSkyhookRecords(
 		const derived: SkyhookCourseRecord = {
 			bestTimeSeconds: bestTime,
 			medal: bestTime !== null ? evaluateSkyhookMedal(bestTime, course.parTimes) : 'none',
-			clears
+			clears,
+			relicMask: (prev?.relicMask ?? 0) | incoming.records[course.id].relicMask
 		};
 		nextRecords[course.id] = derived;
 	}

@@ -6,6 +6,31 @@ export type SkyhookCourseId =
 	| 'pendulum-foundry'
 	| 'spire-gauntlet';
 
+export type SkyhookChapterId = 'valley-line' | 'thermal-drift' | 'storm-orbit';
+
+export type SkyhookBiomeId =
+	| 'meadow'
+	| 'viaduct'
+	| 'alpine'
+	| 'canyon'
+	| 'foundry'
+	| 'spire'
+	| 'storm'
+	| 'glacier'
+	| 'orbital';
+
+export type SkyhookMechanicTag =
+	| 'boost'
+	| 'bounce'
+	| 'updraft'
+	| 'wind'
+	| 'breakaway'
+	| 'moving-beam'
+	| 'moving-anchor'
+	| 'pulse-gate'
+	| 'gravity'
+	| 'turbo-anchor';
+
 export type SkyhookMedal = 'none' | 'bronze' | 'silver' | 'gold';
 
 export interface SkyhookVec2 {
@@ -19,6 +44,11 @@ export interface SkyhookAnchorNode {
 	readonly y: number;
 	readonly radius?: number;
 	readonly breakawaySec?: number;
+	readonly ampX?: number;
+	readonly ampY?: number;
+	readonly freqHz?: number;
+	readonly phaseOffset?: number;
+	readonly boostMultiplier?: number;
 }
 
 export interface SkyhookBoostRing {
@@ -49,6 +79,9 @@ export interface SkyhookHazardBeam {
 	readonly ampY?: number;
 	readonly freqHz?: number;
 	readonly phaseOffset?: number;
+	readonly cycleSec?: number;
+	readonly activeRatio?: number;
+	readonly cyclePhase?: number;
 }
 
 export interface SkyhookUpdraftZone {
@@ -58,6 +91,24 @@ export interface SkyhookUpdraftZone {
 	readonly halfW: number;
 	readonly halfH: number;
 	readonly liftAccel: number;
+	readonly forceX?: number;
+	readonly forceY?: number;
+}
+
+export interface SkyhookGravityZone {
+	readonly id: string;
+	readonly x: number;
+	readonly y: number;
+	readonly halfW: number;
+	readonly halfH: number;
+	readonly gravityScale: number;
+}
+
+export interface SkyhookRelicCore {
+	readonly id: string;
+	readonly x: number;
+	readonly y: number;
+	readonly bitIndex: 0 | 1 | 2;
 }
 
 export interface SkyhookParTimes {
@@ -69,6 +120,9 @@ export interface SkyhookParTimes {
 export interface SkyhookCourseDefinition {
 	readonly id: SkyhookCourseId;
 	readonly levelNumber: number;
+	readonly chapter: SkyhookChapterId;
+	readonly biome: SkyhookBiomeId;
+	readonly mechanics: readonly SkyhookMechanicTag[];
 	readonly name: string;
 	readonly tagline: string;
 	readonly start: SkyhookVec2;
@@ -85,6 +139,8 @@ export interface SkyhookCourseDefinition {
 	readonly bouncePads: readonly SkyhookBouncePad[];
 	readonly hazards: readonly SkyhookHazardBeam[];
 	readonly updrafts: readonly SkyhookUpdraftZone[];
+	readonly gravityZones: readonly SkyhookGravityZone[];
+	readonly relics: readonly SkyhookRelicCore[];
 }
 
 function beam(
@@ -105,6 +161,9 @@ export const SKYHOOK_COURSES: readonly SkyhookCourseDefinition[] = [
 	{
 		id: 'windmill-span',
 		levelNumber: 1,
+		chapter: 'valley-line',
+		biome: 'meadow',
+		mechanics: ['boost', 'bounce'],
 		name: 'Windmill Span',
 		tagline: 'Clean pendulum arcs over rolling valley gusts.',
 		start: { x: 4, y: 8 },
@@ -138,11 +197,16 @@ export const SKYHOOK_COURSES: readonly SkyhookCourseDefinition[] = [
 			{ id: 'wh1', x: 39, y: 15.8, halfW: 1.2, halfH: 1.8 },
 			{ id: 'wh2', x: 71, y: 15.6, halfW: 1.3, halfH: 1.9 }
 		],
-		updrafts: []
+		updrafts: [],
+		gravityZones: [],
+		relics: []
 	},
 	{
 		id: 'clockwork-viaduct',
 		levelNumber: 2,
+		chapter: 'valley-line',
+		biome: 'viaduct',
+		mechanics: ['boost', 'bounce'],
 		name: 'Clockwork Viaduct',
 		tagline: 'Thread narrow masonry spans and chain mid-air boosts.',
 		start: { x: 4, y: 9 },
@@ -179,11 +243,16 @@ export const SKYHOOK_COURSES: readonly SkyhookCourseDefinition[] = [
 			{ id: 'ch2', x: 65, y: 13.5, halfW: 1.15, halfH: 2.4 },
 			{ id: 'ch3', x: 99, y: 13.8, halfW: 1.2, halfH: 2.2 }
 		],
-		updrafts: []
+		updrafts: [],
+		gravityZones: [],
+		relics: []
 	},
 	{
 		id: 'summit-relay',
 		levelNumber: 3,
+		chapter: 'valley-line',
+		biome: 'alpine',
+		mechanics: ['boost', 'bounce'],
 		name: 'Summit Relay',
 		tagline: 'Precision high-altitude swings past spire turbines.',
 		start: { x: 4, y: 9.5 },
@@ -223,11 +292,16 @@ export const SKYHOOK_COURSES: readonly SkyhookCourseDefinition[] = [
 			{ id: 'sh3', x: 104, y: 13.2, halfW: 1.15, halfH: 2.5 },
 			{ id: 'sh4', x: 139, y: 13.6, halfW: 1.15, halfH: 2.3 }
 		],
-		updrafts: []
+		updrafts: [],
+		gravityZones: [],
+		relics: []
 	},
 	{
 		id: 'breeze-canyon',
 		levelNumber: 4,
+		chapter: 'thermal-drift',
+		biome: 'canyon',
+		mechanics: ['updraft', 'moving-beam'],
 		name: 'Breeze Canyon',
 		tagline: 'Ride rising canyon thermals across wide aerial gaps.',
 		start: { x: 4, y: 10 },
@@ -265,11 +339,16 @@ export const SKYHOOK_COURSES: readonly SkyhookCourseDefinition[] = [
 			{ id: 'bu1', x: 35, y: 11.0, halfW: 6.0, halfH: 8.5, liftAccel: 27 },
 			{ id: 'bu2', x: 89, y: 10.5, halfW: 6.2, halfH: 8.8, liftAccel: 28 },
 			{ id: 'bu3', x: 140, y: 10.2, halfW: 6.0, halfH: 8.8, liftAccel: 28 }
-		]
+		],
+		gravityZones: [],
+		relics: []
 	},
 	{
 		id: 'pendulum-foundry',
 		levelNumber: 5,
+		chapter: 'thermal-drift',
+		biome: 'foundry',
+		mechanics: ['breakaway', 'moving-beam'],
 		name: 'Pendulum Foundry',
 		tagline: 'Release off breakaway pylons before timers snap past swaying beams.',
 		start: { x: 4, y: 9.5 },
@@ -311,11 +390,16 @@ export const SKYHOOK_COURSES: readonly SkyhookCourseDefinition[] = [
 			beam('ph3', 109, 13.2, 1.15, 2.3, 2.0, 0, 0.62, 2.4),
 			beam('ph4', 147, 13.4, 1.15, 2.4, 0, 2.5, 0.65, 0.7)
 		],
-		updrafts: []
+		updrafts: [],
+		gravityZones: [],
+		relics: []
 	},
 	{
 		id: 'spire-gauntlet',
 		levelNumber: 6,
+		chapter: 'thermal-drift',
+		biome: 'spire',
+		mechanics: ['updraft', 'breakaway', 'moving-beam'],
 		name: 'Spire Gauntlet',
 		tagline: 'Thread thermals, timed pylons, and sweeping turbine gates.',
 		start: { x: 4, y: 9.5 },
@@ -358,19 +442,14 @@ export const SKYHOOK_COURSES: readonly SkyhookCourseDefinition[] = [
 		updrafts: [
 			{ id: 'gu1', x: 52, y: 10.6, halfW: 6.2, halfH: 8.8, liftAccel: 28 },
 			{ id: 'gu2', x: 126, y: 10.2, halfW: 6.2, halfH: 8.8, liftAccel: 29 }
-		]
+		],
+		gravityZones: [],
+		relics: []
 	}
 ];
 
 export function isSkyhookCourseId(value: unknown): value is SkyhookCourseId {
-	return (
-		value === 'windmill-span' ||
-		value === 'clockwork-viaduct' ||
-		value === 'summit-relay' ||
-		value === 'breeze-canyon' ||
-		value === 'pendulum-foundry' ||
-		value === 'spire-gauntlet'
-	);
+	return typeof value === 'string' && SKYHOOK_COURSES.some((c) => c.id === value);
 }
 
 export function getSkyhookCourse(id: SkyhookCourseId): SkyhookCourseDefinition {

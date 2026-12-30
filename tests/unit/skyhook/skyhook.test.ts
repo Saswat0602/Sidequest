@@ -119,6 +119,9 @@ function makeCourseFixture(
 	return {
 		id: 'windmill-span',
 		levelNumber: 1,
+		chapter: 'valley-line',
+		biome: 'meadow',
+		mechanics: [],
 		name: 'Fixture Course',
 		tagline: 'Deterministic test track',
 		start: { x: 0, y: 10 },
@@ -135,6 +138,8 @@ function makeCourseFixture(
 		bouncePads: [],
 		hazards: [],
 		updrafts: [],
+		gravityZones: [],
+		relics: [],
 		...overrides
 	};
 }
@@ -249,17 +254,20 @@ describe('Skyhook Pure Simulation, Progression & Server Plugin', () => {
 		expect(parsedLegacy.records['breeze-canyon']).toEqual({
 			bestTimeSeconds: null,
 			medal: 'none',
-			clears: 0
+			clears: 0,
+			relicMask: 0
 		});
 		expect(parsedLegacy.records['pendulum-foundry']).toEqual({
 			bestTimeSeconds: null,
 			medal: 'none',
-			clears: 0
+			clears: 0,
+			relicMask: 0
 		});
 		expect(parsedLegacy.records['spire-gauntlet']).toEqual({
 			bestTimeSeconds: null,
 			medal: 'none',
-			clears: 0
+			clears: 0,
+			relicMask: 0
 		});
 
 		const merged = mergeSkyhookSaves(clearedLocal, clearedCloud);
