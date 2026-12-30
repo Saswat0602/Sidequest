@@ -15,10 +15,12 @@ export class FieldView {
 
 	readonly markerX: number;
 	readonly markerLabel: string;
-	constructor(run: DashRun, best = 0) {
+	readonly checkpointX: number;
+	constructor(run: DashRun, best = 0, checkpointX = -Infinity) {
 		this.markerX =
 			!run.practice && best > 0 && best < 100 ? (run.stage.length * best) / 100 : -Infinity;
 		this.markerLabel = 'Best ' + best + '%';
+		this.checkpointX = run.practice && checkpointX > 0 ? checkpointX : -Infinity;
 		const obstacles = run.stage.obstacles;
 		this.ids = obstacles.map((_, id) => id).sort((a, b) => obstacles[a].x - obstacles[b].x);
 		// Prefix maxima keep wide blocks visible after their left edge scrolls away.
@@ -176,6 +178,18 @@ export function drawField(
 		for (let y = floor - CEILING * tile; y < floor; y += 10) ctx.fillRect(marker, y, 2, 5);
 		ctx.font = '600 12px system-ui';
 		ctx.fillText(view.markerLabel, Math.min(width - 72, marker + 5), floor - CEILING * tile + 16);
+		ctx.globalAlpha = 1;
+	}
+	const cpMarker = (view.checkpointX - viewX) * tile;
+	if (cpMarker >= 0 && cpMarker < width) {
+		ctx.fillStyle = night ? '#9adaca' : '#146351';
+		ctx.globalAlpha = 0.78;
+		ctx.fillRect(cpMarker, floor - CEILING * tile, 2, CEILING * tile);
+		ctx.beginPath();
+		ctx.moveTo(cpMarker + 2, floor - CEILING * tile + 8);
+		ctx.lineTo(cpMarker + 14, floor - CEILING * tile + 14);
+		ctx.lineTo(cpMarker + 2, floor - CEILING * tile + 20);
+		ctx.fill();
 		ctx.globalAlpha = 1;
 	}
 	const finish = (run.stage.length - viewX) * tile;

@@ -5,7 +5,16 @@ export const CEILING = 7;
 const TOP = CEILING - 1;
 const GRAVITY = 85;
 const TERMINAL_SPEED = 32;
-type Effect = 'jump' | 'bounce' | 'flip' | 'crash' | 'clear';
+const GLIDE_THRUST = 34;
+const GLIDE_FALL = 28;
+const GLIDE_MAX_SPEED = 12.5;
+type Effect = 'jump' | 'bounce' | 'flip' | 'coin' | 'crash' | 'clear';
+
+export function evalSawY(o: Obstacle, elapsedSec: number): number {
+	const freq = o.freqHz ?? 0;
+	if (freq <= 0 || !o.ampY) return o.y;
+	return o.y + o.ampY * Math.sin(2 * Math.PI * freq * elapsedSec + (o.phaseOffset ?? 0));
+}
 
 /** Sweep the runner's inset rectangle against a stationary rectangle. */
 function overlapsSweep(
@@ -84,6 +93,7 @@ export class DashRun {
 	y = 0;
 	vy = 0;
 	gravity: 1 | -1 = 1;
+	mode: 'cube' | 'glide' = 'cube';
 	grounded = true;
 	held = false;
 	buffer = 0;
@@ -91,6 +101,7 @@ export class DashRun {
 	status: 'running' | 'crashed' | 'cleared' = 'running';
 	effect: Effect | null = null;
 	tick = 0;
+	coinMask = 0;
 	readonly inputEvents: number[] = [];
 	readonly used: Uint8Array;
 	speed: number;
@@ -112,10 +123,12 @@ export class DashRun {
 		copy.y = this.y;
 		copy.vy = this.vy;
 		copy.gravity = this.gravity;
+		copy.mode = this.mode;
 		copy.speed = this.speed;
 		copy.grounded = this.grounded;
 		copy.elapsed = this.elapsed;
 		copy.tick = this.tick;
+		copy.coinMask = this.coinMask;
 		copy.used.set(this.used);
 		return copy;
 	}
@@ -148,11 +161,16 @@ export class DashRun {
 		const previousX = this.x;
 		const previousY = this.y;
 		this.x += this.speed * dt;
-		if (this.grounded && (this.held || this.buffer > 0)) this.launch(19.6, 'jump');
-		this.vy = Math.max(
-			-TERMINAL_SPEED,
-			Math.min(TERMINAL_SPEED, this.vy - GRAVITY * this.gravity * dt)
-		);
+		if (this.mode === 'glide') {
+			const accel = (this.held ? GLIDE_THRUST : -GLIDE_FALL) * this.gravity;
+			this.vy = Math.max(-GLIDE_MAX_SPEED, Math.min(GLIDE_MAX_SPEED, this.vy + accel * dt));
+		} else {
+			if (this.grounded && (this.held || this.buffer > 0)) this.launch(19.6, 'jump');
+			this.vy = Math.max(
+				-TERMINAL_SPEED,
+				Math.min(TERMINAL_SPEED, this.vy - GRAVITY * this.gravity * dt)
+			);
+		}
 		this.y += this.vy * dt;
 		this.grounded = false;
 		if (this.y <= 0 || this.y >= TOP) this.landAtBoundary();
@@ -186,6 +204,23 @@ export class DashRun {
 			const o = obstacles[i];
 			const width = o.w ?? 1;
 			if (o.x > this.x + 2 || o.x + width < previousX - 1.25) continue;
+			if (o.type === 'coin') {
+				if (!this.used[i] && Math.hypot(this.x - o.x, this.y - o.y) < 1.15) {
+					this.used[i] = 1;
+					const bit = o.coinIndex ?? 0;
+					this.coinMask |= 1 << bit;
+					this.effect = 'coin';
+				}
+				continue;
+			}
+			if (o.type === 'saw') {
+				const sy = evalSawY(o, this.tick * FIXED_DT);
+				const radius = o.radius ?? 0.58;
+				if (Math.hypot(this.x + 0.5 - (o.x + 0.5), this.y + 0.5 - (sy + 0.5)) < radius + 0.34) {
+					return true;
+				}
+				continue;
+			}
 			if (o.type === 'ring' || o.type === 'ring_flip') {
 				if (
 					!this.used[i] &&
@@ -255,6 +290,21 @@ export class DashRun {
 		}
 		if (obstacle.type === 'pad_flip') {
 			this.flipGravity(6.5);
+			return;
+		}
+		if (obstacle.type === 'portal_glide') {
+			if (this.mode !== 'glide') {
+				this.mode = 'glide';
+				this.vy = Math.max(-9, Math.min(9, this.vy));
+				this.effect = 'flip';
+			}
+			return;
+		}
+		if (obstacle.type === 'portal_cube') {
+			if (this.mode !== 'cube') {
+				this.mode = 'cube';
+				this.effect = 'flip';
+			}
 			return;
 		}
 		const next = obstacle.type === 'portal_up' ? -1 : 1;

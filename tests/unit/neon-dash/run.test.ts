@@ -117,6 +117,56 @@ it('restores base speed after a fast section and keeps timing local to the secti
 	expect(stageDurationMs(run.stage, 10)).toBeLessThan((run.stage.length * 100) / run.speed);
 });
 
+it('collects tempo coins into a bitmask and preserves them across checkpoints', () => {
+	const run = new DashRun(
+		{
+			...stages[0],
+			obstacles: [
+				{ type: 'coin', x: 1.5, y: 0.2, coinIndex: 0 },
+				{ type: 'coin', x: 3.5, y: 0.2, coinIndex: 2 }
+			]
+		},
+		true
+	);
+	let coins = 0;
+	for (let i = 0; i < 40; i++) {
+		run.step(FIXED_DT);
+		if (run.effect === 'coin') coins += 1;
+	}
+	expect(coins).toBe(2);
+	expect(run.coinMask).toBe(0b101);
+	expect(run.checkpoint().coinMask).toBe(0b101);
+	expect(new FieldView(run, 0, 2.5).checkpointX).toBe(2.5);
+	expect(new FieldView(new DashRun(stages[0]), 0, 2.5).checkpointX).toBe(-Infinity);
+});
+
+it('toggles glide mode smoothly and crashes on oscillating saws', () => {
+	const glideRun = runWith(
+		{ type: 'portal_glide', x: 1, y: 0 },
+		{ type: 'portal_cube', x: 14, y: 0 }
+	);
+	for (let i = 0; i < 12; i++) glideRun.step(FIXED_DT);
+	expect(glideRun.mode).toBe('glide');
+	const yBeforeHold = glideRun.y;
+	glideRun.press();
+	for (let i = 0; i < 20; i++) glideRun.step(FIXED_DT);
+	expect(glideRun.y).toBeGreaterThan(yBeforeHold);
+	glideRun.release();
+	while (glideRun.mode === 'glide' && glideRun.status === 'running') glideRun.step(FIXED_DT);
+	expect(glideRun.mode).toBe('cube');
+
+	const sawRun = runWith({
+		type: 'saw',
+		x: 4,
+		y: 0.2,
+		radius: 0.65,
+		ampY: 0,
+		freqHz: 0
+	});
+	while (sawRun.status === 'running' && sawRun.tick < 60) sawRun.step(FIXED_DT);
+	expect(sawRun.status).toBe('crashed');
+});
+
 it('supports slow/turbo speed gates and flip rings/pads deterministically', () => {
 	const run = runWith(
 		{ type: 'speed_slow', x: 1, y: 0, h: 7 },

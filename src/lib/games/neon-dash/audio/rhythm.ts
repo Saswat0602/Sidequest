@@ -39,7 +39,7 @@ export class RhythmAudio {
 		this.tone(pattern[beat % pattern.length], pattern[beat % pattern.length], 0.22, 0.09);
 	}
 
-	effect(kind: 'jump' | 'bounce' | 'flip' | 'crash' | 'clear'): void {
+	effect(kind: 'jump' | 'bounce' | 'flip' | 'coin' | 'crash' | 'clear'): void {
 		switch (kind) {
 			case 'jump':
 				if (!platformAudio.play('neon-dash', 'jump')) this.tone(280, 540, 0.08, 0.06);
@@ -49,6 +49,9 @@ export class RhythmAudio {
 				break;
 			case 'flip':
 				if (!platformAudio.play('neon-dash', 'gravity_flip')) this.tone(620, 180, 0.2, 0.1);
+				break;
+			case 'coin':
+				if (!platformAudio.play('shared', 'star_1')) this.tone(660, 1040, 0.14, 0.08);
 				break;
 			case 'crash':
 				if (!platformAudio.play('neon-dash', 'crash_shatter')) this.tone(125, 35, 0.2, 0.12);
