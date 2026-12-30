@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getContext, onMount } from 'svelte';
+	import { getContext, onMount, tick } from 'svelte';
 	import {
 		executeKerbPurchase,
 		getMedalAudioCue,
@@ -347,7 +347,9 @@
 	const handleNextLevel = () => {
 		if (!nextTrack) return;
 		patchSave({ selectedTrackId: nextTrack.id });
-		queueMicrotask(startDrivingSession);
+		void tick().then(() => {
+			if (mounted) startDrivingSession();
+		});
 	};
 	const handleControlsReady = (c: GameCanvasControls) => {
 		canvasControls = c;

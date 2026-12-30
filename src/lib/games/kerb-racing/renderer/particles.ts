@@ -244,9 +244,11 @@ export function createRaceFxPool(scene: THREE.Scene): RaceFxPoolHandle {
 			pPosX[i] += pVelX[i] * dt;
 			pPosY[i] += pVelY[i] * dt;
 			pPosZ[i] += pVelZ[i] * dt;
-			pVelX[i] *= 0.95;
-			pVelY[i] *= 0.96;
-			pVelZ[i] *= 0.95;
+			const dampXZ = Math.exp(-3.08 * dt);
+			const dampY = Math.exp(-2.45 * dt);
+			pVelX[i] *= dampXZ;
+			pVelY[i] *= dampY;
+			pVelZ[i] *= dampXZ;
 
 			const progress = pAge[i] / life;
 			const scale = pBaseScale[i] * (1 + progress * pGrow[i]) * (1 - progress * 0.35);

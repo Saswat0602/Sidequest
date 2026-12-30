@@ -416,8 +416,8 @@
 					<span class="uppercase">Tyres</span>
 					<div class="h-1 flex-1 overflow-hidden rounded-full bg-(--ka-hud-track)">
 						<div
-							class="h-full origin-left transition-colors"
-							style={`width: ${tyreHeatPct}%; background-color: ${tyreHeatTone};`}
+							class="h-full w-full origin-left transition-colors will-change-transform"
+							style={`transform: scaleX(${tyreHeatPct / 100}); background-color: ${tyreHeatTone};`}
 						></div>
 					</div>
 					<span class="font-mono tabular-nums">{tyreHeatPct}%</span>
