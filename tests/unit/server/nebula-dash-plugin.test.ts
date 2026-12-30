@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createNebulaScoreSubmission } from '#lib/games/nebula-dash/progression/save.js';
+import {
+	createDefaultNebulaSave,
+	createNebulaScoreSubmission
+} from '#lib/games/nebula-dash/progression/save.js';
 import { nebulaDashServerPlugin } from '#lib/server/games/nebula-dash-plugin.js';
 import type { GameScoreDoc } from '#lib/server/repositories/types.js';
 
@@ -402,5 +405,27 @@ describe('nebulaDashServerPlugin anti-cheat validation & reconciliation', () => 
 			dailyMode: true
 		});
 		expect(nebulaDashServerPlugin.validateScore(bossRushDaily)).toBeNull();
+	});
+
+	it('preserves mouseFollow, selectedOrdnance, and bestRank during reconcileState', () => {
+		const base = createDefaultNebulaSave();
+		const incoming = {
+			...base,
+			mouseFollow: true,
+			selectedOrdnance: 'cryo' as const,
+			records: {
+				...base.records,
+				ace: { ...base.records.ace, bestRank: 'S' as const }
+			}
+		};
+		const reconciled = nebulaDashServerPlugin.reconcileState!(
+			incoming,
+			base as unknown as Record<string, unknown>,
+			[]
+		);
+		expect(reconciled.state.mouseFollow).toBe(true);
+		expect(reconciled.state.selectedOrdnance).toBe('cryo');
+		const recs = reconciled.state.records as Record<string, { bestRank?: string }>;
+		expect(recs.ace.bestRank).toBe('S');
 	});
 });

@@ -155,7 +155,7 @@ export function computePilotRunReward(input: {
 	const unbanked = Math.min(60 - banked, rawUnbanked);
 	const crystalShards = banked * 8 + unbanked * 4;
 
-	const durMs = input.durationMs ?? 20_000;
+	const durMs = input.durationMs ?? 0;
 	const eligiblePerf =
 		durMs >= 20_000 && input.score >= 500 && (input.kills >= 5 || input.bossesDefeated > 0);
 	const sectorsCleared = input.bossRush

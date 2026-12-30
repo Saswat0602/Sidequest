@@ -74,6 +74,17 @@ function isValidDailyStockSpec(
 	return fleetShip === undefined || fleetShip === 'mk1_viper';
 }
 
+const GRADE_RANK: Readonly<Record<'S' | 'A' | 'B' | 'C', number>> = { C: 1, B: 2, A: 3, S: 4 };
+
+function bestGrade(
+	a: 'S' | 'A' | 'B' | 'C' | undefined,
+	b: 'S' | 'A' | 'B' | 'C' | undefined
+): 'S' | 'A' | 'B' | 'C' | undefined {
+	if (!a) return b;
+	if (!b) return a;
+	return GRADE_RANK[a] >= GRADE_RANK[b] ? a : b;
+}
+
 function reconcileNebulaRecords(
 	incomingRaw: Record<string, unknown>,
 	existingRaw: Record<string, unknown> | null,
@@ -109,7 +120,12 @@ function reconcileNebulaRecords(
 			bestKills,
 			victories,
 			medal: bestScore > 0 ? evaluateNebulaMedal(bestScore, diff) : 'none',
-			runs: scores.some((r) => r.boardKey === diff) ? Math.max(runs, 1) : runs
+			runs: scores.some((r) => r.boardKey === diff) ? Math.max(runs, 1) : runs,
+			...(prev?.bestRank || incoming.records[diff].bestRank
+				? {
+						bestRank: bestGrade(prev?.bestRank, incoming.records[diff].bestRank)
+					}
+				: {})
 		};
 		nextRecords[diff] = derived;
 	}
@@ -142,6 +158,10 @@ function reconcileNebulaRecords(
 		selectedShipId: incoming.selectedShipId,
 		selectedDifficulty: incoming.selectedDifficulty,
 		autoFire: incoming.autoFire,
+		...(incoming.mouseFollow !== undefined ? { mouseFollow: incoming.mouseFollow } : {}),
+		...(incoming.selectedOrdnance !== undefined
+			? { selectedOrdnance: incoming.selectedOrdnance }
+			: {}),
 		muted: incoming.muted,
 		records: nextRecords,
 		...(bossRushBestScore > 0 ? { bossRushBestScore } : {}),
@@ -219,7 +239,7 @@ export const nebulaDashServerPlugin: GameServerPlugin = {
 			unbankedCrystals,
 			durationMs,
 			currentXp: econ.wallet.xp,
-			creditMagnetRank: econ.permUpgrades.credit_magnet
+			creditMagnetRank: validated.meta.dailyMode === true ? 0 : econ.permUpgrades.credit_magnet
 		});
 		const summary = applyRunRewardToWallet(econ.wallet, delta, PILOT_MAX_LEVEL);
 		const nextSave: NebulaSaveData = { ...save, wallet: summary.wallet };
