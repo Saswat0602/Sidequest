@@ -169,4 +169,25 @@ describe('Task 17 — RaceSession Grid Start & F1 Launch Control', () => {
 			Math.hypot(session.aiSlots[0].vehicle.x - aiBefore, session.aiSlots[0].vehicle.z - zBefore)
 		).toBeGreaterThan(0);
 	});
+
+	it('invalidates Time Trial lap on rewind and detects wrong-way driving', () => {
+		const dt = 1 / 60;
+		const session = new RaceSession(CLUB_CIRCUIT, DEFAULT_VEHICLE_TUNING, 'time-trial');
+		const input = createEmptyInputFrame();
+		input.throttle = 1;
+		for (let i = 0; i < 40; i += 1) session.step(dt, input);
+		expect(session.lapInvalidated).toBe(false);
+		expect(session.wrongWay).toBe(false);
+
+		input.rewindHeld = true;
+		session.step(dt, input);
+		expect(session.lapInvalidated).toBe(true);
+
+		input.rewindHeld = false;
+		session.vehicle.yaw += Math.PI;
+		session.vehicle.vx = -session.vehicle.vx;
+		session.vehicle.vz = -session.vehicle.vz;
+		session.step(dt, input);
+		expect(session.wrongWay).toBe(true);
+	});
 });

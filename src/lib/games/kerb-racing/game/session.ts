@@ -113,6 +113,10 @@ export class RaceSession {
 	wallHits = 0;
 	lapWallHits = 0;
 	lastCompletedLapWallHits = 0;
+	lapInvalidated = false;
+	lastCompletedLapInvalidated = false;
+	wrongWay = false;
+	private offTrackDurationSec = 0;
 	countdownActive = false;
 	lightsLit = 0;
 	lightsOutBannerTimer = 0;
@@ -265,6 +269,10 @@ export class RaceSession {
 		this.wallHits = 0;
 		this.lapWallHits = 0;
 		this.lastCompletedLapWallHits = 0;
+		this.lapInvalidated = false;
+		this.lastCompletedLapInvalidated = false;
+		this.wrongWay = false;
+		this.offTrackDurationSec = 0;
 		this.prevHitBarrier = false;
 		this.prevWallContact = false;
 		this.rewinding = false;
@@ -305,6 +313,7 @@ export class RaceSession {
 				this.ghostRecorder.truncateAfterTime(this.lapStateScratch.currentLapTime);
 			}
 		}
+		this.lapInvalidated = true;
 		this.rewinding = true;
 		if (this.ghostRecorder.hasBestGhost()) {
 			this.ghostActive = this.ghostRecorder.sampleBestInto(
@@ -359,6 +368,24 @@ export class RaceSession {
 				this.slipstreamBuf[0],
 				this.transmission
 			);
+			const headingDot =
+				-Math.sin(this.vehicle.yaw) * this.scratchProjection.tangent.x +
+				-Math.cos(this.vehicle.yaw) * this.scratchProjection.tangent.z;
+			this.wrongWay = this.vehicle.speed > 2.5 && headingDot < -0.35;
+			if (
+				(this.vehicle.surface === 'grass' || this.vehicle.surface === 'gravel') &&
+				this.vehicle.speed > 10
+			) {
+				this.offTrackDurationSec += dt;
+				if (this.offTrackDurationSec >= 1.2) {
+					this.lapInvalidated = true;
+				}
+			} else {
+				this.offTrackDurationSec = 0;
+			}
+		} else {
+			this.wrongWay = false;
+			this.offTrackDurationSec = 0;
 		}
 
 		advanceUnwrappedProgress(this.playerEntry, prevPlayerS, this.vehicle.trackS);
@@ -397,15 +424,19 @@ export class RaceSession {
 		if (timingEvents.completedLapTime !== null) {
 			this.lapTimes.push(timingEvents.completedLapTime);
 			this.lastCompletedLapWallHits = this.lapWallHits;
+			this.lastCompletedLapInvalidated = this.lapInvalidated;
 			this.lapWallHits = 0;
+			this.lapInvalidated = false;
+			this.offTrackDurationSec = 0;
 			if (
-				this.playerEntry.bestLapTime === null ||
-				timingEvents.completedLapTime < this.playerEntry.bestLapTime
+				(this.mode !== 'time-trial' || !this.lastCompletedLapInvalidated) &&
+				(this.playerEntry.bestLapTime === null ||
+					timingEvents.completedLapTime < this.playerEntry.bestLapTime)
 			) {
 				this.playerEntry.bestLapTime = timingEvents.completedLapTime;
 			}
 			if (this.mode === 'time-trial') {
-				if (timingEvents.isNewBestLap) {
+				if (timingEvents.isNewBestLap && !this.lastCompletedLapInvalidated) {
 					bestGhostUpdated = this.ghostRecorder.completeBestLap(
 						timingEvents.completedLapTime,
 						this.vehicle
@@ -490,6 +521,10 @@ export class RaceSession {
 		this.wallHits = 0;
 		this.lapWallHits = 0;
 		this.lastCompletedLapWallHits = 0;
+		this.lapInvalidated = false;
+		this.lastCompletedLapInvalidated = false;
+		this.wrongWay = false;
+		this.offTrackDurationSec = 0;
 		this.initGrid();
 	}
 
@@ -522,6 +557,8 @@ export class RaceSession {
 			ghostActive: this.ghostActive,
 			rewinding: this.rewinding,
 			rewindFillRatio: this.rewindBuffer.getFillRatio(),
+			wrongWay: this.wrongWay,
+			lapInvalidated: this.lapInvalidated,
 			paused: this.paused,
 			completedLapsCount: this.lapTimes.length,
 			dnfCountdownSeconds: this.dnfCountdownSeconds,

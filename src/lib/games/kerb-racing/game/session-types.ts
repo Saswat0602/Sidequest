@@ -62,6 +62,8 @@ export interface TelemetrySnapshot {
 	ghostActive: boolean;
 	rewinding: boolean;
 	rewindFillRatio: number;
+	wrongWay: boolean;
+	lapInvalidated: boolean;
 	paused: boolean;
 	completedLapsCount: number;
 	dnfCountdownSeconds: number | null;
@@ -170,6 +172,8 @@ export function populateSessionTelemetry(
 		readonly ghostActive: boolean;
 		readonly rewinding: boolean;
 		readonly rewindFillRatio: number;
+		readonly wrongWay: boolean;
+		readonly lapInvalidated: boolean;
 		readonly paused: boolean;
 		readonly completedLapsCount: number;
 		readonly dnfCountdownSeconds: number | null;
@@ -219,6 +223,8 @@ export function populateSessionTelemetry(
 	out.ghostActive = source.ghostActive;
 	out.rewinding = source.rewinding;
 	out.rewindFillRatio = source.rewindFillRatio;
+	out.wrongWay = source.wrongWay;
+	out.lapInvalidated = source.lapInvalidated;
 	out.paused = source.paused;
 	out.completedLapsCount = source.completedLapsCount;
 	out.dnfCountdownSeconds = source.dnfCountdownSeconds;

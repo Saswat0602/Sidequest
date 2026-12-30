@@ -236,7 +236,14 @@
 		appPhase = 'racing';
 	}
 
-	function handleLapComplete(lapTimeSeconds: number, lapWallHits: number): void {
+	function handleLapComplete(
+		lapTimeSeconds: number,
+		lapWallHits: number,
+		lapInvalidated = false
+	): void {
+		if (lapInvalidated && save.selectedMode === 'time-trial') {
+			return;
+		}
 		const isSignedIn = Boolean(owner && owner === authState.user?.id);
 		const boardKey = `${activeTrack.id}:${save.selectedMode}`;
 		const runToken = isSignedIn

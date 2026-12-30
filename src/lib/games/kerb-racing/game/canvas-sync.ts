@@ -161,6 +161,8 @@ export function createEmptyTelemetryScratch(): TelemetrySnapshot {
 		ghostActive: false,
 		rewinding: false,
 		rewindFillRatio: 0,
+		wrongWay: false,
+		lapInvalidated: false,
 		paused: false,
 		completedLapsCount: 0,
 		dnfCountdownSeconds: null,
@@ -231,7 +233,11 @@ export function applyKerbStepEvents(input: {
 	readonly hud: HudState;
 	readonly sound: SoundEngineHandle | null;
 	readonly syncHudNow: (dt?: number) => void;
-	readonly onLapComplete?: (lapTimeSeconds: number, lapWallHits: number) => void;
+	readonly onLapComplete?: (
+		lapTimeSeconds: number,
+		lapWallHits: number,
+		lapInvalidated?: boolean
+	) => void;
 	readonly onBestGhostUpdated?: (lapTimeSeconds: number, samples: readonly GhostSample[]) => void;
 	readonly onSessionFinish?: (summary: SessionResultSummary) => void;
 }): void {
@@ -248,7 +254,11 @@ export function applyKerbStepEvents(input: {
 	if (events.completedLapTime !== null) {
 		hud.applyStepEvents(events);
 		sound?.playCue(events.isNewBestLap ? 'best_lap' : 'lap');
-		input.onLapComplete?.(events.completedLapTime, session.lastCompletedLapWallHits);
+		input.onLapComplete?.(
+			events.completedLapTime,
+			session.lastCompletedLapWallHits,
+			session.lastCompletedLapInvalidated
+		);
 		if (events.bestGhostUpdated) {
 			input.onBestGhostUpdated?.(
 				events.completedLapTime,

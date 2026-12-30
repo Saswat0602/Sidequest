@@ -164,13 +164,29 @@
 						{formattedBest}
 					</span>
 				</div>
-				{#if hud.rewinding}
+				{#if hud.wrongWay}
+					<span
+						data-testid="wrong-way-badge"
+						class="rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase"
+						style="background-color: var(--ka-warn-bg); border-color: #b92b27; color: #b92b27;"
+					>
+						Wrong Way
+					</span>
+				{:else if hud.rewinding}
 					<span
 						data-testid="rewind-indicator"
 						class="rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase"
 						style="background-color: var(--ka-warn-bg); border-color: var(--ka-warn-border); color: var(--ka-warn-ink);"
 					>
 						Rewinding
+					</span>
+				{:else if hud.lapInvalidated && hud.mode === 'time-trial'}
+					<span
+						data-testid="lap-invalid-badge"
+						class="rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase"
+						style="background-color: var(--ka-warn-bg); border-color: var(--ka-warn-border); color: var(--ka-warn-ink);"
+					>
+						Lap Invalid
 					</span>
 				{:else if hud.slipstreaming}
 					<span

@@ -108,6 +108,8 @@ export class HudState {
 	ghostActive = $state(false);
 	rewinding = $state(false);
 	rewindFillRatio = $state(0);
+	wrongWay = $state(false);
+	lapInvalidated = $state(false);
 	cameraMode = $state<CameraMode>('chase');
 	paused = $state(false);
 	muted = $state(false);
@@ -170,6 +172,8 @@ export class HudState {
 		this.ghostActive = snapshot.ghostActive;
 		this.rewinding = snapshot.rewinding;
 		this.rewindFillRatio = snapshot.rewindFillRatio;
+		this.wrongWay = snapshot.wrongWay;
+		this.lapInvalidated = snapshot.lapInvalidated;
 		this.paused = snapshot.paused;
 		this.dnfCountdownSeconds = snapshot.dnfCountdownSeconds;
 		this.playerDnf = snapshot.playerDnf;
