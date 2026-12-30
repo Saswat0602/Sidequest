@@ -7,17 +7,43 @@
 	import NextGameActions from '#lib/platform/ui/NextGameActions.svelte';
 	import { RhythmAudio } from '../audio/rhythm.js';
 	import { DashRun } from '../game/run.js';
-	import { stages, type Stage } from '../game/stages.js';
+	import {
+		stages,
+		type Stage,
+		type StageDifficulty,
+		type StageMechanicTag
+	} from '../game/stages.js';
 	import { createDashProgress } from '../progression/client.js';
 	import {
+		countDashCoins,
 		dashSaveDescriptor,
 		dashScore,
 		runnerColors,
 		type DashSave
 	} from '../progression/save.js';
+	import { getDashThemeAccent } from '../renderer/themes.js';
 	import Playfield from './Playfield.svelte';
 	import StageLeaderboard from './StageLeaderboard.svelte';
 	import './neon-dash.css';
+
+	type DifficultyFilter = 'All' | StageDifficulty;
+	const DIFFICULTY_FILTERS: readonly DifficultyFilter[] = [
+		'All',
+		'Normal',
+		'Hard',
+		'Expert',
+		'Insane'
+	];
+	const MECHANIC_LABELS: Readonly<Record<StageMechanicTag, string>> = {
+		bounce: 'Bounce',
+		gravity: 'Gravity',
+		speed: 'Speed',
+		glide: 'Glide',
+		'flip-ring': 'Flip Ring',
+		saws: 'Saws',
+		turbo: 'Turbo',
+		slow: 'Slow'
+	};
 
 	const registerShellBridge = getContext<
 		((bridge: GameShellControlsBridge) => () => void) | undefined
@@ -31,6 +57,8 @@
 	let checkpoint = $state.raw<DashRun | null>(null);
 	let attempt = $state(1);
 	let progress = $state(0);
+	let runCoins = $state(0);
+	let difficultyFilter = $state<DifficultyFilter>('All');
 	let crashed = $state(false);
 	let beat = $state(false);
 	let ready = $state(false);
@@ -40,6 +68,11 @@
 	let saves: ReturnType<typeof createDashProgress> | undefined;
 	let mounted = false;
 	const colors = Object.keys(runnerColors) as (keyof typeof runnerColors)[];
+	const visibleStages = $derived(
+		difficultyFilter === 'All'
+			? stages
+			: stages.filter((stage) => stage.difficulty === difficultyFilter)
+	);
 
 	async function sync() {
 		const merged = await saves?.sync();
@@ -117,6 +150,7 @@
 		if (nextAttempt === 1 || !practice || checkpoint?.stage !== stage) checkpoint = null;
 		run = checkpoint?.checkpoint() ?? new DashRun(stage, practice);
 		progress = run.percent;
+		runCoins = countDashCoins(run.coinMask);
 		crashed = false;
 		beat = false;
 		phase = 'play';
@@ -126,6 +160,7 @@
 	function update() {
 		if (!run) return;
 		progress = run.percent;
+		runCoins = countDashCoins(run.coinMask);
 		beat = ((run.elapsed * run.stage.bpm) / 60) % 1 < 0.18 && run.status === 'running';
 	}
 
@@ -137,9 +172,18 @@
 		if (run.practice) return;
 		const stageId = run.stage.id;
 		const value = run.percent;
-		if (value <= save.records[stageId]) return;
-		commit({ ...save, records: { ...save.records, [stageId]: value } });
-		void ranked?.finish(dashScore(stageId, value, undefined, run.inputEvents));
+		const nextCoins = (save.coins[stageId] | run.coinMask) & 0x7;
+		const improvedCoins = nextCoins !== save.coins[stageId];
+		const improvedPct = value > save.records[stageId];
+		if (!improvedPct && !improvedCoins) return;
+		commit({
+			...save,
+			records: improvedPct ? { ...save.records, [stageId]: value } : save.records,
+			coins: improvedCoins ? { ...save.coins, [stageId]: nextCoins } : save.coins
+		});
+		if (improvedPct) {
+			void ranked?.finish(dashScore(stageId, value, undefined, run.inputEvents));
+		}
 	}
 
 	function retry() {
@@ -182,17 +226,49 @@
 				</div>
 			</div>
 			<section class="dash-setup" aria-labelledby="dash-stages">
-				<h2 id="dash-stages">Choose a stage</h2>
+				<h2 id="dash-stages">Choose a stage ({stages.length})</h2>
+				<div class="dash-filters" role="tablist" aria-label="Filter stages by difficulty">
+					{#each DIFFICULTY_FILTERS as tier (tier)}
+						<button
+							type="button"
+							role="tab"
+							aria-selected={difficultyFilter === tier}
+							data-testid={`dash-filter-${tier.toLowerCase()}`}
+							class:dash-filter-active={difficultyFilter === tier}
+							onclick={() => (difficultyFilter = tier)}
+						>
+							{tier}
+						</button>
+					{/each}
+				</div>
 				<label class="dash-practice">
 					<input type="checkbox" bind:checked={practice} /> Practice mode
 					<small>Checkpoints · No scores</small>
 				</label>
-				{#each stages as stage, index (stage.id)}
-					<button class="dash-stage" disabled={!ready} onclick={() => begin(stage)}>
+				{#each visibleStages as stage (stage.id)}
+					<button
+						class="dash-stage"
+						data-testid={`dash-stage-${stage.id}`}
+						style:--stage-theme={getDashThemeAccent(stage.theme)}
+						disabled={!ready}
+						onclick={() => begin(stage)}
+					>
 						<span class="dash-bpm">
-							{index === 0 || index === 2 ? 'Normal' : index >= 4 ? 'Expert' : 'Hard'} · {stage.bpm} BPM
+							<span class="dash-swatch" aria-hidden="true"></span>
+							{stage.difficulty} · {stage.bpm} BPM
 						</span>
 						<strong>{stage.name}</strong>
+						<span class="dash-coins" aria-label="{countDashCoins(save.coins[stage.id])} of 3 coins">
+							{#if stage.obstacles.some((o) => o.type === 'coin')}
+								◆ {countDashCoins(save.coins[stage.id])}/3
+							{/if}
+						</span>
+						<span class="dash-tagline">{stage.tagline}</span>
+						<span class="dash-chips">
+							{#each stage.mechanics.slice(0, 3) as tag (tag)}
+								<span class="dash-chip">{MECHANIC_LABELS[tag]}</span>
+							{/each}
+						</span>
 						<span class="dash-best">Best {save.records[stage.id]}%</span>
 						<meter
 							aria-label={stage.name + ' best completion'}
@@ -225,24 +301,28 @@
 		<ul class="dash-guide" aria-label="Course mechanics">
 			<li>
 				<span>◇</span>
-				<div><strong>Spikes</strong><small>Jump over floor and ceiling hazards</small></div>
+				<div>
+					<strong>Spikes & Saws</strong><small>Jump over hazards and spinning blades</small>
+				</div>
 			</li>
 			<li>
 				<span>○</span>
-				<div><strong>Bounce rings</strong><small>Press near a ring to jump again</small></div>
+				<div>
+					<strong>Rings & Flip Rings</strong><small>Bounce mid-air or invert gravity</small>
+				</div>
 			</li>
 			<li>
-				<span>↟</span>
-				<div><strong>Jump pads</strong><small>Touch a pad to launch</small></div>
+				<span>▸</span>
+				<div><strong>Glide Portals</strong><small>Hold to lift, release to descend</small></div>
 			</li>
 			<li>
 				<span>↕</span>
-				<div><strong>Gravity portals</strong><small>Switch between floor and ceiling</small></div>
+				<div><strong>Gravity Portals</strong><small>Switch between floor and ceiling</small></div>
 			</li>
 			<li>
 				<span>»</span>
 				<div>
-					<strong>Speed gates</strong><small>Double arrows speed up. Single arrows reset.</small>
+					<strong>Speed Gates</strong><small>Slow (0.8×), Normal, Fast, and Turbo (1.5×)</small>
 				</div>
 			</li>
 		</ul>
@@ -252,7 +332,12 @@
 				<div>
 					<strong>{run.stage.name}</strong><span class:dash-beat={beat}>{run.stage.bpm} BPM</span>
 				</div>
-				<div><span>Attempt {attempt}</span><strong>{progress}%</strong></div>
+				<div>
+					{#if run.stage.obstacles.some((o) => o.type === 'coin')}
+						<span data-testid="dash-run-coins">◆ {runCoins}/3</span>
+					{/if}
+					<span>Attempt {attempt}</span><strong>{progress}%</strong>
+				</div>
 			</div>
 			<progress class="dash-progress" aria-label="Stage progress" value={progress} max="100"
 			></progress>
@@ -262,6 +347,7 @@
 						{run}
 						{audio}
 						best={run.practice ? 0 : save.records[run.stage.id]}
+						checkpointX={checkpoint?.x ?? -Infinity}
 						color={runnerColors[save.color].hex}
 						running={phase === 'play'}
 						onupdate={update}
