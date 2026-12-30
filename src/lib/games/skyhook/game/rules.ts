@@ -59,6 +59,18 @@ export function evalHazardCenter(
 	out.y = hazard.y + (hazard.ampY ?? 0) * osc;
 }
 
+export function evalAnchorPosition(
+	anchor: SkyhookAnchorNode,
+	elapsedSeconds: number,
+	out: { x: number; y: number }
+): void {
+	const freq = anchor.freqHz ?? 0;
+	const osc =
+		freq > 0 ? Math.sin(2 * Math.PI * freq * elapsedSeconds + (anchor.phaseOffset ?? 0)) : 0;
+	out.x = anchor.x + (anchor.ampX ?? 0) * osc;
+	out.y = anchor.y + (anchor.ampY ?? 0) * osc;
+}
+
 export function getCourseSplitX(course: SkyhookCourseDefinition, splitIndex: 0 | 1): number {
 	return course.start.x + ((course.finishX - course.start.x) * (splitIndex + 1)) / 3;
 }
@@ -68,7 +80,8 @@ export function selectBestAnchorCandidate(
 	px: number,
 	py: number,
 	vx: number,
-	anchorBrokenMask?: Uint8Array
+	anchorBrokenMask?: Uint8Array,
+	elapsedSeconds = 0
 ): AnchorSelectionResult | null {
 	let best: AnchorSelectionResult | null = null;
 	let bestScore = Number.POSITIVE_INFINITY;
@@ -77,8 +90,13 @@ export function selectBestAnchorCandidate(
 	for (let i = 0; i < course.anchors.length; i += 1) {
 		if (anchorBrokenMask && anchorBrokenMask[i] === 1) continue;
 		const anchor = course.anchors[i];
-		const dx = anchor.x - px;
-		const dy = anchor.y - py;
+		const freq = anchor.freqHz ?? 0;
+		const osc =
+			freq > 0 ? Math.sin(2 * Math.PI * freq * elapsedSeconds + (anchor.phaseOffset ?? 0)) : 0;
+		const ax = anchor.x + (anchor.ampX ?? 0) * osc;
+		const ay = anchor.y + (anchor.ampY ?? 0) * osc;
+		const dx = ax - px;
+		const dy = ay - py;
 		const distSq = dx * dx + dy * dy;
 		if (distSq > maxRangeSq) continue;
 		if (dx < -4.5 && vx > 2) continue;

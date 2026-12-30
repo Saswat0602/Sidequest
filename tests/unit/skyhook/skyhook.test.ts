@@ -17,6 +17,7 @@ import {
 import {
 	computeMinimumCourseDurationMs,
 	computeSkyhookArcPoints,
+	evalAnchorPosition,
 	evalHazardCenter,
 	evaluateSkyhookMedal,
 	formatSkyhookSplitDelta,
@@ -81,6 +82,7 @@ function createEmptySnapshot(): SkyhookPhysicsSnapshot {
 		ropeLength: 0,
 		bodyCount: 0,
 		inUpdraft: false,
+		gravityScale: 1,
 		anchorTimers: new Float64Array(0),
 		anchorBroken: new Uint8Array(0)
 	};
@@ -549,6 +551,95 @@ describe('Skyhook Rapier2D Physics Mechanics', () => {
 		// Rebuilding world (restart) restores breakaway anchor timer and state cleanly
 		const restartedAttempt = runBreakaway();
 		expect(restartedAttempt).toEqual(firstAttempt);
+	});
+
+	it('supports moving anchors, directional wind tunnels, turbo release boost, and gravity zones', async () => {
+		await ensureRapier2dReady();
+		const movingAnchor = { id: 'm1', x: 10, y: 2, ampX: 3, ampY: 1, freqHz: 0.5, phaseOffset: 0 };
+		const posOut = { x: 0, y: 0 };
+		evalAnchorPosition(movingAnchor, 0.5, posOut);
+		expect(posOut.x).toBeCloseTo(13, 5);
+		expect(posOut.y).toBeCloseTo(3, 5);
+
+		// Directional wind accelerates horizontally
+		const windCourse = makeCourseFixture({
+			start: { x: 10, y: 12 },
+			initialVelocity: { x: 6, y: 0 },
+			anchors: [],
+			updrafts: [
+				{ id: 'w1', x: 14, y: 12, halfW: 12, halfH: 10, liftAccel: 0, forceX: 22, forceY: -18 }
+			]
+		});
+		const windWorld = new SkyhookRapierWorld(windCourse);
+		const events = createEmptyStepEvents();
+		const snap = createEmptySnapshot();
+		try {
+			for (let i = 0; i < 15; i += 1) windWorld.step(FIXED_DT, false, events);
+			windWorld.readSnapshot(snap);
+			expect(snap.vx).toBeGreaterThan(8.5);
+			expect(snap.inUpdraft).toBe(true);
+		} finally {
+			windWorld.dispose();
+		}
+
+		// Low-gravity zone slows downward fall vs default gravity
+		const normalWorld = new SkyhookRapierWorld(
+			makeCourseFixture({ start: { x: 10, y: 10 }, initialVelocity: { x: 6, y: 0 }, anchors: [] })
+		);
+		const lowGWorld = new SkyhookRapierWorld(
+			makeCourseFixture({
+				start: { x: 10, y: 10 },
+				initialVelocity: { x: 6, y: 0 },
+				anchors: [],
+				gravityZones: [{ id: 'g1', x: 14, y: 10, halfW: 12, halfH: 12, gravityScale: 0.4 }]
+			})
+		);
+		const nSnap = createEmptySnapshot();
+		const lSnap = createEmptySnapshot();
+		try {
+			for (let i = 0; i < 20; i += 1) {
+				normalWorld.step(FIXED_DT, false, events);
+				lowGWorld.step(FIXED_DT, false, events);
+			}
+			normalWorld.readSnapshot(nSnap);
+			lowGWorld.readSnapshot(lSnap);
+			expect(lSnap.gravityScale).toBeCloseTo(0.4, 5);
+			expect(lSnap.vy).toBeLessThan(nSnap.vy);
+			expect(lSnap.currY).toBeLessThan(nSnap.currY);
+		} finally {
+			normalWorld.dispose();
+			lowGWorld.dispose();
+		}
+
+		// Turbo anchor applies slingshot boost on release
+		const baseAnchorWorld = new SkyhookRapierWorld(
+			makeCourseFixture({
+				start: { x: 4, y: 10 },
+				initialVelocity: { x: 10, y: 0 },
+				anchors: [{ id: 'a1', x: 10, y: 2 }]
+			})
+		);
+		const turboAnchorWorld = new SkyhookRapierWorld(
+			makeCourseFixture({
+				start: { x: 4, y: 10 },
+				initialVelocity: { x: 10, y: 0 },
+				anchors: [{ id: 'a1', x: 10, y: 2, boostMultiplier: 1.4 }]
+			})
+		);
+		try {
+			for (let i = 0; i < 10; i += 1) {
+				baseAnchorWorld.step(FIXED_DT, true, events);
+				turboAnchorWorld.step(FIXED_DT, true, events);
+			}
+			baseAnchorWorld.step(FIXED_DT, false, events);
+			turboAnchorWorld.step(FIXED_DT, false, events);
+			baseAnchorWorld.readSnapshot(nSnap);
+			turboAnchorWorld.readSnapshot(lSnap);
+			expect(lSnap.speedMps).toBeGreaterThan(nSnap.speedMps + 2);
+		} finally {
+			baseAnchorWorld.dispose();
+			turboAnchorWorld.dispose();
+		}
 	});
 
 	it('constructs, steps, and disposes Rapier2D worlds cleanly across all 6 courses', async () => {

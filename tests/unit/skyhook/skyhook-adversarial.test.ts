@@ -45,6 +45,7 @@ function createEmptySnapshot(): SkyhookPhysicsSnapshot {
 		ropeLength: 0,
 		bodyCount: 0,
 		inUpdraft: false,
+		gravityScale: 1,
 		anchorTimers: new Float64Array(0),
 		anchorBroken: new Uint8Array(0)
 	};
