@@ -5,24 +5,31 @@ import { neonDashPlugin } from '#lib/server/games/neon-dash-plugin.js';
 
 it('merges best completion independently and uses the latest preferences', () => {
 	const fromCloud = dashSaveDescriptor.parse({
-		records: { 'neon-pulse': 99, 'gravity-shift': 20 }
+		records: { 'neon-pulse': 99, 'gravity-shift': 20 },
+		coins: { 'neon-pulse': 0b001 }
 	});
 	const fromDevice = dashSaveDescriptor.parse({
 		color: 'mint',
 		muted: true,
-		records: { 'neon-pulse': 30, 'gravity-shift': 86 }
+		records: { 'neon-pulse': 30, 'gravity-shift': 86 },
+		coins: { 'neon-pulse': 0b100, 'gravity-shift': 0b010 }
 	});
 	expect(dashSaveDescriptor.merge(fromDevice, fromCloud)).toEqual({
-		schemaVersion: 1,
+		schemaVersion: 2,
 		color: 'mint',
 		muted: true,
 		records: {
 			...dashSaveDescriptor.createDefault().records,
 			'neon-pulse': 99,
 			'gravity-shift': 86
+		},
+		coins: {
+			...dashSaveDescriptor.createDefault().coins,
+			'neon-pulse': 0b101,
+			'gravity-shift': 0b010
 		}
 	});
-	expect(fromCloud.schemaVersion).toBe(1);
+	expect(fromCloud.schemaVersion).toBe(2);
 });
 
 it('validates stage scores and derives ranking fields on the server', () => {
@@ -71,14 +78,14 @@ it('verifies deterministic clear replays and enforces realistic physical stage d
 	expect(neonDashPlugin.verifyReplay?.(dashScore('neon-pulse', 100), pulseValidated)).toBe(false);
 });
 
-it('migrates legacy unversioned Neon Dash saves onto schemaVersion 1 cleanly', () => {
+it('migrates legacy unversioned Neon Dash saves onto schemaVersion 2 cleanly', () => {
 	const legacy = dashSaveDescriptor.parse({
 		color: 'rose',
 		muted: false,
 		records: { 'neon-pulse': 85, 'gravity-shift': 40 }
 	});
 	expect(legacy).toEqual({
-		schemaVersion: 1,
+		schemaVersion: 2,
 		color: 'rose',
 		muted: false,
 		records: {
@@ -88,7 +95,8 @@ it('migrates legacy unversioned Neon Dash saves onto schemaVersion 1 cleanly', (
 			'hyper-grid': 0,
 			'neon-pulse': 85,
 			'gravity-shift': 40
-		}
+		},
+		coins: dashSaveDescriptor.createDefault().coins
 	});
 });
 

@@ -1,25 +1,53 @@
 export type StageId =
 	'neon-pulse' | 'gravity-shift' | 'pulse-step' | 'phase-shift' | 'iron-tempo' | 'hyper-grid';
+
+export type StageDifficulty = 'Normal' | 'Hard' | 'Expert' | 'Insane';
+
+export type StageThemeId =
+	'studio' | 'sunset-grid' | 'cobalt-vault' | 'sage-metro' | 'ochre-foundry' | 'carbon-overdrive';
+
+export type StageMechanicTag =
+	'bounce' | 'gravity' | 'speed' | 'glide' | 'flip-ring' | 'saws' | 'turbo' | 'slow';
+
 export type ObstacleKind =
 	| 'spike'
 	| 'spike_down'
 	| 'block'
 	| 'ring'
+	| 'ring_flip'
 	| 'pad'
+	| 'pad_flip'
 	| 'portal_up'
 	| 'portal_down'
+	| 'portal_glide'
+	| 'portal_cube'
+	| 'speed_slow'
 	| 'speed_fast'
-	| 'speed_normal';
+	| 'speed_turbo'
+	| 'speed_normal'
+	| 'saw'
+	| 'coin';
+
 export interface Obstacle {
 	readonly type: ObstacleKind;
 	readonly x: number;
 	readonly y: number;
 	readonly w?: number;
 	readonly h?: number;
+	readonly ampY?: number;
+	readonly freqHz?: number;
+	readonly phaseOffset?: number;
+	readonly radius?: number;
+	readonly coinIndex?: 0 | 1 | 2;
 }
+
 export interface Stage {
 	readonly id: StageId;
 	readonly name: string;
+	readonly difficulty: StageDifficulty;
+	readonly theme: StageThemeId;
+	readonly tagline: string;
+	readonly mechanics: readonly StageMechanicTag[];
 	readonly bpm: number;
 	readonly length: number;
 	readonly obstacles: readonly Obstacle[];
@@ -41,6 +69,10 @@ export const stages: readonly Stage[] = [
 	{
 		id: 'neon-pulse',
 		name: 'Neon Pulse',
+		difficulty: 'Normal',
+		theme: 'studio',
+		tagline: 'Clean beat jumps, bounce rings, and your first ceiling flip.',
+		mechanics: ['bounce', 'gravity'],
 		bpm: 126,
 		length: 162,
 		obstacles: [
@@ -101,6 +133,10 @@ export const stages: readonly Stage[] = [
 	{
 		id: 'gravity-shift',
 		name: 'Gravity Shift',
+		difficulty: 'Hard',
+		theme: 'cobalt-vault',
+		tagline: 'Double ring chains and rapid floor-to-ceiling inversions.',
+		mechanics: ['bounce', 'gravity'],
 		bpm: 136,
 		length: 196,
 		obstacles: [
@@ -179,6 +215,10 @@ export const stages: readonly Stage[] = [
 	{
 		id: 'pulse-step',
 		name: 'Pulse Step',
+		difficulty: 'Normal',
+		theme: 'sage-metro',
+		tagline: 'Steady platform steps laced with fast tempo gates.',
+		mechanics: ['speed'],
 		bpm: 120,
 		length: 164,
 		obstacles: [
@@ -204,6 +244,10 @@ export const stages: readonly Stage[] = [
 	{
 		id: 'phase-shift',
 		name: 'Phase Shift',
+		difficulty: 'Hard',
+		theme: 'sunset-grid',
+		tagline: 'Alternating inverted sprints through narrow ceiling gates.',
+		mechanics: ['gravity', 'speed'],
 		bpm: 132,
 		length: 188,
 		obstacles: [
@@ -230,6 +274,10 @@ export const stages: readonly Stage[] = [
 	{
 		id: 'iron-tempo',
 		name: 'Iron Tempo',
+		difficulty: 'Expert',
+		theme: 'ochre-foundry',
+		tagline: 'High-tempo block runs and long triple-spike leaps.',
+		mechanics: ['bounce', 'speed'],
 		bpm: 144,
 		length: 202,
 		obstacles: [
@@ -258,6 +306,10 @@ export const stages: readonly Stage[] = [
 	{
 		id: 'hyper-grid',
 		name: 'Hyper Grid',
+		difficulty: 'Expert',
+		theme: 'carbon-overdrive',
+		tagline: 'Full-speed endurance combining flips, pads, and tight spikes.',
+		mechanics: ['bounce', 'gravity', 'speed'],
 		bpm: 156,
 		length: 232,
 		obstacles: [

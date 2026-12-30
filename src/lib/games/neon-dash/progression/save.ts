@@ -19,13 +19,28 @@ function percent(value: unknown): number {
 		: 0;
 }
 
-export const DASH_SAVE_SCHEMA_VERSION = 1;
+function coinMask(value: unknown): number {
+	return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value & 0x7 : 0;
+}
+
+export function countDashCoins(mask: number): number {
+	let n = mask & 0x7;
+	let count = 0;
+	while (n > 0) {
+		count += n & 1;
+		n >>= 1;
+	}
+	return count;
+}
+
+export const DASH_SAVE_SCHEMA_VERSION = 2;
 
 export type DashSave = {
 	schemaVersion: number;
 	color: keyof typeof runnerColors;
 	muted: boolean;
 	records: Record<StageId, number>;
+	coins: Record<StageId, number>;
 };
 
 export function stageRecords(read: (id: StageId) => number): Record<StageId, number> {
@@ -37,13 +52,15 @@ export function stageRecords(read: (id: StageId) => number): Record<StageId, num
 export function parseDashSave(value: unknown): DashSave {
 	const data = isPlainRecord(value) ? value : {};
 	const records = isPlainRecord(data.records) ? data.records : {};
+	const coins = isPlainRecord(data.coins) ? data.coins : {};
 	const color = data.color;
-	// Version 0 (unversioned) and Version 1 saves normalize directly onto DASH_SAVE_SCHEMA_VERSION
+	// Version 0 (unversioned), Version 1, and Version 2 saves normalize cleanly onto DASH_SAVE_SCHEMA_VERSION
 	return {
 		schemaVersion: DASH_SAVE_SCHEMA_VERSION,
 		color: color === 'gold' || color === 'rose' || color === 'mint' ? color : 'sky',
 		muted: data.muted === true,
-		records: stageRecords((id) => percent(records[id]))
+		records: stageRecords((id) => percent(records[id])),
+		coins: stageRecords((id) => coinMask(coins[id]))
 	};
 }
 
@@ -55,7 +72,8 @@ export const dashSaveDescriptor: GameSaveDescriptor<DashSave> = {
 	merge: (incoming, existing) => ({
 		...incoming,
 		schemaVersion: DASH_SAVE_SCHEMA_VERSION,
-		records: stageRecords((id) => Math.max(incoming.records[id], existing.records[id]))
+		records: stageRecords((id) => Math.max(incoming.records[id], existing.records[id])),
+		coins: stageRecords((id) => (incoming.coins[id] | existing.coins[id]) & 0x7)
 	}),
 	summarize: (save) =>
 		stages
