@@ -1,10 +1,18 @@
+import { EXTRA_SKYHOOK_COURSES } from './courses-extra.js';
+
 export type SkyhookCourseId =
 	| 'windmill-span'
 	| 'clockwork-viaduct'
 	| 'summit-relay'
 	| 'breeze-canyon'
 	| 'pendulum-foundry'
-	| 'spire-gauntlet';
+	| 'spire-gauntlet'
+	| 'monsoon-relay'
+	| 'crane-yard'
+	| 'frostline-chute'
+	| 'pulse-conduit'
+	| 'zero-g-causeway'
+	| 'apex-citadel';
 
 export type SkyhookChapterId = 'valley-line' | 'thermal-drift' | 'storm-orbit';
 
@@ -157,7 +165,7 @@ function beam(
 	return { id, x, y, halfW, halfH, ampX, ampY, freqHz, phaseOffset };
 }
 
-export const SKYHOOK_COURSES: readonly SkyhookCourseDefinition[] = [
+const BASE_SKYHOOK_COURSES: readonly SkyhookCourseDefinition[] = [
 	{
 		id: 'windmill-span',
 		levelNumber: 1,
@@ -199,7 +207,11 @@ export const SKYHOOK_COURSES: readonly SkyhookCourseDefinition[] = [
 		],
 		updrafts: [],
 		gravityZones: [],
-		relics: []
+		relics: [
+			{ id: 'wr0', x: 37, y: 5.5, bitIndex: 0 },
+			{ id: 'wr1', x: 69, y: 5.2, bitIndex: 1 },
+			{ id: 'wr2', x: 96, y: 5.4, bitIndex: 2 }
+		]
 	},
 	{
 		id: 'clockwork-viaduct',
@@ -245,7 +257,11 @@ export const SKYHOOK_COURSES: readonly SkyhookCourseDefinition[] = [
 		],
 		updrafts: [],
 		gravityZones: [],
-		relics: []
+		relics: [
+			{ id: 'cr0', x: 39, y: 5.2, bitIndex: 0 },
+			{ id: 'cr1', x: 73, y: 5.0, bitIndex: 1 },
+			{ id: 'cr2', x: 106, y: 5.4, bitIndex: 2 }
+		]
 	},
 	{
 		id: 'summit-relay',
@@ -294,7 +310,11 @@ export const SKYHOOK_COURSES: readonly SkyhookCourseDefinition[] = [
 		],
 		updrafts: [],
 		gravityZones: [],
-		relics: []
+		relics: [
+			{ id: 'sr0', x: 41, y: 4.8, bitIndex: 0 },
+			{ id: 'sr1', x: 85, y: 5.2, bitIndex: 1 },
+			{ id: 'sr2', x: 130, y: 4.6, bitIndex: 2 }
+		]
 	},
 	{
 		id: 'breeze-canyon',
@@ -341,7 +361,11 @@ export const SKYHOOK_COURSES: readonly SkyhookCourseDefinition[] = [
 			{ id: 'bu3', x: 140, y: 10.2, halfW: 6.0, halfH: 8.8, liftAccel: 28 }
 		],
 		gravityZones: [],
-		relics: []
+		relics: [
+			{ id: 'br0', x: 35, y: 5.4, bitIndex: 0 },
+			{ id: 'br1', x: 89, y: 5.0, bitIndex: 1 },
+			{ id: 'br2', x: 140, y: 4.8, bitIndex: 2 }
+		]
 	},
 	{
 		id: 'pendulum-foundry',
@@ -392,7 +416,11 @@ export const SKYHOOK_COURSES: readonly SkyhookCourseDefinition[] = [
 		],
 		updrafts: [],
 		gravityZones: [],
-		relics: []
+		relics: [
+			{ id: 'pr0', x: 43, y: 5.2, bitIndex: 0 },
+			{ id: 'pr1', x: 99, y: 4.8, bitIndex: 1 },
+			{ id: 'pr2', x: 156, y: 5.0, bitIndex: 2 }
+		]
 	},
 	{
 		id: 'spire-gauntlet',
@@ -444,8 +472,17 @@ export const SKYHOOK_COURSES: readonly SkyhookCourseDefinition[] = [
 			{ id: 'gu2', x: 126, y: 10.2, halfW: 6.2, halfH: 8.8, liftAccel: 29 }
 		],
 		gravityZones: [],
-		relics: []
+		relics: [
+			{ id: 'gr0', x: 52, y: 5.0, bitIndex: 0 },
+			{ id: 'gr1', x: 126, y: 4.8, bitIndex: 1 },
+			{ id: 'gr2', x: 172, y: 4.6, bitIndex: 2 }
+		]
 	}
+];
+
+export const SKYHOOK_COURSES: readonly SkyhookCourseDefinition[] = [
+	...BASE_SKYHOOK_COURSES,
+	...EXTRA_SKYHOOK_COURSES
 ];
 
 export function isSkyhookCourseId(value: unknown): value is SkyhookCourseId {

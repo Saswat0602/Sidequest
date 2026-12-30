@@ -81,8 +81,8 @@ describe('Skyhook Adversarial Probes & Regression Suite', () => {
 		clearSkyhookGuestGhosts();
 	});
 
-	it('validates all 6 courses, server plugin boards, and legacy 3-course save compatibility', () => {
-		expect(SKYHOOK_COURSES).toHaveLength(6);
+	it('validates all 12 courses, server plugin boards, and legacy 3-course save compatibility', () => {
+		expect(SKYHOOK_COURSES).toHaveLength(12);
 
 		for (const course of SKYHOOK_COURSES) {
 			expect(course.start.y).toBeGreaterThan(course.ceilingY);

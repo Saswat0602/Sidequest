@@ -63,7 +63,13 @@ const ALL_COURSE_IDS: readonly SkyhookCourseId[] = [
 	'summit-relay',
 	'breeze-canyon',
 	'pendulum-foundry',
-	'spire-gauntlet'
+	'spire-gauntlet',
+	'monsoon-relay',
+	'crane-yard',
+	'frostline-chute',
+	'pulse-conduit',
+	'zero-g-causeway',
+	'apex-citadel'
 ];
 
 function createEmptySnapshot(): SkyhookPhysicsSnapshot {
@@ -154,8 +160,8 @@ describe('Skyhook Pure Simulation, Progression & Server Plugin', () => {
 		clearSkyhookGuestGhosts();
 	});
 
-	it('validates all 6 courses, par medals, anchor selection, and plausible clear bounds', () => {
-		expect(SKYHOOK_COURSES).toHaveLength(6);
+	it('validates all 12 courses, par medals, anchor selection, and plausible clear bounds', () => {
+		expect(SKYHOOK_COURSES).toHaveLength(12);
 		expect(SKYHOOK_COURSES.map((c) => c.id)).toEqual(ALL_COURSE_IDS);
 
 		for (const courseId of ALL_COURSE_IDS) {
@@ -699,7 +705,7 @@ describe('Skyhook Rapier2D Physics Mechanics', () => {
 		expect(merged.records['windmill-span'].relicMask).toBe(0b101);
 	});
 
-	it('constructs, steps, and disposes Rapier2D worlds cleanly across all 6 courses', async () => {
+	it('constructs, steps, and disposes Rapier2D worlds cleanly across all 12 courses', async () => {
 		await ensureRapier2dReady();
 		const events = createEmptyStepEvents();
 		const snap = createEmptySnapshot();
