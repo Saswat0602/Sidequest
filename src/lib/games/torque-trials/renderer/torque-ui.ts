@@ -64,7 +64,7 @@ function injectStyles(): void {
 .tt-pedal img{width:34px;height:34px;object-fit:contain;pointer-events:none;}
 .tt-prog-track{width:100%;height:4px;border-radius:999px;background:rgba(255,255,255,0.14);overflow:hidden;}
 [data-theme='day'] .tt-prog-track{background:rgba(20,20,19,0.12);}
-.tt-prog-fill{height:100%;background:#a95826;width:0%;}
+.tt-prog-fill{height:100%;background:#a95826;width:100%;transform:scaleX(0);transform-origin:left center;will-change:transform;}
 .tt-dash{position:absolute;inset:0;display:flex;flex-direction:column;padding:clamp(14px,2.5vw,28px);gap:14px;background:linear-gradient(180deg,rgba(18,18,17,0.74),rgba(18,18,17,0.92));overflow-y:auto;pointer-events:auto;}
 [data-theme='day'] .tt-dash{background:linear-gradient(180deg,rgba(245,245,242,0.8),rgba(245,245,242,0.95));color:#141413;}
 .tt-dash-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;flex-shrink:0;}
@@ -148,6 +148,11 @@ export class TorqueUi {
 	private lastKey = '';
 	private lastDashKey = '';
 	private lastMode: TorqueMode = 'campaign';
+	private lastTimeText = '';
+	private lastSpeedText = '';
+	private lastFlipsText = '';
+	private lastDistText = '';
+	private lastProgPct = -1;
 	private brakePointerId: number | null = null;
 	private gasPointerId: number | null = null;
 
@@ -306,12 +311,30 @@ export class TorqueUi {
 		}
 
 		if (showHud) {
-			this.timeVal.textContent = formatTorqueTime(snap.elapsedSec);
-			this.speedVal.textContent = `${snap.speedKmh} km/h`;
-			this.flipsVal.textContent = `${snap.flipsLanded}`;
-			this.distVal.textContent =
-				snap.mode === 'endless' ? `${snap.meters}m` : `${snap.progressPct}%`;
-			this.progFill.style.width = `${snap.progressPct}%`;
+			const timeText = formatTorqueTime(snap.elapsedSec);
+			if (timeText !== this.lastTimeText) {
+				this.lastTimeText = timeText;
+				this.timeVal.textContent = timeText;
+			}
+			const speedText = `${snap.speedKmh} km/h`;
+			if (speedText !== this.lastSpeedText) {
+				this.lastSpeedText = speedText;
+				this.speedVal.textContent = speedText;
+			}
+			const flipsText = `${snap.flipsLanded}`;
+			if (flipsText !== this.lastFlipsText) {
+				this.lastFlipsText = flipsText;
+				this.flipsVal.textContent = flipsText;
+			}
+			const distText = snap.mode === 'endless' ? `${snap.meters}m` : `${snap.progressPct}%`;
+			if (distText !== this.lastDistText) {
+				this.lastDistText = distText;
+				this.distVal.textContent = distText;
+			}
+			if (snap.progressPct !== this.lastProgPct) {
+				this.lastProgPct = snap.progressPct;
+				this.progFill.style.transform = `scaleX(${snap.progressPct / 100})`;
+			}
 		}
 
 		if (showOverlay) {

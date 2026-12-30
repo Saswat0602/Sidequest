@@ -89,6 +89,7 @@ export class TorqueTrialsGame implements PlayableGame {
 
 	private rafId: number | null = null;
 	private lastFrameMs = 0;
+	private uiSyncTimer = 0;
 	private currentMode: TorqueMode = 'campaign';
 	private currentStageIndex = 0;
 	private endlessSeed = 20261228;
@@ -151,11 +152,13 @@ export class TorqueTrialsGame implements PlayableGame {
 			mode === 'endless' ? buildEndlessTorqueStage(this.endlessSeed) : getTorqueStage(stageIndex);
 		const ghost = mode === 'campaign' ? loadLocalGhost(stage.stageId) : null;
 		this.sim.loadStage(stage, mode, this.saveState.selectedVehicleId, ghost, 'playing');
+		this.renderer?.resetCamera(this.sim);
+		this.uiSyncTimer = 0;
 		this.audio.setPaused(false);
 		this.audio.playStageBgm(stage.bgmKey);
 		this.ranked?.start(mode);
 		this.syncUi();
-		this.scheduleLoop();
+		this.startLoop();
 		this.ctx?.notifyStateChange?.();
 	}
 
@@ -263,15 +266,15 @@ export class TorqueTrialsGame implements PlayableGame {
 		this.rafId = null;
 		if (this.destroyed) return;
 		const dt =
-			this.lastFrameMs > 0
-				? Math.min(0.05, Math.max(0, (nowMs - this.lastFrameMs) / 1000))
-				: 1 / 60;
+			this.lastFrameMs > 0 ? Math.min(0.05, Math.max(0, (nowMs - this.lastFrameMs) / 1000)) : 0;
 		this.lastFrameMs = nowMs;
 
 		try {
 			this.syncInput();
+			const prevPhase = this.sim.phase;
+			let alpha = 1;
 			if (this.sim.phase !== 'paused') {
-				this.accumulator.advance(dt, (fixedDt) => {
+				const stepResult = this.accumulator.advance(dt, (fixedDt) => {
 					const ev = this.sim.step(this.input, fixedDt);
 					this.audio.processFrameEvents(ev, nowMs);
 					if (ev.shakeMag > 0 && this.saveState.settings.screenShake) {
@@ -280,11 +283,22 @@ export class TorqueTrialsGame implements PlayableGame {
 					if (ev.finished) this.handleStageFinish();
 					if (ev.crashed) this.handleCrash();
 				});
+				alpha = stepResult.alpha;
 			}
 			const snap = this.sim.getSnapshot();
 			this.audio.syncDriveLoops(this.sim.phase === 'playing', snap.rpmRatio, snap.skidding);
-			this.renderer?.render(this.sim, dt, this.input.gas, this.saveState.settings.screenShake);
-			this.syncUi();
+			this.renderer?.render(
+				this.sim,
+				dt,
+				this.input.gas,
+				this.saveState.settings.screenShake,
+				alpha
+			);
+			this.uiSyncTimer += dt;
+			if (this.sim.phase !== prevPhase || this.uiSyncTimer >= 0.05) {
+				this.uiSyncTimer = 0;
+				this.syncUi();
+			}
 		} catch (err) {
 			this.ctx?.reportFailure?.(err);
 			return;
@@ -293,9 +307,14 @@ export class TorqueTrialsGame implements PlayableGame {
 		if (this.sim.phase !== 'paused') this.scheduleLoop();
 	};
 
+	private startLoop(): void {
+		if (this.rafId !== null || this.destroyed) return;
+		this.lastFrameMs = 0;
+		this.rafId = requestAnimationFrame(this.tick);
+	}
+
 	private scheduleLoop(): void {
 		if (this.rafId !== null || this.destroyed) return;
-		this.lastFrameMs = performance.now();
 		this.rafId = requestAnimationFrame(this.tick);
 	}
 
@@ -333,6 +352,7 @@ export class TorqueTrialsGame implements PlayableGame {
 
 		this.renderer = new TorqueCanvasRenderer(stage, baked);
 		this.renderer.setNight(isNightActive());
+		this.audio.preload();
 
 		this.accountSave = createAccountStateController<TorqueSaveV1>(
 			torqueTrialsSaveDescriptor,
@@ -387,9 +407,11 @@ export class TorqueTrialsGame implements PlayableGame {
 					this.clearInputs();
 					this.crashHandled = false;
 					this.sim.respawnAtCheckpoint();
+					this.renderer?.resetCamera(this.sim);
+					this.uiSyncTimer = 0;
 					this.audio.setPaused(false);
 					this.syncUi();
-					this.scheduleLoop();
+					this.startLoop();
 				},
 				onRetry: () => this.restart(),
 				onNextStage: () => {
@@ -409,9 +431,11 @@ export class TorqueTrialsGame implements PlayableGame {
 						null,
 						'menu'
 					);
+					this.renderer?.resetCamera(this.sim);
+					this.uiSyncTimer = 0;
 					this.audio.playMenuBgm();
 					this.syncUi();
-					this.scheduleLoop();
+					this.startLoop();
 					this.ctx?.notifyStateChange?.();
 				}
 			},
@@ -471,7 +495,7 @@ export class TorqueTrialsGame implements PlayableGame {
 		if (this.destroyed) return;
 		this.audio.playMenuBgm();
 		this.syncUi();
-		this.scheduleLoop();
+		this.startLoop();
 	}
 
 	public pause(): void {
@@ -490,7 +514,7 @@ export class TorqueTrialsGame implements PlayableGame {
 		this.accumulator.reset();
 		this.audio.setPaused(false);
 		this.syncUi();
-		this.scheduleLoop();
+		this.startLoop();
 		this.ctx?.notifyStateChange?.();
 	}
 

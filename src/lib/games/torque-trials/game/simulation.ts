@@ -44,7 +44,10 @@ function makeWheel(): WheelRuntime {
 		compression: 0,
 		worldX: 0,
 		worldY: 0,
+		prevWorldX: 0,
+		prevWorldY: 0,
 		rot: 0,
+		prevRot: 0,
 		grounded: false,
 		surface: 'road',
 		slipping: false
@@ -99,9 +102,12 @@ export class TorqueTrialsSimulation {
 	public readonly chassis: ChassisState = {
 		x: 140,
 		y: 350,
+		prevX: 140,
+		prevY: 350,
 		vx: 0,
 		vy: 0,
 		angle: 0,
+		prevAngle: 0,
 		angVel: 0,
 		wheelSpeed: 0,
 		rear: makeWheel(),
@@ -277,11 +283,15 @@ export class TorqueTrialsSimulation {
 
 	private resetChassisAt(x: number, y: number): void {
 		const c = this.chassis;
+		const veh = this.getVehicle();
 		c.x = x;
 		c.y = y;
+		c.prevX = x;
+		c.prevY = y;
 		c.vx = 0;
 		c.vy = 0;
 		c.angle = 0;
+		c.prevAngle = 0;
 		c.angVel = 0;
 		c.wheelSpeed = 0;
 		c.airtime = 0;
@@ -293,7 +303,46 @@ export class TorqueTrialsSimulation {
 		c.front = makeWheel();
 		this.wasGrounded = true;
 		this.airborneWhooshed = false;
-		this.syncWheelTransforms(this.getVehicle());
+		// Snap chassis down to static suspension equilibrium so spawns never trampoline-launch
+		querySurfaceAt(
+			x,
+			y,
+			this.stage.terrain,
+			this.planks,
+			this.seesaws,
+			this.props,
+			this.hitScratch
+		);
+		if (this.hitScratch.hit) {
+			const eqComp = clamp(
+				(veh.mass * this.stage.gravity) / (2 * Math.max(1, veh.springStiffness)),
+				0,
+				veh.suspensionMaxTravel * 0.55
+			);
+			const targetY =
+				this.hitScratch.y - veh.wheelMountY - veh.suspensionRestLength - veh.wheelRadius + eqComp;
+			if (Math.abs(targetY - y) < 80) {
+				c.y = targetY;
+				c.prevY = targetY;
+			}
+			c.rear.compression = eqComp;
+			c.front.compression = eqComp;
+		}
+		this.syncWheelTransforms(veh);
+		this.capturePrevPose();
+	}
+
+	private capturePrevPose(): void {
+		const c = this.chassis;
+		c.prevX = c.x;
+		c.prevY = c.y;
+		c.prevAngle = c.angle;
+		c.rear.prevWorldX = c.rear.worldX;
+		c.rear.prevWorldY = c.rear.worldY;
+		c.rear.prevRot = c.rear.rot;
+		c.front.prevWorldX = c.front.worldX;
+		c.front.prevWorldY = c.front.worldY;
+		c.front.prevRot = c.front.rot;
 	}
 
 	public setPaused(paused: boolean): void {
@@ -316,6 +365,7 @@ export class TorqueTrialsSimulation {
 		}
 
 		const veh = this.getVehicle();
+		this.capturePrevPose();
 		this.elapsedSec += dt;
 		const subDt = TORQUE_SUB_DT;
 		for (let s = 0; s < TORQUE_PHYSICS_SUBSTEPS; s += 1) {
@@ -366,8 +416,8 @@ export class TorqueTrialsSimulation {
 		const groundedCount = (c.rear.grounded ? 1 : 0) + (c.front.grounded ? 1 : 0);
 
 		if (groundedCount === 0) {
-			const airBack = input.gas ? -veh.airPitchBackTorque * 0.25 : 0;
-			const airFwd = input.brake ? veh.airPitchForwardTorque * 0.25 : 0;
+			const airBack = input.gas ? -veh.airPitchBackTorque * 0.22 : 0;
+			const airFwd = input.brake ? veh.airPitchForwardTorque * 0.22 : 0;
 			c.angVel += ((airBack + airFwd) / veh.momentOfInertia) * subDt;
 			c.airtime += subDt;
 			c.airAngleAccum += c.angVel * subDt;
@@ -382,11 +432,11 @@ export class TorqueTrialsSimulation {
 			}
 			c.upsideDownTimer = 0;
 		} else {
+			const avgSlope =
+				rearGroundSlope !== null && frontGroundSlope !== null
+					? (rearGroundSlope + frontGroundSlope) * 0.5
+					: (rearGroundSlope ?? frontGroundSlope ?? 0);
 			if (!this.wasGrounded && c.airtime >= TORQUE_FLIP_AIRTIME_MIN_SEC && c.pendingFlips > 0) {
-				const avgSlope =
-					rearGroundSlope !== null && frontGroundSlope !== null
-						? (rearGroundSlope + frontGroundSlope) * 0.5
-						: (rearGroundSlope ?? frontGroundSlope ?? 0);
 				const normDiff = Math.abs(
 					Math.atan2(Math.sin(c.angle - avgSlope), Math.cos(c.angle - avgSlope))
 				);
@@ -401,6 +451,13 @@ export class TorqueTrialsSimulation {
 					);
 				}
 			}
+			// Gentle chassis alignment when both wheels are grounded so vehicles climb hills planted
+			if (groundedCount === 2) {
+				const slopeErr = Math.atan2(Math.sin(avgSlope - c.angle), Math.cos(avgSlope - c.angle));
+				if (Math.abs(slopeErr) < 0.85) {
+					c.angVel += slopeErr * 28 * subDt;
+				}
+			}
 			c.airtime = 0;
 			c.airAngleAccum = 0;
 			c.pendingFlips = 0;
@@ -408,9 +465,24 @@ export class TorqueTrialsSimulation {
 		}
 		this.wasGrounded = groundedCount > 0;
 
+		// Apply rolling drag ONCE per substep (averaged across grounded wheels) instead of twice!
+		if (groundedCount > 0) {
+			let dragRate = 0;
+			if (c.rear.grounded) dragRate += SURFACE_PHYSICS[c.rear.surface].rollingDrag;
+			if (c.front.grounded) dragRate += SURFACE_PHYSICS[c.front.surface].rollingDrag;
+			dragRate /= groundedCount;
+			const coastBoost = !input.gas && !input.brake ? 1.35 : 1.0;
+			c.vx *= Math.max(0, 1 - dragRate * coastBoost * subDt);
+		} else {
+			c.vx *= Math.max(0, 1 - 0.1 * subDt);
+		}
+
 		// Angular damping + speed clamping for rock-solid feel
-		c.angVel *= Math.pow(veh.angularDamping, subDt * 60);
-		c.angVel = clamp(c.angVel, -6.8, 6.8);
+		c.angVel *= Math.pow(
+			groundedCount > 0 ? veh.angularDamping * 0.96 : veh.angularDamping,
+			subDt * 60
+		);
+		c.angVel = clamp(c.angVel, -6.5, 6.5);
 		c.vx = clamp(c.vx, -280, 960);
 		c.vy = clamp(c.vy, -820, 920);
 
@@ -491,7 +563,7 @@ export class TorqueTrialsSimulation {
 		const fy = this.hitScratch.ny * springF;
 		c.vx += (fx / veh.mass) * subDt;
 		c.vy += (fy / veh.mass) * subDt;
-		c.angVel += ((rx * fy - ry * fx) / (veh.momentOfInertia * 0.45)) * subDt;
+		c.angVel += ((rx * fy - ry * fx) / (veh.momentOfInertia * 0.85)) * subDt;
 
 		if (compression > prevComp + 2.2 && vComp > 120) this.events.compress = true;
 		if (compression >= veh.suspensionMaxTravel * TORQUE_BOTTOM_OUT_RATIO) {
@@ -526,40 +598,65 @@ export class TorqueTrialsSimulation {
 			ss.angVel += this.hitScratch.seesawArm * springF * 0.00018 * subDt;
 		}
 
-		// Traction, surface drag & drive/brake forces
+		// Traction & drive/brake forces (punchy acceleration, smooth top-speed taper)
 		const surf = SURFACE_PHYSICS[wheel.surface];
 		const tx = -this.hitScratch.ny;
 		const ty = this.hitScratch.nx;
 		const isDriven = veh.driveType === 'AWD' || localMountX < 0;
 		const throttle = (input.gas ? 1 : 0) - (input.brake ? 1 : 0);
 		if (isDriven && throttle !== 0) {
-			const maxDrive = (throttle > 0 ? veh.engineTorque : veh.brakeTorque) / veh.wheelRadius;
-			const driveF = clamp(throttle * maxDrive * 11, -surf.friction * 920, surf.friction * 920);
-			c.vx += ((tx * driveF) / veh.mass) * subDt;
-			c.vy += ((ty * driveF) / veh.mass) * subDt;
-			if (throttle > 0) c.angVel -= (localMountX < 0 ? 0.95 : 0.45) * subDt;
-			else c.angVel += 0.85 * subDt;
+			const maxFwdSpeed = Math.min(580, veh.maxWheelAngularSpeed * veh.wheelRadius * 0.54);
+			const baseAccel =
+				((throttle > 0 ? veh.engineTorque : veh.brakeTorque) / veh.wheelRadius) *
+				(veh.driveType === 'AWD' ? 7.6 : 11.2);
+			const speedAlong = c.vx * tx + c.vy * ty;
+			let driveAccel: number;
+			if (throttle > 0) {
+				const taper = clamp(1 - Math.max(0, speedAlong) / maxFwdSpeed, 0.08, 1);
+				driveAccel = baseAccel * surf.friction * taper;
+				// Subtle launch squat without flipping backward
+				c.angVel -= (localMountX < 0 ? 0.35 : 0.16) * subDt;
+			} else if (speedAlong > 24) {
+				// Crisp braking from forward speed
+				driveAccel = -baseAccel * 1.45 * surf.friction;
+				c.angVel += 0.42 * subDt;
+			} else {
+				const revTaper = clamp(1 - Math.max(0, -speedAlong) / 240, 0, 1);
+				driveAccel = -baseAccel * 0.72 * surf.friction * revTaper;
+				c.angVel += 0.25 * subDt;
+			}
+			c.vx += ((tx * driveAccel) / veh.mass) * subDt;
+			c.vy += ((ty * driveAccel) / veh.mass) * subDt;
 			if (Math.abs(c.vx) > 40 && surf.friction < 0.7) wheel.slipping = true;
-			if (Math.abs(c.vx) > 85 && Math.floor(this.elapsedSec * 60) % 4 === 0) {
-				this.spawnParticle(mountX - tx * 16, this.hitScratch.y - 4, -tx * 60, -40, 8, 'dust');
+			if (Math.abs(c.vx) > 75 && Math.floor(this.elapsedSec * 60) % 4 === 0) {
+				this.spawnParticle(mountX - tx * 16, this.hitScratch.y - 4, -tx * 65, -40, 8, 'dust');
 			}
 		}
 		if (surf.boostImpulse > 0 && c.boostTimer <= 0) {
-			c.vx += tx * surf.boostImpulse;
-			c.vy += ty * surf.boostImpulse * 0.4;
-			c.boostTimer = 0.4;
+			c.vx = Math.min(880, Math.max(c.vx + tx * surf.boostImpulse, 560));
+			c.vy += ty * surf.boostImpulse * 0.35;
+			c.boostTimer = 0.52;
 			this.events.boostPad = true;
 			this.spawnParticle(mountX - tx * 24, this.hitScratch.y - 8, -tx * 140, -10, 12, 'flame');
 		}
-		const drag = Math.pow(Math.max(0.05, 1 - surf.rollingDrag * 4.5), subDt * 60);
-		c.vx *= drag;
 		return Math.atan2(ty, tx);
 	}
 
 	private stepBridges(subDt: number): void {
 		for (let i = 0; i < this.planks.length; i += 1) {
 			const p = this.planks[i];
-			if (!p.broken) continue;
+			if (!p.broken) {
+				if (p.creaked) {
+					p.loadTimer += subDt;
+					if (p.loadTimer >= p.breakDelaySec) {
+						p.broken = true;
+						p.vy = 20;
+						p.rotVel = 1.6;
+						this.events.bridgeSnap = true;
+					}
+				}
+				continue;
+			}
 			p.vy += this.stage.gravity * 0.85 * subDt;
 			p.y += p.vy * subDt;
 			p.rot += p.rotVel * subDt;
@@ -650,7 +747,7 @@ export class TorqueTrialsSimulation {
 			this.hitScratch
 		);
 		const normAngle = Math.abs(Math.atan2(Math.sin(c.angle), Math.cos(c.angle)));
-		if (this.hitScratch.hit && hy + 14 >= this.hitScratch.y && normAngle > 1.35) {
+		if (this.hitScratch.hit && hy + 14 >= this.hitScratch.y && normAngle > 1.6) {
 			this.phase = 'crashed';
 			this.events.crashed = true;
 			this.events.shakeMag = 8;

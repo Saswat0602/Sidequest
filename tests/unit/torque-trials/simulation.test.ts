@@ -61,4 +61,43 @@ describe('TorqueTrialsSimulation 240Hz suspension, props, flips & rules', () => 
 		expect(computeMinTorqueRunMs(0, 'campaign')).toBe(3000);
 		expect(computeMaxPlausibleMeters(10_000)).toBeGreaterThan(200);
 	});
+
+	it('accelerates briskly on road, powers through mud, reverses, and finishes Stage 1 & 2 cleanly', () => {
+		const s1 = new TorqueTrialsSimulation(getTorqueStage(0));
+		s1.loadStage(getTorqueStage(0), 'campaign', 'buggy_mk1', null, 'playing');
+		let maxVx = 0;
+		for (let i = 0; i < 60 * 18; i += 1) {
+			s1.step({ gas: true, brake: false }, FIXED_DT);
+			if (s1.chassis.vx > maxVx) maxVx = s1.chassis.vx;
+			if (s1.phase !== 'playing') break;
+		}
+		expect(maxVx).toBeGreaterThan(300);
+		expect(s1.phase).toBe('finished');
+		expect(s1.elapsedSec).toBeLessThan(getTorqueStage(0).parTimeSec);
+
+		const s2 = new TorqueTrialsSimulation(getTorqueStage(1));
+		s2.loadStage(getTorqueStage(1), 'campaign', 'buggy_mk1', null, 'playing');
+		let snaps = 0;
+		for (let i = 0; i < 60 * 22; i += 1) {
+			const ev = s2.step({ gas: true, brake: false }, FIXED_DT);
+			if (ev.bridgeSnap) snaps += 1;
+			if (s2.phase !== 'playing') break;
+		}
+		expect(s2.phase).toBe('finished');
+		expect(snaps).toBeGreaterThan(0);
+
+		const s4 = new TorqueTrialsSimulation(getTorqueStage(3));
+		s4.loadStage(getTorqueStage(3), 'campaign', 'buggy_mk1', null, 'playing');
+		for (let i = 0; i < 60 * 25; i += 1) {
+			s4.step({ gas: true, brake: false }, FIXED_DT);
+			if (s4.phase !== 'playing') break;
+		}
+		expect(s4.phase).toBe('finished');
+
+		const sRev = new TorqueTrialsSimulation(getTorqueStage(0));
+		sRev.loadStage(getTorqueStage(0), 'campaign', 'buggy_mk1', null, 'playing');
+		sRev.chassis.x = 400;
+		for (let i = 0; i < 60; i += 1) sRev.step({ gas: false, brake: true }, FIXED_DT);
+		expect(sRev.chassis.vx).toBeLessThan(-100);
+	});
 });

@@ -42,7 +42,7 @@ export function querySurfaceAt(
 		if (x < a.x - 1 || x > b.x + 1) continue;
 		const t = clamp((x - a.x) / dx, 0, 1);
 		const sy = a.y + (b.y - a.y) * t;
-		if (sy >= y - 42 && sy < out.y) {
+		if (sy >= y - 48 && sy < out.y) {
 			const dy = b.y - a.y;
 			const len = Math.hypot(dx, dy) || 1;
 			out.hit = true;
@@ -60,7 +60,7 @@ export function querySurfaceAt(
 		const halfW = (p.x2 - p.x1) * 0.5;
 		const cx = p.x1 + halfW;
 		const sy = p.y + (x - cx) * Math.tan(p.rot);
-		if (sy >= y - 34 && sy < out.y) {
+		if (sy >= y - 42 && sy < out.y) {
 			out.hit = true;
 			out.y = sy;
 			out.nx = Math.sin(p.rot);
@@ -79,7 +79,7 @@ export function querySurfaceAt(
 		const reach = s.halfLength * cos;
 		if (Math.abs(dx) > reach) continue;
 		const sy = s.pivotY + dx * Math.tan(s.angle) - 8;
-		if (sy >= y - 42 && sy < out.y) {
+		if (sy >= y - 48 && sy < out.y) {
 			out.hit = true;
 			out.y = sy;
 			out.nx = Math.sin(s.angle);

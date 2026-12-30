@@ -75,12 +75,12 @@ const KIT_STAGE_2: TorqueStageDef = {
 		[2600, 420],
 		[3600, 420]
 	]),
-	bridges: [{ id: 'br_1', startX: 680, endX: 1240, y: 400, plankCount: 7, breakDelaySec: 0.42 }],
+	bridges: [{ id: 'br_1', startX: 680, endX: 1240, y: 400, plankCount: 7, breakDelaySec: 0.68 }],
 	seesaws: [
 		{
 			id: 'ss_1',
 			pivotX: 2360,
-			pivotY: 385,
+			pivotY: 404,
 			halfLength: 140,
 			maxAngleDeg: 24,
 			returnStiffness: 18
@@ -115,12 +115,12 @@ const KIT_STAGE_3: TorqueStageDef = {
 		[3300, 290],
 		[4300, 360]
 	]),
-	bridges: [{ id: 'br_2', startX: 1500, endX: 2180, y: 335, plankCount: 8, breakDelaySec: 0.28 }],
+	bridges: [{ id: 'br_2', startX: 1500, endX: 2180, y: 342, plankCount: 8, breakDelaySec: 0.56 }],
 	seesaws: [
 		{
 			id: 'ss_2',
 			pivotX: 2680,
-			pivotY: 325,
+			pivotY: 344,
 			halfLength: 150,
 			maxAngleDeg: 28,
 			returnStiffness: 12
@@ -170,7 +170,7 @@ function buildGeneratedStage(
 				endX: cx + span,
 				y: Math.round((cy + endY) * 0.5),
 				plankCount: Math.max(6, Math.round(span / 80)),
-				breakDelaySec: difficulty === 'expert' ? 0.24 : difficulty === 'hard' ? 0.3 : 0.38
+				breakDelaySec: difficulty === 'expert' ? 0.48 : difficulty === 'hard' ? 0.58 : 0.72
 			});
 			cx += span;
 			cy = endY;
@@ -183,7 +183,7 @@ function buildGeneratedStage(
 			seesaws.push({
 				id: `ss_${index}_${b}`,
 				pivotX: cx + 310,
-				pivotY: cy - 36,
+				pivotY: cy - 16,
 				halfLength: 145,
 				maxAngleDeg: difficulty === 'expert' ? 28 : 24,
 				returnStiffness: difficulty === 'expert' ? 11 : 16

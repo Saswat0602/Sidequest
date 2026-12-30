@@ -121,7 +121,10 @@ export interface WheelRuntime {
 	compression: number;
 	worldX: number;
 	worldY: number;
+	prevWorldX: number;
+	prevWorldY: number;
 	rot: number;
+	prevRot: number;
 	grounded: boolean;
 	surface: SurfaceType;
 	slipping: boolean;
@@ -130,9 +133,12 @@ export interface WheelRuntime {
 export interface ChassisState {
 	x: number;
 	y: number;
+	prevX: number;
+	prevY: number;
 	vx: number;
 	vy: number;
 	angle: number;
+	prevAngle: number;
 	angVel: number;
 	wheelSpeed: number;
 	rear: WheelRuntime;

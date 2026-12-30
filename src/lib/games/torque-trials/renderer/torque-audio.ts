@@ -28,6 +28,11 @@ export class TorqueAudio {
 		if (!this.destroyed) platformAudio.unlock();
 	}
 
+	public preload(): void {
+		if (this.destroyed) return;
+		void platformAudio.preloadPack(PACK_ID);
+	}
+
 	public playMenuBgm(): void {
 		this.stopDriveLoops();
 		this.switchBgm('bgm_menu', 0.45);
