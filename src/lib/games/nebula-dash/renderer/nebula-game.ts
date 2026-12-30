@@ -116,11 +116,12 @@ export function createNebulaDashGame(): PlayableGame {
 	}
 
 	async function applyLiveSkin(skinId: ShipSkinId): Promise<void> {
-		appliedSkin = skinId;
-		await scene?.setSkin(skinId);
+		if (!scene) return;
+		await scene.setSkin(skinId);
 		if (destroyed) return;
+		appliedSkin = skinId;
 		if (sim.phase === 'menu' || sim.phase === 'hangar' || sim.phase === 'paused')
-			scene?.render(sim, 1, 0);
+			scene.render(sim, 1, 0);
 		syncHud(true);
 	}
 

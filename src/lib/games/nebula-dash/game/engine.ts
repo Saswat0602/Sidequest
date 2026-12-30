@@ -651,6 +651,10 @@ export class NebulaSimulation {
 		this.bannerRemaining = duration;
 	}
 
+	getDashCooldownMax(): number {
+		return this.stats.dashCooldownMax;
+	}
+
 	getSummary(): NebulaRunSummary {
 		return buildSimSummary(this, this.stats, this.summaryScratch, this.powerupScratch);
 	}

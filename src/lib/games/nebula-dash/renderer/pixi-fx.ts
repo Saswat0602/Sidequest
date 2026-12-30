@@ -194,7 +194,8 @@ export class NebulaFxRig {
 			this.grazeRing.tint = palette.grazeRing;
 			this.grazeRing.alpha = Math.min(0.8, p.grazeFlashTimer * 3.5);
 		}
-		const dashReady = Math.max(0, Math.min(1, 1 - p.dashCooldown / 1.4));
+		const maxDashCd = Math.max(0.1, sim.getDashCooldownMax());
+		const dashReady = Math.max(0, Math.min(1, 1 - p.dashCooldown / maxDashCd));
 		const showDash = dashReady < 0.995;
 		this.dashBg.visible = showDash;
 		this.dashFill.visible = showDash;
