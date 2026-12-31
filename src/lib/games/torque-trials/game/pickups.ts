@@ -17,7 +17,12 @@ import type {
 
 export const PICKUP_COLLECT_RADIUS_PX = 48;
 export const FUEL_COLLECT_RADIUS_PX = 56;
-export const POWERUP_ORDER: readonly TorquePowerupKind[] = ['turbo', 'magnet', 'shield', 'eco_fuel'];
+export const POWERUP_ORDER: readonly TorquePowerupKind[] = [
+	'turbo',
+	'magnet',
+	'shield',
+	'eco_fuel'
+];
 
 export function isCoinKind(kind: TorquePickupKind): kind is TorqueCoinKind {
 	return kind === 'coin_5' || kind === 'coin_25' || kind === 'coin_100' || kind === 'coin_500';

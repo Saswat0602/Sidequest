@@ -33,9 +33,7 @@ describe('TorqueStuntTracker air time, wheelies, flip combos & milestones', () =
 		stunts.evaluateLanding(1.2, 0, 0, true, out);
 		expect(out.isFlip).toBe(false);
 		expect(out.label).toContain('AIR TIME');
-		expect(stunts.getBreakdown().totalCoins).toBe(
-			stunts.flipCoins + stunts.airCoins
-		);
+		expect(stunts.getBreakdown().totalCoins).toBe(stunts.flipCoins + stunts.airCoins);
 	});
 
 	it('awards wheelie bonuses, milestones, and one-shot Best Distance crossing', () => {

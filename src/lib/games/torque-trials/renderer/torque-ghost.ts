@@ -20,7 +20,7 @@ function buildGuestKey(ownerId: string | null, stageId: string): string {
 function isValidGhostSamples(raw: unknown): raw is number[] {
 	if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_GHOST_VALUES) return false;
 	for (let i = 0; i < raw.length; i += 1) {
-		const n = raw[i];
+		const n: unknown = raw[i];
 		if (typeof n !== 'number' || !Number.isFinite(n)) return false;
 	}
 	return true;
@@ -70,7 +70,8 @@ export async function saveTorqueGhost(
 	samples: readonly number[]
 ): Promise<void> {
 	if (!isValidGhostSamples(samples) || !Number.isFinite(bestTimeSec) || bestTimeSec <= 0) return;
-	const clipped = samples.length > MAX_GHOST_VALUES ? samples.slice(0, MAX_GHOST_VALUES) : [...samples];
+	const clipped =
+		samples.length > MAX_GHOST_VALUES ? samples.slice(0, MAX_GHOST_VALUES) : [...samples];
 	if (ownerId) {
 		await saveReplayRecord<number>({
 			ownerId,

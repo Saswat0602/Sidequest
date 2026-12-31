@@ -5,7 +5,9 @@ export const WHEELIE_MIN_SEC = 1.1;
 export const FLIP_BASE_COINS = 250;
 export const AIR_TIME_COINS_PER_SEC = 160;
 export const WHEELIE_COINS_PER_SEC = 120;
-export const MILESTONE_METERS: readonly number[] = [100, 250, 500, 750, 1000, 1500, 2000, 3000, 5000];
+export const MILESTONE_METERS: readonly number[] = [
+	100, 250, 500, 750, 1000, 1500, 2000, 3000, 5000
+];
 
 export interface StuntLandingResult {
 	coins: number;

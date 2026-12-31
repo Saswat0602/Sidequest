@@ -1,8 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const ARTIFACT_DIR =
-	'/Users/saswatranjan/.gemini/antigravity/brain/99a4f77f-8d0f-453d-8d32-ffcf46df9144';
-
 function trackRuntimeErrors(page: Page): string[] {
 	const errors: string[] = [];
 	page.on('console', (msg) => {
@@ -26,58 +23,60 @@ async function openTorqueTrialsAsGuest(page: Page): Promise<void> {
 	await expect(menu).toBeVisible({ timeout: 15_000 });
 }
 
-test.describe('Torque Trials (240Hz Canvas 2D Suspension Driver)', () => {
-	test('launches from Hub, opens 4-rig Garage, drives Stage 1, pauses/restarts, and captures Day/Night visuals', async ({
+test.describe('Torque Trials (Hill Climb Overhaul)', () => {
+	test('launches from Hub, opens Garage upgrades, drives Stage 1 (fuel/dist/speed), pauses/restarts', async ({
 		page
-	}, testInfo) => {
+	}) => {
 		const errors = trackRuntimeErrors(page);
 		await page.goto('/');
-		await expect(page.locator('a[href="/games/torque-trials"]')).toBeVisible({ timeout: 10_000 });
-		await page.locator('a[href="/games/torque-trials"]').first().click();
+		await expect(page.getByTestId('play-game-torque-trials')).toBeVisible({ timeout: 10_000 });
+		await page.getByTestId('play-game-torque-trials').click();
 
 		const guestBtn = page.getByTestId('guest-continue-btn');
 		if (await guestBtn.isVisible({ timeout: 2_500 }).catch(() => false)) {
 			await guestBtn.click();
 		}
 		await expect(page.getByTestId('tt-menu')).toBeVisible({ timeout: 15_000 });
-		if (testInfo.project.name === 'chromium') {
-			await page.screenshot({ path: `${ARTIFACT_DIR}/tt-dashboard-night.png` });
-		}
 
-		// Verify 4-rig Star Garage
+		// Verify 4-rig Garage & 4 upgrade tracks
 		await page.getByTestId('tt-tab-garage').click();
 		await expect(page.getByTestId('tt-rig-buggy_mk1')).toBeVisible();
 		await expect(page.getByTestId('tt-rig-monster_rig')).toBeVisible();
-		if (testInfo.project.name === 'chromium') {
-			await page.screenshot({ path: `${ARTIFACT_DIR}/tt-garage-night.png` });
-		}
+		await expect(page.getByTestId('tt-upgrade-engine')).toBeVisible();
+		await expect(page.getByTestId('tt-upgrade-fuel')).toBeVisible();
 
-		// Toggle Day mode
+		// Force touch pedals on fine-pointer desktop to verify tactile controls render cleanly
+		await page.getByTestId('tt-touch-btn').click();
+		await expect(page.getByTestId('tt-touch-btn')).toContainText('always');
+
+		// Switch Day -> Night cleanly
 		await page.evaluate(() => {
 			document.documentElement.dataset.theme = 'day';
 		});
 		await page.getByTestId('tt-tab-stages').click();
 		await expect(page.getByTestId('tt-stage-0')).toBeVisible();
-		if (testInfo.project.name === 'chromium') {
-			await page.screenshot({ path: `${ARTIFACT_DIR}/tt-dashboard-day.png` });
-		}
 		await page.evaluate(() => {
 			document.documentElement.dataset.theme = 'night';
 		});
 
-		// Launch Stage 1 and hold Gas to drive over hill
+		// Launch Stage 1 and hold Gas: verify fuel drains, distance increases, and HUD updates
 		await page.getByTestId('tt-stage-0').click();
 		await expect(page.getByTestId('tt-hud')).toBeVisible();
 		await expect(page.getByTestId('tt-pedal-brake')).toBeVisible();
 		await expect(page.getByTestId('tt-pedal-gas')).toBeVisible();
 		await page.keyboard.down('ArrowRight');
-		await page.waitForTimeout(900);
-		if (testInfo.project.name === 'chromium') {
-			await page.screenshot({ path: `${ARTIFACT_DIR}/tt-playing-night.png` });
-		}
+		await page.waitForTimeout(1_400);
 		await page.keyboard.up('ArrowRight');
 
-		// Pause -> Resume -> Retry
+		const fuelText = await page.getByTestId('tt-fuel-pct').textContent();
+		const fuelNum = Number((fuelText ?? '100').replace('%', ''));
+		expect(fuelNum).toBeLessThan(100);
+
+		const distText = await page.getByTestId('tt-dist').textContent();
+		const distNum = Number((distText ?? '0').split('/')[0].replace('m', ''));
+		expect(distNum).toBeGreaterThan(15);
+
+		// Pause strictly on P (Escape stays free for browser fullscreen) -> Resume -> Retry
 		await page.keyboard.press('KeyP');
 		await expect(page.getByTestId('tt-overlay')).toBeVisible();
 		await page.getByTestId('tt-resume-btn').click();
@@ -86,6 +85,38 @@ test.describe('Torque Trials (240Hz Canvas 2D Suspension Driver)', () => {
 		await expect(page.getByTestId('tt-hud')).toBeVisible();
 
 		expect(errors).toEqual([]);
+	});
+
+	test('caps canvas DPR <= 1.5 on DPR-3 mobile portrait without horizontal overflow', async ({
+		browser
+	}) => {
+		const context = await browser.newContext({
+			viewport: { width: 390, height: 844 },
+			deviceScaleFactor: 3,
+			hasTouch: true,
+			isMobile: true
+		});
+		const page = await context.newPage();
+		const errors = trackRuntimeErrors(page);
+		try {
+			await openTorqueTrialsAsGuest(page);
+			await page.getByTestId('tt-stage-0').click();
+			await expect(page.getByTestId('tt-hud')).toBeVisible();
+			const metrics = await page.evaluate(() => {
+				const c = document.querySelector('canvas');
+				const rect = c?.getBoundingClientRect();
+				return {
+					overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+					effDpr: c && rect && rect.width > 0 ? c.width / rect.width : 0
+				};
+			});
+			expect(metrics.overflow).toBe(false);
+			expect(metrics.effDpr).toBeGreaterThan(0);
+			expect(metrics.effDpr).toBeLessThanOrEqual(1.55);
+			expect(errors).toEqual([]);
+		} finally {
+			await context.close();
+		}
 	});
 
 	test('survives 5 consecutive Hub exit and re-entry cycles without errors', async ({ page }) => {
@@ -98,7 +129,7 @@ test.describe('Torque Trials (240Hz Canvas 2D Suspension Driver)', () => {
 			await page.waitForTimeout(180);
 			await page.keyboard.up('ArrowRight');
 			await page.goto('/');
-			await expect(page.locator('a[href="/games/torque-trials"]')).toBeVisible();
+			await expect(page.getByTestId('play-game-torque-trials')).toBeVisible();
 		}
 		expect(errors).toEqual([]);
 	});

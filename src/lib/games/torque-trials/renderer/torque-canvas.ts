@@ -1,4 +1,7 @@
-import { TORQUE_PIXELS_PER_METER, TORQUE_WORLD_H } from '#lib/games/torque-trials/game/constants.js';
+import {
+	TORQUE_PIXELS_PER_METER,
+	TORQUE_WORLD_H
+} from '#lib/games/torque-trials/game/constants.js';
 import type { TorqueTrialsSimulation } from '#lib/games/torque-trials/game/simulation.js';
 import { getTerrainFloorY } from '#lib/games/torque-trials/game/terrain.js';
 import type { TorquePickupKind } from '#lib/games/torque-trials/game/types.js';
@@ -7,7 +10,10 @@ import type {
 	BakedTorqueSprites,
 	TorqueSpriteKey
 } from '#lib/games/torque-trials/renderer/assets/svg-sprites.js';
-import { getBiomePalette, type BiomePalette } from '#lib/games/torque-trials/renderer/torque-biomes.js';
+import {
+	getBiomePalette,
+	type BiomePalette
+} from '#lib/games/torque-trials/renderer/torque-biomes.js';
 
 function clamp(v: number, min: number, max: number): number {
 	return v < min ? min : v > max ? max : v;
@@ -159,7 +165,20 @@ export class TorqueCanvasRenderer {
 		this.drawPickups(ctx, sim, viewLeft, viewRight);
 		this.drawBestAndFinishFlags(ctx, sim, viewLeft, viewRight);
 		this.drawGhost(ctx, sim);
-		this.drawVehicle(ctx, sim, gasActive, rx, ry, rAngle, rearWX, rearWY, rearRot, frontWX, frontWY, frontRot);
+		this.drawVehicle(
+			ctx,
+			sim,
+			gasActive,
+			rx,
+			ry,
+			rAngle,
+			rearWX,
+			rearWY,
+			rearRot,
+			frontWX,
+			frontWY,
+			frontRot
+		);
 		this.drawParticles(ctx, sim);
 		this.drawPopups(ctx, sim);
 		ctx.restore();
@@ -187,7 +206,7 @@ export class TorqueCanvasRenderer {
 		if (pal.hasStars) {
 			ctx.fillStyle = 'rgba(244,244,238,0.5)';
 			for (let i = 0; i < 24; i += 1) {
-				const sx = ((i * 197 + 41) % this.cssW);
+				const sx = (i * 197 + 41) % this.cssW;
 				const sy = (i * 89 + 23) % (this.cssH * 0.42);
 				ctx.fillRect(sx, sy, i % 4 === 0 ? 2 : 1.5, i % 4 === 0 ? 2 : 1.5);
 			}
@@ -322,7 +341,10 @@ export class TorqueCanvasRenderer {
 			const key = pickupSpriteKey(pk.kind);
 			const isFuel = pk.kind === 'fuel_can';
 			const isPowerup =
-				pk.kind === 'turbo' || pk.kind === 'magnet' || pk.kind === 'shield' || pk.kind === 'eco_fuel';
+				pk.kind === 'turbo' ||
+				pk.kind === 'magnet' ||
+				pk.kind === 'shield' ||
+				pk.kind === 'eco_fuel';
 			const sz = isFuel ? 42 : isPowerup ? 40 : pk.kind === 'coin_500' ? 36 : 30;
 			const drawY = pk.y + (pk.magnetized ? 0 : bob);
 			if (isFuel || isPowerup) {
@@ -424,9 +446,19 @@ export class TorqueCanvasRenderer {
 				ctx.fillText('BEST', bx + 28, by - 79);
 			}
 		}
-		if (sim.mode === 'campaign' && sim.stage.finishX >= viewLeft && sim.stage.finishX <= viewRight) {
+		if (
+			sim.mode === 'campaign' &&
+			sim.stage.finishX >= viewLeft &&
+			sim.stage.finishX <= viewRight
+		) {
 			const fy = getTerrainFloorY(sim.activeTerrain, sim.stage.finishX);
-			ctx.drawImage(this.sprites.bitmaps.gate_finish_flag, sim.stage.finishX - 28, fy - 144, 56, 148);
+			ctx.drawImage(
+				this.sprites.bitmaps.gate_finish_flag,
+				sim.stage.finishX - 28,
+				fy - 144,
+				56,
+				148
+			);
 		}
 	}
 
@@ -581,12 +613,16 @@ export class TorqueCanvasRenderer {
 		sim: TorqueTrialsSimulation,
 		speedFactor: number
 	): void {
-		if (!this.reducedMotion && sim.phase === 'playing' && (speedFactor > 0.72 || sim.powerups.turbo > 0)) {
+		if (
+			!this.reducedMotion &&
+			sim.phase === 'playing' &&
+			(speedFactor > 0.72 || sim.powerups.turbo > 0)
+		) {
 			ctx.strokeStyle = 'rgba(244,244,238,0.16)';
 			ctx.lineWidth = 2;
 			ctx.beginPath();
 			for (let i = 0; i < 6; i += 1) {
-				const lx = ((this.cssW * 1.4 - ((this.animTime * 980 + i * 240) % (this.cssW * 1.4))));
+				const lx = this.cssW * 1.4 - ((this.animTime * 980 + i * 240) % (this.cssW * 1.4));
 				const ly = 60 + i * ((this.cssH - 120) / 5);
 				ctx.moveTo(lx, ly);
 				ctx.lineTo(lx + 72, ly);

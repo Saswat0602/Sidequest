@@ -203,6 +203,7 @@ export class TorqueUi {
 		// HUD
 		this.hudEl = document.createElement('div');
 		this.hudEl.className = 'tt-hud tt-hidden';
+		this.hudEl.dataset.testid = 'tt-hud';
 		const top = document.createElement('div');
 		top.className = 'tt-top';
 		const leftCol = document.createElement('div');
@@ -216,6 +217,7 @@ export class TorqueUi {
 		const fuelLbl = document.createElement('span');
 		fuelLbl.textContent = 'FUEL';
 		this.fuelPctEl = document.createElement('span');
+		this.fuelPctEl.dataset.testid = 'tt-fuel-pct';
 		this.fuelPctEl.textContent = '100%';
 		fuelHead.append(fuelLbl, this.fuelPctEl);
 		const fuelBar = document.createElement('div');
@@ -239,7 +241,9 @@ export class TorqueUi {
 		};
 		stats.appendChild(this.fuelWrap);
 		this.valCoins = makeStat('Coins');
+		this.valCoins.dataset.testid = 'tt-coins';
 		this.valDist = makeStat('Dist');
+		this.valDist.dataset.testid = 'tt-dist';
 		this.valTime = makeStat('Time');
 		const speedWrap = document.createElement('div');
 		speedWrap.className = 'tt-stat';
@@ -248,6 +252,7 @@ export class TorqueUi {
 		speedLbl.textContent = 'km/h';
 		this.valSpeed = document.createElement('span');
 		this.valSpeed.className = 'tt-val';
+		this.valSpeed.dataset.testid = 'tt-speed';
 		const rpmTrack = document.createElement('div');
 		rpmTrack.className = 'tt-rpm-track';
 		this.rpmFill = document.createElement('div');
@@ -284,7 +289,8 @@ export class TorqueUi {
 		this.pedalsWrap.append(this.brakeBtn, this.gasBtn);
 		this.keyHintEl = document.createElement('div');
 		this.keyHintEl.className = 'tt-key-hint';
-		this.keyHintEl.textContent = '[A / ←] Brake & Lean Back  ·  [D / →] Gas & Lean  ·  [P] Pause  ·  [R] Restart';
+		this.keyHintEl.textContent =
+			'[A / ←] Brake & Lean Back  ·  [D / →] Gas & Lean  ·  [P] Pause  ·  [R] Restart';
 		const progTrack = document.createElement('div');
 		progTrack.className = 'tt-prog-track';
 		this.progFill = document.createElement('div');
@@ -296,6 +302,7 @@ export class TorqueUi {
 		// Dashboard
 		this.dashEl = document.createElement('div');
 		this.dashEl.className = 'tt-dash';
+		this.dashEl.dataset.testid = 'tt-menu';
 		const head = document.createElement('div');
 		head.className = 'tt-dash-head';
 		const titleWrap = document.createElement('div');
@@ -310,6 +317,7 @@ export class TorqueUi {
 		this.tabCamp = document.createElement('button');
 		this.tabCamp.type = 'button';
 		this.tabCamp.className = 'tt-tab active';
+		this.tabCamp.dataset.testid = 'tt-tab-stages';
 		this.tabCamp.textContent = 'Stages';
 		this.tabCamp.addEventListener('click', (e) => {
 			blurClick(e);
@@ -320,6 +328,7 @@ export class TorqueUi {
 		this.tabGar = document.createElement('button');
 		this.tabGar.type = 'button';
 		this.tabGar.className = 'tt-tab';
+		this.tabGar.dataset.testid = 'tt-tab-garage';
 		this.tabGar.textContent = 'Garage & Upgrades';
 		this.tabGar.addEventListener('click', (e) => {
 			blurClick(e);
@@ -330,6 +339,7 @@ export class TorqueUi {
 		this.touchBtn = document.createElement('button');
 		this.touchBtn.type = 'button';
 		this.touchBtn.className = 'tt-pill';
+		this.touchBtn.dataset.testid = 'tt-touch-btn';
 		this.touchBtn.addEventListener('click', (e) => {
 			blurClick(e);
 			cb.onCycleTouchMode();
@@ -359,6 +369,7 @@ export class TorqueUi {
 
 		this.overlayEl = document.createElement('div');
 		this.overlayEl.className = 'tt-overlay tt-hidden';
+		this.overlayEl.dataset.testid = 'tt-overlay';
 		this.root.append(this.hudEl, this.dashEl, this.overlayEl);
 	}
 
@@ -370,6 +381,7 @@ export class TorqueUi {
 		const btn = document.createElement('button');
 		btn.type = 'button';
 		btn.className = 'tt-pedal';
+		btn.dataset.testid = `tt-pedal-${pedal}`;
 		btn.setAttribute('aria-label', label);
 		const img = document.createElement('img');
 		img.src = this.sprites.bitmaps[icon].toDataURL();
@@ -503,6 +515,7 @@ export class TorqueUi {
 			const play = document.createElement('button');
 			play.type = 'button';
 			play.className = 'tt-btn tt-btn-primary';
+			play.dataset.testid = `tt-stage-${i}`;
 			play.textContent = rec ? 'Replay' : 'Drive →';
 			play.addEventListener('click', (e) => {
 				blurClick(e);
@@ -571,10 +584,11 @@ export class TorqueUi {
 
 		const actions = document.createElement('div');
 		actions.className = 'tt-modal-actions';
-		const addBtn = (label: string, primary: boolean, onClick: () => void) => {
+		const addBtn = (label: string, primary: boolean, onClick: () => void, testId?: string) => {
 			const b = document.createElement('button');
 			b.type = 'button';
 			b.className = `tt-btn${primary ? ' tt-btn-primary' : ''}`;
+			if (testId) b.dataset.testid = testId;
 			b.textContent = label;
 			b.addEventListener('click', (e) => {
 				blurClick(e);
@@ -582,7 +596,7 @@ export class TorqueUi {
 			});
 			actions.appendChild(b);
 		};
-		if (snap.phase === 'paused') addBtn('Resume (P)', true, this.cb.onResume);
+		if (snap.phase === 'paused') addBtn('Resume (P)', true, this.cb.onResume, 'tt-resume-btn');
 		else if (snap.phase === 'finished' && snap.stageIndex < TORQUE_CAMPAIGN_STAGES.length - 1) {
 			addBtn('Next Stage →', true, this.cb.onNextStage);
 		}

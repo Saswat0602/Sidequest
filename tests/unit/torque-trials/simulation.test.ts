@@ -45,7 +45,9 @@ describe('TorqueTrialsSimulation 240Hz suspension, props, flips & rules', () => 
 		} else {
 			const bridgeStage = {
 				...stage2,
-				bridges: [{ id: 'br_t', startX: 680, endX: 1160, y: 400, plankCount: 6, breakDelaySec: 0.6 }],
+				bridges: [
+					{ id: 'br_t', startX: 680, endX: 1160, y: 400, plankCount: 6, breakDelaySec: 0.6 }
+				],
 				terrain: [
 					{ x: 0, y: 400 },
 					{ x: 680, y: 400 },

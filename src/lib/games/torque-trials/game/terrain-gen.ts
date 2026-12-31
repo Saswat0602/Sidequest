@@ -1,4 +1,7 @@
-import { TORQUE_DEFAULT_GRAVITY, TORQUE_PIXELS_PER_METER } from '#lib/games/torque-trials/game/constants.js';
+import {
+	TORQUE_DEFAULT_GRAVITY,
+	TORQUE_PIXELS_PER_METER
+} from '#lib/games/torque-trials/game/constants.js';
 import type {
 	CollapsingBridgeDef,
 	SeesawDef,
@@ -229,15 +232,16 @@ export function generateCourseGeometry(opts: CourseGenOptions): GeneratedCourseG
 	const props: StagePropDef[] = [];
 
 	const diff = clamp(opts.difficultyRatio, 0, 1);
-	let x = 0;
+	let x = 300;
 	let nextFeatureX = 900;
-	let nextCheckpointX = opts.includeCheckpoints ? Math.max(5_200, Math.round(finishX * 0.34)) : Infinity;
+	let nextCheckpointX = opts.includeCheckpoints
+		? Math.max(5_200, Math.round(finishX * 0.34))
+		: Infinity;
 	let featureCount = 0;
 
 	// Guaranteed flat launch apron
 	terrain.push({ x: 0, y: 420, surface: preset.defaultSurface });
 	terrain.push({ x: 260, y: 420, surface: preset.defaultSurface });
-	x = 300;
 
 	while (x < totalEndX) {
 		const progress01 = clamp(x / Math.max(1, finishX), 0, 1);
@@ -300,17 +304,32 @@ export function generateCourseGeometry(opts: CourseGenOptions): GeneratedCourseG
 				nextFeatureX = x + halfLen * 2 + 780 + rng() * 520;
 			} else if (roll < 0.56) {
 				props.push({ type: 'ramp', x, y, scale: 0.95 + rng() * 0.22 });
-				if (rng() < 0.45) props.push({ type: 'boost_pad', x: x - 140, y: sampleHillHeight(x - 140, seedPhase, preset, progress01, diff) - 2 });
+				if (rng() < 0.45)
+					props.push({
+						type: 'boost_pad',
+						x: x - 140,
+						y: sampleHillHeight(x - 140, seedPhase, preset, progress01, diff) - 2
+					});
 				nextFeatureX = x + 760 + rng() * 480;
 			} else if (roll < 0.76) {
 				const surfacePatch: 'mud' | 'ice' =
-					opts.biome === 'arctic_ice' ? 'ice' : opts.biome === 'mudflat_ridge' ? 'mud' : rng() < 0.55 ? 'mud' : 'ice';
+					opts.biome === 'arctic_ice'
+						? 'ice'
+						: opts.biome === 'mudflat_ridge'
+							? 'mud'
+							: rng() < 0.55
+								? 'mud'
+								: 'ice';
 				props.push({ type: surfacePatch, x, y: y + 2, scale: 1.05 + rng() * 0.45 });
 				nextFeatureX = x + 680 + rng() * 420;
 			} else if (roll < 0.9) {
 				props.push({ type: 'crate', x, y: y - 24 });
 				if (rng() < preset.hazardChance + 0.2) {
-					props.push({ type: 'barrel', x: x + 96, y: sampleHillHeight(x + 96, seedPhase, preset, progress01, diff) - 28 });
+					props.push({
+						type: 'barrel',
+						x: x + 96,
+						y: sampleHillHeight(x + 96, seedPhase, preset, progress01, diff) - 28
+					});
 				}
 				nextFeatureX = x + 620 + rng() * 380;
 			} else {
@@ -363,9 +382,7 @@ export function generateEndlessChunk(
 	while (x <= endX) {
 		const localT = clamp((x - startX) / 200, 0, 1);
 		const targetY =
-			chunkIndex === 0 && x < 260
-				? 420
-				: sampleHillHeight(x, seedPhase, preset, diff, diff * 0.8);
+			chunkIndex === 0 && x < 260 ? 420 : sampleHillHeight(x, seedPhase, preset, diff, diff * 0.8);
 		const blend = localT < 1 ? 0.5 - 0.5 * Math.cos(Math.PI * localT) : 1;
 		const y = prevY + (targetY - prevY) * blend;
 		terrain.push({ x, y, surface: preset.defaultSurface });

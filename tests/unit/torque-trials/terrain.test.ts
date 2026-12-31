@@ -26,7 +26,9 @@ describe('Torque Trials terrain, smooth hill generator & binary search parity', 
 			expect(st.goldTimeSec).toBeLessThan(st.parTimeSec);
 			expect(st.terrain.length).toBeGreaterThanOrEqual(100);
 			expect(st.pickups?.some((p) => p.kind === 'fuel_can')).toBe(true);
-			expect(computeMaxFuelGapMeters(st.pickups ?? [], st.spawn[0], st.finishX)).toBeLessThanOrEqual(120);
+			expect(
+				computeMaxFuelGapMeters(st.pickups ?? [], st.spawn[0], st.finishX)
+			).toBeLessThanOrEqual(120);
 			for (let i = 1; i < st.terrain.length; i += 1) {
 				expect(st.terrain[i].x).toBeGreaterThanOrEqual(st.terrain[i - 1].x);
 			}

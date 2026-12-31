@@ -74,7 +74,9 @@ function validateScoreInput(raw: unknown): ValidatedScoreInput | null {
 		)
 	);
 	const rawCoins =
-		typeof meta.coins === 'number' && Number.isFinite(meta.coins) ? Math.max(0, Math.floor(meta.coins)) : 0;
+		typeof meta.coins === 'number' && Number.isFinite(meta.coins)
+			? Math.max(0, Math.floor(meta.coins))
+			: 0;
 	const vehicle = isVehicleId(meta.vehicle) ? meta.vehicle : 'buggy_mk1';
 
 	if (mode === 'endless') {

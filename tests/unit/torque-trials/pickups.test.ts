@@ -19,7 +19,12 @@ describe('Torque Trials pickups, guaranteed Fuel Cans & Coin Magnet', () => {
 		});
 		const { pickups } = generatePickupsForRange(101, course.terrain, 140, course.finishX, 88);
 		expect(pickups.some((p) => p.kind === 'fuel_can')).toBe(true);
-		expect(pickups.some((p) => p.kind === 'turbo' || p.kind === 'magnet' || p.kind === 'shield' || p.kind === 'eco_fuel')).toBe(true);
+		expect(
+			pickups.some(
+				(p) =>
+					p.kind === 'turbo' || p.kind === 'magnet' || p.kind === 'shield' || p.kind === 'eco_fuel'
+			)
+		).toBe(true);
 
 		const maxGap = computeMaxFuelGapMeters(pickups, 140, course.finishX);
 		expect(maxGap).toBeLessThanOrEqual(112);

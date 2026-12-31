@@ -323,7 +323,15 @@ export class TorqueTrialsSimulation {
 		c.front = makeWheel();
 		this.wasGrounded = true;
 		this.airborneWhooshed = false;
-		querySurfaceAt(x, y, this.activeTerrain, this.planks, this.seesaws, this.props, this.hitScratch);
+		querySurfaceAt(
+			x,
+			y,
+			this.activeTerrain,
+			this.planks,
+			this.seesaws,
+			this.props,
+			this.hitScratch
+		);
 		if (this.hitScratch.hit) {
 			const eqComp = clamp(
 				(veh.mass * this.activeGravity) / (2 * Math.max(1, veh.springStiffness)),
@@ -380,8 +388,7 @@ export class TorqueTrialsSimulation {
 		this.elapsedSec += dt;
 		this.stepPowerupsAndFuel(veh, input, dt);
 
-		const driveInput: TorqueInputState =
-			this.fuel > 0 ? input : { gas: false, brake: false };
+		const driveInput: TorqueInputState = this.fuel > 0 ? input : { gas: false, brake: false };
 		for (let s = 0; s < TORQUE_PHYSICS_SUBSTEPS; s += 1) {
 			this.stepSubstep(veh, driveInput, TORQUE_SUB_DT);
 			if (this.phase !== 'playing') break;
@@ -404,7 +411,12 @@ export class TorqueTrialsSimulation {
 				this.activeGravity = res.gravity;
 				this.activeFuelDrainFactor = res.fuelDrainFactor;
 				if (res.biomeLabel) {
-					this.fx.spawnPopup(this.chassis.x, this.chassis.y - 82, res.biomeLabel.toUpperCase(), '#e8cb80');
+					this.fx.spawnPopup(
+						this.chassis.x,
+						this.chassis.y - 82,
+						res.biomeLabel.toUpperCase(),
+						'#e8cb80'
+					);
 				}
 			}
 		}
@@ -441,14 +453,7 @@ export class TorqueTrialsSimulation {
 	private stepPickupsAndMilestones(dt: number): void {
 		const c = this.chassis;
 		if (this.pickups.length > 0) {
-			stepPickups(
-				this.pickups,
-				c.x,
-				c.y,
-				this.powerups.magnet > 0,
-				dt,
-				this.pickupScratch
-			);
+			stepPickups(this.pickups, c.x, c.y, this.powerups.magnet > 0, dt, this.pickupScratch);
 			if (this.pickupScratch.coinsGained > 0) {
 				this.stunts.addPickupCoins(this.pickupScratch.coinsGained);
 				this.events.coinCollected = true;
@@ -630,7 +635,13 @@ export class TorqueTrialsSimulation {
 		if (!this.wasGrounded && c.airtime >= TORQUE_FLIP_AIRTIME_MIN_SEC) {
 			const diff = Math.abs(Math.atan2(Math.sin(c.angle - avgSlope), Math.cos(c.angle - avgSlope)));
 			const clean = diff <= TORQUE_CLEAN_LAND_TOLERANCE_RAD;
-			this.stunts.evaluateLanding(c.airtime, c.pendingFlips, c.airAngleAccum, clean, this.stuntScratch);
+			this.stunts.evaluateLanding(
+				c.airtime,
+				c.pendingFlips,
+				c.airAngleAccum,
+				clean,
+				this.stuntScratch
+			);
 			if (this.stuntScratch.isFlip) this.events.flipComplete = true;
 			if (this.stuntScratch.label) {
 				this.fx.spawnPopup(c.x, c.y - 54, this.stuntScratch.label, this.stuntScratch.color);
@@ -686,7 +697,10 @@ export class TorqueTrialsSimulation {
 		wheel.compression = comp;
 		const rx = mountX - c.x;
 		const ry = mountY - c.y;
-		const vComp = -((c.vx - c.angVel * ry) * this.hitScratch.nx + (c.vy + c.angVel * rx) * this.hitScratch.ny);
+		const vComp = -(
+			(c.vx - c.angVel * ry) * this.hitScratch.nx +
+			(c.vy + c.angVel * rx) * this.hitScratch.ny
+		);
 		const springF = clamp(
 			veh.springStiffness * comp + veh.springDamping * vComp,
 			0,
@@ -695,8 +709,8 @@ export class TorqueTrialsSimulation {
 		c.vx += ((this.hitScratch.nx * springF) / veh.mass) * subDt;
 		c.vy += ((this.hitScratch.ny * springF) / veh.mass) * subDt;
 		c.angVel +=
-			((rx * this.hitScratch.ny - ry * this.hitScratch.nx) * springF) /
-			(veh.momentOfInertia * 0.85) *
+			(((rx * this.hitScratch.ny - ry * this.hitScratch.nx) * springF) /
+				(veh.momentOfInertia * 0.85)) *
 			subDt;
 
 		if (comp > prevComp + 2.2 && vComp > 120) this.events.compress = true;
@@ -897,7 +911,15 @@ export class TorqueTrialsSimulation {
 		const sin = Math.sin(c.angle);
 		const hx = c.x + cos * veh.helmetOffset[0] - sin * veh.helmetOffset[1];
 		const hy = c.y + sin * veh.helmetOffset[0] + cos * veh.helmetOffset[1];
-		querySurfaceAt(hx, hy, this.activeTerrain, this.planks, this.seesaws, this.props, this.hitScratch);
+		querySurfaceAt(
+			hx,
+			hy,
+			this.activeTerrain,
+			this.planks,
+			this.seesaws,
+			this.props,
+			this.hitScratch
+		);
 		const normAngle = Math.abs(Math.atan2(Math.sin(c.angle), Math.cos(c.angle)));
 		this.stunts.neckDanger =
 			this.hitScratch.hit && hy + 56 >= this.hitScratch.y && normAngle > 1.05;
@@ -941,7 +963,10 @@ export class TorqueTrialsSimulation {
 				this.usedCheckpoint,
 				this.stunts.flipsLanded
 			);
-			const lenM = Math.max(100, Math.round((this.stage.finishX - this.stage.spawn[0]) / TORQUE_PIXELS_PER_METER));
+			const lenM = Math.max(
+				100,
+				Math.round((this.stage.finishX - this.stage.spawn[0]) / TORQUE_PIXELS_PER_METER)
+			);
 			this.stunts.addStageFinishBonus(this.starsEarned, lenM);
 			this.events.finished = true;
 		}
@@ -973,7 +998,11 @@ export class TorqueTrialsSimulation {
 		);
 		const progress = clamp(Math.round((this.maxMeters / finishMeters) * 100), 0, 100);
 		const veh = this.effectiveVeh;
-		const rpmRatio = clamp(Math.abs(this.chassis.wheelSpeed) / Math.max(1, veh.maxWheelAngularSpeed), 0, 1);
+		const rpmRatio = clamp(
+			Math.abs(this.chassis.wheelSpeed) / Math.max(1, veh.maxWheelAngularSpeed),
+			0,
+			1
+		);
 		return {
 			phase: this.phase,
 			mode: this.mode,

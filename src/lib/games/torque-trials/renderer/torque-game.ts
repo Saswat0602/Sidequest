@@ -7,7 +7,10 @@ import {
 	createAccountStateController,
 	type AccountStateController
 } from '#lib/platform/progression/game-storage.js';
-import { createPurchaseId, submitServerPurchase } from '#lib/platform/progression/purchase-client.js';
+import {
+	createPurchaseId,
+	submitServerPurchase
+} from '#lib/platform/progression/purchase-client.js';
 import { createRankedRun } from '#lib/platform/progression/ranked-run.js';
 import {
 	buildEndlessTorqueStage,
@@ -37,7 +40,10 @@ import {
 } from '#lib/games/torque-trials/renderer/assets/svg-sprites.js';
 import { TorqueAudio } from '#lib/games/torque-trials/renderer/torque-audio.js';
 import { TorqueCanvasRenderer } from '#lib/games/torque-trials/renderer/torque-canvas.js';
-import { loadTorqueGhost, saveTorqueGhost } from '#lib/games/torque-trials/renderer/torque-ghost.js';
+import {
+	loadTorqueGhost,
+	saveTorqueGhost
+} from '#lib/games/torque-trials/renderer/torque-ghost.js';
 import { TorqueInputController } from '#lib/games/torque-trials/renderer/torque-input.js';
 import { TorqueUi } from '#lib/games/torque-trials/renderer/torque-ui.js';
 
@@ -178,7 +184,12 @@ export class TorqueTrialsGame implements PlayableGame {
 
 		if (outcome === 'finished' && this.currentMode === 'campaign') {
 			if (!prevRec || snap.elapsedSec < prevRec.bestTimeSec) {
-				void saveTorqueGhost(owner, this.sim.stage.stageId, snap.elapsedSec, this.sim.getGhostArray());
+				void saveTorqueGhost(
+					owner,
+					this.sim.stage.stageId,
+					snap.elapsedSec,
+					this.sim.getGhostArray()
+				);
 			}
 			nextRecords[this.sim.stage.stageId] = {
 				bestTimeSec: prevRec ? Math.min(prevRec.bestTimeSec, snap.elapsedSec) : snap.elapsedSec,
@@ -254,7 +265,11 @@ export class TorqueTrialsGame implements PlayableGame {
 			slug: this.slug,
 			accountId: owner,
 			online: navigator.onLine !== false,
-			request: { purchaseId: createPurchaseId('ttup'), kind: 'upgrade', itemId: `${vehicleId}:${key}` }
+			request: {
+				purchaseId: createPurchaseId('ttup'),
+				kind: 'upgrade',
+				itemId: `${vehicleId}:${key}`
+			}
 		}).then((res) => {
 			if (this.destroyed) return;
 			if (res.ok) {
@@ -285,7 +300,12 @@ export class TorqueTrialsGame implements PlayableGame {
 			const unlocked = VEHICLE_ORDER.filter(
 				(v) => v === id || this.saveState.unlockedVehicles.includes(v)
 			);
-			this.persistSave({ ...this.saveState, wallet: nextWallet, unlockedVehicles: unlocked, selectedVehicleId: id });
+			this.persistSave({
+				...this.saveState,
+				wallet: nextWallet,
+				unlockedVehicles: unlocked,
+				selectedVehicleId: id
+			});
 			this.syncUi();
 			return;
 		}
@@ -388,7 +408,8 @@ export class TorqueTrialsGame implements PlayableGame {
 		this.ctx = ctx;
 		onProgress?.(20);
 		const root = document.createElement('div');
-		root.style.cssText = 'position:relative;width:100%;height:100%;overflow:hidden;user-select:none;';
+		root.style.cssText =
+			'position:relative;width:100%;height:100%;overflow:hidden;user-select:none;';
 		const stage = document.createElement('div');
 		stage.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none;';
 		root.appendChild(stage);
@@ -451,7 +472,10 @@ export class TorqueTrialsGame implements PlayableGame {
 					this.audio.playUiClick();
 					this.persistSave({
 						...this.saveState,
-						settings: { ...this.saveState.settings, screenShake: !this.saveState.settings.screenShake }
+						settings: {
+							...this.saveState.settings,
+							screenShake: !this.saveState.settings.screenShake
+						}
 					});
 					this.syncUi();
 				},
@@ -479,7 +503,10 @@ export class TorqueTrialsGame implements PlayableGame {
 				onRetry: () => this.restart(),
 				onNextStage: () => {
 					this.audio.playUiClick();
-					this.startStage('campaign', Math.min(TORQUE_CAMPAIGN_STAGES.length - 1, this.currentStageIndex + 1));
+					this.startStage(
+						'campaign',
+						Math.min(TORQUE_CAMPAIGN_STAGES.length - 1, this.currentStageIndex + 1)
+					);
 				},
 				onReturnMenu: () => {
 					this.audio.playUiClick();

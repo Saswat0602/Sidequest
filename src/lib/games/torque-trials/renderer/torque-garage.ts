@@ -56,6 +56,7 @@ export function renderTorqueGarage(
 		btn.type = 'button';
 		btn.className = `tt-rig-tab${active ? ' active' : ''}`;
 		btn.dataset.vehicle = id;
+		btn.dataset.testid = `tt-rig-${id}`;
 		btn.setAttribute('aria-pressed', active ? 'true' : 'false');
 		const thumb = document.createElement('img');
 		thumb.src = sprites.bitmaps[veh.chassisSprite as TorqueSpriteKey].toDataURL();
@@ -169,6 +170,7 @@ export function renderTorqueGarage(
 		buyBtn.type = 'button';
 		buyBtn.className = 'tt-btn tt-btn-primary tt-buy-btn';
 		buyBtn.dataset.upgrade = key;
+		buyBtn.dataset.testid = `tt-upgrade-${key}`;
 		if (cost === null) {
 			buyBtn.textContent = 'MAX';
 			buyBtn.disabled = true;
