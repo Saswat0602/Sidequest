@@ -1,22 +1,28 @@
-import { TORQUE_CAMPAIGN_STAGES } from '#lib/games/torque-trials/game/stages.js';
+import { TORQUE_PIXELS_PER_METER } from '#lib/games/torque-trials/game/constants.js';
 import { formatTorqueTime } from '#lib/games/torque-trials/game/rules.js';
-import { VEHICLE_ORDER, VEHICLE_PROFILES } from '#lib/games/torque-trials/game/vehicles.js';
+import { TORQUE_CAMPAIGN_STAGES } from '#lib/games/torque-trials/game/stages.js';
+import { BIOME_PRESETS } from '#lib/games/torque-trials/game/terrain-gen.js';
 import type {
 	TorqueHudSnapshot,
 	TorqueMode,
+	TorquePowerupKind,
+	TorqueTouchMode,
+	TorqueUpgradeKey,
+	TorqueVehicleUpgrades,
 	VehicleId
 } from '#lib/games/torque-trials/game/types.js';
-import type {
-	BakedTorqueSprites,
-	TorqueSpriteKey
-} from '#lib/games/torque-trials/renderer/assets/svg-sprites.js';
+import type { BakedTorqueSprites } from '#lib/games/torque-trials/renderer/assets/svg-sprites.js';
+import { renderTorqueGarage } from '#lib/games/torque-trials/renderer/torque-garage.js';
 
 export interface TorqueUiCallbacks {
 	readonly onStartCampaign: (stageIndex: number) => void;
 	readonly onStartEndless: () => void;
 	readonly onSelectVehicle: (id: VehicleId) => void;
+	readonly onBuyVehicle: (id: VehicleId) => void;
+	readonly onBuyUpgrade: (vehicleId: VehicleId, key: TorqueUpgradeKey) => void;
 	readonly onPedalChange: (pedal: 'gas' | 'brake', pressed: boolean) => void;
 	readonly onToggleShake: () => void;
+	readonly onCycleTouchMode: () => void;
 	readonly onPause: () => void;
 	readonly onResume: () => void;
 	readonly onRespawnCheckpoint: () => void;
@@ -31,461 +37,574 @@ export interface TorqueStageBest {
 }
 
 export interface TorqueUiState {
+	readonly coins: number;
 	readonly totalStars: number;
 	readonly bestEndlessMeters: number;
 	readonly selectedVehicleId: VehicleId;
 	readonly unlockedVehicles: readonly VehicleId[];
+	readonly upgrades: Readonly<Record<VehicleId, TorqueVehicleUpgrades>>;
 	readonly stageRecords: Readonly<Record<string, TorqueStageBest>>;
 	readonly shakeEnabled: boolean;
+	readonly touchMode: TorqueTouchMode;
+	readonly touchSeen: boolean;
+	readonly purchaseStatus: string | null;
 }
 
 const STYLE_ID = 'torque-trials-styles';
+const POWERUP_META: readonly [TorquePowerupKind, string, string][] = [
+	['turbo', 'TURBO', '#e09b4a'],
+	['magnet', 'MAGNET', '#db8c5a'],
+	['shield', 'SHIELD', '#7caae0'],
+	['eco_fuel', 'ECO', '#62b38a']
+];
+
+function blurClick(e: Event): void {
+	if (e.currentTarget instanceof HTMLElement) e.currentTarget.blur();
+}
 
 function injectStyles(): void {
 	if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
 	const style = document.createElement('style');
 	style.id = STYLE_ID;
 	style.textContent = `
-.tt-root{position:absolute;inset:0;pointer-events:none;font-family:system-ui,-apple-system,sans-serif;color:var(--ka-ink,#f4f4f1);}
+.tt-root{position:absolute;inset:0;pointer-events:none;font-family:system-ui,-apple-system,sans-serif;color:var(--ka-ink,#f4f4f1);user-select:none;}
 .tt-hidden{display:none !important;}
-.tt-hud{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(10px,2vw,18px);pointer-events:none;}
-.tt-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;}
-.tt-stats{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;}
+.tt-hud{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(10px,2vw,16px);pointer-events:none;}
+.tt-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+.tt-stats{display:flex;gap:clamp(10px,2vw,18px);align-items:flex-end;flex-wrap:wrap;}
 .tt-stat{display:flex;flex-direction:column;line-height:1.1;}
 .tt-lbl{font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:var(--ka-ink-muted,#b5b5ae);}
-.tt-val{font-size:clamp(18px,3vw,26px);font-weight:800;font-variant-numeric:tabular-nums;}
+.tt-val{font-size:clamp(16px,2.8vw,24px);font-weight:800;font-variant-numeric:tabular-nums;}
+.tt-fuel-wrap{display:flex;flex-direction:column;gap:4px;min-width:clamp(108px,20vw,154px);}
+.tt-fuel-head{display:flex;justify-content:space-between;font-size:10px;font-weight:800;letter-spacing:0.1em;}
+.tt-fuel-bar{height:8px;border-radius:999px;background:rgba(255,255,255,0.16);overflow:hidden;}
+[data-theme='day'] .tt-fuel-bar{background:rgba(20,20,19,0.14);}
+.tt-fuel-fill{height:100%;width:100%;background:#62b38a;transform-origin:left center;will-change:transform;}
+.tt-fuel-wrap[data-low='true'] .tt-fuel-fill{background:#d44e49;}
+.tt-fuel-wrap[data-low='true'] .tt-fuel-head{color:#e06863;animation:tt-pulse 0.7s infinite alternate;}
+@keyframes tt-pulse{from{opacity:0.65}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.tt-fuel-wrap[data-low='true'] .tt-fuel-head{animation:none;}}
+.tt-beacon{align-self:flex-end;padding:4px 10px;border-radius:999px;background:rgba(185,43,39,0.92);color:#fff;font-size:11px;font-weight:800;letter-spacing:0.06em;font-variant-numeric:tabular-nums;}
+.tt-powerups{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;}
+.tt-pup{display:flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:rgba(20,20,19,0.86);font-size:10px;font-weight:800;letter-spacing:0.08em;font-variant-numeric:tabular-nums;border:1px solid rgba(255,255,255,0.16);}
+[data-theme='day'] .tt-pup{background:rgba(255,255,255,0.94);color:#141413;border-color:#dcdcd6;}
 .tt-pill{padding:6px 12px;border-radius:999px;border:1px solid var(--ka-border,#2c2c28);background:rgba(20,20,19,0.86);color:#f4f4f1;font-size:12px;font-weight:700;cursor:pointer;pointer-events:auto;}
 [data-theme='day'] .tt-pill{background:rgba(255,255,255,0.94);color:#141413;border-color:#dcdcd6;}
-.tt-bottom{display:flex;flex-direction:column;gap:10px;width:100%;}
-.tt-pedals{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;pointer-events:none;}
-.tt-pedal{width:clamp(84px,16vw,118px);height:clamp(74px,13vw,98px);border-radius:14px;border:1px solid var(--ka-border,#2c2c28);background:rgba(20,20,19,0.82);color:#f4f4f1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:800;letter-spacing:0.08em;cursor:pointer;pointer-events:auto;touch-action:none;}
-[data-theme='day'] .tt-pedal{background:rgba(255,255,255,0.9);color:#141413;border-color:#dcdcd6;}
+.tt-bottom{display:flex;flex-direction:column;gap:8px;width:100%;}
+.tt-pedals{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;}
+.tt-pedal{width:clamp(84px,16vw,116px);height:clamp(74px,13vw,96px);border-radius:12px;border:1px solid var(--ka-border,#2c2c28);background:rgba(20,20,19,0.84);color:#f4f4f1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px;font-weight:800;letter-spacing:0.08em;cursor:pointer;pointer-events:auto;touch-action:none;}
+[data-theme='day'] .tt-pedal{background:rgba(255,255,255,0.92);color:#141413;border-color:#dcdcd6;}
 .tt-pedal[data-pressed='true']{background:#a95826;border-color:#db8c5a;color:#fff;}
-.tt-pedal img{width:34px;height:34px;object-fit:contain;pointer-events:none;}
-.tt-prog-track{width:100%;height:4px;border-radius:999px;background:rgba(255,255,255,0.14);overflow:hidden;}
-[data-theme='day'] .tt-prog-track{background:rgba(20,20,19,0.12);}
+.tt-pedal img{width:32px;height:32px;object-fit:contain;pointer-events:none;}
+.tt-key-hint{font-size:11px;color:var(--ka-ink-muted,#b5b5ae);text-align:center;letter-spacing:0.04em;}
+.tt-prog-track{width:100%;height:4px;border-radius:999px;background:rgba(255,255,255,0.16);overflow:hidden;}
+[data-theme='day'] .tt-prog-track{background:rgba(20,20,19,0.14);}
 .tt-prog-fill{height:100%;background:#a95826;width:100%;transform:scaleX(0);transform-origin:left center;will-change:transform;}
-.tt-dash{position:absolute;inset:0;display:flex;flex-direction:column;padding:clamp(14px,2.5vw,28px);gap:14px;background:linear-gradient(180deg,rgba(18,18,17,0.74),rgba(18,18,17,0.92));overflow-y:auto;pointer-events:auto;}
-[data-theme='day'] .tt-dash{background:linear-gradient(180deg,rgba(245,245,242,0.8),rgba(245,245,242,0.95));color:#141413;}
-.tt-dash-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;flex-shrink:0;}
-.tt-title{margin:0;font-size:clamp(26px,4vw,38px);font-weight:900;letter-spacing:-0.03em;}
+.tt-rpm-track{width:68px;height:4px;border-radius:999px;background:rgba(255,255,255,0.16);overflow:hidden;margin-top:3px;}
+[data-theme='day'] .tt-rpm-track{background:rgba(20,20,19,0.14);}
+.tt-rpm-fill{height:100%;background:#db8c5a;width:100%;transform:scaleX(0);transform-origin:left center;will-change:transform;}
+.tt-dash{position:absolute;inset:0;display:flex;flex-direction:column;padding:clamp(14px,2.5vw,26px);gap:14px;background:rgba(18,18,17,0.92);overflow-y:auto;pointer-events:auto;}
+[data-theme='day'] .tt-dash{background:rgba(245,245,242,0.95);color:#141413;}
+.tt-dash-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--ka-border,#2c2c28);padding-bottom:12px;}
+.tt-title{margin:0;font-size:clamp(24px,4vw,34px);font-weight:900;letter-spacing:-0.03em;}
 .tt-kicker{font-size:10px;letter-spacing:0.16em;text-transform:uppercase;color:#db8c5a;font-weight:700;}
 [data-theme='day'] .tt-kicker{color:#8a4419;}
-.tt-tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
-.tt-tab{padding:8px 14px;border-radius:8px;border:1px solid var(--ka-border,#2c2c28);background:transparent;color:inherit;font-size:12px;font-weight:700;cursor:pointer;}
-.tt-tab.active{background:#a95826;border-color:#a95826;color:#fff;}
-.tt-star-pill{padding:6px 12px;border-radius:999px;border:1px solid #d4ab4e;background:rgba(28,25,18,0.92);color:#e8cb80;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;}
-[data-theme='day'] .tt-star-pill{background:#fff8e6;color:#8a5a10;border-color:#c89836;}
-.tt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:10px;flex:1 0 auto;align-content:start;}
-.tt-endless-row{grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 18px;border-radius:10px;border:1px solid var(--ka-border,#2c2c28);background:rgba(26,26,24,0.96);border-left:3px solid #a95826;}
-[data-theme='day'] .tt-endless-row{background:#fff;border-color:#dcdcd6;border-left-color:#a95826;}
-.tt-endless-row .tt-btn{min-width:170px;}
-.tt-card{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:10px;border:1px solid var(--ka-border,#2c2c28);background:rgba(26,26,24,0.94);color:inherit;text-align:left;height:100%;}
+.tt-tabs{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+.tt-tab{padding:7px 12px;border-radius:8px;border:1px solid transparent;background:transparent;color:inherit;font-size:12px;font-weight:700;cursor:pointer;}
+.tt-tab.active{background:#a95826;color:#fff;}
+.tt-coin-pill{padding:5px 11px;border-radius:999px;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;color:#e8cb80;border:1px solid rgba(212,171,78,0.5);}
+[data-theme='day'] .tt-coin-pill{color:#8a5a10;border-color:#c89836;}
+.tt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px;align-content:start;}
+.tt-endless-row{grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--ka-border,#2c2c28);border-left:3px solid #a95826;padding-left:14px;}
+.tt-card{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:8px;border:1px solid var(--ka-border,#2c2c28);background:var(--ka-surface,#1a1a18);color:inherit;text-align:left;}
 .tt-card .tt-btn{margin-top:auto;}
-[data-theme='day'] .tt-card{background:#fff;border-color:#dcdcd6;}
 .tt-card-title{font-size:13px;font-weight:800;}
 .tt-card-meta{font-size:11px;color:var(--ka-ink-muted,#b5b5ae);}
-.tt-rig-preview{height:84px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:rgba(18,18,17,0.65);}
-[data-theme='day'] .tt-rig-preview{background:#ecece8;}
-.tt-rig-preview img{max-height:72px;max-width:140px;object-fit:contain;}
-.tt-btn{padding:9px 14px;border-radius:8px;border:1px solid var(--ka-border,#2c2c28);background:transparent;color:inherit;font-size:12px;font-weight:800;cursor:pointer;}
+.tt-btn{padding:8px 14px;border-radius:8px;border:1px solid var(--ka-border,#2c2c28);background:transparent;color:inherit;font-size:12px;font-weight:800;cursor:pointer;}
 .tt-btn-primary{background:#a95826;border-color:#a95826;color:#fff;}
-.tt-btn-primary:hover{background:#8a461c;}
-.tt-btn:disabled{opacity:0.45;cursor:not-allowed;}
-.tt-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(12,12,11,0.72);pointer-events:auto;}
-[data-theme='day'] .tt-overlay{background:rgba(245,245,242,0.78);}
-.tt-modal{width:min(360px,100%);display:flex;flex-direction:column;gap:12px;padding:22px;border-radius:14px;border:1px solid var(--ka-border,#2c2c28);background:#1a1a18;color:#f4f4f1;text-align:center;}
-[data-theme='day'] .tt-modal{background:#fff;color:#141413;border-color:#dcdcd6;}
-.tt-modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;border-top:1px solid var(--ka-border,#2c2c28);border-bottom:1px solid var(--ka-border,#2c2c28);padding:10px 0;}
+.tt-btn:disabled{opacity:0.42;cursor:not-allowed;}
+.tt-rig-strip{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--ka-border,#2c2c28);padding-bottom:10px;}
+.tt-rig-tab{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:8px;border:1px solid var(--ka-border,#2c2c28);background:transparent;color:inherit;font-size:12px;font-weight:700;cursor:pointer;}
+.tt-rig-tab.active{border-color:#a95826;background:rgba(169,88,38,0.16);}
+.tt-rig-tab img{height:22px;width:44px;object-fit:contain;pointer-events:none;}
+.tt-garage-head{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--ka-border,#2c2c28);}
+.tt-garage-preview img{height:68px;max-width:155px;object-fit:contain;}
+.tt-garage-meta{flex:1;min-width:210px;display:flex;flex-direction:column;gap:6px;}
+.tt-stat-bars{display:grid;grid-template-columns:repeat(2,minmax(120px,1fr));gap:6px 16px;}
+.tt-stat-row{display:grid;grid-template-columns:44px 1fr 26px;align-items:center;gap:6px;font-size:10px;font-weight:700;color:var(--ka-ink-muted,#b5b5ae);}
+.tt-stat-track{height:5px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden;}
+[data-theme='day'] .tt-stat-track{background:rgba(20,20,19,0.12);}
+.tt-stat-fill{height:100%;width:100%;background:#62b38a;transform-origin:left center;}
+.tt-upgrade-list{display:flex;flex-direction:column;}
+.tt-upgrade-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--ka-border,#2c2c28);}
+.tt-upgrade-info{display:flex;flex-direction:column;gap:3px;}
+.tt-pips{display:flex;gap:4px;margin-top:3px;}
+.tt-pip{width:16px;height:4px;border-radius:2px;background:rgba(255,255,255,0.16);}
+[data-theme='day'] .tt-pip{background:rgba(20,20,19,0.15);}
+.tt-pip.on{background:#a95826;}
+.tt-buy-btn{min-width:92px;}
+.tt-purchase-status{font-size:12px;font-weight:700;color:#db8c5a;padding:6px 0;}
+.tt-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(12,12,11,0.78);pointer-events:auto;}
+[data-theme='day'] .tt-overlay{background:rgba(245,245,242,0.84);}
+.tt-modal{width:min(390px,100%);display:flex;flex-direction:column;gap:10px;padding:20px;border-radius:12px;background:#1a1a18;color:#f4f4f1;border-top:3px solid #a95826;text-align:center;}
+[data-theme='day'] .tt-modal{background:#fff;color:#141413;}
+.tt-modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid var(--ka-border,#2c2c28);border-bottom:1px solid var(--ka-border,#2c2c28);padding:10px 0;}
+.tt-breakdown{display:flex;flex-direction:column;gap:4px;font-size:12px;text-align:left;border-bottom:1px solid var(--ka-border,#2c2c28);padding-bottom:8px;}
+.tt-breakdown-row{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;}
 .tt-modal-actions{display:flex;flex-direction:column;gap:8px;}
-@media (max-width:640px){.tt-dash{justify-content:flex-start;}.tt-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));flex:0 0 auto;}}
 `;
 	document.head.appendChild(style);
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(
-	tag: K,
-	className?: string,
-	text?: string
-): HTMLElementTagNameMap[K] {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
-}
-
-function blurOnClick(btn: HTMLButtonElement, fn: () => void): void {
-	btn.addEventListener('click', (e) => {
-		e.stopPropagation();
-		btn.blur();
-		fn();
-	});
 }
 
 export class TorqueUi {
 	public readonly root: HTMLDivElement;
 	private readonly cb: TorqueUiCallbacks;
 	private readonly sprites: BakedTorqueSprites;
-	private readonly hud: HTMLDivElement;
-	private readonly timeVal: HTMLSpanElement;
-	private readonly speedVal: HTMLSpanElement;
-	private readonly flipsVal: HTMLSpanElement;
-	private readonly distVal: HTMLSpanElement;
+	private readonly hudEl: HTMLDivElement;
+	private readonly dashEl: HTMLDivElement;
+	private readonly gridEl: HTMLDivElement;
+	private readonly garageEl: HTMLDivElement;
+	private readonly overlayEl: HTMLDivElement;
+	private readonly tabCamp: HTMLButtonElement;
+	private readonly tabGar: HTMLButtonElement;
+	private readonly coinsPill: HTMLSpanElement;
+	private readonly starsPill: HTMLSpanElement;
+	private readonly shakeBtn: HTMLButtonElement;
+	private readonly touchBtn: HTMLButtonElement;
+	private readonly fuelWrap: HTMLDivElement;
+	private readonly fuelPctEl: HTMLSpanElement;
+	private readonly fuelFill: HTMLDivElement;
+	private readonly beaconEl: HTMLDivElement;
+	private readonly powerupsEl: HTMLDivElement;
+	private readonly valDist: HTMLSpanElement;
+	private readonly valCoins: HTMLSpanElement;
+	private readonly valTime: HTMLSpanElement;
+	private readonly valSpeed: HTMLSpanElement;
+	private readonly rpmFill: HTMLDivElement;
 	private readonly progFill: HTMLDivElement;
-	private readonly brakePedal: HTMLButtonElement;
-	private readonly gasPedal: HTMLButtonElement;
-	private readonly dash: HTMLDivElement;
-	private readonly dashStars: HTMLSpanElement;
-	private readonly dashBody: HTMLDivElement;
-	private readonly stagesTabBtn: HTMLButtonElement;
-	private readonly garageTabBtn: HTMLButtonElement;
-	private readonly overlay: HTMLDivElement;
-	private readonly modalTitle: HTMLHeadingElement;
-	private readonly modalSub: HTMLParagraphElement;
-	private readonly modalGrid: HTMLDivElement;
-	private readonly modalActions: HTMLDivElement;
+	private readonly pedalsWrap: HTMLDivElement;
+	private readonly keyHintEl: HTMLDivElement;
+	private readonly brakeBtn: HTMLButtonElement;
+	private readonly gasBtn: HTMLButtonElement;
+
 	private activeTab: 'stages' | 'garage' = 'stages';
-	private lastKey = '';
-	private lastDashKey = '';
+	private lastPhase = '';
 	private lastMode: TorqueMode = 'campaign';
-	private lastTimeText = '';
-	private lastSpeedText = '';
-	private lastFlipsText = '';
-	private lastDistText = '';
-	private lastProgPct = -1;
-	private brakePointerId: number | null = null;
-	private gasPointerId: number | null = null;
+	private lastUiKey = '';
+	private lastPupKey = '';
 
 	constructor(cb: TorqueUiCallbacks, sprites: BakedTorqueSprites) {
+		injectStyles();
 		this.cb = cb;
 		this.sprites = sprites;
-		injectStyles();
+		this.root = document.createElement('div');
+		this.root.className = 'tt-root';
 
-		this.root = el('div', 'tt-root');
-		this.hud = el('div', 'tt-hud tt-hidden');
-		this.hud.dataset.testid = 'tt-hud';
+		// HUD
+		this.hudEl = document.createElement('div');
+		this.hudEl.className = 'tt-hud tt-hidden';
+		const top = document.createElement('div');
+		top.className = 'tt-top';
+		const leftCol = document.createElement('div');
+		const stats = document.createElement('div');
+		stats.className = 'tt-stats';
 
-		const top = el('div', 'tt-top');
-		const stats = el('div', 'tt-stats');
-		const mkStat = (lbl: string, id: string): HTMLSpanElement => {
-			const box = el('div', 'tt-stat');
-			box.appendChild(el('span', 'tt-lbl', lbl));
-			const v = el('span', 'tt-val', '0');
-			v.dataset.testid = id;
-			box.appendChild(v);
-			stats.appendChild(box);
+		this.fuelWrap = document.createElement('div');
+		this.fuelWrap.className = 'tt-fuel-wrap';
+		const fuelHead = document.createElement('div');
+		fuelHead.className = 'tt-fuel-head';
+		const fuelLbl = document.createElement('span');
+		fuelLbl.textContent = 'FUEL';
+		this.fuelPctEl = document.createElement('span');
+		this.fuelPctEl.textContent = '100%';
+		fuelHead.append(fuelLbl, this.fuelPctEl);
+		const fuelBar = document.createElement('div');
+		fuelBar.className = 'tt-fuel-bar';
+		this.fuelFill = document.createElement('div');
+		this.fuelFill.className = 'tt-fuel-fill';
+		fuelBar.appendChild(this.fuelFill);
+		this.fuelWrap.append(fuelHead, fuelBar);
+
+		const makeStat = (lbl: string): HTMLSpanElement => {
+			const w = document.createElement('div');
+			w.className = 'tt-stat';
+			const l = document.createElement('span');
+			l.className = 'tt-lbl';
+			l.textContent = lbl;
+			const v = document.createElement('span');
+			v.className = 'tt-val';
+			w.append(l, v);
+			stats.appendChild(w);
 			return v;
 		};
-		this.timeVal = mkStat('Time', 'tt-hud-time');
-		this.speedVal = mkStat('Speed', 'tt-hud-speed');
-		this.flipsVal = mkStat('Flips', 'tt-hud-flips');
-		this.distVal = mkStat('Progress', 'tt-hud-progress');
+		stats.appendChild(this.fuelWrap);
+		this.valCoins = makeStat('Coins');
+		this.valDist = makeStat('Dist');
+		this.valTime = makeStat('Time');
+		const speedWrap = document.createElement('div');
+		speedWrap.className = 'tt-stat';
+		const speedLbl = document.createElement('span');
+		speedLbl.className = 'tt-lbl';
+		speedLbl.textContent = 'km/h';
+		this.valSpeed = document.createElement('span');
+		this.valSpeed.className = 'tt-val';
+		const rpmTrack = document.createElement('div');
+		rpmTrack.className = 'tt-rpm-track';
+		this.rpmFill = document.createElement('div');
+		this.rpmFill.className = 'tt-rpm-fill';
+		rpmTrack.appendChild(this.rpmFill);
+		speedWrap.append(speedLbl, this.valSpeed, rpmTrack);
+		stats.appendChild(speedWrap);
 
-		const pauseBtn = el('button', 'tt-pill', 'Pause');
+		this.powerupsEl = document.createElement('div');
+		this.powerupsEl.className = 'tt-powerups';
+		leftCol.append(stats, this.powerupsEl);
+
+		const rightCol = document.createElement('div');
+		rightCol.style.cssText = 'display:flex;flex-direction:column;align-items:flex-end;gap:6px;';
+		const pauseBtn = document.createElement('button');
 		pauseBtn.type = 'button';
-		pauseBtn.dataset.testid = 'tt-pause-btn';
-		blurOnClick(pauseBtn, () => this.cb.onPause());
-		top.append(stats, pauseBtn);
+		pauseBtn.className = 'tt-pill';
+		pauseBtn.textContent = 'Pause (P)';
+		pauseBtn.addEventListener('click', (e) => {
+			blurClick(e);
+			cb.onPause();
+		});
+		this.beaconEl = document.createElement('div');
+		this.beaconEl.className = 'tt-beacon tt-hidden';
+		rightCol.append(pauseBtn, this.beaconEl);
+		top.append(leftCol, rightCol);
 
-		const bottom = el('div', 'tt-bottom');
-		const pedals = el('div', 'tt-pedals');
-		this.brakePedal = this.makePedal('brake', 'BRAKE', 'ui_pedal_brake', 'tt-pedal-brake');
-		this.gasPedal = this.makePedal('gas', 'GAS', 'ui_pedal_gas', 'tt-pedal-gas');
-		pedals.append(this.brakePedal, this.gasPedal);
-
-		const progTrack = el('div', 'tt-prog-track');
-		this.progFill = el('div', 'tt-prog-fill');
+		const bottom = document.createElement('div');
+		bottom.className = 'tt-bottom';
+		this.pedalsWrap = document.createElement('div');
+		this.pedalsWrap.className = 'tt-pedals';
+		this.brakeBtn = this.makePedal('brake', 'BRAKE / BACK', 'ui_pedal_brake');
+		this.gasBtn = this.makePedal('gas', 'GAS / LEAN', 'ui_pedal_gas');
+		this.pedalsWrap.append(this.brakeBtn, this.gasBtn);
+		this.keyHintEl = document.createElement('div');
+		this.keyHintEl.className = 'tt-key-hint';
+		this.keyHintEl.textContent = '[A / ←] Brake & Lean Back  ·  [D / →] Gas & Lean  ·  [P] Pause  ·  [R] Restart';
+		const progTrack = document.createElement('div');
+		progTrack.className = 'tt-prog-track';
+		this.progFill = document.createElement('div');
+		this.progFill.className = 'tt-prog-fill';
 		progTrack.appendChild(this.progFill);
-		bottom.append(pedals, progTrack);
-		this.hud.append(top, bottom);
+		bottom.append(this.pedalsWrap, this.keyHintEl, progTrack);
+		this.hudEl.append(top, bottom);
 
-		this.dash = el('div', 'tt-dash');
-		this.dash.dataset.testid = 'tt-menu';
-		const head = el('div', 'tt-dash-head');
-		const titleBox = el('div');
-		titleBox.append(
-			el('div', 'tt-kicker', '2D Suspension Trials'),
-			el('h1', 'tt-title', 'Torque Trials')
-		);
-		const headRight = el('div', 'tt-tabs');
-		this.dashStars = el('span', 'tt-star-pill', '★ 0 / 36');
-		this.dashStars.dataset.testid = 'tt-menu-stars';
-		this.stagesTabBtn = el('button', 'tt-tab active', 'Stages (12)');
-		this.stagesTabBtn.type = 'button';
-		this.stagesTabBtn.dataset.testid = 'tt-tab-stages';
-		blurOnClick(this.stagesTabBtn, () => {
+		// Dashboard
+		this.dashEl = document.createElement('div');
+		this.dashEl.className = 'tt-dash';
+		const head = document.createElement('div');
+		head.className = 'tt-dash-head';
+		const titleWrap = document.createElement('div');
+		titleWrap.innerHTML =
+			'<div class="tt-kicker">Hill Climb Suspension Trials</div><h1 class="tt-title">Torque Trials</h1>';
+		const tabs = document.createElement('div');
+		tabs.className = 'tt-tabs';
+		this.coinsPill = document.createElement('span');
+		this.coinsPill.className = 'tt-coin-pill';
+		this.starsPill = document.createElement('span');
+		this.starsPill.className = 'tt-coin-pill';
+		this.tabCamp = document.createElement('button');
+		this.tabCamp.type = 'button';
+		this.tabCamp.className = 'tt-tab active';
+		this.tabCamp.textContent = 'Stages';
+		this.tabCamp.addEventListener('click', (e) => {
+			blurClick(e);
 			this.activeTab = 'stages';
-			this.lastDashKey = '';
+			this.lastUiKey = '';
+			this.syncTabs();
 		});
-		this.garageTabBtn = el('button', 'tt-tab', 'Garage (4)');
-		this.garageTabBtn.type = 'button';
-		this.garageTabBtn.dataset.testid = 'tt-tab-garage';
-		blurOnClick(this.garageTabBtn, () => {
+		this.tabGar = document.createElement('button');
+		this.tabGar.type = 'button';
+		this.tabGar.className = 'tt-tab';
+		this.tabGar.textContent = 'Garage & Upgrades';
+		this.tabGar.addEventListener('click', (e) => {
+			blurClick(e);
 			this.activeTab = 'garage';
-			this.lastDashKey = '';
+			this.lastUiKey = '';
+			this.syncTabs();
 		});
-		headRight.append(this.dashStars, this.stagesTabBtn, this.garageTabBtn);
-		head.append(titleBox, headRight);
-		this.dashBody = el('div', 'tt-grid');
-		this.dash.append(head, this.dashBody);
+		this.touchBtn = document.createElement('button');
+		this.touchBtn.type = 'button';
+		this.touchBtn.className = 'tt-pill';
+		this.touchBtn.addEventListener('click', (e) => {
+			blurClick(e);
+			cb.onCycleTouchMode();
+		});
+		this.shakeBtn = document.createElement('button');
+		this.shakeBtn.type = 'button';
+		this.shakeBtn.className = 'tt-pill';
+		this.shakeBtn.addEventListener('click', (e) => {
+			blurClick(e);
+			cb.onToggleShake();
+		});
+		tabs.append(
+			this.coinsPill,
+			this.starsPill,
+			this.tabCamp,
+			this.tabGar,
+			this.touchBtn,
+			this.shakeBtn
+		);
+		head.append(titleWrap, tabs);
 
-		this.overlay = el('div', 'tt-overlay tt-hidden');
-		this.overlay.dataset.testid = 'tt-overlay';
-		const modal = el('div', 'tt-modal');
-		this.modalTitle = el('h2', 'tt-title');
-		this.modalSub = el('p', 'tt-card-meta');
-		this.modalGrid = el('div', 'tt-modal-grid');
-		this.modalActions = el('div', 'tt-modal-actions');
-		modal.append(this.modalTitle, this.modalSub, this.modalGrid, this.modalActions);
-		this.overlay.appendChild(modal);
+		this.gridEl = document.createElement('div');
+		this.gridEl.className = 'tt-grid';
+		this.garageEl = document.createElement('div');
+		this.garageEl.className = 'tt-hidden';
+		this.dashEl.append(head, this.gridEl, this.garageEl);
 
-		this.root.append(this.hud, this.dash, this.overlay);
+		this.overlayEl = document.createElement('div');
+		this.overlayEl.className = 'tt-overlay tt-hidden';
+		this.root.append(this.hudEl, this.dashEl, this.overlayEl);
 	}
 
 	private makePedal(
-		kind: 'gas' | 'brake',
+		pedal: 'gas' | 'brake',
 		label: string,
-		iconKey: TorqueSpriteKey,
-		testId: string
+		icon: 'ui_pedal_gas' | 'ui_pedal_brake'
 	): HTMLButtonElement {
-		const btn = el('button', 'tt-pedal');
+		const btn = document.createElement('button');
 		btn.type = 'button';
-		btn.dataset.testid = testId;
-		btn.dataset.pressed = 'false';
+		btn.className = 'tt-pedal';
+		btn.setAttribute('aria-label', label);
 		const img = document.createElement('img');
-		img.alt = label;
-		const bm = this.sprites.bitmaps[iconKey];
-		if (bm && bm.width > 0) img.src = bm.toDataURL();
-		btn.append(img, el('span', undefined, label));
-
-		btn.addEventListener('pointerdown', (e) => {
+		img.src = this.sprites.bitmaps[icon].toDataURL();
+		img.alt = '';
+		const txt = document.createElement('span');
+		txt.textContent = label;
+		btn.append(img, txt);
+		const down = (e: Event) => {
 			e.preventDefault();
-			e.stopPropagation();
-			btn.setPointerCapture?.(e.pointerId);
-			if (kind === 'brake') this.brakePointerId = e.pointerId;
-			else this.gasPointerId = e.pointerId;
 			btn.dataset.pressed = 'true';
-			this.cb.onPedalChange(kind, true);
-		});
-		const release = (e: PointerEvent) => {
-			if (kind === 'brake' && this.brakePointerId === e.pointerId) {
-				this.brakePointerId = null;
-				btn.dataset.pressed = 'false';
-				this.cb.onPedalChange('brake', false);
-			} else if (kind === 'gas' && this.gasPointerId === e.pointerId) {
-				this.gasPointerId = null;
-				btn.dataset.pressed = 'false';
-				this.cb.onPedalChange('gas', false);
-			}
+			this.cb.onPedalChange(pedal, true);
 		};
-		btn.addEventListener('pointerup', release);
-		btn.addEventListener('pointercancel', release);
+		const up = (e: Event) => {
+			e.preventDefault();
+			btn.dataset.pressed = 'false';
+			this.cb.onPedalChange(pedal, false);
+		};
+		btn.addEventListener('pointerdown', down);
+		btn.addEventListener('pointerup', up);
+		btn.addEventListener('pointercancel', up);
+		btn.addEventListener('pointerleave', up);
 		return btn;
 	}
 
+	private syncTabs(): void {
+		this.tabCamp.classList.toggle('active', this.activeTab === 'stages');
+		this.tabGar.classList.toggle('active', this.activeTab === 'garage');
+		this.gridEl.classList.toggle('tt-hidden', this.activeTab !== 'stages');
+		this.garageEl.classList.toggle('tt-hidden', this.activeTab !== 'garage');
+	}
+
 	public clearPedalVisuals(): void {
-		this.brakePointerId = null;
-		this.gasPointerId = null;
-		this.brakePedal.dataset.pressed = 'false';
-		this.gasPedal.dataset.pressed = 'false';
+		this.brakeBtn.dataset.pressed = 'false';
+		this.gasBtn.dataset.pressed = 'false';
 	}
 
-	public update(snap: TorqueHudSnapshot, uiState: TorqueUiState): void {
-		this.lastMode = snap.mode;
-		const showDash = snap.phase === 'menu';
-		const showHud = snap.phase === 'playing';
-		const showOverlay =
-			snap.phase === 'paused' || snap.phase === 'crashed' || snap.phase === 'finished';
+	public update(snap: TorqueHudSnapshot, state: TorqueUiState): void {
+		const inMenu = snap.phase === 'menu';
+		this.dashEl.classList.toggle('tt-hidden', !inMenu);
+		this.hudEl.classList.toggle('tt-hidden', inMenu);
 
-		this.dash.classList.toggle('tt-hidden', !showDash);
-		this.hud.classList.toggle('tt-hidden', !showHud);
-		this.overlay.classList.toggle('tt-hidden', !showOverlay);
+		const showPedals =
+			state.touchMode === 'always' || (state.touchMode === 'auto' && state.touchSeen);
+		this.pedalsWrap.classList.toggle('tt-hidden', !showPedals);
+		this.keyHintEl.classList.toggle('tt-hidden', showPedals);
 
-		if (showDash) {
-			const dk = `${this.activeTab}|${uiState.totalStars}|${uiState.bestEndlessMeters}|${uiState.selectedVehicleId}|${uiState.unlockedVehicles.join(',')}`;
-			if (dk !== this.lastDashKey) {
-				this.lastDashKey = dk;
-				this.renderDashboard(uiState);
+		if (inMenu) {
+			const uiKey = `${this.activeTab}:${state.coins}:${state.totalStars}:${state.bestEndlessMeters}:${state.selectedVehicleId}:${state.unlockedVehicles.join(',')}:${JSON.stringify(state.upgrades)}:${state.shakeEnabled}:${state.touchMode}:${state.purchaseStatus ?? ''}`;
+			if (uiKey !== this.lastUiKey) {
+				this.lastUiKey = uiKey;
+				this.coinsPill.textContent = `${state.coins.toLocaleString()} ¢`;
+				this.starsPill.textContent = `${state.totalStars} / 36 ★`;
+				this.shakeBtn.textContent = `Shake: ${state.shakeEnabled ? 'On' : 'Off'}`;
+				this.touchBtn.textContent = `Touch: ${state.touchMode}`;
+				this.syncTabs();
+				if (this.activeTab === 'stages') this.renderStages(state);
+				else {
+					renderTorqueGarage(this.garageEl, state, this.sprites, {
+						onSelectVehicle: this.cb.onSelectVehicle,
+						onBuyVehicle: this.cb.onBuyVehicle,
+						onBuyUpgrade: this.cb.onBuyUpgrade
+					});
+				}
 			}
-			return;
+		} else {
+			this.fuelWrap.dataset.low = snap.lowFuel ? 'true' : 'false';
+			this.fuelPctEl.textContent = `${snap.fuelPct}%`;
+			this.fuelFill.style.transform = `scaleX(${Math.max(0, Math.min(1, snap.fuelPct / 100)).toFixed(3)})`;
+			this.valCoins.textContent = `${snap.coins.toLocaleString()} ¢`;
+			this.valDist.textContent =
+				snap.mode === 'endless' ? `${snap.meters}m` : `${snap.meters}/${snap.finishMeters}m`;
+			this.valTime.textContent = formatTorqueTime(snap.elapsedSec);
+			this.valSpeed.textContent = `${snap.speedKmh}`;
+			this.rpmFill.style.transform = `scaleX(${snap.rpmRatio.toFixed(3)})`;
+			this.progFill.style.transform = `scaleX(${(snap.progressPct / 100).toFixed(3)})`;
+
+			const showBeacon =
+				snap.nextFuelDistMeters !== null && (snap.fuelPct <= 60 || snap.nextFuelDistMeters <= 55);
+			this.beaconEl.classList.toggle('tt-hidden', !showBeacon);
+			if (showBeacon) this.beaconEl.textContent = `FUEL ${snap.nextFuelDistMeters}m →`;
+
+			const pupKey = `${snap.activePowerups.turbo.toFixed(1)}|${snap.activePowerups.magnet.toFixed(1)}|${snap.activePowerups.shield.toFixed(1)}|${snap.activePowerups.eco_fuel.toFixed(1)}`;
+			if (pupKey !== this.lastPupKey) {
+				this.lastPupKey = pupKey;
+				this.powerupsEl.textContent = '';
+				for (let i = 0; i < POWERUP_META.length; i += 1) {
+					const [k, label, color] = POWERUP_META[i];
+					const rem = snap.activePowerups[k];
+					if (rem <= 0) continue;
+					const pill = document.createElement('span');
+					pill.className = 'tt-pup';
+					pill.style.borderColor = color;
+					pill.style.color = color;
+					pill.textContent = `${label} ${rem.toFixed(1)}s`;
+					this.powerupsEl.appendChild(pill);
+				}
+			}
 		}
 
-		if (showHud) {
-			const timeText = formatTorqueTime(snap.elapsedSec);
-			if (timeText !== this.lastTimeText) {
-				this.lastTimeText = timeText;
-				this.timeVal.textContent = timeText;
-			}
-			const speedText = `${snap.speedKmh} km/h`;
-			if (speedText !== this.lastSpeedText) {
-				this.lastSpeedText = speedText;
-				this.speedVal.textContent = speedText;
-			}
-			const flipsText = `${snap.flipsLanded}`;
-			if (flipsText !== this.lastFlipsText) {
-				this.lastFlipsText = flipsText;
-				this.flipsVal.textContent = flipsText;
-			}
-			const distText = snap.mode === 'endless' ? `${snap.meters}m` : `${snap.progressPct}%`;
-			if (distText !== this.lastDistText) {
-				this.lastDistText = distText;
-				this.distVal.textContent = distText;
-			}
-			if (snap.progressPct !== this.lastProgPct) {
-				this.lastProgPct = snap.progressPct;
-				this.progFill.style.transform = `scaleX(${snap.progressPct / 100})`;
-			}
-		}
-
-		if (showOverlay) {
-			const ok = `${snap.phase}|${snap.stageIndex}|${snap.starsEarned}|${snap.flipsLanded}|${Math.round(snap.elapsedSec * 10)}|${uiState.shakeEnabled}`;
-			if (ok !== this.lastKey) {
-				this.lastKey = ok;
-				this.renderOverlay(snap, uiState);
-			}
-		}
-	}
-
-	private renderDashboard(uiState: TorqueUiState): void {
-		this.dashStars.textContent = `★ ${uiState.totalStars} / 36`;
-		this.stagesTabBtn.classList.toggle('active', this.activeTab === 'stages');
-		this.garageTabBtn.classList.toggle('active', this.activeTab === 'garage');
-		this.dashBody.replaceChildren();
-
-		if (this.activeTab === 'stages') {
-			const endRow = el('div', 'tt-endless-row');
-			const info = el('div');
-			info.append(
-				el('div', 'tt-kicker', 'Endless Canyon'),
-				el('div', 'tt-card-title', 'Endless Suspension Trial'),
-				el(
-					'div',
-					'tt-card-meta',
-					`Best ${uiState.bestEndlessMeters}m · Bridges, seesaws, mud & ice`
-				)
-			);
-			const endBtn = el('button', 'tt-btn tt-btn-primary', 'DRIVE ENDLESS');
-			endBtn.type = 'button';
-			endBtn.dataset.testid = 'tt-play-endless';
-			blurOnClick(endBtn, () => this.cb.onStartEndless());
-			endRow.append(info, endBtn);
-			this.dashBody.appendChild(endRow);
-
-			for (let i = 0; i < TORQUE_CAMPAIGN_STAGES.length; i += 1) {
-				const st = TORQUE_CAMPAIGN_STAGES[i];
-				const rec = uiState.stageRecords[st.stageId];
-				const stars = rec?.stars ?? 0;
-				const card = el('div', 'tt-card');
-				card.append(
-					el('div', 'tt-kicker', `${st.difficulty.toUpperCase()} · PAR ${st.parTimeSec}s`),
-					el('div', 'tt-card-title', st.title),
-					el(
-						'div',
-						'tt-card-meta',
-						`${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}${rec ? ` · Best ${formatTorqueTime(rec.bestTimeSec)}` : ''}`
-					)
-				);
-				const btn = el('button', i === 0 ? 'tt-btn tt-btn-primary' : 'tt-btn', 'DRIVE');
-				btn.type = 'button';
-				btn.dataset.testid = `tt-stage-${i}`;
-				blurOnClick(btn, () => this.cb.onStartCampaign(i));
-				card.appendChild(btn);
-				this.dashBody.appendChild(card);
-			}
-			return;
-		}
-
-		for (let i = 0; i < VEHICLE_ORDER.length; i += 1) {
-			const id = VEHICLE_ORDER[i];
-			const v = VEHICLE_PROFILES[id];
-			const unlocked = uiState.unlockedVehicles.includes(id) || uiState.totalStars >= v.unlockStars;
-			const selected = uiState.selectedVehicleId === id;
-			const card = el('div', 'tt-card');
-			const preview = el('div', 'tt-rig-preview');
-			const bm = this.sprites.bitmaps[v.chassisSprite as TorqueSpriteKey];
-			const img = document.createElement('img');
-			img.alt = v.name;
-			if (bm && bm.width > 0) img.src = bm.toDataURL();
-			preview.appendChild(img);
-			card.append(
-				preview,
-				el('div', 'tt-kicker', `${v.driveType} · ${v.unlockStars}★`),
-				el('div', 'tt-card-title', v.name),
-				el('div', 'tt-card-meta', v.desc)
-			);
-			const btn = el(
-				'button',
-				selected ? 'tt-btn' : unlocked ? 'tt-btn tt-btn-primary' : 'tt-btn',
-				selected ? 'SELECTED' : unlocked ? 'SELECT RIG' : `LOCKED (${v.unlockStars}★)`
-			);
-			btn.type = 'button';
-			btn.disabled = selected || !unlocked;
-			btn.dataset.testid = `tt-rig-${id}`;
-			blurOnClick(btn, () => this.cb.onSelectVehicle(id));
-			card.appendChild(btn);
-			this.dashBody.appendChild(card);
+		if (snap.phase !== this.lastPhase || snap.mode !== this.lastMode) {
+			this.lastPhase = snap.phase;
+			this.lastMode = snap.mode;
+			this.renderOverlay(snap);
 		}
 	}
 
-	private renderOverlay(snap: TorqueHudSnapshot, uiState: TorqueUiState): void {
-		this.modalGrid.replaceChildren();
-		this.modalActions.replaceChildren();
-		const addStat = (l: string, v: string): void => {
-			const box = el('div', 'tt-stat');
-			box.append(el('span', 'tt-lbl', l), el('span', 'tt-val', v));
-			this.modalGrid.appendChild(box);
-		};
-		const addBtn = (l: string, primary: boolean, id: string, fn: () => void): void => {
-			const b = el('button', primary ? 'tt-btn tt-btn-primary' : 'tt-btn', l);
+	private renderStages(state: TorqueUiState): void {
+		this.gridEl.textContent = '';
+		const endless = document.createElement('div');
+		endless.className = 'tt-endless-row';
+		endless.innerHTML = `<div><div class="tt-kicker">Streaming Endless Adventure · 7 Biomes</div><div class="tt-card-title">Endless Hills &amp; Fuel Run · Best ${state.bestEndlessMeters}m</div></div>`;
+		const endBtn = document.createElement('button');
+		endBtn.type = 'button';
+		endBtn.className = 'tt-btn tt-btn-primary';
+		endBtn.textContent = 'Start Endless →';
+		endBtn.addEventListener('click', (e) => {
+			blurClick(e);
+			this.cb.onStartEndless();
+		});
+		endless.appendChild(endBtn);
+		this.gridEl.appendChild(endless);
+
+		for (let i = 0; i < TORQUE_CAMPAIGN_STAGES.length; i += 1) {
+			const st = TORQUE_CAMPAIGN_STAGES[i];
+			const rec = state.stageRecords[st.stageId];
+			const lenM = Math.round((st.finishX - st.spawn[0]) / TORQUE_PIXELS_PER_METER);
+			const biomeLbl = BIOME_PRESETS[st.biome ?? 'countryside'].label;
+			const card = document.createElement('div');
+			card.className = 'tt-card';
+			card.innerHTML = `<div class="tt-kicker">${biomeLbl} · ${lenM}m</div><div class="tt-card-title">${st.title}</div><div class="tt-card-meta">${rec ? `${rec.stars}★ · Best ${formatTorqueTime(rec.bestTimeSec)}` : `Par ${st.parTimeSec}s · Gold ${st.goldTimeSec}s`}</div>`;
+			const play = document.createElement('button');
+			play.type = 'button';
+			play.className = 'tt-btn tt-btn-primary';
+			play.textContent = rec ? 'Replay' : 'Drive →';
+			play.addEventListener('click', (e) => {
+				blurClick(e);
+				this.cb.onStartCampaign(i);
+			});
+			card.appendChild(play);
+			this.gridEl.appendChild(card);
+		}
+	}
+
+	private renderOverlay(snap: TorqueHudSnapshot): void {
+		const show =
+			snap.phase === 'paused' ||
+			snap.phase === 'crashed' ||
+			snap.phase === 'out_of_fuel' ||
+			snap.phase === 'finished';
+		this.overlayEl.classList.toggle('tt-hidden', !show);
+		this.overlayEl.textContent = '';
+		if (!show) return;
+
+		const modal = document.createElement('div');
+		modal.className = 'tt-modal';
+		modal.setAttribute('role', 'dialog');
+		modal.setAttribute('aria-modal', 'true');
+		const heading =
+			snap.phase === 'paused'
+				? 'Paused'
+				: snap.phase === 'out_of_fuel'
+					? 'Out of Fuel'
+					: snap.phase === 'crashed'
+						? 'Rig Wrecked'
+						: 'Stage Clear';
+		modal.innerHTML = `<div class="tt-kicker">${snap.stageTitle}</div><h2 style="margin:0;font-size:24px;font-weight:900;">${heading}</h2>`;
+
+		const grid = document.createElement('div');
+		grid.className = 'tt-modal-grid';
+		grid.innerHTML = `<div><div class="tt-lbl">Distance</div><div class="tt-val">${snap.meters}m</div></div><div><div class="tt-lbl">${snap.phase === 'finished' ? 'Stars' : 'Time'}</div><div class="tt-val">${snap.phase === 'finished' ? `${snap.starsEarned}★` : formatTorqueTime(snap.elapsedSec)}</div></div>`;
+		modal.appendChild(grid);
+
+		if (snap.phase !== 'paused') {
+			const bd = snap.coinBreakdown;
+			const br = document.createElement('div');
+			br.className = 'tt-breakdown';
+			const rows: readonly [string, number][] = [
+				['Coins Picked Up', bd.pickupCoins],
+				['Air Time Bonus', bd.airCoins],
+				['Flip Combos', bd.flipCoins],
+				['Wheelie Bonus', bd.wheelieCoins],
+				['Milestones', bd.milestoneCoins],
+				['Stage Clear Bonus', bd.stageBonusCoins]
+			];
+			for (let i = 0; i < rows.length; i += 1) {
+				if (rows[i][1] <= 0) continue;
+				const r = document.createElement('div');
+				r.className = 'tt-breakdown-row';
+				r.innerHTML = `<span>${rows[i][0]}</span><span>+${rows[i][1].toLocaleString()} ¢</span>`;
+				br.appendChild(r);
+			}
+			const tot = document.createElement('div');
+			tot.className = 'tt-breakdown-row';
+			tot.style.fontWeight = '900';
+			tot.innerHTML = `<span>Total Earned</span><span>+${bd.totalCoins.toLocaleString()} ¢</span>`;
+			br.appendChild(tot);
+			modal.appendChild(br);
+		}
+
+		const actions = document.createElement('div');
+		actions.className = 'tt-modal-actions';
+		const addBtn = (label: string, primary: boolean, onClick: () => void) => {
+			const b = document.createElement('button');
 			b.type = 'button';
-			b.dataset.testid = id;
-			blurOnClick(b, fn);
-			this.modalActions.appendChild(b);
+			b.className = `tt-btn${primary ? ' tt-btn-primary' : ''}`;
+			b.textContent = label;
+			b.addEventListener('click', (e) => {
+				blurClick(e);
+				onClick();
+			});
+			actions.appendChild(b);
 		};
-
-		if (snap.phase === 'paused') {
-			this.modalTitle.textContent = 'Paused';
-			this.modalSub.textContent = snap.stageTitle;
-			addStat('Time', formatTorqueTime(snap.elapsedSec));
-			addStat('Progress', snap.mode === 'endless' ? `${snap.meters}m` : `${snap.progressPct}%`);
-			addBtn('Resume', true, 'tt-resume-btn', () => this.cb.onResume());
-			addBtn(`Screen Shake: ${uiState.shakeEnabled ? 'ON' : 'OFF'}`, false, 'tt-shake-btn', () =>
-				this.cb.onToggleShake()
-			);
-			addBtn('Restart [R]', false, 'tt-retry-btn', () => this.cb.onRetry());
-			addBtn('Dashboard', false, 'tt-menu-btn', () => this.cb.onReturnMenu());
-			return;
+		if (snap.phase === 'paused') addBtn('Resume (P)', true, this.cb.onResume);
+		else if (snap.phase === 'finished' && snap.stageIndex < TORQUE_CAMPAIGN_STAGES.length - 1) {
+			addBtn('Next Stage →', true, this.cb.onNextStage);
 		}
-
-		if (snap.phase === 'crashed') {
-			this.modalTitle.textContent = 'Wrecked!';
-			this.modalSub.textContent = 'Protect your helmet on steep landings.';
-			addStat('Progress', snap.mode === 'endless' ? `${snap.meters}m` : `${snap.progressPct}%`);
-			addStat('Flips', `${snap.flipsLanded}`);
-			if (snap.usedCheckpoint) {
-				addBtn('Checkpoint', true, 'tt-checkpoint-btn', () => this.cb.onRespawnCheckpoint());
-			}
-			addBtn('Instant Retry [R]', !snap.usedCheckpoint, 'tt-retry-btn', () => this.cb.onRetry());
-			addBtn('Dashboard', false, 'tt-menu-btn', () => this.cb.onReturnMenu());
-			return;
+		if ((snap.phase === 'crashed' || snap.phase === 'out_of_fuel') && snap.usedCheckpoint) {
+			addBtn('Respawn at Checkpoint', true, this.cb.onRespawnCheckpoint);
 		}
-
-		this.modalTitle.textContent = `${'★'.repeat(snap.starsEarned)}${'☆'.repeat(3 - snap.starsEarned)}`;
-		this.modalSub.textContent =
-			this.lastMode === 'endless'
-				? `Endless Clear · ${snap.meters}m`
-				: `Gold ${snap.goldTimeSec}s · Par ${snap.parTimeSec}s`;
-		addStat('Time', formatTorqueTime(snap.elapsedSec));
-		addStat('Flips', `${snap.flipsLanded}`);
-		if (this.lastMode === 'campaign' && snap.stageIndex + 1 < TORQUE_CAMPAIGN_STAGES.length) {
-			addBtn('Next Stage', true, 'tt-next-btn', () => this.cb.onNextStage());
-		}
-		addBtn('Retry [R]', false, 'tt-retry-btn', () => this.cb.onRetry());
-		addBtn('Dashboard', false, 'tt-menu-btn', () => this.cb.onReturnMenu());
+		addBtn('Retry (R)', snap.phase === 'crashed' || snap.phase === 'out_of_fuel', this.cb.onRetry);
+		addBtn('Garage & Upgrades', false, () => {
+			this.activeTab = 'garage';
+			this.lastUiKey = '';
+			this.cb.onReturnMenu();
+		});
+		addBtn('Stages Menu', false, () => {
+			this.activeTab = 'stages';
+			this.lastUiKey = '';
+			this.cb.onReturnMenu();
+		});
+		modal.appendChild(actions);
+		this.overlayEl.appendChild(modal);
 	}
 
 	public destroy(): void {
-		this.clearPedalVisuals();
 		this.root.remove();
 	}
 }
