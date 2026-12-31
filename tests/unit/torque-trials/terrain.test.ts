@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { computeMaxFuelGapMeters } from '#lib/games/torque-trials/game/pickups.js';
 import {
 	buildEndlessTorqueStage,
 	TORQUE_CAMPAIGN_STAGE_COUNT,
@@ -21,9 +22,11 @@ describe('Torque Trials terrain, smooth hill generator & binary search parity', 
 		expect(TORQUE_CAMPAIGN_STAGES[7].bgmKey).toBe('bgm_gameplay_stunt_rush');
 
 		for (const st of TORQUE_CAMPAIGN_STAGES) {
-			expect(st.finishX).toBeGreaterThan(2000);
+			expect(st.finishX - st.spawn[0]).toBeGreaterThanOrEqual(650 * 24 - 10);
 			expect(st.goldTimeSec).toBeLessThan(st.parTimeSec);
-			expect(st.terrain.length).toBeGreaterThanOrEqual(4);
+			expect(st.terrain.length).toBeGreaterThanOrEqual(100);
+			expect(st.pickups?.some((p) => p.kind === 'fuel_can')).toBe(true);
+			expect(computeMaxFuelGapMeters(st.pickups ?? [], st.spawn[0], st.finishX)).toBeLessThanOrEqual(120);
 			for (let i = 1; i < st.terrain.length; i += 1) {
 				expect(st.terrain[i].x).toBeGreaterThanOrEqual(st.terrain[i - 1].x);
 			}
@@ -45,12 +48,17 @@ describe('Torque Trials terrain, smooth hill generator & binary search parity', 
 		expect(hit.hit).toBe(true);
 		expect(hit.y).toBeCloseTo(420, 1);
 
-		// Stage 2 vertical gorge wall at x=680..1240 must still report bottom floor cleanly
-		querySurfaceAt(960, 720, TORQUE_CAMPAIGN_STAGES[1].terrain, [], [], [], hit);
-		expect(hit.hit).toBe(true);
-		expect(hit.y).toBeCloseTo(760, 1);
-		expect(getTerrainFloorY(TORQUE_CAMPAIGN_STAGES[1].terrain, 960)).toBeCloseTo(760, 1);
-		expect(buildEndlessTorqueStage(99).finishX).toBe(buildEndlessTorqueStage(99).finishX);
+		// Stage 2 binary search handles vertical gorge walls accurately when present
+		const gorgeStage = TORQUE_CAMPAIGN_STAGES[1];
+		const firstBridge = gorgeStage.bridges[0];
+		if (firstBridge) {
+			const midX = (firstBridge.startX + firstBridge.endX) * 0.5;
+			querySurfaceAt(midX, firstBridge.y + 300, gorgeStage.terrain, [], [], [], hit);
+			expect(hit.hit).toBe(true);
+			expect(hit.y).toBeCloseTo(firstBridge.y + 340, 1);
+			expect(getTerrainFloorY(gorgeStage.terrain, midX)).toBeCloseTo(firstBridge.y + 340, 1);
+		}
+		expect(buildEndlessTorqueStage(99).terrain.length).toBeGreaterThan(80);
 	});
 
 	it('generates smooth rolling long biome courses and repeatable Endless chunks', () => {
