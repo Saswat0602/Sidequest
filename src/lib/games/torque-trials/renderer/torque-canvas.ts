@@ -1,14 +1,28 @@
-import { getCappedDevicePixelRatio } from '#lib/platform/display/canvas-viewport.js';
-import { TORQUE_WORLD_H } from '#lib/games/torque-trials/game/constants.js';
+import { TORQUE_PIXELS_PER_METER, TORQUE_WORLD_H } from '#lib/games/torque-trials/game/constants.js';
 import type { TorqueTrialsSimulation } from '#lib/games/torque-trials/game/simulation.js';
 import { getTerrainFloorY } from '#lib/games/torque-trials/game/terrain.js';
+import type { TorquePickupKind } from '#lib/games/torque-trials/game/types.js';
+import { getCappedDevicePixelRatio } from '#lib/platform/display/canvas-viewport.js';
 import type {
 	BakedTorqueSprites,
 	TorqueSpriteKey
 } from '#lib/games/torque-trials/renderer/assets/svg-sprites.js';
+import { getBiomePalette, type BiomePalette } from '#lib/games/torque-trials/renderer/torque-biomes.js';
 
 function clamp(v: number, min: number, max: number): number {
 	return v < min ? min : v > max ? max : v;
+}
+
+function pickupSpriteKey(kind: TorquePickupKind): TorqueSpriteKey {
+	if (kind === 'coin_5') return 'pickup_coin_bronze';
+	if (kind === 'coin_25') return 'pickup_coin_silver';
+	if (kind === 'coin_100') return 'pickup_coin_gold';
+	if (kind === 'coin_500') return 'pickup_coin_gem';
+	if (kind === 'fuel_can') return 'pickup_fuel_can';
+	if (kind === 'turbo') return 'powerup_turbo';
+	if (kind === 'magnet') return 'powerup_magnet';
+	if (kind === 'shield') return 'powerup_shield';
+	return 'powerup_eco_fuel';
 }
 
 export class TorqueCanvasRenderer {
@@ -20,9 +34,10 @@ export class TorqueCanvasRenderer {
 	private cssH = 600;
 	private dpr = 1;
 	private night = true;
+	private reducedMotion = false;
 	private camX = 0;
 	private camY = 300;
-	private camZoom = 1;
+	private camZoom = 0.96;
 	private shakeMag = 0;
 	private shakeTimer = 0;
 	private shakeTotal = 0.01;
@@ -47,6 +62,10 @@ export class TorqueCanvasRenderer {
 		this.cachedGradKey = '';
 	}
 
+	public setReducedMotion(enabled: boolean): void {
+		this.reducedMotion = enabled;
+	}
+
 	public resetCamera(sim: TorqueTrialsSimulation): void {
 		const c = sim.chassis;
 		this.camX = c.x + clamp(c.vx * 0.45, -80, 320);
@@ -57,7 +76,7 @@ export class TorqueCanvasRenderer {
 	}
 
 	public triggerShake(mag: number, duration: number): void {
-		if (mag <= 0 || duration <= 0) return;
+		if (this.reducedMotion || mag <= 0 || duration <= 0) return;
 		if (mag >= this.shakeMag || this.shakeTimer <= 0) {
 			this.shakeMag = mag;
 			this.shakeTimer = duration;
@@ -103,8 +122,7 @@ export class TorqueCanvasRenderer {
 		const airFactor = clamp(c.airtime / 1.15, 0, 1);
 		const targetZoom = clamp(1.0 - Math.max(speedFactor * 0.3, airFactor * 0.38), 0.62, 1.0);
 
-		const camLerp = 1 - Math.exp(-9.5 * dt);
-		this.camX += (targetX - this.camX) * camLerp;
+		this.camX += (targetX - this.camX) * (1 - Math.exp(-9.5 * dt));
 		this.camY += (targetY - this.camY) * (1 - Math.exp(-6.8 * dt));
 		this.camZoom += (targetZoom - this.camZoom) * (1 - Math.exp(-4.2 * dt));
 
@@ -112,93 +130,94 @@ export class TorqueCanvasRenderer {
 		let sy = 0;
 		if (this.shakeTimer > 0) {
 			this.shakeTimer = Math.max(0, this.shakeTimer - dt);
-			if (shakeEnabled) {
+			if (shakeEnabled && !this.reducedMotion) {
 				const falloff = this.shakeTimer / Math.max(0.01, this.shakeTotal);
 				sx = Math.sin(this.animTime * 95) * this.shakeMag * falloff;
 				sy = Math.cos(this.animTime * 119) * this.shakeMag * falloff;
 			}
 		}
 
+		const palette = getBiomePalette(sim.activeBiome, this.night);
 		const baseScale = (this.cssH / TORQUE_WORLD_H) * this.camZoom;
-		const viewLeft = this.camX - (this.cssW * 0.42) / baseScale - 200;
-		const viewRight = this.camX + (this.cssW * 0.75) / baseScale + 200;
+		const viewLeft = this.camX - (this.cssW * 0.42) / baseScale - 240;
+		const viewRight = this.camX + (this.cssW * 0.78) / baseScale + 240;
 
 		ctx.save();
 		ctx.scale(this.dpr, this.dpr);
-		this.drawSkyAndParallax(ctx, sim.stage.difficulty);
+		this.drawSkyAndParallax(ctx, sim.activeBiome, palette);
 
 		ctx.save();
 		ctx.translate(this.cssW * 0.34 + sx, this.cssH * 0.54 + sy);
 		ctx.scale(baseScale, baseScale);
 		ctx.translate(-this.camX, -this.camY);
 
-		this.drawTerrain(ctx, sim, viewLeft, viewRight);
+		this.drawTerrain(ctx, sim, palette, viewLeft, viewRight);
+		this.drawDistanceSigns(ctx, sim, palette, viewLeft, viewRight);
 		this.drawProps(ctx, sim, viewLeft, viewRight);
 		this.drawBridges(ctx, sim, viewLeft, viewRight);
 		this.drawSeesaws(ctx, sim, viewLeft, viewRight);
-		this.drawFinishFlag(ctx, sim, viewLeft, viewRight);
+		this.drawPickups(ctx, sim, viewLeft, viewRight);
+		this.drawBestAndFinishFlags(ctx, sim, viewLeft, viewRight);
 		this.drawGhost(ctx, sim);
-		this.drawVehicle(
-			ctx,
-			sim,
-			gasActive,
-			rx,
-			ry,
-			rAngle,
-			rearWX,
-			rearWY,
-			rearRot,
-			frontWX,
-			frontWY,
-			frontRot
-		);
+		this.drawVehicle(ctx, sim, gasActive, rx, ry, rAngle, rearWX, rearWY, rearRot, frontWX, frontWY, frontRot);
 		this.drawParticles(ctx, sim);
 		this.drawPopups(ctx, sim);
 		ctx.restore();
+
+		this.drawScreenOverlays(ctx, sim, speedFactor);
 		ctx.restore();
 	}
 
 	private drawSkyAndParallax(
 		ctx: CanvasRenderingContext2D,
-		diff: 'normal' | 'hard' | 'expert'
+		biome: string,
+		pal: BiomePalette
 	): void {
-		const gradKey = `${diff}:${this.night ? 1 : 0}:${this.cssH}`;
+		const gradKey = `${biome}:${this.night ? 1 : 0}:${this.cssH}`;
 		if (!this.cachedGrad || this.cachedGradKey !== gradKey) {
 			const grad = ctx.createLinearGradient(0, 0, 0, this.cssH);
-			if (this.night) {
-				grad.addColorStop(0, diff === 'expert' ? '#141319' : '#121211');
-				grad.addColorStop(1, diff === 'hard' ? '#1c1d23' : '#211c18');
-			} else {
-				grad.addColorStop(0, diff === 'hard' ? '#e7eef4' : '#f4f2ec');
-				grad.addColorStop(1, diff === 'expert' ? '#dfd9d2' : '#e6ddd2');
-			}
+			grad.addColorStop(0, pal.skyTop);
+			grad.addColorStop(1, pal.skyBot);
 			this.cachedGrad = grad;
 			this.cachedGradKey = gradKey;
 		}
 		ctx.fillStyle = this.cachedGrad;
 		ctx.fillRect(0, 0, this.cssW, this.cssH);
 
-		// Far canyon mesas (0.18x parallax)
-		ctx.fillStyle = this.night ? '#1c1b1a' : '#d8cfc4';
+		if (pal.hasStars) {
+			ctx.fillStyle = 'rgba(244,244,238,0.5)';
+			for (let i = 0; i < 24; i += 1) {
+				const sx = ((i * 197 + 41) % this.cssW);
+				const sy = (i * 89 + 23) % (this.cssH * 0.42);
+				ctx.fillRect(sx, sy, i % 4 === 0 ? 2 : 1.5, i % 4 === 0 ? 2 : 1.5);
+			}
+		}
+
+		// Sun / Moon / Earth disc
+		ctx.beginPath();
+		ctx.arc(this.cssW * 0.82, this.cssH * 0.2, 28, 0, Math.PI * 2);
+		ctx.fillStyle = pal.celestialColor;
+		ctx.globalAlpha = 0.82;
+		ctx.fill();
+		ctx.globalAlpha = 1;
+
+		ctx.fillStyle = pal.ridgeFar;
 		ctx.beginPath();
 		ctx.moveTo(0, this.cssH);
 		for (let x = 0; x <= this.cssW + 48; x += 48) {
-			const wx = x + this.camX * 0.18;
-			const h = this.cssH * 0.58 + Math.sin(wx * 0.004) * 58 + Math.cos(wx * 0.011) * 20;
-			ctx.lineTo(x, h);
+			const wx = x + this.camX * 0.16;
+			ctx.lineTo(x, this.cssH * 0.56 + Math.sin(wx * 0.004) * 62 + Math.cos(wx * 0.011) * 20);
 		}
 		ctx.lineTo(this.cssW, this.cssH);
 		ctx.closePath();
 		ctx.fill();
 
-		// Mid ridge (0.4x parallax)
-		ctx.fillStyle = this.night ? '#25211e' : '#c8bdb0';
+		ctx.fillStyle = pal.ridgeMid;
 		ctx.beginPath();
 		ctx.moveTo(0, this.cssH);
 		for (let x = 0; x <= this.cssW + 36; x += 36) {
-			const wx = x + this.camX * 0.4;
-			const h = this.cssH * 0.72 + Math.sin(wx * 0.007 + 1.4) * 42;
-			ctx.lineTo(x, h);
+			const wx = x + this.camX * 0.36;
+			ctx.lineTo(x, this.cssH * 0.71 + Math.sin(wx * 0.0068 + 1.4) * 44);
 		}
 		ctx.lineTo(this.cssW, this.cssH);
 		ctx.closePath();
@@ -208,10 +227,11 @@ export class TorqueCanvasRenderer {
 	private drawTerrain(
 		ctx: CanvasRenderingContext2D,
 		sim: TorqueTrialsSimulation,
+		pal: BiomePalette,
 		viewLeft: number,
 		viewRight: number
 	): void {
-		const pts = sim.stage.terrain;
+		const pts = sim.activeTerrain;
 		if (pts.length < 2) return;
 		ctx.beginPath();
 		let started = false;
@@ -222,7 +242,7 @@ export class TorqueCanvasRenderer {
 			const prevX = i > 0 ? pts[i - 1].x : p.x - 900;
 			if (nextX < viewLeft || prevX > viewRight) continue;
 			if (!started) {
-				ctx.moveTo(p.x - 400, 960);
+				ctx.moveTo(p.x - 400, 1200);
 				ctx.lineTo(p.x - 400, p.y);
 				started = true;
 			}
@@ -232,9 +252,9 @@ export class TorqueCanvasRenderer {
 		if (!started) return;
 		const lastPt = pts[pts.length - 1];
 		if (lastX >= lastPt.x) ctx.lineTo(lastX + 900, lastPt.y);
-		ctx.lineTo(lastX + 900, 960);
+		ctx.lineTo(lastX + 900, 1200);
 		ctx.closePath();
-		ctx.fillStyle = this.night ? '#2a2420' : '#8b7b6c';
+		ctx.fillStyle = pal.groundFill;
 		ctx.fill();
 
 		ctx.beginPath();
@@ -252,10 +272,68 @@ export class TorqueCanvasRenderer {
 			}
 		}
 		if (lastX >= lastPt.x) ctx.lineTo(lastX + 900, lastPt.y);
-		ctx.strokeStyle = this.night ? '#db8c5a' : '#8a461c';
-		ctx.lineWidth = 6;
+		ctx.strokeStyle = pal.topBand;
+		ctx.lineWidth = 10;
 		ctx.lineJoin = 'round';
 		ctx.stroke();
+		ctx.strokeStyle = pal.groundDeep;
+		ctx.lineWidth = 2;
+		ctx.stroke();
+	}
+
+	private drawDistanceSigns(
+		ctx: CanvasRenderingContext2D,
+		sim: TorqueTrialsSimulation,
+		pal: BiomePalette,
+		viewLeft: number,
+		viewRight: number
+	): void {
+		const stepPx = 100 * TORQUE_PIXELS_PER_METER;
+		const firstIdx = Math.max(1, Math.floor((viewLeft - sim.stage.spawn[0]) / stepPx));
+		const lastIdx = Math.ceil((viewRight - sim.stage.spawn[0]) / stepPx);
+		ctx.font = '800 13px system-ui, sans-serif';
+		ctx.textAlign = 'center';
+		for (let idx = firstIdx; idx <= lastIdx; idx += 1) {
+			const x = sim.stage.spawn[0] + idx * stepPx;
+			if (sim.mode === 'campaign' && x >= sim.stage.finishX - 100) continue;
+			const y = getTerrainFloorY(sim.activeTerrain, x);
+			ctx.fillStyle = pal.groundDeep;
+			ctx.fillRect(x - 2, y - 48, 4, 48);
+			ctx.fillStyle = this.night ? '#1a1a18' : '#fafaf7';
+			ctx.fillRect(x - 24, y - 68, 48, 22);
+			ctx.strokeStyle = pal.accentHex;
+			ctx.lineWidth = 2;
+			ctx.strokeRect(x - 24, y - 68, 48, 22);
+			ctx.fillStyle = this.night ? '#f4f4f1' : '#141413';
+			ctx.fillText(`${idx * 100}m`, x, y - 52);
+		}
+	}
+
+	private drawPickups(
+		ctx: CanvasRenderingContext2D,
+		sim: TorqueTrialsSimulation,
+		viewLeft: number,
+		viewRight: number
+	): void {
+		const bob = this.reducedMotion ? 0 : Math.sin(this.animTime * 4.5) * 4;
+		for (let i = 0; i < sim.pickups.length; i += 1) {
+			const pk = sim.pickups[i];
+			if (pk.collected || pk.x + 60 < viewLeft || pk.x - 60 > viewRight) continue;
+			const key = pickupSpriteKey(pk.kind);
+			const isFuel = pk.kind === 'fuel_can';
+			const isPowerup =
+				pk.kind === 'turbo' || pk.kind === 'magnet' || pk.kind === 'shield' || pk.kind === 'eco_fuel';
+			const sz = isFuel ? 42 : isPowerup ? 40 : pk.kind === 'coin_500' ? 36 : 30;
+			const drawY = pk.y + (pk.magnetized ? 0 : bob);
+			if (isFuel || isPowerup) {
+				ctx.beginPath();
+				ctx.arc(pk.x, drawY, sz * 0.62, 0, Math.PI * 2);
+				ctx.strokeStyle = isFuel ? 'rgba(185,43,39,0.5)' : 'rgba(232,203,128,0.48)';
+				ctx.lineWidth = 2;
+				ctx.stroke();
+			}
+			ctx.drawImage(this.sprites.bitmaps[key], pk.x - sz * 0.5, drawY - sz * 0.5, sz, sz);
+		}
 	}
 
 	private drawBridges(
@@ -272,9 +350,7 @@ export class TorqueCanvasRenderer {
 			ctx.save();
 			ctx.translate((p.x1 + p.x2) * 0.5, p.y + 8);
 			ctx.rotate(p.rot);
-			if (!p.broken && p.loadTimer > 0) {
-				ctx.translate(Math.sin(this.animTime * 48) * 1.5, 0);
-			}
+			if (!p.broken && p.loadTimer > 0) ctx.translate(Math.sin(this.animTime * 48) * 1.5, 0);
 			ctx.drawImage(plankImg, -pw * 0.5, -10, pw, 22);
 			ctx.restore();
 		}
@@ -308,7 +384,7 @@ export class TorqueCanvasRenderer {
 	): void {
 		for (let i = 0; i < sim.props.length; i += 1) {
 			const pr = sim.props[i];
-			if (!pr.active || pr.x + 120 < viewLeft || pr.x - 120 > viewRight) continue;
+			if (!pr.active || pr.x + 140 < viewLeft || pr.x - 140 > viewRight) continue;
 			if (pr.type === 'ramp') {
 				ctx.drawImage(this.sprites.bitmaps.ramp_launch, pr.x - 68, pr.y - 46, 136, 48);
 			} else if (pr.type === 'boost_pad') {
@@ -322,37 +398,49 @@ export class TorqueCanvasRenderer {
 			} else if (pr.type === 'barrel') {
 				ctx.drawImage(this.sprites.bitmaps.prop_mine_barrel, pr.x - 20, pr.y - 26, 40, 52);
 			} else if (pr.type === 'checkpoint') {
-				ctx.save();
 				ctx.globalAlpha = pr.triggered ? 1 : 0.65;
 				ctx.drawImage(this.sprites.bitmaps.gate_checkpoint, pr.x - 24, pr.y - 106, 48, 108);
-				ctx.restore();
+				ctx.globalAlpha = 1;
 			}
 		}
 	}
 
-	private drawFinishFlag(
+	private drawBestAndFinishFlags(
 		ctx: CanvasRenderingContext2D,
 		sim: TorqueTrialsSimulation,
 		viewLeft: number,
 		viewRight: number
 	): void {
-		if (sim.stage.finishX < viewLeft || sim.stage.finishX > viewRight) return;
-		const fy = getTerrainFloorY(sim.stage.terrain, sim.stage.finishX);
-		ctx.drawImage(this.sprites.bitmaps.gate_finish_flag, sim.stage.finishX - 28, fy - 144, 56, 148);
+		if (sim.mode === 'endless' && sim.bestDistanceTarget > 0) {
+			const bx = sim.stage.spawn[0] + sim.bestDistanceTarget * TORQUE_PIXELS_PER_METER;
+			if (bx >= viewLeft && bx <= viewRight) {
+				const by = getTerrainFloorY(sim.activeTerrain, bx);
+				ctx.fillStyle = '#d4ab4e';
+				ctx.fillRect(bx - 2, by - 96, 4, 96);
+				ctx.fillRect(bx + 2, by - 94, 52, 22);
+				ctx.fillStyle = '#141413';
+				ctx.font = '800 11px system-ui, sans-serif';
+				ctx.textAlign = 'center';
+				ctx.fillText('BEST', bx + 28, by - 79);
+			}
+		}
+		if (sim.mode === 'campaign' && sim.stage.finishX >= viewLeft && sim.stage.finishX <= viewRight) {
+			const fy = getTerrainFloorY(sim.activeTerrain, sim.stage.finishX);
+			ctx.drawImage(this.sprites.bitmaps.gate_finish_flag, sim.stage.finishX - 28, fy - 144, 56, 148);
+		}
 	}
 
 	private drawGhost(ctx: CanvasRenderingContext2D, sim: TorqueTrialsSimulation): void {
 		const ghost = sim.ghostPlayback;
 		if (!ghost || ghost.length < 3 || sim.phase !== 'playing') return;
-		const sampleIdx = Math.min(Math.floor(sim.elapsedSec * 20), Math.floor(ghost.length / 3) - 1);
-		if (sampleIdx < 0) return;
-		const base = sampleIdx * 3;
-		const veh = sim.getVehicle();
+		const idx = Math.min(Math.floor(sim.elapsedSec * 20), Math.floor(ghost.length / 3) - 1);
+		if (idx < 0) return;
+		const base = idx * 3;
+		const ch = this.sprites.bitmaps[sim.getVehicle().chassisSprite as TorqueSpriteKey];
 		ctx.save();
-		ctx.globalAlpha = 0.28;
+		ctx.globalAlpha = 0.25;
 		ctx.translate(ghost[base], ghost[base + 1]);
 		ctx.rotate(ghost[base + 2]);
-		const ch = this.sprites.bitmaps[veh.chassisSprite as TorqueSpriteKey];
 		ctx.drawImage(ch, -78, -42, 156, 76);
 		ctx.restore();
 	}
@@ -374,57 +462,78 @@ export class TorqueCanvasRenderer {
 		const c = sim.chassis;
 		const veh = sim.getVehicle();
 		const strutImg = this.sprites.bitmaps.suspension_strut;
-		const wheelImg = this.sprites.bitmaps[veh.wheelSprite as TorqueSpriteKey];
-		const chassisImg = this.sprites.bitmaps[veh.chassisSprite as TorqueSpriteKey];
 		const cos = Math.cos(rAngle);
 		const sin = Math.sin(rAngle);
 
-		// Suspension struts from chassis mount to wheel hub
 		const drawStrut = (localX: number, wx: number, wy: number) => {
 			const mx = rx + cos * localX - sin * veh.wheelMountY;
 			const my = ry + sin * localX + cos * veh.wheelMountY;
 			const dx = wx - mx;
 			const dy = wy - my;
-			const len = Math.max(12, Math.hypot(dx, dy));
-			const ang = Math.atan2(dy, dx) - Math.PI * 0.5;
 			ctx.save();
 			ctx.translate(mx, my);
-			ctx.rotate(ang);
-			ctx.drawImage(strutImg, -9, 0, 18, len);
+			ctx.rotate(Math.atan2(dy, dx) - Math.PI * 0.5);
+			ctx.drawImage(strutImg, -9, 0, 18, Math.max(12, Math.hypot(dx, dy)));
 			ctx.restore();
 		};
 		drawStrut(-veh.wheelBaseHalf, rearWX, rearWY);
 		drawStrut(veh.wheelBaseHalf, frontWX, frontWY);
 
-		// Chassis, exhaust flame, and helmet
 		ctx.save();
 		ctx.translate(rx, ry);
 		ctx.rotate(rAngle);
-		if ((gasActive || c.boostTimer > 0) && sim.phase === 'playing') {
-			const scaleF = c.boostTimer > 0 ? 1.55 : 0.9 + Math.sin(this.animTime * 45) * 0.15;
+		if ((gasActive || c.boostTimer > 0 || sim.powerups.turbo > 0) && sim.phase === 'playing') {
+			const scaleF = sim.powerups.turbo > 0 ? 1.85 : c.boostTimer > 0 ? 1.55 : 0.92;
 			ctx.drawImage(this.sprites.bitmaps.fx_exhaust_flame, -108 * scaleF, -6, 48 * scaleF, 26);
 		}
-		ctx.drawImage(
-			this.sprites.bitmaps.driver_helmet,
-			veh.helmetOffset[0] - 15,
-			veh.helmetOffset[1] - 15,
-			30,
-			30
-		);
-		ctx.drawImage(chassisImg, -78, -42, 156, 76);
+		// Spring-damped driver helmet bobble with amber danger flash when close to flipping
+		ctx.save();
+		ctx.translate(veh.helmetOffset[0], veh.helmetOffset[1]);
+		ctx.rotate(sim.headAngle);
+		if (sim.stunts.neckDanger) {
+			ctx.beginPath();
+			ctx.arc(0, 0, 20, 0, Math.PI * 2);
+			ctx.strokeStyle = 'rgba(224,90,85,0.78)';
+			ctx.lineWidth = 3;
+			ctx.stroke();
+		}
+		ctx.drawImage(this.sprites.bitmaps.driver_helmet, -15, -15, 30, 30);
 		ctx.restore();
 
-		// Wheels
+		const squash = 1 - sim.landingSquash * 0.14;
+		ctx.scale(1 + sim.landingSquash * 0.08, squash);
+		ctx.drawImage(this.sprites.bitmaps[veh.chassisSprite as TorqueSpriteKey], -78, -42, 156, 76);
+
+		// Active powerup world auras
+		if (sim.powerups.shield > 0) {
+			ctx.beginPath();
+			ctx.arc(0, -2, 86, 0, Math.PI * 2);
+			ctx.strokeStyle = 'rgba(124,170,224,0.72)';
+			ctx.lineWidth = 3;
+			ctx.stroke();
+		}
+		if (sim.powerups.magnet > 0 && !this.reducedMotion) {
+			const pulse = 90 + ((this.animTime * 90) % 70);
+			ctx.beginPath();
+			ctx.arc(0, 0, pulse, 0, Math.PI * 2);
+			ctx.strokeStyle = 'rgba(219,140,90,0.28)';
+			ctx.lineWidth = 2;
+			ctx.stroke();
+		}
+		ctx.restore();
+
 		const r = veh.wheelRadius;
-		const drawWheel = (wx: number, wy: number, rot: number) => {
-			ctx.save();
-			ctx.translate(wx, wy);
-			ctx.rotate(rot);
-			ctx.drawImage(wheelImg, -r, -r, r * 2, r * 2);
-			ctx.restore();
-		};
-		drawWheel(rearWX, rearWY, rearRot);
-		drawWheel(frontWX, frontWY, frontRot);
+		const wheelImg = this.sprites.bitmaps[veh.wheelSprite as TorqueSpriteKey];
+		ctx.save();
+		ctx.translate(rearWX, rearWY);
+		ctx.rotate(rearRot);
+		ctx.drawImage(wheelImg, -r, -r, r * 2, r * 2);
+		ctx.restore();
+		ctx.save();
+		ctx.translate(frontWX, frontWY);
+		ctx.rotate(frontRot);
+		ctx.drawImage(wheelImg, -r, -r, r * 2, r * 2);
+		ctx.restore();
 	}
 
 	private drawParticles(ctx: CanvasRenderingContext2D, sim: TorqueTrialsSimulation): void {
@@ -432,24 +541,29 @@ export class TorqueCanvasRenderer {
 			const p = sim.particles[i];
 			if (!p.active) continue;
 			const ratio = p.life / Math.max(0.01, p.maxLife);
-			const key: TorqueSpriteKey =
-				p.kind === 'ring'
-					? 'fx_explosion_ring'
-					: p.kind === 'spark'
-						? 'fx_spark_burst'
-						: p.kind === 'flame'
-							? 'fx_exhaust_flame'
-							: 'fx_dust_puff';
-			const sz = p.kind === 'ring' ? p.size * (2.6 - ratio * 1.4) : p.size * 2.2;
-			ctx.save();
 			ctx.globalAlpha = ratio;
-			ctx.drawImage(this.sprites.bitmaps[key], p.x - sz * 0.5, p.y - sz * 0.5, sz, sz);
-			ctx.restore();
+			if (p.kind === 'mud' || p.kind === 'snow') {
+				ctx.fillStyle = p.kind === 'mud' ? '#5c3f2e' : '#e8f1f8';
+				ctx.beginPath();
+				ctx.arc(p.x, p.y, p.size * 0.55, 0, Math.PI * 2);
+				ctx.fill();
+			} else {
+				const key: TorqueSpriteKey =
+					p.kind === 'ring'
+						? 'fx_explosion_ring'
+						: p.kind === 'spark'
+							? 'fx_spark_burst'
+							: p.kind === 'flame'
+								? 'fx_exhaust_flame'
+								: 'fx_dust_puff';
+				const sz = p.kind === 'ring' ? p.size * (2.6 - ratio * 1.4) : p.size * 2.2;
+				ctx.drawImage(this.sprites.bitmaps[key], p.x - sz * 0.5, p.y - sz * 0.5, sz, sz);
+			}
 		}
+		ctx.globalAlpha = 1;
 	}
 
 	private drawPopups(ctx: CanvasRenderingContext2D, sim: TorqueTrialsSimulation): void {
-		ctx.save();
 		ctx.font = '800 18px system-ui, -apple-system, sans-serif';
 		ctx.textAlign = 'center';
 		for (let i = 0; i < sim.popups.length; i += 1) {
@@ -459,7 +573,32 @@ export class TorqueCanvasRenderer {
 			ctx.fillStyle = pop.color;
 			ctx.fillText(pop.text, pop.x, pop.y);
 		}
-		ctx.restore();
+		ctx.globalAlpha = 1;
+	}
+
+	private drawScreenOverlays(
+		ctx: CanvasRenderingContext2D,
+		sim: TorqueTrialsSimulation,
+		speedFactor: number
+	): void {
+		if (!this.reducedMotion && sim.phase === 'playing' && (speedFactor > 0.72 || sim.powerups.turbo > 0)) {
+			ctx.strokeStyle = 'rgba(244,244,238,0.16)';
+			ctx.lineWidth = 2;
+			ctx.beginPath();
+			for (let i = 0; i < 6; i += 1) {
+				const lx = ((this.cssW * 1.4 - ((this.animTime * 980 + i * 240) % (this.cssW * 1.4))));
+				const ly = 60 + i * ((this.cssH - 120) / 5);
+				ctx.moveTo(lx, ly);
+				ctx.lineTo(lx + 72, ly);
+			}
+			ctx.stroke();
+		}
+		if (sim.phase === 'playing' && sim.pickups.length > 0 && sim.fuel <= 25) {
+			const alpha = this.reducedMotion ? 0.14 : 0.12 + Math.abs(Math.sin(this.animTime * 6)) * 0.16;
+			ctx.strokeStyle = `rgba(185,43,39,${alpha.toFixed(3)})`;
+			ctx.lineWidth = 14;
+			ctx.strokeRect(7, 7, this.cssW - 14, this.cssH - 14);
+		}
 	}
 
 	public dispose(): void {
