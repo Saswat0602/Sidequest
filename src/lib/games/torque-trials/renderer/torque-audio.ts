@@ -10,11 +10,32 @@ export class TorqueAudio {
 	private engineRunning = false;
 	private skidding = false;
 	private lastCompressMs = -1000;
+	private lastCoinMs = -1000;
+	private lastLowFuelBeepMs = -1000;
+	private coinStreak = 0;
+	private prevRpmBand = 0;
 	private destroyed = false;
 
 	private play(cue: TorqueCue, volume?: number): void {
 		if (this.destroyed) return;
 		platformAudio.play(PACK_ID, cue, volume !== undefined ? { volume } : undefined);
+	}
+
+	private tone(
+		freq: number,
+		endFreq: number,
+		duration: number,
+		volume: number,
+		type: OscillatorType = 'triangle'
+	): void {
+		if (this.destroyed || platformAudio.muted) return;
+		platformAudio.playSynthTone({
+			fromFreq: freq,
+			toFreq: endFreq,
+			durationSec: duration,
+			volume,
+			type
+		});
 	}
 
 	private switchBgm(cue: TorqueCue, fadeSec: number): void {
@@ -53,22 +74,57 @@ export class TorqueAudio {
 		platformAudio.setSlowMo(paused);
 	}
 
-	public syncDriveLoops(active: boolean, rpmRatio: number, skidding: boolean): void {
+	public syncDriveLoops(
+		active: boolean,
+		rpmRatio: number,
+		skidding: boolean,
+		gasActive = false,
+		turboActive = false,
+		lowFuel = false,
+		nowMs = performance.now()
+	): void {
 		if (this.destroyed || platformAudio.muted || !active) {
 			this.stopDriveLoops();
 			return;
 		}
+		const r = Math.max(0, Math.min(1.25, rpmRatio + (turboActive ? 0.2 : 0)));
 		if (!this.engineRunning) {
 			this.engineRunning = true;
-			void platformAudio.playLoop(PACK_ID, 'engine_idle_loop', { volume: 0.22 });
-			void platformAudio.playLoop(PACK_ID, 'engine_rev_loop', { volume: 0.12 + rpmRatio * 0.22 });
+			void platformAudio.playLoop(PACK_ID, 'engine_idle_loop', { volume: 0.2 });
+			void platformAudio.playLoop(PACK_ID, 'engine_rev_loop', { volume: 0.1 + r * 0.24 });
+		} else {
+			const idleVol = Math.max(0.04, 0.22 - r * 0.14);
+			const revVol = 0.08 + r * 0.28 + (gasActive ? 0.06 : 0);
+			platformAudio.updateLoopParams(PACK_ID, 'engine_idle_loop', {
+				volume: idleVol,
+				rate: 0.88 + r * 0.35,
+				timeConstantSec: 0.06
+			});
+			platformAudio.updateLoopParams(PACK_ID, 'engine_rev_loop', {
+				volume: Math.min(0.42, revVol),
+				rate: 0.72 + r * 0.92,
+				timeConstantSec: 0.05
+			});
 		}
+
+		// Subtle shift pop at high RPM band transitions
+		const band = r > 0.78 ? 2 : r > 0.45 ? 1 : 0;
+		if (band > this.prevRpmBand && gasActive) {
+			this.tone(110 + band * 35, 72, 0.06, 0.06, 'sawtooth');
+		}
+		this.prevRpmBand = band;
+
 		if (skidding && !this.skidding) {
 			this.skidding = true;
-			void platformAudio.playLoop(PACK_ID, 'tire_skid_loop', { volume: 0.22 });
+			void platformAudio.playLoop(PACK_ID, 'tire_skid_loop', { volume: 0.2 });
 		} else if (!skidding && this.skidding) {
 			this.skidding = false;
-			platformAudio.stopLoop(PACK_ID, 'tire_skid_loop', 0.15);
+			platformAudio.stopLoop(PACK_ID, 'tire_skid_loop', 0.14);
+		}
+
+		if (lowFuel && nowMs - this.lastLowFuelBeepMs > 1_350) {
+			this.lastLowFuelBeepMs = nowMs;
+			this.tone(680, 620, 0.11, 0.14, 'square');
 		}
 	}
 
@@ -76,6 +132,7 @@ export class TorqueAudio {
 		if (this.engineRunning || this.skidding) {
 			this.engineRunning = false;
 			this.skidding = false;
+			this.prevRpmBand = 0;
 			platformAudio.stopLoopsForPack(PACK_ID, 0.18);
 		}
 	}
@@ -84,12 +141,33 @@ export class TorqueAudio {
 		if (!this.destroyed) platformAudio.play('shared', 'ui_click', { volume: 0.5 });
 	}
 
+	public playUpgradeBuy(): void {
+		this.tone(520, 880, 0.14, 0.18, 'triangle');
+	}
+
 	public processFrameEvents(ev: TorqueFrameEvents, nowMs = performance.now()): void {
 		if (this.destroyed) return;
 		if (ev.compress && nowMs - this.lastCompressMs > 180) {
 			this.lastCompressMs = nowMs;
 			this.play('suspension_compress', 0.45);
 		}
+		if (ev.coinCollected) {
+			this.coinStreak = nowMs - this.lastCoinMs < 650 ? Math.min(8, this.coinStreak + 1) : 0;
+			this.lastCoinMs = nowMs;
+			const baseF = 760 + this.coinStreak * 62;
+			this.tone(baseF, baseF * 1.32, 0.085, 0.13, 'triangle');
+		}
+		if (ev.fuelRefilled) {
+			this.tone(360, 740, 0.22, 0.2, 'sine');
+		}
+		if (ev.powerupCollected) {
+			if (ev.powerupCollected === 'turbo') this.tone(240, 920, 0.26, 0.22, 'sawtooth');
+			else if (ev.powerupCollected === 'magnet') this.tone(420, 680, 0.2, 0.16, 'sine');
+			else if (ev.powerupCollected === 'shield') this.tone(300, 560, 0.22, 0.2, 'triangle');
+			else this.tone(480, 820, 0.22, 0.18, 'sine');
+		}
+		if (ev.shieldSaved) this.tone(880, 240, 0.28, 0.24, 'square');
+		if (ev.milestone || ev.bestDistanceCrossed) this.tone(587, 988, 0.28, 0.18, 'triangle');
 		if (ev.bottomOut) this.play('suspension_bottom_out', 0.72);
 		if (ev.scrape) this.play('chassis_scrape', 0.56);
 		if (ev.bridgeCreak) this.play('bridge_creak', 0.64);
@@ -101,6 +179,11 @@ export class TorqueAudio {
 		if (ev.checkpoint) this.play('checkpoint', 0.76);
 		if (ev.flipComplete) this.play('flip_complete', 0.82);
 		if (ev.airtimeWhoosh) this.play('airtime_whoosh', 0.52);
+		if (ev.outOfFuel) {
+			this.stopDriveLoops();
+			this.stopBgm(0.25);
+			this.tone(240, 68, 0.55, 0.2, 'sawtooth');
+		}
 		if (ev.crashed) {
 			this.stopDriveLoops();
 			this.stopBgm(0.15);
