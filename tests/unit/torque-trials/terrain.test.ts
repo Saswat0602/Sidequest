@@ -4,10 +4,15 @@ import {
 	TORQUE_CAMPAIGN_STAGE_COUNT,
 	TORQUE_CAMPAIGN_STAGES
 } from '#lib/games/torque-trials/game/stages.js';
-import { querySurfaceAt } from '#lib/games/torque-trials/game/terrain.js';
+import {
+	generateCourseGeometry,
+	generateEndlessChunk,
+	getEndlessBiomeAt
+} from '#lib/games/torque-trials/game/terrain-gen.js';
+import { getTerrainFloorY, querySurfaceAt } from '#lib/games/torque-trials/game/terrain.js';
 import type { TerrainHit } from '#lib/games/torque-trials/game/types.js';
 
-describe('Torque Trials terrain, 12 stages & Endless generator', () => {
+describe('Torque Trials terrain, smooth hill generator & binary search parity', () => {
 	it('ships exact 3 kit stages plus 9 escalating stages with valid bridges, seesaws, and BGM shift at stage 8+', () => {
 		expect(TORQUE_CAMPAIGN_STAGES.length).toBe(TORQUE_CAMPAIGN_STAGE_COUNT);
 		expect(TORQUE_CAMPAIGN_STAGES[0].stageId).toBe('tt_01_proving_grounds');
@@ -25,7 +30,7 @@ describe('Torque Trials terrain, 12 stages & Endless generator', () => {
 		}
 	});
 
-	it('queries static terrain deterministically and builds repeatable Endless courses', () => {
+	it('queries static terrain deterministically including across vertical gorge walls', () => {
 		const hit: TerrainHit = {
 			hit: false,
 			y: 0,
@@ -39,6 +44,36 @@ describe('Torque Trials terrain, 12 stages & Endless generator', () => {
 		querySurfaceAt(200, 380, TORQUE_CAMPAIGN_STAGES[0].terrain, [], [], [], hit);
 		expect(hit.hit).toBe(true);
 		expect(hit.y).toBeCloseTo(420, 1);
+
+		// Stage 2 vertical gorge wall at x=680..1240 must still report bottom floor cleanly
+		querySurfaceAt(960, 720, TORQUE_CAMPAIGN_STAGES[1].terrain, [], [], [], hit);
+		expect(hit.hit).toBe(true);
+		expect(hit.y).toBeCloseTo(760, 1);
+		expect(getTerrainFloorY(TORQUE_CAMPAIGN_STAGES[1].terrain, 960)).toBeCloseTo(760, 1);
 		expect(buildEndlessTorqueStage(99).finishX).toBe(buildEndlessTorqueStage(99).finishX);
+	});
+
+	it('generates smooth rolling long biome courses and repeatable Endless chunks', () => {
+		const course = generateCourseGeometry({
+			seed: 4242,
+			biome: 'desert_dunes',
+			lengthMeters: 800,
+			difficultyRatio: 0.45,
+			includeCheckpoints: true
+		});
+		expect(course.finishX).toBe(140 + 800 * 24);
+		expect(course.terrain.length).toBeGreaterThan(350);
+		for (let i = 1; i < course.terrain.length; i += 1) {
+			expect(course.terrain[i].x).toBeGreaterThanOrEqual(course.terrain[i - 1].x);
+		}
+		expect(course.props.some((p) => p.type === 'checkpoint')).toBe(true);
+
+		const c0 = generateEndlessChunk(777, 0, 0, 420);
+		const c1 = generateEndlessChunk(777, 1, c0.endX, c0.endY);
+		const c1Again = generateEndlessChunk(777, 1, c0.endX, c0.endY);
+		expect(c1.endY).toBe(c1Again.endY);
+		expect(Math.abs(c1.terrain[0].y - c0.endY)).toBeLessThan(4);
+		expect(getEndlessBiomeAt(0)).toBe('countryside');
+		expect(getEndlessBiomeAt(260)).toBe('desert_dunes');
 	});
 });

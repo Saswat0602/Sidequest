@@ -12,8 +12,28 @@ function clamp(v: number, min: number, max: number): number {
 }
 
 /**
- * Zero-allocation terrain query against static polyline segments, active collapsing
- * bridge planks, hinged seesaw beams, launch ramps, and mud/ice surface patches.
+ * O(log n) lower-bound lookup returning the largest index i such that terrain[i].x <= x.
+ * Safe for vertical gorge walls where consecutive points share the same x coordinate.
+ */
+export function findTerrainSegmentIndex(terrain: readonly TerrainPoint[], x: number): number {
+	const last = terrain.length - 2;
+	if (last < 0) return -1;
+	if (x <= terrain[0].x) return 0;
+	if (x >= terrain[last].x) return last;
+
+	let lo = 0;
+	let hi = last;
+	while (lo < hi) {
+		const mid = (lo + hi + 1) >> 1;
+		if (terrain[mid].x <= x) lo = mid;
+		else hi = mid - 1;
+	}
+	return lo;
+}
+
+/**
+ * Zero-allocation O(log n) terrain query against static polyline segments, collapsing
+ * bridge planks, hinged seesaw beams, launch ramps, and mud/ice/boost surface patches.
  */
 export function querySurfaceAt(
 	x: number,
@@ -33,23 +53,28 @@ export function querySurfaceAt(
 	out.seesawIdx = -1;
 	out.seesawArm = 0;
 
-	// 1. Static terrain polyline segments (skip vertical drop walls inside gorges!)
-	for (let i = 0; i < terrain.length - 1; i += 1) {
-		const a = terrain[i];
-		const b = terrain[i + 1];
-		const dx = b.x - a.x;
-		if (dx <= 1e-4) continue;
-		if (x < a.x - 1 || x > b.x + 1) continue;
-		const t = clamp((x - a.x) / dx, 0, 1);
-		const sy = a.y + (b.y - a.y) * t;
-		if (sy >= y - 48 && sy < out.y) {
-			const dy = b.y - a.y;
-			const len = Math.hypot(dx, dy) || 1;
-			out.hit = true;
-			out.y = sy;
-			out.nx = dy / len;
-			out.ny = -dx / len;
-			out.surface = a.surface ?? 'road';
+	// 1. Static terrain segments via binary search bracket (handles gorge vertical walls)
+	if (terrain.length >= 2) {
+		const center = findTerrainSegmentIndex(terrain, x);
+		const start = Math.max(0, center - 2);
+		const end = Math.min(terrain.length - 2, center + 2);
+		for (let i = start; i <= end; i += 1) {
+			const a = terrain[i];
+			const b = terrain[i + 1];
+			const dx = b.x - a.x;
+			if (dx <= 1e-4) continue;
+			if (x < a.x - 1 || x > b.x + 1) continue;
+			const t = clamp((x - a.x) / dx, 0, 1);
+			const sy = a.y + (b.y - a.y) * t;
+			if (sy >= y - 48 && sy < out.y) {
+				const dy = b.y - a.y;
+				const len = Math.hypot(dx, dy) || 1;
+				out.hit = true;
+				out.y = sy;
+				out.nx = dy / len;
+				out.ny = -dx / len;
+				out.surface = a.surface ?? 'road';
+			}
 		}
 	}
 
@@ -127,7 +152,12 @@ export function querySurfaceAt(
 }
 
 export function getTerrainFloorY(terrain: readonly TerrainPoint[], x: number): number {
-	for (let i = 0; i < terrain.length - 1; i += 1) {
+	if (terrain.length === 0) return 420;
+	if (terrain.length === 1) return terrain[0].y;
+	const center = findTerrainSegmentIndex(terrain, x);
+	const start = Math.max(0, center - 1);
+	const end = Math.min(terrain.length - 2, center + 1);
+	for (let i = start; i <= end; i += 1) {
 		const a = terrain[i];
 		const b = terrain[i + 1];
 		const dx = b.x - a.x;
@@ -136,7 +166,7 @@ export function getTerrainFloorY(terrain: readonly TerrainPoint[], x: number): n
 			return a.y + ((x - a.x) / dx) * (b.y - a.y);
 		}
 	}
-	return terrain.length > 0 ? terrain[terrain.length - 1].y : 420;
+	return terrain[terrain.length - 1].y;
 }
 
 export function surfaceColorHex(surface: SurfaceType, night: boolean): string {

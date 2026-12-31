@@ -1,0 +1,407 @@
+import { TORQUE_DEFAULT_GRAVITY, TORQUE_PIXELS_PER_METER } from '#lib/games/torque-trials/game/constants.js';
+import type {
+	CollapsingBridgeDef,
+	SeesawDef,
+	StagePropDef,
+	SurfaceType,
+	TerrainPoint,
+	TorqueBiomeId
+} from '#lib/games/torque-trials/game/types.js';
+
+export const TERRAIN_SAMPLE_STEP_PX = 40;
+export const ENDLESS_CHUNK_METERS = 50;
+export const ENDLESS_CHUNK_PX = ENDLESS_CHUNK_METERS * TORQUE_PIXELS_PER_METER;
+export const ENDLESS_BIOME_CYCLE_METERS = 250;
+
+export const ENDLESS_BIOME_ORDER: readonly TorqueBiomeId[] = [
+	'countryside',
+	'desert_dunes',
+	'timber_gorge',
+	'mudflat_ridge',
+	'arctic_ice',
+	'moon_low_g',
+	'quarry_volcano'
+];
+
+export interface BiomePhysicsPreset {
+	readonly id: TorqueBiomeId;
+	readonly label: string;
+	readonly gravity: number;
+	readonly fuelDrainFactor: number;
+	readonly hillAmplitude: number;
+	readonly hillFrequency: number;
+	readonly steepnessGain: number;
+	readonly defaultSurface: SurfaceType;
+	readonly bridgeChance: number;
+	readonly seesawChance: number;
+	readonly hazardChance: number;
+}
+
+export const BIOME_PRESETS: Readonly<Record<TorqueBiomeId, BiomePhysicsPreset>> = {
+	countryside: {
+		id: 'countryside',
+		label: 'Countryside',
+		gravity: TORQUE_DEFAULT_GRAVITY,
+		fuelDrainFactor: 1.0,
+		hillAmplitude: 56,
+		hillFrequency: 0.0046,
+		steepnessGain: 0.72,
+		defaultSurface: 'road',
+		bridgeChance: 0.08,
+		seesawChance: 0.14,
+		hazardChance: 0.12
+	},
+	timber_gorge: {
+		id: 'timber_gorge',
+		label: 'Timber Gorge',
+		gravity: TORQUE_DEFAULT_GRAVITY,
+		fuelDrainFactor: 1.05,
+		hillAmplitude: 68,
+		hillFrequency: 0.0052,
+		steepnessGain: 0.85,
+		defaultSurface: 'road',
+		bridgeChance: 0.34,
+		seesawChance: 0.24,
+		hazardChance: 0.22
+	},
+	arctic_ice: {
+		id: 'arctic_ice',
+		label: 'Arctic Ice',
+		gravity: TORQUE_DEFAULT_GRAVITY,
+		fuelDrainFactor: 1.04,
+		hillAmplitude: 60,
+		hillFrequency: 0.0049,
+		steepnessGain: 0.82,
+		defaultSurface: 'ice',
+		bridgeChance: 0.12,
+		seesawChance: 0.32,
+		hazardChance: 0.24
+	},
+	desert_dunes: {
+		id: 'desert_dunes',
+		label: 'Desert Dunes',
+		gravity: TORQUE_DEFAULT_GRAVITY,
+		fuelDrainFactor: 1.08,
+		hillAmplitude: 86,
+		hillFrequency: 0.0042,
+		steepnessGain: 0.9,
+		defaultSurface: 'road',
+		bridgeChance: 0.06,
+		seesawChance: 0.12,
+		hazardChance: 0.18
+	},
+	mudflat_ridge: {
+		id: 'mudflat_ridge',
+		label: 'Mudflat Ridge',
+		gravity: TORQUE_DEFAULT_GRAVITY,
+		fuelDrainFactor: 1.14,
+		hillAmplitude: 64,
+		hillFrequency: 0.0054,
+		steepnessGain: 0.88,
+		defaultSurface: 'road',
+		bridgeChance: 0.22,
+		seesawChance: 0.22,
+		hazardChance: 0.28
+	},
+	moon_low_g: {
+		id: 'moon_low_g',
+		label: 'Moon Low-G',
+		gravity: 300,
+		fuelDrainFactor: 0.9,
+		hillAmplitude: 96,
+		hillFrequency: 0.0038,
+		steepnessGain: 0.95,
+		defaultSurface: 'road',
+		bridgeChance: 0.08,
+		seesawChance: 0.18,
+		hazardChance: 0.16
+	},
+	quarry_volcano: {
+		id: 'quarry_volcano',
+		label: 'Volcano Quarry',
+		gravity: TORQUE_DEFAULT_GRAVITY,
+		fuelDrainFactor: 1.12,
+		hillAmplitude: 82,
+		hillFrequency: 0.0056,
+		steepnessGain: 1.0,
+		defaultSurface: 'steel',
+		bridgeChance: 0.26,
+		seesawChance: 0.28,
+		hazardChance: 0.34
+	}
+};
+
+export function createSeededRng(seed: number): () => number {
+	let s = seed >>> 0;
+	return () => {
+		s = (s + 0x6d2b79f5) >>> 0;
+		let t = s;
+		t = Math.imul(t ^ (t >>> 15), t | 1);
+		t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+	};
+}
+
+export function getEndlessBiomeAt(meters: number): TorqueBiomeId {
+	const safeM = Math.max(0, meters);
+	const idx = Math.floor(safeM / ENDLESS_BIOME_CYCLE_METERS) % ENDLESS_BIOME_ORDER.length;
+	return ENDLESS_BIOME_ORDER[idx];
+}
+
+export interface GeneratedCourseGeometry {
+	readonly terrain: TerrainPoint[];
+	readonly bridges: CollapsingBridgeDef[];
+	readonly seesaws: SeesawDef[];
+	readonly props: StagePropDef[];
+	readonly finishX: number;
+}
+
+export interface CourseGenOptions {
+	readonly seed: number;
+	readonly biome: TorqueBiomeId;
+	readonly lengthMeters: number;
+	readonly difficultyRatio: number; // 0..1
+	readonly includeBridges?: boolean;
+	readonly includeSeesaws?: boolean;
+	readonly includeCheckpoints?: boolean;
+}
+
+function clamp(v: number, min: number, max: number): number {
+	return v < min ? min : v > max ? max : v;
+}
+
+/** Smooth continuous rolling hill height relative to baseline y=420. */
+export function sampleHillHeight(
+	x: number,
+	seedPhase: number,
+	preset: BiomePhysicsPreset,
+	progress01: number,
+	difficultyRatio: number
+): number {
+	const env = clamp((x - 160) / 460, 0, 1);
+	const ampScale = 0.65 + progress01 * preset.steepnessGain * 0.72 + difficultyRatio * 0.45;
+	const a1 = preset.hillAmplitude * ampScale;
+	const a2 = a1 * 0.42;
+	const a3 = a1 * 0.16;
+	const f = preset.hillFrequency;
+	const w1 = Math.sin(x * f + seedPhase);
+	const w2 = Math.sin(x * f * 1.93 + seedPhase * 1.7 + 1.1);
+	const w3 = Math.cos(x * f * 0.52 + seedPhase * 0.6);
+	// Gentle overall uphill/downhill contour for authentic Hill Climb momentum shifts
+	const macro = Math.sin(x * 0.0011 + seedPhase * 0.35) * (42 + progress01 * 55);
+	return 420 - env * (w1 * a1 + w2 * a2 + w3 * a3 + macro);
+}
+
+function addBridgeGap(
+	terrain: TerrainPoint[],
+	bridges: CollapsingBridgeDef[],
+	id: string,
+	startX: number,
+	spanPx: number,
+	deckY: number,
+	breakDelaySec: number
+): number {
+	const endX = startX + spanPx;
+	terrain.push({ x: startX, y: deckY, surface: 'wood' });
+	terrain.push({ x: startX, y: deckY + 340, surface: 'road' });
+	terrain.push({ x: endX, y: deckY + 340, surface: 'road' });
+	terrain.push({ x: endX, y: deckY, surface: 'road' });
+	bridges.push({
+		id,
+		startX,
+		endX,
+		y: deckY,
+		plankCount: Math.max(5, Math.round(spanPx / 76)),
+		breakDelaySec
+	});
+	return endX;
+}
+
+export function generateCourseGeometry(opts: CourseGenOptions): GeneratedCourseGeometry {
+	const rng = createSeededRng(opts.seed);
+	const preset = BIOME_PRESETS[opts.biome];
+	const finishX = 140 + Math.round(opts.lengthMeters * TORQUE_PIXELS_PER_METER);
+	const totalEndX = finishX + 420;
+	const seedPhase = rng() * Math.PI * 2;
+	const terrain: TerrainPoint[] = [];
+	const bridges: CollapsingBridgeDef[] = [];
+	const seesaws: SeesawDef[] = [];
+	const props: StagePropDef[] = [];
+
+	const diff = clamp(opts.difficultyRatio, 0, 1);
+	let x = 0;
+	let nextFeatureX = 900;
+	let nextCheckpointX = opts.includeCheckpoints ? Math.max(5_200, Math.round(finishX * 0.34)) : Infinity;
+	let featureCount = 0;
+
+	// Guaranteed flat launch apron
+	terrain.push({ x: 0, y: 420, surface: preset.defaultSurface });
+	terrain.push({ x: 260, y: 420, surface: preset.defaultSurface });
+	x = 300;
+
+	while (x < totalEndX) {
+		const progress01 = clamp(x / Math.max(1, finishX), 0, 1);
+		const y = sampleHillHeight(x, seedPhase, preset, progress01, diff);
+		const surf: SurfaceType = preset.defaultSurface;
+		terrain.push({ x, y, surface: surf });
+
+		// Flatten cleanly around finish arch
+		if (x > finishX - 240 && x < finishX + 240) {
+			x += TERRAIN_SAMPLE_STEP_PX;
+			continue;
+		}
+
+		// Place checkpoints evenly in long stages
+		if (x >= nextCheckpointX && x < finishX - 2_400) {
+			props.push({ type: 'checkpoint', x, y });
+			nextCheckpointX += Math.max(5_600, Math.round(finishX * 0.33));
+		}
+
+		// Deterministic rolling features (bridges, seesaws, ramps, mud/ice patches, boost pads)
+		if (x >= nextFeatureX && x < finishX - 700) {
+			featureCount += 1;
+			const roll = rng();
+			const allowBridge = opts.includeBridges !== false && roll < preset.bridgeChance;
+			const allowSeesaw =
+				opts.includeSeesaws !== false &&
+				!allowBridge &&
+				roll < preset.bridgeChance + preset.seesawChance;
+
+			if (allowBridge) {
+				const spanPx = 380 + Math.round(rng() * 180);
+				// Flat approach pad for reliable bridge launch
+				terrain.push({ x: x + 120, y, surface: 'road' });
+				props.push({ type: 'boost_pad', x: x + 40, y: y - 2 });
+				const endX = addBridgeGap(
+					terrain,
+					bridges,
+					`br_${opts.seed}_${featureCount}`,
+					x + 120,
+					spanPx,
+					y,
+					Math.max(0.46, 0.72 - diff * 0.22)
+				);
+				terrain.push({ x: endX + 120, y, surface: preset.defaultSurface });
+				x = endX + 160;
+				nextFeatureX = x + 980 + rng() * 680;
+				continue;
+			}
+
+			if (allowSeesaw) {
+				const halfLen = 128 + Math.round(rng() * 26);
+				seesaws.push({
+					id: `ss_${opts.seed}_${featureCount}`,
+					pivotX: x + halfLen + 40,
+					pivotY: y - 14,
+					halfLength: halfLen,
+					maxAngleDeg: 22 + Math.round(diff * 4),
+					returnStiffness: 18
+				});
+				nextFeatureX = x + halfLen * 2 + 780 + rng() * 520;
+			} else if (roll < 0.56) {
+				props.push({ type: 'ramp', x, y, scale: 0.95 + rng() * 0.22 });
+				if (rng() < 0.45) props.push({ type: 'boost_pad', x: x - 140, y: sampleHillHeight(x - 140, seedPhase, preset, progress01, diff) - 2 });
+				nextFeatureX = x + 760 + rng() * 480;
+			} else if (roll < 0.76) {
+				const surfacePatch: 'mud' | 'ice' =
+					opts.biome === 'arctic_ice' ? 'ice' : opts.biome === 'mudflat_ridge' ? 'mud' : rng() < 0.55 ? 'mud' : 'ice';
+				props.push({ type: surfacePatch, x, y: y + 2, scale: 1.05 + rng() * 0.45 });
+				nextFeatureX = x + 680 + rng() * 420;
+			} else if (roll < 0.9) {
+				props.push({ type: 'crate', x, y: y - 24 });
+				if (rng() < preset.hazardChance + 0.2) {
+					props.push({ type: 'barrel', x: x + 96, y: sampleHillHeight(x + 96, seedPhase, preset, progress01, diff) - 28 });
+				}
+				nextFeatureX = x + 620 + rng() * 380;
+			} else {
+				props.push({ type: 'boost_pad', x, y: y - 2 });
+				nextFeatureX = x + 740 + rng() * 460;
+			}
+		}
+
+		x += TERRAIN_SAMPLE_STEP_PX;
+	}
+
+	return { terrain, bridges, seesaws, props, finishX };
+}
+
+export interface EndlessChunkResult {
+	readonly terrain: TerrainPoint[];
+	readonly bridges: CollapsingBridgeDef[];
+	readonly seesaws: SeesawDef[];
+	readonly props: StagePropDef[];
+	readonly endX: number;
+	readonly endY: number;
+	readonly biome: TorqueBiomeId;
+}
+
+/**
+ * Generates one deterministic 50m (1,200 px) chunk for streaming Endless Adventure.
+ * Seamlessly blends from `prevY` using a short cosine transition envelope.
+ */
+export function generateEndlessChunk(
+	seed: number,
+	chunkIndex: number,
+	startX: number,
+	prevY: number
+): EndlessChunkResult {
+	const metersStart = chunkIndex * ENDLESS_CHUNK_METERS;
+	const biome = getEndlessBiomeAt(metersStart);
+	const preset = BIOME_PRESETS[biome];
+	const rng = createSeededRng((seed ^ Math.imul(chunkIndex + 1, 0x9e3779b1)) >>> 0);
+	const seedPhase = ((seed & 0xffff) * 0.0017) % (Math.PI * 2);
+	const diff = clamp(metersStart / 2_500, 0, 1);
+
+	const terrain: TerrainPoint[] = [];
+	const bridges: CollapsingBridgeDef[] = [];
+	const seesaws: SeesawDef[] = [];
+	const props: StagePropDef[] = [];
+	const endX = startX + ENDLESS_CHUNK_PX;
+	let x = startX + TERRAIN_SAMPLE_STEP_PX;
+	let lastY = prevY;
+
+	while (x <= endX) {
+		const localT = clamp((x - startX) / 200, 0, 1);
+		const targetY =
+			chunkIndex === 0 && x < 260
+				? 420
+				: sampleHillHeight(x, seedPhase, preset, diff, diff * 0.8);
+		const blend = localT < 1 ? 0.5 - 0.5 * Math.cos(Math.PI * localT) : 1;
+		const y = prevY + (targetY - prevY) * blend;
+		terrain.push({ x, y, surface: preset.defaultSurface });
+		lastY = y;
+		x += TERRAIN_SAMPLE_STEP_PX;
+	}
+
+	// Optional single mid-chunk feature (never on chunk 0 launch apron)
+	if (chunkIndex >= 1) {
+		const fx = startX + Math.round(ENDLESS_CHUNK_PX * (0.35 + rng() * 0.35));
+		const fy = sampleHillHeight(fx, seedPhase, preset, diff, diff * 0.8);
+		const r = rng();
+		if (r < preset.seesawChance) {
+			seesaws.push({
+				id: `ess_${seed}_${chunkIndex}`,
+				pivotX: fx,
+				pivotY: fy - 14,
+				halfLength: 132,
+				maxAngleDeg: 24,
+				returnStiffness: 18
+			});
+		} else if (r < 0.52) {
+			props.push({ type: 'ramp', x: fx, y: fy, scale: 1.0 });
+		} else if (r < 0.72) {
+			props.push({ type: 'boost_pad', x: fx, y: fy - 2 });
+		} else if (r < 0.88) {
+			props.push({
+				type: biome === 'arctic_ice' ? 'ice' : 'mud',
+				x: fx,
+				y: fy + 2,
+				scale: 1.1
+			});
+		} else {
+			props.push({ type: 'barrel', x: fx, y: fy - 28 });
+		}
+	}
+
+	return { terrain, bridges, seesaws, props, endX, endY: lastY, biome };
+}
