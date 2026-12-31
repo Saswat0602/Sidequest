@@ -100,4 +100,70 @@ describe('TorqueTrialsSimulation 240Hz suspension, props, flips & rules', () => 
 		for (let i = 0; i < 60; i += 1) sRev.step({ gas: false, brake: true }, FIXED_DT);
 		expect(sRev.chassis.vx).toBeLessThan(-100);
 	});
+
+	it('handles fuel drain, Out-of-Fuel rescue & fail, Shield save, Turbo free burn, and zero NaN', () => {
+		const base = getTorqueStage(0);
+		const fueledStage = {
+			...base,
+			pickups: [
+				{ kind: 'coin_25' as const, x: 260, y: 380 },
+				{ kind: 'turbo' as const, x: 340, y: 380 },
+				{ kind: 'shield' as const, x: 420, y: 380 },
+				{ kind: 'fuel_can' as const, x: 1_500, y: 380 }
+			]
+		};
+		const sim = new TorqueTrialsSimulation(fueledStage);
+		sim.loadStage(fueledStage, 'campaign', 'buggy_mk1', null, 'playing');
+		sim.fuel = 1;
+		sim.step({ gas: true, brake: false }, FIXED_DT);
+		expect(sim.fuel).toBeLessThan(1);
+
+		// Empty fuel without momentum stops into out_of_fuel
+		sim.fuel = 0;
+		sim.chassis.vx = 0;
+		sim.chassis.vy = 0;
+		for (let i = 0; i < 120; i += 1) {
+			sim.step({ gas: true, brake: false }, FIXED_DT);
+			if (sim.phase !== 'playing') break;
+		}
+		expect(sim.phase).toBe('out_of_fuel');
+
+		// Turbo burns zero fuel and boosts speed; Shield saves a roof impact upright
+		const isolatedStage = {
+			...base,
+			pickups: [{ kind: 'coin_25' as const, x: 1_800, y: 380 }]
+		};
+		sim.loadStage(isolatedStage, 'campaign', 'buggy_mk1', null, 'playing');
+		sim.powerups.turbo = 4.0;
+		sim.fuel = 55;
+		for (let i = 0; i < 60; i += 1) {
+			sim.step({ gas: false, brake: false }, FIXED_DT);
+		}
+		expect(sim.fuel).toBeCloseTo(55, 2);
+		expect(sim.powerups.turbo).toBeLessThan(3.1);
+		expect(Number.isFinite(sim.chassis.x)).toBe(true);
+		expect(Number.isFinite(sim.chassis.y)).toBe(true);
+
+		sim.powerups.shield = 8.0;
+		sim.chassis.angle = Math.PI;
+		sim.chassis.y = 408;
+		const ev = sim.step({ gas: false, brake: false }, FIXED_DT);
+		expect(ev.shieldSaved).toBe(true);
+		expect(sim.powerups.shield).toBe(0);
+		expect(sim.phase).toBe('playing');
+
+		// Fuel coasting rescue onto a Fuel Can restores tank and throttle
+		const rescueStage = {
+			...base,
+			pickups: [{ kind: 'fuel_can' as const, x: 420, y: 360 }]
+		};
+		sim.loadStage(rescueStage, 'campaign', 'buggy_mk1', null, 'playing');
+		sim.fuel = 0;
+		sim.chassis.x = 415;
+		sim.chassis.y = 360;
+		const evRescue = sim.step({ gas: false, brake: false }, FIXED_DT);
+		expect(evRescue.fuelRefilled).toBe(true);
+		expect(sim.fuel).toBe(100);
+		expect(sim.phase).toBe('playing');
+	});
 });

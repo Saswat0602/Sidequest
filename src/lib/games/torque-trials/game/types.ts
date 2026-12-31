@@ -233,6 +233,13 @@ export interface TorqueInputState {
 	brake: boolean;
 }
 
+export interface TorqueActivePowerups {
+	readonly turbo: number;
+	readonly magnet: number;
+	readonly shield: number;
+	readonly eco_fuel: number;
+}
+
 export interface TorqueFrameEvents {
 	bottomOut: boolean;
 	compress: boolean;
@@ -246,6 +253,15 @@ export interface TorqueFrameEvents {
 	checkpoint: boolean;
 	flipComplete: boolean;
 	airtimeWhoosh: boolean;
+	coinCollected: boolean;
+	coinValue: number;
+	fuelRefilled: boolean;
+	lowFuel: boolean;
+	powerupCollected: TorquePowerupKind | null;
+	shieldSaved: boolean;
+	milestone: boolean;
+	bestDistanceCrossed: boolean;
+	outOfFuel: boolean;
 	crashed: boolean;
 	finished: boolean;
 	shakeMag: number;
@@ -257,20 +273,30 @@ export interface TorqueHudSnapshot {
 	readonly mode: TorqueMode;
 	readonly stageIndex: number;
 	readonly stageTitle: string;
+	readonly biome: TorqueBiomeId;
 	readonly difficulty: TorqueStageDef['difficulty'];
 	readonly bgmKey: TorqueStageDef['bgmKey'];
 	readonly progressPct: number;
 	readonly meters: number;
+	readonly finishMeters: number;
+	readonly bestDistanceTarget: number;
+	readonly nextFuelDistMeters: number | null;
 	readonly elapsedSec: number;
 	readonly parTimeSec: number;
 	readonly goldTimeSec: number;
 	readonly speedKmh: number;
 	readonly rpmRatio: number;
 	readonly skidding: boolean;
+	readonly fuelPct: number;
+	readonly lowFuel: boolean;
+	readonly coins: number;
+	readonly coinBreakdown: TorqueStuntBreakdown;
+	readonly activePowerups: TorqueActivePowerups;
 	readonly flipsLanded: number;
 	readonly airtimeBestSec: number;
 	readonly starsEarned: number;
 	readonly usedCheckpoint: boolean;
+	readonly neckDanger: boolean;
 	readonly selectedVehicleId: VehicleId;
 }
 
