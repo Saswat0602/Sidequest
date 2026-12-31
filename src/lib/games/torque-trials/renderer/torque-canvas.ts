@@ -49,9 +49,9 @@ export class TorqueCanvasRenderer {
 
 	public resetCamera(sim: TorqueTrialsSimulation): void {
 		const c = sim.chassis;
-		this.camX = c.x + clamp(c.vx * 0.45, -80, 260);
-		this.camY = clamp(c.y - 45, 220, 440);
-		this.camZoom = 1;
+		this.camX = c.x + clamp(c.vx * 0.45, -80, 320);
+		this.camY = c.y - 60;
+		this.camZoom = 0.96;
 		this.shakeMag = 0;
 		this.shakeTimer = 0;
 	}
@@ -96,17 +96,17 @@ export class TorqueCanvasRenderer {
 		const frontWY = c.front.prevWorldY + (c.front.worldY - c.front.prevWorldY) * t;
 		const frontRot = c.front.prevRot + (c.front.rot - c.front.prevRot) * t;
 
-		const lookAhead = clamp(c.vx * 0.42, -80, 260);
+		const lookAhead = clamp(c.vx * 0.46, -110, 340);
 		const targetX = rx + lookAhead;
-		const targetY = clamp(ry - 45, 220, 440);
-		const speedFactor = clamp(Math.abs(c.vx) / 760, 0, 1);
-		const airFactor = clamp(c.airtime / 1.2, 0, 1);
-		const targetZoom = clamp(1.0 - Math.max(speedFactor * 0.18, airFactor * 0.24), 0.74, 1.0);
+		const targetY = ry - 60 + clamp(c.vy * 0.14, -95, 70);
+		const speedFactor = clamp(Math.abs(c.vx) / 960, 0, 1);
+		const airFactor = clamp(c.airtime / 1.15, 0, 1);
+		const targetZoom = clamp(1.0 - Math.max(speedFactor * 0.3, airFactor * 0.38), 0.62, 1.0);
 
-		const camLerp = 1 - Math.exp(-10 * dt);
+		const camLerp = 1 - Math.exp(-9.5 * dt);
 		this.camX += (targetX - this.camX) * camLerp;
-		this.camY += (targetY - this.camY) * camLerp;
-		this.camZoom += (targetZoom - this.camZoom) * (1 - Math.exp(-4.5 * dt));
+		this.camY += (targetY - this.camY) * (1 - Math.exp(-6.8 * dt));
+		this.camZoom += (targetZoom - this.camZoom) * (1 - Math.exp(-4.2 * dt));
 
 		let sx = 0;
 		let sy = 0;

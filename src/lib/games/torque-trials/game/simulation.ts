@@ -8,9 +8,11 @@ import {
 	TORQUE_GHOST_SAMPLE_STRIDE,
 	TORQUE_PARTICLE_POOL_CAP,
 	TORQUE_PHYSICS_SUBSTEPS,
+	TORQUE_PIXELS_PER_METER,
 	TORQUE_POPUP_POOL_CAP,
 	TORQUE_ROOF_TIMEOUT_SEC,
 	TORQUE_ROOF_UPSIDE_DOWN_RAD,
+	TORQUE_SPEED_CAP_PX,
 	TORQUE_SUB_DT
 } from '#lib/games/torque-trials/game/constants.js';
 import { computeTorqueStars } from '#lib/games/torque-trials/game/rules.js';
@@ -128,6 +130,9 @@ export class TorqueTrialsSimulation {
 
 	public elapsedSec = 0;
 	public flipsLanded = 0;
+	public headAngle = 0;
+	public headAngVel = 0;
+	public landingSquash = 0;
 	public airtimeBestSec = 0;
 	public starsEarned = 0;
 	public usedCheckpoint = false;
@@ -250,6 +255,9 @@ export class TorqueTrialsSimulation {
 		this.usedCheckpoint = false;
 		this.elapsedSec = 0;
 		this.flipsLanded = 0;
+		this.headAngle = 0;
+		this.headAngVel = 0;
+		this.landingSquash = 0;
 		this.airtimeBestSec = 0;
 		this.starsEarned = 0;
 		this.maxMeters = 0;
@@ -293,6 +301,9 @@ export class TorqueTrialsSimulation {
 		c.angle = 0;
 		c.prevAngle = 0;
 		c.angVel = 0;
+		this.headAngle = 0;
+		this.headAngVel = 0;
+		this.landingSquash = 0;
 		c.wheelSpeed = 0;
 		c.airtime = 0;
 		c.airAngleAccum = 0;
@@ -416,7 +427,7 @@ export class TorqueTrialsSimulation {
 		const groundedCount = (c.rear.grounded ? 1 : 0) + (c.front.grounded ? 1 : 0);
 
 		if (groundedCount === 0) {
-			const airBack = input.gas ? -veh.airPitchBackTorque * 0.22 : 0;
+			const airBack = input.gas ? -veh.airPitchBackTorque * 0.2 : 0;
 			const airFwd = input.brake ? veh.airPitchForwardTorque * 0.22 : 0;
 			c.angVel += ((airBack + airFwd) / veh.momentOfInertia) * subDt;
 			c.airtime += subDt;
@@ -477,18 +488,24 @@ export class TorqueTrialsSimulation {
 			c.vx *= Math.max(0, 1 - 0.1 * subDt);
 		}
 
-		// Angular damping + speed clamping for rock-solid feel
+		// Angular damping + speed clamping for rock-solid high-speed feel
 		c.angVel *= Math.pow(
 			groundedCount > 0 ? veh.angularDamping * 0.96 : veh.angularDamping,
 			subDt * 60
 		);
-		c.angVel = clamp(c.angVel, -6.5, 6.5);
-		c.vx = clamp(c.vx, -280, 960);
-		c.vy = clamp(c.vy, -820, 920);
+		c.angVel = clamp(c.angVel, -7.2, 7.2);
+		c.vx = clamp(c.vx, -360, TORQUE_SPEED_CAP_PX);
+		c.vy = clamp(c.vy, -1050, 1050);
 
 		c.x = Math.max(48, c.x + c.vx * subDt);
 		c.y += c.vy * subDt;
 		c.angle += c.angVel * subDt;
+
+		// Spring-damped driver helmet bobble reacts to acceleration & landings
+		const accelImpulse = (input.gas ? -1.4 : 0) + (input.brake ? 1.2 : 0) - c.angVel * 0.35;
+		this.headAngVel += (-this.headAngle * 42 - this.headAngVel * 7.5 + accelImpulse * 4.5) * subDt;
+		this.headAngle = clamp(this.headAngle + this.headAngVel * subDt, -0.55, 0.55);
+		if (this.landingSquash > 0) this.landingSquash = Math.max(0, this.landingSquash - subDt * 4.2);
 
 		const wheelDelta = (c.vx / veh.wheelRadius) * subDt;
 		c.rear.rot += wheelDelta;
@@ -570,6 +587,7 @@ export class TorqueTrialsSimulation {
 			const pen = dist < veh.wheelRadius ? veh.wheelRadius - dist : 0;
 			if (pen > 0) c.y -= pen * 0.6;
 			if (c.vy > 180) {
+				this.landingSquash = clamp(c.vy / 720, 0.12, 0.45);
 				c.vy *= 0.25;
 				this.events.bottomOut = true;
 				this.events.shakeMag = Math.max(this.events.shakeMag, 4.5);
@@ -578,11 +596,12 @@ export class TorqueTrialsSimulation {
 			}
 		}
 
-		// Bridge & Seesaw reaction
+		// Bridge & Seesaw reaction (fast crossings still crack & snap timber behind the rig)
 		if (this.hitScratch.bridgePlankIdx >= 0) {
 			const plank = this.planks[this.hitScratch.bridgePlankIdx];
 			plank.loadTimer += subDt;
-			if (!plank.creaked && plank.loadTimer >= plank.breakDelaySec * 0.35) {
+			const creakAt = Math.min(0.08, plank.breakDelaySec * 0.2);
+			if (!plank.creaked && plank.loadTimer >= creakAt) {
 				plank.creaked = true;
 				this.events.bridgeCreak = true;
 			}
@@ -598,42 +617,44 @@ export class TorqueTrialsSimulation {
 			ss.angVel += this.hitScratch.seesawArm * springF * 0.00018 * subDt;
 		}
 
-		// Traction & drive/brake forces (punchy acceleration, smooth top-speed taper)
+		// Punchy Hill Climb drive/brake forces (strong low/mid pull, smooth top-end roll-off)
 		const surf = SURFACE_PHYSICS[wheel.surface];
 		const tx = -this.hitScratch.ny;
 		const ty = this.hitScratch.nx;
 		const isDriven = veh.driveType === 'AWD' || localMountX < 0;
 		const throttle = (input.gas ? 1 : 0) - (input.brake ? 1 : 0);
 		if (isDriven && throttle !== 0) {
-			const maxFwdSpeed = Math.min(580, veh.maxWheelAngularSpeed * veh.wheelRadius * 0.54);
+			const maxFwdSpeed = veh.maxForwardSpeed;
 			const baseAccel =
 				((throttle > 0 ? veh.engineTorque : veh.brakeTorque) / veh.wheelRadius) *
-				(veh.driveType === 'AWD' ? 7.6 : 11.2);
+				(veh.driveType === 'AWD' ? 8.2 : 12.6);
+			const grip = surf.friction * veh.gripMultiplier;
 			const speedAlong = c.vx * tx + c.vy * ty;
 			let driveAccel: number;
 			if (throttle > 0) {
-				const taper = clamp(1 - Math.max(0, speedAlong) / maxFwdSpeed, 0.08, 1);
-				driveAccel = baseAccel * surf.friction * taper;
-				// Subtle launch squat without flipping backward
-				c.angVel -= (localMountX < 0 ? 0.35 : 0.16) * subDt;
+				const ratio = clamp(Math.max(0, speedAlong) / Math.max(1, maxFwdSpeed), 0, 1);
+				const taper =
+					ratio <= 0.55 ? 1.0 : clamp(1 - Math.pow((ratio - 0.55) / 0.45, 1.35), 0.06, 1);
+				driveAccel = baseAccel * grip * taper;
+				// Subtle launch squat / wheelie lift for authentic Hill Climb feel
+				c.angVel -= (localMountX < 0 ? 0.36 : 0.14) * subDt;
 			} else if (speedAlong > 24) {
-				// Crisp braking from forward speed
-				driveAccel = -baseAccel * 1.45 * surf.friction;
-				c.angVel += 0.42 * subDt;
+				driveAccel = -baseAccel * 1.48 * grip;
+				c.angVel += 0.48 * subDt;
 			} else {
-				const revTaper = clamp(1 - Math.max(0, -speedAlong) / 240, 0, 1);
-				driveAccel = -baseAccel * 0.72 * surf.friction * revTaper;
-				c.angVel += 0.25 * subDt;
+				const revTaper = clamp(1 - Math.max(0, -speedAlong) / 310, 0, 1);
+				driveAccel = -baseAccel * 0.78 * grip * revTaper;
+				c.angVel += 0.28 * subDt;
 			}
 			c.vx += ((tx * driveAccel) / veh.mass) * subDt;
 			c.vy += ((ty * driveAccel) / veh.mass) * subDt;
-			if (Math.abs(c.vx) > 40 && surf.friction < 0.7) wheel.slipping = true;
+			if (Math.abs(c.vx) > 40 && surf.friction < 0.78) wheel.slipping = true;
 			if (Math.abs(c.vx) > 75 && Math.floor(this.elapsedSec * 60) % 4 === 0) {
 				this.spawnParticle(mountX - tx * 16, this.hitScratch.y - 4, -tx * 65, -40, 8, 'dust');
 			}
 		}
 		if (surf.boostImpulse > 0 && c.boostTimer <= 0) {
-			c.vx = Math.min(880, Math.max(c.vx + tx * surf.boostImpulse, 560));
+			c.vx = Math.min(TORQUE_SPEED_CAP_PX, Math.max(c.vx + tx * surf.boostImpulse, 640));
 			c.vy += ty * surf.boostImpulse * 0.35;
 			c.boostTimer = 0.52;
 			this.events.boostPad = true;
@@ -875,7 +896,7 @@ export class TorqueTrialsSimulation {
 			elapsedSec: this.elapsedSec,
 			parTimeSec: this.stage.parTimeSec,
 			goldTimeSec: this.stage.goldTimeSec,
-			speedKmh: Math.round(Math.abs(this.chassis.vx) * 0.22),
+			speedKmh: Math.round((Math.abs(this.chassis.vx) / TORQUE_PIXELS_PER_METER) * 3.6),
 			rpmRatio,
 			skidding: this.chassis.rear.slipping || this.chassis.front.slipping,
 			flipsLanded: this.flipsLanded,

@@ -71,7 +71,7 @@ describe('TorqueTrialsSimulation 240Hz suspension, props, flips & rules', () => 
 			if (s1.chassis.vx > maxVx) maxVx = s1.chassis.vx;
 			if (s1.phase !== 'playing') break;
 		}
-		expect(maxVx).toBeGreaterThan(300);
+		expect(maxVx).toBeGreaterThan(560);
 		expect(s1.phase).toBe('finished');
 		expect(s1.elapsedSec).toBeLessThan(getTorqueStage(0).parTimeSec);
 
