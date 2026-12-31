@@ -135,23 +135,42 @@ export class TorqueTrialsGame implements PlayableGame {
 		});
 	}
 
+	private isStageUnlocked(index: number): boolean {
+		if (index <= 0) return true;
+		const prev = TORQUE_CAMPAIGN_STAGES[index - 1];
+		if (!prev) return false;
+		return (this.saveState.stageRecords[prev.stageId]?.stars ?? 0) >= 1;
+	}
+
 	private startStage(mode: TorqueMode, stageIndex: number): void {
+		const safeIndex =
+			mode === 'campaign' && !this.isStageUnlocked(stageIndex) ? 0 : Math.max(0, stageIndex);
+		if (mode === 'campaign' && !this.isStageUnlocked(stageIndex)) {
+			this.purchaseStatus = `Clear Stage ${stageIndex} to unlock that course.`;
+			this.syncUi();
+			return;
+		}
+		const activeVehicle: VehicleId = this.saveState.unlockedVehicles.includes(
+			this.saveState.selectedVehicleId
+		)
+			? this.saveState.selectedVehicleId
+			: 'buggy_mk1';
 		this.audio.unlock();
 		this.inputCtrl.clear();
 		this.ui?.clearPedalVisuals();
 		this.currentMode = mode;
-		this.currentStageIndex = stageIndex;
+		this.currentStageIndex = safeIndex;
 		this.endHandled = false;
 		this.purchaseStatus = null;
 		this.accumulator.reset();
 		const gen = ++this.runGen;
 		const stage =
-			mode === 'endless' ? buildEndlessTorqueStage(this.endlessSeed) : getTorqueStage(stageIndex);
-		const upgrades = this.saveState.upgrades[this.saveState.selectedVehicleId];
+			mode === 'endless' ? buildEndlessTorqueStage(this.endlessSeed) : getTorqueStage(safeIndex);
+		const upgrades = this.saveState.upgrades[activeVehicle];
 		this.sim.loadStage(
 			stage,
 			mode,
-			this.saveState.selectedVehicleId,
+			activeVehicle,
 			null,
 			'playing',
 			upgrades,
@@ -457,6 +476,11 @@ export class TorqueTrialsGame implements PlayableGame {
 					this.startStage('endless', 0);
 				},
 				onSelectVehicle: (id) => {
+					if (!this.saveState.unlockedVehicles.includes(id)) {
+						this.purchaseStatus = `${VEHICLE_PROFILES[id].name} is locked. Earn ${VEHICLE_PROFILES[id].unlockStars}★ or unlock with coins.`;
+						this.syncUi();
+						return;
+					}
 					this.audio.playUiClick();
 					this.purchaseStatus = null;
 					this.persistSave({ ...this.saveState, selectedVehicleId: id });

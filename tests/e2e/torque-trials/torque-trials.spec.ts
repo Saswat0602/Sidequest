@@ -33,17 +33,26 @@ test.describe('Torque Trials (Hill Climb Overhaul)', () => {
 		await page.getByTestId('play-game-torque-trials').click();
 
 		const guestBtn = page.getByTestId('guest-continue-btn');
-		if (await guestBtn.isVisible({ timeout: 2_500 }).catch(() => false)) {
+		const menu = page.getByTestId('tt-menu');
+		const winner = await Promise.race([
+			menu.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'menu' as const),
+			guestBtn.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'guest' as const)
+		]);
+		if (winner === 'guest') {
 			await guestBtn.click();
 		}
-		await expect(page.getByTestId('tt-menu')).toBeVisible({ timeout: 15_000 });
+		await expect(menu).toBeVisible({ timeout: 15_000 });
 
-		// Verify 4-rig Garage & 4 upgrade tracks
+		// Verify 4-rig Garage: locked rig previews cleanly without equipping & disables upgrades
 		await page.getByTestId('tt-tab-garage').click();
 		await expect(page.getByTestId('tt-rig-buggy_mk1')).toBeVisible();
 		await expect(page.getByTestId('tt-rig-monster_rig')).toBeVisible();
 		await expect(page.getByTestId('tt-upgrade-engine')).toBeVisible();
 		await expect(page.getByTestId('tt-upgrade-fuel')).toBeVisible();
+		await page.getByTestId('tt-rig-monster_rig').click();
+		await expect(page.getByTestId('tt-unlock-monster_rig')).toBeVisible();
+		await expect(page.getByTestId('tt-upgrade-engine')).toBeDisabled();
+		await page.getByTestId('tt-rig-buggy_mk1').click();
 
 		// Force touch pedals on fine-pointer desktop to verify tactile controls render cleanly
 		await page.getByTestId('tt-touch-btn').click();
@@ -55,6 +64,7 @@ test.describe('Torque Trials (Hill Climb Overhaul)', () => {
 		});
 		await page.getByTestId('tt-tab-stages').click();
 		await expect(page.getByTestId('tt-stage-0')).toBeVisible();
+		await expect(page.getByTestId('tt-stage-1')).toBeDisabled();
 		await page.evaluate(() => {
 			document.documentElement.dataset.theme = 'night';
 		});
@@ -123,7 +133,7 @@ test.describe('Torque Trials (Hill Climb Overhaul)', () => {
 		const errors = trackRuntimeErrors(page);
 		for (let i = 0; i < 5; i += 1) {
 			await openTorqueTrialsAsGuest(page);
-			await page.getByTestId('tt-stage-1').click();
+			await page.getByTestId('tt-stage-0').click();
 			await expect(page.getByTestId('tt-hud')).toBeVisible();
 			await page.keyboard.down('ArrowRight');
 			await page.waitForTimeout(180);

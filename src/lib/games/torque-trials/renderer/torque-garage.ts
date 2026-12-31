@@ -21,12 +21,14 @@ export interface TorqueGarageState {
 	readonly coins: number;
 	readonly totalStars: number;
 	readonly selectedVehicleId: VehicleId;
+	readonly previewVehicleId: VehicleId;
 	readonly unlockedVehicles: readonly VehicleId[];
 	readonly upgrades: Readonly<Record<VehicleId, TorqueVehicleUpgrades>>;
 	readonly purchaseStatus: string | null;
 }
 
 export interface TorqueGarageCallbacks {
+	readonly onPreviewVehicle: (id: VehicleId) => void;
 	readonly onSelectVehicle: (id: VehicleId) => void;
 	readonly onBuyVehicle: (id: VehicleId) => void;
 	readonly onBuyUpgrade: (vehicleId: VehicleId, key: TorqueUpgradeKey) => void;
@@ -44,46 +46,51 @@ export function renderTorqueGarage(
 ): void {
 	container.textContent = '';
 
-	// Vehicle selector strip (flat tabs + hairline bottom divider)
+	// Vehicle selector strip: clicking ANY tab previews it; only unlocked rigs can be equipped
 	const rigStrip = document.createElement('div');
 	rigStrip.className = 'tt-rig-strip';
 	for (let i = 0; i < VEHICLE_ORDER.length; i += 1) {
 		const id = VEHICLE_ORDER[i];
 		const veh = VEHICLE_PROFILES[id];
 		const unlocked = state.unlockedVehicles.includes(id);
-		const active = state.selectedVehicleId === id;
+		const equipped = state.selectedVehicleId === id;
+		const previewing = state.previewVehicleId === id;
 		const btn = document.createElement('button');
 		btn.type = 'button';
-		btn.className = `tt-rig-tab${active ? ' active' : ''}`;
+		btn.className = `tt-rig-tab${previewing ? ' active' : ''}${unlocked ? '' : ' locked'}`;
 		btn.dataset.vehicle = id;
 		btn.dataset.testid = `tt-rig-${id}`;
-		btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+		btn.dataset.locked = unlocked ? 'false' : 'true';
+		btn.setAttribute('aria-pressed', previewing ? 'true' : 'false');
 		const thumb = document.createElement('img');
 		thumb.src = sprites.bitmaps[veh.chassisSprite as TorqueSpriteKey].toDataURL();
 		thumb.alt = veh.name;
 		const name = document.createElement('span');
-		name.textContent = unlocked ? veh.name.split(' ')[0] : `🔒 ${veh.name.split(' ')[0]}`;
+		const shortName = veh.name.split(' ')[0];
+		name.textContent = equipped ? `${shortName} ✓` : unlocked ? shortName : `🔒 ${shortName}`;
 		btn.append(thumb, name);
 		btn.addEventListener('click', (e) => {
 			blurClick(e);
-			if (unlocked) cb.onSelectVehicle(id);
-			else cb.onBuyVehicle(id);
+			cb.onPreviewVehicle(id);
+			if (unlocked && id !== state.selectedVehicleId) cb.onSelectVehicle(id);
 		});
 		rigStrip.appendChild(btn);
 	}
 	container.appendChild(rigStrip);
 
-	const activeId = state.selectedVehicleId;
+	const activeId = state.previewVehicleId;
+	const isUnlocked = state.unlockedVehicles.includes(activeId);
+	const isEquipped = state.selectedVehicleId === activeId;
 	const baseVeh = VEHICLE_PROFILES[activeId];
 	const ranks = state.upgrades[activeId];
 	const eff = computeEffectiveVehicle(baseVeh, ranks);
 	const bars = computeStatBars(eff);
 
-	// Selected rig header + live stat bars
+	// Selected / previewed rig header + live stat bars
 	const header = document.createElement('div');
 	header.className = 'tt-garage-head';
 	const previewWrap = document.createElement('div');
-	previewWrap.className = 'tt-garage-preview';
+	previewWrap.className = `tt-garage-preview${isUnlocked ? '' : ' locked'}`;
 	const img = document.createElement('img');
 	img.src = sprites.bitmaps[baseVeh.chassisSprite as TorqueSpriteKey].toDataURL();
 	img.alt = baseVeh.name;
@@ -93,7 +100,11 @@ export function renderTorqueGarage(
 	meta.className = 'tt-garage-meta';
 	const hTitle = document.createElement('div');
 	hTitle.className = 'tt-card-title';
-	hTitle.textContent = `${baseVeh.name} · ${baseVeh.driveType}`;
+	hTitle.textContent = isEquipped
+		? `${baseVeh.name} · ${baseVeh.driveType} · Equipped`
+		: isUnlocked
+			? `${baseVeh.name} · ${baseVeh.driveType}`
+			: `🔒 ${baseVeh.name} · Locked`;
 	const hDesc = document.createElement('div');
 	hDesc.className = 'tt-card-meta';
 	hDesc.textContent = baseVeh.desc;
@@ -125,6 +136,38 @@ export function renderTorqueGarage(
 	}
 	meta.append(hTitle, hDesc, stats);
 	header.append(previewWrap, meta);
+
+	// Locked vehicle unlock action right beside the preview (cannot equip while locked!)
+	if (!isUnlocked) {
+		const unlockBox = document.createElement('div');
+		unlockBox.className = 'tt-unlock-box';
+		const req = document.createElement('div');
+		req.className = 'tt-card-meta';
+		req.textContent = `Earn ${baseVeh.unlockStars}★ (${state.totalStars}/${baseVeh.unlockStars}) or buy now`;
+		const buyBtn = document.createElement('button');
+		buyBtn.type = 'button';
+		buyBtn.className = 'tt-btn tt-btn-primary';
+		buyBtn.dataset.testid = `tt-unlock-${activeId}`;
+		buyBtn.textContent = `Unlock · ${baseVeh.unlockCoins.toLocaleString()} ¢`;
+		buyBtn.disabled = state.coins < baseVeh.unlockCoins;
+		buyBtn.addEventListener('click', (e) => {
+			blurClick(e);
+			cb.onBuyVehicle(activeId);
+		});
+		unlockBox.append(req, buyBtn);
+		header.appendChild(unlockBox);
+	} else if (!isEquipped) {
+		const equipBtn = document.createElement('button');
+		equipBtn.type = 'button';
+		equipBtn.className = 'tt-btn tt-btn-primary';
+		equipBtn.dataset.testid = `tt-equip-${activeId}`;
+		equipBtn.textContent = 'Equip Rig';
+		equipBtn.addEventListener('click', (e) => {
+			blurClick(e);
+			cb.onSelectVehicle(activeId);
+		});
+		header.appendChild(equipBtn);
+	}
 	container.appendChild(header);
 
 	if (state.purchaseStatus) {
@@ -136,7 +179,7 @@ export function renderTorqueGarage(
 		container.appendChild(status);
 	}
 
-	// Flat hairline upgrade list (divide-y, zero nested boxes)
+	// Flat hairline upgrade list (disabled cleanly while previewing a locked rig)
 	const list = document.createElement('div');
 	list.className = 'tt-upgrade-list';
 	for (let i = 0; i < UPGRADE_KEYS.length; i += 1) {
@@ -171,7 +214,10 @@ export function renderTorqueGarage(
 		buyBtn.className = 'tt-btn tt-btn-primary tt-buy-btn';
 		buyBtn.dataset.upgrade = key;
 		buyBtn.dataset.testid = `tt-upgrade-${key}`;
-		if (cost === null) {
+		if (!isUnlocked) {
+			buyBtn.textContent = 'Locked';
+			buyBtn.disabled = true;
+		} else if (cost === null) {
 			buyBtn.textContent = 'MAX';
 			buyBtn.disabled = true;
 		} else {
@@ -180,44 +226,11 @@ export function renderTorqueGarage(
 		}
 		buyBtn.addEventListener('click', (e) => {
 			blurClick(e);
-			cb.onBuyUpgrade(activeId, key);
+			if (isUnlocked) cb.onBuyUpgrade(activeId, key);
 		});
 
 		row.append(info, buyBtn);
 		list.appendChild(row);
 	}
 	container.appendChild(list);
-
-	// Locked vehicle coin-unlock shelf (only shown if any rig is still locked)
-	const locked = VEHICLE_ORDER.filter((id) => !state.unlockedVehicles.includes(id));
-	if (locked.length > 0) {
-		const lockHead = document.createElement('div');
-		lockHead.className = 'tt-kicker';
-		lockHead.style.marginTop = '10px';
-		lockHead.textContent = 'Unlock Vehicles (Stars OR Coins)';
-		container.appendChild(lockHead);
-		const lockList = document.createElement('div');
-		lockList.className = 'tt-upgrade-list';
-		for (let i = 0; i < locked.length; i += 1) {
-			const id = locked[i];
-			const veh = VEHICLE_PROFILES[id];
-			const row = document.createElement('div');
-			row.className = 'tt-upgrade-row';
-			const info = document.createElement('div');
-			info.className = 'tt-upgrade-info';
-			info.innerHTML = `<div class="tt-card-title">${veh.name}</div><div class="tt-card-meta">Unlock at ${veh.unlockStars}★ or buy with coins</div>`;
-			const buy = document.createElement('button');
-			buy.type = 'button';
-			buy.className = 'tt-btn';
-			buy.textContent = `${veh.unlockCoins.toLocaleString()} ¢`;
-			buy.disabled = state.coins < veh.unlockCoins;
-			buy.addEventListener('click', (e) => {
-				blurClick(e);
-				cb.onBuyVehicle(id);
-			});
-			row.append(info, buy);
-			lockList.appendChild(row);
-		}
-		container.appendChild(lockList);
-	}
 }

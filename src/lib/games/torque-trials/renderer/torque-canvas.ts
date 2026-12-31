@@ -524,8 +524,8 @@ export class TorqueCanvasRenderer {
 		ctx.rotate(sim.headAngle);
 		if (sim.stunts.neckDanger) {
 			ctx.beginPath();
-			ctx.arc(0, 0, 20, 0, Math.PI * 2);
-			ctx.strokeStyle = 'rgba(224,90,85,0.78)';
+			ctx.arc(0, 0, 21, 0, Math.PI * 2);
+			ctx.strokeStyle = 'rgba(224,90,85,0.86)';
 			ctx.lineWidth = 3;
 			ctx.stroke();
 		}
@@ -566,6 +566,52 @@ export class TorqueCanvasRenderer {
 		ctx.rotate(frontRot);
 		ctx.drawImage(wheelImg, -r, -r, r * 2, r * 2);
 		ctx.restore();
+
+		// World-space LOW FUEL / EMPTY / NECK! badges right above the car so eyes stay on the road
+		if (sim.phase === 'playing') {
+			const showEmpty = sim.pickups.length > 0 && sim.fuel <= 0;
+			const showLow = sim.pickups.length > 0 && !showEmpty && sim.fuel <= 25;
+			if (showEmpty || showLow) {
+				const pulse = this.reducedMotion
+					? 1
+					: 0.72 + Math.abs(Math.sin(this.animTime * 8.5)) * 0.28;
+				ctx.save();
+				ctx.globalAlpha = pulse;
+				const label = showEmpty ? 'EMPTY! COASTING' : `LOW FUEL ${Math.round(sim.fuel)}%`;
+				ctx.font = '900 13px system-ui, sans-serif';
+				const w = ctx.measureText(label).width + 18;
+				const bx = rx - w * 0.5;
+				const by = ry - 94;
+				ctx.fillStyle = showEmpty ? '#7a1917' : '#b92b27';
+				ctx.beginPath();
+				ctx.roundRect(bx, by, w, 24, 12);
+				ctx.fill();
+				ctx.strokeStyle = '#ffd5d3';
+				ctx.lineWidth = 1.5;
+				ctx.stroke();
+				ctx.fillStyle = '#fff';
+				ctx.textAlign = 'center';
+				ctx.fillText(label, rx, by + 16);
+				ctx.restore();
+			} else if (sim.stunts.neckDanger) {
+				ctx.save();
+				ctx.font = '900 12px system-ui, sans-serif';
+				const label = '⚠ TILT!';
+				const w = ctx.measureText(label).width + 14;
+				const by = ry - 92;
+				ctx.fillStyle = 'rgba(20,20,19,0.88)';
+				ctx.beginPath();
+				ctx.roundRect(rx - w * 0.5, by, w, 22, 11);
+				ctx.fill();
+				ctx.strokeStyle = '#e06863';
+				ctx.lineWidth = 1.5;
+				ctx.stroke();
+				ctx.fillStyle = '#f2b2ae';
+				ctx.textAlign = 'center';
+				ctx.fillText(label, rx, by + 15);
+				ctx.restore();
+			}
+		}
 	}
 
 	private drawParticles(ctx: CanvasRenderingContext2D, sim: TorqueTrialsSimulation): void {
@@ -630,7 +676,7 @@ export class TorqueCanvasRenderer {
 			ctx.stroke();
 		}
 		if (sim.phase === 'playing' && sim.pickups.length > 0 && sim.fuel <= 25) {
-			const alpha = this.reducedMotion ? 0.14 : 0.12 + Math.abs(Math.sin(this.animTime * 6)) * 0.16;
+			const alpha = this.reducedMotion ? 0.16 : 0.14 + Math.abs(Math.sin(this.animTime * 7)) * 0.2;
 			ctx.strokeStyle = `rgba(185,43,39,${alpha.toFixed(3)})`;
 			ctx.lineWidth = 14;
 			ctx.strokeRect(7, 7, this.cssW - 14, this.cssH - 14);

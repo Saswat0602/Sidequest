@@ -2,6 +2,7 @@ import { TORQUE_PIXELS_PER_METER } from '#lib/games/torque-trials/game/constants
 import { formatTorqueTime } from '#lib/games/torque-trials/game/rules.js';
 import { TORQUE_CAMPAIGN_STAGES } from '#lib/games/torque-trials/game/stages.js';
 import { BIOME_PRESETS } from '#lib/games/torque-trials/game/terrain-gen.js';
+import { VEHICLE_PROFILES } from '#lib/games/torque-trials/game/vehicles.js';
 import type {
 	TorqueHudSnapshot,
 	TorqueMode,
@@ -80,6 +81,7 @@ function injectStyles(): void {
 .tt-fuel-bar{height:8px;border-radius:999px;background:rgba(255,255,255,0.16);overflow:hidden;}
 [data-theme='day'] .tt-fuel-bar{background:rgba(20,20,19,0.14);}
 .tt-fuel-fill{height:100%;width:100%;background:#62b38a;transform-origin:left center;will-change:transform;}
+.tt-fuel-wrap[data-tier='mid'] .tt-fuel-fill{background:#d4ab4e;}
 .tt-fuel-wrap[data-low='true'] .tt-fuel-fill{background:#d44e49;}
 .tt-fuel-wrap[data-low='true'] .tt-fuel-head{color:#e06863;animation:tt-pulse 0.7s infinite alternate;}
 @keyframes tt-pulse{from{opacity:0.65}to{opacity:1}}
@@ -126,7 +128,14 @@ function injectStyles(): void {
 .tt-rig-strip{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--ka-border,#2c2c28);padding-bottom:10px;}
 .tt-rig-tab{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:8px;border:1px solid var(--ka-border,#2c2c28);background:transparent;color:inherit;font-size:12px;font-weight:700;cursor:pointer;}
 .tt-rig-tab.active{border-color:#a95826;background:rgba(169,88,38,0.16);}
+.tt-rig-tab.locked{opacity:0.72;border-style:dashed;}
 .tt-rig-tab img{height:22px;width:44px;object-fit:contain;pointer-events:none;}
+.tt-garage-preview.locked img{filter:grayscale(0.7) brightness(0.8);}
+.tt-unlock-box{display:flex;flex-direction:column;align-items:flex-end;gap:6px;}
+.tt-card.locked{opacity:0.64;border-style:dashed;}
+.tt-card.locked .tt-btn{opacity:0.55;}
+.tt-active-rig{grid-column:1 / -1;font-size:12px;font-weight:700;color:var(--ka-ink-muted,#b5b5ae);padding:2px 0;}
+.tt-unlock-banner{font-size:12px;font-weight:800;color:#62b38a;padding:4px 0;}
 .tt-garage-head{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--ka-border,#2c2c28);}
 .tt-garage-preview img{height:68px;max-width:155px;object-fit:contain;}
 .tt-garage-meta{flex:1;min-width:210px;display:flex;flex-direction:column;gap:6px;}
@@ -188,10 +197,12 @@ export class TorqueUi {
 	private readonly gasBtn: HTMLButtonElement;
 
 	private activeTab: 'stages' | 'garage' = 'stages';
+	private previewVehicleId: VehicleId | null = null;
 	private lastPhase = '';
 	private lastMode: TorqueMode = 'campaign';
 	private lastUiKey = '';
 	private lastPupKey = '';
+	private lastStageRecords: Readonly<Record<string, TorqueStageBest>> = {};
 
 	constructor(cb: TorqueUiCallbacks, sprites: BakedTorqueSprites) {
 		injectStyles();
@@ -429,7 +440,12 @@ export class TorqueUi {
 		this.keyHintEl.classList.toggle('tt-hidden', showPedals);
 
 		if (inMenu) {
-			const uiKey = `${this.activeTab}:${state.coins}:${state.totalStars}:${state.bestEndlessMeters}:${state.selectedVehicleId}:${state.unlockedVehicles.join(',')}:${JSON.stringify(state.upgrades)}:${state.shakeEnabled}:${state.touchMode}:${state.purchaseStatus ?? ''}`;
+			this.lastStageRecords = state.stageRecords;
+			const previewId = this.previewVehicleId ?? state.selectedVehicleId;
+			const recKey = Object.entries(state.stageRecords)
+				.map(([k, v]) => `${k}:${v.stars}:${v.bestTimeSec}`)
+				.join('|');
+			const uiKey = `${this.activeTab}:${state.coins}:${state.totalStars}:${state.bestEndlessMeters}:${state.selectedVehicleId}:${previewId}:${state.unlockedVehicles.join(',')}:${JSON.stringify(state.upgrades)}:${recKey}:${state.shakeEnabled}:${state.touchMode}:${state.purchaseStatus ?? ''}`;
 			if (uiKey !== this.lastUiKey) {
 				this.lastUiKey = uiKey;
 				this.coinsPill.textContent = `${state.coins.toLocaleString()} ¢`;
@@ -439,15 +455,29 @@ export class TorqueUi {
 				this.syncTabs();
 				if (this.activeTab === 'stages') this.renderStages(state);
 				else {
-					renderTorqueGarage(this.garageEl, state, this.sprites, {
-						onSelectVehicle: this.cb.onSelectVehicle,
-						onBuyVehicle: this.cb.onBuyVehicle,
-						onBuyUpgrade: this.cb.onBuyUpgrade
-					});
+					renderTorqueGarage(
+						this.garageEl,
+						{ ...state, previewVehicleId: previewId },
+						this.sprites,
+						{
+							onPreviewVehicle: (id) => {
+								this.previewVehicleId = id;
+								this.lastUiKey = '';
+								this.update(snap, state);
+							},
+							onSelectVehicle: (id) => {
+								this.previewVehicleId = id;
+								this.cb.onSelectVehicle(id);
+							},
+							onBuyVehicle: (id) => this.cb.onBuyVehicle(id),
+							onBuyUpgrade: this.cb.onBuyUpgrade
+						}
+					);
 				}
 			}
 		} else {
 			this.fuelWrap.dataset.low = snap.lowFuel ? 'true' : 'false';
+			this.fuelWrap.dataset.tier = snap.fuelPct <= 25 ? 'low' : snap.fuelPct <= 50 ? 'mid' : 'ok';
 			this.fuelPctEl.textContent = `${snap.fuelPct}%`;
 			this.fuelFill.style.transform = `scaleX(${Math.max(0, Math.min(1, snap.fuelPct / 100)).toFixed(3)})`;
 			this.valCoins.textContent = `${snap.coins.toLocaleString()} ¢`;
@@ -504,22 +534,34 @@ export class TorqueUi {
 		endless.appendChild(endBtn);
 		this.gridEl.appendChild(endless);
 
+		const equipped = VEHICLE_PROFILES[state.selectedVehicleId];
+		const eqUp = state.upgrades[state.selectedVehicleId];
+		const rigBar = document.createElement('div');
+		rigBar.className = 'tt-active-rig';
+		rigBar.textContent = `Active Rig: ${equipped.name} · ENG ${eqUp.engine} · SUS ${eqUp.suspension} · GRP ${eqUp.tyres} · FUL ${eqUp.fuel}`;
+		this.gridEl.appendChild(rigBar);
+
 		for (let i = 0; i < TORQUE_CAMPAIGN_STAGES.length; i += 1) {
 			const st = TORQUE_CAMPAIGN_STAGES[i];
+			const prevSt = i > 0 ? TORQUE_CAMPAIGN_STAGES[i - 1] : null;
+			const unlocked =
+				i === 0 || Boolean(prevSt && (state.stageRecords[prevSt.stageId]?.stars ?? 0) >= 1);
 			const rec = state.stageRecords[st.stageId];
 			const lenM = Math.round((st.finishX - st.spawn[0]) / TORQUE_PIXELS_PER_METER);
 			const biomeLbl = BIOME_PRESETS[st.biome ?? 'countryside'].label;
 			const card = document.createElement('div');
-			card.className = 'tt-card';
-			card.innerHTML = `<div class="tt-kicker">${biomeLbl} · ${lenM}m</div><div class="tt-card-title">${st.title}</div><div class="tt-card-meta">${rec ? `${rec.stars}★ · Best ${formatTorqueTime(rec.bestTimeSec)}` : `Par ${st.parTimeSec}s · Gold ${st.goldTimeSec}s`}</div>`;
+			card.className = `tt-card${unlocked ? '' : ' locked'}`;
+			card.dataset.locked = unlocked ? 'false' : 'true';
+			card.innerHTML = `<div class="tt-kicker">${unlocked ? `${biomeLbl} · ${lenM}m` : `🔒 Locked · ${biomeLbl}`}</div><div class="tt-card-title">${st.title}</div><div class="tt-card-meta">${unlocked ? (rec ? `${rec.stars}★ · Best ${formatTorqueTime(rec.bestTimeSec)}` : `Par ${st.parTimeSec}s · Gold ${st.goldTimeSec}s`) : `Clear Stage ${i} to unlock`}</div>`;
 			const play = document.createElement('button');
 			play.type = 'button';
-			play.className = 'tt-btn tt-btn-primary';
+			play.className = `tt-btn${unlocked ? ' tt-btn-primary' : ''}`;
 			play.dataset.testid = `tt-stage-${i}`;
-			play.textContent = rec ? 'Replay' : 'Drive →';
+			play.disabled = !unlocked;
+			play.textContent = unlocked ? (rec ? 'Replay' : 'Drive →') : 'Locked';
 			play.addEventListener('click', (e) => {
 				blurClick(e);
-				this.cb.onStartCampaign(i);
+				if (unlocked) this.cb.onStartCampaign(i);
 			});
 			card.appendChild(play);
 			this.gridEl.appendChild(card);
@@ -580,6 +622,17 @@ export class TorqueUi {
 			tot.innerHTML = `<span>Total Earned</span><span>+${bd.totalCoins.toLocaleString()} ¢</span>`;
 			br.appendChild(tot);
 			modal.appendChild(br);
+		}
+
+		if (snap.phase === 'finished' && snap.stageIndex < TORQUE_CAMPAIGN_STAGES.length - 1) {
+			const curSt = TORQUE_CAMPAIGN_STAGES[snap.stageIndex];
+			const nextSt = TORQUE_CAMPAIGN_STAGES[snap.stageIndex + 1];
+			if ((this.lastStageRecords[curSt.stageId]?.stars ?? 0) === 0) {
+				const ub = document.createElement('div');
+				ub.className = 'tt-unlock-banner';
+				ub.textContent = `🔓 Unlocked ${nextSt.title}!`;
+				modal.appendChild(ub);
+			}
 		}
 
 		const actions = document.createElement('div');
