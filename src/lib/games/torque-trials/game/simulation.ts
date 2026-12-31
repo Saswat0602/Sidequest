@@ -21,6 +21,11 @@ import {
 	TORQUE_TURBO_TORQUE_MULT
 } from '#lib/games/torque-trials/game/constants.js';
 import {
+	advanceEndlessStream,
+	initEndlessStreamState,
+	type EndlessStreamState
+} from '#lib/games/torque-trials/game/endless-stream.js';
+import {
 	stepPickups,
 	toRuntimePickup,
 	type PickupCollectResult
@@ -46,6 +51,7 @@ import type {
 	RuntimeProp,
 	RuntimeSeesaw,
 	TerrainHit,
+	TerrainPoint,
 	TorqueBiomeId,
 	TorqueFrameEvents,
 	TorqueHudSnapshot,
@@ -99,6 +105,7 @@ export class TorqueTrialsSimulation {
 	public seesaws: RuntimeSeesaw[] = [];
 	public props: RuntimeProp[] = [];
 	public pickups: RuntimePickup[] = [];
+	public activeTerrain: TerrainPoint[] = [];
 	public readonly fx = new TorqueFxPools();
 	public readonly particles: TorqueParticleSlot[];
 	public readonly popups: TorquePopupSlot[];
@@ -129,6 +136,9 @@ export class TorqueTrialsSimulation {
 	private airborneWhooshed = false;
 	private lowFuelWarned = false;
 	private emptyStopTimer = 0;
+	private activeGravity = 980;
+	private activeFuelDrainFactor = 1.0;
+	private endlessStream: EndlessStreamState = initEndlessStreamState('tt_endless_1', []);
 	private readonly hitScratch: TerrainHit = {
 		hit: false,
 		y: 0,
@@ -187,6 +197,10 @@ export class TorqueTrialsSimulation {
 		this.upgrades = upgrades;
 		this.effectiveVeh = computeEffectiveVehicle(VEHICLE_PROFILES[vehicleId], upgrades);
 		this.activeBiome = stage.biome ?? 'countryside';
+		this.activeGravity = stage.gravity;
+		this.activeFuelDrainFactor = stage.fuelDrainFactor ?? 1.0;
+		this.activeTerrain = stage.terrain.slice();
+		this.endlessStream = initEndlessStreamState(stage.stageId, this.activeTerrain);
 		this.ghostPlayback = ghostPlayback;
 		this.phase = startPhase;
 		this.bestDistanceTarget = Math.max(0, Math.floor(priorBestMeters));
@@ -309,10 +323,10 @@ export class TorqueTrialsSimulation {
 		c.front = makeWheel();
 		this.wasGrounded = true;
 		this.airborneWhooshed = false;
-		querySurfaceAt(x, y, this.stage.terrain, this.planks, this.seesaws, this.props, this.hitScratch);
+		querySurfaceAt(x, y, this.activeTerrain, this.planks, this.seesaws, this.props, this.hitScratch);
 		if (this.hitScratch.hit) {
 			const eqComp = clamp(
-				(veh.mass * this.stage.gravity) / (2 * Math.max(1, veh.springStiffness)),
+				(veh.mass * this.activeGravity) / (2 * Math.max(1, veh.springStiffness)),
 				0,
 				veh.suspensionMaxTravel * 0.55
 			);
@@ -374,6 +388,26 @@ export class TorqueTrialsSimulation {
 		}
 
 		this.stepPickupsAndMilestones(dt);
+		if (this.mode === 'endless') {
+			const res = advanceEndlessStream({
+				stream: this.endlessStream,
+				chassisX: this.chassis.x,
+				maxMeters: this.maxMeters,
+				currentBiome: this.activeBiome,
+				terrain: this.activeTerrain,
+				seesaws: this.seesaws,
+				props: this.props,
+				pickups: this.pickups
+			});
+			if (res.biomeChangedTo && res.gravity !== null && res.fuelDrainFactor !== null) {
+				this.activeBiome = res.biomeChangedTo;
+				this.activeGravity = res.gravity;
+				this.activeFuelDrainFactor = res.fuelDrainFactor;
+				if (res.biomeLabel) {
+					this.fx.spawnPopup(this.chassis.x, this.chassis.y - 82, res.biomeLabel.toUpperCase(), '#e8cb80');
+				}
+			}
+		}
 		this.recordGhostTick();
 		this.tickCounter += 1;
 		this.fx.step(dt);
@@ -391,7 +425,7 @@ export class TorqueTrialsSimulation {
 		const hasFuelPickups = this.pickups.length > 0;
 		if (!hasFuelPickups || this.powerups.turbo > 0 || this.powerups.eco_fuel > 0) return;
 
-		const factor = this.stage.fuelDrainFactor ?? 1.0;
+		const factor = this.activeFuelDrainFactor;
 		const throttleMult = input.gas || input.brake ? 1.0 : TORQUE_IDLE_FUEL_DRAIN_RATIO;
 		const drainPct =
 			((veh.fuelDrainPerSec * factor * throttleMult) / Math.max(1, veh.fuelCapacity / 100)) * dt;
@@ -494,7 +528,7 @@ export class TorqueTrialsSimulation {
 	private stepSubstep(veh: VehicleProfile, input: TorqueInputState, subDt: number): void {
 		const c = this.chassis;
 		if (c.boostTimer > 0) c.boostTimer = Math.max(0, c.boostTimer - subDt);
-		c.vy += this.stage.gravity * subDt;
+		c.vy += this.activeGravity * subDt;
 
 		const rearSlope = this.solveWheel(veh, c.rear, -veh.wheelBaseHalf, input, subDt);
 		const frontSlope = this.solveWheel(veh, c.front, veh.wheelBaseHalf, input, subDt);
@@ -627,7 +661,7 @@ export class TorqueTrialsSimulation {
 		querySurfaceAt(
 			mountX,
 			mountY,
-			this.stage.terrain,
+			this.activeTerrain,
 			this.planks,
 			this.seesaws,
 			this.props,
@@ -776,7 +810,7 @@ export class TorqueTrialsSimulation {
 				}
 				continue;
 			}
-			p.vy += this.stage.gravity * 0.85 * subDt;
+			p.vy += this.activeGravity * 0.85 * subDt;
 			p.y += p.vy * subDt;
 			p.rot += p.rotVel * subDt;
 		}
@@ -863,7 +897,7 @@ export class TorqueTrialsSimulation {
 		const sin = Math.sin(c.angle);
 		const hx = c.x + cos * veh.helmetOffset[0] - sin * veh.helmetOffset[1];
 		const hy = c.y + sin * veh.helmetOffset[0] + cos * veh.helmetOffset[1];
-		querySurfaceAt(hx, hy, this.stage.terrain, this.planks, this.seesaws, this.props, this.hitScratch);
+		querySurfaceAt(hx, hy, this.activeTerrain, this.planks, this.seesaws, this.props, this.hitScratch);
 		const normAngle = Math.abs(Math.atan2(Math.sin(c.angle), Math.cos(c.angle)));
 		this.stunts.neckDanger =
 			this.hitScratch.hit && hy + 56 >= this.hitScratch.y && normAngle > 1.05;
