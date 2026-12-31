@@ -1,14 +1,29 @@
+import {
+	appendPurchaseId,
+	createDefaultWallet,
+	normalizeWallet,
+	sanitizePurchaseIdList,
+	type WalletState
+} from '#lib/platform/progression/economy.js';
 import type { GameSaveDescriptor, UnifiedGameMetrics } from '#lib/platform/progression/types.js';
 import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
 import { TORQUE_MAX_ENDLESS_METERS } from '#lib/games/torque-trials/game/constants.js';
-import type { VehicleId } from '#lib/games/torque-trials/game/types.js';
+import type {
+	TorqueTouchMode,
+	TorqueVehicleUpgrades,
+	VehicleId
+} from '#lib/games/torque-trials/game/types.js';
+import {
+	createDefaultAllUpgrades,
+	sanitizeAllUpgrades
+} from '#lib/games/torque-trials/game/upgrades.js';
 import {
 	isVehicleId,
 	VEHICLE_ORDER,
 	VEHICLE_PROFILES
 } from '#lib/games/torque-trials/game/vehicles.js';
 
-export const TORQUE_SAVE_SCHEMA_VERSION = 1;
+export const TORQUE_SAVE_SCHEMA_VERSION = 2;
 
 export interface TorqueStageRecord {
 	readonly bestTimeSec: number;
@@ -19,19 +34,26 @@ export interface TorqueSettings {
 	readonly musicVol: number;
 	readonly sfxVol: number;
 	readonly screenShake: boolean;
+	readonly touchMode: TorqueTouchMode;
 }
 
-export interface TorqueSaveV1 {
+export interface TorqueSaveData {
 	readonly schemaVersion: number;
 	readonly selectedVehicleId: VehicleId;
 	readonly unlockedVehicles: readonly VehicleId[];
 	readonly bestEndlessMeters: number;
 	readonly totalRuns: number;
 	readonly stageRecords: Readonly<Record<string, TorqueStageRecord>>;
+	readonly wallet: WalletState;
+	readonly upgrades: Readonly<Record<VehicleId, TorqueVehicleUpgrades>>;
+	readonly recentPurchaseIds: readonly string[];
 	readonly settings: TorqueSettings;
 }
 
-export function createDefaultTorqueSave(): TorqueSaveV1 {
+/** Compatibility alias while renderer migrates cleanly. */
+export type TorqueSaveV1 = TorqueSaveData;
+
+export function createDefaultTorqueSave(): TorqueSaveData {
 	return {
 		schemaVersion: TORQUE_SAVE_SCHEMA_VERSION,
 		selectedVehicleId: 'buggy_mk1',
@@ -39,11 +61,14 @@ export function createDefaultTorqueSave(): TorqueSaveV1 {
 		bestEndlessMeters: 0,
 		totalRuns: 0,
 		stageRecords: {},
-		settings: { musicVol: 0.7, sfxVol: 0.8, screenShake: true }
+		wallet: createDefaultWallet(),
+		upgrades: createDefaultAllUpgrades(),
+		recentPurchaseIds: [],
+		settings: { musicVol: 0.7, sfxVol: 0.8, screenShake: true, touchMode: 'auto' }
 	};
 }
 
-export function countTotalStars(save: TorqueSaveV1): number {
+export function countTotalStars(save: TorqueSaveData): number {
 	let sum = 0;
 	for (const rec of Object.values(save.stageRecords)) {
 		sum += Math.max(0, Math.min(3, Math.floor(rec.stars)));
@@ -65,7 +90,11 @@ function boundedNum(raw: unknown, min: number, max: number, fallback: number): n
 	return Math.max(min, Math.min(max, raw));
 }
 
-export function parseTorqueSave(raw: unknown): TorqueSaveV1 {
+function parseTouchMode(raw: unknown): TorqueTouchMode {
+	return raw === 'always' || raw === 'off' ? raw : 'auto';
+}
+
+export function parseTorqueSave(raw: unknown): TorqueSaveData {
 	if (!isPlainRecord(raw)) return createDefaultTorqueSave();
 	const records: Record<string, TorqueStageRecord> = {};
 	if (isPlainRecord(raw.stageRecords)) {
@@ -99,15 +128,23 @@ export function parseTorqueSave(raw: unknown): TorqueSaveV1 {
 		),
 		totalRuns: Math.floor(boundedNum(raw.totalRuns, 0, 50_000, 0)),
 		stageRecords: records,
+		wallet: normalizeWallet(raw.wallet),
+		upgrades: sanitizeAllUpgrades(raw.upgrades),
+		recentPurchaseIds: sanitizePurchaseIdList(raw.recentPurchaseIds),
 		settings: {
 			musicVol: boundedNum(settingsRaw.musicVol, 0, 1, 0.7),
 			sfxVol: boundedNum(settingsRaw.sfxVol, 0, 1, 0.8),
-			screenShake: settingsRaw.screenShake !== false
+			screenShake: settingsRaw.screenShake !== false,
+			touchMode: parseTouchMode(settingsRaw.touchMode)
 		}
 	};
 }
 
-export function mergeTorqueSaves(local: TorqueSaveV1, cloud: TorqueSaveV1): TorqueSaveV1 {
+/**
+ * Merges incoming state against existing cloud state monotonically while keeping
+ * economy `wallet`, `upgrades`, and `recentPurchaseIds` strictly server-authoritative.
+ */
+export function mergeTorqueSaves(local: TorqueSaveData, cloud: TorqueSaveData): TorqueSaveData {
 	const mergedRecs: Record<string, TorqueStageRecord> = { ...cloud.stageRecords };
 	for (const [k, lr] of Object.entries(local.stageRecords)) {
 		const cr = mergedRecs[k];
@@ -121,10 +158,8 @@ export function mergeTorqueSaves(local: TorqueSaveV1, cloud: TorqueSaveV1): Torq
 	}
 	let totalStars = 0;
 	for (const r of Object.values(mergedRecs)) totalStars += r.stars;
-	const unlocked = resolveUnlocked(totalStars, [
-		...local.unlockedVehicles,
-		...cloud.unlockedVehicles
-	]);
+	// Preserve star unlocks and server-purchased vehicle unlocks; never allow untrusted client unlocks
+	const unlocked = resolveUnlocked(totalStars, cloud.unlockedVehicles);
 	return {
 		schemaVersion: TORQUE_SAVE_SCHEMA_VERSION,
 		selectedVehicleId: unlocked.includes(local.selectedVehicleId)
@@ -134,11 +169,21 @@ export function mergeTorqueSaves(local: TorqueSaveV1, cloud: TorqueSaveV1): Torq
 		bestEndlessMeters: Math.max(local.bestEndlessMeters, cloud.bestEndlessMeters),
 		totalRuns: Math.max(local.totalRuns, cloud.totalRuns),
 		stageRecords: mergedRecs,
+		wallet: cloud.wallet,
+		upgrades: cloud.upgrades,
+		recentPurchaseIds: cloud.recentPurchaseIds,
 		settings: local.settings
 	};
 }
 
-export function extractTorqueMetrics(save: TorqueSaveV1): UnifiedGameMetrics {
+export function withRecordedPurchaseId(save: TorqueSaveData, purchaseId: string): TorqueSaveData {
+	return {
+		...save,
+		recentPurchaseIds: appendPurchaseId(save.recentPurchaseIds, purchaseId)
+	};
+}
+
+export function extractTorqueMetrics(save: TorqueSaveData): UnifiedGameMetrics {
 	const stars = countTotalStars(save);
 	const starTier = stars >= 24 ? 3 : stars >= 10 ? 2 : stars >= 3 ? 1 : 0;
 	return {
@@ -151,14 +196,14 @@ export function extractTorqueMetrics(save: TorqueSaveV1): UnifiedGameMetrics {
 	};
 }
 
-export function summarizeTorqueSave(save: TorqueSaveV1): string {
+export function summarizeTorqueSave(save: TorqueSaveData): string {
 	const stars = countTotalStars(save);
 	return stars > 0 || save.bestEndlessMeters > 0
 		? `${stars} / 36★ · Best ${save.bestEndlessMeters}m`
 		: 'Ready to drive';
 }
 
-export const torqueTrialsSaveDescriptor: GameSaveDescriptor<TorqueSaveV1> = {
+export const torqueTrialsSaveDescriptor: GameSaveDescriptor<TorqueSaveData> = {
 	slug: 'torque-trials',
 	schemaVersion: TORQUE_SAVE_SCHEMA_VERSION,
 	createDefault: createDefaultTorqueSave,
