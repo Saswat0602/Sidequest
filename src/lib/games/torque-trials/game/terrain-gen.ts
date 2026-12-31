@@ -182,16 +182,18 @@ export function sampleHillHeight(
 	difficultyRatio: number
 ): number {
 	const env = clamp((x - 160) / 460, 0, 1);
-	const ampScale = 0.65 + progress01 * preset.steepnessGain * 0.72 + difficultyRatio * 0.45;
+	// Real escalating Hill Climb curve: gentle early hills -> steep dramatic ridges at late stages
+	const diffCurve = Math.pow(clamp(difficultyRatio, 0, 1), 1.15);
+	const ampScale = 0.62 + progress01 * preset.steepnessGain * 0.88 + diffCurve * 1.05;
+	const freqScale = 1 + diffCurve * 0.28 + progress01 * 0.14;
 	const a1 = preset.hillAmplitude * ampScale;
-	const a2 = a1 * 0.42;
-	const a3 = a1 * 0.16;
-	const f = preset.hillFrequency;
+	const a2 = a1 * (0.42 + diffCurve * 0.12);
+	const a3 = a1 * 0.2;
+	const f = preset.hillFrequency * freqScale;
 	const w1 = Math.sin(x * f + seedPhase);
 	const w2 = Math.sin(x * f * 1.93 + seedPhase * 1.7 + 1.1);
 	const w3 = Math.cos(x * f * 0.52 + seedPhase * 0.6);
-	// Gentle overall uphill/downhill contour for authentic Hill Climb momentum shifts
-	const macro = Math.sin(x * 0.0011 + seedPhase * 0.35) * (42 + progress01 * 55);
+	const macro = Math.sin(x * 0.0012 + seedPhase * 0.35) * (44 + progress01 * 64 + diffCurve * 58);
 	return 420 - env * (w1 * a1 + w2 * a2 + w3 * a3 + macro);
 }
 
@@ -271,9 +273,9 @@ export function generateCourseGeometry(opts: CourseGenOptions): GeneratedCourseG
 				!allowBridge &&
 				roll < preset.bridgeChance + preset.seesawChance;
 
+			const spacingScale = 1 - diff * 0.38;
 			if (allowBridge) {
-				const spanPx = 380 + Math.round(rng() * 180);
-				// Flat approach pad for reliable bridge launch
+				const spanPx = 380 + Math.round(rng() * (180 + diff * 180));
 				terrain.push({ x: x + 120, y, surface: 'road' });
 				props.push({ type: 'boost_pad', x: x + 40, y: y - 2 });
 				const endX = addBridgeGap(
@@ -283,11 +285,11 @@ export function generateCourseGeometry(opts: CourseGenOptions): GeneratedCourseG
 					x + 120,
 					spanPx,
 					y,
-					Math.max(0.46, 0.72 - diff * 0.22)
+					Math.max(0.36, 0.72 - diff * 0.34)
 				);
 				terrain.push({ x: endX + 120, y, surface: preset.defaultSurface });
 				x = endX + 160;
-				nextFeatureX = x + 980 + rng() * 680;
+				nextFeatureX = x + (920 + rng() * 620) * spacingScale;
 				continue;
 			}
 
@@ -298,20 +300,21 @@ export function generateCourseGeometry(opts: CourseGenOptions): GeneratedCourseG
 					pivotX: x + halfLen + 40,
 					pivotY: y - 14,
 					halfLength: halfLen,
-					maxAngleDeg: 22 + Math.round(diff * 4),
-					returnStiffness: 18
+					maxAngleDeg: 22 + Math.round(diff * 8),
+					returnStiffness: Math.max(10, 18 - diff * 6)
 				});
-				nextFeatureX = x + halfLen * 2 + 780 + rng() * 520;
-			} else if (roll < 0.56) {
-				props.push({ type: 'ramp', x, y, scale: 0.95 + rng() * 0.22 });
-				if (rng() < 0.45)
+				nextFeatureX = x + halfLen * 2 + (740 + rng() * 480) * spacingScale;
+			} else if (roll < 0.54) {
+				props.push({ type: 'ramp', x, y, scale: 0.96 + rng() * (0.2 + diff * 0.25) });
+				if (rng() < 0.45 + diff * 0.2) {
 					props.push({
 						type: 'boost_pad',
 						x: x - 140,
 						y: sampleHillHeight(x - 140, seedPhase, preset, progress01, diff) - 2
 					});
-				nextFeatureX = x + 760 + rng() * 480;
-			} else if (roll < 0.76) {
+				}
+				nextFeatureX = x + (700 + rng() * 440) * spacingScale;
+			} else if (roll < 0.75) {
 				const surfacePatch: 'mud' | 'ice' =
 					opts.biome === 'arctic_ice'
 						? 'ice'
@@ -320,21 +323,28 @@ export function generateCourseGeometry(opts: CourseGenOptions): GeneratedCourseG
 							: rng() < 0.55
 								? 'mud'
 								: 'ice';
-				props.push({ type: surfacePatch, x, y: y + 2, scale: 1.05 + rng() * 0.45 });
-				nextFeatureX = x + 680 + rng() * 420;
-			} else if (roll < 0.9) {
+				props.push({ type: surfacePatch, x, y: y + 2, scale: 1.05 + rng() * (0.45 + diff * 0.5) });
+				nextFeatureX = x + (640 + rng() * 380) * spacingScale;
+			} else if (roll < 0.92) {
 				props.push({ type: 'crate', x, y: y - 24 });
-				if (rng() < preset.hazardChance + 0.2) {
+				if (rng() < preset.hazardChance + 0.18 + diff * 0.35) {
 					props.push({
 						type: 'barrel',
 						x: x + 96,
 						y: sampleHillHeight(x + 96, seedPhase, preset, progress01, diff) - 28
 					});
+					if (diff >= 0.65 && rng() < 0.55) {
+						props.push({
+							type: 'barrel',
+							x: x + 178,
+							y: sampleHillHeight(x + 178, seedPhase, preset, progress01, diff) - 28
+						});
+					}
 				}
-				nextFeatureX = x + 620 + rng() * 380;
+				nextFeatureX = x + (580 + rng() * 360) * spacingScale;
 			} else {
 				props.push({ type: 'boost_pad', x, y: y - 2 });
-				nextFeatureX = x + 740 + rng() * 460;
+				nextFeatureX = x + (680 + rng() * 420) * spacingScale;
 			}
 		}
 

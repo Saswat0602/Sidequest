@@ -166,7 +166,10 @@ function buildCampaignStage(bp: StageBlueprint): TorqueStageDef {
 		geom.finishX,
 		bp.fuelIntervalMeters
 	);
-	const parTimeSec = Math.round(bp.lengthMeters / (bp.biome === 'moon_low_g' ? 14 : 16.5));
+	// Escalate both fuel drain and Gold/Par pace monotonically across Campaign Stages 1 -> 12
+	const targetAvgMs = (bp.biome === 'moon_low_g' ? 19 : 21) + diffRatio * 11;
+	const parTimeSec = Math.round(bp.lengthMeters / targetAvgMs);
+	const fuelDrainFactor = Number((preset.fuelDrainFactor * (1 + diffRatio * 0.48)).toFixed(2));
 	return {
 		stageId: bp.stageId,
 		index: bp.index,
@@ -175,9 +178,9 @@ function buildCampaignStage(bp: StageBlueprint): TorqueStageDef {
 		difficulty: bp.difficulty,
 		bgmKey: bp.index >= 7 ? 'bgm_gameplay_stunt_rush' : 'bgm_gameplay_drive',
 		gravity: preset.gravity,
-		fuelDrainFactor: preset.fuelDrainFactor,
+		fuelDrainFactor,
 		parTimeSec,
-		goldTimeSec: Math.round(parTimeSec * 0.72 * 10) / 10,
+		goldTimeSec: Math.round(parTimeSec * (0.76 - diffRatio * 0.08) * 10) / 10,
 		spawn: [140, 345],
 		finishX: geom.finishX,
 		terrain: geom.terrain,

@@ -113,7 +113,9 @@ export class TorqueCanvasRenderer {
 		const c = sim.chassis;
 		const rx = c.prevX + (c.x - c.prevX) * t;
 		const ry = c.prevY + (c.y - c.prevY) * t;
-		const rAngle = c.prevAngle + (c.angle - c.prevAngle) * t;
+		const rAngle =
+			c.prevAngle +
+			Math.atan2(Math.sin(c.angle - c.prevAngle), Math.cos(c.angle - c.prevAngle)) * t;
 		const rearWX = c.rear.prevWorldX + (c.rear.worldX - c.rear.prevWorldX) * t;
 		const rearWY = c.rear.prevWorldY + (c.rear.worldY - c.rear.prevWorldY) * t;
 		const rearRot = c.rear.prevRot + (c.rear.rot - c.rear.prevRot) * t;
@@ -150,6 +152,7 @@ export class TorqueCanvasRenderer {
 
 		ctx.save();
 		ctx.scale(this.dpr, this.dpr);
+		ctx.clearRect(0, 0, this.cssW, this.cssH);
 		this.drawSkyAndParallax(ctx, sim.activeBiome, palette);
 
 		ctx.save();
@@ -164,7 +167,7 @@ export class TorqueCanvasRenderer {
 		this.drawSeesaws(ctx, sim, viewLeft, viewRight);
 		this.drawPickups(ctx, sim, viewLeft, viewRight);
 		this.drawBestAndFinishFlags(ctx, sim, viewLeft, viewRight);
-		this.drawGhost(ctx, sim);
+		this.drawGhost(ctx, sim, rx, ry);
 		this.drawVehicle(
 			ctx,
 			sim,
@@ -462,18 +465,40 @@ export class TorqueCanvasRenderer {
 		}
 	}
 
-	private drawGhost(ctx: CanvasRenderingContext2D, sim: TorqueTrialsSimulation): void {
+	private drawGhost(
+		ctx: CanvasRenderingContext2D,
+		sim: TorqueTrialsSimulation,
+		playerX: number,
+		playerY: number
+	): void {
 		const ghost = sim.ghostPlayback;
 		if (!ghost || ghost.length < 3 || sim.phase !== 'playing') return;
 		const idx = Math.min(Math.floor(sim.elapsedSec * 20), Math.floor(ghost.length / 3) - 1);
 		if (idx < 0) return;
 		const base = idx * 3;
-		const ch = this.sprites.bitmaps[sim.getVehicle().chassisSprite as TorqueSpriteKey];
+		const gx = ghost[base];
+		const gy = ghost[base + 1];
+		const gAngle = ghost[base + 2];
+		// Hide PB ghost when overlapping the player so it never reads like an after-image smear
+		if (Math.hypot(gx - playerX, gy - playerY) < 120) return;
+		const veh = sim.getVehicle();
+		const ch = this.sprites.bitmaps[veh.chassisSprite as TorqueSpriteKey];
 		ctx.save();
-		ctx.globalAlpha = 0.25;
-		ctx.translate(ghost[base], ghost[base + 1]);
-		ctx.rotate(ghost[base + 2]);
+		ctx.translate(gx, gy);
+		ctx.rotate(gAngle);
+		ctx.globalAlpha = 0.42;
 		ctx.drawImage(ch, -78, -42, 156, 76);
+		ctx.strokeStyle = 'rgba(212,171,78,0.85)';
+		ctx.lineWidth = 2;
+		ctx.setLineDash([6, 4]);
+		ctx.strokeRect(-72, -38, 144, 68);
+		ctx.setLineDash([]);
+		ctx.restore();
+		ctx.save();
+		ctx.font = '800 11px system-ui, sans-serif';
+		ctx.textAlign = 'center';
+		ctx.fillStyle = '#e8cb80';
+		ctx.fillText('PB', gx, gy - 50);
 		ctx.restore();
 	}
 
@@ -634,7 +659,8 @@ export class TorqueCanvasRenderer {
 							: p.kind === 'flame'
 								? 'fx_exhaust_flame'
 								: 'fx_dust_puff';
-				const sz = p.kind === 'ring' ? p.size * (2.6 - ratio * 1.4) : p.size * 2.2;
+				const sz = p.kind === 'ring' ? p.size * (2.6 - ratio * 1.4) : p.size * 1.65;
+				ctx.globalAlpha = p.kind === 'dust' ? ratio * 0.48 : ratio * 0.88;
 				ctx.drawImage(this.sprites.bitmaps[key], p.x - sz * 0.5, p.y - sz * 0.5, sz, sz);
 			}
 		}

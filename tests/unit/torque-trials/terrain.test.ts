@@ -85,5 +85,21 @@ describe('Torque Trials terrain, smooth hill generator & binary search parity', 
 		expect(Math.abs(c1.terrain[0].y - c0.endY)).toBeLessThan(4);
 		expect(getEndlessBiomeAt(0)).toBe('countryside');
 		expect(getEndlessBiomeAt(260)).toBe('desert_dunes');
+
+		// Late Campaign stages must be meaningfully steeper & tougher on fuel than Stage 1
+		const s1 = TORQUE_CAMPAIGN_STAGES[0];
+		const s12 = TORQUE_CAMPAIGN_STAGES[11];
+		const maxSlope = (pts: readonly { x: number; y: number }[]) => {
+			let best = 0;
+			for (let i = 1; i < pts.length; i += 1) {
+				const dx = pts[i].x - pts[i - 1].x;
+				if (dx <= 1) continue;
+				const slope = Math.abs(pts[i].y - pts[i - 1].y) / dx;
+				if (slope > best) best = slope;
+			}
+			return best;
+		};
+		expect(maxSlope(s12.terrain)).toBeGreaterThan(maxSlope(s1.terrain) * 1.4);
+		expect(s12.fuelDrainFactor ?? 1).toBeGreaterThan(s1.fuelDrainFactor ?? 1);
 	});
 });
