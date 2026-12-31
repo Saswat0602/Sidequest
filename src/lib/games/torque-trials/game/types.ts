@@ -1,15 +1,37 @@
 export type SurfaceType = 'road' | 'wood' | 'steel' | 'mud' | 'ice' | 'boost';
 
+export type TorqueBiomeId =
+	| 'countryside'
+	| 'timber_gorge'
+	| 'arctic_ice'
+	| 'desert_dunes'
+	| 'mudflat_ridge'
+	| 'moon_low_g'
+	| 'quarry_volcano';
+
 export type VehicleId = 'buggy_mk1' | 'crawler_titan' | 'apex_rally' | 'monster_rig';
 
-export type TorquePhase = 'menu' | 'playing' | 'paused' | 'crashed' | 'finished';
+export type TorqueUpgradeKey = 'engine' | 'suspension' | 'tyres' | 'fuel';
+
+export type TorqueVehicleUpgrades = Readonly<Record<TorqueUpgradeKey, number>>;
+
+export type TorquePowerupKind = 'turbo' | 'magnet' | 'shield' | 'eco_fuel';
+
+export type TorqueCoinKind = 'coin_5' | 'coin_25' | 'coin_100' | 'coin_500';
+
+export type TorquePickupKind = TorqueCoinKind | 'fuel_can' | TorquePowerupKind;
+
+export type TorquePhase = 'menu' | 'playing' | 'paused' | 'crashed' | 'out_of_fuel' | 'finished';
 
 export type TorqueMode = 'campaign' | 'endless';
+
+export type TorqueTouchMode = 'auto' | 'always' | 'off';
 
 export interface VehicleProfile {
 	readonly id: VehicleId;
 	readonly name: string;
 	readonly unlockStars: number;
+	readonly unlockCoins: number;
 	readonly chassisSprite: string;
 	readonly wheelSprite: string;
 	readonly mass: number;
@@ -23,8 +45,12 @@ export interface VehicleProfile {
 	readonly springStiffness: number;
 	readonly springDamping: number;
 	readonly engineTorque: number;
+	readonly maxForwardSpeed: number;
 	readonly maxWheelAngularSpeed: number;
 	readonly brakeTorque: number;
+	readonly gripMultiplier: number;
+	readonly fuelCapacity: number;
+	readonly fuelDrainPerSec: number;
 	readonly driveType: 'RWD' | 'AWD';
 	readonly airPitchBackTorque: number;
 	readonly airPitchForwardTorque: number;
@@ -64,13 +90,31 @@ export interface StagePropDef {
 	readonly scale?: number;
 }
 
+export interface TorquePickupDef {
+	readonly kind: TorquePickupKind;
+	readonly x: number;
+	readonly y: number;
+}
+
+export interface RuntimePickup {
+	readonly kind: TorquePickupKind;
+	x: number;
+	y: number;
+	readonly baseX: number;
+	readonly baseY: number;
+	collected: boolean;
+	magnetized: boolean;
+}
+
 export interface TorqueStageDef {
 	readonly stageId: string;
 	readonly index: number;
 	readonly title: string;
+	readonly biome?: TorqueBiomeId;
 	readonly difficulty: 'normal' | 'hard' | 'expert';
 	readonly bgmKey: 'bgm_gameplay_drive' | 'bgm_gameplay_stunt_rush';
 	readonly gravity: number;
+	readonly fuelDrainFactor?: number;
 	readonly parTimeSec: number;
 	readonly goldTimeSec: number;
 	readonly spawn: readonly [number, number];
@@ -79,6 +123,7 @@ export interface TorqueStageDef {
 	readonly bridges: readonly CollapsingBridgeDef[];
 	readonly seesaws: readonly SeesawDef[];
 	readonly props: readonly StagePropDef[];
+	readonly pickups?: readonly TorquePickupDef[];
 }
 
 export interface RuntimePlank {
@@ -150,6 +195,16 @@ export interface ChassisState {
 	boostTimer: number;
 }
 
+export interface TorqueStuntBreakdown {
+	readonly pickupCoins: number;
+	readonly airCoins: number;
+	readonly flipCoins: number;
+	readonly wheelieCoins: number;
+	readonly milestoneCoins: number;
+	readonly stageBonusCoins: number;
+	readonly totalCoins: number;
+}
+
 export interface TorqueParticleSlot {
 	active: boolean;
 	x: number;
@@ -159,7 +214,7 @@ export interface TorqueParticleSlot {
 	size: number;
 	life: number;
 	maxLife: number;
-	kind: 'dust' | 'spark' | 'flame' | 'ring';
+	kind: 'dust' | 'spark' | 'flame' | 'ring' | 'mud' | 'snow';
 }
 
 export interface TorquePopupSlot {
