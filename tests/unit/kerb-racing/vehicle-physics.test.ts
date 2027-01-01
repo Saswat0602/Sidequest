@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FIXED_DT } from '#lib/platform/loop.js';
 import { resolveVehicleTuning } from '#lib/games/kerb-racing/physics/catalog.js';
 import {
+	computeMaxSteer,
 	createVehicleState,
 	resetVehicleToCenterline,
 	stepVehicle
@@ -271,8 +272,7 @@ describe('Sim-cade vehicle physics', () => {
 			scratch,
 			assistTuning
 		);
-		const blend = Math.min(1, 45 / 55);
-		const maxSteerAt45 = 0.52 + (0.16 - 0.52) * blend;
+		const maxSteerAt45 = computeMaxSteer(45);
 		expect(Math.abs(clampCar.steerAngle)).toBeLessThanOrEqual(maxSteerAt45 + 1e-6);
 
 		// High-speed cornering: Assist must hold lower peak slip angle than Pro
@@ -296,6 +296,24 @@ describe('Sim-cade vehicle physics', () => {
 			return peakSlip;
 		};
 		expect(runCorner(assistTuning)).toBeLessThan(runCorner(proTuning));
+
+		// High-speed lane change (45 m/s, 0.5s right steer) moves laterally sharply across the track
+		const laneCar = createVehicleState(track, 0.05, 0);
+		laneCar.vx = -Math.sin(laneCar.yaw) * 45;
+		laneCar.vz = -Math.cos(laneCar.yaw) * 45;
+		laneCar.forwardSpeed = 45;
+		const startD = laneCar.trackD;
+		for (let i = 0; i < 30; i += 1) {
+			stepVehicle(
+				laneCar,
+				{ throttle: 0.8, brake: 0, steer: 1, handbrake: false },
+				track,
+				FIXED_DT,
+				scratch,
+				resolveVehicleTuning('gt3', 'sport')
+			);
+		}
+		expect(laneCar.trackD - startD).toBeGreaterThan(2.5);
 	});
 
 	it('applies physically accurate pitch/roll signs and reverse gear -1', () => {

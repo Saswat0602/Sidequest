@@ -168,7 +168,7 @@ export function createInputController(targetWindow: Window = window): InputContr
 		const rightHeld = heldKeys.has('KeyD') || heldKeys.has('ArrowRight');
 		const rawSteerTarget = (rightHeld ? 1 : 0) - (leftHeld ? 1 : 0);
 
-		const rampRate = rawSteerTarget === 0 ? 11.5 : 8.5;
+		const rampRate = rawSteerTarget === 0 ? 18.0 : 14.0;
 		const delta = rawSteerTarget - keyboardSteer;
 		const maxChange = rampRate * dt;
 		if (Math.abs(delta) <= maxChange) {

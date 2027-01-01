@@ -347,11 +347,14 @@ export function stepVehicle(
 	const maxSteer = computeMaxSteer(vLong);
 	let steerAngle = steer * maxSteer;
 
-	// Right turn yields yawRate < 0 and vLat < 0 (currentSlip < 0); oppose slide by adding +currentSlip.
+	// Right turn yields yawRate < 0 and vLat < 0 (currentSlip < 0); oppose slide without fighting active turn-in.
 	const currentSlip = Math.abs(vLong) > 4 ? Math.atan2(vLat, Math.abs(vLong)) : 0;
 	if (tuning.handling.counterSteerAssist > 0 && Math.abs(currentSlip) > 0.08 && vLong > 4) {
+		const fightingTurn = steer !== 0 && Math.sign(steer) === -Math.sign(currentSlip);
+		const assistScale = fightingTurn ? 0.65 : 1.0;
 		steerAngle = clamp(
-			steerAngle + clamp(currentSlip * tuning.handling.counterSteerAssist, -0.25, 0.25),
+			steerAngle +
+				clamp(currentSlip * tuning.handling.counterSteerAssist * assistScale, -0.25, 0.25),
 			-maxSteer,
 			maxSteer
 		);
