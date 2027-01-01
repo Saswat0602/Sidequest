@@ -571,18 +571,20 @@ export class TorqueTrialsSimulation {
 			this.fx.spawnPopup(c.x, c.y - 58, this.stuntScratch.label, this.stuntScratch.color);
 		}
 
-		// Single rolling drag pass averaged across grounded wheels
+		// Single rolling drag + engine braking pass averaged across grounded wheels
 		if (groundedCount > 0) {
 			let drag = 0;
 			if (c.rear.grounded) drag += SURFACE_PHYSICS[c.rear.surface].rollingDrag;
 			if (c.front.grounded) drag += SURFACE_PHYSICS[c.front.surface].rollingDrag;
-			drag = (drag / groundedCount) * (!input.gas && !input.brake ? 1.3 : 1.0);
+			const coastMult = !input.gas && !input.brake ? 3.2 : 1.0;
+			drag = (drag / groundedCount) * coastMult;
 			c.vx *= Math.max(0, 1 - drag * subDt);
+			if (!input.gas && !input.brake && Math.abs(c.vx) < 6) c.vx = 0;
 		} else {
-			c.vx *= Math.max(0, 1 - 0.08 * subDt);
+			c.vx *= Math.max(0, 1 - 0.12 * subDt);
 		}
 
-		if (this.powerups.turbo > 0 && Math.floor(this.elapsedSec * 60) % 2 === 0) {
+		if (this.powerups.turbo > 0 && input.gas && Math.floor(this.elapsedSec * 60) % 2 === 0) {
 			this.fx.spawnParticle(
 				c.x - Math.cos(c.angle) * 48,
 				c.y - Math.sin(c.angle) * 48,
@@ -763,7 +765,8 @@ export class TorqueTrialsSimulation {
 		const tx = -this.hitScratch.ny;
 		const ty = this.hitScratch.nx;
 		const isDriven = veh.driveType === 'AWD' || localMountX < 0;
-		const throttle = (input.gas || this.powerups.turbo > 0 ? 1 : 0) - (input.brake ? 1 : 0);
+		// Turbo amplifies player throttle instead of forcing auto-gas when no key is pressed
+		const throttle = (input.gas ? 1 : 0) - (input.brake ? 1 : 0);
 		if (isDriven && throttle !== 0) {
 			const turboOn = this.powerups.turbo > 0;
 			const maxFwd = veh.maxForwardSpeed * (turboOn ? TORQUE_TURBO_SPEED_MULT : 1);

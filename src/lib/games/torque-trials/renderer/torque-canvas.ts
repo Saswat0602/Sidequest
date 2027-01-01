@@ -41,6 +41,7 @@ export class TorqueCanvasRenderer {
 	private dpr = 1;
 	private night = true;
 	private reducedMotion = false;
+	private showGhost = false;
 	private camX = 0;
 	private camY = 300;
 	private camZoom = 0.96;
@@ -70,6 +71,10 @@ export class TorqueCanvasRenderer {
 
 	public setReducedMotion(enabled: boolean): void {
 		this.reducedMotion = enabled;
+	}
+
+	public setShowGhost(enabled: boolean): void {
+		this.showGhost = enabled;
 	}
 
 	public resetCamera(sim: TorqueTrialsSimulation): void {
@@ -294,12 +299,14 @@ export class TorqueCanvasRenderer {
 			}
 		}
 		if (lastX >= lastPt.x) ctx.lineTo(lastX + 900, lastPt.y);
-		ctx.strokeStyle = pal.topBand;
-		ctx.lineWidth = 10;
+		// Solid dark soil lip underneath, crisp turf/sand/snow cap on top (no center split line)
 		ctx.lineJoin = 'round';
-		ctx.stroke();
+		ctx.lineCap = 'round';
 		ctx.strokeStyle = pal.groundDeep;
-		ctx.lineWidth = 2;
+		ctx.lineWidth = 14;
+		ctx.stroke();
+		ctx.strokeStyle = pal.topBand;
+		ctx.lineWidth = 9;
 		ctx.stroke();
 	}
 
@@ -392,6 +399,14 @@ export class TorqueCanvasRenderer {
 		for (let i = 0; i < sim.seesaws.length; i += 1) {
 			const s = sim.seesaws[i];
 			if (s.pivotX + s.halfLength < viewLeft || s.pivotX - s.halfLength > viewRight) continue;
+			// Grounded concrete/steel footing so seesaw never floats above curved terrain
+			const groundY = getTerrainFloorY(sim.activeTerrain, s.pivotX);
+			if (groundY > s.pivotY + 26) {
+				ctx.fillStyle = '#1e242b';
+				ctx.fillRect(s.pivotX - 18, s.pivotY + 24, 36, groundY - s.pivotY + 26);
+				ctx.fillStyle = '#334155';
+				ctx.fillRect(s.pivotX - 2, s.pivotY + 24, 4, groundY - s.pivotY + 26);
+			}
 			ctx.drawImage(pivotImg, s.pivotX - 24, s.pivotY - 10, 48, 52);
 			ctx.save();
 			ctx.translate(s.pivotX, s.pivotY);
@@ -471,6 +486,7 @@ export class TorqueCanvasRenderer {
 		playerX: number,
 		playerY: number
 	): void {
+		if (!this.showGhost) return;
 		const ghost = sim.ghostPlayback;
 		if (!ghost || ghost.length < 3 || sim.phase !== 'playing') return;
 		const idx = Math.min(Math.floor(sim.elapsedSec * 20), Math.floor(ghost.length / 3) - 1);
@@ -479,24 +495,24 @@ export class TorqueCanvasRenderer {
 		const gx = ghost[base];
 		const gy = ghost[base + 1];
 		const gAngle = ghost[base + 2];
-		// Hide PB ghost when overlapping the player so it never reads like an after-image smear
 		if (Math.hypot(gx - playerX, gy - playerY) < 120) return;
 		const veh = sim.getVehicle();
 		const ch = this.sprites.bitmaps[veh.chassisSprite as TorqueSpriteKey];
+		const wheelImg = this.sprites.bitmaps[veh.wheelSprite as TorqueSpriteKey];
+		const r = veh.wheelRadius;
+		const drop = veh.wheelMountY + veh.suspensionRestLength * 0.7;
 		ctx.save();
+		ctx.globalAlpha = 0.28;
 		ctx.translate(gx, gy);
 		ctx.rotate(gAngle);
-		ctx.globalAlpha = 0.42;
 		ctx.drawImage(ch, -78, -42, 156, 76);
-		ctx.strokeStyle = 'rgba(212,171,78,0.85)';
-		ctx.lineWidth = 2;
-		ctx.setLineDash([6, 4]);
-		ctx.strokeRect(-72, -38, 144, 68);
-		ctx.setLineDash([]);
+		ctx.drawImage(wheelImg, -veh.wheelBaseHalf - r, drop - r, r * 2, r * 2);
+		ctx.drawImage(wheelImg, veh.wheelBaseHalf - r, drop - r, r * 2, r * 2);
 		ctx.restore();
 		ctx.save();
-		ctx.font = '800 11px system-ui, sans-serif';
+		ctx.font = '800 10px system-ui, sans-serif';
 		ctx.textAlign = 'center';
+		ctx.globalAlpha = 0.65;
 		ctx.fillStyle = '#e8cb80';
 		ctx.fillText('PB', gx, gy - 50);
 		ctx.restore();
@@ -522,15 +538,18 @@ export class TorqueCanvasRenderer {
 		const cos = Math.cos(rAngle);
 		const sin = Math.sin(rAngle);
 
+		// Angle struts directly from the chassis SVG pivot dots (≈ ±0.72 * wheelBaseHalf, y ≈ +13) to each wheel hub
+		const anchorY = 12;
 		const drawStrut = (localX: number, wx: number, wy: number) => {
-			const mx = rx + cos * localX - sin * veh.wheelMountY;
-			const my = ry + sin * localX + cos * veh.wheelMountY;
+			const chassisX = localX * 0.72;
+			const mx = rx + cos * chassisX - sin * anchorY;
+			const my = ry + sin * chassisX + cos * anchorY;
 			const dx = wx - mx;
 			const dy = wy - my;
 			ctx.save();
 			ctx.translate(mx, my);
 			ctx.rotate(Math.atan2(dy, dx) - Math.PI * 0.5);
-			ctx.drawImage(strutImg, -9, 0, 18, Math.max(12, Math.hypot(dx, dy)));
+			ctx.drawImage(strutImg, -10, -2, 20, Math.max(18, Math.hypot(dx, dy) + 2));
 			ctx.restore();
 		};
 		drawStrut(-veh.wheelBaseHalf, rearWX, rearWY);
@@ -561,21 +580,26 @@ export class TorqueCanvasRenderer {
 		ctx.scale(1 + sim.landingSquash * 0.08, squash);
 		ctx.drawImage(this.sprites.bitmaps[veh.chassisSprite as TorqueSpriteKey], -78, -42, 156, 76);
 
-		// Active powerup world auras
+		// Active powerup world auras (compact, crisp, never swallows scenery)
 		if (sim.powerups.shield > 0) {
 			ctx.beginPath();
-			ctx.arc(0, -2, 86, 0, Math.PI * 2);
+			ctx.arc(0, -2, 82, 0, Math.PI * 2);
 			ctx.strokeStyle = 'rgba(124,170,224,0.72)';
-			ctx.lineWidth = 3;
+			ctx.lineWidth = 2.5;
 			ctx.stroke();
 		}
-		if (sim.powerups.magnet > 0 && !this.reducedMotion) {
-			const pulse = 90 + ((this.animTime * 90) % 70);
+		if (sim.powerups.magnet > 0) {
+			ctx.save();
+			ctx.strokeStyle = 'rgba(219,140,90,0.68)';
+			ctx.lineWidth = 2.5;
+			const pulse = this.reducedMotion ? 74 : 72 + Math.sin(this.animTime * 8) * 3;
 			ctx.beginPath();
-			ctx.arc(0, 0, pulse, 0, Math.PI * 2);
-			ctx.strokeStyle = 'rgba(219,140,90,0.28)';
-			ctx.lineWidth = 2;
+			ctx.arc(0, -4, pulse, -0.55, 0.55);
 			ctx.stroke();
+			ctx.beginPath();
+			ctx.arc(0, -4, pulse, Math.PI - 0.55, Math.PI + 0.55);
+			ctx.stroke();
+			ctx.restore();
 		}
 		ctx.restore();
 

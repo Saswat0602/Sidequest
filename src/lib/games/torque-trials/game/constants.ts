@@ -57,10 +57,10 @@ export interface SurfacePhysicsSpec {
 }
 
 export const SURFACE_PHYSICS: Readonly<Record<SurfaceType, SurfacePhysicsSpec>> = {
-	road: { friction: 1.04, rollingDrag: 0.26, boostImpulse: 0 },
-	wood: { friction: 0.98, rollingDrag: 0.32, boostImpulse: 0 },
-	steel: { friction: 1.02, rollingDrag: 0.22, boostImpulse: 0 },
-	mud: { friction: 0.72, rollingDrag: 1.25, boostImpulse: 0 },
-	ice: { friction: 0.48, rollingDrag: 0.08, boostImpulse: 0 },
-	boost: { friction: 1.22, rollingDrag: 0.16, boostImpulse: 440 }
+	road: { friction: 1.04, rollingDrag: 0.42, boostImpulse: 0 },
+	wood: { friction: 0.98, rollingDrag: 0.48, boostImpulse: 0 },
+	steel: { friction: 1.02, rollingDrag: 0.36, boostImpulse: 0 },
+	mud: { friction: 0.72, rollingDrag: 1.35, boostImpulse: 0 },
+	ice: { friction: 0.48, rollingDrag: 0.14, boostImpulse: 0 },
+	boost: { friction: 1.22, rollingDrag: 0.22, boostImpulse: 440 }
 };

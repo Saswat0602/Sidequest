@@ -187,5 +187,14 @@ describe('TorqueTrialsSimulation 240Hz suspension, props, flips & rules', () => 
 		expect(evRescue.fuelRefilled).toBe(true);
 		expect(sim.fuel).toBe(100);
 		expect(sim.phase).toBe('playing');
+
+		// Releasing all keys decelerates briskly even when Turbo is active (no auto-gas runaway)
+		sim.loadStage(isolatedStage, 'campaign', 'buggy_mk1', null, 'playing');
+		sim.powerups.turbo = 4.0;
+		sim.chassis.vx = 520;
+		for (let i = 0; i < 60; i += 1) {
+			sim.step({ gas: false, brake: false }, FIXED_DT);
+		}
+		expect(sim.chassis.vx).toBeLessThan(260);
 	});
 });
