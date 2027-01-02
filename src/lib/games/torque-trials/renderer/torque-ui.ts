@@ -88,13 +88,14 @@ function injectStyles(): void {
 	style.textContent = `
 .tt-root{position:absolute;inset:0;pointer-events:none;font-family:system-ui,-apple-system,sans-serif;color:var(--ka-ink,#f4f4f1);user-select:none;}
 .tt-hidden{display:none !important;}
-.tt-hud{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(10px,2vw,16px);pointer-events:none;}
-.tt-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;}
-.tt-stats{display:flex;gap:clamp(10px,2vw,18px);align-items:flex-end;flex-wrap:wrap;}
-.tt-stat{display:flex;flex-direction:column;line-height:1.1;}
-.tt-lbl{font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:var(--ka-ink-muted,#b5b5ae);}
-.tt-val{font-size:clamp(16px,2.8vw,24px);font-weight:800;font-variant-numeric:tabular-nums;}
-.tt-fuel-wrap{display:flex;flex-direction:column;gap:4px;min-width:clamp(108px,20vw,154px);}
+.tt-hud{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(6px,1.4vw,14px);padding-bottom:max(8px,env(safe-area-inset-bottom));pointer-events:none;}
+.tt-top{display:flex;flex-direction:column;gap:5px;width:100%;}
+.tt-top-row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;}
+.tt-stats{display:flex;gap:clamp(8px,2vw,18px);align-items:center;justify-content:space-between;flex-wrap:nowrap;width:100%;min-width:0;}
+.tt-stat{display:flex;flex-direction:column;line-height:1.05;white-space:nowrap;}
+.tt-lbl{font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:var(--ka-ink-muted,#b5b5ae);}
+.tt-val{font-size:clamp(13px,2.5vw,21px);font-weight:800;font-variant-numeric:tabular-nums;}
+.tt-fuel-wrap{display:flex;flex-direction:column;gap:3px;min-width:clamp(74px,18vw,146px);flex:0 1 146px;}
 .tt-fuel-head{display:flex;justify-content:space-between;font-size:10px;font-weight:800;letter-spacing:0.1em;}
 .tt-fuel-bar{height:8px;border-radius:999px;background:rgba(255,255,255,0.16);overflow:hidden;}
 [data-theme='day'] .tt-fuel-bar{background:rgba(20,20,19,0.14);}
@@ -110,9 +111,11 @@ function injectStyles(): void {
 [data-theme='day'] .tt-pup{background:rgba(255,255,255,0.94);color:#141413;border-color:#dcdcd6;}
 .tt-pill{padding:6px 12px;border-radius:999px;border:1px solid var(--ka-border,#2c2c28);background:rgba(20,20,19,0.86);color:#f4f4f1;font-size:12px;font-weight:700;cursor:pointer;pointer-events:auto;}
 [data-theme='day'] .tt-pill{background:rgba(255,255,255,0.94);color:#141413;border-color:#dcdcd6;}
-.tt-bottom{display:flex;flex-direction:column;gap:8px;width:100%;}
-.tt-pedals{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;}
-.tt-pedal{width:clamp(84px,16vw,116px);height:clamp(74px,13vw,96px);border-radius:12px;border:1px solid var(--ka-border,#2c2c28);background:rgba(20,20,19,0.84);color:#f4f4f1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px;font-weight:800;letter-spacing:0.08em;cursor:pointer;pointer-events:auto;touch-action:none;}
+.tt-bottom{display:flex;flex-direction:column;gap:6px;width:100%;}
+.tt-bottom-row{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;}
+.tt-center-cluster{display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;}
+.tt-pedals{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;width:100%;}
+.tt-pedal{width:clamp(78px,21vw,112px);height:clamp(68px,14vw,92px);border-radius:12px;border:1px solid var(--ka-border,#2c2c28);background:rgba(20,20,19,0.84);color:#f4f4f1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;font-weight:800;letter-spacing:0.06em;cursor:pointer;pointer-events:auto;touch-action:none;flex-shrink:0;}
 [data-theme='day'] .tt-pedal{background:rgba(255,255,255,0.92);color:#141413;border-color:#dcdcd6;}
 .tt-pedal[data-pressed='true']{background:#a95826;border-color:#db8c5a;color:#fff;}
 .tt-pedal img{width:32px;height:32px;object-fit:contain;pointer-events:none;}
@@ -179,11 +182,11 @@ function injectStyles(): void {
 .tt-breakdown{display:flex;flex-direction:column;gap:4px;font-size:12px;text-align:left;border-bottom:1px solid var(--ka-border,#2c2c28);padding-bottom:8px;}
 .tt-breakdown-row{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;}
 .tt-modal-actions{display:flex;flex-direction:column;gap:8px;}
-.tt-gauges{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
-.tt-rpm-dial{position:relative;width:54px;height:54px;flex-shrink:0;}
-.tt-rpm-bg{width:54px;height:54px;display:block;}
-.tt-rpm-needle{position:absolute;left:50%;top:50%;width:12px;height:28px;transform-origin:50% 82%;transform:translate(-50%,-82%) rotate(-115deg);pointer-events:none;will-change:transform;}
-.tt-boost-wrap{display:flex;flex-direction:column;gap:2px;font-size:9px;font-weight:800;letter-spacing:0.1em;min-width:54px;}
+.tt-gauges{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;}
+.tt-rpm-dial{position:relative;width:50px;height:43px;flex-shrink:0;}
+.tt-rpm-bg{width:50px;height:43px;display:block;}
+.tt-rpm-needle{position:absolute;left:50%;top:68.3%;width:10px;height:22px;transform-origin:50% 80%;transform:translate(-50%,-80%) rotate(-90deg);pointer-events:none;will-change:transform;}
+.tt-boost-wrap{display:flex;flex-direction:column;gap:2px;font-size:9px;font-weight:800;letter-spacing:0.1em;min-width:44px;}
 .tt-boost-track{height:5px;border-radius:999px;background:rgba(255,255,255,0.16);overflow:hidden;}
 [data-theme='day'] .tt-boost-track{background:rgba(20,20,19,0.14);}
 .tt-boost-fill{height:100%;width:100%;background:#e09b4a;transform-origin:left center;transform:scaleX(0);will-change:transform;}
@@ -279,7 +282,6 @@ export class TorqueUi {
 		this.hudEl.dataset.testid = 'tt-hud';
 		const top = document.createElement('div');
 		top.className = 'tt-top';
-		const leftCol = document.createElement('div');
 		const stats = document.createElement('div');
 		stats.className = 'tt-stats';
 
@@ -336,31 +338,31 @@ export class TorqueUi {
 
 		this.powerupsEl = document.createElement('div');
 		this.powerupsEl.className = 'tt-powerups';
-		leftCol.append(stats, this.powerupsEl);
-
-		const rightCol = document.createElement('div');
-		rightCol.style.cssText = 'display:flex;flex-direction:column;align-items:flex-end;gap:6px;';
-		const pauseBtn = document.createElement('button');
-		pauseBtn.type = 'button';
-		pauseBtn.className = 'tt-pill';
-		pauseBtn.textContent = 'Pause (P)';
-		pauseBtn.addEventListener('click', (e) => {
-			blurClick(e);
-			cb.onPause();
-		});
+		const topRow = document.createElement('div');
+		topRow.className = 'tt-top-row';
 		this.beaconEl = document.createElement('div');
 		this.beaconEl.className = 'tt-beacon tt-hidden';
-		this.gauges = new TorqueHudGauges(sprites);
-		rightCol.append(this.gauges.root, pauseBtn, this.beaconEl);
-		top.append(leftCol, rightCol);
+		this.beaconEl.style.marginLeft = 'auto';
+		const subRow = document.createElement('div');
+		subRow.style.cssText = 'display:flex;align-items:center;gap:8px;width:100%;';
+		subRow.append(this.powerupsEl, this.beaconEl);
+		topRow.append(stats);
+		top.append(topRow, subRow);
 
 		const bottom = document.createElement('div');
 		bottom.className = 'tt-bottom';
+		const bottomRow = document.createElement('div');
+		bottomRow.className = 'tt-bottom-row';
 		this.pedalsWrap = document.createElement('div');
 		this.pedalsWrap.className = 'tt-pedals';
-		this.brakeBtn = this.makePedal('brake', 'BRAKE / BACK');
-		this.gasBtn = this.makePedal('gas', 'GAS / LEAN');
-		this.pedalsWrap.append(this.brakeBtn, this.gasBtn);
+		this.brakeBtn = this.makePedal('brake', 'BRAKE');
+		this.gasBtn = this.makePedal('gas', 'GAS');
+		this.gauges = new TorqueHudGauges(sprites);
+		const centerCluster = document.createElement('div');
+		centerCluster.className = 'tt-center-cluster';
+		centerCluster.append(this.gauges.root);
+		this.pedalsWrap.append(this.brakeBtn, centerCluster, this.gasBtn);
+		bottomRow.appendChild(this.pedalsWrap);
 		this.keyHintEl = document.createElement('div');
 		this.keyHintEl.className = 'tt-key-hint';
 		this.keyHintEl.textContent =
@@ -370,7 +372,7 @@ export class TorqueUi {
 		this.progFill = document.createElement('div');
 		this.progFill.className = 'tt-prog-fill';
 		progTrack.appendChild(this.progFill);
-		bottom.append(this.pedalsWrap, this.keyHintEl, progTrack);
+		bottom.append(bottomRow, this.keyHintEl, progTrack);
 		this.hudEl.append(top, bottom);
 
 		// Dashboard
@@ -523,9 +525,17 @@ export class TorqueUi {
 		this.dashEl.classList.toggle('tt-hidden', !inMenu);
 		this.hudEl.classList.toggle('tt-hidden', inMenu);
 
+		const narrowOrCoarse =
+			typeof window !== 'undefined' &&
+			(window.innerWidth <= 768 ||
+				(typeof window.matchMedia === 'function' &&
+					window.matchMedia('(pointer: coarse)').matches));
 		const showPedals =
-			state.touchMode === 'always' || (state.touchMode === 'auto' && state.touchSeen);
-		this.pedalsWrap.classList.toggle('tt-hidden', !showPedals);
+			state.touchMode === 'always' ||
+			(state.touchMode === 'auto' && (state.touchSeen || narrowOrCoarse));
+		this.brakeBtn.classList.toggle('tt-hidden', !showPedals);
+		this.gasBtn.classList.toggle('tt-hidden', !showPedals);
+		this.pedalsWrap.style.justifyContent = showPedals ? 'space-between' : 'center';
 		this.keyHintEl.classList.toggle('tt-hidden', showPedals);
 
 		if (inMenu) {

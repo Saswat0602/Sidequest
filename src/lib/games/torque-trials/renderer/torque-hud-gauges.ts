@@ -47,10 +47,11 @@ export class TorqueHudGauges {
 	}
 
 	public update(rpmRatio: number, boostRatio: number, gems: number): void {
-		const deg = Math.round(-115 + Math.max(0, Math.min(1, rpmRatio)) * 230);
+		// hud_rpm_gauge (140x120) centers arc at (70, 82); needle (40x90) pivots at (20, 72)
+		const deg = Math.round(-90 + Math.max(0, Math.min(1, rpmRatio)) * 180);
 		if (deg !== this.lastNeedleDeg) {
 			this.lastNeedleDeg = deg;
-			this.needleEl.style.transform = `translate(-50%, -82%) rotate(${deg}deg)`;
+			this.needleEl.style.transform = `translate(-50%, -80%) rotate(${deg}deg)`;
 		}
 		const bPct = Math.round(Math.max(0, Math.min(1, boostRatio)) * 100);
 		if (bPct !== this.lastBoostPct) {

@@ -572,6 +572,7 @@ export class TorqueTrialsGame implements PlayableGame {
 		if (this.destroyed) return;
 		try {
 			this.renderer?.refreshBounds();
+			this.syncUi();
 		} catch (err) {
 			this.ctx?.reportFailure?.(err);
 		}
