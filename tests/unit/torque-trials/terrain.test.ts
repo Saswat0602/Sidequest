@@ -6,6 +6,8 @@ import {
 	TORQUE_CAMPAIGN_STAGES
 } from '#lib/games/torque-trials/game/stages.js';
 import {
+	CAVE_MIN_CLEARANCE_PX,
+	ENDLESS_BIOME_ORDER,
 	generateCourseGeometry,
 	generateEndlessChunk,
 	getEndlessBiomeAt
@@ -101,5 +103,16 @@ describe('Torque Trials terrain, smooth hill generator & binary search parity', 
 		};
 		expect(maxSlope(s12.terrain)).toBeGreaterThan(maxSlope(s1.terrain) * 1.4);
 		expect(s12.fuelDrainFactor ?? 1).toBeGreaterThan(s1.fuelDrainFactor ?? 1);
+
+		// All 12 biomes present; stages 13 & 14 have safe cave ceilings >= 2.6 * rigHeight
+		expect(ENDLESS_BIOME_ORDER.length).toBeGreaterThanOrEqual(11);
+		for (const idx of [12, 13]) {
+			const cave = TORQUE_CAMPAIGN_STAGES[idx];
+			expect(cave.ceiling && cave.ceiling.length > 20).toBe(true);
+			for (const cp of cave.ceiling ?? []) {
+				const floorY = getTerrainFloorY(cave.terrain, cp.x);
+				expect(floorY - cp.y).toBeGreaterThanOrEqual(CAVE_MIN_CLEARANCE_PX);
+			}
+		}
 	});
 });

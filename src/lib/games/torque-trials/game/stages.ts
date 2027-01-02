@@ -2,6 +2,7 @@ import { TORQUE_PIXELS_PER_METER } from '#lib/games/torque-trials/game/constants
 import { generatePickupsForRange } from '#lib/games/torque-trials/game/pickups.js';
 import {
 	BIOME_PRESETS,
+	generateCaveCeiling,
 	generateCourseGeometry,
 	generateEndlessChunk
 } from '#lib/games/torque-trials/game/terrain-gen.js';
@@ -11,7 +12,7 @@ import type {
 	TorqueStageDef
 } from '#lib/games/torque-trials/game/types.js';
 
-export const TORQUE_CAMPAIGN_STAGE_COUNT = 12;
+export const TORQUE_CAMPAIGN_STAGE_COUNT = 14;
 
 interface StageBlueprint {
 	readonly stageId: string;
@@ -22,6 +23,7 @@ interface StageBlueprint {
 	readonly lengthMeters: number;
 	readonly seed: number;
 	readonly fuelIntervalMeters: number;
+	readonly hasCaveCeiling?: boolean;
 }
 
 const CAMPAIGN_BLUEPRINTS: readonly StageBlueprint[] = [
@@ -144,6 +146,28 @@ const CAMPAIGN_BLUEPRINTS: readonly StageBlueprint[] = [
 		lengthMeters: 1_400,
 		seed: 1012,
 		fuelIntervalMeters: 94
+	},
+	{
+		stageId: 'tt_13_cave',
+		index: 12,
+		title: '13 · Stalactite Cavern',
+		biome: 'cave_low_ceiling',
+		difficulty: 'expert',
+		lengthMeters: 1_480,
+		seed: 1013,
+		fuelIntervalMeters: 92,
+		hasCaveCeiling: true
+	},
+	{
+		stageId: 'tt_14_volcano_cave',
+		index: 13,
+		title: '14 · Magma Core Tunnel',
+		biome: 'quarry_volcano',
+		difficulty: 'expert',
+		lengthMeters: 1_560,
+		seed: 1014,
+		fuelIntervalMeters: 94,
+		hasCaveCeiling: true
 	}
 ];
 
@@ -184,6 +208,7 @@ function buildCampaignStage(bp: StageBlueprint): TorqueStageDef {
 		spawn: [140, 345],
 		finishX: geom.finishX,
 		terrain: geom.terrain,
+		...(bp.hasCaveCeiling ? { ceiling: generateCaveCeiling(geom.terrain, bp.seed) } : {}),
 		bridges: geom.bridges,
 		seesaws: geom.seesaws,
 		props: geom.props,

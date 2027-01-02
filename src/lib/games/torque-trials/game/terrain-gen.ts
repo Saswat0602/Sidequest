@@ -221,6 +221,27 @@ export function getEndlessBiomeAt(meters: number): TorqueBiomeId {
 	return ENDLESS_BIOME_ORDER[idx];
 }
 
+/** Minimum vertical clearance above terrain floor (2.6 × 92 px rig height). */
+export const CAVE_MIN_CLEARANCE_PX = Math.ceil(2.6 * 92);
+
+export function generateCaveCeiling(
+	terrain: readonly TerrainPoint[],
+	seed: number,
+	startX = 480
+): TerrainPoint[] {
+	const rng = createSeededRng((seed ^ 0x5f3759df) >>> 0);
+	const phase = rng() * Math.PI * 2;
+	const ceiling: TerrainPoint[] = [];
+	for (let i = 0; i < terrain.length; i += 2) {
+		const p = terrain[i];
+		if (p.x < startX) continue;
+		const wave = Math.sin(p.x * 0.0042 + phase) * 28 + Math.cos(p.x * 0.0091 + phase) * 18;
+		const clearance = Math.max(CAVE_MIN_CLEARANCE_PX + 8, CAVE_MIN_CLEARANCE_PX + 54 + wave);
+		ceiling.push({ x: p.x, y: p.y - clearance });
+	}
+	return ceiling;
+}
+
 export interface GeneratedCourseGeometry {
 	readonly terrain: TerrainPoint[];
 	readonly bridges: CollapsingBridgeDef[];
@@ -431,6 +452,15 @@ export function generateCourseGeometry(opts: CourseGenOptions): GeneratedCourseG
 								: 'ice';
 				props.push({ type: surfacePatch, x, y: y + 2, scale: 1.05 + rng() * (0.45 + diff * 0.5) });
 				nextFeatureX = x + (640 + rng() * 380) * spacingScale;
+			} else if (
+				roll < 0.84 &&
+				(opts.biome === 'highway' ||
+					opts.biome === 'cave_low_ceiling' ||
+					opts.biome === 'quarry_volcano')
+			) {
+				const hazType: 'oil' | 'lava' = opts.biome === 'quarry_volcano' ? 'lava' : 'oil';
+				props.push({ type: hazType, x, y: y + 2, scale: 1.0 });
+				nextFeatureX = x + (660 + rng() * 380) * spacingScale;
 			} else if (roll < 0.92) {
 				props.push({ type: 'crate', x, y: y - 24 });
 				if (rng() < preset.hazardChance + 0.18 + diff * 0.35) {
