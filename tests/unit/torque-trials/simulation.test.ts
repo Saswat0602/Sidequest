@@ -285,4 +285,42 @@ describe('TorqueTrialsSimulation 240Hz suspension, props, flips & rules', () => 
 		expect(simWings.chassis.vy).toBeLessThan(simNoWings.chassis.vy);
 		expect(simWings.wingsDeployed).toBe(true);
 	});
+
+	it('handles lava hazard save, cave ceiling collision, and 1.6s slow-mo game_over_transition', () => {
+		const base = getTorqueStage(0);
+		const hazStage = {
+			...base,
+			terrain: [
+				{ x: 0, y: 400 },
+				{ x: 5_000, y: 400 }
+			],
+			ceiling: [
+				{ x: 0, y: 200 },
+				{ x: 5_000, y: 200 }
+			],
+			bridges: [],
+			seesaws: [],
+			props: [{ type: 'lava' as const, x: 300, y: 400 }],
+			pickups: []
+		};
+		const sim = new TorqueTrialsSimulation(hazStage);
+		sim.loadStage(hazStage, 'campaign', 'buggy_mk1', null, 'playing');
+		sim.enableGameOverTransition = true;
+		sim.chassis.x = 300;
+		sim.chassis.y = 390;
+		sim.step({ gas: false, brake: false }, FIXED_DT);
+		expect(sim.phase).toBe('game_over_transition');
+		expect(sim.pendingEndPhase).toBe('crashed');
+		sim.skipGameOverTransition();
+		expect(sim.phase).toBe('crashed');
+
+		// Ceiling collision is absorbed once by Rollcage
+		sim.loadStage(hazStage, 'campaign', 'buggy_mk1', null, 'playing');
+		sim.rollcageActive = true;
+		sim.chassis.x = 600;
+		sim.chassis.y = 225;
+		const ev = sim.step({ gas: false, brake: false }, FIXED_DT);
+		expect(ev.rollcageShattered).toBe(true);
+		expect(sim.phase).toBe('playing');
+	});
 });

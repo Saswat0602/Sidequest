@@ -232,12 +232,26 @@ export function generateCaveCeiling(
 	const rng = createSeededRng((seed ^ 0x5f3759df) >>> 0);
 	const phase = rng() * Math.PI * 2;
 	const ceiling: TerrainPoint[] = [];
-	for (let i = 0; i < terrain.length; i += 2) {
+	// First collect strictly monotonic x using the highest (smallest y) terrain vertex at each x
+	const cols: TerrainPoint[] = [];
+	for (let i = 0; i < terrain.length; i += 1) {
 		const p = terrain[i];
 		if (p.x < startX) continue;
+		const prev = cols[cols.length - 1];
+		if (prev && Math.abs(p.x - prev.x) < 1) {
+			if (p.y < prev.y) cols[cols.length - 1] = { x: p.x, y: p.y };
+		} else if (!prev || p.x > prev.x) {
+			cols.push({ x: p.x, y: p.y });
+		}
+	}
+	for (let i = 0; i < cols.length; i += 2) {
+		const p = cols[i];
+		let roofBaseY = p.y;
+		if (i > 0 && cols[i - 1].y < roofBaseY) roofBaseY = cols[i - 1].y;
+		if (i + 1 < cols.length && cols[i + 1].y < roofBaseY) roofBaseY = cols[i + 1].y;
 		const wave = Math.sin(p.x * 0.0042 + phase) * 28 + Math.cos(p.x * 0.0091 + phase) * 18;
-		const clearance = Math.max(CAVE_MIN_CLEARANCE_PX + 8, CAVE_MIN_CLEARANCE_PX + 54 + wave);
-		ceiling.push({ x: p.x, y: p.y - clearance });
+		const clearance = Math.max(CAVE_MIN_CLEARANCE_PX + 12, CAVE_MIN_CLEARANCE_PX + 54 + wave);
+		ceiling.push({ x: p.x, y: roofBaseY - clearance });
 	}
 	return ceiling;
 }
@@ -317,10 +331,28 @@ export function sampleSplineHillHeight(
 	const knotSpacing = 120;
 	const kIdx = Math.floor(x / knotSpacing);
 	const t = (x - kIdx * knotSpacing) / knotSpacing;
-	const p0 = sampleHillHeight((kIdx - 1) * knotSpacing, seedPhase, preset, progress01, difficultyRatio);
+	const p0 = sampleHillHeight(
+		(kIdx - 1) * knotSpacing,
+		seedPhase,
+		preset,
+		progress01,
+		difficultyRatio
+	);
 	const p1 = sampleHillHeight(kIdx * knotSpacing, seedPhase, preset, progress01, difficultyRatio);
-	const p2 = sampleHillHeight((kIdx + 1) * knotSpacing, seedPhase, preset, progress01, difficultyRatio);
-	const p3 = sampleHillHeight((kIdx + 2) * knotSpacing, seedPhase, preset, progress01, difficultyRatio);
+	const p2 = sampleHillHeight(
+		(kIdx + 1) * knotSpacing,
+		seedPhase,
+		preset,
+		progress01,
+		difficultyRatio
+	);
+	const p3 = sampleHillHeight(
+		(kIdx + 2) * knotSpacing,
+		seedPhase,
+		preset,
+		progress01,
+		difficultyRatio
+	);
 	return catmullRom1D(p0, p1, p2, p3, t);
 }
 

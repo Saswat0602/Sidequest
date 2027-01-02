@@ -21,6 +21,10 @@ import {
 	initEndlessStreamState,
 	type EndlessStreamState
 } from '#lib/games/torque-trials/game/endless-stream.js';
+import {
+	stepHazardsAndCeiling,
+	type HazardCheckResult
+} from '#lib/games/torque-trials/game/hazard-physics.js';
 import { stepPickups, toRuntimePickup } from '#lib/games/torque-trials/game/pickups.js';
 import {
 	capturePrevChassisPose,
@@ -108,6 +112,9 @@ export class TorqueTrialsSimulation {
 	public outOfFuelCountdownSec: number | null = null;
 	public rollcageActive = false;
 	public wingsEquipped = false;
+	public enableGameOverTransition = false;
+	public gameOverTransitionTimer = 0;
+	public pendingEndPhase: 'crashed' | 'out_of_fuel' = 'crashed';
 	public airtimeBestSec = 0;
 	public starsEarned = 0;
 	public usedCheckpoint = false;
@@ -137,6 +144,7 @@ export class TorqueTrialsSimulation {
 	};
 	private readonly pickupScratch = makePickupScratch();
 	private readonly stuntScratch = makeStuntScratch();
+	private readonly hazardScratch: HazardCheckResult = { hitFatal: false, fatalKind: null };
 	private readonly rigCtx: RigPhysicsContext;
 	private readonly handleCheckpoint = (x: number, y: number): void => {
 		this.usedCheckpoint = true;
@@ -224,6 +232,7 @@ export class TorqueTrialsSimulation {
 		this.endlessStream = initEndlessStreamState(stage.stageId, this.activeTerrain);
 		this.ghostPlayback = ghostPlayback;
 		this.phase = startPhase;
+		this.gameOverTransitionTimer = 0;
 		this.bestDistanceTarget = Math.max(0, Math.floor(priorBestMeters));
 		this.planks = buildStagePlanks(stage);
 		this.seesaws = buildStageSeesaws(stage);
@@ -335,6 +344,24 @@ export class TorqueTrialsSimulation {
 		capturePrevChassisPose(c);
 	}
 
+	public skipGameOverTransition(): void {
+		if (this.phase !== 'game_over_transition') return;
+		this.gameOverTransitionTimer = 0;
+		this.phase = this.pendingEndPhase;
+	}
+
+	private enterFailPhase(kind: 'crashed' | 'out_of_fuel'): void {
+		if (kind === 'crashed') this.events.crashed = true;
+		else this.events.outOfFuel = true;
+		if (this.enableGameOverTransition) {
+			this.pendingEndPhase = kind;
+			this.gameOverTransitionTimer = 1.6;
+			this.phase = 'game_over_transition';
+		} else {
+			this.phase = kind;
+		}
+	}
+
 	public setPaused(paused: boolean): void {
 		if (paused && this.phase === 'playing') {
 			this.phaseBeforePause = this.phase;
@@ -348,6 +375,12 @@ export class TorqueTrialsSimulation {
 		resetEvents(this.events);
 		if (this.phase === 'paused' || this.phase === 'menu' || this.phase === 'finished')
 			return this.events;
+		if (this.phase === 'game_over_transition') {
+			this.gameOverTransitionTimer = Math.max(0, this.gameOverTransitionTimer - dt);
+			this.fx.step(dt * 0.32);
+			if (this.gameOverTransitionTimer <= 0) this.phase = this.pendingEndPhase;
+			return this.events;
+		}
 		if (this.phase === 'crashed' || this.phase === 'out_of_fuel') {
 			this.fx.step(dt);
 			return this.events;
@@ -587,8 +620,22 @@ export class TorqueTrialsSimulation {
 	private checkFailAndFinish(veh: VehicleProfile, subDt: number): void {
 		const c = this.chassis;
 		if (c.y > 760) {
-			this.phase = 'crashed';
-			this.events.crashed = true;
+			this.enterFailPhase('crashed');
+			return;
+		}
+		stepHazardsAndCeiling(
+			c,
+			veh,
+			this.props,
+			this.stage.ceiling,
+			this.events,
+			this.fx,
+			subDt,
+			this.handleConsumeShield,
+			this.hazardScratch
+		);
+		if (this.hazardScratch.hitFatal) {
+			this.enterFailPhase('crashed');
 			return;
 		}
 		const cos = Math.cos(c.angle);
@@ -609,18 +656,16 @@ export class TorqueTrialsSimulation {
 			this.hitScratch.hit && hy + 56 >= this.hitScratch.y && normAngle > 1.05;
 		if (this.hitScratch.hit && hy + 14 >= this.hitScratch.y && normAngle > 1.6) {
 			if (this.consumeShieldSave(hx, hy)) return;
-			this.phase = 'crashed';
-			this.events.crashed = true;
 			this.events.shakeMag = 8;
 			this.events.shakeDuration = 0.24;
 			this.fx.spawnParticle(hx, hy, 0, -90, 12, 'spark');
+			this.enterFailPhase('crashed');
 			return;
 		}
 		if (normAngle > TORQUE_ROOF_UPSIDE_DOWN_RAD && Math.hypot(c.vx, c.vy) < 85) {
 			c.upsideDownTimer += subDt;
 			if (c.upsideDownTimer > TORQUE_ROOF_TIMEOUT_SEC && !this.consumeShieldSave(hx, hy)) {
-				this.phase = 'crashed';
-				this.events.crashed = true;
+				this.enterFailPhase('crashed');
 				return;
 			}
 		} else {
@@ -635,8 +680,7 @@ export class TorqueTrialsSimulation {
 			this.outOfFuelCountdownSec = Math.max(0, TORQUE_OUT_OF_FUEL_STOP_SEC - this.emptyStopTimer);
 			if (this.emptyStopTimer >= TORQUE_OUT_OF_FUEL_STOP_SEC) {
 				this.outOfFuelCountdownSec = 0;
-				this.phase = 'out_of_fuel';
-				this.events.outOfFuel = true;
+				this.enterFailPhase('out_of_fuel');
 				return;
 			}
 		} else {

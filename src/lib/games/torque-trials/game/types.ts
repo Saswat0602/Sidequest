@@ -26,7 +26,8 @@ export type TorqueCoinKind = 'coin_5' | 'coin_25' | 'coin_100' | 'coin_500';
 
 export type TorquePickupKind = TorqueCoinKind | 'fuel_can' | TorquePowerupKind;
 
-export type TorquePhase = 'menu' | 'playing' | 'paused' | 'crashed' | 'out_of_fuel' | 'finished';
+export type TorquePhase =
+	'menu' | 'playing' | 'paused' | 'game_over_transition' | 'crashed' | 'out_of_fuel' | 'finished';
 
 export type TorqueMode = 'campaign' | 'endless';
 

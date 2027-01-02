@@ -22,7 +22,11 @@ function pickupSpriteKey(kind: TorquePickupKind): TorqueSpriteKey {
 
 function scenerySpriteForBiome(biome: TorqueBiomeId, idx: number): TorqueSpriteKey | null {
 	if (biome === 'countryside' || biome === 'timber_gorge' || biome === 'forest') {
-		return idx % 3 === 0 ? (biome === 'forest' ? 'prop_boulder' : 'prop_windmill') : 'prop_pine_tree';
+		return idx % 3 === 0
+			? biome === 'forest'
+				? 'prop_boulder'
+				: 'prop_windmill'
+			: 'prop_pine_tree';
 	}
 	if (biome === 'highway') return idx % 2 === 0 ? 'prop_street_lamp' : 'prop_traffic_cone';
 	if (biome === 'arctic_ice') return idx % 2 === 0 ? 'prop_snowman' : 'prop_pine_tree';
