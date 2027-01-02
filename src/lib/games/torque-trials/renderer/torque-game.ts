@@ -15,7 +15,11 @@ import {
 } from '#lib/games/torque-trials/game/stages.js';
 import { TorqueTrialsSimulation } from '#lib/games/torque-trials/game/simulation.js';
 import { computePartModifiers } from '#lib/games/torque-trials/game/tuning-parts.js';
-import type { TorqueMode, TorqueTouchMode, VehicleId } from '#lib/games/torque-trials/game/types.js';
+import type {
+	TorqueMode,
+	TorqueTouchMode,
+	VehicleId
+} from '#lib/games/torque-trials/game/types.js';
 import { VEHICLE_PROFILES } from '#lib/games/torque-trials/game/vehicles.js';
 import {
 	countTotalStars,
@@ -230,7 +234,12 @@ export class TorqueTrialsGame implements PlayableGame {
 		const nextRecords = { ...this.saveState.stageRecords };
 		if (outcome === 'finished' && this.currentMode === 'campaign') {
 			if (!prevRec || snap.elapsedSec < prevRec.bestTimeSec) {
-				void saveTorqueGhost(owner, this.sim.stage.stageId, snap.elapsedSec, this.sim.getGhostArray());
+				void saveTorqueGhost(
+					owner,
+					this.sim.stage.stageId,
+					snap.elapsedSec,
+					this.sim.getGhostArray()
+				);
 			}
 			nextRecords[this.sim.stage.stageId] = {
 				bestTimeSec: prevRec ? Math.min(prevRec.bestTimeSec, snap.elapsedSec) : snap.elapsedSec,
@@ -280,7 +289,10 @@ export class TorqueTrialsGame implements PlayableGame {
 		this.lastFrameMs = nowMs;
 		try {
 			this.inputCtrl.poll();
-			if (this.sim.phase === 'game_over_transition' && (this.inputCtrl.state.gas || this.inputCtrl.state.brake)) {
+			if (
+				this.sim.phase === 'game_over_transition' &&
+				(this.inputCtrl.state.gas || this.inputCtrl.state.brake)
+			) {
 				this.sim.skipGameOverTransition();
 			}
 			const prevPhase = this.sim.phase;
@@ -300,7 +312,11 @@ export class TorqueTrialsGame implements PlayableGame {
 			const snap = this.sim.getSnapshot();
 			if (this.sim.phase === 'playing') {
 				this.ui?.syncPedalPressed(this.inputCtrl.state.gas, this.inputCtrl.state.brake);
-				if (snap.outOfFuelCountdownSec !== null && snap.outOfFuelCountdownSec <= 3 && snap.outOfFuelCountdownSec > 0) {
+				if (
+					snap.outOfFuelCountdownSec !== null &&
+					snap.outOfFuelCountdownSec <= 3 &&
+					snap.outOfFuelCountdownSec > 0
+				) {
 					this.audio.playCountdownTick(snap.outOfFuelCountdownSec);
 				}
 			}
@@ -313,7 +329,13 @@ export class TorqueTrialsGame implements PlayableGame {
 				snap.lowFuel,
 				nowMs
 			);
-			this.renderer?.render(this.sim, dt, this.inputCtrl.state.gas, this.saveState.settings.screenShake, alpha);
+			this.renderer?.render(
+				this.sim,
+				dt,
+				this.inputCtrl.state.gas,
+				this.saveState.settings.screenShake,
+				alpha
+			);
 			this.uiSyncTimer += dt;
 			if (this.sim.phase !== prevPhase || this.uiSyncTimer >= 0.05) {
 				this.uiSyncTimer = 0;
@@ -344,11 +366,16 @@ export class TorqueTrialsGame implements PlayableGame {
 		}
 	}
 
-	public async init(container: HTMLElement, ctx: GameShellContext, onProgress?: (pct: number) => void): Promise<void> {
+	public async init(
+		container: HTMLElement,
+		ctx: GameShellContext,
+		onProgress?: (pct: number) => void
+	): Promise<void> {
 		this.ctx = ctx;
 		onProgress?.(20);
 		const root = document.createElement('div');
-		root.style.cssText = 'position:relative;width:100%;height:100%;overflow:hidden;user-select:none;';
+		root.style.cssText =
+			'position:relative;width:100%;height:100%;overflow:hidden;user-select:none;';
 		const stage = document.createElement('div');
 		stage.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none;';
 		root.appendChild(stage);
@@ -365,17 +392,31 @@ export class TorqueTrialsGame implements PlayableGame {
 		this.renderer.setNight(isNightActive());
 		this.renderer.setReducedMotion(prefersReducedMotion());
 		this.audio.preload();
-		this.accountSave = createAccountStateController<TorqueSaveData>(torqueTrialsSaveDescriptor, ctx.owner, () => !this.destroyed);
+		this.accountSave = createAccountStateController<TorqueSaveData>(
+			torqueTrialsSaveDescriptor,
+			ctx.owner,
+			() => !this.destroyed
+		);
 		this.ranked = createRankedRun(this.slug, ctx.owner, authState);
 		this.saveState = this.accountSave.load();
 		this.applyRuntimeSettings();
-		this.sim.loadStage(getTorqueStage(0), 'campaign', this.saveState.selectedVehicleId, null, 'menu', this.saveState.upgrades[this.saveState.selectedVehicleId]);
+		this.sim.loadStage(
+			getTorqueStage(0),
+			'campaign',
+			this.saveState.selectedVehicleId,
+			null,
+			'menu',
+			this.saveState.upgrades[this.saveState.selectedVehicleId]
+		);
 		this.ui = new TorqueUi(this.buildUiCallbacks(), baked);
 		root.appendChild(this.ui.root);
 		this.inputCtrl.attach(stage);
 		if (typeof MutationObserver !== 'undefined') {
 			this.themeObserver = new MutationObserver(() => this.renderer?.setNight(isNightActive()));
-			this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+			this.themeObserver.observe(document.documentElement, {
+				attributes: true,
+				attributeFilter: ['data-theme']
+			});
 		}
 		if (ctx.owner) {
 			void this.accountSave.sync().then((synced) => {
@@ -469,13 +510,23 @@ export class TorqueTrialsGame implements PlayableGame {
 			onRetry: () => this.restart(),
 			onNextStage: () => {
 				this.audio.playUiClick();
-				this.startStage('campaign', Math.min(TORQUE_CAMPAIGN_STAGES.length - 1, this.currentStageIndex + 1));
+				this.startStage(
+					'campaign',
+					Math.min(TORQUE_CAMPAIGN_STAGES.length - 1, this.currentStageIndex + 1)
+				);
 			},
 			onReturnMenu: () => {
 				this.audio.playUiClick();
 				this.inputCtrl.clear();
 				this.purchaseStatus = null;
-				this.sim.loadStage(getTorqueStage(0), 'campaign', this.saveState.selectedVehicleId, null, 'menu', this.saveState.upgrades[this.saveState.selectedVehicleId]);
+				this.sim.loadStage(
+					getTorqueStage(0),
+					'campaign',
+					this.saveState.selectedVehicleId,
+					null,
+					'menu',
+					this.saveState.upgrades[this.saveState.selectedVehicleId]
+				);
 				this.renderer?.resetCamera(this.sim);
 				this.audio.playMenuBgm();
 				this.syncUi();

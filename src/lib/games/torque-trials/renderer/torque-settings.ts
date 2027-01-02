@@ -76,12 +76,7 @@ export function renderTorqueSettingsPanel(
 		cb.onToggleShake,
 		settings.screenShake
 	);
-	makeToggle(
-		'Touch Pedals',
-		'tt-set-touch',
-		settings.touchMode.toUpperCase(),
-		cb.onCycleTouchMode
-	);
+	makeToggle('Touch Pedals', 'tt-set-touch', settings.touchMode.toUpperCase(), cb.onCycleTouchMode);
 	makeToggle(
 		'Haptics',
 		'tt-set-haptics',

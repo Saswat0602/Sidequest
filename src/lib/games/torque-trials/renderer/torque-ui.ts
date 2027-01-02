@@ -589,7 +589,11 @@ export class TorqueUi {
 			this.valSpeed.textContent = `${snap.speedKmh}`;
 			this.rpmFill.style.transform = `scaleX(${snap.rpmRatio.toFixed(3)})`;
 			this.progFill.style.transform = `scaleX(${(snap.progressPct / 100).toFixed(3)})`;
-			this.gauges.update(snap.rpmRatio, snap.activePowerups.turbo > 0 ? Math.min(1, snap.activePowerups.turbo / 4.5) : 0, snap.gems);
+			this.gauges.update(
+				snap.rpmRatio,
+				snap.activePowerups.turbo > 0 ? Math.min(1, snap.activePowerups.turbo / 4.5) : 0,
+				snap.gems
+			);
 
 			const showBeacon =
 				snap.nextFuelDistMeters !== null && (snap.fuelPct <= 60 || snap.nextFuelDistMeters <= 55);

@@ -607,7 +607,7 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 	defineGame({
 		slug: 'torque-trials',
 		title: 'Torque Trials',
-		version: '1.0.0',
+		version: '2.0.0',
 		engine: 'canvas2d',
 		enabled: true,
 		genre: '2D Suspension Driver',
@@ -616,16 +616,20 @@ export const GAME_CATALOG: readonly GameManifest[] = [
 		status: 'playable',
 		audioPack: 'torque-trials',
 		tagline:
-			'Balance coilover suspension across collapsing bridges, seesaws, and ramps with 4 Star-unlocked rigs.',
+			'Hill-climb 14 stages & 12 biomes across 12 standardized rigs with Lv.1–20 upgrades and 16 Tuning Parts.',
 		theme: GAME_ACCENT_PRESETS.ochre,
 		inputSupport: touchAndKeyboard(true),
-		highlights: ['240 Hz spring suspension', '12 stages & Endless Canyon', '4 Star-unlocked rigs'],
+		highlights: [
+			'12 rigs & 16 Tuning Parts',
+			'14 stages, 12 biomes & cave roofs',
+			'Lv.1–20 upgrades & Gems'
+		],
 		controlsSummary: 'D / → Gas & Wheelie · A / ← Brake & Nose Down · R Instant Retry · P Pause',
 		controls: [
 			{ keys: ['D', '→'], action: 'Gas / Pitch Back' },
 			{ keys: ['A', '←'], action: 'Brake / Pitch Forward' },
 			{ keys: ['R'], action: 'Instant Retry' },
-			{ keys: ['P', 'Esc'], action: 'Pause' }
+			{ keys: ['P'], action: 'Pause' }
 		],
 		leaderboard: {
 			tabTestId: 'board-tab-torque-trials',

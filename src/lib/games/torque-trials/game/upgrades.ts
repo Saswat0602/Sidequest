@@ -153,8 +153,7 @@ export function computeEffectiveVehicle(
 	const pillar = getFourthPillarKind(base);
 
 	const baseSplit = base.driveSplitFront ?? (base.driveType === 'AWD' ? 0.45 : 0.0);
-	const nextSplit =
-		pillar === '4wd' ? Math.min(0.5, baseSplit + p4 * 0.016) : baseSplit;
+	const nextSplit = pillar === '4wd' ? Math.min(0.5, baseSplit + p4 * 0.016) : baseSplit;
 	const nextDownforce =
 		pillar === 'downforce'
 			? (base.downforceCoeff ?? 0.0003) * (1 + p4 * 0.085)

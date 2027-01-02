@@ -37,13 +37,7 @@ export type TorquePowerupKind = 'turbo' | 'magnet' | 'shield' | 'eco_fuel';
 export type TorqueCoinKind = 'coin_5' | 'coin_25' | 'coin_100' | 'coin_500';
 
 export type TorquePickupKind =
-	| TorqueCoinKind
-	| 'fuel_can'
-	| 'battery'
-	| 'gem'
-	| 'chest_wood'
-	| 'chest_gold'
-	| TorquePowerupKind;
+	TorqueCoinKind | 'fuel_can' | 'battery' | 'gem' | 'chest_wood' | 'chest_gold' | TorquePowerupKind;
 
 export type TorquePhase =
 	'menu' | 'playing' | 'paused' | 'game_over_transition' | 'crashed' | 'out_of_fuel' | 'finished';

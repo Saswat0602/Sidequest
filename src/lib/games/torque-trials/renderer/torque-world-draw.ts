@@ -276,10 +276,7 @@ export function drawWorldPickups(
 		const isFuel = pk.kind === 'fuel_can' || pk.kind === 'battery';
 		const isChest = pk.kind === 'chest_wood' || pk.kind === 'chest_gold';
 		const isPowerup =
-			pk.kind === 'turbo' ||
-			pk.kind === 'magnet' ||
-			pk.kind === 'shield' ||
-			pk.kind === 'eco_fuel';
+			pk.kind === 'turbo' || pk.kind === 'magnet' || pk.kind === 'shield' || pk.kind === 'eco_fuel';
 		const sz = isChest
 			? 48
 			: isFuel

@@ -79,7 +79,14 @@ describe('Torque Trials Lv.1-20 upgrade curves & effective vehicle profiles', ()
 		expect(TUNING_PART_ORDER.length).toBe(16);
 		const owned = ['winter_chains', 'fume_boost', 'overcharged_turbo', 'heavyweight'] as const;
 		const eq = sanitizeEquippedParts(
-			['winter_chains', 'winter_chains', 'fume_boost', 'bad_id', 'overcharged_turbo', 'heavyweight'],
+			[
+				'winter_chains',
+				'winter_chains',
+				'fume_boost',
+				'bad_id',
+				'overcharged_turbo',
+				'heavyweight'
+			],
 			owned
 		);
 		expect(eq.length).toBe(MAX_EQUIPPED_PARTS);

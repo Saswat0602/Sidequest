@@ -130,7 +130,11 @@ export class TorqueStuntTracker {
 			out.label = `NECK FLIP! +${NECK_FLIP_COINS}`;
 			out.color = '#e8a27a';
 		}
-		if (cleanLanding && airtimeSec >= PERFECT_LAND_AIRTIME_MIN_SEC && angleDiffRad <= PERFECT_LAND_ANGLE_RAD) {
+		if (
+			cleanLanding &&
+			airtimeSec >= PERFECT_LAND_AIRTIME_MIN_SEC &&
+			angleDiffRad <= PERFECT_LAND_ANGLE_RAD
+		) {
 			out.isPerfectLanding = true;
 		}
 		if (flips > 0 && cleanLanding) {

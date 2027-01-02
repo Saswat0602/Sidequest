@@ -43,10 +43,15 @@ test.describe('Torque Trials (Hill Climb Overhaul)', () => {
 		}
 		await expect(menu).toBeVisible({ timeout: 15_000 });
 
-		// Verify 4-rig Garage: locked rig previews cleanly without equipping & disables upgrades
+		// Verify 12-rig Garage, Lv.1-20 upgrades, 16 Tuning Parts, Paint swatches & Settings tab
 		await page.getByTestId('tt-tab-garage').click();
 		await expect(page.getByTestId('tt-rig-buggy_mk1')).toBeVisible();
+		await expect(page.getByTestId('tt-rig-tractor_farm')).toBeVisible();
+		await expect(page.getByTestId('tt-rig-hovercraft')).toBeVisible();
 		await expect(page.getByTestId('tt-rig-monster_rig')).toBeVisible();
+		await expect(page.getByTestId('tt-part-magnet')).toBeVisible();
+		await expect(page.getByTestId('tt-part-rollcage')).toBeVisible();
+		await expect(page.getByTestId('tt-paint-crimson')).toBeVisible();
 		await expect(page.getByTestId('tt-upgrade-engine')).toBeVisible();
 		await expect(page.getByTestId('tt-upgrade-fuel')).toBeVisible();
 		await page.getByTestId('tt-rig-monster_rig').click();
@@ -54,24 +59,35 @@ test.describe('Torque Trials (Hill Climb Overhaul)', () => {
 		await expect(page.getByTestId('tt-upgrade-engine')).toBeDisabled();
 		await page.getByTestId('tt-rig-buggy_mk1').click();
 
+		// Open Settings tab and toggle Ghost / Haptics cleanly
+		await page.getByTestId('tt-tab-settings').click();
+		await expect(page.getByTestId('tt-set-music')).toBeVisible();
+		await expect(page.getByTestId('tt-set-haptics')).toBeVisible();
+		await expect(page.getByTestId('tt-set-ghost')).toBeVisible();
+		await page.getByTestId('tt-set-ghost').click();
+		await expect(page.getByTestId('tt-set-ghost')).toContainText('On');
+		await page.getByTestId('tt-set-ghost').click();
+
 		// Force touch pedals on fine-pointer desktop to verify tactile controls render cleanly
 		await page.getByTestId('tt-touch-btn').click();
 		await expect(page.getByTestId('tt-touch-btn')).toContainText('always');
 
-		// Switch Day -> Night cleanly
+		// Switch Day -> Night cleanly and confirm Stage 1 unlocked while Stage 2 locked
 		await page.evaluate(() => {
 			document.documentElement.dataset.theme = 'day';
 		});
 		await page.getByTestId('tt-tab-stages').click();
 		await expect(page.getByTestId('tt-stage-0')).toBeVisible();
 		await expect(page.getByTestId('tt-stage-1')).toBeDisabled();
+		await expect(page.getByTestId('tt-stage-13')).toBeDisabled();
 		await page.evaluate(() => {
 			document.documentElement.dataset.theme = 'night';
 		});
 
-		// Launch Stage 1 and hold Gas: verify fuel drains, distance increases, and HUD updates
+		// Launch Stage 1 and hold Gas: verify fuel drains, distance increases, Gems pill & HUD update
 		await page.getByTestId('tt-stage-0').click();
 		await expect(page.getByTestId('tt-hud')).toBeVisible();
+		await expect(page.getByTestId('tt-gems')).toBeVisible();
 		await expect(page.getByTestId('tt-pedal-brake')).toBeVisible();
 		await expect(page.getByTestId('tt-pedal-gas')).toBeVisible();
 		await page.keyboard.down('ArrowRight');
@@ -138,8 +154,10 @@ test.describe('Torque Trials (Hill Climb Overhaul)', () => {
 			await page.keyboard.down('ArrowRight');
 			await page.waitForTimeout(180);
 			await page.keyboard.up('ArrowRight');
+			await page.waitForLoadState('networkidle').catch(() => {});
 			await page.goto('/');
 			await expect(page.getByTestId('play-game-torque-trials')).toBeVisible();
+			await page.waitForLoadState('networkidle').catch(() => {});
 		}
 		expect(errors).toEqual([]);
 	});

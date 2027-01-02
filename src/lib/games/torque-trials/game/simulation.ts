@@ -716,7 +716,12 @@ export class TorqueTrialsSimulation {
 		const normAngle = Math.abs(Math.atan2(Math.sin(c.angle), Math.cos(c.angle)));
 		this.stunts.neckDanger =
 			this.hitScratch.hit && hy + 56 >= this.hitScratch.y && normAngle > 1.05;
-		if (this.hitScratch.hit && hy + 28 >= this.hitScratch.y && hy + 14 < this.hitScratch.y && normAngle > 1.6) {
+		if (
+			this.hitScratch.hit &&
+			hy + 28 >= this.hitScratch.y &&
+			hy + 14 < this.hitScratch.y &&
+			normAngle > 1.6
+		) {
 			this.stunts.markNeckCloseCall();
 		}
 		if (this.hitScratch.hit && hy + 14 >= this.hitScratch.y && normAngle > 1.6) {

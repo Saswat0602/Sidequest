@@ -279,7 +279,9 @@ export function renderTorqueGarage(
 		const pCost = document.createElement('span');
 		if (equipped) pCost.textContent = 'Equipped ✓';
 		else if (owned) pCost.textContent = 'Equip';
-		else pCost.textContent = spec.costGems > 0 ? `${spec.costCoins}¢ + ${spec.costGems}◆` : `${spec.costCoins}¢`;
+		else
+			pCost.textContent =
+				spec.costGems > 0 ? `${spec.costCoins}¢ + ${spec.costGems}◆` : `${spec.costCoins}¢`;
 		btn.disabled = !owned && (state.coins < spec.costCoins || state.gems < spec.costGems);
 		btn.title = spec.desc;
 		btn.addEventListener('click', (e) => {
