@@ -92,4 +92,22 @@ describe('Torque Trials Lv.1-20 upgrade curves & effective vehicle profiles', ()
 		expect(getFumeBoostTorqueMult(mods, 10)).toBeGreaterThan(1.15);
 		expect(getFumeBoostTorqueMult(mods, 40)).toBe(1.0);
 	});
+
+	it('ships all 12 standardized rigs matching rig-anchors 1:1 with asymmetric tractor radii', async () => {
+		const { getRigAnchor } = await import('#lib/games/torque-trials/game/rig-anchors.js');
+		const { getFrontWheelRadius, getRearWheelRadius, VEHICLE_ORDER } =
+			await import('#lib/games/torque-trials/game/vehicles.js');
+
+		expect(VEHICLE_ORDER.length).toBe(12);
+		for (const id of VEHICLE_ORDER) {
+			const prof = VEHICLE_PROFILES[id];
+			const anchor = getRigAnchor(id);
+			expect(prof.chassisSprite).toBe(anchor.chassis.replace(/-/g, '_'));
+			expect(prof.maxForwardSpeed).toBeGreaterThan(600);
+		}
+		expect(getRearWheelRadius(VEHICLE_PROFILES.tractor_farm)).toBeGreaterThan(
+			getFrontWheelRadius(VEHICLE_PROFILES.tractor_farm)
+		);
+		expect(getRigAnchor('hovercraft').hideWheels).toBe(true);
+	});
 });

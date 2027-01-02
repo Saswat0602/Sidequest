@@ -14,7 +14,19 @@ export type TorqueBiomeId =
 	| 'cave_low_ceiling'
 	| 'mars';
 
-export type VehicleId = 'buggy_mk1' | 'crawler_titan' | 'apex_rally' | 'monster_rig';
+export type VehicleId =
+	| 'buggy_mk1'
+	| 'crawler_titan'
+	| 'apex_rally'
+	| 'monster_rig'
+	| 'jeep_classic'
+	| 'moto_dirt'
+	| 'formula_open'
+	| 'moonlander'
+	| 'tractor_farm'
+	| 'snowmobile_arctic'
+	| 'tank_armored'
+	| 'hovercraft';
 
 export type TorqueUpgradeKey = 'engine' | 'suspension' | 'tyres' | 'fuel';
 
