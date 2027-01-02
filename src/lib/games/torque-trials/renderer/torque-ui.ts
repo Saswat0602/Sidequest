@@ -3,6 +3,7 @@ import { formatTorqueTime } from '#lib/games/torque-trials/game/rules.js';
 import { TORQUE_CAMPAIGN_STAGES } from '#lib/games/torque-trials/game/stages.js';
 import { BIOME_PRESETS } from '#lib/games/torque-trials/game/terrain-gen.js';
 import { VEHICLE_PROFILES } from '#lib/games/torque-trials/game/vehicles.js';
+import type { TuningPartId } from '#lib/games/torque-trials/game/tuning-parts.js';
 import type {
 	TorqueHudSnapshot,
 	TorqueMode,
@@ -12,8 +13,11 @@ import type {
 	TorqueVehicleUpgrades,
 	VehicleId
 } from '#lib/games/torque-trials/game/types.js';
+import type { TorquePaintId, TorqueSettings } from '#lib/games/torque-trials/progression/save.js';
 import type { BakedTorqueSprites } from '#lib/games/torque-trials/renderer/assets/svg-sprites.js';
 import { renderTorqueGarage } from '#lib/games/torque-trials/renderer/torque-garage.js';
+import { TorqueHudGauges } from '#lib/games/torque-trials/renderer/torque-hud-gauges.js';
+import { renderTorqueSettingsPanel } from '#lib/games/torque-trials/renderer/torque-settings.js';
 
 export interface TorqueUiCallbacks {
 	readonly onStartCampaign: (stageIndex: number) => void;
@@ -21,9 +25,17 @@ export interface TorqueUiCallbacks {
 	readonly onSelectVehicle: (id: VehicleId) => void;
 	readonly onBuyVehicle: (id: VehicleId) => void;
 	readonly onBuyUpgrade: (vehicleId: VehicleId, key: TorqueUpgradeKey) => void;
+	readonly onBuyPart: (partId: TuningPartId) => void;
+	readonly onTogglePart: (partId: TuningPartId) => void;
+	readonly onBuyPaint: (paintId: TorquePaintId) => void;
+	readonly onSelectPaint: (vehicleId: VehicleId, paintId: TorquePaintId) => void;
 	readonly onPedalChange: (pedal: 'gas' | 'brake', pressed: boolean) => void;
+	readonly onMusicVol: (vol: number) => void;
+	readonly onSfxVol: (vol: number) => void;
 	readonly onToggleShake: () => void;
 	readonly onCycleTouchMode: () => void;
+	readonly onToggleHaptics: () => void;
+	readonly onToggleGhost: () => void;
 	readonly onPause: () => void;
 	readonly onResume: () => void;
 	readonly onRespawnCheckpoint: () => void;
@@ -39,12 +51,18 @@ export interface TorqueStageBest {
 
 export interface TorqueUiState {
 	readonly coins: number;
+	readonly gems: number;
 	readonly totalStars: number;
 	readonly bestEndlessMeters: number;
 	readonly selectedVehicleId: VehicleId;
 	readonly unlockedVehicles: readonly VehicleId[];
 	readonly upgrades: Readonly<Record<VehicleId, TorqueVehicleUpgrades>>;
+	readonly ownedParts: readonly TuningPartId[];
+	readonly equippedParts: readonly TuningPartId[];
+	readonly ownedPaints: readonly TorquePaintId[];
+	readonly selectedPaints: Readonly<Partial<Record<VehicleId, TorquePaintId>>>;
 	readonly stageRecords: Readonly<Record<string, TorqueStageBest>>;
+	readonly settings: TorqueSettings;
 	readonly shakeEnabled: boolean;
 	readonly touchMode: TorqueTouchMode;
 	readonly touchSeen: boolean;
@@ -161,6 +179,31 @@ function injectStyles(): void {
 .tt-breakdown{display:flex;flex-direction:column;gap:4px;font-size:12px;text-align:left;border-bottom:1px solid var(--ka-border,#2c2c28);padding-bottom:8px;}
 .tt-breakdown-row{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;}
 .tt-modal-actions{display:flex;flex-direction:column;gap:8px;}
+.tt-gauges{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.tt-rpm-dial{position:relative;width:54px;height:54px;flex-shrink:0;}
+.tt-rpm-bg{width:54px;height:54px;display:block;}
+.tt-rpm-needle{position:absolute;left:50%;top:50%;width:12px;height:28px;transform-origin:50% 82%;transform:translate(-50%,-82%) rotate(-115deg);pointer-events:none;will-change:transform;}
+.tt-boost-wrap{display:flex;flex-direction:column;gap:2px;font-size:9px;font-weight:800;letter-spacing:0.1em;min-width:54px;}
+.tt-boost-track{height:5px;border-radius:999px;background:rgba(255,255,255,0.16);overflow:hidden;}
+[data-theme='day'] .tt-boost-track{background:rgba(20,20,19,0.14);}
+.tt-boost-fill{height:100%;width:100%;background:#e09b4a;transform-origin:left center;transform:scaleX(0);will-change:transform;}
+.tt-gem-pill{color:#d8b4fe;border-color:rgba(192,132,252,0.45);font-variant-numeric:tabular-nums;}
+[data-theme='day'] .tt-gem-pill{color:#6b21a8;border-color:#c084fc;}
+.tt-subhead{font-size:11px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:var(--ka-ink-muted,#b5b5ae);padding:14px 0 6px;border-bottom:1px solid var(--ka-border,#2c2c28);}
+.tt-parts-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:8px;padding:10px 0;}
+.tt-part-btn{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 6px;border-radius:8px;border:1px solid var(--ka-border,#2c2c28);background:transparent;color:inherit;font-size:11px;cursor:pointer;text-align:center;}
+.tt-part-btn img{width:28px;height:28px;object-fit:contain;}
+.tt-part-btn.owned{border-color:rgba(98,179,138,0.5);}
+.tt-part-btn.equipped{border-color:#a95826;background:rgba(169,88,38,0.18);}
+.tt-part-btn:disabled{opacity:0.45;cursor:not-allowed;}
+.tt-paint-row{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0 18px;}
+.tt-paint-btn{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid var(--ka-border,#2c2c28);background:transparent;color:inherit;font-size:11px;font-weight:700;cursor:pointer;}
+.tt-paint-btn.active{border-color:#a95826;background:rgba(169,88,38,0.18);}
+.tt-paint-btn:disabled{opacity:0.45;cursor:not-allowed;}
+.tt-paint-dot{width:12px;height:12px;border-radius:50%;border:1px solid rgba(255,255,255,0.3);}
+.tt-settings-list{display:flex;flex-direction:column;}
+.tt-setting-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--ka-border,#2c2c28);font-size:13px;font-weight:700;}
+.tt-setting-row input[type='range']{width:min(180px,45%);accent-color:#a95826;}
 `;
 	document.head.appendChild(style);
 }
@@ -173,9 +216,12 @@ export class TorqueUi {
 	private readonly dashEl: HTMLDivElement;
 	private readonly gridEl: HTMLDivElement;
 	private readonly garageEl: HTMLDivElement;
+	private readonly settingsEl: HTMLDivElement;
 	private readonly overlayEl: HTMLDivElement;
 	private readonly tabCamp: HTMLButtonElement;
 	private readonly tabGar: HTMLButtonElement;
+	private readonly tabSet: HTMLButtonElement;
+	private readonly gauges: TorqueHudGauges;
 	private readonly coinsPill: HTMLSpanElement;
 	private readonly starsPill: HTMLSpanElement;
 	private readonly shakeBtn: HTMLButtonElement;
@@ -206,7 +252,7 @@ export class TorqueUi {
 		brakePressed: string;
 	};
 
-	private activeTab: 'stages' | 'garage' = 'stages';
+	private activeTab: 'stages' | 'garage' | 'settings' = 'stages';
 	private previewVehicleId: VehicleId | null = null;
 	private lastPhase = '';
 	private lastMode: TorqueMode = 'campaign';
@@ -304,7 +350,8 @@ export class TorqueUi {
 		});
 		this.beaconEl = document.createElement('div');
 		this.beaconEl.className = 'tt-beacon tt-hidden';
-		rightCol.append(pauseBtn, this.beaconEl);
+		this.gauges = new TorqueHudGauges(sprites);
+		rightCol.append(this.gauges.root, pauseBtn, this.beaconEl);
 		top.append(leftCol, rightCol);
 
 		const bottom = document.createElement('div');
@@ -363,6 +410,17 @@ export class TorqueUi {
 			this.lastUiKey = '';
 			this.syncTabs();
 		});
+		this.tabSet = document.createElement('button');
+		this.tabSet.type = 'button';
+		this.tabSet.className = 'tt-tab';
+		this.tabSet.dataset.testid = 'tt-tab-settings';
+		this.tabSet.textContent = 'Settings';
+		this.tabSet.addEventListener('click', (e) => {
+			blurClick(e);
+			this.activeTab = 'settings';
+			this.lastUiKey = '';
+			this.syncTabs();
+		});
 		this.touchBtn = document.createElement('button');
 		this.touchBtn.type = 'button';
 		this.touchBtn.className = 'tt-pill';
@@ -383,6 +441,7 @@ export class TorqueUi {
 			this.starsPill,
 			this.tabCamp,
 			this.tabGar,
+			this.tabSet,
 			this.touchBtn,
 			this.shakeBtn
 		);
@@ -392,7 +451,9 @@ export class TorqueUi {
 		this.gridEl.className = 'tt-grid';
 		this.garageEl = document.createElement('div');
 		this.garageEl.className = 'tt-hidden';
-		this.dashEl.append(head, this.gridEl, this.garageEl);
+		this.settingsEl = document.createElement('div');
+		this.settingsEl.className = 'tt-hidden';
+		this.dashEl.append(head, this.gridEl, this.garageEl, this.settingsEl);
 
 		this.overlayEl = document.createElement('div');
 		this.overlayEl.className = 'tt-overlay tt-hidden';
@@ -447,8 +508,10 @@ export class TorqueUi {
 	private syncTabs(): void {
 		this.tabCamp.classList.toggle('active', this.activeTab === 'stages');
 		this.tabGar.classList.toggle('active', this.activeTab === 'garage');
+		this.tabSet.classList.toggle('active', this.activeTab === 'settings');
 		this.gridEl.classList.toggle('tt-hidden', this.activeTab !== 'stages');
 		this.garageEl.classList.toggle('tt-hidden', this.activeTab !== 'garage');
+		this.settingsEl.classList.toggle('tt-hidden', this.activeTab !== 'settings');
 	}
 
 	public clearPedalVisuals(): void {
@@ -471,16 +534,25 @@ export class TorqueUi {
 			const recKey = Object.entries(state.stageRecords)
 				.map(([k, v]) => `${k}:${v.stars}:${v.bestTimeSec}`)
 				.join('|');
-			const uiKey = `${this.activeTab}:${state.coins}:${state.totalStars}:${state.bestEndlessMeters}:${state.selectedVehicleId}:${previewId}:${state.unlockedVehicles.join(',')}:${JSON.stringify(state.upgrades)}:${recKey}:${state.shakeEnabled}:${state.touchMode}:${state.purchaseStatus ?? ''}`;
+			const uiKey = `${this.activeTab}:${state.coins}:${state.gems}:${state.totalStars}:${state.bestEndlessMeters}:${state.selectedVehicleId}:${previewId}:${state.unlockedVehicles.join(',')}:${JSON.stringify(state.upgrades)}:${state.ownedParts.join(',')}:${state.equippedParts.join(',')}:${state.ownedPaints.join(',')}:${JSON.stringify(state.selectedPaints)}:${recKey}:${state.settings.musicVol}:${state.settings.sfxVol}:${state.settings.haptics}:${state.settings.showGhost}:${state.shakeEnabled}:${state.touchMode}:${state.purchaseStatus ?? ''}`;
 			if (uiKey !== this.lastUiKey) {
 				this.lastUiKey = uiKey;
-				this.coinsPill.textContent = `${state.coins.toLocaleString()} ¢`;
-				this.starsPill.textContent = `${state.totalStars} / 36 ★`;
+				this.coinsPill.textContent = `${state.coins.toLocaleString()} ¢ · ${state.gems} ◆`;
+				this.starsPill.textContent = `${state.totalStars} / 42 ★`;
 				this.shakeBtn.textContent = `Shake: ${state.shakeEnabled ? 'On' : 'Off'}`;
 				this.touchBtn.textContent = `Touch: ${state.touchMode}`;
 				this.syncTabs();
 				if (this.activeTab === 'stages') this.renderStages(state);
-				else {
+				else if (this.activeTab === 'settings') {
+					renderTorqueSettingsPanel(this.settingsEl, state.settings, {
+						onMusicVol: this.cb.onMusicVol,
+						onSfxVol: this.cb.onSfxVol,
+						onToggleShake: this.cb.onToggleShake,
+						onCycleTouchMode: this.cb.onCycleTouchMode,
+						onToggleHaptics: this.cb.onToggleHaptics,
+						onToggleGhost: this.cb.onToggleGhost
+					});
+				} else {
 					renderTorqueGarage(
 						this.garageEl,
 						{ ...state, previewVehicleId: previewId },
@@ -496,7 +568,11 @@ export class TorqueUi {
 								this.cb.onSelectVehicle(id);
 							},
 							onBuyVehicle: (id) => this.cb.onBuyVehicle(id),
-							onBuyUpgrade: this.cb.onBuyUpgrade
+							onBuyUpgrade: this.cb.onBuyUpgrade,
+							onBuyPart: this.cb.onBuyPart,
+							onTogglePart: this.cb.onTogglePart,
+							onBuyPaint: this.cb.onBuyPaint,
+							onSelectPaint: this.cb.onSelectPaint
 						}
 					);
 				}
@@ -513,6 +589,7 @@ export class TorqueUi {
 			this.valSpeed.textContent = `${snap.speedKmh}`;
 			this.rpmFill.style.transform = `scaleX(${snap.rpmRatio.toFixed(3)})`;
 			this.progFill.style.transform = `scaleX(${(snap.progressPct / 100).toFixed(3)})`;
+			this.gauges.update(snap.rpmRatio, snap.activePowerups.turbo > 0 ? Math.min(1, snap.activePowerups.turbo / 4.5) : 0, snap.gems);
 
 			const showBeacon =
 				snap.nextFuelDistMeters !== null && (snap.fuelPct <= 60 || snap.nextFuelDistMeters <= 55);
@@ -548,7 +625,7 @@ export class TorqueUi {
 		this.gridEl.textContent = '';
 		const endless = document.createElement('div');
 		endless.className = 'tt-endless-row';
-		endless.innerHTML = `<div><div class="tt-kicker">Streaming Endless Adventure · 7 Biomes</div><div class="tt-card-title">Endless Hills &amp; Fuel Run · Best ${state.bestEndlessMeters}m</div></div>`;
+		endless.innerHTML = `<div><div class="tt-kicker">Streaming Endless Adventure · 12 Biomes</div><div class="tt-card-title">Endless Hills &amp; Fuel Run · Best ${state.bestEndlessMeters}m</div></div>`;
 		const endBtn = document.createElement('button');
 		endBtn.type = 'button';
 		endBtn.className = 'tt-btn tt-btn-primary';
