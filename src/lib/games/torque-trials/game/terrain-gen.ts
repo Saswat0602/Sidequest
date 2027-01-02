@@ -173,7 +173,24 @@ function clamp(v: number, min: number, max: number): number {
 	return v < min ? min : v > max ? max : v;
 }
 
-/** Smooth continuous rolling hill height relative to baseline y=420. */
+/** Blueprint stretching fuel interval safety-clamped below single-tank soft-lock reach. */
+export function computeFuelIntervalMeters(distanceMeters: number, baseInterval = 90): number {
+	return Math.min(118, baseInterval + Math.min(28, Math.max(0, distanceMeters) / 100));
+}
+
+function catmullRom1D(p0: number, p1: number, p2: number, p3: number, t: number): number {
+	const t2 = t * t;
+	const t3 = t2 * t;
+	return (
+		0.5 *
+		(2 * p1 +
+			(-p0 + p2) * t +
+			(2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+			(-p0 + 3 * p1 - 3 * p2 + p3) * t3)
+	);
+}
+
+/** Smooth continuous rolling hill height relative to baseline y=420 with bounded exponential A(D). */
 export function sampleHillHeight(
 	x: number,
 	seedPhase: number,
@@ -182,9 +199,10 @@ export function sampleHillHeight(
 	difficultyRatio: number
 ): number {
 	const env = clamp((x - 160) / 460, 0, 1);
-	// Real escalating Hill Climb curve: gentle early hills -> steep dramatic ridges at late stages
+	const meters = Math.max(0, (x - 140) / TORQUE_PIXELS_PER_METER);
+	const expGrowth = 1 - Math.exp(-0.0012 * meters);
 	const diffCurve = Math.pow(clamp(difficultyRatio, 0, 1), 1.15);
-	const ampScale = 0.62 + progress01 * preset.steepnessGain * 0.88 + diffCurve * 1.05;
+	const ampScale = 0.62 + expGrowth * preset.steepnessGain * 1.18 + diffCurve * 0.85;
 	const freqScale = 1 + diffCurve * 0.28 + progress01 * 0.14;
 	const a1 = preset.hillAmplitude * ampScale;
 	const a2 = a1 * (0.42 + diffCurve * 0.12);
@@ -193,8 +211,26 @@ export function sampleHillHeight(
 	const w1 = Math.sin(x * f + seedPhase);
 	const w2 = Math.sin(x * f * 1.93 + seedPhase * 1.7 + 1.1);
 	const w3 = Math.cos(x * f * 0.52 + seedPhase * 0.6);
-	const macro = Math.sin(x * 0.0012 + seedPhase * 0.35) * (44 + progress01 * 64 + diffCurve * 58);
+	const macro = Math.sin(x * 0.0012 + seedPhase * 0.35) * (44 + expGrowth * 78 + diffCurve * 58);
 	return 420 - env * (w1 * a1 + w2 * a2 + w3 * a3 + macro);
+}
+
+/** C1-continuous Catmull-Rom sampled height over coarse 120px control knots. */
+export function sampleSplineHillHeight(
+	x: number,
+	seedPhase: number,
+	preset: BiomePhysicsPreset,
+	progress01: number,
+	difficultyRatio: number
+): number {
+	const knotSpacing = 120;
+	const kIdx = Math.floor(x / knotSpacing);
+	const t = (x - kIdx * knotSpacing) / knotSpacing;
+	const p0 = sampleHillHeight((kIdx - 1) * knotSpacing, seedPhase, preset, progress01, difficultyRatio);
+	const p1 = sampleHillHeight(kIdx * knotSpacing, seedPhase, preset, progress01, difficultyRatio);
+	const p2 = sampleHillHeight((kIdx + 1) * knotSpacing, seedPhase, preset, progress01, difficultyRatio);
+	const p3 = sampleHillHeight((kIdx + 2) * knotSpacing, seedPhase, preset, progress01, difficultyRatio);
+	return catmullRom1D(p0, p1, p2, p3, t);
 }
 
 function addBridgeGap(
@@ -247,7 +283,7 @@ export function generateCourseGeometry(opts: CourseGenOptions): GeneratedCourseG
 
 	while (x < totalEndX) {
 		const progress01 = clamp(x / Math.max(1, finishX), 0, 1);
-		const y = sampleHillHeight(x, seedPhase, preset, progress01, diff);
+		const y = sampleSplineHillHeight(x, seedPhase, preset, progress01, diff);
 		const surf: SurfaceType = preset.defaultSurface;
 		terrain.push({ x, y, surface: surf });
 
@@ -392,7 +428,9 @@ export function generateEndlessChunk(
 	while (x <= endX) {
 		const localT = clamp((x - startX) / 200, 0, 1);
 		const targetY =
-			chunkIndex === 0 && x < 260 ? 420 : sampleHillHeight(x, seedPhase, preset, diff, diff * 0.8);
+			chunkIndex === 0 && x < 260
+				? 420
+				: sampleSplineHillHeight(x, seedPhase, preset, diff, diff * 0.8);
 		const blend = localT < 1 ? 0.5 - 0.5 * Math.cos(Math.PI * localT) : 1;
 		const y = prevY + (targetY - prevY) * blend;
 		terrain.push({ x, y, surface: preset.defaultSurface });
