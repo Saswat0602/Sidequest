@@ -37,6 +37,8 @@ export interface VehicleProfile {
 	readonly mass: number;
 	readonly momentOfInertia: number;
 	readonly wheelRadius: number;
+	readonly rearWheelRadius?: number;
+	readonly frontWheelRadius?: number;
 	readonly wheelBaseHalf: number;
 	readonly wheelMountY: number;
 	readonly helmetOffset: readonly [number, number];

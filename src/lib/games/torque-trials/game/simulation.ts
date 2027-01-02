@@ -72,7 +72,11 @@ import {
 	computePowerupDuration,
 	createDefaultVehicleUpgrades
 } from '#lib/games/torque-trials/game/upgrades.js';
-import { VEHICLE_PROFILES } from '#lib/games/torque-trials/game/vehicles.js';
+import {
+	getFrontWheelRadius,
+	getRearWheelRadius,
+	VEHICLE_PROFILES
+} from '#lib/games/torque-trials/game/vehicles.js';
 
 export class TorqueTrialsSimulation {
 	public phase: TorquePhase = 'menu';
@@ -338,12 +342,18 @@ export class TorqueTrialsSimulation {
 				0,
 				veh.suspensionMaxTravel * 0.55
 			);
+			const rearR = getRearWheelRadius(veh);
+			const frontR = getFrontWheelRadius(veh);
+			const avgR = (rearR + frontR) * 0.5;
 			const targetY =
-				this.hitScratch.y - veh.wheelMountY - veh.suspensionRestLength - veh.wheelRadius + eqComp;
+				this.hitScratch.y - veh.wheelMountY - veh.suspensionRestLength - avgR + eqComp;
 			if (Math.abs(targetY - y) < 80) {
 				c.y = targetY;
 				c.prevY = targetY;
 			}
+			const pitchEq = clamp((frontR - rearR) / Math.max(1, 2 * veh.wheelBaseHalf), -0.38, 0.38);
+			c.angle = pitchEq;
+			c.prevAngle = pitchEq;
 			c.rear.compression = eqComp;
 			c.front.compression = eqComp;
 		}
@@ -535,8 +545,10 @@ export class TorqueTrialsSimulation {
 		if (c.boostTimer > 0) c.boostTimer = Math.max(0, c.boostTimer - subDt);
 		c.vy += this.activeGravity * subDt;
 
-		const rearSlope = this.solveWheel(veh, c.rear, -veh.wheelBaseHalf, input, subDt);
-		const frontSlope = this.solveWheel(veh, c.front, veh.wheelBaseHalf, input, subDt);
+		const rearR = getRearWheelRadius(veh);
+		const frontR = getFrontWheelRadius(veh);
+		const rearSlope = this.solveWheel(veh, c.rear, -veh.wheelBaseHalf, rearR, input, subDt);
+		const frontSlope = this.solveWheel(veh, c.front, veh.wheelBaseHalf, frontR, input, subDt);
 		const groundedCount = (c.rear.grounded ? 1 : 0) + (c.front.grounded ? 1 : 0);
 
 		if (groundedCount === 0) {
@@ -611,10 +623,9 @@ export class TorqueTrialsSimulation {
 		this.headAngle = clamp(this.headAngle + this.headAngVel * subDt, -0.55, 0.55);
 		if (this.landingSquash > 0) this.landingSquash = Math.max(0, this.landingSquash - subDt * 4.2);
 
-		const wd = (c.vx / veh.wheelRadius) * subDt;
-		c.rear.rot += wd;
-		c.front.rot += wd;
-		c.wheelSpeed = c.vx / veh.wheelRadius;
+		c.rear.rot += (c.vx / rearR) * subDt;
+		c.front.rot += (c.vx / frontR) * subDt;
+		c.wheelSpeed = c.vx / ((rearR + frontR) * 0.5);
 
 		this.syncWheelTransforms(veh);
 		this.stepBridges(subDt);
@@ -663,6 +674,7 @@ export class TorqueTrialsSimulation {
 		veh: VehicleProfile,
 		wheel: WheelRuntime,
 		localMountX: number,
+		wheelRadius: number,
 		input: TorqueInputState,
 		subDt: number
 	): number | null {
@@ -682,7 +694,7 @@ export class TorqueTrialsSimulation {
 		);
 		wheel.slipping = false;
 		const dist = this.hitScratch.y - mountY;
-		if (!this.hitScratch.hit || dist > veh.suspensionRestLength + veh.wheelRadius) {
+		if (!this.hitScratch.hit || dist > veh.suspensionRestLength + wheelRadius) {
 			wheel.grounded = false;
 			wheel.compression = Math.max(0, wheel.compression - 140 * subDt);
 			return null;
@@ -691,7 +703,7 @@ export class TorqueTrialsSimulation {
 		wheel.grounded = true;
 		wheel.surface = this.hitScratch.surface;
 		const comp = clamp(
-			veh.suspensionRestLength - (dist - veh.wheelRadius),
+			veh.suspensionRestLength - (dist - wheelRadius),
 			0,
 			veh.suspensionMaxTravel
 		);
@@ -717,7 +729,7 @@ export class TorqueTrialsSimulation {
 
 		if (comp > prevComp + 2.2 && vComp > 120) this.events.compress = true;
 		if (comp >= veh.suspensionMaxTravel * TORQUE_BOTTOM_OUT_RATIO) {
-			if (dist < veh.wheelRadius) c.y -= (veh.wheelRadius - dist) * 0.6;
+			if (dist < wheelRadius) c.y -= (wheelRadius - dist) * 0.6;
 			if (c.vy > 180) {
 				this.landingSquash = clamp(c.vy / 720, 0.12, 0.45);
 				c.vy *= 0.25;
@@ -728,7 +740,7 @@ export class TorqueTrialsSimulation {
 			}
 		}
 
-		this.applyWheelContactsAndDrive(veh, wheel, localMountX, mountX, springF, input, subDt);
+		this.applyWheelContactsAndDrive(veh, wheel, localMountX, mountX, wheelRadius, springF, input, subDt);
 		return Math.atan2(this.hitScratch.nx, -this.hitScratch.ny);
 	}
 
@@ -737,6 +749,7 @@ export class TorqueTrialsSimulation {
 		wheel: WheelRuntime,
 		localMountX: number,
 		mountX: number,
+		wheelRadius: number,
 		springF: number,
 		input: TorqueInputState,
 		subDt: number
@@ -771,7 +784,7 @@ export class TorqueTrialsSimulation {
 			const turboOn = this.powerups.turbo > 0;
 			const maxFwd = veh.maxForwardSpeed * (turboOn ? TORQUE_TURBO_SPEED_MULT : 1);
 			const baseAccel =
-				((throttle > 0 ? veh.engineTorque : veh.brakeTorque) / veh.wheelRadius) *
+				((throttle > 0 ? veh.engineTorque : veh.brakeTorque) / wheelRadius) *
 				(veh.driveType === 'AWD' ? 8.2 : 12.6) *
 				(turboOn && throttle > 0 ? TORQUE_TURBO_TORQUE_MULT : 1);
 			const grip = surf.friction * veh.gripMultiplier;

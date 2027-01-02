@@ -133,3 +133,11 @@ export const VEHICLE_PROFILES: Readonly<Record<VehicleId, VehicleProfile>> = {
 export function isVehicleId(value: unknown): value is VehicleId {
 	return typeof value === 'string' && value in VEHICLE_PROFILES;
 }
+
+export function getRearWheelRadius(veh: VehicleProfile): number {
+	return veh.rearWheelRadius ?? veh.wheelRadius;
+}
+
+export function getFrontWheelRadius(veh: VehicleProfile): number {
+	return veh.frontWheelRadius ?? veh.wheelRadius;
+}
