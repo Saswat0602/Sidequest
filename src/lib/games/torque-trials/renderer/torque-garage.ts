@@ -1,17 +1,29 @@
 import {
-	computeEffectiveVehicle,
-	computeStatBars,
-	getUpgradeCost,
-	MAX_UPGRADE_RANK,
-	UPGRADE_KEYS,
-	UPGRADE_SPECS
-} from '#lib/games/torque-trials/game/upgrades.js';
+	MAX_EQUIPPED_PARTS,
+	TUNING_PART_ORDER,
+	TUNING_PART_SPECS,
+	type TuningPartId
+} from '#lib/games/torque-trials/game/tuning-parts.js';
 import type {
 	TorqueUpgradeKey,
 	TorqueVehicleUpgrades,
 	VehicleId
 } from '#lib/games/torque-trials/game/types.js';
+import {
+	computeEffectiveVehicle,
+	computeStatBars,
+	getFourthPillarLabel,
+	getUpgradeCost,
+	MAX_UPGRADE_RANK,
+	UPGRADE_KEYS,
+	UPGRADE_SPECS
+} from '#lib/games/torque-trials/game/upgrades.js';
 import { VEHICLE_ORDER, VEHICLE_PROFILES } from '#lib/games/torque-trials/game/vehicles.js';
+import {
+	TORQUE_PAINT_ORDER,
+	TORQUE_PAINT_SWATCHES,
+	type TorquePaintId
+} from '#lib/games/torque-trials/progression/save.js';
 import type {
 	BakedTorqueSprites,
 	TorqueSpriteKey
@@ -19,11 +31,16 @@ import type {
 
 export interface TorqueGarageState {
 	readonly coins: number;
+	readonly gems: number;
 	readonly totalStars: number;
 	readonly selectedVehicleId: VehicleId;
 	readonly previewVehicleId: VehicleId;
 	readonly unlockedVehicles: readonly VehicleId[];
 	readonly upgrades: Readonly<Record<VehicleId, TorqueVehicleUpgrades>>;
+	readonly ownedParts: readonly TuningPartId[];
+	readonly equippedParts: readonly TuningPartId[];
+	readonly ownedPaints: readonly TorquePaintId[];
+	readonly selectedPaints: Readonly<Partial<Record<VehicleId, TorquePaintId>>>;
 	readonly purchaseStatus: string | null;
 }
 
@@ -32,6 +49,10 @@ export interface TorqueGarageCallbacks {
 	readonly onSelectVehicle: (id: VehicleId) => void;
 	readonly onBuyVehicle: (id: VehicleId) => void;
 	readonly onBuyUpgrade: (vehicleId: VehicleId, key: TorqueUpgradeKey) => void;
+	readonly onBuyPart: (partId: TuningPartId) => void;
+	readonly onTogglePart: (partId: TuningPartId) => void;
+	readonly onBuyPaint: (paintId: TorquePaintId) => void;
+	readonly onSelectPaint: (vehicleId: VehicleId, paintId: TorquePaintId) => void;
 }
 
 function blurClick(e: Event): void {
@@ -46,7 +67,7 @@ export function renderTorqueGarage(
 ): void {
 	container.textContent = '';
 
-	// Vehicle selector strip: clicking ANY tab previews it; only unlocked rigs can be equipped
+	// 12-rig selector strip
 	const rigStrip = document.createElement('div');
 	rigStrip.className = 'tt-rig-strip';
 	for (let i = 0; i < VEHICLE_ORDER.length; i += 1) {
@@ -85,12 +106,16 @@ export function renderTorqueGarage(
 	const ranks = state.upgrades[activeId];
 	const eff = computeEffectiveVehicle(baseVeh, ranks);
 	const bars = computeStatBars(eff);
+	const fourthLabel = getFourthPillarLabel(baseVeh);
 
-	// Selected / previewed rig header + live stat bars
+	// Preview header + stat bars
 	const header = document.createElement('div');
 	header.className = 'tt-garage-head';
 	const previewWrap = document.createElement('div');
 	previewWrap.className = `tt-garage-preview${isUnlocked ? '' : ' locked'}`;
+	const activePaint = state.selectedPaints[activeId] ?? 'stock';
+	const paintHex = TORQUE_PAINT_SWATCHES[activePaint].hex;
+	if (paintHex) previewWrap.style.borderBottom = `3px solid ${paintHex}`;
 	const img = document.createElement('img');
 	img.src = sprites.bitmaps[baseVeh.chassisSprite as TorqueSpriteKey].toDataURL();
 	img.alt = baseVeh.name;
@@ -115,7 +140,7 @@ export function renderTorqueGarage(
 		['Speed', bars.speed],
 		['Torque', bars.torque],
 		['Grip', bars.grip],
-		['Fuel', bars.fuel]
+		[fourthLabel, bars.fuel]
 	];
 	for (let i = 0; i < barEntries.length; i += 1) {
 		const [label, pct] = barEntries[i];
@@ -137,7 +162,6 @@ export function renderTorqueGarage(
 	meta.append(hTitle, hDesc, stats);
 	header.append(previewWrap, meta);
 
-	// Locked vehicle unlock action right beside the preview (cannot equip while locked!)
 	if (!isUnlocked) {
 		const unlockBox = document.createElement('div');
 		unlockBox.className = 'tt-unlock-box';
@@ -179,35 +203,31 @@ export function renderTorqueGarage(
 		container.appendChild(status);
 	}
 
-	// Flat hairline upgrade list (disabled cleanly while previewing a locked rig)
+	// Lv.1-20 Upgrade bars
 	const list = document.createElement('div');
 	list.className = 'tt-upgrade-list';
 	for (let i = 0; i < UPGRADE_KEYS.length; i += 1) {
 		const key = UPGRADE_KEYS[i];
 		const spec = UPGRADE_SPECS[key];
-		const rank = ranks[key];
-		const cost = getUpgradeCost(key, rank);
-
+		const lvl = ranks[key];
+		const cost = getUpgradeCost(key, lvl);
 		const row = document.createElement('div');
 		row.className = 'tt-upgrade-row';
-
 		const info = document.createElement('div');
 		info.className = 'tt-upgrade-info';
 		const title = document.createElement('div');
 		title.className = 'tt-card-title';
-		title.textContent = `${spec.label}  Lv.${rank}/${MAX_UPGRADE_RANK}`;
+		title.textContent = `${key === 'fuel' ? fourthLabel : spec.label}  Lv.${lvl}/${MAX_UPGRADE_RANK}`;
 		const desc = document.createElement('div');
 		desc.className = 'tt-card-meta';
 		desc.textContent = spec.desc;
-
-		const pips = document.createElement('div');
-		pips.className = 'tt-pips';
-		for (let p = 0; p < MAX_UPGRADE_RANK; p += 1) {
-			const pip = document.createElement('span');
-			pip.className = `tt-pip${p < rank ? ' on' : ''}`;
-			pips.appendChild(pip);
-		}
-		info.append(title, desc, pips);
+		const bar = document.createElement('div');
+		bar.className = 'tt-stat-track';
+		const barFill = document.createElement('div');
+		barFill.className = 'tt-stat-fill';
+		barFill.style.transform = `scaleX(${(lvl / MAX_UPGRADE_RANK).toFixed(3)})`;
+		bar.appendChild(barFill);
+		info.append(title, desc, bar);
 
 		const buyBtn = document.createElement('button');
 		buyBtn.type = 'button';
@@ -228,9 +248,79 @@ export function renderTorqueGarage(
 			blurClick(e);
 			if (isUnlocked) cb.onBuyUpgrade(activeId, key);
 		});
-
 		row.append(info, buyBtn);
 		list.appendChild(row);
 	}
 	container.appendChild(list);
+
+	// 16 Tuning Parts (max 3 equipped slots)
+	const partHead = document.createElement('div');
+	partHead.className = 'tt-subhead';
+	partHead.textContent = `Tuning Parts · ${state.equippedParts.length}/${MAX_EQUIPPED_PARTS} Equipped`;
+	container.appendChild(partHead);
+
+	const partsGrid = document.createElement('div');
+	partsGrid.className = 'tt-parts-grid';
+	for (let i = 0; i < TUNING_PART_ORDER.length; i += 1) {
+		const pid = TUNING_PART_ORDER[i];
+		const spec = TUNING_PART_SPECS[pid];
+		const owned = state.ownedParts.includes(pid);
+		const equipped = state.equippedParts.includes(pid);
+		const btn = document.createElement('button');
+		btn.type = 'button';
+		btn.className = `tt-part-btn${equipped ? ' equipped' : owned ? ' owned' : ''}`;
+		btn.dataset.testid = `tt-part-${pid}`;
+		btn.setAttribute('aria-pressed', equipped ? 'true' : 'false');
+		const pImg = document.createElement('img');
+		pImg.src = sprites.bitmaps[spec.spriteKey].toDataURL();
+		pImg.alt = '';
+		const pLabel = document.createElement('strong');
+		pLabel.textContent = spec.label;
+		const pCost = document.createElement('span');
+		if (equipped) pCost.textContent = 'Equipped ✓';
+		else if (owned) pCost.textContent = 'Equip';
+		else pCost.textContent = spec.costGems > 0 ? `${spec.costCoins}¢ + ${spec.costGems}◆` : `${spec.costCoins}¢`;
+		btn.disabled = !owned && (state.coins < spec.costCoins || state.gems < spec.costGems);
+		btn.title = spec.desc;
+		btn.addEventListener('click', (e) => {
+			blurClick(e);
+			if (owned) cb.onTogglePart(pid);
+			else cb.onBuyPart(pid);
+		});
+		btn.append(pImg, pLabel, pCost);
+		partsGrid.appendChild(btn);
+	}
+	container.appendChild(partsGrid);
+
+	// Paint swatches
+	const paintHead = document.createElement('div');
+	paintHead.className = 'tt-subhead';
+	paintHead.textContent = 'Chassis Paint';
+	container.appendChild(paintHead);
+	const paintRow = document.createElement('div');
+	paintRow.className = 'tt-paint-row';
+	for (let i = 0; i < TORQUE_PAINT_ORDER.length; i += 1) {
+		const pId = TORQUE_PAINT_ORDER[i];
+		const sw = TORQUE_PAINT_SWATCHES[pId];
+		const owned = state.ownedPaints.includes(pId);
+		const sel = activePaint === pId;
+		const btn = document.createElement('button');
+		btn.type = 'button';
+		btn.className = `tt-paint-btn${sel ? ' active' : ''}`;
+		btn.dataset.testid = `tt-paint-${pId}`;
+		const dot = document.createElement('span');
+		dot.className = 'tt-paint-dot';
+		dot.style.background = sw.hex || '#888880';
+		const txt = document.createElement('span');
+		txt.textContent = owned ? (sel ? `${sw.label} ✓` : sw.label) : `${sw.label} · ${sw.costCoins}¢`;
+		btn.disabled = !owned && state.coins < sw.costCoins;
+		btn.addEventListener('click', (e) => {
+			blurClick(e);
+			if (owned) cb.onSelectPaint(activeId, pId);
+			else cb.onBuyPaint(pId);
+		});
+		btn.append(dot, txt);
+		paintRow.appendChild(btn);
+	}
+	container.appendChild(paintRow);
 }
