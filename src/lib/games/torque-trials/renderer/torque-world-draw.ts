@@ -1,4 +1,5 @@
 import { TORQUE_PIXELS_PER_METER } from '#lib/games/torque-trials/game/constants.js';
+import { getRigAnchor } from '#lib/games/torque-trials/game/rig-anchors.js';
 import type { TorqueTrialsSimulation } from '#lib/games/torque-trials/game/simulation.js';
 import { getTerrainFloorY } from '#lib/games/torque-trials/game/terrain.js';
 import type { TorqueBiomeId, TorquePickupKind } from '#lib/games/torque-trials/game/types.js';
@@ -8,12 +9,16 @@ import type {
 } from '#lib/games/torque-trials/renderer/assets/svg-sprites.js';
 import type { BiomePalette } from '#lib/games/torque-trials/renderer/torque-biomes.js';
 
-function pickupSpriteKey(kind: TorquePickupKind): TorqueSpriteKey {
+function pickupSpriteKey(kind: TorquePickupKind, isEvRig: boolean): TorqueSpriteKey {
 	if (kind === 'coin_5') return 'coin_5';
 	if (kind === 'coin_25') return 'coin_25';
 	if (kind === 'coin_100') return 'coin_100';
 	if (kind === 'coin_500') return 'coin_500';
-	if (kind === 'fuel_can') return 'pickup_fuel';
+	if (kind === 'gem') return 'pickup_gem';
+	if (kind === 'chest_wood') return 'pickup_chest_wood';
+	if (kind === 'chest_gold') return 'pickup_chest_gold';
+	if (kind === 'battery') return 'pickup_battery';
+	if (kind === 'fuel_can') return isEvRig ? 'pickup_battery' : 'pickup_fuel';
 	if (kind === 'turbo') return 'pu_turbo';
 	if (kind === 'magnet') return 'pu_magnet';
 	if (kind === 'shield') return 'powerup_shield';
@@ -262,14 +267,28 @@ export function drawWorldPickups(
 	viewRight: number
 ): void {
 	const bob = reducedMotion ? 0 : Math.sin(animTime * 4.5) * 4;
+	const rig = getRigAnchor(sim.vehicleId).rig;
+	const isEvRig = rig === 'moonlander' || rig === 'hovercraft';
 	for (let i = 0; i < sim.pickups.length; i += 1) {
 		const pk = sim.pickups[i];
 		if (pk.collected || pk.x + 60 < viewLeft || pk.x - 60 > viewRight) continue;
-		const key = pickupSpriteKey(pk.kind);
-		const isFuel = pk.kind === 'fuel_can';
+		const key = pickupSpriteKey(pk.kind, isEvRig);
+		const isFuel = pk.kind === 'fuel_can' || pk.kind === 'battery';
+		const isChest = pk.kind === 'chest_wood' || pk.kind === 'chest_gold';
 		const isPowerup =
-			pk.kind === 'turbo' || pk.kind === 'magnet' || pk.kind === 'shield' || pk.kind === 'eco_fuel';
-		const sz = isFuel ? 42 : isPowerup ? 40 : pk.kind === 'coin_500' ? 36 : 30;
+			pk.kind === 'turbo' ||
+			pk.kind === 'magnet' ||
+			pk.kind === 'shield' ||
+			pk.kind === 'eco_fuel';
+		const sz = isChest
+			? 48
+			: isFuel
+				? 42
+				: isPowerup || pk.kind === 'gem'
+					? 40
+					: pk.kind === 'coin_500'
+						? 36
+						: 30;
 		const drawY = pk.y + (pk.magnetized ? 0 : bob);
 		if (isFuel || isPowerup) {
 			ctx.beginPath();

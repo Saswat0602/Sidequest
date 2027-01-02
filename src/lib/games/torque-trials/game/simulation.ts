@@ -109,6 +109,7 @@ export class TorqueTrialsSimulation {
 
 	public elapsedSec = 0;
 	public fuel = 100;
+	public gems = 0;
 	public outOfFuelCountdownSec: number | null = null;
 	public rollcageActive = false;
 	public wingsEquipped = false;
@@ -256,6 +257,7 @@ export class TorqueTrialsSimulation {
 		this.usedCheckpoint = false;
 		this.elapsedSec = 0;
 		this.fuel = 100;
+		this.gems = 0;
 		this.outOfFuelCountdownSec = null;
 		this.rigCtx.wingsEquipped = this.wingsEquipped;
 		this.rigCtx.wingsDeployed = false;
@@ -547,8 +549,21 @@ export class TorqueTrialsSimulation {
 				this.fx.spawnPopup(
 					this.pickupScratch.lastPickupX,
 					this.pickupScratch.lastPickupY - 12,
-					`+${this.pickupScratch.lastCoinValue}`,
+					this.pickupScratch.chestOpened
+						? `${this.pickupScratch.chestOpened.toUpperCase()} CHEST +${this.pickupScratch.coinsGained}!`
+						: `+${this.pickupScratch.lastCoinValue}`,
 					'#e8cb80'
+				);
+			}
+			if (this.pickupScratch.gemsGained > 0) {
+				this.gems += this.pickupScratch.gemsGained;
+				this.events.gemsGained = this.pickupScratch.gemsGained;
+				this.events.chestOpened = this.pickupScratch.chestOpened;
+				this.fx.spawnPopup(
+					this.pickupScratch.lastPickupX,
+					this.pickupScratch.lastPickupY - 34,
+					`+${this.pickupScratch.gemsGained} ◆`,
+					'#c084fc'
 				);
 			}
 			if (this.pickupScratch.fuelRefilled) {
@@ -743,6 +758,7 @@ export class TorqueTrialsSimulation {
 			outOfFuelCountdownSec: this.outOfFuelCountdownSec,
 			rollcageActive: this.rollcageActive,
 			wingsDeployed: this.rigCtx.wingsDeployed,
+			gems: this.gems,
 			stunts: this.stunts,
 			powerups: this.powerups,
 			airtimeBestSec: this.airtimeBestSec,

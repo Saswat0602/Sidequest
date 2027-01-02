@@ -88,6 +88,8 @@ export function makePickupScratch(): PickupCollectResult {
 	return {
 		coinsGained: 0,
 		coinsCount: 0,
+		gemsGained: 0,
+		chestOpened: null,
 		fuelRefilled: false,
 		powerupPicked: null,
 		lastPickupX: 0,
@@ -186,6 +188,7 @@ export function buildHudSnapshot(params: {
 	outOfFuelCountdownSec: number | null;
 	rollcageActive: boolean;
 	wingsDeployed: boolean;
+	gems: number;
 	stunts: TorqueStuntTracker;
 	powerups: { turbo: number; magnet: number; shield: number; eco_fuel: number };
 	airtimeBestSec: number;
@@ -225,6 +228,7 @@ export function buildHudSnapshot(params: {
 		rollcageActive: params.rollcageActive,
 		wingsDeployed: params.wingsDeployed,
 		coins: params.stunts.getTotalCoins(),
+		gems: params.gems,
 		coinBreakdown: params.stunts.getBreakdown(),
 		activePowerups: {
 			turbo: params.powerups.turbo,
@@ -271,6 +275,8 @@ export function createEvents(): TorqueFrameEvents {
 		airtimeWhoosh: false,
 		coinCollected: false,
 		coinValue: 0,
+		gemsGained: 0,
+		chestOpened: null,
 		fuelRefilled: false,
 		lowFuel: false,
 		powerupCollected: null,
@@ -301,6 +307,8 @@ export function resetEvents(ev: TorqueFrameEvents): void {
 	ev.airtimeWhoosh = false;
 	ev.coinCollected = false;
 	ev.coinValue = 0;
+	ev.gemsGained = 0;
+	ev.chestOpened = null;
 	ev.fuelRefilled = false;
 	ev.lowFuel = false;
 	ev.powerupCollected = null;

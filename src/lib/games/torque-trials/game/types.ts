@@ -24,7 +24,14 @@ export type TorquePowerupKind = 'turbo' | 'magnet' | 'shield' | 'eco_fuel';
 
 export type TorqueCoinKind = 'coin_5' | 'coin_25' | 'coin_100' | 'coin_500';
 
-export type TorquePickupKind = TorqueCoinKind | 'fuel_can' | TorquePowerupKind;
+export type TorquePickupKind =
+	| TorqueCoinKind
+	| 'fuel_can'
+	| 'battery'
+	| 'gem'
+	| 'chest_wood'
+	| 'chest_gold'
+	| TorquePowerupKind;
 
 export type TorquePhase =
 	'menu' | 'playing' | 'paused' | 'game_over_transition' | 'crashed' | 'out_of_fuel' | 'finished';
@@ -216,6 +223,7 @@ export interface TorqueStuntBreakdown {
 	readonly milestoneCoins: number;
 	readonly stageBonusCoins: number;
 	readonly totalCoins: number;
+	readonly gems?: number;
 }
 
 export interface TorqueParticleSlot {
@@ -268,6 +276,8 @@ export interface TorqueFrameEvents {
 	airtimeWhoosh: boolean;
 	coinCollected: boolean;
 	coinValue: number;
+	gemsGained?: number;
+	chestOpened?: 'wood' | 'gold' | null;
 	fuelRefilled: boolean;
 	lowFuel: boolean;
 	powerupCollected: TorquePowerupKind | null;
@@ -307,6 +317,7 @@ export interface TorqueHudSnapshot {
 	readonly rollcageActive: boolean;
 	readonly wingsDeployed: boolean;
 	readonly coins: number;
+	readonly gems: number;
 	readonly coinBreakdown: TorqueStuntBreakdown;
 	readonly activePowerups: TorqueActivePowerups;
 	readonly flipsLanded: number;

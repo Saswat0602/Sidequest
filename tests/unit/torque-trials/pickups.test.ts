@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+	CHEST_GOLD_COINS,
+	CHEST_GOLD_GEMS,
+	CHEST_WOOD_COINS,
+	CHEST_WOOD_GEMS,
 	computeMaxFuelGapMeters,
 	generatePickupsForRange,
 	resetPickupCollectResult,
@@ -33,11 +37,17 @@ describe('Torque Trials pickups, guaranteed Fuel Cans & Coin Magnet', () => {
 	it('pulls coins with Coin Magnet while deliberately leaving Fuel Cans untouched', () => {
 		const list = [
 			toRuntimePickup({ kind: 'coin_25', x: 180, y: 0 }),
-			toRuntimePickup({ kind: 'fuel_can', x: 180, y: 0 })
+			toRuntimePickup({ kind: 'fuel_can', x: 180, y: 0 }),
+			toRuntimePickup({ kind: 'gem', x: 240, y: 0 }),
+			toRuntimePickup({ kind: 'chest_wood', x: 300, y: 0 }),
+			toRuntimePickup({ kind: 'chest_gold', x: 360, y: 0 }),
+			toRuntimePickup({ kind: 'battery', x: 420, y: 0 })
 		];
 		const res: PickupCollectResult = {
 			coinsGained: 0,
 			coinsCount: 0,
+			gemsGained: 0,
+			chestOpened: null,
 			fuelRefilled: false,
 			powerupPicked: null,
 			lastPickupX: 0,
@@ -54,6 +64,20 @@ describe('Torque Trials pickups, guaranteed Fuel Cans & Coin Magnet', () => {
 		stepPickups(list, list[0].x, 0, false, 0.016, res);
 		expect(res.coinsGained).toBe(25);
 		stepPickups(list, 175, 0, false, 0.016, res);
+		expect(res.fuelRefilled).toBe(true);
+
+		// Gems, Wood/Gold chests, and EV Battery collect strictly once
+		stepPickups(list, 240, 0, false, 0.016, res);
+		expect(res.gemsGained).toBe(1);
+		stepPickups(list, 300, 0, false, 0.016, res);
+		expect(res.coinsGained).toBe(CHEST_WOOD_COINS);
+		expect(res.gemsGained).toBe(CHEST_WOOD_GEMS);
+		expect(res.chestOpened).toBe('wood');
+		stepPickups(list, 360, 0, false, 0.016, res);
+		expect(res.coinsGained).toBe(CHEST_GOLD_COINS);
+		expect(res.gemsGained).toBe(CHEST_GOLD_GEMS);
+		expect(res.chestOpened).toBe('gold');
+		stepPickups(list, 420, 0, false, 0.016, res);
 		expect(res.fuelRefilled).toBe(true);
 	});
 });

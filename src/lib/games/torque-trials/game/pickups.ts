@@ -36,9 +36,16 @@ export function getCoinValue(kind: TorqueCoinKind): number {
 	return TORQUE_COIN_VALUES[kind];
 }
 
+export const CHEST_WOOD_COINS = 350;
+export const CHEST_WOOD_GEMS = 3;
+export const CHEST_GOLD_COINS = 1_200;
+export const CHEST_GOLD_GEMS = 10;
+
 export interface PickupCollectResult {
 	coinsGained: number;
 	coinsCount: number;
+	gemsGained: number;
+	chestOpened: 'wood' | 'gold' | null;
 	fuelRefilled: boolean;
 	powerupPicked: TorquePowerupKind | null;
 	lastPickupX: number;
@@ -49,6 +56,8 @@ export interface PickupCollectResult {
 export function resetPickupCollectResult(out: PickupCollectResult): void {
 	out.coinsGained = 0;
 	out.coinsCount = 0;
+	out.gemsGained = 0;
+	out.chestOpened = null;
 	out.fuelRefilled = false;
 	out.powerupPicked = null;
 	out.lastPickupX = 0;
@@ -123,6 +132,17 @@ export function generatePickupsForRange(
 			continue;
 		}
 
+		// Rare Gems & Wood/Gold Treasure Chests at rewarding distance bands
+		const curMeters = (x - startX) / TORQUE_PIXELS_PER_METER;
+		if (curMeters > 260 && rng() < 0.045) {
+			const floorY = getTerrainFloorY(terrain, x);
+			const kind: TorquePickupKind =
+				curMeters > 720 && rng() < 0.28 ? 'chest_gold' : rng() < 0.42 ? 'chest_wood' : 'gem';
+			out.push({ kind, x, y: floorY - (kind === 'gem' ? 52 : 34) });
+			x += 220;
+			continue;
+		}
+
 		// Non-overlapping powerup placed slightly higher for rewarding line choice
 		if (x >= nextPowerupX && Math.abs(x - nextFuelX) > 220) {
 			const floorY = getTerrainFloorY(terrain, x);
@@ -190,7 +210,8 @@ export function stepPickups(
 			pk.y += dy * pullRate;
 		}
 
-		const collectR = pk.kind === 'fuel_can' ? FUEL_COLLECT_RADIUS_PX : PICKUP_COLLECT_RADIUS_PX;
+		const isRefill = pk.kind === 'fuel_can' || pk.kind === 'battery';
+		const collectR = isRefill ? FUEL_COLLECT_RADIUS_PX : PICKUP_COLLECT_RADIUS_PX;
 		if (d2 <= collectR * collectR) {
 			pk.collected = true;
 			out.lastPickupX = pk.x;
@@ -200,7 +221,17 @@ export function stepPickups(
 				out.coinsGained += v;
 				out.coinsCount += 1;
 				out.lastCoinValue = v;
-			} else if (pk.kind === 'fuel_can') {
+			} else if (pk.kind === 'gem') {
+				out.gemsGained += 1;
+			} else if (pk.kind === 'chest_wood') {
+				out.coinsGained += CHEST_WOOD_COINS;
+				out.gemsGained += CHEST_WOOD_GEMS;
+				out.chestOpened = 'wood';
+			} else if (pk.kind === 'chest_gold') {
+				out.coinsGained += CHEST_GOLD_COINS;
+				out.gemsGained += CHEST_GOLD_GEMS;
+				out.chestOpened = 'gold';
+			} else if (isRefill) {
 				out.fuelRefilled = true;
 			} else {
 				out.powerupPicked = pk.kind;
