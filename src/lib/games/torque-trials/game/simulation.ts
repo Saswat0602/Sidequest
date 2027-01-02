@@ -175,15 +175,33 @@ export class TorqueTrialsSimulation {
 		this.loadStage(initialStage, 'campaign', 'buggy_mk1', null, 'menu');
 	}
 
-	public get headAngle(): number { return this.rigCtx.headAngle; }
-	public set headAngle(v: number) { this.rigCtx.headAngle = v; }
-	public get headAngVel(): number { return this.rigCtx.headAngVel; }
-	public set headAngVel(v: number) { this.rigCtx.headAngVel = v; }
-	public get landingSquash(): number { return this.rigCtx.landingSquash; }
-	public set landingSquash(v: number) { this.rigCtx.landingSquash = v; }
-	public get wingsDeployed(): boolean { return this.rigCtx.wingsDeployed; }
-	public get flipsLanded(): number { return this.stunts.flipsLanded; }
-	public getVehicle(): VehicleProfile { return this.effectiveVeh; }
+	public get headAngle(): number {
+		return this.rigCtx.headAngle;
+	}
+	public set headAngle(v: number) {
+		this.rigCtx.headAngle = v;
+	}
+	public get headAngVel(): number {
+		return this.rigCtx.headAngVel;
+	}
+	public set headAngVel(v: number) {
+		this.rigCtx.headAngVel = v;
+	}
+	public get landingSquash(): number {
+		return this.rigCtx.landingSquash;
+	}
+	public set landingSquash(v: number) {
+		this.rigCtx.landingSquash = v;
+	}
+	public get wingsDeployed(): boolean {
+		return this.rigCtx.wingsDeployed;
+	}
+	public get flipsLanded(): number {
+		return this.stunts.flipsLanded;
+	}
+	public getVehicle(): VehicleProfile {
+		return this.effectiveVeh;
+	}
 
 	public loadStage(
 		stage: TorqueStageDef,
@@ -285,7 +303,15 @@ export class TorqueTrialsSimulation {
 		c.front = makeWheel();
 		this.wasGrounded = true;
 		this.airborneWhooshed = false;
-		querySurfaceAt(x, y, this.activeTerrain, this.planks, this.seesaws, this.props, this.hitScratch);
+		querySurfaceAt(
+			x,
+			y,
+			this.activeTerrain,
+			this.planks,
+			this.seesaws,
+			this.props,
+			this.hitScratch
+		);
 		if (this.hitScratch.hit) {
 			const eqComp = clamp(
 				(veh.mass * this.activeGravity) / (2 * Math.max(1, veh.springStiffness)),
@@ -295,7 +321,11 @@ export class TorqueTrialsSimulation {
 			const rearR = getRearWheelRadius(veh);
 			const frontR = getFrontWheelRadius(veh);
 			const targetY =
-				this.hitScratch.y - veh.wheelMountY - veh.suspensionRestLength - (rearR + frontR) * 0.5 + eqComp;
+				this.hitScratch.y -
+				veh.wheelMountY -
+				veh.suspensionRestLength -
+				(rearR + frontR) * 0.5 +
+				eqComp;
 			if (Math.abs(targetY - y) < 80) c.y = targetY;
 			c.angle = clamp((frontR - rearR) / Math.max(1, 2 * veh.wheelBaseHalf), -0.38, 0.38);
 			c.rear.compression = eqComp;
@@ -316,7 +346,8 @@ export class TorqueTrialsSimulation {
 
 	public step(input: TorqueInputState, dt: number): TorqueFrameEvents {
 		resetEvents(this.events);
-		if (this.phase === 'paused' || this.phase === 'menu' || this.phase === 'finished') return this.events;
+		if (this.phase === 'paused' || this.phase === 'menu' || this.phase === 'finished')
+			return this.events;
 		if (this.phase === 'crashed' || this.phase === 'out_of_fuel') {
 			this.fx.step(dt);
 			return this.events;
@@ -372,7 +403,14 @@ export class TorqueTrialsSimulation {
 			this.handleLandingAndSlope(rearSlope, frontSlope, groundedCount, subDt);
 		}
 		this.wasGrounded = groundedCount > 0;
-		this.stunts.stepWheelie(c.rear.grounded, c.front.grounded, c.angle, c.vx, subDt, this.stuntScratch);
+		this.stunts.stepWheelie(
+			c.rear.grounded,
+			c.front.grounded,
+			c.angle,
+			c.vx,
+			subDt,
+			this.stuntScratch
+		);
 		if (this.stuntScratch.label) {
 			this.fx.spawnPopup(c.x, c.y - 58, this.stuntScratch.label, this.stuntScratch.color);
 		}
@@ -434,7 +472,12 @@ export class TorqueTrialsSimulation {
 			this.activeGravity = res.gravity;
 			this.activeFuelDrainFactor = res.fuelDrainFactor;
 			if (res.biomeLabel) {
-				this.fx.spawnPopup(this.chassis.x, this.chassis.y - 82, res.biomeLabel.toUpperCase(), '#e8cb80');
+				this.fx.spawnPopup(
+					this.chassis.x,
+					this.chassis.y - 82,
+					res.biomeLabel.toUpperCase(),
+					'#e8cb80'
+				);
 			}
 		}
 	}
@@ -443,7 +486,8 @@ export class TorqueTrialsSimulation {
 		if (this.powerups.turbo > 0) this.powerups.turbo = Math.max(0, this.powerups.turbo - dt);
 		if (this.powerups.magnet > 0) this.powerups.magnet = Math.max(0, this.powerups.magnet - dt);
 		if (this.powerups.shield > 0) this.powerups.shield = Math.max(0, this.powerups.shield - dt);
-		if (this.powerups.eco_fuel > 0) this.powerups.eco_fuel = Math.max(0, this.powerups.eco_fuel - dt);
+		if (this.powerups.eco_fuel > 0)
+			this.powerups.eco_fuel = Math.max(0, this.powerups.eco_fuel - dt);
 		if (this.pickups.length === 0 || this.powerups.turbo > 0 || this.powerups.eco_fuel > 0) return;
 		const throttleMult = input.gas || input.brake ? 1.0 : TORQUE_IDLE_FUEL_DRAIN_RATIO;
 		const drainPct =
@@ -551,9 +595,18 @@ export class TorqueTrialsSimulation {
 		const sin = Math.sin(c.angle);
 		const hx = c.x + cos * veh.helmetOffset[0] - sin * veh.helmetOffset[1];
 		const hy = c.y + sin * veh.helmetOffset[0] + cos * veh.helmetOffset[1];
-		querySurfaceAt(hx, hy, this.activeTerrain, this.planks, this.seesaws, this.props, this.hitScratch);
+		querySurfaceAt(
+			hx,
+			hy,
+			this.activeTerrain,
+			this.planks,
+			this.seesaws,
+			this.props,
+			this.hitScratch
+		);
 		const normAngle = Math.abs(Math.atan2(Math.sin(c.angle), Math.cos(c.angle)));
-		this.stunts.neckDanger = this.hitScratch.hit && hy + 56 >= this.hitScratch.y && normAngle > 1.05;
+		this.stunts.neckDanger =
+			this.hitScratch.hit && hy + 56 >= this.hitScratch.y && normAngle > 1.05;
 		if (this.hitScratch.hit && hy + 14 >= this.hitScratch.y && normAngle > 1.6) {
 			if (this.consumeShieldSave(hx, hy)) return;
 			this.phase = 'crashed';
@@ -573,7 +626,11 @@ export class TorqueTrialsSimulation {
 		} else {
 			c.upsideDownTimer = 0;
 		}
-		if (this.pickups.length > 0 && this.fuel <= 0 && Math.hypot(c.vx, c.vy) < TORQUE_OUT_OF_FUEL_SPEED_PX) {
+		if (
+			this.pickups.length > 0 &&
+			this.fuel <= 0 &&
+			Math.hypot(c.vx, c.vy) < TORQUE_OUT_OF_FUEL_SPEED_PX
+		) {
 			this.emptyStopTimer += subDt;
 			this.outOfFuelCountdownSec = Math.max(0, TORQUE_OUT_OF_FUEL_STOP_SEC - this.emptyStopTimer);
 			if (this.emptyStopTimer >= TORQUE_OUT_OF_FUEL_STOP_SEC) {
@@ -595,7 +652,10 @@ export class TorqueTrialsSimulation {
 				this.usedCheckpoint,
 				this.stunts.flipsLanded
 			);
-			const lenM = Math.max(100, Math.round((this.stage.finishX - this.stage.spawn[0]) / TORQUE_PIXELS_PER_METER));
+			const lenM = Math.max(
+				100,
+				Math.round((this.stage.finishX - this.stage.spawn[0]) / TORQUE_PIXELS_PER_METER)
+			);
 			this.stunts.addStageFinishBonus(this.starsEarned, lenM);
 			this.events.finished = true;
 		}

@@ -201,15 +201,10 @@ function solveWheel(
 	const rx = mountX - c.x;
 	const ry = mountY - c.y;
 	const vComp = -((c.vx - c.angVel * ry) * hit.nx + (c.vy + c.angVel * rx) * hit.ny);
-	const springF = clamp(
-		veh.springStiffness * comp + veh.springDamping * vComp,
-		0,
-		veh.mass * 3200
-	);
+	const springF = clamp(veh.springStiffness * comp + veh.springDamping * vComp, 0, veh.mass * 3200);
 	c.vx += ((hit.nx * springF) / veh.mass) * subDt;
 	c.vy += ((hit.ny * springF) / veh.mass) * subDt;
-	c.angVel +=
-		(((rx * hit.ny - ry * hit.nx) * springF) / (veh.momentOfInertia * 0.85)) * subDt;
+	c.angVel += (((rx * hit.ny - ry * hit.nx) * springF) / (veh.momentOfInertia * 0.85)) * subDt;
 
 	if (comp > prevComp + 2.2 && vComp > 120) ctx.events.compress = true;
 	if (comp >= veh.suspensionMaxTravel * TORQUE_BOTTOM_OUT_RATIO) {
@@ -261,11 +256,7 @@ function applyWheelContactsAndDrive(
 	const surf = SURFACE_PHYSICS[wheel.surface];
 	const tx = -hit.ny;
 	const ty = hit.nx;
-	const frontSplit = clamp(
-		veh.driveSplitFront ?? (veh.driveType === 'AWD' ? 0.45 : 0.0),
-		0,
-		0.5
-	);
+	const frontSplit = clamp(veh.driveSplitFront ?? (veh.driveType === 'AWD' ? 0.45 : 0.0), 0, 0.5);
 	const axleShare = localMountX < 0 ? 1 - frontSplit : frontSplit;
 	const throttle = (ctx.input.gas ? 1 : 0) - (ctx.input.brake ? 1 : 0);
 	if (axleShare > 0.001 && throttle !== 0) {
@@ -376,10 +367,7 @@ export function stepWorldProps(
 		const r2 = dx * dx + dy * dy;
 		if (pr.type === 'checkpoint' && !pr.triggered && Math.abs(dx) < 38 && Math.abs(dy) < 140) {
 			pr.triggered = true;
-			onCheckpoint(
-				pr.x,
-				pr.y - veh.wheelMountY - veh.suspensionRestLength - veh.wheelRadius
-			);
+			onCheckpoint(pr.x, pr.y - veh.wheelMountY - veh.suspensionRestLength - veh.wheelRadius);
 			ctx.events.checkpoint = true;
 			ctx.fx.spawnPopup(pr.x, pr.y - 80, 'CHECKPOINT', '#62b38a');
 		} else if (pr.type === 'crate' && r2 < 52 * 52) {

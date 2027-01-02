@@ -88,7 +88,8 @@ export interface SeesawDef {
 }
 
 export interface StagePropDef {
-	readonly type: 'ramp' | 'boost_pad' | 'barrel' | 'crate' | 'checkpoint' | 'mud' | 'ice';
+	readonly type:
+		'ramp' | 'boost_pad' | 'barrel' | 'crate' | 'checkpoint' | 'mud' | 'ice' | 'oil' | 'lava';
 	readonly x: number;
 	readonly y: number;
 	readonly angleDeg?: number;
@@ -125,6 +126,7 @@ export interface TorqueStageDef {
 	readonly spawn: readonly [number, number];
 	readonly finishX: number;
 	readonly terrain: readonly TerrainPoint[];
+	readonly ceiling?: readonly TerrainPoint[];
 	readonly bridges: readonly CollapsingBridgeDef[];
 	readonly seesaws: readonly SeesawDef[];
 	readonly props: readonly StagePropDef[];

@@ -5,7 +5,10 @@ import {
 	TORQUE_POPUP_POOL_CAP
 } from '#lib/games/torque-trials/game/constants.js';
 import type { PickupCollectResult } from '#lib/games/torque-trials/game/pickups.js';
-import type { StuntLandingResult, TorqueStuntTracker } from '#lib/games/torque-trials/game/stunts.js';
+import type {
+	StuntLandingResult,
+	TorqueStuntTracker
+} from '#lib/games/torque-trials/game/stunts.js';
 import type {
 	ChassisState,
 	RuntimePickup,
@@ -191,7 +194,10 @@ export function buildHudSnapshot(params: {
 	vehicleId: VehicleId;
 }): TorqueHudSnapshot {
 	const { stage, chassis, veh, pickups } = params;
-	const finishMeters = Math.max(1, Math.round((stage.finishX - stage.spawn[0]) / TORQUE_PIXELS_PER_METER));
+	const finishMeters = Math.max(
+		1,
+		Math.round((stage.finishX - stage.spawn[0]) / TORQUE_PIXELS_PER_METER)
+	);
 	const progress = clamp(Math.round((params.maxMeters / finishMeters) * 100), 0, 100);
 	return {
 		phase: params.phase,
@@ -201,7 +207,8 @@ export function buildHudSnapshot(params: {
 		biome: params.activeBiome,
 		difficulty: stage.difficulty,
 		bgmKey: stage.bgmKey,
-		progressPct: params.mode === 'endless' ? Math.min(100, (params.maxMeters % 250) / 2.5) : progress,
+		progressPct:
+			params.mode === 'endless' ? Math.min(100, (params.maxMeters % 250) / 2.5) : progress,
 		meters: params.maxMeters,
 		finishMeters,
 		bestDistanceTarget: params.bestDistanceTarget,

@@ -1,10 +1,5 @@
-import {
-	TORQUE_PIXELS_PER_METER,
-	TORQUE_WORLD_H
-} from '#lib/games/torque-trials/game/constants.js';
+import { TORQUE_WORLD_H } from '#lib/games/torque-trials/game/constants.js';
 import type { TorqueTrialsSimulation } from '#lib/games/torque-trials/game/simulation.js';
-import { getTerrainFloorY } from '#lib/games/torque-trials/game/terrain.js';
-import type { TorquePickupKind } from '#lib/games/torque-trials/game/types.js';
 import { getCappedDevicePixelRatio } from '#lib/platform/display/canvas-viewport.js';
 import type {
 	BakedTorqueSprites,
@@ -18,21 +13,20 @@ import {
 	drawGhostRig,
 	drawPlayerRig
 } from '#lib/games/torque-trials/renderer/torque-vehicle-draw.js';
+import {
+	drawBestAndFinishFlags,
+	drawBiomeScenery,
+	drawCaveCeiling,
+	drawDistanceSigns,
+	drawWorldBridges,
+	drawWorldPickups,
+	drawWorldProps,
+	drawWorldSeesaws,
+	drawWorldTerrain
+} from '#lib/games/torque-trials/renderer/torque-world-draw.js';
 
 function clamp(v: number, min: number, max: number): number {
 	return v < min ? min : v > max ? max : v;
-}
-
-function pickupSpriteKey(kind: TorquePickupKind): TorqueSpriteKey {
-	if (kind === 'coin_5') return 'pickup_coin_bronze';
-	if (kind === 'coin_25') return 'pickup_coin_silver';
-	if (kind === 'coin_100') return 'pickup_coin_gold';
-	if (kind === 'coin_500') return 'pickup_coin_gem';
-	if (kind === 'fuel_can') return 'pickup_fuel_can';
-	if (kind === 'turbo') return 'powerup_turbo';
-	if (kind === 'magnet') return 'powerup_magnet';
-	if (kind === 'shield') return 'powerup_shield';
-	return 'powerup_eco_fuel';
 }
 
 export class TorqueCanvasRenderer {
@@ -133,14 +127,11 @@ export class TorqueCanvasRenderer {
 		const frontRot = c.front.prevRot + (c.front.rot - c.front.prevRot) * t;
 
 		const lookAhead = clamp(c.vx * 0.46, -110, 340);
-		const targetX = rx + lookAhead;
-		const targetY = ry - 60 + clamp(c.vy * 0.14, -95, 70);
 		const speedFactor = clamp(Math.abs(c.vx) / 960, 0, 1);
 		const airFactor = clamp(c.airtime / 1.15, 0, 1);
 		const targetZoom = clamp(1.0 - Math.max(speedFactor * 0.3, airFactor * 0.38), 0.62, 1.0);
-
-		this.camX += (targetX - this.camX) * (1 - Math.exp(-9.5 * dt));
-		this.camY += (targetY - this.camY) * (1 - Math.exp(-6.8 * dt));
+		this.camX += (rx + lookAhead - this.camX) * (1 - Math.exp(-9.5 * dt));
+		this.camY += (ry - 60 + clamp(c.vy * 0.14, -95, 70) - this.camY) * (1 - Math.exp(-6.8 * dt));
 		this.camZoom += (targetZoom - this.camZoom) * (1 - Math.exp(-4.2 * dt));
 
 		let sx = 0;
@@ -169,13 +160,23 @@ export class TorqueCanvasRenderer {
 		ctx.scale(baseScale, baseScale);
 		ctx.translate(-this.camX, -this.camY);
 
-		this.drawTerrain(ctx, sim, palette, viewLeft, viewRight);
-		this.drawDistanceSigns(ctx, sim, palette, viewLeft, viewRight);
-		this.drawProps(ctx, sim, viewLeft, viewRight);
-		this.drawBridges(ctx, sim, viewLeft, viewRight);
-		this.drawSeesaws(ctx, sim, viewLeft, viewRight);
-		this.drawPickups(ctx, sim, viewLeft, viewRight);
-		this.drawBestAndFinishFlags(ctx, sim, viewLeft, viewRight);
+		drawWorldTerrain(ctx, sim, palette, viewLeft, viewRight);
+		drawCaveCeiling(ctx, this.sprites, sim, palette, viewLeft, viewRight);
+		drawBiomeScenery(ctx, this.sprites, sim, viewLeft, viewRight);
+		drawDistanceSigns(ctx, this.sprites, sim, palette, this.night, viewLeft, viewRight);
+		drawWorldProps(ctx, this.sprites, sim, viewLeft, viewRight);
+		drawWorldBridges(ctx, this.sprites, sim, this.animTime, viewLeft, viewRight);
+		drawWorldSeesaws(ctx, this.sprites, sim, viewLeft, viewRight);
+		drawWorldPickups(
+			ctx,
+			this.sprites,
+			sim,
+			this.animTime,
+			this.reducedMotion,
+			viewLeft,
+			viewRight
+		);
+		drawBestAndFinishFlags(ctx, this.sprites, sim, viewLeft, viewRight);
 		drawGhostRig(ctx, this.sprites, sim, rx, ry, this.showGhost);
 		drawPlayerRig(ctx, this.sprites, sim, {
 			gasActive,
@@ -224,8 +225,6 @@ export class TorqueCanvasRenderer {
 				ctx.fillRect(sx, sy, i % 4 === 0 ? 2 : 1.5, i % 4 === 0 ? 2 : 1.5);
 			}
 		}
-
-		// Sun / Moon / Earth disc
 		ctx.beginPath();
 		ctx.arc(this.cssW * 0.82, this.cssH * 0.2, 28, 0, Math.PI * 2);
 		ctx.fillStyle = pal.celestialColor;
@@ -256,235 +255,6 @@ export class TorqueCanvasRenderer {
 		ctx.fill();
 	}
 
-	private drawTerrain(
-		ctx: CanvasRenderingContext2D,
-		sim: TorqueTrialsSimulation,
-		pal: BiomePalette,
-		viewLeft: number,
-		viewRight: number
-	): void {
-		const pts = sim.activeTerrain;
-		if (pts.length < 2) return;
-		ctx.beginPath();
-		let started = false;
-		let lastX = pts[pts.length - 1].x;
-		for (let i = 0; i < pts.length; i += 1) {
-			const p = pts[i];
-			const nextX = i + 1 < pts.length ? pts[i + 1].x : p.x + 900;
-			const prevX = i > 0 ? pts[i - 1].x : p.x - 900;
-			if (nextX < viewLeft || prevX > viewRight) continue;
-			if (!started) {
-				ctx.moveTo(p.x - 400, 1200);
-				ctx.lineTo(p.x - 400, p.y);
-				started = true;
-			}
-			ctx.lineTo(p.x, p.y);
-			lastX = p.x;
-		}
-		if (!started) return;
-		const lastPt = pts[pts.length - 1];
-		if (lastX >= lastPt.x) ctx.lineTo(lastX + 900, lastPt.y);
-		ctx.lineTo(lastX + 900, 1200);
-		ctx.closePath();
-		ctx.fillStyle = pal.groundFill;
-		ctx.fill();
-
-		ctx.beginPath();
-		started = false;
-		for (let i = 0; i < pts.length; i += 1) {
-			const p = pts[i];
-			const nextX = i + 1 < pts.length ? pts[i + 1].x : p.x + 900;
-			const prevX = i > 0 ? pts[i - 1].x : p.x - 900;
-			if (nextX < viewLeft || prevX > viewRight) continue;
-			if (!started) {
-				ctx.moveTo(p.x - (i === 0 ? 400 : 0), p.y);
-				started = true;
-			} else {
-				ctx.lineTo(p.x, p.y);
-			}
-		}
-		if (lastX >= lastPt.x) ctx.lineTo(lastX + 900, lastPt.y);
-		// Solid dark soil lip underneath, crisp turf/sand/snow cap on top (no center split line)
-		ctx.lineJoin = 'round';
-		ctx.lineCap = 'round';
-		ctx.strokeStyle = pal.groundDeep;
-		ctx.lineWidth = 14;
-		ctx.stroke();
-		ctx.strokeStyle = pal.topBand;
-		ctx.lineWidth = 9;
-		ctx.stroke();
-	}
-
-	private drawDistanceSigns(
-		ctx: CanvasRenderingContext2D,
-		sim: TorqueTrialsSimulation,
-		pal: BiomePalette,
-		viewLeft: number,
-		viewRight: number
-	): void {
-		const stepPx = 100 * TORQUE_PIXELS_PER_METER;
-		const firstIdx = Math.max(1, Math.floor((viewLeft - sim.stage.spawn[0]) / stepPx));
-		const lastIdx = Math.ceil((viewRight - sim.stage.spawn[0]) / stepPx);
-		ctx.font = '800 13px system-ui, sans-serif';
-		ctx.textAlign = 'center';
-		for (let idx = firstIdx; idx <= lastIdx; idx += 1) {
-			const x = sim.stage.spawn[0] + idx * stepPx;
-			if (sim.mode === 'campaign' && x >= sim.stage.finishX - 100) continue;
-			const y = getTerrainFloorY(sim.activeTerrain, x);
-			ctx.fillStyle = pal.groundDeep;
-			ctx.fillRect(x - 2, y - 48, 4, 48);
-			ctx.fillStyle = this.night ? '#1a1a18' : '#fafaf7';
-			ctx.fillRect(x - 24, y - 68, 48, 22);
-			ctx.strokeStyle = pal.accentHex;
-			ctx.lineWidth = 2;
-			ctx.strokeRect(x - 24, y - 68, 48, 22);
-			ctx.fillStyle = this.night ? '#f4f4f1' : '#141413';
-			ctx.fillText(`${idx * 100}m`, x, y - 52);
-		}
-	}
-
-	private drawPickups(
-		ctx: CanvasRenderingContext2D,
-		sim: TorqueTrialsSimulation,
-		viewLeft: number,
-		viewRight: number
-	): void {
-		const bob = this.reducedMotion ? 0 : Math.sin(this.animTime * 4.5) * 4;
-		for (let i = 0; i < sim.pickups.length; i += 1) {
-			const pk = sim.pickups[i];
-			if (pk.collected || pk.x + 60 < viewLeft || pk.x - 60 > viewRight) continue;
-			const key = pickupSpriteKey(pk.kind);
-			const isFuel = pk.kind === 'fuel_can';
-			const isPowerup =
-				pk.kind === 'turbo' ||
-				pk.kind === 'magnet' ||
-				pk.kind === 'shield' ||
-				pk.kind === 'eco_fuel';
-			const sz = isFuel ? 42 : isPowerup ? 40 : pk.kind === 'coin_500' ? 36 : 30;
-			const drawY = pk.y + (pk.magnetized ? 0 : bob);
-			if (isFuel || isPowerup) {
-				ctx.beginPath();
-				ctx.arc(pk.x, drawY, sz * 0.62, 0, Math.PI * 2);
-				ctx.strokeStyle = isFuel ? 'rgba(185,43,39,0.5)' : 'rgba(232,203,128,0.48)';
-				ctx.lineWidth = 2;
-				ctx.stroke();
-			}
-			ctx.drawImage(this.sprites.bitmaps[key], pk.x - sz * 0.5, drawY - sz * 0.5, sz, sz);
-		}
-	}
-
-	private drawBridges(
-		ctx: CanvasRenderingContext2D,
-		sim: TorqueTrialsSimulation,
-		viewLeft: number,
-		viewRight: number
-	): void {
-		const plankImg = this.sprites.bitmaps.bridge_plank_wood;
-		for (let i = 0; i < sim.planks.length; i += 1) {
-			const p = sim.planks[i];
-			if (p.x2 < viewLeft || p.x1 > viewRight || p.y > 900) continue;
-			const pw = p.x2 - p.x1;
-			ctx.save();
-			ctx.translate((p.x1 + p.x2) * 0.5, p.y + 8);
-			ctx.rotate(p.rot);
-			if (!p.broken && p.loadTimer > 0) ctx.translate(Math.sin(this.animTime * 48) * 1.5, 0);
-			ctx.drawImage(plankImg, -pw * 0.5, -10, pw, 22);
-			ctx.restore();
-		}
-	}
-
-	private drawSeesaws(
-		ctx: CanvasRenderingContext2D,
-		sim: TorqueTrialsSimulation,
-		viewLeft: number,
-		viewRight: number
-	): void {
-		const beamImg = this.sprites.bitmaps.seesaw_beam;
-		const pivotImg = this.sprites.bitmaps.seesaw_pivot;
-		for (let i = 0; i < sim.seesaws.length; i += 1) {
-			const s = sim.seesaws[i];
-			if (s.pivotX + s.halfLength < viewLeft || s.pivotX - s.halfLength > viewRight) continue;
-			// Grounded concrete/steel footing so seesaw never floats above curved terrain
-			const groundY = getTerrainFloorY(sim.activeTerrain, s.pivotX);
-			if (groundY > s.pivotY + 26) {
-				ctx.fillStyle = '#1e242b';
-				ctx.fillRect(s.pivotX - 18, s.pivotY + 24, 36, groundY - s.pivotY + 26);
-				ctx.fillStyle = '#334155';
-				ctx.fillRect(s.pivotX - 2, s.pivotY + 24, 4, groundY - s.pivotY + 26);
-			}
-			ctx.drawImage(pivotImg, s.pivotX - 24, s.pivotY - 10, 48, 52);
-			ctx.save();
-			ctx.translate(s.pivotX, s.pivotY);
-			ctx.rotate(s.angle);
-			ctx.drawImage(beamImg, -s.halfLength, -12, s.halfLength * 2, 24);
-			ctx.restore();
-		}
-	}
-
-	private drawProps(
-		ctx: CanvasRenderingContext2D,
-		sim: TorqueTrialsSimulation,
-		viewLeft: number,
-		viewRight: number
-	): void {
-		for (let i = 0; i < sim.props.length; i += 1) {
-			const pr = sim.props[i];
-			if (!pr.active || pr.x + 140 < viewLeft || pr.x - 140 > viewRight) continue;
-			if (pr.type === 'ramp') {
-				ctx.drawImage(this.sprites.bitmaps.ramp_launch, pr.x - 68, pr.y - 46, 136, 48);
-			} else if (pr.type === 'boost_pad') {
-				ctx.drawImage(this.sprites.bitmaps.prop_boost_pad, pr.x - 54, pr.y - 12, 108, 16);
-			} else if (pr.type === 'mud') {
-				ctx.drawImage(this.sprites.bitmaps.prop_mud_patch, pr.x - 110, pr.y - 10, 220, 20);
-			} else if (pr.type === 'ice') {
-				ctx.drawImage(this.sprites.bitmaps.prop_ice_strip, pr.x - 110, pr.y - 8, 220, 16);
-			} else if (pr.type === 'crate') {
-				ctx.drawImage(this.sprites.bitmaps.prop_crush_crate, pr.x - 24, pr.y - 24, 48, 48);
-			} else if (pr.type === 'barrel') {
-				ctx.drawImage(this.sprites.bitmaps.prop_mine_barrel, pr.x - 20, pr.y - 26, 40, 52);
-			} else if (pr.type === 'checkpoint') {
-				ctx.globalAlpha = pr.triggered ? 1 : 0.65;
-				ctx.drawImage(this.sprites.bitmaps.gate_checkpoint, pr.x - 24, pr.y - 106, 48, 108);
-				ctx.globalAlpha = 1;
-			}
-		}
-	}
-
-	private drawBestAndFinishFlags(
-		ctx: CanvasRenderingContext2D,
-		sim: TorqueTrialsSimulation,
-		viewLeft: number,
-		viewRight: number
-	): void {
-		if (sim.mode === 'endless' && sim.bestDistanceTarget > 0) {
-			const bx = sim.stage.spawn[0] + sim.bestDistanceTarget * TORQUE_PIXELS_PER_METER;
-			if (bx >= viewLeft && bx <= viewRight) {
-				const by = getTerrainFloorY(sim.activeTerrain, bx);
-				ctx.fillStyle = '#d4ab4e';
-				ctx.fillRect(bx - 2, by - 96, 4, 96);
-				ctx.fillRect(bx + 2, by - 94, 52, 22);
-				ctx.fillStyle = '#141413';
-				ctx.font = '800 11px system-ui, sans-serif';
-				ctx.textAlign = 'center';
-				ctx.fillText('BEST', bx + 28, by - 79);
-			}
-		}
-		if (
-			sim.mode === 'campaign' &&
-			sim.stage.finishX >= viewLeft &&
-			sim.stage.finishX <= viewRight
-		) {
-			const fy = getTerrainFloorY(sim.activeTerrain, sim.stage.finishX);
-			ctx.drawImage(
-				this.sprites.bitmaps.gate_finish_flag,
-				sim.stage.finishX - 28,
-				fy - 144,
-				56,
-				148
-			);
-		}
-	}
-
 	private drawParticles(ctx: CanvasRenderingContext2D, sim: TorqueTrialsSimulation): void {
 		for (let i = 0; i < sim.particles.length; i += 1) {
 			const p = sim.particles[i];
@@ -499,12 +269,12 @@ export class TorqueCanvasRenderer {
 			} else {
 				const key: TorqueSpriteKey =
 					p.kind === 'ring'
-						? 'fx_explosion_ring'
+						? 'fx_explosion'
 						: p.kind === 'spark'
 							? 'fx_spark_burst'
 							: p.kind === 'flame'
-								? 'fx_exhaust_flame'
-								: 'fx_dust_puff';
+								? 'fx_thruster_flame'
+								: 'fx_dust_cloud';
 				const sz = p.kind === 'ring' ? p.size * (2.6 - ratio * 1.4) : p.size * 1.65;
 				ctx.globalAlpha = p.kind === 'dust' ? ratio * 0.48 : ratio * 0.88;
 				ctx.drawImage(this.sprites.bitmaps[key], p.x - sz * 0.5, p.y - sz * 0.5, sz, sz);

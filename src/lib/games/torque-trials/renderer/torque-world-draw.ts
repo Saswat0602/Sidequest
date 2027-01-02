@@ -108,7 +108,14 @@ export function drawBiomeScenery(
 		if (!key) continue;
 		const x = idx * spacing + ((idx * 73) % 140) - 70;
 		const y = getTerrainFloorY(sim.activeTerrain, x);
-		const sz = key === 'prop_pyramid' ? 112 : key === 'prop_windmill' ? 92 : key === 'prop_boulder' ? 48 : 68;
+		const sz =
+			key === 'prop_pyramid'
+				? 112
+				: key === 'prop_windmill'
+					? 92
+					: key === 'prop_boulder'
+						? 48
+						: 68;
 		ctx.drawImage(sprites.bitmaps[key], x - sz * 0.5, y - sz + 6, sz, sz);
 	}
 	ctx.restore();
@@ -171,6 +178,10 @@ export function drawWorldProps(
 			ctx.drawImage(sprites.bitmaps.prop_mud_patch, pr.x - 110, pr.y - 10, 220, 20);
 		} else if (pr.type === 'ice') {
 			ctx.drawImage(sprites.bitmaps.prop_ice_strip, pr.x - 110, pr.y - 8, 220, 16);
+		} else if (pr.type === 'oil') {
+			ctx.drawImage(sprites.bitmaps.prop_oil_slick, pr.x - 64, pr.y - 10, 128, 20);
+		} else if (pr.type === 'lava') {
+			ctx.drawImage(sprites.bitmaps.prop_lava_pit, pr.x - 76, pr.y - 12, 152, 26);
 		} else if (pr.type === 'crate') {
 			ctx.drawImage(sprites.bitmaps.prop_crate_wood, pr.x - 24, pr.y - 24, 48, 48);
 		} else if (pr.type === 'barrel') {
@@ -249,10 +260,7 @@ export function drawWorldPickups(
 		const key = pickupSpriteKey(pk.kind);
 		const isFuel = pk.kind === 'fuel_can';
 		const isPowerup =
-			pk.kind === 'turbo' ||
-			pk.kind === 'magnet' ||
-			pk.kind === 'shield' ||
-			pk.kind === 'eco_fuel';
+			pk.kind === 'turbo' || pk.kind === 'magnet' || pk.kind === 'shield' || pk.kind === 'eco_fuel';
 		const sz = isFuel ? 42 : isPowerup ? 40 : pk.kind === 'coin_500' ? 36 : 30;
 		const drawY = pk.y + (pk.magnetized ? 0 : bob);
 		if (isFuel || isPowerup) {
@@ -280,12 +288,51 @@ export function drawBestAndFinishFlags(
 			ctx.drawImage(sprites.bitmaps.sign_best, bx - 28, by - 78, 56, 80);
 		}
 	}
-	if (
-		sim.mode === 'campaign' &&
-		sim.stage.finishX >= viewLeft &&
-		sim.stage.finishX <= viewRight
-	) {
+	if (sim.mode === 'campaign' && sim.stage.finishX >= viewLeft && sim.stage.finishX <= viewRight) {
 		const fy = getTerrainFloorY(sim.activeTerrain, sim.stage.finishX);
 		ctx.drawImage(sprites.bitmaps.gate_finish_flag, sim.stage.finishX - 28, fy - 144, 56, 148);
+	}
+}
+
+export function drawCaveCeiling(
+	ctx: CanvasRenderingContext2D,
+	sprites: BakedTorqueSprites,
+	sim: TorqueTrialsSimulation,
+	pal: BiomePalette,
+	viewLeft: number,
+	viewRight: number
+): void {
+	const ceiling = sim.stage.ceiling;
+	if (!ceiling || ceiling.length < 2) return;
+	ctx.beginPath();
+	let started = false;
+	let lastX = 0;
+	for (let i = 0; i < ceiling.length; i += 1) {
+		const p = ceiling[i];
+		const nextX = i + 1 < ceiling.length ? ceiling[i + 1].x : p.x + 200;
+		const prevX = i > 0 ? ceiling[i - 1].x : p.x - 200;
+		if (nextX < viewLeft || prevX > viewRight) continue;
+		if (!started) {
+			ctx.moveTo(p.x, -900);
+			ctx.lineTo(p.x, p.y);
+			started = true;
+		} else {
+			ctx.lineTo(p.x, p.y);
+		}
+		lastX = p.x;
+	}
+	if (!started) return;
+	ctx.lineTo(lastX, -900);
+	ctx.closePath();
+	ctx.fillStyle = pal.groundDeep;
+	ctx.fill();
+	ctx.strokeStyle = pal.groundFill;
+	ctx.lineWidth = 6;
+	ctx.stroke();
+
+	for (let i = 1; i < ceiling.length - 1; i += 2) {
+		const p = ceiling[i];
+		if (p.x + 40 < viewLeft || p.x - 40 > viewRight) continue;
+		ctx.drawImage(sprites.bitmaps.prop_stalactite, p.x - 16, p.y - 8, 32, 42);
 	}
 }

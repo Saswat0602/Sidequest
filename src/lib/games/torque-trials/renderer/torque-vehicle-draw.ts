@@ -1,9 +1,6 @@
 import { getRigAnchor } from '#lib/games/torque-trials/game/rig-anchors.js';
 import type { TorqueTrialsSimulation } from '#lib/games/torque-trials/game/simulation.js';
-import {
-	getFrontWheelRadius,
-	getRearWheelRadius
-} from '#lib/games/torque-trials/game/vehicles.js';
+import { getFrontWheelRadius, getRearWheelRadius } from '#lib/games/torque-trials/game/vehicles.js';
 import type {
 	BakedTorqueSprites,
 	TorqueSpriteKey
