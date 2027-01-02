@@ -104,6 +104,8 @@ export function makeStuntScratch(): StuntLandingResult {
 		label: null,
 		color: '#d4ab4e',
 		isFlip: false,
+		isNeckFlip: false,
+		isPerfectLanding: false,
 		isMilestone: false,
 		isBestDistance: false
 	};

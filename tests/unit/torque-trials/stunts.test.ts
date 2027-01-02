@@ -11,6 +11,8 @@ function makeOut(): StuntLandingResult {
 		label: null,
 		color: '',
 		isFlip: false,
+		isNeckFlip: false,
+		isPerfectLanding: false,
 		isMilestone: false,
 		isBestDistance: false
 	};
@@ -55,5 +57,17 @@ describe('TorqueStuntTracker air time, wheelies, flip combos & milestones', () =
 		expect(out.isBestDistance).toBe(true);
 		stunts.checkDistanceMilestones(140, out);
 		expect(out.isBestDistance).toBe(false);
+
+		// Neck Flip awards only on safe recovery; Perfect Landing triggers on <= 14 deg
+		stunts.markNeckCloseCall();
+		stunts.evaluateLanding(0.9, 0, 0, true, out, 0.12);
+		expect(out.isNeckFlip).toBe(true);
+		expect(out.isPerfectLanding).toBe(true);
+		expect(out.coins).toBe(500);
+
+		stunts.markNeckCloseCall();
+		stunts.evaluateLanding(0.9, 0, 0, false, out, 1.2);
+		expect(out.isNeckFlip).toBe(false);
+		expect(out.coins).toBe(0);
 	});
 });

@@ -3,6 +3,11 @@ import type { TorqueStuntBreakdown } from '#lib/games/torque-trials/game/types.j
 export const AIR_TIME_MIN_SEC = 0.75;
 export const WHEELIE_MIN_SEC = 1.1;
 export const FLIP_BASE_COINS = 250;
+export const NECK_FLIP_COINS = 500;
+export const PERFECT_LAND_ANGLE_RAD = (14 * Math.PI) / 180;
+export const PERFECT_LAND_AIRTIME_MIN_SEC = 0.45;
+export const LANDING_BOOST_IMPULSE = 190;
+export const START_BOOST_IMPULSE = 230;
 export const AIR_TIME_COINS_PER_SEC = 160;
 export const WHEELIE_COINS_PER_SEC = 120;
 export const MILESTONE_METERS: readonly number[] = [
@@ -14,6 +19,8 @@ export interface StuntLandingResult {
 	label: string | null;
 	color: string;
 	isFlip: boolean;
+	isNeckFlip: boolean;
+	isPerfectLanding: boolean;
 	isMilestone: boolean;
 	isBestDistance: boolean;
 }
@@ -23,6 +30,8 @@ export function resetStuntLandingResult(out: StuntLandingResult): void {
 	out.label = null;
 	out.color = '#d4ab4e';
 	out.isFlip = false;
+	out.isNeckFlip = false;
+	out.isPerfectLanding = false;
 	out.isMilestone = false;
 	out.isBestDistance = false;
 }
@@ -46,6 +55,7 @@ export class TorqueStuntTracker {
 	private nextMilestoneIdx = 0;
 	private bestDistanceTarget = 0;
 	private bestDistanceCrossed = false;
+	private neckCloseCallPending = false;
 
 	public reset(priorBestMeters = 0): void {
 		this.pickupCoins = 0;
@@ -61,6 +71,11 @@ export class TorqueStuntTracker {
 		this.nextMilestoneIdx = 0;
 		this.bestDistanceTarget = Math.max(0, Math.floor(priorBestMeters));
 		this.bestDistanceCrossed = false;
+		this.neckCloseCallPending = false;
+	}
+
+	public markNeckCloseCall(): void {
+		this.neckCloseCallPending = true;
 	}
 
 	public addPickupCoins(amount: number): void {
@@ -101,9 +116,23 @@ export class TorqueStuntTracker {
 		flips: number,
 		airAngleAccum: number,
 		cleanLanding: boolean,
-		out: StuntLandingResult
+		out: StuntLandingResult,
+		angleDiffRad = 0.5
 	): void {
 		resetStuntLandingResult(out);
+		const neckSaved = this.neckCloseCallPending;
+		this.neckCloseCallPending = false;
+		if (cleanLanding && neckSaved) {
+			this.flipCoins += NECK_FLIP_COINS;
+			out.coins += NECK_FLIP_COINS;
+			out.isNeckFlip = true;
+			out.isFlip = true;
+			out.label = `NECK FLIP! +${NECK_FLIP_COINS}`;
+			out.color = '#e8a27a';
+		}
+		if (cleanLanding && airtimeSec >= PERFECT_LAND_AIRTIME_MIN_SEC && angleDiffRad <= PERFECT_LAND_ANGLE_RAD) {
+			out.isPerfectLanding = true;
+		}
 		if (flips > 0 && cleanLanding) {
 			const isBackflip = airAngleAccum < 0;
 			const mult = flips >= 3 ? 2.2 : flips === 2 ? 1.65 : 1.0;
@@ -117,12 +146,16 @@ export class TorqueStuntTracker {
 			out.color = '#e8cb80';
 			return;
 		}
+		if (neckSaved && cleanLanding) return;
 		if (airtimeSec >= AIR_TIME_MIN_SEC && cleanLanding) {
 			const earned = Math.min(800, Math.round(airtimeSec * AIR_TIME_COINS_PER_SEC));
 			this.airCoins += earned;
 			out.coins += earned;
-			out.label = `AIR TIME +${earned}`;
-			out.color = '#9ec79b';
+			out.label = out.isPerfectLanding ? `PERFECT +${earned}` : `AIR TIME +${earned}`;
+			out.color = out.isPerfectLanding ? '#7caae0' : '#9ec79b';
+		} else if (out.isPerfectLanding) {
+			out.label = 'PERFECT LANDING!';
+			out.color = '#7caae0';
 		}
 	}
 

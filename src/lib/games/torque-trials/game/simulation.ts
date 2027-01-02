@@ -54,7 +54,11 @@ import {
 	resetPlanksAfter,
 	TorqueFxPools
 } from '#lib/games/torque-trials/game/sim-helpers.js';
-import { TorqueStuntTracker } from '#lib/games/torque-trials/game/stunts.js';
+import {
+	LANDING_BOOST_IMPULSE,
+	START_BOOST_IMPULSE,
+	TorqueStuntTracker
+} from '#lib/games/torque-trials/game/stunts.js';
 import { querySurfaceAt } from '#lib/games/torque-trials/game/terrain.js';
 import type {
 	RuntimePickup,
@@ -114,6 +118,10 @@ export class TorqueTrialsSimulation {
 	public rollcageActive = false;
 	public wingsEquipped = false;
 	public enableGameOverTransition = false;
+	public enableStartBoost = false;
+	public startBoostTimer = 0;
+	public activeBanner: 'airtime' | 'flip' | 'neckflip' | 'perfect' | null = null;
+	public activeBannerTimer = 0;
 	public gameOverTransitionTimer = 0;
 	public pendingEndPhase: 'crashed' | 'out_of_fuel' = 'crashed';
 	public airtimeBestSec = 0;
@@ -234,6 +242,9 @@ export class TorqueTrialsSimulation {
 		this.ghostPlayback = ghostPlayback;
 		this.phase = startPhase;
 		this.gameOverTransitionTimer = 0;
+		this.startBoostTimer = startPhase === 'playing' && this.enableStartBoost ? 1.2 : 0;
+		this.activeBanner = null;
+		this.activeBannerTimer = 0;
 		this.bestDistanceTarget = Math.max(0, Math.floor(priorBestMeters));
 		this.planks = buildStagePlanks(stage);
 		this.seesaws = buildStageSeesaws(stage);
@@ -387,6 +398,23 @@ export class TorqueTrialsSimulation {
 			this.fx.step(dt);
 			return this.events;
 		}
+		if (this.activeBannerTimer > 0) {
+			this.activeBannerTimer = Math.max(0, this.activeBannerTimer - dt);
+			if (this.activeBannerTimer <= 0) this.activeBanner = null;
+		}
+		if (this.startBoostTimer > 0) {
+			const prev = this.startBoostTimer;
+			this.startBoostTimer = Math.max(0, this.startBoostTimer - dt);
+			if (input.gas && prev <= 0.42) {
+				this.startBoostTimer = 0;
+				this.chassis.vx = Math.max(this.chassis.vx, START_BOOST_IMPULSE);
+				this.chassis.boostTimer = 0.55;
+				this.events.boostPad = true;
+				this.fx.spawnPopup(this.chassis.x, this.chassis.y - 68, 'START BOOST!', '#62b38a');
+				this.activeBanner = 'perfect';
+				this.activeBannerTimer = 1.1;
+			}
+		}
 		const veh = this.effectiveVeh;
 		capturePrevChassisPose(this.chassis);
 		this.elapsedSec += dt;
@@ -474,8 +502,27 @@ export class TorqueTrialsSimulation {
 				c.pendingFlips,
 				c.airAngleAccum,
 				diff <= TORQUE_CLEAN_LAND_TOLERANCE_RAD,
-				this.stuntScratch
+				this.stuntScratch,
+				diff
 			);
+			if (this.stuntScratch.isNeckFlip) {
+				this.activeBanner = 'neckflip';
+				this.activeBannerTimer = 1.4;
+			} else if (this.stuntScratch.isFlip) {
+				this.activeBanner = 'flip';
+				this.activeBannerTimer = 1.3;
+			} else if (this.stuntScratch.isPerfectLanding) {
+				this.activeBanner = 'perfect';
+				this.activeBannerTimer = 1.15;
+			} else if (this.stuntScratch.coins > 0) {
+				this.activeBanner = 'airtime';
+				this.activeBannerTimer = 1.1;
+			}
+			if (this.stuntScratch.isPerfectLanding) {
+				c.vx = Math.min(980, c.vx + LANDING_BOOST_IMPULSE);
+				c.boostTimer = Math.max(c.boostTimer, 0.35);
+				this.events.boostPad = true;
+			}
 			if (this.stuntScratch.isFlip) this.events.flipComplete = true;
 			if (this.stuntScratch.label) {
 				this.fx.spawnPopup(c.x, c.y - 54, this.stuntScratch.label, this.stuntScratch.color);
@@ -669,6 +716,9 @@ export class TorqueTrialsSimulation {
 		const normAngle = Math.abs(Math.atan2(Math.sin(c.angle), Math.cos(c.angle)));
 		this.stunts.neckDanger =
 			this.hitScratch.hit && hy + 56 >= this.hitScratch.y && normAngle > 1.05;
+		if (this.hitScratch.hit && hy + 28 >= this.hitScratch.y && hy + 14 < this.hitScratch.y && normAngle > 1.6) {
+			this.stunts.markNeckCloseCall();
+		}
 		if (this.hitScratch.hit && hy + 14 >= this.hitScratch.y && normAngle > 1.6) {
 			if (this.consumeShieldSave(hx, hy)) return;
 			this.events.shakeMag = 8;
