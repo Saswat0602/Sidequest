@@ -40,6 +40,8 @@ export type TorqueMode = 'campaign' | 'endless';
 
 export type TorqueTouchMode = 'auto' | 'always' | 'off';
 
+export type FourthPillarKind = 'fuel' | '4wd' | 'downforce';
+
 export interface VehicleProfile {
 	readonly id: VehicleId;
 	readonly name: string;
@@ -47,6 +49,7 @@ export interface VehicleProfile {
 	readonly unlockCoins: number;
 	readonly chassisSprite: string;
 	readonly wheelSprite: string;
+	readonly fourthPillar?: FourthPillarKind;
 	readonly mass: number;
 	readonly momentOfInertia: number;
 	readonly wheelRadius: number;
