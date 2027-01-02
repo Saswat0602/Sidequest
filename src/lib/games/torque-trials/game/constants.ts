@@ -26,7 +26,9 @@ export const TORQUE_MAX_ENDLESS_METERS = 10_000;
 export const TORQUE_SPEED_CAP_PX = 1_320;
 
 export const TORQUE_LOW_FUEL_RATIO = 0.25;
-export const TORQUE_OUT_OF_FUEL_STOP_SEC = 1.6;
+export const TORQUE_OUT_OF_FUEL_STOP_SEC = 5.0;
+export const TORQUE_OUT_OF_FUEL_SPEED_PX = 12;
+export const TORQUE_WINGS_GRAVITY_MULT = 0.62;
 export const TORQUE_DEFAULT_FUEL_DRAIN_PER_SEC = 3.2;
 export const TORQUE_IDLE_FUEL_DRAIN_RATIO = 0.35;
 export const TORQUE_FUEL_CAN_REFILL = 100;

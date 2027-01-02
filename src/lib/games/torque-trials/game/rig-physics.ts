@@ -3,7 +3,8 @@ import {
 	TORQUE_BOTTOM_OUT_RATIO,
 	TORQUE_SPEED_CAP_PX,
 	TORQUE_TURBO_SPEED_MULT,
-	TORQUE_TURBO_TORQUE_MULT
+	TORQUE_TURBO_TORQUE_MULT,
+	TORQUE_WINGS_GRAVITY_MULT
 } from '#lib/games/torque-trials/game/constants.js';
 import {
 	clamp,
@@ -43,6 +44,8 @@ export interface RigPhysicsContext {
 	landingSquash: number;
 	headAngle: number;
 	headAngVel: number;
+	wingsEquipped: boolean;
+	wingsDeployed: boolean;
 	input: TorqueInputState;
 	subDt: number;
 }
@@ -84,7 +87,15 @@ export function solveChassisSuspensionAndDrive(
 	const veh = ctx.veh;
 	const subDt = ctx.subDt;
 	if (c.boostTimer > 0) c.boostTimer = Math.max(0, c.boostTimer - subDt);
-	c.vy += ctx.gravity * subDt;
+	const airborne = !c.rear.grounded && !c.front.grounded;
+	const glideOn = airborne && ctx.wingsEquipped && ctx.input.gas && ctx.input.brake;
+	ctx.wingsDeployed = glideOn;
+	const gravMult = glideOn && c.vy > 0 ? TORQUE_WINGS_GRAVITY_MULT : 1.0;
+	c.vy += ctx.gravity * gravMult * subDt;
+	if (glideOn) {
+		c.angVel += -Math.atan2(Math.sin(c.angle), Math.cos(c.angle)) * 6.5 * subDt;
+		c.angVel *= Math.pow(0.18, subDt);
+	}
 
 	const rearR = getRearWheelRadius(veh);
 	const frontR = getFrontWheelRadius(veh);

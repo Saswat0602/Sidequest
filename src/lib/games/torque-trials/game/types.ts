@@ -264,6 +264,7 @@ export interface TorqueFrameEvents {
 	lowFuel: boolean;
 	powerupCollected: TorquePowerupKind | null;
 	shieldSaved: boolean;
+	rollcageShattered?: boolean;
 	milestone: boolean;
 	bestDistanceCrossed: boolean;
 	outOfFuel: boolean;
@@ -294,6 +295,9 @@ export interface TorqueHudSnapshot {
 	readonly skidding: boolean;
 	readonly fuelPct: number;
 	readonly lowFuel: boolean;
+	readonly outOfFuelCountdownSec: number | null;
+	readonly rollcageActive: boolean;
+	readonly wingsDeployed: boolean;
 	readonly coins: number;
 	readonly coinBreakdown: TorqueStuntBreakdown;
 	readonly activePowerups: TorqueActivePowerups;

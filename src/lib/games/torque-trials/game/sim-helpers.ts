@@ -1,10 +1,11 @@
 import {
+	TORQUE_LOW_FUEL_RATIO,
 	TORQUE_PARTICLE_POOL_CAP,
 	TORQUE_PIXELS_PER_METER,
 	TORQUE_POPUP_POOL_CAP
 } from '#lib/games/torque-trials/game/constants.js';
 import type { PickupCollectResult } from '#lib/games/torque-trials/game/pickups.js';
-import type { StuntLandingResult } from '#lib/games/torque-trials/game/stunts.js';
+import type { StuntLandingResult, TorqueStuntTracker } from '#lib/games/torque-trials/game/stunts.js';
 import type {
 	ChassisState,
 	RuntimePickup,
@@ -15,9 +16,14 @@ import type {
 	TerrainHit,
 	TorqueBiomeId,
 	TorqueFrameEvents,
+	TorqueHudSnapshot,
+	TorqueMode,
 	TorqueParticleSlot,
+	TorquePhase,
 	TorquePopupSlot,
 	TorqueStageDef,
+	VehicleId,
+	VehicleProfile,
 	WheelRuntime
 } from '#lib/games/torque-trials/game/types.js';
 
@@ -162,6 +168,72 @@ export function buildStageProps(stage: TorqueStageDef): RuntimeProp[] {
 	}));
 }
 
+export function buildHudSnapshot(params: {
+	phase: TorquePhase;
+	mode: TorqueMode;
+	stage: TorqueStageDef;
+	activeBiome: TorqueBiomeId;
+	chassis: ChassisState;
+	veh: VehicleProfile;
+	pickups: readonly RuntimePickup[];
+	maxMeters: number;
+	bestDistanceTarget: number;
+	elapsedSec: number;
+	fuel: number;
+	outOfFuelCountdownSec: number | null;
+	rollcageActive: boolean;
+	wingsDeployed: boolean;
+	stunts: TorqueStuntTracker;
+	powerups: { turbo: number; magnet: number; shield: number; eco_fuel: number };
+	airtimeBestSec: number;
+	starsEarned: number;
+	usedCheckpoint: boolean;
+	vehicleId: VehicleId;
+}): TorqueHudSnapshot {
+	const { stage, chassis, veh, pickups } = params;
+	const finishMeters = Math.max(1, Math.round((stage.finishX - stage.spawn[0]) / TORQUE_PIXELS_PER_METER));
+	const progress = clamp(Math.round((params.maxMeters / finishMeters) * 100), 0, 100);
+	return {
+		phase: params.phase,
+		mode: params.mode,
+		stageIndex: stage.index,
+		stageTitle: stage.title,
+		biome: params.activeBiome,
+		difficulty: stage.difficulty,
+		bgmKey: stage.bgmKey,
+		progressPct: params.mode === 'endless' ? Math.min(100, (params.maxMeters % 250) / 2.5) : progress,
+		meters: params.maxMeters,
+		finishMeters,
+		bestDistanceTarget: params.bestDistanceTarget,
+		nextFuelDistMeters: pickups.length > 0 ? findNextFuelDistMeters(pickups, chassis.x) : null,
+		elapsedSec: params.elapsedSec,
+		parTimeSec: stage.parTimeSec,
+		goldTimeSec: stage.goldTimeSec,
+		speedKmh: Math.round((Math.abs(chassis.vx) / TORQUE_PIXELS_PER_METER) * 3.6),
+		rpmRatio: clamp(Math.abs(chassis.wheelSpeed) / Math.max(1, veh.maxWheelAngularSpeed), 0, 1),
+		skidding: chassis.rear.slipping || chassis.front.slipping,
+		fuelPct: Math.round(params.fuel),
+		lowFuel: pickups.length > 0 && params.fuel <= TORQUE_LOW_FUEL_RATIO * 100,
+		outOfFuelCountdownSec: params.outOfFuelCountdownSec,
+		rollcageActive: params.rollcageActive,
+		wingsDeployed: params.wingsDeployed,
+		coins: params.stunts.getTotalCoins(),
+		coinBreakdown: params.stunts.getBreakdown(),
+		activePowerups: {
+			turbo: params.powerups.turbo,
+			magnet: params.powerups.magnet,
+			shield: params.powerups.shield,
+			eco_fuel: params.powerups.eco_fuel
+		},
+		flipsLanded: params.stunts.flipsLanded,
+		airtimeBestSec: params.airtimeBestSec,
+		starsEarned: params.starsEarned,
+		usedCheckpoint: params.usedCheckpoint,
+		neckDanger: params.stunts.neckDanger,
+		selectedVehicleId: params.vehicleId
+	};
+}
+
 export function findNextFuelDistMeters(
 	pickups: readonly RuntimePickup[],
 	cx: number
@@ -196,6 +268,7 @@ export function createEvents(): TorqueFrameEvents {
 		lowFuel: false,
 		powerupCollected: null,
 		shieldSaved: false,
+		rollcageShattered: false,
 		milestone: false,
 		bestDistanceCrossed: false,
 		outOfFuel: false,
@@ -225,6 +298,7 @@ export function resetEvents(ev: TorqueFrameEvents): void {
 	ev.lowFuel = false;
 	ev.powerupCollected = null;
 	ev.shieldSaved = false;
+	ev.rollcageShattered = false;
 	ev.milestone = false;
 	ev.bestDistanceCrossed = false;
 	ev.outOfFuel = false;

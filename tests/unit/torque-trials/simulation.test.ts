@@ -140,11 +140,16 @@ describe('TorqueTrialsSimulation 240Hz suspension, props, flips & rules', () => 
 		sim.step({ gas: true, brake: false }, FIXED_DT);
 		expect(sim.fuel).toBeLessThan(1);
 
-		// Empty fuel without momentum stops into out_of_fuel
+		// Empty fuel without momentum counts down 5.0 s before transitioning to out_of_fuel
 		sim.fuel = 0;
 		sim.chassis.vx = 0;
 		sim.chassis.vy = 0;
-		for (let i = 0; i < 120; i += 1) {
+		for (let i = 0; i < 60; i += 1) {
+			sim.step({ gas: true, brake: false }, FIXED_DT);
+		}
+		expect(sim.phase).toBe('playing');
+		expect(sim.getSnapshot().outOfFuelCountdownSec).not.toBeNull();
+		for (let i = 0; i < 280; i += 1) {
 			sim.step({ gas: true, brake: false }, FIXED_DT);
 			if (sim.phase !== 'playing') break;
 		}
@@ -240,5 +245,44 @@ describe('TorqueTrialsSimulation 240Hz suspension, props, flips & rules', () => 
 		// RWD keeps front split at 0.0, AWD routes torque to front axle
 		expect(VEHICLE_PROFILES.buggy_mk1.driveSplitFront).toBe(0);
 		expect(VEHICLE_PROFILES.crawler_titan.driveSplitFront).toBe(0.5);
+	});
+
+	it('supports 1-hit Rollcage shatter save and airborne Glider Wings lift', () => {
+		const base = getTorqueStage(0);
+		const flat = {
+			...base,
+			terrain: [
+				{ x: 0, y: 400 },
+				{ x: 5_000, y: 400 }
+			],
+			bridges: [],
+			seesaws: [],
+			props: [],
+			pickups: []
+		};
+		const sim = new TorqueTrialsSimulation(flat);
+		sim.loadStage(flat, 'campaign', 'buggy_mk1', null, 'playing');
+		sim.rollcageActive = true;
+		sim.chassis.angle = Math.PI;
+		sim.chassis.y = 398;
+		const ev = sim.step({ gas: false, brake: false }, FIXED_DT);
+		expect(ev.rollcageShattered).toBe(true);
+		expect(sim.rollcageActive).toBe(false);
+		expect(sim.phase).toBe('playing');
+
+		// Glider Wings reduce downward fall speed when holding Gas + Brake airborne
+		const simNoWings = new TorqueTrialsSimulation(flat);
+		const simWings = new TorqueTrialsSimulation(flat);
+		simNoWings.loadStage(flat, 'campaign', 'buggy_mk1', null, 'playing');
+		simWings.loadStage(flat, 'campaign', 'buggy_mk1', null, 'playing');
+		simWings.wingsEquipped = true;
+		simNoWings.chassis.y = 100;
+		simWings.chassis.y = 100;
+		for (let i = 0; i < 20; i += 1) {
+			simNoWings.step({ gas: true, brake: true }, FIXED_DT);
+			simWings.step({ gas: true, brake: true }, FIXED_DT);
+		}
+		expect(simWings.chassis.vy).toBeLessThan(simNoWings.chassis.vy);
+		expect(simWings.wingsDeployed).toBe(true);
 	});
 });

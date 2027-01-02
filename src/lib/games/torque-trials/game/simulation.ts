@@ -8,6 +8,7 @@ import {
 	TORQUE_GHOST_SAMPLE_STRIDE,
 	TORQUE_IDLE_FUEL_DRAIN_RATIO,
 	TORQUE_LOW_FUEL_RATIO,
+	TORQUE_OUT_OF_FUEL_SPEED_PX,
 	TORQUE_OUT_OF_FUEL_STOP_SEC,
 	TORQUE_PHYSICS_SUBSTEPS,
 	TORQUE_PIXELS_PER_METER,
@@ -34,12 +35,12 @@ import {
 } from '#lib/games/torque-trials/game/rig-physics.js';
 import { computeTorqueStars } from '#lib/games/torque-trials/game/rules.js';
 import {
+	buildHudSnapshot,
 	buildStagePlanks,
 	buildStageProps,
 	buildStageSeesaws,
 	clamp,
 	createEvents,
-	findNextFuelDistMeters,
 	makeChassis,
 	makeHitScratch,
 	makePickupScratch,
@@ -104,6 +105,9 @@ export class TorqueTrialsSimulation {
 
 	public elapsedSec = 0;
 	public fuel = 100;
+	public outOfFuelCountdownSec: number | null = null;
+	public rollcageActive = false;
+	public wingsEquipped = false;
 	public airtimeBestSec = 0;
 	public starsEarned = 0;
 	public usedCheckpoint = false;
@@ -163,6 +167,8 @@ export class TorqueTrialsSimulation {
 			landingSquash: 0,
 			headAngle: 0,
 			headAngVel: 0,
+			wingsEquipped: false,
+			wingsDeployed: false,
 			input: { gas: false, brake: false },
 			subDt: TORQUE_SUB_DT
 		};
@@ -175,6 +181,7 @@ export class TorqueTrialsSimulation {
 	public set headAngVel(v: number) { this.rigCtx.headAngVel = v; }
 	public get landingSquash(): number { return this.rigCtx.landingSquash; }
 	public set landingSquash(v: number) { this.rigCtx.landingSquash = v; }
+	public get wingsDeployed(): boolean { return this.rigCtx.wingsDeployed; }
 	public get flipsLanded(): number { return this.stunts.flipsLanded; }
 	public getVehicle(): VehicleProfile { return this.effectiveVeh; }
 
@@ -222,6 +229,9 @@ export class TorqueTrialsSimulation {
 		this.usedCheckpoint = false;
 		this.elapsedSec = 0;
 		this.fuel = 100;
+		this.outOfFuelCountdownSec = null;
+		this.rigCtx.wingsEquipped = this.wingsEquipped;
+		this.rigCtx.wingsDeployed = false;
 		this.lowFuelWarned = false;
 		this.emptyStopTimer = 0;
 		this.powerups.turbo = 0;
@@ -321,6 +331,7 @@ export class TorqueTrialsSimulation {
 		ctx.gravity = this.activeGravity;
 		ctx.elapsedSec = this.elapsedSec;
 		ctx.turboOn = this.powerups.turbo > 0;
+		ctx.wingsEquipped = this.wingsEquipped;
 		ctx.input.gas = this.fuel > 0 ? input.gas : false;
 		ctx.input.brake = this.fuel > 0 ? input.brake : false;
 		for (let s = 0; s < TORQUE_PHYSICS_SUBSTEPS; s += 1) {
@@ -499,17 +510,33 @@ export class TorqueTrialsSimulation {
 	}
 
 	private consumeShieldSave(x: number, y: number): boolean {
-		if (this.powerups.shield <= 0) return false;
-		this.powerups.shield = 0;
+		const isShield = this.powerups.shield > 0;
+		if (!isShield && !this.rollcageActive) return false;
+		if (isShield) {
+			this.powerups.shield = 0;
+			this.events.shieldSaved = true;
+		} else {
+			this.rollcageActive = false;
+			this.events.rollcageShattered = true;
+		}
 		this.chassis.vy = Math.min(this.chassis.vy, -280);
 		this.chassis.angVel *= -0.3;
 		this.chassis.angle *= 0.35;
 		this.chassis.upsideDownTimer = 0;
-		this.events.shieldSaved = true;
 		this.events.shakeMag = 6;
 		this.events.shakeDuration = 0.18;
 		this.fx.spawnParticle(x, y, 0, 0, 42, 'ring');
-		this.fx.spawnPopup(x, y - 48, 'SHIELD SAVED!', '#7caae0');
+		if (!isShield) {
+			for (let k = 0; k < 5; k += 1) {
+				this.fx.spawnParticle(x, y, (k - 2) * 75, -140, 5, 'spark');
+			}
+		}
+		this.fx.spawnPopup(
+			x,
+			y - 48,
+			isShield ? 'SHIELD SAVED!' : 'ROLLCAGE SAVED!',
+			isShield ? '#7caae0' : '#f59e0b'
+		);
 		return true;
 	}
 
@@ -546,15 +573,18 @@ export class TorqueTrialsSimulation {
 		} else {
 			c.upsideDownTimer = 0;
 		}
-		if (this.pickups.length > 0 && this.fuel <= 0 && Math.hypot(c.vx, c.vy) < 32) {
+		if (this.pickups.length > 0 && this.fuel <= 0 && Math.hypot(c.vx, c.vy) < TORQUE_OUT_OF_FUEL_SPEED_PX) {
 			this.emptyStopTimer += subDt;
+			this.outOfFuelCountdownSec = Math.max(0, TORQUE_OUT_OF_FUEL_STOP_SEC - this.emptyStopTimer);
 			if (this.emptyStopTimer >= TORQUE_OUT_OF_FUEL_STOP_SEC) {
+				this.outOfFuelCountdownSec = 0;
 				this.phase = 'out_of_fuel';
 				this.events.outOfFuel = true;
 				return;
 			}
 		} else {
 			this.emptyStopTimer = 0;
+			this.outOfFuelCountdownSec = null;
 		}
 		if (this.mode === 'campaign' && c.x >= this.stage.finishX) {
 			this.phase = 'finished';
@@ -594,47 +624,27 @@ export class TorqueTrialsSimulation {
 	}
 
 	public getSnapshot(): TorqueHudSnapshot {
-		const finishMeters = Math.max(
-			1,
-			Math.round((this.stage.finishX - this.stage.spawn[0]) / TORQUE_PIXELS_PER_METER)
-		);
-		const progress = clamp(Math.round((this.maxMeters / finishMeters) * 100), 0, 100);
-		const veh = this.effectiveVeh;
-		return {
+		return buildHudSnapshot({
 			phase: this.phase,
 			mode: this.mode,
-			stageIndex: this.stage.index,
-			stageTitle: this.stage.title,
-			biome: this.activeBiome,
-			difficulty: this.stage.difficulty,
-			bgmKey: this.stage.bgmKey,
-			progressPct: this.mode === 'endless' ? Math.min(100, (this.maxMeters % 250) / 2.5) : progress,
-			meters: this.maxMeters,
-			finishMeters,
+			stage: this.stage,
+			activeBiome: this.activeBiome,
+			chassis: this.chassis,
+			veh: this.effectiveVeh,
+			pickups: this.pickups,
+			maxMeters: this.maxMeters,
 			bestDistanceTarget: this.bestDistanceTarget,
-			nextFuelDistMeters: this.pickups.length > 0 ? findNextFuelDistMeters(this.pickups, this.chassis.x) : null,
 			elapsedSec: this.elapsedSec,
-			parTimeSec: this.stage.parTimeSec,
-			goldTimeSec: this.stage.goldTimeSec,
-			speedKmh: Math.round((Math.abs(this.chassis.vx) / TORQUE_PIXELS_PER_METER) * 3.6),
-			rpmRatio: clamp(Math.abs(this.chassis.wheelSpeed) / Math.max(1, veh.maxWheelAngularSpeed), 0, 1),
-			skidding: this.chassis.rear.slipping || this.chassis.front.slipping,
-			fuelPct: Math.round(this.fuel),
-			lowFuel: this.pickups.length > 0 && this.fuel <= TORQUE_LOW_FUEL_RATIO * 100,
-			coins: this.stunts.getTotalCoins(),
-			coinBreakdown: this.stunts.getBreakdown(),
-			activePowerups: {
-				turbo: this.powerups.turbo,
-				magnet: this.powerups.magnet,
-				shield: this.powerups.shield,
-				eco_fuel: this.powerups.eco_fuel
-			},
-			flipsLanded: this.stunts.flipsLanded,
+			fuel: this.fuel,
+			outOfFuelCountdownSec: this.outOfFuelCountdownSec,
+			rollcageActive: this.rollcageActive,
+			wingsDeployed: this.rigCtx.wingsDeployed,
+			stunts: this.stunts,
+			powerups: this.powerups,
 			airtimeBestSec: this.airtimeBestSec,
 			starsEarned: this.starsEarned,
 			usedCheckpoint: this.usedCheckpoint,
-			neckDanger: this.stunts.neckDanger,
-			selectedVehicleId: this.vehicleId
-		};
+			vehicleId: this.vehicleId
+		});
 	}
 }
