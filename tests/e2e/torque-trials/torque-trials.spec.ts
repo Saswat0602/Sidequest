@@ -84,19 +84,23 @@ test.describe('Torque Trials (Hill Climb Overhaul)', () => {
 			document.documentElement.dataset.theme = 'night';
 		});
 
-		// Launch Stage 1 and hold Gas: verify fuel drains, distance increases, Gems pill & HUD update
+		// Launch Stage 1 and hold Gas: verify fuel drains, distance increases, coins collect, and HUD updates
 		await page.getByTestId('tt-stage-0').click();
 		await expect(page.getByTestId('tt-hud')).toBeVisible();
 		await expect(page.getByTestId('tt-gems')).toBeVisible();
 		await expect(page.getByTestId('tt-pedal-brake')).toBeVisible();
 		await expect(page.getByTestId('tt-pedal-gas')).toBeVisible();
 		await page.keyboard.down('ArrowRight');
-		await page.waitForTimeout(1_400);
+		await page.waitForTimeout(2_600);
 		await page.keyboard.up('ArrowRight');
 
 		const fuelText = await page.getByTestId('tt-fuel-pct').textContent();
 		const fuelNum = Number((fuelText ?? '100').replace('%', ''));
-		expect(fuelNum).toBeLessThan(100);
+		expect(fuelNum).toBeLessThan(96);
+
+		const coinText = await page.getByTestId('tt-coins').textContent();
+		const coinNum = Number((coinText ?? '0').replace(/[^0-9]/g, ''));
+		expect(coinNum).toBeGreaterThan(0);
 
 		const distText = await page.getByTestId('tt-dist').textContent();
 		const distNum = Number((distText ?? '0').split('/')[0].replace('m', ''));
@@ -128,17 +132,26 @@ test.describe('Torque Trials (Hill Climb Overhaul)', () => {
 			await openTorqueTrialsAsGuest(page);
 			await page.getByTestId('tt-stage-0').click();
 			await expect(page.getByTestId('tt-hud')).toBeVisible();
+			// Touch pedals must appear on Frame 1 on mobile portrait without needing a prior tap
+			await expect(page.getByTestId('tt-pedal-brake')).toBeVisible();
+			await expect(page.getByTestId('tt-pedal-gas')).toBeVisible();
 			const metrics = await page.evaluate(() => {
 				const c = document.querySelector('canvas');
 				const rect = c?.getBoundingClientRect();
+				const header = document.querySelector('[data-testid="game-shell-bar"]');
+				const topRow = document.querySelector('.tt-top-row');
 				return {
 					overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
-					effDpr: c && rect && rect.width > 0 ? c.width / rect.width : 0
+					effDpr: c && rect && rect.width > 0 ? c.width / rect.width : 0,
+					headerH: header ? header.getBoundingClientRect().height : 0,
+					hudTopH: topRow ? topRow.getBoundingClientRect().height : 0
 				};
 			});
 			expect(metrics.overflow).toBe(false);
 			expect(metrics.effDpr).toBeGreaterThan(0);
 			expect(metrics.effDpr).toBeLessThanOrEqual(1.55);
+			expect(metrics.headerH).toBeLessThanOrEqual(56);
+			expect(metrics.hudTopH).toBeLessThanOrEqual(54);
 			expect(errors).toEqual([]);
 		} finally {
 			await context.close();

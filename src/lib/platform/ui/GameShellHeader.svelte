@@ -102,13 +102,14 @@
 				aria-expanded={showControls}
 				aria-label="Controls and display options"
 				onclick={(e) => handleBtnClick(e, onToggleControls)}
-				class={`inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium whitespace-nowrap transition-colors sm:px-2.5 sm:text-xs ${
+				class={`inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium whitespace-nowrap transition-colors sm:px-2.5 sm:text-xs ${
 					showControls
 						? 'bg-(--ka-surface) text-(--ka-ink) shadow-xs'
 						: 'text-(--ka-ink-secondary) hover:bg-(--ka-surface)/70 hover:text-(--ka-ink)'
 				}`}
 			>
-				<span>Controls</span>
+				<span class="hidden sm:inline">Controls</span>
+				<span class="sm:hidden">?</span>
 				<span class="hidden font-mono text-[10px] text-(--ka-ink-muted) sm:inline">?</span>
 			</button>
 

@@ -191,9 +191,9 @@ function toBar(value: number, min: number, max: number): number {
 
 export function computeStatBars(profile: VehicleProfile): VehicleStatBars {
 	return {
-		speed: toBar(profile.maxForwardSpeed, 550, 1320),
-		torque: toBar(profile.engineTorque, 1500, 6200),
-		grip: toBar(profile.gripMultiplier, 0.85, 2.2),
-		fuel: toBar(profile.fuelCapacity, 80, 260)
+		speed: toBar(profile.maxForwardSpeed, 550, 1280),
+		torque: toBar(profile.engineTorque, 1100, 5200),
+		grip: toBar(profile.gripMultiplier, 0.85, 2.0),
+		fuel: toBar(profile.fuelCapacity, 80, 220)
 	};
 }

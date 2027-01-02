@@ -126,10 +126,17 @@ export class TorqueCanvasRenderer {
 		const frontWY = c.front.prevWorldY + (c.front.worldY - c.front.prevWorldY) * t;
 		const frontRot = c.front.prevRot + (c.front.rot - c.front.prevRot) * t;
 
-		const lookAhead = clamp(c.vx * 0.46, -110, 340);
+		const isPortrait = this.cssW < 640 && this.cssH > this.cssW;
+		const fitScale = Math.min(this.cssH / TORQUE_WORLD_H, this.cssW / (isPortrait ? 580 : 880));
+		const baseScale = fitScale * this.camZoom;
+		const anchorFracX = isPortrait ? 0.3 : 0.32;
+		const anchorFracY = isPortrait ? 0.54 : 0.54;
+		// Keep player rig strictly inside visible screen even at 140+ km/h Turbo speed on portrait phones
+		const maxLookAhead = Math.max(40, (this.cssW * anchorFracX) / Math.max(0.25, baseScale) - 108);
+		const lookAhead = clamp(c.vx * (isPortrait ? 0.24 : 0.38), -80, maxLookAhead);
 		const speedFactor = clamp(Math.abs(c.vx) / 960, 0, 1);
 		const airFactor = clamp(c.airtime / 1.15, 0, 1);
-		const targetZoom = clamp(1.0 - Math.max(speedFactor * 0.3, airFactor * 0.38), 0.62, 1.0);
+		const targetZoom = clamp(1.0 - Math.max(speedFactor * 0.28, airFactor * 0.36), 0.64, 1.0);
 		this.camX += (rx + lookAhead - this.camX) * (1 - Math.exp(-9.5 * dt));
 		this.camY += (ry - 60 + clamp(c.vy * 0.14, -95, 70) - this.camY) * (1 - Math.exp(-6.8 * dt));
 		this.camZoom += (targetZoom - this.camZoom) * (1 - Math.exp(-4.2 * dt));
@@ -146,11 +153,6 @@ export class TorqueCanvasRenderer {
 		}
 
 		const palette = getBiomePalette(sim.activeBiome, this.night);
-		const isPortrait = this.cssW < 640 && this.cssH > this.cssW;
-		const fitScale = Math.min(this.cssH / TORQUE_WORLD_H, this.cssW / (isPortrait ? 580 : 880));
-		const baseScale = fitScale * this.camZoom;
-		const anchorFracX = isPortrait ? 0.24 : 0.32;
-		const anchorFracY = isPortrait ? 0.56 : 0.54;
 		const viewLeft = this.camX - (this.cssW * (anchorFracX + 0.14)) / baseScale - 240;
 		const viewRight = this.camX + (this.cssW * (1 - anchorFracX + 0.14)) / baseScale + 240;
 
@@ -309,16 +311,16 @@ export class TorqueCanvasRenderer {
 		if (
 			!this.reducedMotion &&
 			sim.phase === 'playing' &&
-			(speedFactor > 0.72 || sim.powerups.turbo > 0)
+			(speedFactor > 0.78 || sim.powerups.turbo > 0)
 		) {
-			ctx.strokeStyle = 'rgba(244,244,238,0.16)';
-			ctx.lineWidth = 2;
+			ctx.strokeStyle = 'rgba(244,244,238,0.08)';
+			ctx.lineWidth = 1.5;
 			ctx.beginPath();
-			for (let i = 0; i < 6; i += 1) {
-				const lx = this.cssW * 1.4 - ((this.animTime * 980 + i * 240) % (this.cssW * 1.4));
-				const ly = 60 + i * ((this.cssH - 120) / 5);
+			for (let i = 0; i < 5; i += 1) {
+				const lx = this.cssW * 1.4 - ((this.animTime * 980 + i * 260) % (this.cssW * 1.4));
+				const ly = 74 + i * ((this.cssH - 180) / 4);
 				ctx.moveTo(lx, ly);
-				ctx.lineTo(lx + 72, ly);
+				ctx.lineTo(lx + 42, ly);
 			}
 			ctx.stroke();
 		}

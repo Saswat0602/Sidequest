@@ -196,7 +196,14 @@ export function drawWorldProps(
 			}
 			ctx.drawImage(sprites.bitmaps.prop_wooden_ramp, pr.x - w * 0.5, pr.y - h + 4, w, h);
 		} else if (pr.type === 'boost_pad') {
-			ctx.drawImage(sprites.bitmaps.prop_boost_pad, pr.x - 54, pr.y - 12, 108, 16);
+			const yL = getTerrainFloorY(sim.activeTerrain, pr.x - 42);
+			const yR = getTerrainFloorY(sim.activeTerrain, pr.x + 42);
+			const padAngle = Math.atan2(yR - yL, 84);
+			ctx.save();
+			ctx.translate(pr.x, (yL + yR) * 0.5 - 3);
+			ctx.rotate(padAngle);
+			ctx.drawImage(sprites.bitmaps.prop_boost_pad, -52, -7, 104, 14);
+			ctx.restore();
 		} else if (pr.type === 'mud') {
 			ctx.drawImage(sprites.bitmaps.prop_mud_patch, pr.x - 110, pr.y - 10, 220, 20);
 		} else if (pr.type === 'ice') {

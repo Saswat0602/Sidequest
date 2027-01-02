@@ -115,7 +115,8 @@ function injectStyles(): void {
 .tt-bottom-row{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;}
 .tt-center-cluster{display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;}
 .tt-pedals{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;width:100%;}
-.tt-pedal{width:clamp(78px,21vw,112px);height:clamp(68px,14vw,92px);border-radius:12px;border:1px solid var(--ka-border,#2c2c28);background:rgba(20,20,19,0.84);color:#f4f4f1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;font-weight:800;letter-spacing:0.06em;cursor:pointer;pointer-events:auto;touch-action:none;flex-shrink:0;}
+.tt-pedal{width:clamp(78px,21vw,112px);height:clamp(64px,13vw,90px);border-radius:12px;border:1px solid var(--ka-border,#2c2c28);background:rgba(20,20,19,0.82);color:#f4f4f1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;font-weight:800;letter-spacing:0.06em;cursor:pointer;pointer-events:auto;touch-action:none;flex-shrink:0;}
+@media (max-height:460px){.tt-pedal{width:88px;height:60px;}}
 [data-theme='day'] .tt-pedal{background:rgba(255,255,255,0.92);color:#141413;border-color:#dcdcd6;}
 .tt-pedal[data-pressed='true']{background:#a95826;border-color:#db8c5a;color:#fff;}
 .tt-pedal img{width:32px;height:32px;object-fit:contain;pointer-events:none;}
@@ -161,7 +162,7 @@ function injectStyles(): void {
 .tt-garage-preview img{height:68px;max-width:155px;object-fit:contain;}
 .tt-garage-meta{flex:1;min-width:210px;display:flex;flex-direction:column;gap:6px;}
 .tt-stat-bars{display:grid;grid-template-columns:repeat(2,minmax(120px,1fr));gap:6px 16px;}
-.tt-stat-row{display:grid;grid-template-columns:44px 1fr 26px;align-items:center;gap:6px;font-size:10px;font-weight:700;color:var(--ka-ink-muted,#b5b5ae);}
+.tt-stat-row{display:grid;grid-template-columns:64px 1fr 26px;align-items:center;gap:6px;font-size:10px;font-weight:700;color:var(--ka-ink-muted,#b5b5ae);white-space:nowrap;}
 .tt-stat-track{height:5px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden;}
 [data-theme='day'] .tt-stat-track{background:rgba(20,20,19,0.12);}
 .tt-stat-fill{height:100%;width:100%;background:#62b38a;transform-origin:left center;}

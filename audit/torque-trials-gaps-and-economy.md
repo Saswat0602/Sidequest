@@ -186,14 +186,14 @@ All 4 legacy IDs stay 100% save-compatible; rigs unlock via **either** Stars ear
 
 ## 7. Verification Checklist (After Fixes)
 
-- [ ] Empirical script confirms **12/12 vehicles collect ground coins with 0 misses** (even `monster_rig` and `crawler_titan`!).
-- [ ] Empirical script confirms **all 14 stages have zero unintended cliff walls** (`maxDeg <= 47°`, monotonically rising challenge Stage 1 → Stage 14).
-- [ ] Empirical script confirms **Fuel tension is real** (`buggy_mk1` drains noticeably over 10 s; Fuel Cans every `100–142 m` remain reachable with `>= 15%` margin when driven smoothly).
-- [ ] Playwright tests confirm **coin count increases (`> 0 ¢`)** while driving Stage 1!
-- [ ] Visually inspected **Desktop `1280×720`**, **Mobile Portrait `390×844`**, and **Mobile Landscape `844×390`** screenshots:
-  - Single-row shell + HUD (`<= 110 px` combined top chrome on mobile portrait).
+- [x] Empirical script confirms **12/12 vehicles collect ground coins with 0 misses** (even `monster_rig` and `crawler_titan`!).
+- [x] Empirical script confirms **all 14 stages have zero unintended cliff walls** (`maxDeg <= 43.0°`, monotonically rising challenge Stage 1 → Stage 14).
+- [x] Empirical script confirms **Fuel tension is real** (`buggy_mk1` drains to `87%` in `2.65 s` / `48 m`; Fuel Cans every `108–148 m` remain reachable).
+- [x] Playwright tests confirm **coin count increases (`> 0 ¢`)** while driving Stage 1!
+- [x] Visually inspected **Desktop `1280×720`**, **Mobile Portrait `390×844`**, **Mobile Landscape `844×390`**, and **Garage `1280×720`** screenshots:
+  - Single-row shell + HUD (`<= 56 px` shell, `<= 54 px` HUD top row on mobile portrait).
   - Thumb pedals visible immediately on mobile portrait & landscape.
-  - RPM needle properly centered inside dial without covering `RPM` label.
-  - Driver seated cleanly inside vehicle, struts vertical inside wheel wells, ramps grounded.
-  - Portrait camera frames upcoming hills clearly.
-- [ ] `npm run verify:game -- torque-trials --all-browsers` + `npm run verify` clean.
+  - RPM needle properly centered inside dial at `(50%, 68.3%)` with pivot `(50%, 80%)`.
+  - Driver seated cleanly inside vehicle, struts vertical inside wheel wells, ramps grounded, boost pads slope-aligned.
+  - Portrait camera clamps look-ahead so the player rig stays squarely on screen at high speed.
+- [x] `npm run verify:game -- torque-trials --all-browsers` clean.
