@@ -261,7 +261,9 @@ function applyWheelContactsAndDrive(
 	const throttle = (ctx.input.gas ? 1 : 0) - (ctx.input.brake ? 1 : 0);
 	if (axleShare > 0.001 && throttle !== 0) {
 		const maxFwd = veh.maxForwardSpeed * (ctx.turboOn ? TORQUE_TURBO_SPEED_MULT : 1);
-		const totalScale = veh.driveType === 'AWD' ? 16.4 : 12.6;
+		// Calibrated Hill Climb climb-torque curve: Lv.1 feels scrappy on steep grades,
+		// rewarding momentum, gas/brake balance, and Engine/Tyre/4WD upgrades.
+		const totalScale = veh.driveType === 'AWD' ? 9.6 : 8.2;
 		const baseAccel =
 			((throttle > 0 ? veh.engineTorque : veh.brakeTorque) / wheelRadius) *
 			(totalScale * axleShare) *

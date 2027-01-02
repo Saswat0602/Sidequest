@@ -278,9 +278,24 @@ function clamp(v: number, min: number, max: number): number {
 	return v < min ? min : v > max ? max : v;
 }
 
-/** Blueprint stretching fuel interval safety-clamped below single-tank soft-lock reach. */
-export function computeFuelIntervalMeters(distanceMeters: number, baseInterval = 90): number {
-	return Math.min(118, baseInterval + Math.min(28, Math.max(0, distanceMeters) / 100));
+/** Blueprint stretching fuel interval safety-clamped below single-tank reach. */
+export function computeFuelIntervalMeters(distanceMeters: number, baseInterval = 104): number {
+	return Math.min(142, baseInterval + Math.min(38, Math.max(0, distanceMeters) / 65));
+}
+
+function clampTerrainSlopes(terrain: TerrainPoint[], maxDeg: number): void {
+	const maxSlope = Math.tan((maxDeg * Math.PI) / 180);
+	for (let i = 1; i < terrain.length; i += 1) {
+		const prev = terrain[i - 1];
+		const cur = terrain[i];
+		const dx = cur.x - prev.x;
+		// Preserve exact vertical bridge gorge cutouts
+		if (dx < 1) continue;
+		const maxDy = dx * maxSlope;
+		const dy = cur.y - prev.y;
+		if (dy > maxDy) terrain[i] = { ...cur, y: prev.y + maxDy };
+		else if (dy < -maxDy) terrain[i] = { ...cur, y: prev.y - maxDy };
+	}
 }
 
 function catmullRom1D(p0: number, p1: number, p2: number, p3: number, t: number): number {
@@ -307,16 +322,16 @@ export function sampleHillHeight(
 	const meters = Math.max(0, (x - 140) / TORQUE_PIXELS_PER_METER);
 	const expGrowth = 1 - Math.exp(-0.0012 * meters);
 	const diffCurve = Math.pow(clamp(difficultyRatio, 0, 1), 1.15);
-	const ampScale = 0.62 + expGrowth * preset.steepnessGain * 1.18 + diffCurve * 0.85;
-	const freqScale = 1 + diffCurve * 0.28 + progress01 * 0.14;
+	const ampScale = 0.78 + expGrowth * preset.steepnessGain * 1.12 + diffCurve * 0.8;
+	const freqScale = 1.14 + diffCurve * 0.28 + progress01 * 0.14;
 	const a1 = preset.hillAmplitude * ampScale;
-	const a2 = a1 * (0.42 + diffCurve * 0.12);
-	const a3 = a1 * 0.2;
+	const a2 = a1 * (0.45 + diffCurve * 0.12);
+	const a3 = a1 * 0.24;
 	const f = preset.hillFrequency * freqScale;
 	const w1 = Math.sin(x * f + seedPhase);
-	const w2 = Math.sin(x * f * 1.93 + seedPhase * 1.7 + 1.1);
-	const w3 = Math.cos(x * f * 0.52 + seedPhase * 0.6);
-	const macro = Math.sin(x * 0.0012 + seedPhase * 0.35) * (44 + expGrowth * 78 + diffCurve * 58);
+	const w2 = Math.sin(x * f * 2.05 + seedPhase * 1.7 + 1.1);
+	const w3 = Math.cos(x * f * 0.56 + seedPhase * 0.6);
+	const macro = Math.sin(x * 0.0014 + seedPhase * 0.35) * (48 + expGrowth * 78 + diffCurve * 56);
 	return 420 - env * (w1 * a1 + w2 * a2 + w3 * a3 + macro);
 }
 
@@ -519,7 +534,40 @@ export function generateCourseGeometry(opts: CourseGenOptions): GeneratedCourseG
 		x += TERRAIN_SAMPLE_STEP_PX;
 	}
 
+	// Eliminate unintended spline/bridge-exit cliff walls while preserving dramatic climbs
+	const maxDeg = 28 + diff * 15;
+	clampTerrainSlopes(terrain, maxDeg);
+
+	// Re-sync prop & seesaw heights onto the slope-clamped terrain surface so zero props float
+	for (let i = 0; i < props.length; i += 1) {
+		const pr = props[i];
+		const baseFloor = sampleFloorQuick(terrain, pr.x);
+		if (pr.type === 'crate') props[i] = { ...pr, y: baseFloor - 24 };
+		else if (pr.type === 'barrel') props[i] = { ...pr, y: baseFloor - 28 };
+		else if (pr.type === 'boost_pad') props[i] = { ...pr, y: baseFloor - 2 };
+		else if (pr.type === 'mud' || pr.type === 'ice' || pr.type === 'oil' || pr.type === 'lava') {
+			props[i] = { ...pr, y: baseFloor + 2 };
+		} else {
+			props[i] = { ...pr, y: baseFloor };
+		}
+	}
+	for (let i = 0; i < seesaws.length; i += 1) {
+		const s = seesaws[i];
+		seesaws[i] = { ...s, pivotY: sampleFloorQuick(terrain, s.pivotX) - 14 };
+	}
+
 	return { terrain, bridges, seesaws, props, finishX };
+}
+
+function sampleFloorQuick(terrain: readonly TerrainPoint[], x: number): number {
+	for (let i = 1; i < terrain.length; i += 1) {
+		const a = terrain[i - 1];
+		const b = terrain[i];
+		const dx = b.x - a.x;
+		if (dx < 1) continue;
+		if (x >= a.x && x <= b.x) return a.y + ((x - a.x) / dx) * (b.y - a.y);
+	}
+	return 420;
 }
 
 export interface EndlessChunkResult {
@@ -569,6 +617,10 @@ export function generateEndlessChunk(
 		lastY = y;
 		x += TERRAIN_SAMPLE_STEP_PX;
 	}
+
+	const maxDeg = 28 + diff * 15;
+	clampTerrainSlopes(terrain, maxDeg);
+	if (terrain.length > 0) lastY = terrain[terrain.length - 1].y;
 
 	// Optional single mid-chunk feature (never on chunk 0 launch apron)
 	if (chunkIndex >= 1) {

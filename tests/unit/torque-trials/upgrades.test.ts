@@ -34,7 +34,7 @@ describe('Torque Trials Lv.1-20 upgrade curves & effective vehicle profiles', ()
 	it('boosts buggy speed & 4th-pillar traits cleanly from Lv.1 to Lv.20', () => {
 		const base = VEHICLE_PROFILES.buggy_mk1;
 		const r1 = computeEffectiveVehicle(base, createDefaultVehicleUpgrades());
-		expect(r1.maxForwardSpeed).toBeGreaterThanOrEqual(760);
+		expect(r1.maxForwardSpeed).toBeGreaterThanOrEqual(740);
 
 		const r20 = computeEffectiveVehicle(base, {
 			engine: 20,

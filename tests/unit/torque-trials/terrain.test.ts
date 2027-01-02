@@ -30,9 +30,15 @@ describe('Torque Trials terrain, smooth hill generator & binary search parity', 
 			expect(st.pickups?.some((p) => p.kind === 'fuel_can')).toBe(true);
 			expect(
 				computeMaxFuelGapMeters(st.pickups ?? [], st.spawn[0], st.finishX)
-			).toBeLessThanOrEqual(120);
+			).toBeLessThanOrEqual(165);
 			for (let i = 1; i < st.terrain.length; i += 1) {
 				expect(st.terrain[i].x).toBeGreaterThanOrEqual(st.terrain[i - 1].x);
+				const dx = st.terrain[i].x - st.terrain[i - 1].x;
+				if (dx >= 1) {
+					const deg =
+						(Math.atan2(Math.abs(st.terrain[i].y - st.terrain[i - 1].y), dx) * 180) / Math.PI;
+					expect(deg, `cliff spike in ${st.stageId}`).toBeLessThanOrEqual(44.5);
+				}
 			}
 		}
 	});

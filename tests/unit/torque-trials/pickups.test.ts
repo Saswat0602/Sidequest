@@ -41,7 +41,7 @@ describe('Torque Trials pickups, guaranteed Fuel Cans & Coin Magnet', () => {
 			toRuntimePickup({ kind: 'gem', x: 240, y: 0 }),
 			toRuntimePickup({ kind: 'chest_wood', x: 300, y: 0 }),
 			toRuntimePickup({ kind: 'chest_gold', x: 360, y: 0 }),
-			toRuntimePickup({ kind: 'battery', x: 420, y: 0 })
+			toRuntimePickup({ kind: 'battery', x: 520, y: 0 })
 		];
 		const res: PickupCollectResult = {
 			coinsGained: 0,
@@ -77,7 +77,7 @@ describe('Torque Trials pickups, guaranteed Fuel Cans & Coin Magnet', () => {
 		expect(res.coinsGained).toBe(CHEST_GOLD_COINS);
 		expect(res.gemsGained).toBe(CHEST_GOLD_GEMS);
 		expect(res.chestOpened).toBe('gold');
-		stepPickups(list, 420, 0, false, 0.016, res);
+		stepPickups(list, 520, 0, false, 0.016, res);
 		expect(res.fuelRefilled).toBe(true);
 	});
 

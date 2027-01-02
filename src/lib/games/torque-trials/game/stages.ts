@@ -35,7 +35,7 @@ const CAMPAIGN_BLUEPRINTS: readonly StageBlueprint[] = [
 		difficulty: 'normal',
 		lengthMeters: 650,
 		seed: 1001,
-		fuelIntervalMeters: 86
+		fuelIntervalMeters: 105
 	},
 	{
 		stageId: 'tt_02_timber_gorge',
@@ -45,7 +45,7 @@ const CAMPAIGN_BLUEPRINTS: readonly StageBlueprint[] = [
 		difficulty: 'normal',
 		lengthMeters: 720,
 		seed: 1002,
-		fuelIntervalMeters: 86
+		fuelIntervalMeters: 112
 	},
 	{
 		stageId: 'tt_03_cryo_reactor',
@@ -55,7 +55,7 @@ const CAMPAIGN_BLUEPRINTS: readonly StageBlueprint[] = [
 		difficulty: 'hard',
 		lengthMeters: 780,
 		seed: 1003,
-		fuelIntervalMeters: 88
+		fuelIntervalMeters: 115
 	},
 	{
 		stageId: 'tt_04',
@@ -65,7 +65,7 @@ const CAMPAIGN_BLUEPRINTS: readonly StageBlueprint[] = [
 		difficulty: 'normal',
 		lengthMeters: 840,
 		seed: 1004,
-		fuelIntervalMeters: 86
+		fuelIntervalMeters: 116
 	},
 	{
 		stageId: 'tt_05',
@@ -75,7 +75,7 @@ const CAMPAIGN_BLUEPRINTS: readonly StageBlueprint[] = [
 		difficulty: 'normal',
 		lengthMeters: 900,
 		seed: 1005,
-		fuelIntervalMeters: 88
+		fuelIntervalMeters: 118
 	},
 	{
 		stageId: 'tt_06',
@@ -85,7 +85,7 @@ const CAMPAIGN_BLUEPRINTS: readonly StageBlueprint[] = [
 		difficulty: 'normal',
 		lengthMeters: 960,
 		seed: 1006,
-		fuelIntervalMeters: 88
+		fuelIntervalMeters: 120
 	},
 	{
 		stageId: 'tt_07',
@@ -95,7 +95,7 @@ const CAMPAIGN_BLUEPRINTS: readonly StageBlueprint[] = [
 		difficulty: 'hard',
 		lengthMeters: 1_020,
 		seed: 1007,
-		fuelIntervalMeters: 92
+		fuelIntervalMeters: 126
 	},
 	{
 		stageId: 'tt_08',
@@ -105,7 +105,7 @@ const CAMPAIGN_BLUEPRINTS: readonly StageBlueprint[] = [
 		difficulty: 'hard',
 		lengthMeters: 1_080,
 		seed: 1008,
-		fuelIntervalMeters: 88
+		fuelIntervalMeters: 126
 	},
 	{
 		stageId: 'tt_09',
@@ -115,7 +115,7 @@ const CAMPAIGN_BLUEPRINTS: readonly StageBlueprint[] = [
 		difficulty: 'hard',
 		lengthMeters: 1_160,
 		seed: 1009,
-		fuelIntervalMeters: 90
+		fuelIntervalMeters: 128
 	},
 	{
 		stageId: 'tt_10',
@@ -125,7 +125,7 @@ const CAMPAIGN_BLUEPRINTS: readonly StageBlueprint[] = [
 		difficulty: 'expert',
 		lengthMeters: 1_240,
 		seed: 1010,
-		fuelIntervalMeters: 88
+		fuelIntervalMeters: 128
 	},
 	{
 		stageId: 'tt_11',
@@ -135,7 +135,7 @@ const CAMPAIGN_BLUEPRINTS: readonly StageBlueprint[] = [
 		difficulty: 'expert',
 		lengthMeters: 1_320,
 		seed: 1011,
-		fuelIntervalMeters: 90
+		fuelIntervalMeters: 132
 	},
 	{
 		stageId: 'tt_12',
@@ -145,7 +145,7 @@ const CAMPAIGN_BLUEPRINTS: readonly StageBlueprint[] = [
 		difficulty: 'expert',
 		lengthMeters: 1_400,
 		seed: 1012,
-		fuelIntervalMeters: 94
+		fuelIntervalMeters: 138
 	},
 	{
 		stageId: 'tt_13_cave',
@@ -155,7 +155,7 @@ const CAMPAIGN_BLUEPRINTS: readonly StageBlueprint[] = [
 		difficulty: 'expert',
 		lengthMeters: 1_480,
 		seed: 1013,
-		fuelIntervalMeters: 92,
+		fuelIntervalMeters: 134,
 		hasCaveCeiling: true
 	},
 	{
@@ -166,7 +166,7 @@ const CAMPAIGN_BLUEPRINTS: readonly StageBlueprint[] = [
 		difficulty: 'expert',
 		lengthMeters: 1_560,
 		seed: 1014,
-		fuelIntervalMeters: 94,
+		fuelIntervalMeters: 136,
 		hasCaveCeiling: true
 	}
 ];
@@ -245,7 +245,7 @@ export function buildEndlessTorqueStage(seed: number): TorqueStageDef {
 		endX = chunk.endX;
 		endY = chunk.endY;
 	}
-	const { pickups } = generatePickupsForRange(safeSeed + 70_000, terrain, 140, endX, 88);
+	const { pickups } = generatePickupsForRange(safeSeed + 70_000, terrain, 140, endX, 105);
 	return {
 		stageId: `tt_endless_${safeSeed}`,
 		index: 0,

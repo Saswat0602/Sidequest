@@ -111,7 +111,7 @@ export function advanceEndlessStream(ctx: EndlessStepContext): EndlessStepResult
 			ctx.terrain.slice(Math.max(0, prevLen - 2)),
 			ctx.stream.endX,
 			chunk.endX,
-			computeFuelIntervalMeters(ctx.maxMeters, 90),
+			computeFuelIntervalMeters(ctx.maxMeters, 104),
 			ctx.stream.nextFuelX
 		);
 		ctx.stream.nextFuelX = range.nextFuelX;
