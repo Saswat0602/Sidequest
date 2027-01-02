@@ -109,8 +109,20 @@ export function integrateChassisMotion(ctx: RigPhysicsContext, groundedCount: nu
 		drag = (drag / groundedCount) * coastMult;
 		c.vx *= Math.max(0, 1 - drag * subDt);
 		if (!input.gas && !input.brake && Math.abs(c.vx) < 6) c.vx = 0;
-	} else {
-		c.vx *= Math.max(0, 1 - 0.12 * subDt);
+	}
+
+	// Quadratic aerodynamic drag & chassis-normal speed downforce
+	const speedSq = c.vx * c.vx + c.vy * c.vy;
+	if (speedSq > 25) {
+		const speed = Math.sqrt(speedSq);
+		const dragA = ((veh.aeroDragCoeff ?? 0.00028) * speedSq) / veh.mass;
+		c.vx -= (c.vx / speed) * dragA * subDt;
+		c.vy -= (c.vy / speed) * dragA * subDt;
+	}
+	if (groundedCount > 0 && Math.abs(c.vx) > 90) {
+		const downA = ((veh.downforceCoeff ?? 0.0002) * c.vx * c.vx) / veh.mass;
+		c.vx += -Math.sin(c.angle) * downA * subDt;
+		c.vy += Math.cos(c.angle) * downA * subDt;
 	}
 
 	if (ctx.turboOn && input.gas && Math.floor(ctx.elapsedSec * 60) % 2 === 0) {
@@ -238,13 +250,19 @@ function applyWheelContactsAndDrive(
 	const surf = SURFACE_PHYSICS[wheel.surface];
 	const tx = -hit.ny;
 	const ty = hit.nx;
-	const isDriven = veh.driveType === 'AWD' || localMountX < 0;
+	const frontSplit = clamp(
+		veh.driveSplitFront ?? (veh.driveType === 'AWD' ? 0.45 : 0.0),
+		0,
+		0.5
+	);
+	const axleShare = localMountX < 0 ? 1 - frontSplit : frontSplit;
 	const throttle = (ctx.input.gas ? 1 : 0) - (ctx.input.brake ? 1 : 0);
-	if (isDriven && throttle !== 0) {
+	if (axleShare > 0.001 && throttle !== 0) {
 		const maxFwd = veh.maxForwardSpeed * (ctx.turboOn ? TORQUE_TURBO_SPEED_MULT : 1);
+		const totalScale = veh.driveType === 'AWD' ? 16.4 : 12.6;
 		const baseAccel =
 			((throttle > 0 ? veh.engineTorque : veh.brakeTorque) / wheelRadius) *
-			(veh.driveType === 'AWD' ? 8.2 : 12.6) *
+			(totalScale * axleShare) *
 			(ctx.turboOn && throttle > 0 ? TORQUE_TURBO_TORQUE_MULT : 1);
 		const grip = surf.friction * veh.gripMultiplier;
 		const speedAlong = c.vx * tx + c.vy * ty;

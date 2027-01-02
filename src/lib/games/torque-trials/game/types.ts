@@ -54,6 +54,9 @@ export interface VehicleProfile {
 	readonly fuelCapacity: number;
 	readonly fuelDrainPerSec: number;
 	readonly driveType: 'RWD' | 'AWD';
+	readonly driveSplitFront?: number;
+	readonly aeroDragCoeff?: number;
+	readonly downforceCoeff?: number;
 	readonly airPitchBackTorque: number;
 	readonly airPitchForwardTorque: number;
 	readonly angularDamping: number;

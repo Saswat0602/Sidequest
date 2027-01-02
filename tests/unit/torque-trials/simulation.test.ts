@@ -197,4 +197,48 @@ describe('TorqueTrialsSimulation 240Hz suspension, props, flips & rules', () => 
 		}
 		expect(sim.chassis.vx).toBeLessThan(260);
 	});
+
+	it('applies quadratic aero drag, speed downforce, and 4WD vs RWD torque split', async () => {
+		const { VEHICLE_PROFILES } = await import('#lib/games/torque-trials/game/vehicles.js');
+		const base = getTorqueStage(0);
+		const flat = {
+			...base,
+			terrain: [
+				{ x: 0, y: 400 },
+				{ x: 5_000, y: 400 }
+			],
+			bridges: [],
+			seesaws: [],
+			props: [],
+			pickups: []
+		};
+		const simFast = new TorqueTrialsSimulation(flat);
+		const simSlow = new TorqueTrialsSimulation(flat);
+		simFast.loadStage(flat, 'campaign', 'buggy_mk1', null, 'playing');
+		simSlow.loadStage(flat, 'campaign', 'buggy_mk1', null, 'playing');
+		simFast.chassis.y = 100;
+		simFast.chassis.vx = 900;
+		simSlow.chassis.y = 100;
+		simSlow.chassis.vx = 300;
+		for (let i = 0; i < 30; i += 1) {
+			simFast.step({ gas: false, brake: false }, FIXED_DT);
+			simSlow.step({ gas: false, brake: false }, FIXED_DT);
+		}
+		expect(900 - simFast.chassis.vx).toBeGreaterThan((300 - simSlow.chassis.vx) * 2);
+
+		// Downforce presses vehicle more firmly at high speed on flat road
+		const simNoDf = new TorqueTrialsSimulation(flat);
+		const simHiDf = new TorqueTrialsSimulation(flat);
+		simNoDf.loadStage(flat, 'campaign', 'buggy_mk1', null, 'playing');
+		simHiDf.loadStage(flat, 'campaign', 'apex_rally', null, 'playing');
+		simNoDf.chassis.vx = 700;
+		simHiDf.chassis.vx = 700;
+		simNoDf.step({ gas: false, brake: false }, FIXED_DT);
+		simHiDf.step({ gas: false, brake: false }, FIXED_DT);
+		expect(simHiDf.chassis.vy).toBeGreaterThan(simNoDf.chassis.vy);
+
+		// RWD keeps front split at 0.0, AWD routes torque to front axle
+		expect(VEHICLE_PROFILES.buggy_mk1.driveSplitFront).toBe(0);
+		expect(VEHICLE_PROFILES.crawler_titan.driveSplitFront).toBe(0.5);
+	});
 });
