@@ -13,6 +13,11 @@ import {
 	computeMinTorqueRunMs
 } from '#lib/games/torque-trials/game/rules.js';
 import {
+	isTuningPartId,
+	TUNING_PART_ORDER,
+	TUNING_PART_SPECS
+} from '#lib/games/torque-trials/game/tuning-parts.js';
+import {
 	getUpgradeCost,
 	isUpgradeKey,
 	MAX_UPGRADE_RANK
@@ -24,8 +29,11 @@ import {
 } from '#lib/games/torque-trials/game/vehicles.js';
 import {
 	extractTorqueMetrics,
+	isTorquePaintId,
 	mergeTorqueSaves,
 	parseTorqueSave,
+	TORQUE_PAINT_ORDER,
+	TORQUE_PAINT_SWATCHES,
 	TORQUE_SAVE_SCHEMA_VERSION,
 	torqueTrialsSaveDescriptor,
 	type TorqueSaveData
@@ -49,7 +57,7 @@ function validateScoreInput(raw: unknown): ValidatedScoreInput | null {
 	const stage = Math.max(
 		1,
 		Math.min(
-			12,
+			14,
 			Math.floor(typeof meta.stage === 'number' && Number.isFinite(meta.stage) ? meta.stage : 1)
 		)
 	);
@@ -182,6 +190,60 @@ function validateTorquePurchase(
 			wallet: nextWallet,
 			unlockedVehicles: nextUnlocked,
 			selectedVehicleId: req.itemId,
+			recentPurchaseIds: appendPurchaseId(current.recentPurchaseIds, req.purchaseId)
+		};
+		return {
+			ok: true,
+			duplicate: false,
+			coinsSpent: cost,
+			wallet: nextWallet,
+			...envelope(nextState)
+		};
+	}
+
+	if (req.kind === 'part') {
+		if (!isTuningPartId(req.itemId)) return { ok: false, status: 400, error: 'Invalid part id' };
+		if (current.ownedParts.includes(req.itemId)) {
+			return { ok: false, status: 409, error: 'Part already owned' };
+		}
+		const spec = TUNING_PART_SPECS[req.itemId];
+		if (current.gems < spec.costGems) return { ok: false, status: 409, error: 'Insufficient gems' };
+		const nextWallet = spendWalletCoins(current.wallet, spec.costCoins);
+		if (!nextWallet) return { ok: false, status: 409, error: 'Insufficient coins' };
+		const ownedParts = TUNING_PART_ORDER.filter(
+			(id) => id === req.itemId || current.ownedParts.includes(id)
+		);
+		const nextState: TorqueSaveData = {
+			...current,
+			wallet: nextWallet,
+			gems: current.gems - spec.costGems,
+			ownedParts,
+			recentPurchaseIds: appendPurchaseId(current.recentPurchaseIds, req.purchaseId)
+		};
+		return {
+			ok: true,
+			duplicate: false,
+			coinsSpent: spec.costCoins,
+			wallet: nextWallet,
+			...envelope(nextState)
+		};
+	}
+
+	if (req.kind === 'paint') {
+		if (!isTorquePaintId(req.itemId)) return { ok: false, status: 400, error: 'Invalid paint id' };
+		if (current.ownedPaints.includes(req.itemId)) {
+			return { ok: false, status: 409, error: 'Paint already owned' };
+		}
+		const cost = TORQUE_PAINT_SWATCHES[req.itemId].costCoins;
+		const nextWallet = spendWalletCoins(current.wallet, cost);
+		if (!nextWallet) return { ok: false, status: 409, error: 'Insufficient coins' };
+		const ownedPaints = TORQUE_PAINT_ORDER.filter(
+			(id) => id === req.itemId || current.ownedPaints.includes(id)
+		);
+		const nextState: TorqueSaveData = {
+			...current,
+			wallet: nextWallet,
+			ownedPaints,
 			recentPurchaseIds: appendPurchaseId(current.recentPurchaseIds, req.purchaseId)
 		};
 		return {

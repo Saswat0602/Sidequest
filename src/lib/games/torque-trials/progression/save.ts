@@ -8,6 +8,11 @@ import {
 import type { GameSaveDescriptor, UnifiedGameMetrics } from '#lib/platform/progression/types.js';
 import { isPlainRecord } from '#lib/platform/storage/json-storage.js';
 import { TORQUE_MAX_ENDLESS_METERS } from '#lib/games/torque-trials/game/constants.js';
+import {
+	sanitizeEquippedParts,
+	sanitizeOwnedParts,
+	type TuningPartId
+} from '#lib/games/torque-trials/game/tuning-parts.js';
 import type {
 	TorqueTouchMode,
 	TorqueVehicleUpgrades,
@@ -23,7 +28,25 @@ import {
 	VEHICLE_PROFILES
 } from '#lib/games/torque-trials/game/vehicles.js';
 
-export const TORQUE_SAVE_SCHEMA_VERSION = 2;
+export const TORQUE_SAVE_SCHEMA_VERSION = 3;
+
+export const TORQUE_PAINT_SWATCHES = {
+	stock: { label: 'Stock', hex: '', costCoins: 0 },
+	crimson: { label: 'Crimson', hex: '#b92b27', costCoins: 450 },
+	ochre: { label: 'Ochre', hex: '#b56e28', costCoins: 450 },
+	forest: { label: 'Forest', hex: '#2f6b47', costCoins: 500 },
+	cobalt: { label: 'Cobalt', hex: '#2f5885', costCoins: 550 },
+	slate: { label: 'Carbon', hex: '#383836', costCoins: 650 }
+} as const;
+
+export type TorquePaintId = keyof typeof TORQUE_PAINT_SWATCHES;
+export const TORQUE_PAINT_ORDER: readonly TorquePaintId[] = Object.keys(
+	TORQUE_PAINT_SWATCHES
+) as TorquePaintId[];
+
+export function isTorquePaintId(value: unknown): value is TorquePaintId {
+	return typeof value === 'string' && value in TORQUE_PAINT_SWATCHES;
+}
 
 export interface TorqueStageRecord {
 	readonly bestTimeSec: number;
@@ -35,6 +58,8 @@ export interface TorqueSettings {
 	readonly sfxVol: number;
 	readonly screenShake: boolean;
 	readonly touchMode: TorqueTouchMode;
+	readonly haptics: boolean;
+	readonly showGhost: boolean;
 }
 
 export interface TorqueSaveData {
@@ -45,13 +70,18 @@ export interface TorqueSaveData {
 	readonly totalRuns: number;
 	readonly stageRecords: Readonly<Record<string, TorqueStageRecord>>;
 	readonly wallet: WalletState;
+	readonly gems: number;
 	readonly upgrades: Readonly<Record<VehicleId, TorqueVehicleUpgrades>>;
+	readonly ownedParts: readonly TuningPartId[];
+	readonly equippedParts: readonly TuningPartId[];
+	readonly ownedPaints: readonly TorquePaintId[];
+	readonly selectedPaints: Readonly<Partial<Record<VehicleId, TorquePaintId>>>;
 	readonly recentPurchaseIds: readonly string[];
 	readonly settings: TorqueSettings;
 }
 
-/** Compatibility alias while renderer migrates cleanly. */
 export type TorqueSaveV1 = TorqueSaveData;
+export type TorqueSaveV3 = TorqueSaveData;
 
 export function createDefaultTorqueSave(): TorqueSaveData {
 	return {
@@ -62,9 +92,21 @@ export function createDefaultTorqueSave(): TorqueSaveData {
 		totalRuns: 0,
 		stageRecords: {},
 		wallet: createDefaultWallet(),
+		gems: 0,
 		upgrades: createDefaultAllUpgrades(),
+		ownedParts: [],
+		equippedParts: [],
+		ownedPaints: ['stock'],
+		selectedPaints: {},
 		recentPurchaseIds: [],
-		settings: { musicVol: 0.7, sfxVol: 0.8, screenShake: true, touchMode: 'auto' }
+		settings: {
+			musicVol: 0.7,
+			sfxVol: 0.8,
+			screenShake: true,
+			touchMode: 'auto',
+			haptics: true,
+			showGhost: false
+		}
 	};
 }
 
@@ -94,8 +136,33 @@ function parseTouchMode(raw: unknown): TorqueTouchMode {
 	return raw === 'always' || raw === 'off' ? raw : 'auto';
 }
 
+function parseOwnedPaints(raw: unknown): TorquePaintId[] {
+	const set = new Set<TorquePaintId>(['stock']);
+	if (Array.isArray(raw)) {
+		for (const item of raw) {
+			if (isTorquePaintId(item)) set.add(item);
+		}
+	}
+	return TORQUE_PAINT_ORDER.filter((id) => set.has(id));
+}
+
+function parseSelectedPaints(
+	raw: unknown,
+	owned: readonly TorquePaintId[]
+): Partial<Record<VehicleId, TorquePaintId>> {
+	if (!isPlainRecord(raw)) return {};
+	const ownedSet = new Set<TorquePaintId>(owned);
+	const out: Partial<Record<VehicleId, TorquePaintId>> = {};
+	for (const [k, v] of Object.entries(raw)) {
+		if (isVehicleId(k) && isTorquePaintId(v) && ownedSet.has(v)) out[k] = v;
+	}
+	return out;
+}
+
 export function parseTorqueSave(raw: unknown): TorqueSaveData {
 	if (!isPlainRecord(raw)) return createDefaultTorqueSave();
+	const rawVer = typeof raw.schemaVersion === 'number' ? Math.floor(raw.schemaVersion) : 1;
+	const isLegacy = rawVer < 3;
 	const records: Record<string, TorqueStageRecord> = {};
 	if (isPlainRecord(raw.stageRecords)) {
 		for (const [k, v] of Object.entries(raw.stageRecords)) {
@@ -118,6 +185,10 @@ export function parseTorqueSave(raw: unknown): TorqueSaveData {
 		isVehicleId(raw.selectedVehicleId) && unlocked.includes(raw.selectedVehicleId)
 			? raw.selectedVehicleId
 			: 'buggy_mk1';
+	const ownedParts = sanitizeOwnedParts(raw.ownedParts);
+	const equippedParts = sanitizeEquippedParts(raw.equippedParts, ownedParts);
+	const ownedPaints = parseOwnedPaints(raw.ownedPaints);
+	const selectedPaints = parseSelectedPaints(raw.selectedPaints, ownedPaints);
 	const settingsRaw = isPlainRecord(raw.settings) ? raw.settings : {};
 	return {
 		schemaVersion: TORQUE_SAVE_SCHEMA_VERSION,
@@ -129,20 +200,28 @@ export function parseTorqueSave(raw: unknown): TorqueSaveData {
 		totalRuns: Math.floor(boundedNum(raw.totalRuns, 0, 50_000, 0)),
 		stageRecords: records,
 		wallet: normalizeWallet(raw.wallet),
-		upgrades: sanitizeAllUpgrades(raw.upgrades),
+		gems: Math.floor(boundedNum(raw.gems, 0, 1_000_000, 0)),
+		upgrades: sanitizeAllUpgrades(raw.upgrades, isLegacy),
+		ownedParts,
+		equippedParts,
+		ownedPaints,
+		selectedPaints,
 		recentPurchaseIds: sanitizePurchaseIdList(raw.recentPurchaseIds),
 		settings: {
 			musicVol: boundedNum(settingsRaw.musicVol, 0, 1, 0.7),
 			sfxVol: boundedNum(settingsRaw.sfxVol, 0, 1, 0.8),
 			screenShake: settingsRaw.screenShake !== false,
-			touchMode: parseTouchMode(settingsRaw.touchMode)
+			touchMode: parseTouchMode(settingsRaw.touchMode),
+			haptics: settingsRaw.haptics !== false,
+			showGhost: settingsRaw.showGhost === true
 		}
 	};
 }
 
 /**
  * Merges incoming state against existing cloud state monotonically while keeping
- * economy `wallet`, `upgrades`, and `recentPurchaseIds` strictly server-authoritative.
+ * economy `wallet`, `gems`, `upgrades`, `ownedParts`, `ownedPaints`, and `unlockedVehicles`
+ * strictly server-authoritative.
  */
 export function mergeTorqueSaves(local: TorqueSaveData, cloud: TorqueSaveData): TorqueSaveData {
 	const mergedRecs: Record<string, TorqueStageRecord> = { ...cloud.stageRecords };
@@ -158,8 +237,9 @@ export function mergeTorqueSaves(local: TorqueSaveData, cloud: TorqueSaveData): 
 	}
 	let totalStars = 0;
 	for (const r of Object.values(mergedRecs)) totalStars += r.stars;
-	// Preserve star unlocks and server-purchased vehicle unlocks; never allow untrusted client unlocks
 	const unlocked = resolveUnlocked(totalStars, cloud.unlockedVehicles);
+	const equipped = sanitizeEquippedParts(local.equippedParts, cloud.ownedParts);
+	const selectedPaints = parseSelectedPaints(local.selectedPaints, cloud.ownedPaints);
 	return {
 		schemaVersion: TORQUE_SAVE_SCHEMA_VERSION,
 		selectedVehicleId: unlocked.includes(local.selectedVehicleId)
@@ -170,7 +250,12 @@ export function mergeTorqueSaves(local: TorqueSaveData, cloud: TorqueSaveData): 
 		totalRuns: Math.max(local.totalRuns, cloud.totalRuns),
 		stageRecords: mergedRecs,
 		wallet: cloud.wallet,
+		gems: cloud.gems,
 		upgrades: cloud.upgrades,
+		ownedParts: cloud.ownedParts,
+		equippedParts: equipped,
+		ownedPaints: cloud.ownedPaints,
+		selectedPaints,
 		recentPurchaseIds: cloud.recentPurchaseIds,
 		settings: local.settings
 	};
@@ -185,12 +270,12 @@ export function withRecordedPurchaseId(save: TorqueSaveData, purchaseId: string)
 
 export function extractTorqueMetrics(save: TorqueSaveData): UnifiedGameMetrics {
 	const stars = countTotalStars(save);
-	const starTier = stars >= 24 ? 3 : stars >= 10 ? 2 : stars >= 3 ? 1 : 0;
+	const starTier = stars >= 28 ? 3 : stars >= 12 ? 2 : stars >= 3 ? 1 : 0;
 	return {
 		bestScore:
 			save.bestEndlessMeters > 0 ? `${save.bestEndlessMeters}m` : stars > 0 ? `${stars}★` : null,
 		stars: starTier,
-		unlockedLevel: Math.min(12, Math.max(1, Object.keys(save.stageRecords).length + 1)),
+		unlockedLevel: Math.min(14, Math.max(1, Object.keys(save.stageRecords).length + 1)),
 		plays: save.totalRuns,
 		lastPlayed: null
 	};
@@ -199,7 +284,7 @@ export function extractTorqueMetrics(save: TorqueSaveData): UnifiedGameMetrics {
 export function summarizeTorqueSave(save: TorqueSaveData): string {
 	const stars = countTotalStars(save);
 	return stars > 0 || save.bestEndlessMeters > 0
-		? `${stars} / 36★ · Best ${save.bestEndlessMeters}m`
+		? `${stars} / 42★ · Best ${save.bestEndlessMeters}m`
 		: 'Ready to drive';
 }
 
