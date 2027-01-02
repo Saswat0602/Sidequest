@@ -14,6 +14,10 @@ import {
 	getBiomePalette,
 	type BiomePalette
 } from '#lib/games/torque-trials/renderer/torque-biomes.js';
+import {
+	drawGhostRig,
+	drawPlayerRig
+} from '#lib/games/torque-trials/renderer/torque-vehicle-draw.js';
 
 function clamp(v: number, min: number, max: number): number {
 	return v < min ? min : v > max ? max : v;
@@ -172,10 +176,8 @@ export class TorqueCanvasRenderer {
 		this.drawSeesaws(ctx, sim, viewLeft, viewRight);
 		this.drawPickups(ctx, sim, viewLeft, viewRight);
 		this.drawBestAndFinishFlags(ctx, sim, viewLeft, viewRight);
-		this.drawGhost(ctx, sim, rx, ry);
-		this.drawVehicle(
-			ctx,
-			sim,
+		drawGhostRig(ctx, this.sprites, sim, rx, ry, this.showGhost);
+		drawPlayerRig(ctx, this.sprites, sim, {
 			gasActive,
 			rx,
 			ry,
@@ -185,8 +187,11 @@ export class TorqueCanvasRenderer {
 			rearRot,
 			frontWX,
 			frontWY,
-			frontRot
-		);
+			frontRot,
+			animTime: this.animTime,
+			reducedMotion: this.reducedMotion,
+			showGhost: this.showGhost
+		});
 		this.drawParticles(ctx, sim);
 		this.drawPopups(ctx, sim);
 		ctx.restore();
@@ -477,189 +482,6 @@ export class TorqueCanvasRenderer {
 				56,
 				148
 			);
-		}
-	}
-
-	private drawGhost(
-		ctx: CanvasRenderingContext2D,
-		sim: TorqueTrialsSimulation,
-		playerX: number,
-		playerY: number
-	): void {
-		if (!this.showGhost) return;
-		const ghost = sim.ghostPlayback;
-		if (!ghost || ghost.length < 3 || sim.phase !== 'playing') return;
-		const idx = Math.min(Math.floor(sim.elapsedSec * 20), Math.floor(ghost.length / 3) - 1);
-		if (idx < 0) return;
-		const base = idx * 3;
-		const gx = ghost[base];
-		const gy = ghost[base + 1];
-		const gAngle = ghost[base + 2];
-		if (Math.hypot(gx - playerX, gy - playerY) < 120) return;
-		const veh = sim.getVehicle();
-		const ch = this.sprites.bitmaps[veh.chassisSprite as TorqueSpriteKey];
-		const wheelImg = this.sprites.bitmaps[veh.wheelSprite as TorqueSpriteKey];
-		const r = veh.wheelRadius;
-		const drop = veh.wheelMountY + veh.suspensionRestLength * 0.7;
-		ctx.save();
-		ctx.globalAlpha = 0.28;
-		ctx.translate(gx, gy);
-		ctx.rotate(gAngle);
-		ctx.drawImage(ch, -78, -42, 156, 76);
-		ctx.drawImage(wheelImg, -veh.wheelBaseHalf - r, drop - r, r * 2, r * 2);
-		ctx.drawImage(wheelImg, veh.wheelBaseHalf - r, drop - r, r * 2, r * 2);
-		ctx.restore();
-		ctx.save();
-		ctx.font = '800 10px system-ui, sans-serif';
-		ctx.textAlign = 'center';
-		ctx.globalAlpha = 0.65;
-		ctx.fillStyle = '#e8cb80';
-		ctx.fillText('PB', gx, gy - 50);
-		ctx.restore();
-	}
-
-	private drawVehicle(
-		ctx: CanvasRenderingContext2D,
-		sim: TorqueTrialsSimulation,
-		gasActive: boolean,
-		rx: number,
-		ry: number,
-		rAngle: number,
-		rearWX: number,
-		rearWY: number,
-		rearRot: number,
-		frontWX: number,
-		frontWY: number,
-		frontRot: number
-	): void {
-		const c = sim.chassis;
-		const veh = sim.getVehicle();
-		const strutImg = this.sprites.bitmaps.suspension_strut;
-		const cos = Math.cos(rAngle);
-		const sin = Math.sin(rAngle);
-
-		// Angle struts directly from the chassis SVG pivot dots (≈ ±0.72 * wheelBaseHalf, y ≈ +13) to each wheel hub
-		const anchorY = 12;
-		const drawStrut = (localX: number, wx: number, wy: number) => {
-			const chassisX = localX * 0.72;
-			const mx = rx + cos * chassisX - sin * anchorY;
-			const my = ry + sin * chassisX + cos * anchorY;
-			const dx = wx - mx;
-			const dy = wy - my;
-			ctx.save();
-			ctx.translate(mx, my);
-			ctx.rotate(Math.atan2(dy, dx) - Math.PI * 0.5);
-			ctx.drawImage(strutImg, -10, -2, 20, Math.max(18, Math.hypot(dx, dy) + 2));
-			ctx.restore();
-		};
-		drawStrut(-veh.wheelBaseHalf, rearWX, rearWY);
-		drawStrut(veh.wheelBaseHalf, frontWX, frontWY);
-
-		ctx.save();
-		ctx.translate(rx, ry);
-		ctx.rotate(rAngle);
-		if ((gasActive || c.boostTimer > 0 || sim.powerups.turbo > 0) && sim.phase === 'playing') {
-			const scaleF = sim.powerups.turbo > 0 ? 1.85 : c.boostTimer > 0 ? 1.55 : 0.92;
-			ctx.drawImage(this.sprites.bitmaps.fx_exhaust_flame, -108 * scaleF, -6, 48 * scaleF, 26);
-		}
-		// Spring-damped driver helmet bobble with amber danger flash when close to flipping
-		ctx.save();
-		ctx.translate(veh.helmetOffset[0], veh.helmetOffset[1]);
-		ctx.rotate(sim.headAngle);
-		if (sim.stunts.neckDanger) {
-			ctx.beginPath();
-			ctx.arc(0, 0, 21, 0, Math.PI * 2);
-			ctx.strokeStyle = 'rgba(224,90,85,0.86)';
-			ctx.lineWidth = 3;
-			ctx.stroke();
-		}
-		ctx.drawImage(this.sprites.bitmaps.driver_helmet, -15, -15, 30, 30);
-		ctx.restore();
-
-		const squash = 1 - sim.landingSquash * 0.14;
-		ctx.scale(1 + sim.landingSquash * 0.08, squash);
-		ctx.drawImage(this.sprites.bitmaps[veh.chassisSprite as TorqueSpriteKey], -78, -42, 156, 76);
-
-		// Active powerup world auras (compact, crisp, never swallows scenery)
-		if (sim.powerups.shield > 0) {
-			ctx.beginPath();
-			ctx.arc(0, -2, 82, 0, Math.PI * 2);
-			ctx.strokeStyle = 'rgba(124,170,224,0.72)';
-			ctx.lineWidth = 2.5;
-			ctx.stroke();
-		}
-		if (sim.powerups.magnet > 0) {
-			ctx.save();
-			ctx.strokeStyle = 'rgba(219,140,90,0.68)';
-			ctx.lineWidth = 2.5;
-			const pulse = this.reducedMotion ? 74 : 72 + Math.sin(this.animTime * 8) * 3;
-			ctx.beginPath();
-			ctx.arc(0, -4, pulse, -0.55, 0.55);
-			ctx.stroke();
-			ctx.beginPath();
-			ctx.arc(0, -4, pulse, Math.PI - 0.55, Math.PI + 0.55);
-			ctx.stroke();
-			ctx.restore();
-		}
-		ctx.restore();
-
-		const r = veh.wheelRadius;
-		const wheelImg = this.sprites.bitmaps[veh.wheelSprite as TorqueSpriteKey];
-		ctx.save();
-		ctx.translate(rearWX, rearWY);
-		ctx.rotate(rearRot);
-		ctx.drawImage(wheelImg, -r, -r, r * 2, r * 2);
-		ctx.restore();
-		ctx.save();
-		ctx.translate(frontWX, frontWY);
-		ctx.rotate(frontRot);
-		ctx.drawImage(wheelImg, -r, -r, r * 2, r * 2);
-		ctx.restore();
-
-		// World-space LOW FUEL / EMPTY / NECK! badges right above the car so eyes stay on the road
-		if (sim.phase === 'playing') {
-			const showEmpty = sim.pickups.length > 0 && sim.fuel <= 0;
-			const showLow = sim.pickups.length > 0 && !showEmpty && sim.fuel <= 25;
-			if (showEmpty || showLow) {
-				const pulse = this.reducedMotion
-					? 1
-					: 0.72 + Math.abs(Math.sin(this.animTime * 8.5)) * 0.28;
-				ctx.save();
-				ctx.globalAlpha = pulse;
-				const label = showEmpty ? 'EMPTY! COASTING' : `LOW FUEL ${Math.round(sim.fuel)}%`;
-				ctx.font = '900 13px system-ui, sans-serif';
-				const w = ctx.measureText(label).width + 18;
-				const bx = rx - w * 0.5;
-				const by = ry - 94;
-				ctx.fillStyle = showEmpty ? '#7a1917' : '#b92b27';
-				ctx.beginPath();
-				ctx.roundRect(bx, by, w, 24, 12);
-				ctx.fill();
-				ctx.strokeStyle = '#ffd5d3';
-				ctx.lineWidth = 1.5;
-				ctx.stroke();
-				ctx.fillStyle = '#fff';
-				ctx.textAlign = 'center';
-				ctx.fillText(label, rx, by + 16);
-				ctx.restore();
-			} else if (sim.stunts.neckDanger) {
-				ctx.save();
-				ctx.font = '900 12px system-ui, sans-serif';
-				const label = '⚠ TILT!';
-				const w = ctx.measureText(label).width + 14;
-				const by = ry - 92;
-				ctx.fillStyle = 'rgba(20,20,19,0.88)';
-				ctx.beginPath();
-				ctx.roundRect(rx - w * 0.5, by, w, 22, 11);
-				ctx.fill();
-				ctx.strokeStyle = '#e06863';
-				ctx.lineWidth = 1.5;
-				ctx.stroke();
-				ctx.fillStyle = '#f2b2ae';
-				ctx.textAlign = 'center';
-				ctx.fillText(label, rx, by + 15);
-				ctx.restore();
-			}
 		}
 	}
 
