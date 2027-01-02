@@ -82,9 +82,7 @@ describe('Torque Trials pickups, guaranteed Fuel Cans & Coin Magnet', () => {
 	});
 
 	it('collects ground coins across all 12 vehicles including tall suspension Monster & Crawler rigs', async () => {
-		const { TorqueTrialsSimulation } = await import(
-			'#lib/games/torque-trials/game/simulation.js'
-		);
+		const { TorqueTrialsSimulation } = await import('#lib/games/torque-trials/game/simulation.js');
 		const { getTorqueStage } = await import('#lib/games/torque-trials/game/stages.js');
 		const { VEHICLE_ORDER } = await import('#lib/games/torque-trials/game/vehicles.js');
 		const base = getTorqueStage(0);

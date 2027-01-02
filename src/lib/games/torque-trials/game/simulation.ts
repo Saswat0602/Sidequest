@@ -612,15 +612,7 @@ export class TorqueTrialsSimulation {
 			pb.frontY = c.front.worldY;
 			pb.rearRadius = getRearWheelRadius(veh);
 			pb.frontRadius = getFrontWheelRadius(veh);
-			stepPickups(
-				this.pickups,
-				c.x,
-				c.y,
-				this.powerups.magnet > 0,
-				dt,
-				this.pickupScratch,
-				pb
-			);
+			stepPickups(this.pickups, c.x, c.y, this.powerups.magnet > 0, dt, this.pickupScratch, pb);
 			if (this.pickupScratch.coinsGained > 0) {
 				this.stunts.addPickupCoins(this.pickupScratch.coinsGained);
 				this.events.coinCollected = true;
