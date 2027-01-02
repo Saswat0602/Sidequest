@@ -12,13 +12,62 @@ export class TorqueAudio {
 	private lastCompressMs = -1000;
 	private lastCoinMs = -1000;
 	private lastLowFuelBeepMs = -1000;
+	private lastCountdownSec = -1;
+	private sfxVolume = 1.0;
+	private musicVolume = 1.0;
+	private hapticsEnabled = true;
 	private coinStreak = 0;
 	private prevRpmBand = 0;
 	private destroyed = false;
 
-	private play(cue: TorqueCue, volume?: number): void {
-		if (this.destroyed) return;
-		platformAudio.play(PACK_ID, cue, volume !== undefined ? { volume } : undefined);
+	private vibrate(pattern: number | number[]): void {
+		if (
+			!this.hapticsEnabled ||
+			this.destroyed ||
+			platformAudio.muted ||
+			typeof navigator === 'undefined' ||
+			typeof navigator.vibrate !== 'function'
+		) {
+			return;
+		}
+		try {
+			navigator.vibrate(pattern);
+		} catch {
+			// Ignore blocked vibration calls
+		}
+	}
+
+	public setSfxVolume(vol: number): void {
+		this.sfxVolume = Math.max(0, Math.min(1, vol));
+	}
+
+	public setMusicVolume(vol: number): void {
+		this.musicVolume = Math.max(0, Math.min(1, vol));
+	}
+
+	public setHapticsEnabled(enabled: boolean): void {
+		this.hapticsEnabled = enabled;
+	}
+
+	public playCountdownTick(secRemaining: number): void {
+		const whole = Math.ceil(secRemaining);
+		if (whole <= 0 || whole === this.lastCountdownSec) return;
+		this.lastCountdownSec = whole;
+		this.play('countdown_beep', 0.55);
+	}
+
+	public playCountdownGo(): void {
+		this.lastCountdownSec = -1;
+		this.play('countdown_go', 0.72);
+	}
+
+	public resetCountdown(): void {
+		this.lastCountdownSec = -1;
+	}
+
+	private play(cue: TorqueCue, volume = 1): void {
+		if (this.destroyed || this.sfxVolume <= 0.001) return;
+		platformAudio.play(PACK_ID, cue, { volume: volume * this.sfxVolume });
 	}
 
 	private tone(
@@ -28,18 +77,18 @@ export class TorqueAudio {
 		volume: number,
 		type: OscillatorType = 'triangle'
 	): void {
-		if (this.destroyed || platformAudio.muted) return;
+		if (this.destroyed || platformAudio.muted || this.sfxVolume <= 0.001) return;
 		platformAudio.playSynthTone({
 			fromFreq: freq,
 			toFreq: endFreq,
 			durationSec: duration,
-			volume,
+			volume: volume * this.sfxVolume,
 			type
 		});
 	}
 
 	private switchBgm(cue: TorqueCue, fadeSec: number): void {
-		if (this.destroyed || platformAudio.muted) return;
+		if (this.destroyed || platformAudio.muted || this.musicVolume <= 0.001) return;
 		if (this.activeBgm === cue && platformAudio.isBgmActive()) return;
 		this.activeBgm = cue;
 		void platformAudio.playBgm(PACK_ID, cue, fadeSec);
@@ -129,6 +178,7 @@ export class TorqueAudio {
 	}
 
 	public stopDriveLoops(): void {
+		this.lastCountdownSec = -1;
 		if (this.engineRunning || this.skidding) {
 			this.engineRunning = false;
 			this.skidding = false;
@@ -156,6 +206,15 @@ export class TorqueAudio {
 			this.lastCoinMs = nowMs;
 			const baseF = 760 + this.coinStreak * 62;
 			this.tone(baseF, baseF * 1.32, 0.085, 0.13, 'triangle');
+			if (this.coinStreak >= 4) this.vibrate(14);
+		}
+		if (ev.chestOpened) {
+			this.tone(523, 1046, 0.28, 0.22, 'triangle');
+			this.vibrate([25, 30, 40]);
+		}
+		if (ev.rollcageShattered) {
+			this.tone(620, 140, 0.26, 0.22, 'sawtooth');
+			this.vibrate([40, 25, 55]);
 		}
 		if (ev.fuelRefilled) {
 			this.tone(360, 740, 0.22, 0.2, 'sine');
@@ -168,13 +227,19 @@ export class TorqueAudio {
 		}
 		if (ev.shieldSaved) this.tone(880, 240, 0.28, 0.24, 'square');
 		if (ev.milestone || ev.bestDistanceCrossed) this.tone(587, 988, 0.28, 0.18, 'triangle');
-		if (ev.bottomOut) this.play('suspension_bottom_out', 0.72);
+		if (ev.bottomOut) {
+			this.play('suspension_bottom_out', 0.72);
+			this.vibrate(18);
+		}
 		if (ev.scrape) this.play('chassis_scrape', 0.56);
 		if (ev.bridgeCreak) this.play('bridge_creak', 0.64);
 		if (ev.bridgeSnap) this.play('bridge_snap', 0.8);
 		if (ev.seesawClank) this.play('seesaw_clank', 0.66);
 		if (ev.crateSmash) this.play('crate_smash', 0.74);
-		if (ev.barrelExplode) this.play('barrel_explode', 0.85);
+		if (ev.barrelExplode) {
+			this.play('barrel_explode', 0.85);
+			this.vibrate([45, 30, 60]);
+		}
 		if (ev.boostPad) this.play('turbo_boost', 0.82);
 		if (ev.checkpoint) this.play('checkpoint', 0.76);
 		if (ev.flipComplete) this.play('flip_complete', 0.82);
