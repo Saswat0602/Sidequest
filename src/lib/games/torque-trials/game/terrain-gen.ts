@@ -20,9 +20,14 @@ export const ENDLESS_BIOME_ORDER: readonly TorqueBiomeId[] = [
 	'countryside',
 	'desert_dunes',
 	'timber_gorge',
+	'forest',
 	'mudflat_ridge',
+	'canyon',
 	'arctic_ice',
+	'highway',
+	'cave_low_ceiling',
 	'moon_low_g',
+	'mars',
 	'quarry_volcano'
 ];
 
@@ -131,6 +136,71 @@ export const BIOME_PRESETS: Readonly<Record<TorqueBiomeId, BiomePhysicsPreset>> 
 		bridgeChance: 0.26,
 		seesawChance: 0.28,
 		hazardChance: 0.34
+	},
+	highway: {
+		id: 'highway',
+		label: 'Mountain Highway',
+		gravity: TORQUE_DEFAULT_GRAVITY,
+		fuelDrainFactor: 1.02,
+		hillAmplitude: 50,
+		hillFrequency: 0.0041,
+		steepnessGain: 0.68,
+		defaultSurface: 'road',
+		bridgeChance: 0.14,
+		seesawChance: 0.08,
+		hazardChance: 0.14
+	},
+	forest: {
+		id: 'forest',
+		label: 'Mossy Forest',
+		gravity: TORQUE_DEFAULT_GRAVITY,
+		fuelDrainFactor: 1.06,
+		hillAmplitude: 66,
+		hillFrequency: 0.0051,
+		steepnessGain: 0.84,
+		defaultSurface: 'road',
+		bridgeChance: 0.28,
+		seesawChance: 0.22,
+		hazardChance: 0.2
+	},
+	canyon: {
+		id: 'canyon',
+		label: 'Red Canyon',
+		gravity: TORQUE_DEFAULT_GRAVITY,
+		fuelDrainFactor: 1.1,
+		hillAmplitude: 88,
+		hillFrequency: 0.005,
+		steepnessGain: 0.94,
+		defaultSurface: 'road',
+		bridgeChance: 0.2,
+		seesawChance: 0.18,
+		hazardChance: 0.3
+	},
+	cave_low_ceiling: {
+		id: 'cave_low_ceiling',
+		label: 'Limestone Cave',
+		gravity: TORQUE_DEFAULT_GRAVITY,
+		fuelDrainFactor: 1.1,
+		hillAmplitude: 58,
+		hillFrequency: 0.0048,
+		steepnessGain: 0.86,
+		defaultSurface: 'road',
+		bridgeChance: 0.1,
+		seesawChance: 0.14,
+		hazardChance: 0.28
+	},
+	mars: {
+		id: 'mars',
+		label: 'Mars Oxide',
+		gravity: 372,
+		fuelDrainFactor: 0.95,
+		hillAmplitude: 92,
+		hillFrequency: 0.004,
+		steepnessGain: 0.96,
+		defaultSurface: 'road',
+		bridgeChance: 0.08,
+		seesawChance: 0.16,
+		hazardChance: 0.2
 	}
 };
 

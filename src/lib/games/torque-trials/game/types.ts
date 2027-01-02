@@ -7,7 +7,12 @@ export type TorqueBiomeId =
 	| 'desert_dunes'
 	| 'mudflat_ridge'
 	| 'moon_low_g'
-	| 'quarry_volcano';
+	| 'quarry_volcano'
+	| 'highway'
+	| 'forest'
+	| 'canyon'
+	| 'cave_low_ceiling'
+	| 'mars';
 
 export type VehicleId = 'buggy_mk1' | 'crawler_titan' | 'apex_rally' | 'monster_rig';
 

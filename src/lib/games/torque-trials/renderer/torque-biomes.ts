@@ -97,6 +97,66 @@ const NIGHT_PALETTES: Readonly<Record<TorqueBiomeId, BiomePalette>> = {
 		accentHex: '#d46a3c',
 		celestialColor: '#e8a27a',
 		hasStars: false
+	},
+	highway: {
+		skyTop: '#18181a',
+		skyBot: '#262629',
+		ridgeFar: '#1f1f22',
+		ridgeMid: '#2a2a2e',
+		groundFill: '#2b2b2d',
+		groundDeep: '#141415',
+		topBand: '#646468',
+		accentHex: '#d4a63f',
+		celestialColor: '#e6e4d8',
+		hasStars: true
+	},
+	forest: {
+		skyTop: '#131915',
+		skyBot: '#202b23',
+		ridgeFar: '#1a241c',
+		ridgeMid: '#233025',
+		groundFill: '#2b241d',
+		groundDeep: '#15120e',
+		topBand: '#3f6942',
+		accentHex: '#5a8f58',
+		celestialColor: '#dce0cb',
+		hasStars: true
+	},
+	canyon: {
+		skyTop: '#1f1613',
+		skyBot: '#35221a',
+		ridgeFar: '#2b1b15',
+		ridgeMid: '#3b251c',
+		groundFill: '#5c3322',
+		groundDeep: '#2c170f',
+		topBand: '#a85a3a',
+		accentHex: '#c96f44',
+		celestialColor: '#f0cf9e',
+		hasStars: true
+	},
+	cave_low_ceiling: {
+		skyTop: '#121211',
+		skyBot: '#1c1b19',
+		ridgeFar: '#171614',
+		ridgeMid: '#211f1d',
+		groundFill: '#2d2a27',
+		groundDeep: '#141312',
+		topBand: '#645f57',
+		accentHex: '#b59a6b',
+		celestialColor: '#66635d',
+		hasStars: false
+	},
+	mars: {
+		skyTop: '#1c1311',
+		skyBot: '#331d17',
+		ridgeFar: '#2a1813',
+		ridgeMid: '#3b2119',
+		groundFill: '#612d1e',
+		groundDeep: '#2d140d',
+		topBand: '#b55638',
+		accentHex: '#cf6f4e',
+		celestialColor: '#e8c4a0',
+		hasStars: true
 	}
 };
 
@@ -183,6 +243,66 @@ const DAY_PALETTES: Readonly<Record<TorqueBiomeId, BiomePalette>> = {
 		topBand: '#a95232',
 		accentHex: '#9e3e1e',
 		celestialColor: '#f5be89',
+		hasStars: false
+	},
+	highway: {
+		skyTop: '#e0e2e4',
+		skyBot: '#f2f2ef',
+		ridgeFar: '#c8cbce',
+		ridgeMid: '#b4b8bc',
+		groundFill: '#606266',
+		groundDeep: '#383a3d',
+		topBand: '#8c8f94',
+		accentHex: '#b88a28',
+		celestialColor: '#faebc2',
+		hasStars: false
+	},
+	forest: {
+		skyTop: '#d7e2d9',
+		skyBot: '#ecf0e8',
+		ridgeFar: '#b8c8ba',
+		ridgeMid: '#9db49f',
+		groundFill: '#7c6248',
+		groundDeep: '#483829',
+		topBand: '#467a44',
+		accentHex: '#2f6b3a',
+		celestialColor: '#f5e2a3',
+		hasStars: false
+	},
+	canyon: {
+		skyTop: '#e8d0c0',
+		skyBot: '#f4e6d8',
+		ridgeFar: '#d1ab93',
+		ridgeMid: '#bf8f72',
+		groundFill: '#8f5036',
+		groundDeep: '#542d1d',
+		topBand: '#b86844',
+		accentHex: '#9e4d28',
+		celestialColor: '#f8dbb0',
+		hasStars: false
+	},
+	cave_low_ceiling: {
+		skyTop: '#262422',
+		skyBot: '#34312d',
+		ridgeFar: '#2c2926',
+		ridgeMid: '#3a3631',
+		groundFill: '#4a453e',
+		groundDeep: '#24211e',
+		topBand: '#7d756a',
+		accentHex: '#c2a46f',
+		celestialColor: '#7a756c',
+		hasStars: false
+	},
+	mars: {
+		skyTop: '#e0c0b0',
+		skyBot: '#f0d8ca',
+		ridgeFar: '#c89b87',
+		ridgeMid: '#b57f68',
+		groundFill: '#964930',
+		groundDeep: '#572819',
+		topBand: '#c26040',
+		accentHex: '#9e4124',
+		celestialColor: '#f5d9bc',
 		hasStars: false
 	}
 };

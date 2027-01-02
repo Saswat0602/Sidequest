@@ -21,14 +21,18 @@ function pickupSpriteKey(kind: TorquePickupKind): TorqueSpriteKey {
 }
 
 function scenerySpriteForBiome(biome: TorqueBiomeId, idx: number): TorqueSpriteKey | null {
-	if (biome === 'countryside' || biome === 'timber_gorge') {
-		return idx % 3 === 0 ? 'prop_windmill' : 'prop_pine_tree';
+	if (biome === 'countryside' || biome === 'timber_gorge' || biome === 'forest') {
+		return idx % 3 === 0 ? (biome === 'forest' ? 'prop_boulder' : 'prop_windmill') : 'prop_pine_tree';
 	}
+	if (biome === 'highway') return idx % 2 === 0 ? 'prop_street_lamp' : 'prop_traffic_cone';
 	if (biome === 'arctic_ice') return idx % 2 === 0 ? 'prop_snowman' : 'prop_pine_tree';
 	if (biome === 'desert_dunes') return idx % 3 === 0 ? 'prop_pyramid' : 'prop_cactus';
-	if (biome === 'moon_low_g') return idx % 2 === 0 ? 'prop_lunar_flag' : 'prop_boulder';
+	if (biome === 'canyon') return idx % 2 === 0 ? 'prop_cactus' : 'prop_boulder';
+	if (biome === 'moon_low_g' || biome === 'mars') {
+		return idx % 2 === 0 ? 'prop_lunar_flag' : 'prop_boulder';
+	}
 	if (biome === 'mudflat_ridge') return idx % 2 === 0 ? 'prop_boulder' : 'prop_pine_tree';
-	if (biome === 'quarry_volcano') return 'prop_boulder';
+	if (biome === 'quarry_volcano' || biome === 'cave_low_ceiling') return 'prop_boulder';
 	return null;
 }
 
