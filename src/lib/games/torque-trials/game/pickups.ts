@@ -15,8 +15,9 @@ import type {
 	TorquePowerupKind
 } from '#lib/games/torque-trials/game/types.js';
 
-export const PICKUP_COLLECT_RADIUS_PX = 48;
-export const FUEL_COLLECT_RADIUS_PX = 56;
+export const PICKUP_COLLECT_RADIUS_PX = 54;
+export const PICKUP_WHEEL_RADIUS_PAD_PX = 24;
+export const FUEL_COLLECT_RADIUS_PX = 62;
 export const POWERUP_ORDER: readonly TorquePowerupKind[] = [
 	'turbo',
 	'magnet',
@@ -101,7 +102,7 @@ function appendCoinArc(
 		out.push({
 			kind: chooseCoinKind(meters, i, arcLift > 0),
 			x: px,
-			y: floorY - 38 - lift
+			y: floorY - 30 - lift
 		});
 	}
 }
@@ -126,7 +127,7 @@ export function generatePickupsForRange(
 		// Guaranteed reachable Fuel Can before tank empties
 		if (x >= nextFuelX) {
 			const floorY = getTerrainFloorY(terrain, x);
-			out.push({ kind: 'fuel_can', x, y: floorY - 40 });
+			out.push({ kind: 'fuel_can', x, y: floorY - 34 });
 			nextFuelX = x + fuelIntervalPx;
 			x += 180;
 			continue;
@@ -171,15 +172,64 @@ export function generatePickupsForRange(
 	// Ensure at least one final Fuel Can if range ends near the interval edge
 	if (nextFuelX <= endX - 160) {
 		const floorY = getTerrainFloorY(terrain, nextFuelX);
-		out.push({ kind: 'fuel_can', x: nextFuelX, y: floorY - 40 });
+		out.push({ kind: 'fuel_can', x: nextFuelX, y: floorY - 34 });
 		nextFuelX += fuelIntervalPx;
 	}
 
 	return { pickups: out, nextFuelX };
 }
 
+export interface PickupHitBody {
+	readonly cx: number;
+	readonly cy: number;
+	readonly prevX?: number;
+	readonly prevY?: number;
+	readonly rearX?: number;
+	readonly rearY?: number;
+	readonly frontX?: number;
+	readonly frontY?: number;
+	readonly rearRadius?: number;
+	readonly frontRadius?: number;
+}
+
+function pointWithin(px: number, py: number, ax: number, ay: number, r: number): boolean {
+	const dx = ax - px;
+	const dy = ay - py;
+	return dx * dx + dy * dy <= r * r;
+}
+
+function hitPickupBody(
+	px: number,
+	py: number,
+	body: PickupHitBody,
+	bodyR: number,
+	wheelPad: number
+): boolean {
+	if (pointWithin(px, py, body.cx, body.cy, bodyR)) return true;
+	if (
+		body.prevX !== undefined &&
+		body.prevY !== undefined &&
+		pointWithin(px, py, (body.prevX + body.cx) * 0.5, (body.prevY + body.cy) * 0.5, bodyR)
+	) {
+		return true;
+	}
+	if (body.rearX !== undefined && body.rearY !== undefined) {
+		if (pointWithin(px, py, body.rearX, body.rearY, (body.rearRadius ?? 24) + wheelPad)) {
+			return true;
+		}
+	}
+	if (body.frontX !== undefined && body.frontY !== undefined) {
+		if (pointWithin(px, py, body.frontX, body.frontY, (body.frontRadius ?? 24) + wheelPad)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /**
- * Zero-allocation pickup collection + Coin Magnet attraction step.
+ * Zero-allocation multi-point swept pickup collection + Coin Magnet attraction step.
+ * Tests chassis center, swept mid-point, rear wheel hub, and front wheel hub so tall
+ * suspension rigs (Crawler, Monster, Tractor) never drive right over ground coins.
  * Magnet deliberately ignores Fuel Cans so fuel risk/reward stays authentic.
  */
 export function stepPickups(
@@ -188,11 +238,13 @@ export function stepPickups(
 	cy: number,
 	magnetActive: boolean,
 	dt: number,
-	out: PickupCollectResult
+	out: PickupCollectResult,
+	body?: PickupHitBody
 ): void {
 	resetPickupCollectResult(out);
 	const magnetR2 = TORQUE_MAGNET_RADIUS_PX * TORQUE_MAGNET_RADIUS_PX;
 	const pullRate = 1 - Math.exp(-11 * dt);
+	const hitBody: PickupHitBody = body ?? { cx, cy };
 
 	for (let i = 0; i < pickups.length; i += 1) {
 		const pk = pickups[i];
@@ -212,7 +264,8 @@ export function stepPickups(
 
 		const isRefill = pk.kind === 'fuel_can' || pk.kind === 'battery';
 		const collectR = isRefill ? FUEL_COLLECT_RADIUS_PX : PICKUP_COLLECT_RADIUS_PX;
-		if (d2 <= collectR * collectR) {
+		const wheelPad = isRefill ? PICKUP_WHEEL_RADIUS_PAD_PX + 6 : PICKUP_WHEEL_RADIUS_PAD_PX;
+		if (hitPickupBody(pk.x, pk.y, hitBody, collectR, wheelPad)) {
 			pk.collected = true;
 			out.lastPickupX = pk.x;
 			out.lastPickupY = pk.y;

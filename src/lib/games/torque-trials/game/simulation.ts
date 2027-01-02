@@ -152,6 +152,18 @@ export class TorqueTrialsSimulation {
 		groundedCount: 0
 	};
 	private readonly pickupScratch = makePickupScratch();
+	private readonly pickupBodyScratch = {
+		cx: 0,
+		cy: 0,
+		prevX: 0,
+		prevY: 0,
+		rearX: 0,
+		rearY: 0,
+		frontX: 0,
+		frontY: 0,
+		rearRadius: 24,
+		frontRadius: 24
+	};
 	private readonly stuntScratch = makeStuntScratch();
 	private readonly hazardScratch: HazardCheckResult = { hitFatal: false, fatalKind: null };
 	private readonly rigCtx: RigPhysicsContext;
@@ -588,7 +600,27 @@ export class TorqueTrialsSimulation {
 	private stepPickupsAndMilestones(dt: number): void {
 		const c = this.chassis;
 		if (this.pickups.length > 0) {
-			stepPickups(this.pickups, c.x, c.y, this.powerups.magnet > 0, dt, this.pickupScratch);
+			const veh = this.effectiveVeh;
+			const pb = this.pickupBodyScratch;
+			pb.cx = c.x;
+			pb.cy = c.y;
+			pb.prevX = c.prevX;
+			pb.prevY = c.prevY;
+			pb.rearX = c.rear.worldX;
+			pb.rearY = c.rear.worldY;
+			pb.frontX = c.front.worldX;
+			pb.frontY = c.front.worldY;
+			pb.rearRadius = getRearWheelRadius(veh);
+			pb.frontRadius = getFrontWheelRadius(veh);
+			stepPickups(
+				this.pickups,
+				c.x,
+				c.y,
+				this.powerups.magnet > 0,
+				dt,
+				this.pickupScratch,
+				pb
+			);
 			if (this.pickupScratch.coinsGained > 0) {
 				this.stunts.addPickupCoins(this.pickupScratch.coinsGained);
 				this.events.coinCollected = true;
