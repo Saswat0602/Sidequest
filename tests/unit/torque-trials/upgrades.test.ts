@@ -66,4 +66,30 @@ describe('Torque Trials Lv.1-20 upgrade curves & effective vehicle profiles', ()
 		);
 		expect(aero.downforceCoeff).toBeGreaterThan(0.0008);
 	});
+
+	it('enforces 16 Tuning Parts catalog, max 3 equipped slots, and key modifier effects', async () => {
+		const {
+			computePartModifiers,
+			getFumeBoostTorqueMult,
+			MAX_EQUIPPED_PARTS,
+			sanitizeEquippedParts,
+			TUNING_PART_ORDER
+		} = await import('#lib/games/torque-trials/game/tuning-parts.js');
+
+		expect(TUNING_PART_ORDER.length).toBe(16);
+		const owned = ['winter_chains', 'fume_boost', 'overcharged_turbo', 'heavyweight'] as const;
+		const eq = sanitizeEquippedParts(
+			['winter_chains', 'winter_chains', 'fume_boost', 'bad_id', 'overcharged_turbo', 'heavyweight'],
+			owned
+		);
+		expect(eq.length).toBe(MAX_EQUIPPED_PARTS);
+		expect(eq).toEqual(['winter_chains', 'fume_boost', 'overcharged_turbo']);
+
+		const mods = computePartModifiers(['winter_chains', 'fume_boost', 'heavyweight']);
+		expect(mods.iceFrictionMult).toBeGreaterThanOrEqual(2.0);
+		expect(mods.gravityMult).toBeGreaterThan(1.1);
+		expect(mods.overchargedTurboChargeSec).toBe(2.5);
+		expect(getFumeBoostTorqueMult(mods, 10)).toBeGreaterThan(1.15);
+		expect(getFumeBoostTorqueMult(mods, 40)).toBe(1.0);
+	});
 });
