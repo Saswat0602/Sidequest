@@ -323,6 +323,33 @@ export class TorqueCanvasRenderer {
 			ctx.lineWidth = 14;
 			ctx.strokeRect(7, 7, this.cssW - 14, this.cssH - 14);
 		}
+		// SVG stunt banners cleanly positioned in top-center band (zero play-lane clutter)
+		if (sim.activeBanner && sim.activeBannerTimer > 0 && sim.phase === 'playing') {
+			const bKey: TorqueSpriteKey =
+				sim.activeBanner === 'neckflip'
+					? 'fx_banner_neckflip'
+					: sim.activeBanner === 'flip'
+						? 'fx_banner_flip'
+						: sim.activeBanner === 'perfect'
+							? 'fx_banner_perfect'
+							: 'fx_banner_airtime';
+			const alpha = Math.min(1, sim.activeBannerTimer * 2.4);
+			ctx.save();
+			ctx.globalAlpha = alpha;
+			const bw = Math.min(260, this.cssW * 0.56);
+			const bh = bw * 0.26;
+			ctx.drawImage(this.sprites.bitmaps[bKey], (this.cssW - bw) * 0.5, 58, bw, bh);
+			ctx.restore();
+		} else if (sim.phase === 'game_over_transition') {
+			const aKey: TorqueSpriteKey =
+				sim.pendingEndPhase === 'out_of_fuel' ? 'fx_alert_lowfuel' : 'fx_alert_driverdown';
+			ctx.save();
+			ctx.globalAlpha = 0.94;
+			const bw = Math.min(300, this.cssW * 0.65);
+			const bh = bw * 0.28;
+			ctx.drawImage(this.sprites.bitmaps[aKey], (this.cssW - bw) * 0.5, this.cssH * 0.22, bw, bh);
+			ctx.restore();
+		}
 	}
 
 	public dispose(): void {

@@ -195,6 +195,16 @@ export class TorqueUi {
 	private readonly keyHintEl: HTMLDivElement;
 	private readonly brakeBtn: HTMLButtonElement;
 	private readonly gasBtn: HTMLButtonElement;
+	private readonly pedalImgs: { gas: HTMLImageElement; brake: HTMLImageElement } = {
+		gas: document.createElement('img'),
+		brake: document.createElement('img')
+	};
+	private readonly pedalUrls: {
+		gas: string;
+		gasPressed: string;
+		brake: string;
+		brakePressed: string;
+	};
 
 	private activeTab: 'stages' | 'garage' = 'stages';
 	private previewVehicleId: VehicleId | null = null;
@@ -208,6 +218,12 @@ export class TorqueUi {
 		injectStyles();
 		this.cb = cb;
 		this.sprites = sprites;
+		this.pedalUrls = {
+			gas: sprites.bitmaps.ctrl_gas.toDataURL(),
+			gasPressed: sprites.bitmaps.ctrl_gas_pressed.toDataURL(),
+			brake: sprites.bitmaps.ctrl_brake.toDataURL(),
+			brakePressed: sprites.bitmaps.ctrl_brake_pressed.toDataURL()
+		};
 		this.root = document.createElement('div');
 		this.root.className = 'tt-root';
 
@@ -295,8 +311,8 @@ export class TorqueUi {
 		bottom.className = 'tt-bottom';
 		this.pedalsWrap = document.createElement('div');
 		this.pedalsWrap.className = 'tt-pedals';
-		this.brakeBtn = this.makePedal('brake', 'BRAKE / BACK', 'ui_pedal_brake');
-		this.gasBtn = this.makePedal('gas', 'GAS / LEAN', 'ui_pedal_gas');
+		this.brakeBtn = this.makePedal('brake', 'BRAKE / BACK');
+		this.gasBtn = this.makePedal('gas', 'GAS / LEAN');
 		this.pedalsWrap.append(this.brakeBtn, this.gasBtn);
 		this.keyHintEl = document.createElement('div');
 		this.keyHintEl.className = 'tt-key-hint';
@@ -384,18 +400,14 @@ export class TorqueUi {
 		this.root.append(this.hudEl, this.dashEl, this.overlayEl);
 	}
 
-	private makePedal(
-		pedal: 'gas' | 'brake',
-		label: string,
-		icon: 'ui_pedal_gas' | 'ui_pedal_brake'
-	): HTMLButtonElement {
+	private makePedal(pedal: 'gas' | 'brake', label: string): HTMLButtonElement {
 		const btn = document.createElement('button');
 		btn.type = 'button';
 		btn.className = 'tt-pedal';
 		btn.dataset.testid = `tt-pedal-${pedal}`;
 		btn.setAttribute('aria-label', label);
-		const img = document.createElement('img');
-		img.src = this.sprites.bitmaps[icon].toDataURL();
+		const img = this.pedalImgs[pedal];
+		img.src = pedal === 'gas' ? this.pedalUrls.gas : this.pedalUrls.brake;
 		img.alt = '';
 		const txt = document.createElement('span');
 		txt.textContent = label;
@@ -403,11 +415,13 @@ export class TorqueUi {
 		const down = (e: Event) => {
 			e.preventDefault();
 			btn.dataset.pressed = 'true';
+			img.src = pedal === 'gas' ? this.pedalUrls.gasPressed : this.pedalUrls.brakePressed;
 			this.cb.onPedalChange(pedal, true);
 		};
 		const up = (e: Event) => {
 			e.preventDefault();
 			btn.dataset.pressed = 'false';
+			img.src = pedal === 'gas' ? this.pedalUrls.gas : this.pedalUrls.brake;
 			this.cb.onPedalChange(pedal, false);
 		};
 		btn.addEventListener('pointerdown', down);
@@ -415,6 +429,19 @@ export class TorqueUi {
 		btn.addEventListener('pointercancel', up);
 		btn.addEventListener('pointerleave', up);
 		return btn;
+	}
+
+	public syncPedalPressed(gas: boolean, brake: boolean): void {
+		const gStr = gas ? 'true' : 'false';
+		if (this.gasBtn.dataset.pressed !== gStr) {
+			this.gasBtn.dataset.pressed = gStr;
+			this.pedalImgs.gas.src = gas ? this.pedalUrls.gasPressed : this.pedalUrls.gas;
+		}
+		const bStr = brake ? 'true' : 'false';
+		if (this.brakeBtn.dataset.pressed !== bStr) {
+			this.brakeBtn.dataset.pressed = bStr;
+			this.pedalImgs.brake.src = brake ? this.pedalUrls.brakePressed : this.pedalUrls.brake;
+		}
 	}
 
 	private syncTabs(): void {
@@ -425,8 +452,7 @@ export class TorqueUi {
 	}
 
 	public clearPedalVisuals(): void {
-		this.brakeBtn.dataset.pressed = 'false';
-		this.gasBtn.dataset.pressed = 'false';
+		this.syncPedalPressed(false, false);
 	}
 
 	public update(snap: TorqueHudSnapshot, state: TorqueUiState): void {
