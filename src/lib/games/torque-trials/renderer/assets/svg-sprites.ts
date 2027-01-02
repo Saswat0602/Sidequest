@@ -1,81 +1,70 @@
-export const TORQUE_SVG_SOURCES = {
-	bridge_plank_wood:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 24" width="96" height="24"><rect x="2" y="2" width="92" height="20" rx="3" fill="#78350f" stroke="#d97706" stroke-width="1.8"/><line x1="12" y1="8" x2="84" y2="8" stroke="#451a03" stroke-width="1.5"/><line x1="20" y1="16" x2="76" y2="16" stroke="#451a03" stroke-width="1.5"/><circle cx="10" cy="12" r="2.5" fill="#94a3b8"/><circle cx="86" cy="12" r="2.5" fill="#94a3b8"/></svg>',
+import { TORQUE_UI_SVGS } from './sprites-ui.js';
+import { TORQUE_VEHICLE_SVGS } from './sprites-vehicles.js';
+import { TORQUE_WORLD_SVGS } from './sprites-world.js';
+
+const LEGACY_ONLY_SVGS = {
 	bridge_steel_truss:
 		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 40" width="160" height="40"><rect x="2" y="2" width="156" height="9" rx="2" fill="#334155" stroke="#94a3b8" stroke-width="1.5"/><rect x="2" y="29" width="156" height="9" rx="2" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/><polyline points="8,30 32,10 56,30 80,10 104,30 128,10 152,30" fill="none" stroke="#64748b" stroke-width="3.2" stroke-linejoin="round"/><line x1="8" y1="6.5" x2="152" y2="6.5" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="10 8"/></svg>',
-	chassis_apex_rally:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 96" width="220" height="96"><defs><linearGradient id="rl_body" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#f43f5e"/><stop offset="60%" stop-color="#be123c"/><stop offset="100%" stop-color="#4c0519"/></linearGradient></defs><!-- Carbon Aero Wing --><polygon points="8,24 34,26 42,46 24,46" fill="#0f172a" stroke="#fb7185" stroke-width="1.5"/><!-- Sleek Fastback Silhouette --><path d="M18 52 L38 44 L76 22 L134 22 L170 44 L210 54 L212 68 L14 68 Z" fill="url(#rl_body)" stroke="#fda4af" stroke-width="1.6" stroke-linejoin="round"/><!-- Tinted Cockpit Canopy --><polygon points="80,26 130,26 160,44 64,44" fill="#0f172a" stroke="#38bdf8" stroke-width="1.4"/><!-- Racing Diffuser & Side Skirt --><rect x="16" y="64" width="194" height="8" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1.4"/><!-- Racing Livery Stripe --><polygon points="36,52 184,52 194,58 28,58" fill="#ffffff" fill-opacity="0.85"/><rect x="198" y="54" width="12" height="5" rx="2" fill="#e0f2fe"/><circle cx="56" cy="68" r="6" fill="#0f172a" stroke="#fb7185" stroke-width="2"/><circle cx="168" cy="68" r="6" fill="#0f172a" stroke="#fb7185" stroke-width="2"/></svg>',
-	chassis_buggy_mk1:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 96" width="220" height="96"><defs><linearGradient id="bg1_body" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="55%" stop-color="#0284c7"/><stop offset="100%" stop-color="#0c4a6e"/></linearGradient><linearGradient id="bg1_frame" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#475569"/><stop offset="100%" stop-color="#1e293b"/></linearGradient></defs><!-- Rear Wing Spoiler --><polygon points="10,24 38,24 44,44 22,44" fill="#0f172a" stroke="#38bdf8" stroke-width="1.6"/><rect x="6" y="20" width="34" height="5" rx="2" fill="#38bdf8"/><!-- Rollcage Tubular Frame --><path d="M56 46 L82 14 L142 14 L168 46" fill="none" stroke="#94a3b8" stroke-width="4.5" stroke-linejoin="round"/><line x1="108" y1="14" x2="104" y2="46" stroke="#64748b" stroke-width="3"/><line x1="82" y1="14" x2="104" y2="46" stroke="#475569" stroke-width="2.2"/><!-- Lower Skid Chassis --><polygon points="22,68 44,44 168,42 204,54 208,68 188,76 34,76" fill="url(#bg1_frame)" stroke="#64748b" stroke-width="1.8" stroke-linejoin="round"/><!-- Aero Side Armor Panel --><polygon points="36,48 164,44 198,56 178,66 44,66" fill="url(#bg1_body)" stroke="#e0f2fe" stroke-width="1.4" stroke-linejoin="round"/><!-- Exhaust Pipes --><rect x="14" y="54" width="22" height="7" rx="2" fill="#334155" stroke="#94a3b8" stroke-width="1.2"/><!-- Front LED Headlight & Bullbar --><polygon points="196,52 212,56 208,64 194,62" fill="#e0f2fe"/><path d="M188 74 L214 68 L212 52" fill="none" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><!-- Suspension Mount Points --><circle cx="56" cy="70" r="6" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/><circle cx="166" cy="70" r="6" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/></svg>',
-	chassis_crawler_titan:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 96" width="220" height="96"><defs><linearGradient id="crw_body" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#f59e0b"/><stop offset="60%" stop-color="#b45309"/><stop offset="100%" stop-color="#451a03"/></linearGradient></defs><!-- Heavy Armored Cab --><polygon points="24,42 52,16 144,16 164,42" fill="#1e293b" stroke="#94a3b8" stroke-width="2.4" stroke-linejoin="round"/><!-- Armored Visor Glass --><polygon points="62,22 138,22 152,38 56,38" fill="#0f172a" stroke="#38bdf8" stroke-width="1.4"/><line x1="98" y1="22" x2="94" y2="38" stroke="#334155" stroke-width="3"/><!-- Main Steel Hull --><polygon points="12,42 198,42 210,56 206,72 16,72 10,56" fill="url(#crw_body)" stroke="#fde68a" stroke-width="1.6" stroke-linejoin="round"/><!-- Reinforced Bumper & Undercarriage --><rect x="20" y="66" width="180" height="12" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1.8"/><rect x="202" y="48" width="12" height="14" rx="2" fill="#fef08a"/><!-- Side Armor Plates --><rect x="52" y="48" width="44" height="12" rx="2" fill="#0f172a" fill-opacity="0.45" stroke="#fbbf24" stroke-width="1"/><rect x="108" y="48" width="44" height="12" rx="2" fill="#0f172a" fill-opacity="0.45" stroke="#fbbf24" stroke-width="1"/><!-- Heavy Mount Pivots --><circle cx="52" cy="72" r="7" fill="#0f172a" stroke="#f59e0b" stroke-width="2.2"/><circle cx="168" cy="72" r="7" fill="#0f172a" stroke="#f59e0b" stroke-width="2.2"/></svg>',
-	chassis_monster_rig:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 96" width="220" height="96"><defs><linearGradient id="mn_body" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#a855f7"/><stop offset="60%" stop-color="#6b21a8"/><stop offset="100%" stop-color="#3b0764"/></linearGradient></defs><!-- Elevated Truck Cab --><polygon points="74,14 140,14 160,38 74,38" fill="#1e293b" stroke="#c084fc" stroke-width="2"/><polygon points="82,20 136,20 150,35 82,35" fill="#0f172a" stroke="#e9d5ff" stroke-width="1.2"/><!-- Rear Spare Tire Rack / Rollbars --><path d="M22 38 L74 16 M46 38 L74 28" stroke="#94a3b8" stroke-width="3.5" stroke-linecap="round"/><!-- Flared Trophy Body --><polygon points="12,38 206,38 212,56 184,62 152,52 68,52 36,62 12,56" fill="url(#mn_body)" stroke="#e9d5ff" stroke-width="1.6" stroke-linejoin="round"/><!-- Elevated Subframe Cradle --><polygon points="44,54 176,54 166,76 54,76" fill="#0f172a" stroke="#64748b" stroke-width="2"/><rect x="200" y="42" width="10" height="10" rx="2" fill="#e0f2fe"/><circle cx="56" cy="74" r="7" fill="#0f172a" stroke="#c084fc" stroke-width="2.2"/><circle cx="164" cy="74" r="7" fill="#0f172a" stroke="#c084fc" stroke-width="2.2"/></svg>',
-	driver_helmet:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="15" fill="#e2e8f0" stroke="#334155" stroke-width="2"/><path d="M22 10 C31 10 35 16 34 23 L21 23 L18 14 Z" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/><line x1="8" y1="20" x2="18" y2="20" stroke="#f43f5e" stroke-width="2.6" stroke-linecap="round"/></svg>',
-	fx_dust_puff:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48"><circle cx="24" cy="26" r="14" fill="#94a3b8" fill-opacity="0.45"/><circle cx="17" cy="22" r="10" fill="#cbd5e1" fill-opacity="0.4"/><circle cx="31" cy="23" r="9" fill="#cbd5e1" fill-opacity="0.35"/></svg>',
-	fx_exhaust_flame:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 28" width="64" height="28"><defs><linearGradient id="ex_f" x1="100%" y1="50%" x2="0%" y2="50%"><stop offset="0%" stop-color="#ffffff"/><stop offset="35%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0284c7" stop-opacity="0"/></linearGradient></defs><polygon points="62,6 18,10 2,14 18,18 62,22" fill="url(#ex_f)"/></svg>',
-	fx_explosion_ring:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140" width="140" height="140"><defs><radialGradient id="tt_ex" cx="50%" cy="50%" r="50%"><stop offset="40%" stop-color="#f97316" stop-opacity="0"/><stop offset="76%" stop-color="#fb923c" stop-opacity="0.75"/><stop offset="90%" stop-color="#fef08a" stop-opacity="0.95"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs><circle cx="70" cy="70" r="68" fill="url(#tt_ex)"/></svg>',
-	fx_spark_burst:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48"><line x1="24" y1="24" x2="6" y2="10" stroke="#fef08a" stroke-width="2.4" stroke-linecap="round"/><line x1="24" y1="24" x2="4" y2="26" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/><line x1="24" y1="24" x2="12" y2="40" stroke="#fef08a" stroke-width="2.2" stroke-linecap="round"/><line x1="24" y1="24" x2="36" y2="8" stroke="#f97316" stroke-width="2" stroke-linecap="round"/><circle cx="24" cy="24" r="4" fill="#ffffff"/></svg>',
 	gate_checkpoint:
 		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 128" width="48" height="128"><rect x="18" y="16" width="12" height="110" rx="2" fill="#1e293b" stroke="#64748b" stroke-width="1.8"/><rect x="10" y="6" width="28" height="16" rx="4" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/><circle cx="24" cy="14" r="4.5" fill="#38bdf8"/><line x1="24" y1="22" x2="24" y2="120" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="6 6"/></svg>',
 	gate_finish_flag:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 140" width="64" height="140"><rect x="8" y="8" width="8" height="130" rx="2" fill="#94a3b8"/><!-- Checkered Banner --><rect x="16" y="12" width="42" height="28" rx="2" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.6"/><rect x="17" y="13" width="10" height="9" fill="#ffffff"/><rect x="37" y="13" width="10" height="9" fill="#ffffff"/><rect x="27" y="22" width="10" height="9" fill="#ffffff"/><rect x="47" y="22" width="10" height="9" fill="#ffffff"/><rect x="17" y="31" width="10" height="8" fill="#ffffff"/><rect x="37" y="31" width="10" height="8" fill="#ffffff"/><line x1="12" y1="40" x2="12" y2="138" stroke="#34d399" stroke-opacity="0.6" stroke-width="2" stroke-dasharray="8 6"/></svg>',
-	pickup_coin_bronze:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="16" fill="#9c6236" stroke="#e0ad7d" stroke-width="2.5"/><circle cx="20" cy="20" r="12" fill="#b87643" stroke="#6e411f" stroke-width="1.2"/><text x="20" y="25" font-family="system-ui,sans-serif" font-size="14" font-weight="900" text-anchor="middle" fill="#fff4e6">5</text></svg>',
-	pickup_coin_silver:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="44" height="44"><circle cx="22" cy="22" r="18" fill="#7c8794" stroke="#d8dfe6" stroke-width="2.6"/><circle cx="22" cy="22" r="13.5" fill="#98a4b2" stroke="#4f5863" stroke-width="1.2"/><text x="22" y="27" font-family="system-ui,sans-serif" font-size="13" font-weight="900" text-anchor="middle" fill="#ffffff">25</text></svg>',
-	pickup_coin_gold:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48"><circle cx="24" cy="24" r="20" fill="#b9892a" stroke="#f0d37f" stroke-width="2.8"/><circle cx="24" cy="24" r="15" fill="#d4a63f" stroke="#7d5813" stroke-width="1.3"/><text x="24" y="29" font-family="system-ui,sans-serif" font-size="12" font-weight="900" text-anchor="middle" fill="#2b1b04">100</text></svg>',
-	pickup_coin_gem:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48"><polygon points="24,4 42,18 35,42 13,42 6,18" fill="#2e6f73" stroke="#9ad5d8" stroke-width="2.6" stroke-linejoin="round"/><polygon points="24,9 36,19 31,37 17,37 12,19" fill="#47969b"/><text x="24" y="29" font-family="system-ui,sans-serif" font-size="10.5" font-weight="900" text-anchor="middle" fill="#f0fafa">500</text></svg>',
-	pickup_fuel_can:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 54" width="48" height="54"><path d="M16 10 L30 10 L34 14 L14 14 Z" fill="#8c2623"/><rect x="10" y="12" width="28" height="36" rx="5" fill="#b92b27" stroke="#f2b2ae" stroke-width="2.4"/><rect x="16" y="6" width="12" height="6" rx="2" fill="#e5e5e0" stroke="#7a1d1a" stroke-width="1.4"/><line x1="16" y1="22" x2="32" y2="38" stroke="#6e1614" stroke-width="3" stroke-linecap="round"/><line x1="32" y1="22" x2="16" y2="38" stroke="#6e1614" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="30" r="6" fill="#f2d06b" stroke="#7a1d1a" stroke-width="1.4"/></svg>',
-	powerup_turbo:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48"><circle cx="24" cy="24" r="20" fill="#2a2117" stroke="#e09b4a" stroke-width="2.6"/><polygon points="27,9 14,26 23,26 20,39 34,21 25,21" fill="#f0c36e" stroke="#fff3d1" stroke-width="1.2" stroke-linejoin="round"/></svg>',
-	powerup_magnet:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48"><circle cx="24" cy="24" r="20" fill="#241c1a" stroke="#db8c5a" stroke-width="2.6"/><path d="M14 14 V25 A10 10 0 0 0 34 25 V14" fill="none" stroke="#c95b3c" stroke-width="6.5" stroke-linecap="butt"/><rect x="10.75" y="12" width="6.5" height="5" fill="#e8e8e4"/><rect x="30.75" y="12" width="6.5" height="5" fill="#e8e8e4"/></svg>',
-	powerup_shield:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48"><circle cx="24" cy="24" r="20" fill="#18222c" stroke="#7caae0" stroke-width="2.6"/><path d="M24 10 L36 15 V25 C36 32 30.5 36.5 24 39 C17.5 36.5 12 32 12 25 V15 Z" fill="#4f82bd" stroke="#d9e8f8" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 140" width="64" height="140"><rect x="8" y="8" width="8" height="130" rx="2" fill="#94a3b8"/><rect x="16" y="12" width="42" height="28" rx="2" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.6"/><rect x="17" y="13" width="10" height="9" fill="#ffffff"/><rect x="37" y="13" width="10" height="9" fill="#ffffff"/><rect x="27" y="22" width="10" height="9" fill="#ffffff"/><rect x="47" y="22" width="10" height="9" fill="#ffffff"/><rect x="17" y="31" width="10" height="8" fill="#ffffff"/><rect x="37" y="31" width="10" height="8" fill="#ffffff"/><line x1="12" y1="40" x2="12" y2="138" stroke="#34d399" stroke-opacity="0.6" stroke-width="2" stroke-dasharray="8 6"/></svg>',
 	powerup_eco_fuel:
 		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48"><circle cx="24" cy="24" r="20" fill="#17241d" stroke="#62b38a" stroke-width="2.6"/><path d="M24 11 C31 19 34 24 34 29 A10 10 0 0 1 14 29 C14 24 17 19 24 11 Z" fill="#4d9c75" stroke="#d7f0e2" stroke-width="1.6"/><path d="M21 29 C21 25 24 22 27 20" fill="none" stroke="#e9f7ef" stroke-width="1.8" stroke-linecap="round"/></svg>',
+	powerup_shield:
+		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48"><circle cx="24" cy="24" r="20" fill="#18222c" stroke="#7caae0" stroke-width="2.6"/><path d="M24 10 L36 15 V25 C36 32 30.5 36.5 24 39 C17.5 36.5 12 32 12 25 V15 Z" fill="#4f82bd" stroke="#d9e8f8" stroke-width="1.8" stroke-linejoin="round"/></svg>',
 	prop_boost_pad:
 		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 22" width="120" height="22"><rect x="2" y="4" width="116" height="14" rx="4" fill="#082f49" stroke="#38bdf8" stroke-width="1.8"/><polyline points="20,7 30,11 20,15" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="46,7 56,11 46,15" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="72,7 82,11 72,15" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="94,7 104,11 94,15" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-	prop_crush_crate:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48"><rect x="3" y="3" width="42" height="42" rx="4" fill="#78350f" stroke="#d97706" stroke-width="2"/><rect x="9" y="9" width="30" height="30" fill="#451a03" stroke="#b45309" stroke-width="1.5"/><line x1="9" y1="9" x2="39" y2="39" stroke="#d97706" stroke-width="2.6"/><line x1="39" y1="9" x2="9" y2="39" stroke="#d97706" stroke-width="2.6"/></svg>',
 	prop_ice_strip:
 		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 20" width="140" height="20"><rect x="2" y="4" width="136" height="12" rx="4" fill="#0c4a6e" stroke="#7dd3fc" stroke-width="1.8"/><line x1="16" y1="8" x2="48" y2="8" stroke="#ffffff" stroke-opacity="0.7" stroke-width="1.6" stroke-linecap="round"/><line x1="68" y1="12" x2="114" y2="12" stroke="#bae6fd" stroke-opacity="0.7" stroke-width="1.6" stroke-linecap="round"/></svg>',
-	prop_mine_barrel:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 60" width="44" height="60"><rect x="5" y="4" width="34" height="52" rx="5" fill="#9f1239" stroke="#fb7185" stroke-width="2"/><rect x="3" y="14" width="38" height="5" rx="2" fill="#1e293b"/><rect x="3" y="41" width="38" height="5" rx="2" fill="#1e293b"/><polygon points="22,22 29,34 15,34" fill="#fbbf24"/></svg>',
 	prop_mud_patch:
 		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 24" width="140" height="24"><path d="M4 20 Q26 6 54 14 T106 10 Q126 6 136 20 Z" fill="#451a03" stroke="#92400e" stroke-width="2"/><ellipse cx="42" cy="16" rx="10" ry="2.5" fill="#78350f"/><ellipse cx="96" cy="15" rx="12" ry="2.5" fill="#78350f"/></svg>',
-	ramp_launch:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 80" width="160" height="80"><defs><linearGradient id="rmp_g" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#334155"/></linearGradient></defs><path d="M4 76 L156 12 L156 76 Z" fill="url(#rmp_g)" stroke="#64748b" stroke-width="2" stroke-linejoin="round"/><line x1="4" y1="76" x2="156" y2="12" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/><line x1="76" y1="48" x2="76" y2="75" stroke="#475569" stroke-width="2.5"/><line x1="118" y1="30" x2="118" y2="75" stroke="#475569" stroke-width="2.5"/></svg>',
 	seesaw_beam:
 		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 26" width="240" height="26"><rect x="3" y="3" width="234" height="20" rx="4" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/><rect x="8" y="5" width="224" height="4" fill="#38bdf8"/><circle cx="120" cy="13" r="6" fill="#0f172a" stroke="#f59e0b" stroke-width="2.4"/><line x1="22" y1="15" x2="98" y2="15" stroke="#475569" stroke-width="2" stroke-dasharray="8 6"/><line x1="142" y1="15" x2="218" y2="15" stroke="#475569" stroke-width="2" stroke-dasharray="8 6"/></svg>',
 	seesaw_pivot:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 56" width="64" height="56"><polygon points="32,8 58,52 6,52" fill="#1e293b" stroke="#64748b" stroke-width="2.2" stroke-linejoin="round"/><circle cx="32" cy="18" r="6.5" fill="#0f172a" stroke="#f59e0b" stroke-width="2.4"/></svg>',
-	suspension_strut:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 72" width="28" height="72"><rect x="11" y="6" width="6" height="60" rx="2" fill="#94a3b8"/><rect x="8" y="8" width="12" height="24" rx="2.5" fill="#1e293b" stroke="#64748b" stroke-width="1.4"/><!-- Coilover Spring Coils --><path d="M6 20 L22 25 L6 31 L22 36 L6 42 L22 47 L6 53 L22 57" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="14" cy="6" r="4" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.6"/><circle cx="14" cy="66" r="4" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.6"/></svg>',
-	ui_pedal_brake:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 48" width="56" height="48"><rect x="4" y="6" width="48" height="36" rx="6" fill="#0f172a" stroke="#f43f5e" stroke-width="2.2"/><line x1="14" y1="16" x2="42" y2="16" stroke="#f43f5e" stroke-width="2.5" stroke-linecap="round"/><line x1="14" y1="24" x2="42" y2="24" stroke="#f43f5e" stroke-width="2.5" stroke-linecap="round"/><line x1="14" y1="32" x2="42" y2="32" stroke="#f43f5e" stroke-width="2.5" stroke-linecap="round"/></svg>',
-	ui_pedal_gas:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 64" width="48" height="64"><rect x="6" y="4" width="36" height="56" rx="6" fill="#0f172a" stroke="#34d399" stroke-width="2.2"/><line x1="14" y1="16" x2="34" y2="16" stroke="#34d399" stroke-width="2.5" stroke-linecap="round"/><line x1="14" y1="28" x2="34" y2="28" stroke="#34d399" stroke-width="2.5" stroke-linecap="round"/><line x1="14" y1="40" x2="34" y2="40" stroke="#34d399" stroke-width="2.5" stroke-linecap="round"/><line x1="14" y1="50" x2="34" y2="50" stroke="#34d399" stroke-width="2.5" stroke-linecap="round"/></svg>',
-	ui_star_medal:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36"><polygon points="18,3 22.6,12.4 33,13.9 25.5,21.2 27.3,31.5 18,26.6 8.7,31.5 10.5,21.2 3,13.9 13.4,12.4" fill="#fbbf24" stroke="#fef08a" stroke-width="1.6" stroke-linejoin="round"/></svg>',
-	wheel_tread_heavy:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><rect x="28.5" y="1.5" width="7" height="5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(0.0 32 32)"/><rect x="28.5" y="1.5" width="7" height="5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(30.0 32 32)"/><rect x="28.5" y="1.5" width="7" height="5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(60.0 32 32)"/><rect x="28.5" y="1.5" width="7" height="5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(90.0 32 32)"/><rect x="28.5" y="1.5" width="7" height="5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(120.0 32 32)"/><rect x="28.5" y="1.5" width="7" height="5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(150.0 32 32)"/><rect x="28.5" y="1.5" width="7" height="5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(180.0 32 32)"/><rect x="28.5" y="1.5" width="7" height="5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(210.0 32 32)"/><rect x="28.5" y="1.5" width="7" height="5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(240.0 32 32)"/><rect x="28.5" y="1.5" width="7" height="5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(270.0 32 32)"/><rect x="28.5" y="1.5" width="7" height="5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(300.0 32 32)"/><rect x="28.5" y="1.5" width="7" height="5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(330.0 32 32)"/><circle cx="32" cy="32" r="27" fill="#0f172a" stroke="#334155" stroke-width="2.2"/><circle cx="32" cy="32" r="18" fill="#1e293b" stroke="#f59e0b" stroke-width="2.4"/><rect x="30" y="15" width="4" height="14" rx="1.5" fill="#f59e0b" transform="rotate(0 32 32)"/><rect x="30" y="15" width="4" height="14" rx="1.5" fill="#f59e0b" transform="rotate(72 32 32)"/><rect x="30" y="15" width="4" height="14" rx="1.5" fill="#f59e0b" transform="rotate(144 32 32)"/><rect x="30" y="15" width="4" height="14" rx="1.5" fill="#f59e0b" transform="rotate(216 32 32)"/><rect x="30" y="15" width="4" height="14" rx="1.5" fill="#f59e0b" transform="rotate(288 32 32)"/><circle cx="32" cy="32" r="6.5" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.6"/><circle cx="32" cy="32" r="2.2" fill="#f59e0b"/></svg>',
-	wheel_tread_slick:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(0.0 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(20.0 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(40.0 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(60.0 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(80.0 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(100.0 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(120.0 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(140.0 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(160.0 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(180.0 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(200.0 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(220.0 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(240.0 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(260.0 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(280.0 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(300.0 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(320.0 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(340.0 32 32)"/><circle cx="32" cy="32" r="27" fill="#0f172a" stroke="#334155" stroke-width="2.2"/><circle cx="32" cy="32" r="18" fill="#1e293b" stroke="#f43f5e" stroke-width="2.4"/><rect x="30" y="15" width="4" height="14" rx="1.5" fill="#f43f5e" transform="rotate(0 32 32)"/><rect x="30" y="15" width="4" height="14" rx="1.5" fill="#f43f5e" transform="rotate(72 32 32)"/><rect x="30" y="15" width="4" height="14" rx="1.5" fill="#f43f5e" transform="rotate(144 32 32)"/><rect x="30" y="15" width="4" height="14" rx="1.5" fill="#f43f5e" transform="rotate(216 32 32)"/><rect x="30" y="15" width="4" height="14" rx="1.5" fill="#f43f5e" transform="rotate(288 32 32)"/><circle cx="32" cy="32" r="6.5" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.6"/><circle cx="32" cy="32" r="2.2" fill="#f43f5e"/></svg>',
-	wheel_tread_standard:
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(0.0 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(25.7 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(51.4 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(77.1 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(102.9 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(128.6 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(154.3 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(180.0 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(205.7 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(231.4 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(257.1 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(282.9 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(308.6 32 32)"/><rect x="29.5" y="1.5" width="5" height="3.5" rx="1.2" fill="#1e293b" stroke="#475569" stroke-width="0.7" transform="rotate(334.3 32 32)"/><circle cx="32" cy="32" r="27" fill="#0f172a" stroke="#334155" stroke-width="2.2"/><circle cx="32" cy="32" r="18" fill="#1e293b" stroke="#38bdf8" stroke-width="2.4"/><rect x="30" y="15" width="4" height="14" rx="1.5" fill="#38bdf8" transform="rotate(0 32 32)"/><rect x="30" y="15" width="4" height="14" rx="1.5" fill="#38bdf8" transform="rotate(72 32 32)"/><rect x="30" y="15" width="4" height="14" rx="1.5" fill="#38bdf8" transform="rotate(144 32 32)"/><rect x="30" y="15" width="4" height="14" rx="1.5" fill="#38bdf8" transform="rotate(216 32 32)"/><rect x="30" y="15" width="4" height="14" rx="1.5" fill="#38bdf8" transform="rotate(288 32 32)"/><circle cx="32" cy="32" r="6.5" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.6"/><circle cx="32" cy="32" r="2.2" fill="#38bdf8"/></svg>'
+		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 56" width="64" height="56"><polygon points="32,8 58,52 6,52" fill="#1e293b" stroke="#64748b" stroke-width="2.2" stroke-linejoin="round"/><circle cx="32" cy="18" r="6.5" fill="#0f172a" stroke="#f59e0b" stroke-width="2.4"/></svg>'
 } as const;
 
-export type TorqueSpriteKey = keyof typeof TORQUE_SVG_SOURCES;
+export const TORQUE_SVG_SOURCES = {
+	...TORQUE_VEHICLE_SVGS,
+	...TORQUE_WORLD_SVGS,
+	...TORQUE_UI_SVGS,
+	...LEGACY_ONLY_SVGS
+} as const;
+
+type BaseSpriteKey = keyof typeof TORQUE_SVG_SOURCES;
+
+const LEGACY_SPRITE_ALIASES = {
+	bridge_plank_wood: 'prop_bridge_plank',
+	chassis_apex_rally: 'chassis_rally',
+	chassis_buggy_mk1: 'chassis_dunebuggy',
+	chassis_crawler_titan: 'chassis_diesel',
+	chassis_monster_rig: 'chassis_monster',
+	driver_helmet: 'driver_helmet_racing',
+	fx_dust_puff: 'fx_dust_cloud',
+	fx_exhaust_flame: 'fx_thruster_flame',
+	fx_explosion_ring: 'fx_explosion',
+	pickup_coin_bronze: 'coin_5',
+	pickup_coin_gem: 'coin_500',
+	pickup_coin_gold: 'coin_100',
+	pickup_coin_silver: 'coin_25',
+	pickup_fuel_can: 'pickup_fuel',
+	powerup_magnet: 'pu_magnet',
+	powerup_turbo: 'pu_turbo',
+	prop_crush_crate: 'prop_crate_wood',
+	prop_mine_barrel: 'prop_barrel_explosive',
+	ramp_launch: 'prop_wooden_ramp',
+	suspension_strut: 'suspension_spring',
+	ui_pedal_brake: 'ctrl_brake',
+	ui_pedal_gas: 'ctrl_gas',
+	ui_star_medal: 'ui_star_rating',
+	wheel_tread_heavy: 'tire_tractor',
+	wheel_tread_slick: 'tire_slick',
+	wheel_tread_standard: 'tire_offroad'
+} as const satisfies Record<string, BaseSpriteKey>;
+
+export type TorqueLegacyAliasKey = keyof typeof LEGACY_SPRITE_ALIASES;
+export type TorqueSpriteKey = BaseSpriteKey | TorqueLegacyAliasKey;
 
 export interface BakedTorqueSprites {
 	readonly bitmaps: Readonly<Record<TorqueSpriteKey, HTMLCanvasElement>>;
@@ -110,34 +99,40 @@ function rasterizeImage(img: HTMLImageElement, scale = 2): HTMLCanvasElement {
 	return canvas;
 }
 
+function clearCanvases(list: readonly HTMLCanvasElement[]): void {
+	for (let i = 0; i < list.length; i += 1) {
+		list[i].width = 0;
+		list[i].height = 0;
+	}
+}
+
 export async function bakeTorqueSprites(isAborted?: () => boolean): Promise<BakedTorqueSprites> {
-	const keys = Object.keys(TORQUE_SVG_SOURCES) as TorqueSpriteKey[];
+	const baseKeys = Object.keys(TORQUE_SVG_SOURCES) as BaseSpriteKey[];
 	const bitmaps = {} as Record<TorqueSpriteKey, HTMLCanvasElement>;
-	for (let i = 0; i < keys.length; i += 1) {
+	const uniqueCanvases: HTMLCanvasElement[] = [];
+
+	for (let i = 0; i < baseKeys.length; i += 1) {
 		if (isAborted?.()) {
-			for (let j = 0; j < i; j += 1) {
-				const c = bitmaps[keys[j]];
-				if (c) {
-					c.width = 0;
-					c.height = 0;
-				}
-			}
+			clearCanvases(uniqueCanvases);
 			throw new DOMException('Sprite baking aborted', 'AbortError');
 		}
-		const key = keys[i];
+		const key = baseKeys[i];
 		const img = await loadSvgImage(TORQUE_SVG_SOURCES[key]);
-		bitmaps[key] = rasterizeImage(img, 2);
+		const canvas = rasterizeImage(img, 2);
+		bitmaps[key] = canvas;
+		uniqueCanvases.push(canvas);
 	}
+
+	const aliasKeys = Object.keys(LEGACY_SPRITE_ALIASES) as TorqueLegacyAliasKey[];
+	for (let i = 0; i < aliasKeys.length; i += 1) {
+		const alias = aliasKeys[i];
+		bitmaps[alias] = bitmaps[LEGACY_SPRITE_ALIASES[alias]];
+	}
+
 	return {
 		bitmaps,
 		dispose(): void {
-			for (let i = 0; i < keys.length; i += 1) {
-				const c = bitmaps[keys[i]];
-				if (c) {
-					c.width = 0;
-					c.height = 0;
-				}
-			}
+			clearCanvases(uniqueCanvases);
 		}
 	};
 }
