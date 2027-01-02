@@ -146,9 +146,13 @@ export class TorqueCanvasRenderer {
 		}
 
 		const palette = getBiomePalette(sim.activeBiome, this.night);
-		const baseScale = (this.cssH / TORQUE_WORLD_H) * this.camZoom;
-		const viewLeft = this.camX - (this.cssW * 0.42) / baseScale - 240;
-		const viewRight = this.camX + (this.cssW * 0.78) / baseScale + 240;
+		const isPortrait = this.cssW < 640 && this.cssH > this.cssW;
+		const fitScale = Math.min(this.cssH / TORQUE_WORLD_H, this.cssW / (isPortrait ? 580 : 880));
+		const baseScale = fitScale * this.camZoom;
+		const anchorFracX = isPortrait ? 0.24 : 0.32;
+		const anchorFracY = isPortrait ? 0.56 : 0.54;
+		const viewLeft = this.camX - (this.cssW * (anchorFracX + 0.14)) / baseScale - 240;
+		const viewRight = this.camX + (this.cssW * (1 - anchorFracX + 0.14)) / baseScale + 240;
 
 		ctx.save();
 		ctx.scale(this.dpr, this.dpr);
@@ -156,7 +160,7 @@ export class TorqueCanvasRenderer {
 		this.drawSkyAndParallax(ctx, sim.activeBiome, palette);
 
 		ctx.save();
-		ctx.translate(this.cssW * 0.34 + sx, this.cssH * 0.54 + sy);
+		ctx.translate(this.cssW * anchorFracX + sx, this.cssH * anchorFracY + sy);
 		ctx.scale(baseScale, baseScale);
 		ctx.translate(-this.camX, -this.camY);
 
@@ -225,8 +229,9 @@ export class TorqueCanvasRenderer {
 				ctx.fillRect(sx, sy, i % 4 === 0 ? 2 : 1.5, i % 4 === 0 ? 2 : 1.5);
 			}
 		}
+		const celestialR = this.cssW < 640 ? 20 : 28;
 		ctx.beginPath();
-		ctx.arc(this.cssW * 0.82, this.cssH * 0.2, 28, 0, Math.PI * 2);
+		ctx.arc(this.cssW * 0.84, this.cssH * 0.24, celestialR, 0, Math.PI * 2);
 		ctx.fillStyle = pal.celestialColor;
 		ctx.globalAlpha = 0.82;
 		ctx.fill();

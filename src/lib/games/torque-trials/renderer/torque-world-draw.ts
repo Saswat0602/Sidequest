@@ -184,7 +184,17 @@ export function drawWorldProps(
 		const pr = sim.props[i];
 		if (!pr.active || pr.x + 140 < viewLeft || pr.x - 140 > viewRight) continue;
 		if (pr.type === 'ramp') {
-			ctx.drawImage(sprites.bitmaps.prop_wooden_ramp, pr.x - 68, pr.y - 46, 136, 48);
+			const w = 136 * pr.scale;
+			const h = 48 * pr.scale;
+			const rightFloor = getTerrainFloorY(sim.activeTerrain, pr.x + w * 0.36);
+			const leftFloor = getTerrainFloorY(sim.activeTerrain, pr.x - w * 0.42);
+			const baseSupport = Math.max(rightFloor, leftFloor, pr.y);
+			if (baseSupport > pr.y - 2) {
+				ctx.fillStyle = '#451a03';
+				ctx.fillRect(pr.x + w * 0.14, pr.y - 8, 10, baseSupport - pr.y + 18);
+				ctx.fillRect(pr.x + w * 0.36, pr.y - 28, 12, baseSupport - pr.y + 38);
+			}
+			ctx.drawImage(sprites.bitmaps.prop_wooden_ramp, pr.x - w * 0.5, pr.y - h + 4, w, h);
 		} else if (pr.type === 'boost_pad') {
 			ctx.drawImage(sprites.bitmaps.prop_boost_pad, pr.x - 54, pr.y - 12, 108, 16);
 		} else if (pr.type === 'mud') {
@@ -286,7 +296,21 @@ export function drawWorldPickups(
 					: pk.kind === 'coin_500'
 						? 36
 						: 30;
-		const drawY = pk.y + (pk.magnetized ? 0 : bob);
+		let drawY = pk.y + (pk.magnetized ? 0 : bob);
+		// Lift coins slightly above inclined launch ramps so coins never sink inside timber decks
+		if (!pk.magnetized) {
+			for (let r = 0; r < sim.props.length; r += 1) {
+				const pr = sim.props[r];
+				if (!pr.active || pr.type !== 'ramp') continue;
+				const halfW = 68 * pr.scale;
+				if (pk.x >= pr.x - halfW && pk.x <= pr.x + halfW) {
+					const t = (pk.x - (pr.x - halfW)) / (halfW * 2);
+					const deckY = pr.y - t * 44 * pr.scale;
+					if (drawY > deckY - 26) drawY = deckY - 26;
+					break;
+				}
+			}
+		}
 		if (isFuel || isPowerup) {
 			ctx.beginPath();
 			ctx.arc(pk.x, drawY, sz * 0.62, 0, Math.PI * 2);

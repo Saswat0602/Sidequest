@@ -47,7 +47,7 @@ function drawStrut(
 	ctx.save();
 	ctx.translate(mx, my);
 	ctx.rotate(Math.atan2(dy, dx) - Math.PI * 0.5);
-	ctx.drawImage(strutImg, -10, -2, 20, Math.max(18, Math.hypot(dx, dy) + 2));
+	ctx.drawImage(strutImg, -8, -4, 16, Math.max(16, Math.hypot(dx, dy) + 6));
 	ctx.restore();
 }
 
@@ -110,11 +110,11 @@ export function drawPlayerRig(
 	const sin = Math.sin(st.rAngle);
 	const strutImg = sprites.bitmaps.suspension_spring;
 
-	// Angled coilover struts driven strictly from exact rig-anchor spring mounts
+	// Angled coilover struts driven strictly from exact rig-anchor spring mounts tucked inside wheel wells
 	if (!anchor.hideWheels) {
 		const rearMountX = CHASSIS_X + anchor.rearX * RIG_SCALE;
 		const frontMountX = CHASSIS_X + anchor.frontX * RIG_SCALE;
-		const mountY = CHASSIS_Y + anchor.springY * RIG_SCALE;
+		const mountY = CHASSIS_Y + (anchor.springY + 6) * RIG_SCALE;
 		drawStrut(ctx, strutImg, st.rx, st.ry, cos, sin, rearMountX, mountY, st.rearWX, st.rearWY);
 		drawStrut(ctx, strutImg, st.rx, st.ry, cos, sin, frontMountX, mountY, st.frontWX, st.frontWY);
 	}
@@ -154,10 +154,17 @@ export function drawPlayerRig(
 		ctx.restore();
 	}
 
-	// Driver torso, neck brace, and spring-damped head/helmet from rig anchors
+	// Driver torso, neck brace, and spring-damped head/helmet seated cleanly inside the cockpit
+	const isClosedCab =
+		anchor.rig === 'diesel' ||
+		anchor.rig === 'rally' ||
+		anchor.rig === 'tank' ||
+		anchor.rig === 'monster' ||
+		anchor.rig === 'hovercraft';
+	const seatDrop = isClosedCab ? 16 : 9;
 	const torsoX = CHASSIS_X + anchor.torsoX * RIG_SCALE;
-	const torsoY = CHASSIS_Y + anchor.torsoY * RIG_SCALE;
-	const torsoSz = 80 * RIG_SCALE * 0.72;
+	const torsoY = CHASSIS_Y + anchor.torsoY * RIG_SCALE + seatDrop;
+	const torsoSz = 80 * RIG_SCALE * 0.66;
 	ctx.drawImage(sprites.bitmaps.driver_torso, torsoX, torsoY, torsoSz, torsoSz);
 
 	const headKey: TorqueSpriteKey =
@@ -166,20 +173,20 @@ export function drawPlayerRig(
 			: anchor.rig === 'formula' || anchor.rig === 'rally' || anchor.rig === 'bike'
 				? 'driver_helmet_racing'
 				: 'driver_head';
-	const headSz = 80 * RIG_SCALE * 0.64;
+	const headSz = 80 * RIG_SCALE * 0.6;
 	const hx = CHASSIS_X + anchor.headX * RIG_SCALE + headSz * 0.5;
-	const hy = CHASSIS_Y + anchor.headY * RIG_SCALE + headSz * 0.5;
+	const hy = CHASSIS_Y + anchor.headY * RIG_SCALE + headSz * 0.5 + seatDrop;
 	ctx.save();
 	ctx.translate(hx, hy);
 	ctx.rotate(sim.headAngle);
 	if (sim.stunts.neckDanger) {
 		ctx.beginPath();
-		ctx.arc(0, 0, 21, 0, Math.PI * 2);
+		ctx.arc(0, 0, 20, 0, Math.PI * 2);
 		ctx.strokeStyle = 'rgba(224,90,85,0.86)';
 		ctx.lineWidth = 3;
 		ctx.stroke();
 	}
-	ctx.drawImage(sprites.bitmaps.driver_neck_brace, -16, 4, 32, 18);
+	ctx.drawImage(sprites.bitmaps.driver_neck_brace, -15, 5, 30, 16);
 	ctx.drawImage(sprites.bitmaps[headKey], -headSz * 0.5, -headSz * 0.5, headSz, headSz);
 	ctx.restore();
 
